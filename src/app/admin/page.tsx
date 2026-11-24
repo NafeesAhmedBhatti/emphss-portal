@@ -132,9 +132,12 @@ export default async function AdminOverviewPage() {
           </p>
           <p className="mt-1 truncate text-[11px] text-slate-400 sm:text-xs">
             {pendingCount > 0 ? (
-              <span className="font-semibold text-amber-700">
-                {pendingCount} pending approval
-              </span>
+              <Link
+                href="/admin/students?status=Pending"
+                className="font-semibold text-amber-700 underline"
+              >
+                {pendingCount} pending approval →
+              </Link>
             ) : (
               "Nursery to Class 12th"
             )}
@@ -223,9 +226,12 @@ export default async function AdminOverviewPage() {
           </div>
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
             {routeSummary.map(({ route, count }) => (
-              <div
+              <Link
                 key={route}
-                className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50 px-3.5 py-2.5 text-sm sm:px-4"
+                href={`/admin/students?transport=${encodeURIComponent(
+                  "School Transport"
+                )}&route=${encodeURIComponent(route)}`}
+                className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50 px-3.5 py-2.5 text-sm transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs sm:px-4"
               >
                 <span className="font-semibold text-slate-800">{route}</span>
                 <span
@@ -237,7 +243,7 @@ export default async function AdminOverviewPage() {
                 >
                   {count} student{count === 1 ? "" : "s"}
                 </span>
-              </div>
+              </Link>
             ))}
           </div>
         </div>

@@ -3,9 +3,12 @@
 import { useMemo, useState } from "react";
 import {
   AlertCircle,
+  Check,
+  CreditCard,
   Download,
   Loader2,
   Pencil,
+  Phone,
   Search,
   Trash2,
   User,
@@ -17,6 +20,7 @@ import {
   PASSED_OUT_STATUS,
   TRANSPORT_ROUTES,
 } from "@/lib/constants";
+import { IdCardPreview } from "@/components/IdCardPreview";
 
 export interface StudentRecord {
   id: string;
@@ -40,17 +44,27 @@ export interface StudentRecord {
 export function AdminStudentsClient({
   initialStudents,
   initialClassFilter = "All",
+  initialTransportFilter = "All",
+  initialRouteFilter = "All",
+  initialStatusFilter = "All",
 }: {
   initialStudents: StudentRecord[];
   initialClassFilter?: string;
+  initialTransportFilter?: string;
+  initialRouteFilter?: string;
+  initialStatusFilter?: string;
 }) {
   const [students, setStudents] = useState<StudentRecord[]>(initialStudents);
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState(initialClassFilter);
-  const [transportFilter, setTransportFilter] = useState("All");
+  const [transportFilter, setTransportFilter] = useState(initialTransportFilter);
+  const [routeFilter, setRouteFilter] = useState(initialRouteFilter);
+  const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
   const [genderFilter, setGenderFilter] = useState("All");
 
   const [editing, setEditing] = useState<StudentRecord | null>(null);
+  const [idCardStudent, setIdCardStudent] = useState<StudentRecord | null>(null);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -60,6 +74,14 @@ export function AdminStudentsClient({
       if (classFilter !== "All" && s.currentClass !== classFilter) return false;
       if (transportFilter !== "All" && s.transportMode !== transportFilter)
         return false;
+      if (
+        routeFilter !== "All" &&
+        (s.vehicleRoute || "").trim().toUpperCase() !==
+          routeFilter.trim().toUpperCase()
+      ) {
+        return false;
+      }
+      if (statusFilter !== "All" && s.status !== statusFilter) return false;
       if (genderFilter !== "All" && s.gender !== genderFilter) return false;
       if (!q) return true;
       return (
@@ -67,10 +89,38 @@ export function AdminStudentsClient({
         s.referenceId.toLowerCase().includes(q) ||
         s.fatherName.toLowerCase().includes(q) ||
         s.mobileNumber.includes(q) ||
-        s.address.toLowerCase().includes(q)
+        s.address.toLowerCase().includes(q) ||
+        (s.vehicleRoute || "").toLowerCase().includes(q)
       );
     });
-  }, [students, search, classFilter, transportFilter, genderFilter]);
+  }, [
+    students,
+    search,
+    classFilter,
+    transportFilter,
+    routeFilter,
+    statusFilter,
+    genderFilter,
+  ]);
+
+  async function handleQuickApprove(student: StudentRecord) {
+    setApprovingId(student.id);
+    try {
+      const res = await fetch(`/api/admin/students/${student.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "approve" }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setStudents((prev) =>
+          prev.map((s) => (s.id === student.id ? data.student : s))
+        );
+      }
+    } finally {
+      setApprovingId(null);
+    }
+  }
 
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
@@ -118,24 +168,28 @@ export function AdminStudentsClient({
 
   const exportUrl = `/api/admin/students/export?class=${encodeURIComponent(
     classFilter
-  )}&transport=${encodeURIComponent(transportFilter)}`;
+  )}&transport=${encodeURIComponent(
+    transportFilter
+  )}&route=${encodeURIComponent(routeFilter)}&status=${encodeURIComponent(
+    statusFilter
+  )}`;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-heading text-2xl font-extrabold text-[#0F2942]">
+          <h1 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
             Student Register ({filtered.length})
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Search, filter, edit student corrections, or export records to
-            Excel/CSV.
+          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+            Search, filter by class or transport route, approve pending entries,
+            view ID cards, or export to CSV.
           </p>
         </div>
 
         <a
           href={exportUrl}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] sm:w-auto"
         >
           <Download className="h-4 w-4 text-amber-400" />
           Export Filtered CSV
@@ -143,22 +197,22 @@ export function AdminStudentsClient({
       </div>
 
       {/* Filters Bar */}
-      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative">
+      <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:grid-cols-3 sm:gap-3 sm:p-4 lg:grid-cols-6">
+        <div className="relative col-span-2 sm:col-span-3 lg:col-span-2">
           <Search className="absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, ID, mobile..."
-            className="w-full rounded-xl border border-slate-300 py-2.5 pr-3 pl-9 text-sm outline-none focus:border-[#0F2942]"
+            placeholder="Search name, ID, mobile, route..."
+            className="w-full rounded-xl border border-slate-300 py-2 pr-3 pl-9 text-xs outline-none focus:border-[#0F2942] sm:py-2.5 sm:text-sm"
           />
         </div>
 
         <select
           value={classFilter}
           onChange={(e) => setClassFilter(e.target.value)}
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0F2942]"
+          className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#0F2942] sm:px-3 sm:py-2.5 sm:text-sm"
         >
           <option value="All">All Classes</option>
           {CLASS_ORDER.map((cls) => (
@@ -171,26 +225,58 @@ export function AdminStudentsClient({
 
         <select
           value={transportFilter}
-          onChange={(e) => setTransportFilter(e.target.value)}
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0F2942]"
+          onChange={(e) => {
+            setTransportFilter(e.target.value);
+            if (e.target.value === "Local") setRouteFilter("All");
+          }}
+          className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#0F2942] sm:px-3 sm:py-2.5 sm:text-sm"
         >
-          <option value="All">All Transport Modes</option>
+          <option value="All">All Transport</option>
           <option value="Local">Local</option>
           <option value="School Transport">School Transport</option>
         </select>
 
         <select
-          value={genderFilter}
-          onChange={(e) => setGenderFilter(e.target.value)}
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0F2942]"
+          value={routeFilter}
+          onChange={(e) => {
+            setRouteFilter(e.target.value);
+            if (e.target.value !== "All") {
+              setTransportFilter("School Transport");
+            }
+          }}
+          className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#0F2942] sm:px-3 sm:py-2.5 sm:text-sm"
         >
-          <option value="All">All Genders</option>
-          {GENDER_OPTIONS.map((g) => (
-            <option key={g} value={g}>
-              {g}
+          <option value="All">All Van Routes</option>
+          {TRANSPORT_ROUTES.map((r) => (
+            <option key={r} value={r}>
+              Route: {r}
             </option>
           ))}
         </select>
+
+        <div className="grid grid-cols-2 gap-2 col-span-2 sm:col-span-1 lg:col-span-1">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs outline-none focus:border-[#0F2942] sm:py-2.5"
+          >
+            <option value="All">All Status</option>
+            <option value="Active">Active</option>
+            <option value="Pending">Pending</option>
+          </select>
+          <select
+            value={genderFilter}
+            onChange={(e) => setGenderFilter(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs outline-none focus:border-[#0F2942] sm:py-2.5"
+          >
+            <option value="All">Gender</option>
+            {GENDER_OPTIONS.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* Students List: Mobile Cards + Desktop Table */}
@@ -253,9 +339,13 @@ export function AdminStudentsClient({
                     {s.motherName}
                   </p>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-bold text-[#0F2942]">
-                      Mobile: {s.mobileNumber}
-                    </p>
+                    <a
+                      href={`tel:${s.mobileNumber}`}
+                      className="inline-flex items-center gap-1 font-bold text-[#0F2942] hover:underline"
+                    >
+                      <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                      {s.mobileNumber}
+                    </a>
                     <p className="text-slate-500">
                       DOB: {s.dateOfBirth} ({s.gender})
                     </p>
@@ -271,25 +361,44 @@ export function AdminStudentsClient({
                   </p>
                 </div>
 
-                <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2.5">
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
+                  {s.status === "Pending" && (
+                    <button
+                      type="button"
+                      disabled={approvingId === s.id}
+                      onClick={() => handleQuickApprove(s)}
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      {approvingId === s.id ? "Approving..." : "Approve"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIdCardStudent(s)}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                  >
+                    <CreditCard className="h-3.5 w-3.5 text-amber-700" />
+                    ID Card
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
                       setEditing({ ...s });
                       setError("");
                     }}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100"
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100"
                   >
                     <Pencil className="h-3.5 w-3.5 text-amber-600" />
-                    Edit Student
+                    Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(s)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                    className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 p-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                    title="Delete Student"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -367,6 +476,26 @@ export function AdminStudentsClient({
                     </td>
                     <td className="px-4 py-3.5 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        {s.status === "Pending" && (
+                          <button
+                            type="button"
+                            disabled={approvingId === s.id}
+                            onClick={() => handleQuickApprove(s)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                            title="Approve Student"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            Approve
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setIdCardStudent(s)}
+                          className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-800 hover:bg-amber-100"
+                          title="View / Download Student ID Card"
+                        >
+                          <CreditCard className="h-4 w-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -395,6 +524,53 @@ export function AdminStudentsClient({
           </div>
         </div>
         </>
+      )}
+
+      {/* Student ID Card Preview Modal */}
+      {idCardStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-[#F8FAFC] p-4 shadow-2xl sm:p-6">
+            <div className="no-print mb-3 flex items-center justify-between">
+              <h3 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                Student ID Card — {idCardStudent.studentName}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIdCardStudent(null)}
+                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:text-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <IdCardPreview
+              card={{
+                type: "student",
+                idNumber: idCardStudent.referenceId,
+                name: idCardStudent.studentName,
+                photoData: idCardStudent.photoData,
+                primaryBadge: `Class: ${idCardStudent.currentClass}`,
+                sessionOrRole: `Session ${idCardStudent.academicYear}`,
+                fields: [
+                  { label: "Father's Name", value: idCardStudent.fatherName },
+                  { label: "Mother's Name", value: idCardStudent.motherName },
+                  {
+                    label: "Date of Birth",
+                    value: `${idCardStudent.dateOfBirth} (${idCardStudent.gender})`,
+                  },
+                  { label: "Mobile Number", value: idCardStudent.mobileNumber },
+                  { label: "Address", value: idCardStudent.address },
+                  {
+                    label: "Transport",
+                    value:
+                      idCardStudent.transportMode === "School Transport"
+                        ? `${idCardStudent.vehicleRoute}`
+                        : "Local",
+                  },
+                ],
+              }}
+            />
+          </div>
+        </div>
       )}
 
       {/* Edit Student Modal */}

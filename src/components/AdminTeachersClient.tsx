@@ -6,6 +6,7 @@ import {
   BookOpen,
   Briefcase,
   Check,
+  CreditCard,
   KeyRound,
   Phone,
   Trash2,
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import type { TeacherRecord } from "@/components/TeacherPortalClient";
+import { IdCardPreview } from "@/components/IdCardPreview";
 
 export function AdminTeachersClient({
   initialTeachers,
@@ -25,6 +27,9 @@ export function AdminTeachersClient({
   const [newPinValue, setNewPinValue] = useState("");
   const [pinSavingId, setPinSavingId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [idCardTeacher, setIdCardTeacher] = useState<TeacherRecord | null>(
+    null
+  );
 
   async function handleSetTeacherPin(teacher: TeacherRecord, e: React.FormEvent) {
     e.preventDefault();
@@ -185,14 +190,28 @@ export function AdminTeachersClient({
                     {t.qualification}
                   </p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                    <Phone className="h-3.5 w-3.5 shrink-0 text-[#0F2942]" />
-                    <span>Mobile: {t.mobileNumber}</span>
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                    <a
+                      href={`tel:${t.mobileNumber}`}
+                      className="hover:underline"
+                    >
+                      Mobile: {t.mobileNumber}
+                    </a>
                   </p>
                 </div>
               </div>
 
               {/* Clean Mobile-Responsive Action Buttons Bar */}
               <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setIdCardTeacher(t)}
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100 sm:flex-initial"
+                  title="View / Download Official Teacher ID Card"
+                >
+                  <CreditCard className="h-3.5 w-3.5 shrink-0 text-[#0F2942]" />
+                  ID Card
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -204,7 +223,7 @@ export function AdminTeachersClient({
                       setNewPinValue("");
                     }
                   }}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 sm:flex-initial"
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 sm:flex-initial"
                   title="Change or Reset Teacher's Personal Login PIN"
                 >
                   <KeyRound className="h-3.5 w-3.5 shrink-0 text-amber-700" />
@@ -213,7 +232,7 @@ export function AdminTeachersClient({
                 <button
                   type="button"
                   onClick={() => handleToggleActive(t)}
-                  className="inline-flex flex-1 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 sm:flex-initial"
+                  className="inline-flex flex-1 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 sm:flex-initial"
                 >
                   {t.isActive ? "Deactivate" : "Activate"}
                 </button>
@@ -300,6 +319,50 @@ export function AdminTeachersClient({
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Teacher ID Card Preview Modal */}
+      {idCardTeacher && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-[#F8FAFC] p-4 shadow-2xl sm:p-6">
+            <div className="no-print mb-3 flex items-center justify-between">
+              <h3 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                Teacher ID Card — {idCardTeacher.fullName}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIdCardTeacher(null)}
+                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:text-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <IdCardPreview
+              card={{
+                type: "teacher",
+                idNumber: idCardTeacher.teacherCode,
+                name: idCardTeacher.fullName,
+                photoData: idCardTeacher.photoData,
+                primaryBadge: idCardTeacher.qualification,
+                sessionOrRole: "Faculty Member",
+                fields: [
+                  { label: "Subjects", value: idCardTeacher.subjects },
+                  { label: "Classes", value: idCardTeacher.classesTaught },
+                  {
+                    label: "Form Teacher",
+                    value: idCardTeacher.formTeacherClass
+                      ? `Class ${idCardTeacher.formTeacherClass}`
+                      : "Subject Faculty",
+                  },
+                  {
+                    label: "Mobile Number",
+                    value: idCardTeacher.mobileNumber,
+                  },
+                ],
+              }}
+            />
+          </div>
         </div>
       )}
     </div>

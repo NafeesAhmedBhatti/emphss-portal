@@ -20,13 +20,21 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const classFilter = searchParams.get("class") || "";
   const transportFilter = searchParams.get("transport") || "";
+  const routeFilter = searchParams.get("route") || "";
+  const statusFilter = searchParams.get("status") || "";
 
-  const where: Record<string, string> = {};
+  const where: Record<string, unknown> = {};
   if (classFilter && classFilter !== "All") {
     where.currentClass = classFilter;
   }
   if (transportFilter && transportFilter !== "All") {
     where.transportMode = transportFilter;
+  }
+  if (routeFilter && routeFilter !== "All") {
+    where.vehicleRoute = { equals: routeFilter, mode: "insensitive" };
+  }
+  if (statusFilter && statusFilter !== "All") {
+    where.status = statusFilter;
   }
 
   const students = await prisma.student.findMany({

@@ -9,7 +9,12 @@ export const dynamic = "force-dynamic";
 export default async function AdminStudentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ class?: string }>;
+  searchParams: Promise<{
+    class?: string;
+    transport?: string;
+    route?: string;
+    status?: string;
+  }>;
 }) {
   const session = await getSession();
   if (!session || session.role !== "admin") {
@@ -32,6 +37,9 @@ export default async function AdminStudentsPage({
       <AdminStudentsClient
         initialStudents={serialized}
         initialClassFilter={resolvedParams.class || "All"}
+        initialTransportFilter={resolvedParams.transport || "All"}
+        initialRouteFilter={resolvedParams.route || "All"}
+        initialStatusFilter={resolvedParams.status || "All"}
       />
     </AdminShell>
   );

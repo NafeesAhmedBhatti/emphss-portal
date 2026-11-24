@@ -629,13 +629,13 @@ export function TeacherPortalClient({
           </div>
         </div>
 
-        {/* Desktop Sub-Navigation Tabs */}
-        <div className="hidden border-t border-white/10 bg-[#0B2034] md:block">
-          <div className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4 py-2 sm:px-6">
+        {/* Mobile & Desktop Quick Sub-Navigation Tabs */}
+        <div className="border-t border-white/10 bg-[#0B2034]">
+          <div className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-3 py-2 sm:px-6">
             <button
               type="button"
               onClick={() => setActiveTab("profile")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
                 activeTab === "profile"
                   ? "bg-amber-500 text-[#0F2942]"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
@@ -647,7 +647,7 @@ export function TeacherPortalClient({
             <button
               type="button"
               onClick={() => setActiveTab("approvals")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
                 activeTab === "approvals"
                   ? "bg-amber-500 text-[#0F2942]"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
@@ -659,7 +659,7 @@ export function TeacherPortalClient({
             <button
               type="button"
               onClick={() => setActiveTab("students")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
                 activeTab === "students"
                   ? "bg-amber-500 text-[#0F2942]"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
@@ -671,7 +671,7 @@ export function TeacherPortalClient({
             <button
               type="button"
               onClick={() => setActiveTab("award-roll")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
                 activeTab === "award-roll"
                   ? "bg-amber-500 text-[#0F2942]"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
@@ -683,7 +683,7 @@ export function TeacherPortalClient({
             <button
               type="button"
               onClick={() => setActiveTab("faculty")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
                 activeTab === "faculty"
                   ? "bg-amber-500 text-[#0F2942]"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"

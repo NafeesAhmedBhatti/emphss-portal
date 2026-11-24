@@ -278,12 +278,12 @@ export function AwardRollClient({
             </label>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
             <button
               type="button"
               disabled={saving || students.length === 0}
               onClick={handleSaveDraft}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 sm:px-4"
             >
               {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -296,7 +296,7 @@ export function AwardRollClient({
               type="button"
               disabled={students.length === 0}
               onClick={() => window.print()}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#163B5E] disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#163B5E] disabled:opacity-50 sm:px-4"
             >
               <Printer className="h-4 w-4 text-amber-400" />
               Print / Save PDF
@@ -351,7 +351,7 @@ export function AwardRollClient({
                   <th className="border border-slate-300 px-2 py-2 text-center">
                     Sr.
                   </th>
-                  <th className="border border-slate-300 px-2.5 py-2 text-left">
+                  <th className="sticky left-0 z-10 border border-slate-300 bg-slate-100 px-2.5 py-2 text-left">
                     Student Name
                   </th>
                   <th className="border border-slate-300 px-2.5 py-2 text-left">
@@ -403,7 +403,7 @@ export function AwardRollClient({
                       <td className="border border-slate-300 px-2 py-1.5 text-center font-semibold">
                         {idx + 1}
                       </td>
-                      <td className="border border-slate-300 px-2.5 py-1.5 font-bold text-[#0F2942]">
+                      <td className="sticky left-0 z-10 border border-slate-300 bg-white px-2.5 py-1.5 font-bold text-[#0F2942]">
                         {stu.studentName}
                       </td>
                       <td className="border border-slate-300 px-2.5 py-1.5 text-slate-700">
