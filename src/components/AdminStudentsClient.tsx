@@ -15,6 +15,7 @@ import {
   CLASS_ORDER,
   GENDER_OPTIONS,
   PASSED_OUT_STATUS,
+  TRANSPORT_ROUTES,
 } from "@/lib/constants";
 
 export interface StudentRecord {
@@ -204,64 +205,92 @@ export function AdminStudentsClient({
             {filtered.map((s) => (
               <div
                 key={s.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
-                      {s.photoData ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={s.photoData}
-                          alt={s.studentName}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <User className="h-5 w-5" />
-                      )}
-                    </div>
-                    <div>
-                      <span className="rounded-md bg-[#0F2942]/10 px-2 py-0.5 text-[11px] font-bold text-[#0F2942]">
-                        {s.referenceId} • Class {s.currentClass}
-                      </span>
-                      <p className="mt-1 text-sm font-bold text-[#0F2942]">
-                        {s.studentName}
-                      </p>
-                    </div>
+                <div className="flex items-start gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
+                    {s.photoData ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={s.photoData}
+                        alt={s.studentName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <User className="h-5 w-5" />
+                    )}
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditing({ ...s });
-                        setError("");
-                      }}
-                      className="rounded-lg border border-slate-200 p-2 text-slate-600"
-                      title="Edit Student"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(s)}
-                      className="rounded-lg border border-slate-200 p-2 text-rose-600"
-                      title="Delete Student"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-[#0F2942]/10 px-2 py-0.5 text-[11px] font-bold text-[#0F2942]">
+                        {s.referenceId}
+                      </span>
+                      <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                        Class {s.currentClass}
+                      </span>
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
+                          s.status === "Active"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {s.status}
+                      </span>
+                    </div>
+                    <p className="font-heading mt-1 truncate text-base font-extrabold text-[#0F2942]">
+                      {s.studentName}
+                    </p>
                   </div>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
-                  <p>F: {s.fatherName}</p>
-                  <p>M: {s.motherName}</p>
-                  <p className="font-semibold text-[#0F2942]">{s.mobileNumber}</p>
-                  <p>DOB: {s.dateOfBirth}</p>
-                  <p className="col-span-2">
-                    {s.address} •{" "}
-                    {s.transportMode === "School Transport"
-                      ? s.vehicleRoute
-                      : "Local"}
+
+                <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
+                  <p className="truncate">
+                    <strong className="text-slate-700">Father:</strong>{" "}
+                    {s.fatherName} •{" "}
+                    <strong className="text-slate-700">Mother:</strong>{" "}
+                    {s.motherName}
                   </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-bold text-[#0F2942]">
+                      Mobile: {s.mobileNumber}
+                    </p>
+                    <p className="text-slate-500">
+                      DOB: {s.dateOfBirth} ({s.gender})
+                    </p>
+                  </div>
+                  <p className="truncate text-slate-600">
+                    <strong className="text-slate-700">Address:</strong>{" "}
+                    {s.address} •{" "}
+                    <span className="font-semibold text-[#0F2942]">
+                      {s.transportMode === "School Transport"
+                        ? `Van: ${s.vehicleRoute || "School Transport"}`
+                        : "Local"}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditing({ ...s });
+                      setError("");
+                    }}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100"
+                  >
+                    <Pencil className="h-3.5 w-3.5 text-amber-600" />
+                    Edit Student
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(s)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </button>
                 </div>
               </div>
             ))}
@@ -455,7 +484,7 @@ export function AdminStudentsClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Date of Birth
@@ -488,7 +517,7 @@ export function AdminStudentsClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Father&apos;s Name
@@ -531,7 +560,7 @@ export function AdminStudentsClient({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Transport Mode
@@ -543,7 +572,9 @@ export function AdminStudentsClient({
                         ...editing,
                         transportMode: e.target.value,
                         vehicleRoute:
-                          e.target.value === "Local" ? "" : editing.vehicleRoute,
+                          e.target.value === "Local"
+                            ? ""
+                            : editing.vehicleRoute || TRANSPORT_ROUTES[0],
                       })
                     }
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-[#0F2942]"
@@ -557,8 +588,7 @@ export function AdminStudentsClient({
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
                       Vehicle / Route
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={editing.vehicleRoute ?? ""}
                       onChange={(e) =>
                         setEditing({
@@ -566,8 +596,15 @@ export function AdminStudentsClient({
                           vehicleRoute: e.target.value,
                         })
                       }
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-[#0F2942]"
-                    />
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-[#0F2942]"
+                    >
+                      <option value="">Select Route</option>
+                      {TRANSPORT_ROUTES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 )}
               </div>

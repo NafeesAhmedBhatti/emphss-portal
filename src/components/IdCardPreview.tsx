@@ -331,7 +331,7 @@ export function IdCardPreview({
             }`}
           >
             <QrCode className="h-3.5 w-3.5 text-amber-500" />
-            Back Side (QR &amp; Rules)
+            Back Side
           </button>
         </div>
 

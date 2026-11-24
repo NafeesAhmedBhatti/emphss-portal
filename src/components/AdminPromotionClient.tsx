@@ -162,24 +162,24 @@ export function AdminPromotionClient({
       )}
 
       {/* Session Transition & Summary */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
+      <div className="grid gap-5 sm:gap-6 lg:grid-cols-12">
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-5">
           <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
             Session Transition Setup
           </h2>
 
-          <div className="mt-4 flex items-center gap-3 rounded-2xl bg-slate-50 p-4">
-            <div className="flex-1">
-              <p className="text-[11px] font-semibold text-slate-500 uppercase">
+          <div className="mt-4 flex items-center gap-2.5 rounded-2xl bg-slate-50 p-3 sm:gap-3 sm:p-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-[10.5px] font-semibold text-slate-500 uppercase sm:text-[11px]">
                 Current Session
               </p>
-              <p className="font-heading text-lg font-extrabold text-[#0F2942]">
+              <p className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
                 {currentSession}
               </p>
             </div>
-            <ArrowRight className="h-5 w-5 text-amber-600" />
-            <div className="flex-1">
-              <label className="block text-[11px] font-semibold text-slate-500 uppercase">
+            <ArrowRight className="h-4 w-4 shrink-0 text-amber-600 sm:h-5 sm:w-5" />
+            <div className="min-w-0 flex-1">
+              <label className="block text-[10.5px] font-semibold text-slate-500 uppercase sm:text-[11px]">
                 New Session
               </label>
               <input
@@ -192,22 +192,28 @@ export function AdminPromotionClient({
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2.5 text-center">
-            <div className="rounded-xl bg-emerald-50 p-3">
-              <p className="text-xs font-semibold text-emerald-700">Promote</p>
-              <p className="font-heading mt-1 text-2xl font-extrabold text-emerald-800">
+          <div className="mt-4 grid grid-cols-3 gap-2 text-center sm:gap-2.5">
+            <div className="rounded-xl bg-emerald-50 p-2.5 sm:p-3">
+              <p className="text-[11px] font-semibold text-emerald-700 sm:text-xs">
+                Promote
+              </p>
+              <p className="font-heading mt-1 text-xl font-extrabold text-emerald-800 sm:text-2xl">
                 {counts.promoted}
               </p>
             </div>
-            <div className="rounded-xl bg-blue-50 p-3">
-              <p className="text-xs font-semibold text-[#0F2942]">Pass Out</p>
-              <p className="font-heading mt-1 text-2xl font-extrabold text-[#0F2942]">
+            <div className="rounded-xl bg-blue-50 p-2.5 sm:p-3">
+              <p className="text-[11px] font-semibold text-[#0F2942] sm:text-xs">
+                Pass Out
+              </p>
+              <p className="font-heading mt-1 text-xl font-extrabold text-[#0F2942] sm:text-2xl">
                 {counts.passedOut}
               </p>
             </div>
-            <div className="rounded-xl bg-amber-50 p-3">
-              <p className="text-xs font-semibold text-amber-800">Hold Back</p>
-              <p className="font-heading mt-1 text-2xl font-extrabold text-amber-800">
+            <div className="rounded-xl bg-amber-50 p-2.5 sm:p-3">
+              <p className="text-[11px] font-semibold text-amber-800 sm:text-xs">
+                Hold Back
+              </p>
+              <p className="font-heading mt-1 text-xl font-extrabold text-amber-800 sm:text-2xl">
                 {counts.heldBack}
               </p>
             </div>
@@ -217,7 +223,7 @@ export function AdminPromotionClient({
             type="button"
             disabled={promoting || activeStudents.length === 0}
             onClick={handlePromote}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3.5 text-sm font-bold text-white shadow-md hover:bg-[#163B5E] disabled:opacity-50"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-3 text-xs font-bold text-white shadow-md hover:bg-[#163B5E] disabled:opacity-50 sm:px-5 sm:py-3.5 sm:text-sm"
           >
             {promoting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -229,7 +235,7 @@ export function AdminPromotionClient({
         </div>
 
         {/* Exception Selector */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-7">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
               <h2 className="font-heading text-base font-extrabold text-[#0F2942]">

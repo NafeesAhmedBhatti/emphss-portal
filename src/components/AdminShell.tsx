@@ -94,9 +94,9 @@ export function AdminShell({
           </div>
         </div>
 
-        {/* Desktop Sub-Navigation */}
-        <div className="hidden border-t border-white/10 bg-[#0B2034] md:block">
-          <div className="mx-auto flex max-w-7xl flex-wrap gap-1 px-4 py-2 sm:px-6">
+        {/* Desktop & Mobile Quick Sub-Navigation */}
+        <div className="border-t border-white/10 bg-[#0B2034]">
+          <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-3 py-2 sm:px-6">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;
@@ -104,13 +104,13 @@ export function AdminShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 sm:text-sm ${
                     active
                       ? "bg-amber-500 text-[#0F2942]"
                       : "text-slate-300 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   {item.label}
                 </Link>
               );

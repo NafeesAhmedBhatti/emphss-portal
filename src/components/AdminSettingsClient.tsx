@@ -180,17 +180,17 @@ export function AdminSettingsClient({
   const pendingCount = corrections.filter((c) => c.status === "Pending").length;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {/* Top Row: Registration Open/Close Control & Correction Requests */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
+      <div className="grid gap-5 sm:gap-6 lg:grid-cols-12">
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-heading flex items-center gap-2 text-lg font-bold text-[#0F2942]">
+              <h2 className="font-heading flex items-center gap-2 text-base font-bold text-[#0F2942] sm:text-lg">
                 {registrationOpen ? (
-                  <Unlock className="h-5 w-5 text-emerald-600" />
+                  <Unlock className="h-5 w-5 shrink-0 text-emerald-600" />
                 ) : (
-                  <Lock className="h-5 w-5 text-rose-600" />
+                  <Lock className="h-5 w-5 shrink-0 text-rose-600" />
                 )}
                 Public Student Registration
               </h2>
@@ -228,9 +228,9 @@ export function AdminSettingsClient({
         </div>
 
         {/* Student Correction Requests */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
-          <h2 className="font-heading flex items-center gap-2 text-lg font-bold text-[#0F2942]">
-            <Edit3 className="h-5 w-5 text-amber-600" />
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-7">
+          <h2 className="font-heading flex items-center gap-2 text-base font-bold text-[#0F2942] sm:text-lg">
+            <Edit3 className="h-5 w-5 shrink-0 text-amber-600" />
             Student Correction Requests ({pendingCount} Pending)
           </h2>
           {corrections.length === 0 ? (
@@ -302,12 +302,12 @@ export function AdminSettingsClient({
       </div>
 
       {/* Bottom Row: Notice Board & Teacher Password */}
-      <div className="grid gap-8 lg:grid-cols-12">
+      <div className="grid gap-6 sm:gap-8 lg:grid-cols-12">
         {/* Left: Notice Board Manager */}
-        <div className="space-y-6 lg:col-span-7">
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
-            <h2 className="font-heading flex items-center gap-2 text-lg font-bold text-[#0F2942]">
-              <Bell className="h-5 w-5 text-amber-600" />
+        <div className="space-y-5 sm:space-y-6 lg:col-span-7">
+          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+            <h2 className="font-heading flex items-center gap-2 text-base font-bold text-[#0F2942] sm:text-lg">
+              <Bell className="h-5 w-5 shrink-0 text-amber-600" />
               Publish Notice to Home Page
             </h2>
             <form onSubmit={handlePublishNotice} className="mt-4 space-y-3.5">
@@ -398,7 +398,7 @@ export function AdminSettingsClient({
           </div>
 
           {/* Existing Notices */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
             <h3 className="font-heading text-base font-bold text-[#0F2942]">
               Active Notices ({notices.length})
             </h3>
@@ -452,9 +452,9 @@ export function AdminSettingsClient({
 
         {/* Right: Teacher Access Password Manager */}
         <div className="lg:col-span-5">
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
-            <h2 className="font-heading flex items-center gap-2 text-lg font-bold text-[#0F2942]">
-              <KeyRound className="h-5 w-5 text-amber-600" />
+          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+            <h2 className="font-heading flex items-center gap-2 text-base font-bold text-[#0F2942] sm:text-lg">
+              <KeyRound className="h-5 w-5 shrink-0 text-amber-600" />
               Teacher Portal Access Password
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">

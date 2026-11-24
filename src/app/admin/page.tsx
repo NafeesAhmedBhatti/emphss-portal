@@ -89,51 +89,51 @@ export default async function AdminOverviewPage() {
 
   return (
     <AdminShell currentSession={settings?.currentSession ?? "2026-27"}>
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-heading text-2xl font-extrabold text-[#0F2942]">
+          <h1 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
             School Administration Overview
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
             Live student, transport, and faculty summary for EMPHSS Bawli.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2.5">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
           <a
             href="/api/admin/students/export"
             download="EMPHSS-Students-Export.csv"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-[#0F2942] shadow-xs hover:bg-slate-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-[#0F2942] shadow-xs hover:bg-slate-50 sm:px-4"
           >
-            <Download className="h-4 w-4 text-amber-600" />
+            <Download className="h-4 w-4 shrink-0 text-amber-600" />
             Export All CSV
           </a>
           <Link
             href="/admin/students"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E]"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] sm:px-4"
           >
             Manage Students
-            <ArrowRight className="h-4 w-4 text-amber-400" />
+            <ArrowRight className="h-4 w-4 shrink-0 text-amber-400" />
           </Link>
         </div>
       </div>
 
       {/* KPI Cards */}
-      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
               Active Students
             </span>
-            <Users className="h-5 w-5 text-[#0F2942]" />
+            <Users className="h-4 w-4 shrink-0 text-[#0F2942] sm:h-5 sm:w-5" />
           </div>
-          <p className="font-heading mt-2 text-3xl font-extrabold text-[#0F2942]">
+          <p className="font-heading mt-1.5 text-2xl font-extrabold text-[#0F2942] sm:mt-2 sm:text-3xl">
             {totalStudents}
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 truncate text-[11px] text-slate-400 sm:text-xs">
             {pendingCount > 0 ? (
               <span className="font-semibold text-amber-700">
-                {pendingCount} pending teacher approval
+                {pendingCount} pending approval
               </span>
             ) : (
               "Nursery to Class 12th"
@@ -141,65 +141,69 @@ export default async function AdminOverviewPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
               Local Students
             </span>
-            <Home className="h-5 w-5 text-emerald-600" />
+            <Home className="h-4 w-4 shrink-0 text-emerald-600 sm:h-5 sm:w-5" />
           </div>
-          <p className="font-heading mt-2 text-3xl font-extrabold text-emerald-700">
+          <p className="font-heading mt-1.5 text-2xl font-extrabold text-emerald-700 sm:mt-2 sm:text-3xl">
             {localCount}
           </p>
-          <p className="mt-1 text-xs text-slate-400">Self / Walking / Cycle</p>
+          <p className="mt-1 truncate text-[11px] text-slate-400 sm:text-xs">
+            Self / Walking / Cycle
+          </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
               School Transport
             </span>
-            <Bus className="h-5 w-5 text-amber-600" />
+            <Bus className="h-4 w-4 shrink-0 text-amber-600 sm:h-5 sm:w-5" />
           </div>
-          <p className="font-heading mt-2 text-3xl font-extrabold text-amber-700">
+          <p className="font-heading mt-1.5 text-2xl font-extrabold text-amber-700 sm:mt-2 sm:text-3xl">
             {transportCount}
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 truncate text-[11px] text-slate-400 sm:text-xs">
             {routeSummary.filter((r) => r.count > 0).length} active route(s)
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
               Active Faculty
             </span>
-            <UserCheck className="h-5 w-5 text-purple-600" />
+            <UserCheck className="h-4 w-4 shrink-0 text-purple-600 sm:h-5 sm:w-5" />
           </div>
-          <p className="font-heading mt-2 text-3xl font-extrabold text-[#0F2942]">
+          <p className="font-heading mt-1.5 text-2xl font-extrabold text-[#0F2942] sm:mt-2 sm:text-3xl">
             {teachersCount}
           </p>
-          <p className="mt-1 text-xs text-slate-400">Registered Teachers</p>
+          <p className="mt-1 truncate text-[11px] text-slate-400 sm:text-xs">
+            Registered Teachers
+          </p>
         </div>
       </div>
 
       {/* Class Distribution & Transport Route Summary */}
-      <div className="mt-8 grid gap-6 lg:grid-cols-12">
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
+      <div className="mt-6 grid gap-5 sm:mt-8 sm:gap-6 lg:grid-cols-12">
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-7">
           <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
             Class-Wise Student Strength
           </h2>
-          <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
+          <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-2.5 md:grid-cols-5">
             {classCounts.map((item) => (
               <Link
                 key={item.cls}
                 href={`/admin/students?class=${encodeURIComponent(item.cls)}`}
-                className="flex flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-center transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs"
+                className="flex flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-center transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs sm:p-3"
               >
                 <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
                   {item.cls}
                 </span>
-                <span className="font-heading mt-1 text-xl font-bold text-[#0F2942]">
+                <span className="font-heading mt-1 text-lg font-bold text-[#0F2942] sm:text-xl">
                   {item.count}
                 </span>
               </Link>
@@ -207,13 +211,13 @@ export default async function AdminOverviewPage() {
           </div>
         </div>
 
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-heading flex items-center gap-2 text-base font-extrabold text-[#0F2942]">
-              <Bus className="h-5 w-5 text-amber-600" />
+              <Bus className="h-5 w-5 shrink-0 text-amber-600" />
               Transport Route Summary
             </h2>
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900">
+            <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900">
               Total: {transportCount}
             </span>
           </div>
@@ -221,7 +225,7 @@ export default async function AdminOverviewPage() {
             {routeSummary.map(({ route, count }) => (
               <div
                 key={route}
-                className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50 px-4 py-2.5 text-sm"
+                className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50 px-3.5 py-2.5 text-sm sm:px-4"
               >
                 <span className="font-semibold text-slate-800">{route}</span>
                 <span
@@ -240,7 +244,7 @@ export default async function AdminOverviewPage() {
       </div>
 
       {/* Recent Registrations */}
-      <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
+      <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:mt-8 sm:p-6">
         <div className="flex items-center justify-between">
           <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
             Recent Student Submissions
@@ -262,9 +266,9 @@ export default async function AdminOverviewPage() {
             {recentStudents.map((s) => (
               <div
                 key={s.id}
-                className="flex items-center justify-between gap-4 py-3"
+                className="flex items-center justify-between gap-3 py-3"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-400">
                     {s.photoData ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -277,11 +281,11 @@ export default async function AdminOverviewPage() {
                       <User className="h-5 w-5" />
                     )}
                   </div>
-                  <div>
-                    <p className="text-sm font-bold text-[#0F2942]">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-[#0F2942]">
                       {s.studentName}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="truncate text-xs text-slate-500">
                       {s.referenceId} • Class {s.currentClass} •{" "}
                       {s.transportMode === "School Transport"
                         ? s.vehicleRoute
@@ -289,7 +293,7 @@ export default async function AdminOverviewPage() {
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-semibold text-slate-400">
+                <span className="shrink-0 text-xs font-semibold text-slate-500">
                   {s.mobileNumber}
                 </span>
               </div>
