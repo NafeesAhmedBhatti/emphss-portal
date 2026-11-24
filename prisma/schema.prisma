@@ -31,6 +31,8 @@ model Student {
   updatedAt            DateTime  @updatedAt
 
   @@index([currentClass])
+  @@index([status, currentClass])
+  @@index([mobileNumber])
   @@index([transportMode])
   @@index([studentName, dateOfBirth, mobileNumber])
 }
@@ -56,6 +58,9 @@ model Teacher {
   isActive                Boolean   @default(true)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+
+  @@index([mobileNumber])
+  @@index([isActive])
 }
 
 model AwardRoll {

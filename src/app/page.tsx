@@ -19,7 +19,7 @@ import {
   getUpcomingAutoHolidays,
 } from "@/lib/holidays";
 
-export const revalidate = 300;
+export const revalidate = 60;
 
 const CATEGORY_STYLES: Record<string, string> = {
   Admission: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -111,9 +111,12 @@ export default async function HomePage() {
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
             <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-3xl">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0F2942]/10 px-3 py-1 text-xs font-bold text-[#0F2942]">
-                  From the Principal&apos;s Desk
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
+                  Principal&apos;s Message • EMPHSS Bawli
                 </span>
+                <h2 className="font-heading mt-1.5 text-xl font-extrabold text-[#0F2942] sm:text-2xl">
+                  From the Principal&apos;s Desk
+                </h2>
                 <div className="mt-3 flex items-start gap-3">
                   <Quote className="mt-1 h-6 w-6 shrink-0 text-amber-500" />
                   <p className="text-sm leading-relaxed text-slate-700 sm:text-base">

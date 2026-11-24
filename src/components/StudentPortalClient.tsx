@@ -76,9 +76,29 @@ export function StudentPortalClient() {
   const [corrMsg, setCorrMsg] = useState("");
   const [corrections, setCorrections] = useState<CorrectionReqItem[]>([]);
 
+  const [checkingApproval, setCheckingApproval] = useState(false);
+
+  async function refreshStudentStatus(silent = false) {
+    if (!silent) setCheckingApproval(true);
+    try {
+      const res = await fetch("/api/students/me", { cache: "no-store" });
+      const data = await res.json();
+      if (data.student) {
+        setStudent(data.student);
+        if (Array.isArray(data.corrections)) {
+          setCorrections(data.corrections);
+        }
+      }
+    } catch {
+      // ignore transient network errors during background poll
+    } finally {
+      if (!silent) setCheckingApproval(false);
+    }
+  }
+
   useEffect(() => {
     let active = true;
-    fetch("/api/students/me")
+    fetch("/api/students/me", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (!active) return;
@@ -96,6 +116,15 @@ export function StudentPortalClient() {
       active = false;
     };
   }, []);
+
+  // Auto-check approval status every 15 seconds while a student's ID card is Pending
+  useEffect(() => {
+    if (!student || student.status !== "Pending") return;
+    const timer = window.setInterval(() => {
+      refreshStudentStatus(true);
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [student]);
 
   async function handleLookup(e: React.FormEvent) {
     e.preventDefault();
@@ -327,11 +356,18 @@ export function StudentPortalClient() {
             </p>
             <button
               type="button"
-              onClick={() => window.location.reload()}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E]"
+              disabled={checkingApproval}
+              onClick={() => refreshStudentStatus(false)}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-amber-400" />
-              Check Approval Status
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-amber-400 ${
+                  checkingApproval ? "animate-spin" : ""
+                }`}
+              />
+              {checkingApproval
+                ? "Checking Status..."
+                : "Check Approval Status (Auto-updates every 15s)"}
             </button>
           </div>
         ) : (
