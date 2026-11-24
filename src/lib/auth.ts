@@ -13,6 +13,8 @@ export interface SessionPayload {
   v?: number;
   teacherId?: string;
   tv?: number;
+  pendingMobile?: string;
+  pendingPinHash?: string;
 }
 
 export interface StudentSessionPayload {
@@ -52,6 +54,14 @@ export async function verifySessionToken(
         teacherId:
           typeof payload.teacherId === "string" ? payload.teacherId : undefined,
         tv: typeof payload.tv === "number" ? payload.tv : undefined,
+        pendingMobile:
+          typeof payload.pendingMobile === "string"
+            ? payload.pendingMobile
+            : undefined,
+        pendingPinHash:
+          typeof payload.pendingPinHash === "string"
+            ? payload.pendingPinHash
+            : undefined,
       };
     }
     return null;

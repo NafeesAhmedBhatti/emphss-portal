@@ -44,12 +44,11 @@ export const TRANSPORT_OPTIONS = [
 export const TRANSPORT_ROUTES = [
   "Saj A",
   "Saj B",
-  "Bhatia",
+  "Bhatian",
   "Badakanna",
   "Maharajpura",
   "Lah",
-  "Dodasan Bala",
-  "Dodasan Pain",
+  "Dodasan",
 ] as const;
 
 export const NOTICE_CATEGORIES = [

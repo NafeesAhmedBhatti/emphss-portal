@@ -116,6 +116,8 @@ export default async function TeacherDashboardPage() {
       initialPendingStudents={pendingStudents}
       role={session.role}
       initialVerifiedTeacherId={verifiedTeacher?.id ?? ""}
+      pendingMobile={session.pendingMobile ?? ""}
+      hasPendingPin={Boolean(session.pendingPinHash)}
     />
   );
 }

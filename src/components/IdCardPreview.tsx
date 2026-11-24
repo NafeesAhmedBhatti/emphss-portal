@@ -39,17 +39,17 @@ function buildQrPayload(card: IdCardData): string {
 function getBackRules(type: "student" | "teacher"): string[] {
   if (type === "teacher") {
     return [
-      "Official Faculty Identity Card issued by EMPHSS Bawli Administration.",
-      "This card is non-transferable and valid for authorized school faculty only.",
-      "Loss of this card must be reported immediately to the School Office.",
-      "If found, please return to EMPHSS Bawli (Thanamandi, Rajouri, J&K).",
+      "Official Faculty ID issued by EMPHSS Bawli Administration.",
+      "Non-transferable; valid for authorized school faculty only.",
+      "Report loss immediately to the School Administration Office.",
+      "If found, return to EMPHSS Bawli (Thanamandi, Rajouri, J&K).",
     ];
   }
   return [
-    "Students must carry this ID card daily in school and on school transport.",
-    "This card is non-transferable and must be shown on demand by school staff.",
-    "Report loss or damage immediately to your Class Form Teacher or Office.",
-    "If found, please return to EMPHSS Bawli (Thanamandi, Rajouri, J&K).",
+    "Carry this ID card daily in school premises & school transport.",
+    "Non-transferable; must be shown on demand by school staff.",
+    "Report loss immediately to your Class Form Teacher or Office.",
+    "If found, return to EMPHSS Bawli (Thanamandi, Rajouri, J&K).",
   ];
 }
 
@@ -447,31 +447,36 @@ export function IdCardPreview({
           </div>
         </div>
       ) : (
-        /* BACK SIDE (QR SCANNER & RULES) */
+        /* BACK SIDE (COMPACT CARD SIZE MATCHING FRONT SIDE) */
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg sm:rounded-3xl">
-          {/* Header */}
+          {/* Header — Identical Compact Height to Front Side */}
           <div className="border-b-4 border-amber-500 bg-gradient-to-r from-[#0F2942] to-[#173E63] px-3.5 py-3 text-white sm:px-6 sm:py-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-[9.5px] font-bold tracking-wider text-amber-300 uppercase sm:text-[11px]">
-                  QR Verification &amp; Cardholder Rules
+                <p className="whitespace-nowrap text-[9.5px] font-bold tracking-normal text-amber-300 uppercase sm:text-[11px] sm:tracking-wider">
+                  EMPHSS Bawli • Rules &amp; QR Verification
                 </p>
-                <h3 className="font-heading mt-0.5 truncate text-xs font-bold text-white sm:text-base">
+                <h3 className="font-heading mt-0.5 text-[11px] leading-snug font-bold text-white sm:text-base">
                   English Medium Public Higher Secondary School, Bawli
                 </h3>
               </div>
-              <span className="shrink-0 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 font-mono text-[10px] font-bold text-amber-200 sm:text-xs">
-                {card.idNumber}
-              </span>
+              <div className="shrink-0 rounded-lg border border-amber-400/40 bg-white/10 px-2 py-1 text-right sm:rounded-xl sm:px-3.5 sm:py-1.5">
+                <p className="text-[8px] font-semibold tracking-wider text-amber-200 uppercase sm:text-[10px]">
+                  {card.type === "student" ? "Student ID" : "Teacher ID"}
+                </p>
+                <p className="font-heading text-[11px] font-bold text-white sm:text-sm">
+                  {card.idNumber}
+                </p>
+              </div>
             </div>
           </div>
 
-          {/* Back Body: QR Scanner + Rules */}
-          <div className="p-4 sm:p-6">
-            <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-              {/* Scannable QR Code Scanner Box */}
-              <div className="flex shrink-0 flex-col items-center rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-center shadow-2xs">
-                <div className="flex h-36 w-36 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-2 sm:h-40 sm:w-40">
+          {/* Back Body: Compact Side-by-Side QR Scanner + Small Rules (Mobile & Desktop) */}
+          <div className="p-3.5 sm:p-5">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-3 sm:gap-5 sm:pb-3.5">
+              {/* Compact Left QR Box (Same Footprint as Front Photo Box) */}
+              <div className="flex shrink-0 flex-col items-center rounded-xl border border-slate-200 bg-slate-50 p-1.5 text-center sm:rounded-2xl sm:p-2.5">
+                <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white p-1 sm:h-24 sm:w-24">
                   {qrDataUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -480,59 +485,44 @@ export function IdCardPreview({
                       className="h-full w-full object-contain"
                     />
                   ) : (
-                    <QrCode className="h-12 w-12 text-slate-300" />
+                    <QrCode className="h-8 w-8 text-slate-300" />
                   )}
                 </div>
-                <p className="mt-2 flex items-center gap-1 text-[11px] font-extrabold text-[#0F2942]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  SCAN TO VERIFY ID
-                </p>
-                <p className="font-mono text-[10px] font-semibold text-slate-500">
-                  {card.idNumber}
+                <p className="mt-1 flex items-center gap-0.5 text-[8.5px] font-extrabold tracking-tight text-[#0F2942] uppercase sm:text-[10px]">
+                  <ShieldCheck className="h-2.5 w-2.5 shrink-0 text-emerald-600 sm:h-3 sm:w-3" />
+                  SCAN ID
                 </p>
               </div>
 
-              {/* Official School Rules & Return Address */}
-              <div className="min-w-0 flex-1 space-y-3">
-                <div>
-                  <h4 className="font-heading text-xs font-extrabold tracking-wide text-[#0F2942] uppercase sm:text-sm">
-                    Rules &amp; Regulations
-                  </h4>
-                  <ul className="mt-2 space-y-2">
-                    {rules.map((rule, idx) => (
-                      <li
-                        key={rule}
-                        className="flex items-start gap-2 text-xs leading-relaxed text-slate-700"
-                      >
-                        <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-100 text-[10px] font-bold text-amber-900">
-                          {idx + 1}
-                        </span>
-                        <span>{rule}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs">
-                  <p className="font-extrabold text-amber-900 uppercase">
-                    If Found, Please Return To:
-                  </p>
-                  <p className="mt-0.5 font-semibold text-[#0F2942]">
-                    English Medium Public Higher Secondary School, Bawli
-                  </p>
-                  <p className="text-[11px] text-slate-600">
-                    Tehsil Thanamandi, District Rajouri (J&amp;K) •
-                    emphss.vercel.app
-                  </p>
-                </div>
+              {/* Compact Right Rules List */}
+              <div className="min-w-0 flex-1">
+                <p className="font-heading text-[10px] font-extrabold tracking-wider text-[#0F2942] uppercase sm:text-xs">
+                  Cardholder Instructions &amp; Rules
+                </p>
+                <ul className="mt-1.5 space-y-1 sm:space-y-1.5">
+                  {rules.map((rule, idx) => (
+                    <li
+                      key={rule}
+                      className="flex items-start gap-1.5 text-[10px] leading-tight text-slate-700 sm:text-xs sm:leading-snug"
+                    >
+                      <span className="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-amber-100 text-[8.5px] font-bold text-amber-900 sm:h-4 sm:w-4 sm:text-[9.5px]">
+                        {idx + 1}
+                      </span>
+                      <span>{rule}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
 
-            {/* Bottom Authority Bar */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
-              <span>Official EMPHSS Identity Card • Back Side</span>
-              <span className="font-bold text-[#0F2942]">
-                Issuing Authority: Principal, EMPHSS Bawli
+            {/* Compact Return & Authority Footer Strip */}
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[10px] sm:text-xs">
+              <span className="font-semibold text-[#0F2942]">
+                <strong>Return If Found:</strong> EMPHSS Office, Bawli
+                (Thanamandi, Rajouri)
+              </span>
+              <span className="font-bold text-amber-900">
+                Principal, EMPHSS
               </span>
             </div>
           </div>

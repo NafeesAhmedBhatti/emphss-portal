@@ -5,11 +5,13 @@ import Link from "next/link";
 import {
   BookOpen,
   Briefcase,
+  Check,
   KeyRound,
   Phone,
   Trash2,
   User,
   UserPlus,
+  X,
 } from "lucide-react";
 import type { TeacherRecord } from "@/components/TeacherPortalClient";
 
@@ -19,28 +21,40 @@ export function AdminTeachersClient({
   initialTeachers: TeacherRecord[];
 }) {
   const [teachers, setTeachers] = useState<TeacherRecord[]>(initialTeachers);
-  const [issuedCodeBanner, setIssuedCodeBanner] = useState<{
-    name: string;
-    code: string;
-  } | null>(null);
+  const [pinEditId, setPinEditId] = useState<string | null>(null);
+  const [newPinValue, setNewPinValue] = useState("");
+  const [pinSavingId, setPinSavingId] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  async function handleIssueEnrollmentCode(teacher: TeacherRecord) {
-    const res = await fetch(`/api/teachers/${teacher.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "issue_enrollment_code" }),
-    });
-    if (res.ok) {
+  async function handleSetTeacherPin(teacher: TeacherRecord, e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = newPinValue.trim();
+    if (trimmed.length < 4 || trimmed.length > 32) {
+      window.alert("Teacher PIN must be between 4 and 32 characters.");
+      return;
+    }
+    setPinSavingId(teacher.id);
+    try {
+      const res = await fetch(`/api/teachers/${teacher.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set_pin", pin: trimmed }),
+      });
       const data = await res.json();
+      if (!res.ok) {
+        window.alert(data.error || "Unable to update teacher PIN.");
+        return;
+      }
       setTeachers((prev) =>
         prev.map((t) => (t.id === teacher.id ? data.teacher : t))
       );
-      if (data.enrollmentCode) {
-        setIssuedCodeBanner({
-          name: `${teacher.fullName} (${teacher.teacherCode})`,
-          code: data.enrollmentCode,
-        });
-      }
+      setStatusMessage(
+        `Updated Personal PIN for ${teacher.fullName} (${teacher.teacherCode} • Mobile: ${teacher.mobileNumber}).`
+      );
+      setPinEditId(null);
+      setNewPinValue("");
+    } finally {
+      setPinSavingId(null);
     }
   }
 
@@ -102,20 +116,13 @@ export function AdminTeachersClient({
         </Link>
       </div>
 
-      {issuedCodeBanner && (
-        <div className="flex flex-col justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 sm:flex-row sm:items-center">
-          <div>
-            <p className="font-bold">
-              24-Hour Single-Use Enrollment Code for {issuedCodeBanner.name}:
-            </p>
-            <p className="mt-1 font-mono text-base font-extrabold tracking-wider text-[#0F2942]">
-              {issuedCodeBanner.code}
-            </p>
-          </div>
+      {statusMessage && (
+        <div className="flex flex-col justify-between gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-950 sm:flex-row sm:items-center">
+          <p className="font-bold">{statusMessage}</p>
           <button
             type="button"
-            onClick={() => setIssuedCodeBanner(null)}
-            className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 font-bold text-amber-900 hover:bg-amber-100"
+            onClick={() => setStatusMessage(null)}
+            className="rounded-xl border border-emerald-300 bg-white px-3 py-1.5 font-bold text-emerald-900 hover:bg-emerald-100"
           >
             Dismiss
           </button>
@@ -124,8 +131,9 @@ export function AdminTeachersClient({
 
       {teachers.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          No teacher profiles submitted yet. Share the Teacher Login link and
-          Staff Access Password with your teachers.
+          No teacher profiles registered yet. Teachers can log in on the Teacher
+          Login tab with their 10-digit Mobile Number and Personal PIN to create
+          their profile &amp; ID card.
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -174,9 +182,9 @@ export function AdminTeachersClient({
                     <p className="text-xs font-semibold text-amber-700">
                       {t.qualification}
                     </p>
-                    <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                      <Phone className="h-3 w-3" />
-                      {t.mobileNumber}
+                    <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-slate-700">
+                      <Phone className="h-3 w-3 text-[#0F2942]" />
+                      Login Mobile: {t.mobileNumber}
                     </p>
                   </div>
                 </div>
@@ -184,12 +192,20 @@ export function AdminTeachersClient({
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => handleIssueEnrollmentCode(t)}
+                    onClick={() => {
+                      if (pinEditId === t.id) {
+                        setPinEditId(null);
+                        setNewPinValue("");
+                      } else {
+                        setPinEditId(t.id);
+                        setNewPinValue("");
+                      }
+                    }}
                     className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-                    title="Issue 24h Single-Use Enrollment Code / Reset PIN"
+                    title="Change or Reset Teacher's Personal Login PIN"
                   >
                     <KeyRound className="h-3.5 w-3.5" />
-                    Reset PIN
+                    Change PIN
                   </button>
                   <button
                     type="button"
@@ -208,6 +224,44 @@ export function AdminTeachersClient({
                   </button>
                 </div>
               </div>
+
+              {pinEditId === t.id && (
+                <form
+                  onSubmit={(e) => handleSetTeacherPin(t, e)}
+                  className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3"
+                >
+                  <input
+                    type="text"
+                    required
+                    minLength={4}
+                    maxLength={32}
+                    autoFocus
+                    value={newPinValue}
+                    onChange={(e) => setNewPinValue(e.target.value)}
+                    placeholder={`Enter new PIN for ${t.mobileNumber} (4-32 chars)`}
+                    className="min-w-[180px] flex-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={pinSavingId === t.id}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-50"
+                  >
+                    <Check className="h-3.5 w-3.5 text-amber-400" />
+                    {pinSavingId === t.id ? "Saving..." : "Save PIN"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPinEditId(null);
+                      setNewPinValue("");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Cancel
+                  </button>
+                </form>
+              )}
 
               <div className="mt-4 space-y-2 border-t border-slate-100 pt-3 text-xs">
                 {(t.fatherName || t.motherName || t.address) && (

@@ -1,7 +1,11 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import {
+  getSession,
+  SESSION_COOKIE_NAME,
+  signSessionToken,
+} from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
@@ -56,6 +60,34 @@ export async function PATCH(
 
     const body = await request.json();
 
+    // Admin-only action: directly set or change a teacher's Personal PIN
+    if (body.action === "set_pin") {
+      if (session.role !== "admin") {
+        return privateJson({ error: "Forbidden." }, { status: 403 });
+      }
+      const newPin = typeof body.pin === "string" ? body.pin.trim() : "";
+      if (newPin.length < 4 || newPin.length > 32) {
+        return privateJson(
+          { error: "Teacher PIN must be between 4 and 32 characters." },
+          { status: 400 }
+        );
+      }
+      const pinHash = await bcrypt.hash(newPin, 10);
+      const updated = await prisma.teacher.update({
+        where: { id },
+        data: {
+          pinHash,
+          pinVersion: { increment: 1 },
+          enrollmentCodeHash: null,
+          enrollmentCodeExpiresAt: null,
+        },
+        select: SAFE_TEACHER_SELECT,
+      });
+      return privateJson({
+        teacher: { ...updated, hasPin: true, hasEnrollmentCode: false },
+      });
+    }
+
     // Admin-only action: issue a fresh 24-hour single-use enrollment code (resets PIN & revokes sessions)
     if (body.action === "issue_enrollment_code") {
       if (session.role !== "admin") {
@@ -104,6 +136,19 @@ export async function PATCH(
       return privateJson(
         { error: "Please fill all required teacher profile fields accurately." },
         { status: 400 }
+      );
+    }
+
+    const duplicateMobile = await prisma.teacher.findFirst({
+      where: { mobileNumber, id: { not: id } },
+      select: { teacherCode: true },
+    });
+    if (duplicateMobile) {
+      return privateJson(
+        {
+          error: `Mobile number ${mobileNumber} is already registered to another teacher (${duplicateMobile.teacherCode}).`,
+        },
+        { status: 409 }
       );
     }
 
@@ -159,13 +204,33 @@ export async function PATCH(
       select: {
         ...SAFE_TEACHER_SELECT,
         pinHash: true,
+        pinVersion: true,
       },
     });
 
-    const { pinHash, ...rest } = teacher;
-    return privateJson({
+    const { pinHash, pinVersion, ...rest } = teacher;
+    const response = privateJson({
       teacher: { ...rest, hasPin: Boolean(pinHash) },
     });
+
+    if (session.role === "teacher" && session.teacherId === id) {
+      const token = await signSessionToken({
+        role: session.role,
+        email: session.email,
+        v: session.v,
+        teacherId: id,
+        tv: pinVersion,
+      });
+      response.cookies.set(SESSION_COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 30,
+      });
+    }
+
+    return response;
   } catch (error) {
     console.error("Update teacher error:", error);
     return privateJson(

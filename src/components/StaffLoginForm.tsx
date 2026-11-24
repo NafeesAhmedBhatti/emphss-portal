@@ -10,9 +10,8 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  Phone,
   ShieldCheck,
-  UserCheck,
-  UserPlus,
   Users,
 } from "lucide-react";
 
@@ -23,10 +22,7 @@ export function StaffLoginForm() {
     searchParams.get("tab") === "admin" ? "admin" : "teacher";
 
   const [mode, setMode] = useState<"teacher" | "admin">(initialTab);
-  const [teacherSubMode, setTeacherSubMode] = useState<"pin" | "passcode">(
-    "pin"
-  );
-  const [identifier, setIdentifier] = useState("");
+  const [mobileNumber, setMobileNumber] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -36,23 +32,29 @@ export function StaffLoginForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+
+    if (mode === "teacher") {
+      const digits = mobileNumber.replace(/\D/g, "");
+      if (digits.length !== 10) {
+        setError("Please enter your valid 10-digit mobile number.");
+        return;
+      }
+      if (password.trim().length < 4) {
+        setError("Please enter your Personal Teacher PIN (minimum 4 digits/characters).");
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
-      const apiMode =
-        mode === "admin"
-          ? "admin"
-          : teacherSubMode === "pin"
-          ? "teacher_pin"
-          : "teacher";
-
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mode: apiMode,
+          mode,
           email: mode === "admin" ? email : undefined,
-          identifier: apiMode === "teacher_pin" ? identifier : undefined,
+          mobileNumber: mode === "teacher" ? mobileNumber.replace(/\D/g, "") : undefined,
           password,
         }),
       });
@@ -138,65 +140,24 @@ export function StaffLoginForm() {
           )}
 
           {mode === "teacher" ? (
-            <>
-              {/* Sub-mode switcher: Returning Teacher PIN vs First-Time Staff Passcode */}
-              <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100/80 p-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTeacherSubMode("pin");
-                    setError("");
-                    setPassword("");
-                  }}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition-all ${
-                    teacherSubMode === "pin"
-                      ? "bg-white text-[#0F2942] shadow-xs"
-                      : "text-slate-600 hover:text-[#0F2942]"
-                  }`}
-                >
-                  <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  My PIN Login
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTeacherSubMode("passcode");
-                    setError("");
-                    setPassword("");
-                  }}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition-all ${
-                    teacherSubMode === "passcode"
-                      ? "bg-white text-[#0F2942] shadow-xs"
-                      : "text-slate-600 hover:text-[#0F2942]"
-                  }`}
-                >
-                  <UserPlus className="h-3.5 w-3.5 text-amber-600" />
-                  First-Time Setup
-                </button>
-              </div>
-
-              {teacherSubMode === "pin" ? (
-                <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-                    Teacher ID or Mobile Number
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="e.g., EMPHSS-T01 or 10-digit Mobile"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-                  />
-                </div>
-              ) : (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs leading-relaxed text-amber-950">
-                  First time creating your Teacher ID? Enter the{" "}
-                  <strong>Staff Access Password</strong> shared by the School
-                  Admin to register your profile and set your Personal PIN.
-                </div>
-              )}
-            </>
+            <div>
+              <label className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+                <Phone className="h-4 w-4 text-slate-400" />
+                Teacher Mobile Number
+              </label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                required
+                value={mobileNumber}
+                onChange={(e) =>
+                  setMobileNumber(e.target.value.replace(/\D/g, "").slice(0, 10))
+                }
+                placeholder="Enter your 10-digit mobile number"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+              />
+            </div>
           ) : (
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-700">
@@ -216,24 +177,20 @@ export function StaffLoginForm() {
           <div>
             <label className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
               <KeyRound className="h-4 w-4 text-slate-400" />
-              {mode === "admin"
-                ? "Admin Password"
-                : teacherSubMode === "pin"
-                ? "Personal Teacher PIN"
-                : "Staff Access Password"}
+              {mode === "teacher" ? "Personal Teacher PIN" : "Admin Password"}
             </label>
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"}
                 required
+                minLength={4}
+                maxLength={32}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={
-                  mode === "admin"
-                    ? "Enter admin password"
-                    : teacherSubMode === "pin"
-                    ? "Enter your personal PIN"
-                    : "Enter school staff access password"
+                  mode === "teacher"
+                    ? "Enter your Personal Teacher PIN"
+                    : "Enter admin password"
                 }
                 className="w-full rounded-xl border border-slate-300 bg-white py-3 pr-11 pl-4 text-sm text-slate-900 outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               />
@@ -250,6 +207,12 @@ export function StaffLoginForm() {
                 )}
               </button>
             </div>
+            {mode === "teacher" && (
+              <p className="mt-1.5 text-[11px] text-slate-500">
+                Your mobile number and PIN are saved to your Teacher ID. Use the
+                same PIN whenever you sign in.
+              </p>
+            )}
           </div>
 
           <button
@@ -265,11 +228,9 @@ export function StaffLoginForm() {
             ) : (
               <>
                 <Lock className="h-4 w-4 text-amber-400" />
-                {mode === "admin"
-                  ? "Sign In to Admin Panel"
-                  : teacherSubMode === "pin"
-                  ? "Sign In with My PIN"
-                  : "Continue to Profile Setup"}
+                {mode === "teacher"
+                  ? "Sign In to Teacher Portal"
+                  : "Sign In to Admin Panel"}
               </>
             )}
           </button>

@@ -117,12 +117,16 @@ export function TeacherPortalClient({
   initialPendingStudents = [],
   role,
   initialVerifiedTeacherId = "",
+  pendingMobile = "",
+  hasPendingPin = false,
 }: {
   initialTeachers: TeacherRecord[];
   students?: TeacherStudentLookupItem[];
   initialPendingStudents?: PendingStudentItem[];
   role: "teacher" | "admin";
   initialVerifiedTeacherId?: string;
+  pendingMobile?: string;
+  hasPendingPin?: boolean;
 }) {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -137,7 +141,10 @@ export function TeacherPortalClient({
   );
   const [approvalBusyId, setApprovalBusyId] = useState<string | null>(null);
   const [teachers, setTeachers] = useState<TeacherRecord[]>(initialTeachers);
-  const [form, setForm] = useState<TeacherFormState>(EMPTY_FORM);
+  const [form, setForm] = useState<TeacherFormState>(() => ({
+    ...EMPTY_FORM,
+    mobileNumber: pendingMobile,
+  }));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [creatingNew, setCreatingNew] = useState<boolean>(false);
   const [photoLoading, setPhotoLoading] = useState(false);
@@ -169,10 +176,15 @@ export function TeacherPortalClient({
   const [studentQuery, setStudentQuery] = useState("");
   const [studentClassFilter, setStudentClassFilter] = useState("MyClasses");
 
-  const activeTeacher = useMemo(
-    () => teachers.find((t) => t.id === selectedTeacherId) ?? teachers[0] ?? null,
-    [teachers, selectedTeacherId]
-  );
+  const activeTeacher = useMemo(() => {
+    if (role === "teacher") {
+      if (!verifiedTeacherId) return null;
+      return teachers.find((t) => t.id === verifiedTeacherId) ?? null;
+    }
+    return (
+      teachers.find((t) => t.id === selectedTeacherId) ?? teachers[0] ?? null
+    );
+  }, [role, teachers, selectedTeacherId, verifiedTeacherId]);
 
   function selectActiveTeacher(id: string) {
     const target = teachers.find((t) => t.id === id);
@@ -419,7 +431,12 @@ export function TeacherPortalClient({
       return;
     }
 
-    if (!editingId && role === "teacher" && form.pin.trim().length < 4) {
+    if (
+      !editingId &&
+      role === "teacher" &&
+      !hasPendingPin &&
+      form.pin.trim().length < 4
+    ) {
       setError("Please set a Personal Teacher PIN (4–32 characters).");
       return;
     }
@@ -796,7 +813,7 @@ export function TeacherPortalClient({
                   <p className="text-[11px] font-semibold text-slate-500 uppercase">
                     Active Faculty Profile
                   </p>
-                  {teachers.length > 1 ? (
+                  {role === "admin" && teachers.length > 1 ? (
                     <select
                       value={activeTeacher.id}
                       onChange={(e) => selectActiveTeacher(e.target.value)}
@@ -1143,6 +1160,8 @@ export function TeacherPortalClient({
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {editingId
                       ? "Update Personal Teacher PIN (Optional)"
+                      : hasPendingPin
+                      ? "Personal Teacher PIN (Saved from Login — Optional Change)"
                       : "Personal Teacher PIN * (4–32 chars)"}
                   </label>
                   <input
@@ -1156,6 +1175,8 @@ export function TeacherPortalClient({
                     placeholder={
                       editingId
                         ? "Leave blank to keep current PIN"
+                        : hasPendingPin
+                        ? "Leave blank to keep the PIN you entered at login"
                         : "Set a private PIN only you know"
                     }
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
@@ -1215,7 +1236,7 @@ export function TeacherPortalClient({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {teachers.length > 0 && (
+              {role === "admin" && teachers.length > 0 && (
                 <select
                   value={activeTeacher?.id ?? ""}
                   onChange={(e) => selectActiveTeacher(e.target.value)}
@@ -1353,7 +1374,7 @@ export function TeacherPortalClient({
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {teachers.length > 0 && (
+              {role === "admin" && teachers.length > 0 && (
                 <select
                   value={activeTeacher?.id ?? ""}
                   onChange={(e) => {
@@ -1475,7 +1496,7 @@ export function TeacherPortalClient({
       {/* TAB 3: Award Roll (Strictly for Form Teacher's Class) */}
       {activeTab === "award-roll" && (
         <div className="space-y-4">
-          {teachers.length > 0 && (
+          {role === "admin" && teachers.length > 0 && (
             <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
               <div>
                 <h2 className="font-heading text-base font-extrabold text-[#0F2942]">

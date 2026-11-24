@@ -113,7 +113,10 @@ export async function POST(request: Request) {
     const fatherName = cleanText(body.fatherName).toUpperCase();
     const motherName = cleanText(body.motherName).toUpperCase();
     const address = cleanText(body.address).toUpperCase();
-    const mobileNumber = cleanText(body.mobileNumber).replace(/\D/g, "");
+    const rawMobile =
+      cleanText(body.mobileNumber).replace(/\D/g, "") ||
+      (session.pendingMobile ?? "");
+    const mobileNumber = rawMobile;
     const qualification = cleanText(body.qualification).toUpperCase();
     const classesTaught = cleanText(body.classesTaught);
     const formTeacherClass = cleanText(body.formTeacherClass);
@@ -178,7 +181,11 @@ export async function POST(request: Request) {
       );
     }
 
-    if (session.role === "teacher" && (pin.length < 4 || pin.length > 32)) {
+    if (
+      session.role === "teacher" &&
+      !session.pendingPinHash &&
+      (pin.length < 4 || pin.length > 32)
+    ) {
       return privateJson(
         { error: "Please choose a personal Teacher PIN (4–32 characters)." },
         { status: 400 }
@@ -188,6 +195,19 @@ export async function POST(request: Request) {
       return privateJson(
         { error: "Teacher PIN must be between 4 and 32 characters." },
         { status: 400 }
+      );
+    }
+
+    const existingWithMobile = await prisma.teacher.findFirst({
+      where: { mobileNumber },
+      select: { id: true, teacherCode: true },
+    });
+    if (existingWithMobile) {
+      return privateJson(
+        {
+          error: `A teacher profile (${existingWithMobile.teacherCode}) is already registered with mobile number ${mobileNumber}. Please log in with that mobile number and your Personal PIN.`,
+        },
+        { status: 409 }
       );
     }
 
@@ -201,9 +221,11 @@ export async function POST(request: Request) {
       }
     }
 
-    const pinHash = pin ? await bcrypt.hash(pin, 10) : null;
+    const pinHash = pin
+      ? await bcrypt.hash(pin, 10)
+      : session.pendingPinHash ?? null;
     // If Admin didn't set a PIN upfront, issue a 24h single-use enrollment code
-    const rawEnrollmentCode = pin
+    const rawEnrollmentCode = pinHash
       ? null
       : crypto.randomBytes(4).toString("hex").toUpperCase();
     const enrollmentCodeHash = rawEnrollmentCode
