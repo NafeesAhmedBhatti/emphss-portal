@@ -39,17 +39,17 @@ function buildQrPayload(card: IdCardData): string {
 function getBackRules(type: "student" | "teacher"): string[] {
   if (type === "teacher") {
     return [
-      "Official Faculty ID issued by EMPHSS Bawli Administration.",
-      "Non-transferable; valid for authorized school faculty only.",
-      "Report loss immediately to the School Administration Office.",
-      "If found, return to EMPHSS Bawli (Thanamandi, Rajouri, J&K).",
+      "This card is for official faculty identification within school premises.",
+      "Strictly non-transferable and valid for active faculty members only.",
+      "Must be carried during school hours and official school duties.",
+      "In case of loss, report immediately to the School Administration.",
     ];
   }
   return [
-    "Carry this ID card daily in school premises & school transport.",
-    "Non-transferable; must be shown on demand by school staff.",
-    "Report loss immediately to your Class Form Teacher or Office.",
-    "If found, return to EMPHSS Bawli (Thanamandi, Rajouri, J&K).",
+    "Every student must wear this ID card daily inside school & transport.",
+    "This card is strictly non-transferable and must be produced on demand.",
+    "Keep the card clean and do not fold or scratch the QR verification code.",
+    "In case of loss, report immediately to your Class Form Teacher.",
   ];
 }
 
@@ -192,95 +192,69 @@ function drawBackSide(
   ctx.lineWidth = 4;
   ctx.strokeRect(2, 2, 956, 576);
 
-  // Header Navy Bar
+  // Clean Top Navy + Gold Accent Strip (No repeated school name or ID number)
   ctx.fillStyle = "#0F2942";
-  ctx.fillRect(0, 0, 960, 108);
-
-  // Gold accent strip
+  ctx.fillRect(0, 0, 960, 22);
   ctx.fillStyle = "#F59E0B";
-  ctx.fillRect(0, 108, 960, 8);
-
-  ctx.fillStyle = "#FBBF24";
-  ctx.font = "bold 18px sans-serif";
-  ctx.fillText("CARDHOLDER INSTRUCTIONS & QR VERIFICATION", 36, 42);
-
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 24px sans-serif";
-  ctx.fillText(
-    "English Medium Public Higher Secondary School, Bawli",
-    36,
-    78
-  );
+  ctx.fillRect(0, 22, 960, 6);
 
   // Left QR Box
   ctx.fillStyle = "#F8FAFC";
-  ctx.fillRect(36, 152, 240, 290);
-  ctx.strokeStyle = "#CBD5E1";
+  ctx.fillRect(48, 86, 260, 380);
+  ctx.strokeStyle = "#E2E8F0";
   ctx.lineWidth = 2;
-  ctx.strokeRect(36, 152, 240, 290);
+  ctx.strokeRect(48, 86, 260, 380);
 
   if (qrImg) {
-    ctx.drawImage(qrImg, 56, 168, 200, 200);
+    ctx.drawImage(qrImg, 68, 110, 220, 220);
   }
   ctx.fillStyle = "#0F2942";
-  ctx.font = "bold 15px sans-serif";
-  ctx.fillText("SCAN TO VERIFY ID", 84, 395);
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText("SCAN FOR DETAILS", 100, 375);
   ctx.fillStyle = "#64748B";
-  ctx.font = "bold 14px monospace";
-  ctx.fillText(card.idNumber, 105, 420);
+  ctx.font = "14px sans-serif";
+  ctx.fillText("Digital Verification", 118, 402);
 
   // Right Rules & Guidelines
   ctx.fillStyle = "#0F2942";
-  ctx.font = "bold 22px sans-serif";
-  ctx.fillText("RULES & REGULATIONS", 310, 180);
+  ctx.font = "bold 24px sans-serif";
+  ctx.fillText("RULES & REGULATIONS", 348, 122);
 
   ctx.strokeStyle = "#E2E8F0";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(310, 198);
-  ctx.lineTo(920, 198);
+  ctx.moveTo(348, 144);
+  ctx.lineTo(912, 144);
   ctx.stroke();
 
   const rules = getBackRules(card.type);
-  let ry = 240;
+  let ry = 198;
   rules.forEach((rule, idx) => {
     ctx.fillStyle = "#F59E0B";
-    ctx.font = "bold 18px sans-serif";
-    ctx.fillText(`${idx + 1}.`, 310, ry);
+    ctx.font = "bold 19px sans-serif";
+    ctx.fillText(`${idx + 1}.`, 348, ry);
 
     ctx.fillStyle = "#1E293B";
-    ctx.font = "500 17px sans-serif";
-    ctx.fillText(rule.slice(0, 68), 340, ry);
-    ry += 44;
+    ctx.font = "500 18px sans-serif";
+    ctx.fillText(rule.slice(0, 66), 380, ry);
+    ry += 56;
   });
 
-  // Return Box
-  ctx.fillStyle = "#FEF3C7";
-  ctx.fillRect(310, 422, 610, 66);
-  ctx.fillStyle = "#92400E";
-  ctx.font = "bold 15px sans-serif";
-  ctx.fillText("IF FOUND, PLEASE RETURN TO:", 328, 448);
+  // Clean Bottom Authority Line
+  ctx.strokeStyle = "#F1F5F9";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(348, 440);
+  ctx.lineTo(912, 440);
+  ctx.stroke();
+
+  ctx.fillStyle = "#64748B";
+  ctx.font = "15px sans-serif";
+  ctx.fillText("Official Identity Card • Back Side", 348, 476);
+
   ctx.fillStyle = "#0F2942";
   ctx.font = "bold 16px sans-serif";
-  ctx.fillText(
-    "EMPHSS Office, Bawli (Thanamandi, Distt. Rajouri, J&K) • https://emphss.vercel.app",
-    328,
-    473
-  );
-
-  // Footer strip
-  ctx.fillStyle = "#F8FAFC";
-  ctx.fillRect(2, 520, 956, 58);
-  ctx.fillStyle = "#475569";
-  ctx.font = "15px sans-serif";
-  ctx.fillText(
-    `EMPHSS, Bawli • Back Side (${card.sessionOrRole})`,
-    36,
-    555
-  );
-  ctx.fillStyle = "#0F2942";
-  ctx.font = "bold 15px sans-serif";
-  ctx.fillText("Issuing Authority: Principal, EMPHSS", 660, 555);
+  ctx.fillText("Issuing Authority: Principal", 700, 476);
 
   ctx.restore();
 }
@@ -447,83 +421,60 @@ export function IdCardPreview({
           </div>
         </div>
       ) : (
-        /* BACK SIDE (COMPACT CARD SIZE MATCHING FRONT SIDE) */
+        /* BACK SIDE (CLEAN COMPACT CARD — NO REPEATED SCHOOL HEADER OR ID) */
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg sm:rounded-3xl">
-          {/* Header — Identical Compact Height to Front Side */}
-          <div className="border-b-4 border-amber-500 bg-gradient-to-r from-[#0F2942] to-[#173E63] px-3.5 py-3 text-white sm:px-6 sm:py-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <p className="whitespace-nowrap text-[9.5px] font-bold tracking-normal text-amber-300 uppercase sm:text-[11px] sm:tracking-wider">
-                  EMPHSS Bawli • Rules &amp; QR Verification
-                </p>
-                <h3 className="font-heading mt-0.5 text-[11px] leading-snug font-bold text-white sm:text-base">
-                  English Medium Public Higher Secondary School, Bawli
-                </h3>
-              </div>
-              <div className="shrink-0 rounded-lg border border-amber-400/40 bg-white/10 px-2 py-1 text-right sm:rounded-xl sm:px-3.5 sm:py-1.5">
-                <p className="text-[8px] font-semibold tracking-wider text-amber-200 uppercase sm:text-[10px]">
-                  {card.type === "student" ? "Student ID" : "Teacher ID"}
-                </p>
-                <p className="font-heading text-[11px] font-bold text-white sm:text-sm">
-                  {card.idNumber}
-                </p>
-              </div>
-            </div>
-          </div>
+          {/* Thin Top Accent Bar */}
+          <div className="h-2.5 bg-gradient-to-r from-[#0F2942] via-[#173E63] to-amber-500" />
 
-          {/* Back Body: Compact Side-by-Side QR Scanner + Small Rules (Mobile & Desktop) */}
-          <div className="p-3.5 sm:p-5">
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-3 sm:gap-5 sm:pb-3.5">
-              {/* Compact Left QR Box (Same Footprint as Front Photo Box) */}
-              <div className="flex shrink-0 flex-col items-center rounded-xl border border-slate-200 bg-slate-50 p-1.5 text-center sm:rounded-2xl sm:p-2.5">
-                <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white p-1 sm:h-24 sm:w-24">
+          {/* Back Body: Compact Side-by-Side QR Scanner + Rules */}
+          <div className="p-4 sm:p-6">
+            <div className="flex items-center gap-3.5 sm:gap-6">
+              {/* Compact Left QR Box */}
+              <div className="flex shrink-0 flex-col items-center rounded-xl border border-slate-200 bg-slate-50 p-2 text-center sm:rounded-2xl sm:p-3">
+                <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 sm:h-28 sm:w-28">
                   {qrDataUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={qrDataUrl}
-                      alt={`QR Code for ${card.idNumber}`}
+                      alt="QR Verification Code"
                       className="h-full w-full object-contain"
                     />
                   ) : (
                     <QrCode className="h-8 w-8 text-slate-300" />
                   )}
                 </div>
-                <p className="mt-1 flex items-center gap-0.5 text-[8.5px] font-extrabold tracking-tight text-[#0F2942] uppercase sm:text-[10px]">
-                  <ShieldCheck className="h-2.5 w-2.5 shrink-0 text-emerald-600 sm:h-3 sm:w-3" />
-                  SCAN ID
+                <p className="mt-1.5 flex items-center gap-1 text-[9px] font-extrabold tracking-tight text-[#0F2942] uppercase sm:text-[10px]">
+                  <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-600" />
+                  SCAN FOR DETAILS
                 </p>
               </div>
 
               {/* Compact Right Rules List */}
               <div className="min-w-0 flex-1">
-                <p className="font-heading text-[10px] font-extrabold tracking-wider text-[#0F2942] uppercase sm:text-xs">
-                  Cardholder Instructions &amp; Rules
+                <p className="font-heading border-b border-slate-100 pb-1.5 text-[11px] font-extrabold tracking-wider text-[#0F2942] uppercase sm:text-xs">
+                  Rules &amp; Regulations
                 </p>
-                <ul className="mt-1.5 space-y-1 sm:space-y-1.5">
+                <ul className="mt-2 space-y-1.5 sm:space-y-2">
                   {rules.map((rule, idx) => (
                     <li
                       key={rule}
-                      className="flex items-start gap-1.5 text-[10px] leading-tight text-slate-700 sm:text-xs sm:leading-snug"
+                      className="flex items-start gap-1.5 text-[10.5px] leading-snug text-slate-700 sm:text-xs"
                     >
-                      <span className="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-amber-100 text-[8.5px] font-bold text-amber-900 sm:h-4 sm:w-4 sm:text-[9.5px]">
+                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-100 text-[9px] font-bold text-amber-900">
                         {idx + 1}
                       </span>
                       <span>{rule}</span>
                     </li>
                   ))}
                 </ul>
-              </div>
-            </div>
 
-            {/* Compact Return & Authority Footer Strip */}
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[10px] sm:text-xs">
-              <span className="font-semibold text-[#0F2942]">
-                <strong>Return If Found:</strong> EMPHSS Office, Bawli
-                (Thanamandi, Rajouri)
-              </span>
-              <span className="font-bold text-amber-900">
-                Principal, EMPHSS
-              </span>
+                <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[10px] text-slate-500 sm:text-[11px]">
+                  <span>Official Identity Card</span>
+                  <span className="font-bold text-[#0F2942]">
+                    Issuing Authority: Principal
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
