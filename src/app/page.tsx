@@ -251,7 +251,7 @@ export default async function HomePage() {
             </div>
           </div>
 
-          {notices.length === 0 && (
+          {autoHolidays.length === 0 && notices.length === 0 ? (
             <div className="mt-5 rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-white p-6 shadow-xs sm:p-8">
               <div className="flex items-start gap-3">
                 <Quote className="mt-1 h-7 w-7 shrink-0 text-amber-500" />
@@ -268,9 +268,7 @@ export default async function HomePage() {
                 </div>
               </div>
             </div>
-          )}
-
-          {(autoHolidays.length > 0 || notices.length > 0) && (
+          ) : (
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               {autoHolidays.map((h) => {
                 const [y, m, d] = h.date.split("-");

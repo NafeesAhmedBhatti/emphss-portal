@@ -47,8 +47,15 @@ const FIXED_ANNUAL_HOLIDAYS: { mmdd: string; title: string; description: string 
   },
 ];
 
-// All-India & State Official Gazetted Holidays (2027)
+// All-India & State Official Gazetted Holidays (2026-2027)
 const DATED_HOLIDAYS: HolidayItem[] = [
+  // Late 2026
+  {
+    date: "2026-11-24",
+    title: "Guru Nanak Dev Ji's Birthday — School Holiday",
+    description:
+      "School will remain closed on account of Guru Nanak Dev Ji's Birthday.",
+  },
   // 2027 All-India Gazetted Holidays
   {
     date: "2027-03-06",
