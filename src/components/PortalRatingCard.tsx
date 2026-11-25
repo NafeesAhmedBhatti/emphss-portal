@@ -13,24 +13,70 @@ const STAR_LABELS: Record<number, string> = {
   5: "5 Stars • Excellent — Loved This Portal!",
 };
 
+const TEACHER_ROLE_OPTIONS = [
+  {
+    value: "Faculty / School Teacher",
+    label: "Faculty / School Teacher",
+    badge: "Teacher",
+  },
+  {
+    value: "Principal",
+    label: "Principal",
+    badge: "Principal",
+  },
+  {
+    value: "School Staff",
+    label: "School Staff",
+    badge: "Staff",
+  },
+];
+
+const STUDENT_CLASS_OPTIONS = [
+  { value: "", label: "Select Your Class (optional)" },
+  ...CLASS_ORDER.map((c) => ({
+    value: c,
+    label:
+      c === "Nursery" || c === "LKG" || c === "UKG"
+        ? `Student • ${c}`
+        : `Student • Class ${c}`,
+  })),
+  {
+    value: "Parent / Guardian",
+    label: "Parent / Guardian",
+  },
+];
+
 export function PortalRatingCard({
   initialAverage = 0,
   initialTotal = 0,
+  portalMode = "student",
+  defaultName = "",
 }: {
   initialAverage?: number;
   initialTotal?: number;
+  portalMode?: "student" | "teacher" | "admin";
+  defaultName?: string;
 }) {
+  const isStaffMode = portalMode === "teacher" || portalMode === "admin";
   const [averageStars, setAverageStars] = useState(initialAverage);
   const [totalRatings, setTotalRatings] = useState(initialTotal);
   const [selectedStars, setSelectedStars] = useState<number>(0);
   const [hoverStars, setHoverStars] = useState<number>(0);
-  const [studentName, setStudentName] = useState("");
-  const [className, setClassName] = useState("");
+  const [studentName, setStudentName] = useState(defaultName);
+  const [className, setClassName] = useState(
+    isStaffMode ? "Faculty / School Teacher" : ""
+  );
   const [comment, setComment] = useState("");
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (defaultName && !studentName) {
+      setStudentName(defaultName);
+    }
+  }, [defaultName, studentName]);
 
   useEffect(() => {
     let mounted = true;
@@ -46,8 +92,19 @@ export function PortalRatingCard({
         }
         if (data.myRating && typeof data.myRating.stars === "number") {
           setSelectedStars(data.myRating.stars);
-          setStudentName(data.myRating.studentName || "");
-          setClassName(data.myRating.className || "");
+          setStudentName(data.myRating.studentName || defaultName || "");
+          if (isStaffMode) {
+            const validStaffRole = TEACHER_ROLE_OPTIONS.some(
+              (r) => r.value === data.myRating.className
+            );
+            setClassName(
+              validStaffRole
+                ? data.myRating.className
+                : "Faculty / School Teacher"
+            );
+          } else {
+            setClassName(data.myRating.className || "");
+          }
           setComment(data.myRating.comment || "");
           setHasSubmitted(true);
         }
@@ -56,7 +113,7 @@ export function PortalRatingCard({
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [defaultName, isStaffMode]);
 
   const activeStarCount = hoverStars || selectedStars;
 
@@ -75,7 +132,9 @@ export function PortalRatingCard({
         body: JSON.stringify({
           stars: selectedStars,
           studentName,
-          className,
+          className: isStaffMode
+            ? className || "Faculty / School Teacher"
+            : className,
           comment,
         }),
       });
@@ -107,7 +166,11 @@ export function PortalRatingCard({
         <div className="min-w-0 flex-1">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-900">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-            <span>Student &amp; Faculty Rating</span>
+            <span>
+              {isStaffMode
+                ? "Faculty & Staff Portal Rating"
+                : "Student & Parent Portal Rating"}
+            </span>
           </span>
           <h2 className="font-heading mt-2 text-lg font-extrabold text-[#0F2942] sm:text-xl">
             Rate the EMPHSS Digital Portal
@@ -244,35 +307,29 @@ export function PortalRatingCard({
                     type="text"
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
-                    placeholder="Your Name (optional)"
+                    placeholder={
+                      isStaffMode
+                        ? "Faculty / Staff Name (optional)"
+                        : "Your Name (optional)"
+                    }
                     maxLength={60}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942]"
                   />
                   <CustomSelect
-                    ariaLabel="Your Role or Class (optional)"
+                    ariaLabel={
+                      isStaffMode ? "Select Staff Role" : "Select Your Class"
+                    }
                     value={className}
                     onChange={setClassName}
                     size="sm"
-                    placeholder="Role / Class (optional)"
-                    options={[
-                      { value: "", label: "Role / Class (optional)" },
-                      {
-                        value: "Faculty (Teacher)",
-                        label: "Faculty / School Teacher",
-                        badge: "Staff",
-                      },
-                      {
-                        value: "Parent / Guardian",
-                        label: "Parent / Guardian",
-                      },
-                      ...CLASS_ORDER.map((c) => ({
-                        value: c,
-                        label:
-                          c === "Nursery" || c === "LKG" || c === "UKG"
-                            ? `Student • ${c}`
-                            : `Student • Class ${c}`,
-                      })),
-                    ]}
+                    placeholder={
+                      isStaffMode
+                        ? "Select Staff Role"
+                        : "Select Your Class (optional)"
+                    }
+                    options={
+                      isStaffMode ? TEACHER_ROLE_OPTIONS : STUDENT_CLASS_OPTIONS
+                    }
                   />
                 </div>
 

@@ -34,6 +34,7 @@ import { compressStudentPhoto } from "@/lib/image-utils";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { CustomSelect } from "@/components/CustomSelect";
+import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
 
 export interface TeacherRecord {
   id: string;
@@ -138,7 +139,7 @@ export function TeacherPortalClient({
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<
-    "profile" | "approvals" | "students" | "award-roll"
+    "profile" | "approvals" | "students" | "award-roll" | "developer"
   >("profile");
   const [students, setStudents] = useState<TeacherStudentLookupItem[]>(
     initialActiveStudents
@@ -1732,6 +1733,14 @@ export function TeacherPortalClient({
         </div>
       )}
 
+      {/* Built by Nafees Ahmed Bhatti — Inside Teacher Portal */}
+      {activeTab === "developer" && (
+        <DeveloperProfileContent
+          portalMode="teacher"
+          defaultName={activeTeacher?.fullName ?? ""}
+        />
+      )}
+
       {/* Teacher ID Card Modal */}
       {idCardTeacher && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs">
@@ -1777,9 +1786,13 @@ export function TeacherPortalClient({
       </div>
 
       <footer className="no-print border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-500">
-        <Link
-          href="/developer"
-          className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1 transition-colors hover:border-[#0F2942]/30"
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("developer");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1 transition-colors hover:border-[#0F2942]/30"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -1792,7 +1805,7 @@ export function TeacherPortalClient({
             <strong className="text-[#0F2942]">Nafees Ahmed Bhatti</strong>
           </span>
           <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-        </Link>
+        </button>
       </footer>
 
       {pinPrompt && (

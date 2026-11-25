@@ -15,6 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -34,6 +35,7 @@ export function AdminShell({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showDeveloperProfile, setShowDeveloperProfile] = useState(false);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -98,11 +100,12 @@ export function AdminShell({
           <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-3 py-2 sm:px-6">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const active = pathname === item.href;
+              const active = !showDeveloperProfile && pathname === item.href;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={() => setShowDeveloperProfile(false)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 sm:text-sm ${
                     active
                       ? "bg-amber-500 text-[#0F2942]"
@@ -123,12 +126,15 @@ export function AdminShell({
             <div className="flex flex-col gap-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href;
+                const active = !showDeveloperProfile && pathname === item.href;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={() => {
+                      setShowDeveloperProfile(false);
+                      setMobileMenuOpen(false);
+                    }}
                     className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
                       active
                         ? "bg-amber-500 text-[#0F2942]"
@@ -166,13 +172,21 @@ export function AdminShell({
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-        {children}
+        {showDeveloperProfile ? (
+          <DeveloperProfileContent portalMode="admin" defaultName="PRINCIPAL / ADMIN" />
+        ) : (
+          children
+        )}
       </main>
 
       <footer className="border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-500">
-        <Link
-          href="/developer"
-          className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1 transition-colors hover:border-[#0F2942]/30"
+        <button
+          type="button"
+          onClick={() => {
+            setShowDeveloperProfile(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1 transition-colors hover:border-[#0F2942]/30"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -185,7 +199,7 @@ export function AdminShell({
             <strong className="text-[#0F2942]">Nafees Ahmed Bhatti</strong>
           </span>
           <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-        </Link>
+        </button>
       </footer>
     </div>
   );
