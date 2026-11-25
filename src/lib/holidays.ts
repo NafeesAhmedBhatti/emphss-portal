@@ -150,14 +150,15 @@ function getIstDateString(offsetDays = 0): string {
 }
 
 /**
- * Returns holidays occurring today or tomorrow (in IST).
- * Automatically disappears the day after the holiday passes.
+ * Returns holidays occurring today, tomorrow, or in 2 days (in IST).
+ * Automatically appears 2 days before a holiday and disappears the day after the holiday passes.
  */
 export function getUpcomingAutoHolidays(): (HolidayItem & { label: string })[] {
   const today = getIstDateString(0);
   const tomorrow = getIstDateString(1);
+  const inTwoDays = getIstDateString(2);
   const currentYear = today.slice(0, 4);
-  const nextYear = tomorrow.slice(0, 4);
+  const nextYear = inTwoDays.slice(0, 4);
 
   const allHolidays: HolidayItem[] = [...DATED_HOLIDAYS];
   for (const fixed of FIXED_ANNUAL_HOLIDAYS) {
@@ -181,6 +182,8 @@ export function getUpcomingAutoHolidays(): (HolidayItem & { label: string })[] {
       results.push({ ...h, label: "Today • School Closed" });
     } else if (h.date === tomorrow) {
       results.push({ ...h, label: "Tomorrow • Holiday Notice" });
+    } else if (h.date === inTwoDays) {
+      results.push({ ...h, label: "In 2 Days • Holiday Notice" });
     }
   }
   return results;

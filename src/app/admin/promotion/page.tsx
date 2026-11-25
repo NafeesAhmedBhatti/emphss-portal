@@ -16,10 +16,15 @@ export default async function AdminPromotionPage() {
     prisma.schoolSettings.findUnique({ where: { id: "main" } }),
     prisma.student.findMany({
       where: { status: "Active" },
-      orderBy: [{ currentClass: "asc" }, { studentName: "asc" }],
+      orderBy: [
+        { currentClass: "asc" },
+        { rollNumber: "asc" },
+        { studentName: "asc" },
+      ],
       select: {
         id: true,
         referenceId: true,
+        rollNumber: true,
         studentName: true,
         fatherName: true,
         currentClass: true,
@@ -27,6 +32,7 @@ export default async function AdminPromotionPage() {
     }),
     prisma.promotionLog.findMany({
       orderBy: { createdAt: "desc" },
+      take: 25,
     }),
   ]);
 

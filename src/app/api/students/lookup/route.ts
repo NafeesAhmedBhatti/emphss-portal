@@ -11,10 +11,21 @@ export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
     const body = await request.json();
+    const lookupMode =
+      body.lookupMode === "class_roll" ? "class_roll" : "reference_id";
     const referenceId =
       typeof body.referenceId === "string"
         ? body.referenceId.trim().toUpperCase()
         : "";
+    const currentClass =
+      typeof body.currentClass === "string" ? body.currentClass.trim() : "";
+    const rollNumber =
+      typeof body.rollNumber === "number"
+        ? body.rollNumber
+        : typeof body.rollNumber === "string" && body.rollNumber.trim()
+        ? Number.parseInt(body.rollNumber.trim(), 10)
+        : Number.NaN;
+
     const dateOfBirth =
       typeof body.dateOfBirth === "string" ? body.dateOfBirth.trim() : "";
     const mobileNumber =
@@ -26,18 +37,44 @@ export async function POST(request: Request) {
         ? body.motherName.trim().toLowerCase()
         : "";
 
-    if (!referenceId || !dateOfBirth || !/^\d{10}$/.test(mobileNumber) || !motherName) {
+    if (!dateOfBirth || !/^\d{10}$/.test(mobileNumber) || !motherName) {
       return privateJson(
         {
           error:
-            "Please enter Student ID, Date of Birth, 10-digit Mobile Number, and Mother's Name.",
+            "Please enter Date of Birth, 10-digit Mobile Number, and Mother's Name.",
         },
         { status: 400 }
       );
     }
 
-    const rateKey = `stu-lookup:${ip}:${referenceId}`;
-    const rl = await checkRateLimit(rateKey, 5, 15 * 60_000);
+    if (lookupMode === "class_roll") {
+      if (
+        !currentClass ||
+        Number.isNaN(rollNumber) ||
+        rollNumber < 1 ||
+        rollNumber > 500
+      ) {
+        return privateJson(
+          { error: "Please select your Class and enter your valid Roll Number." },
+          { status: 400 }
+        );
+      }
+    } else if (!referenceId) {
+      return privateJson(
+        {
+          error:
+            "Please enter your Student ID (or switch to Class & Roll No. login).",
+        },
+        { status: 400 }
+      );
+    }
+
+    const identifierKey =
+      lookupMode === "class_roll"
+        ? `${currentClass}#${rollNumber}`
+        : referenceId;
+    const rateKey = `stu-lookup:${ip}:${identifierKey}`;
+    const rl = await checkRateLimit(rateKey, 6, 15 * 60_000);
     if (!rl.allowed) {
       return privateJson(
         {
@@ -49,21 +86,41 @@ export async function POST(request: Request) {
       );
     }
 
-    const student = await prisma.student.findUnique({
-      where: { referenceId },
-    });
+    let student = null;
+    if (lookupMode === "class_roll") {
+      const candidates = await prisma.student.findMany({
+        where: {
+          currentClass,
+          rollNumber,
+          dateOfBirth,
+          mobileNumber,
+        },
+      });
+      student =
+        candidates.find(
+          (c) => c.motherName.trim().toLowerCase() === motherName
+        ) ?? null;
+    } else {
+      const found = await prisma.student.findUnique({
+        where: { referenceId },
+      });
+      if (
+        found &&
+        found.dateOfBirth === dateOfBirth &&
+        found.mobileNumber === mobileNumber &&
+        found.motherName.trim().toLowerCase() === motherName
+      ) {
+        student = found;
+      }
+    }
 
-    const matches =
-      student &&
-      student.dateOfBirth === dateOfBirth &&
-      student.mobileNumber === mobileNumber &&
-      student.motherName.trim().toLowerCase() === motherName;
-
-    if (!matches) {
+    if (!student) {
       return privateJson(
         {
           error:
-            "Details did not match. Please verify your Student ID, Date of Birth, Parent Mobile Number, and Mother's Name.",
+            lookupMode === "class_roll"
+              ? "Details did not match. Please check your Class, Roll No., Date of Birth, Parent Mobile Number, and Mother's Name."
+              : "Details did not match. Please check your Student ID, Date of Birth, Parent Mobile Number, and Mother's Name.",
         },
         { status: 401 }
       );

@@ -19,6 +19,13 @@ import {
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { DobPicker } from "@/components/DobPicker";
 import { CustomSelect } from "@/components/CustomSelect";
+import {
+  BASE_CLASS_ORDER,
+  CLASS_SECTIONS,
+  HIGHER_SECONDARY_STREAMS,
+  formatFullClassName,
+  parseClassSelection,
+} from "@/lib/constants";
 
 interface StudentProfile {
   id: string;
@@ -62,7 +69,12 @@ const CORRECTION_FIELDS = [
 export function StudentPortalClient() {
   const router = useRouter();
   const [initializing, setInitializing] = useState(true);
+  const [lookupMode, setLookupMode] = useState<"class_roll" | "reference_id">(
+    "class_roll"
+  );
   const [referenceId, setReferenceId] = useState("");
+  const [currentClass, setCurrentClass] = useState("");
+  const [rollNumber, setRollNumber] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
   const [motherName, setMotherName] = useState("");
@@ -147,7 +159,10 @@ export function StudentPortalClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          lookupMode,
           referenceId,
+          currentClass,
+          rollNumber,
           dateOfBirth,
           mobileNumber,
           motherName,
@@ -483,19 +498,169 @@ export function StudentPortalClient() {
             Protected by 4-Factor Student Privacy Verification
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Student ID *
-            </label>
-            <input
-              type="text"
-              required
-              value={referenceId}
-              onChange={(e) => setReferenceId(e.target.value.toUpperCase())}
-              placeholder="e.g., EMPHSS-001"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold tracking-wide text-[#0F2942] uppercase outline-none focus:border-[#0F2942]"
-            />
+          {/* Toggle: Login by Class & Roll No. OR by Student ID */}
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setLookupMode("class_roll");
+                setError("");
+              }}
+              className={`rounded-lg py-2 text-xs font-bold transition-all ${
+                lookupMode === "class_roll"
+                  ? "bg-[#0F2942] text-white shadow-2xs"
+                  : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
+              }`}
+            >
+              Class &amp; Roll No.
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLookupMode("reference_id");
+                setError("");
+              }}
+              className={`rounded-lg py-2 text-xs font-bold transition-all ${
+                lookupMode === "reference_id"
+                  ? "bg-[#0F2942] text-white shadow-2xs"
+                  : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
+              }`}
+            >
+              Student ID
+            </button>
           </div>
+
+          {lookupMode === "class_roll" ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Class *
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Select Class"
+                    value={parseClassSelection(currentClass).baseClass}
+                    placeholder="Select Class"
+                    options={[
+                      { value: "", label: "Select Class" },
+                      ...BASE_CLASS_ORDER.map((cls) => ({
+                        value: cls,
+                        label:
+                          cls === "Nursery" || cls === "LKG" || cls === "UKG"
+                            ? cls
+                            : `Class ${cls}`,
+                        badge:
+                          cls === "2nd" || cls === "3rd"
+                            ? "Sec A/B"
+                            : cls === "11th" || cls === "12th"
+                            ? "Stream"
+                            : undefined,
+                      })),
+                    ]}
+                    onChange={(base) => {
+                      if (base === "2nd" || base === "3rd") {
+                        setCurrentClass(formatFullClassName(base, "Section A"));
+                      } else if (base === "11th" || base === "12th") {
+                        setCurrentClass(formatFullClassName(base, "Medical"));
+                      } else {
+                        setCurrentClass(base);
+                      }
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Roll No. *
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={500}
+                    required
+                    value={rollNumber}
+                    onChange={(e) => setRollNumber(e.target.value)}
+                    placeholder="e.g. 1"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-[#0F2942] outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942]"
+                  />
+                </div>
+              </div>
+
+              {(parseClassSelection(currentClass).baseClass === "2nd" ||
+                parseClassSelection(currentClass).baseClass === "3rd") && (
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
+                  <span className="pl-2 text-xs font-bold text-slate-500">
+                    Section:
+                  </span>
+                  <div className="grid flex-1 grid-cols-2 gap-1.5">
+                    {CLASS_SECTIONS.map((sec) => {
+                      const base = parseClassSelection(currentClass).baseClass;
+                      const full = formatFullClassName(base, sec);
+                      const active = currentClass === full;
+                      return (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => setCurrentClass(full)}
+                          className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+                            active
+                              ? "bg-[#0F2942] text-white shadow-2xs"
+                              : "bg-white text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          {sec}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {(parseClassSelection(currentClass).baseClass === "11th" ||
+                parseClassSelection(currentClass).baseClass === "12th") && (
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
+                  <span className="pl-2 text-xs font-bold text-slate-500">
+                    Stream:
+                  </span>
+                  <div className="grid flex-1 grid-cols-2 gap-1.5">
+                    {HIGHER_SECONDARY_STREAMS.map((stream) => {
+                      const base = parseClassSelection(currentClass).baseClass;
+                      const full = formatFullClassName(base, stream);
+                      const active = currentClass === full;
+                      return (
+                        <button
+                          key={stream}
+                          type="button"
+                          onClick={() => setCurrentClass(full)}
+                          className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+                            active
+                              ? "bg-[#0F2942] text-white shadow-2xs"
+                              : "bg-white text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          {stream}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Student ID *
+              </label>
+              <input
+                type="text"
+                required
+                value={referenceId}
+                onChange={(e) => setReferenceId(e.target.value.toUpperCase())}
+                placeholder="e.g. EMPHSS-001"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold tracking-wide text-[#0F2942] uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942]"
+              />
+            </div>
+          )}
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">

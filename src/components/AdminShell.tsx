@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Bell,
+  ClipboardList,
   GraduationCap,
   LayoutDashboard,
   LogOut,
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/students", label: "Students", icon: Users },
   { href: "/admin/teachers", label: "Teachers", icon: UserCheck },
+  { href: "/admin/award-rolls", label: "Award Rolls", icon: ClipboardList },
   { href: "/admin/settings", label: "Notices & Settings", icon: Bell },
   { href: "/admin/promotion", label: "Class Promotion", icon: TrendingUp },
 ];
