@@ -73,12 +73,6 @@ export function PortalRatingCard({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (defaultName && !studentName) {
-      setStudentName(defaultName);
-    }
-  }, [defaultName, studentName]);
-
-  useEffect(() => {
     let mounted = true;
     fetch("/api/ratings", { cache: "no-store" })
       .then((res) => res.json())
