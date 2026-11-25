@@ -19,14 +19,14 @@ interface AwardRollStudent {
   subjects: string;
 }
 
-const EXAM_OPTIONS = ["T1", "T2", "Half Yearly", "Annual"];
+const EXAM_OPTIONS = ["U1", "U2", "T1", "U3", "T2"];
 
 export function AwardRollClient({
   formTeacherClass,
 }: {
   formTeacherClass: string;
 }) {
-  const [examName, setExamName] = useState("T1");
+  const [examName, setExamName] = useState("U1");
   const [section, setSection] = useState("A");
   const [maxMarks, setMaxMarks] = useState(50);
   const [sessionName, setSessionName] = useState("2026-27");

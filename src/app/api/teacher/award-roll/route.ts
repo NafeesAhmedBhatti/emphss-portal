@@ -24,7 +24,7 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const className = (searchParams.get("className") || "").trim();
-  const examName = (searchParams.get("examName") || "T1").trim().slice(0, 30);
+  const examName = (searchParams.get("examName") || "U1").trim().slice(0, 30);
 
   if (!CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
     return privateJson(

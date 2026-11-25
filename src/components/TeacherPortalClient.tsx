@@ -306,37 +306,30 @@ export function TeacherPortalClient({
     [assignedClassSet]
   );
 
+  const assignedStudentsCount = useMemo(
+    () => students.filter((s) => assignedClassSet.has(s.currentClass)).length,
+    [students, assignedClassSet]
+  );
+
   const filteredStudents = useMemo(() => {
     const q = studentQuery.trim().toLowerCase();
     return students.filter((s) => {
-      // When searching by name, ID, father name, or mobile, search across ALL classes
-      if (q) {
-        const matchesSearch =
-          s.studentName.toLowerCase().includes(q) ||
-          s.referenceId.toLowerCase().includes(q) ||
-          s.fatherName.toLowerCase().includes(q) ||
-          s.mobileNumber.includes(q);
-        if (!matchesSearch) return false;
-        if (
-          studentClassFilter !== "MyClasses" &&
-          studentClassFilter !== "All" &&
-          s.currentClass !== studentClassFilter
-        ) {
-          return false;
-        }
-        return true;
-      }
+      if (!assignedClassSet.has(s.currentClass)) return false;
 
-      // Default view: show only students from the teacher's assigned classes
-      if (studentClassFilter === "MyClasses") {
-        if (assignedClassSet.size === 0) return false;
-        return assignedClassSet.has(s.currentClass);
-      }
-
-      if (studentClassFilter !== "All" && s.currentClass !== studentClassFilter) {
+      if (
+        studentClassFilter !== "MyClasses" &&
+        s.currentClass !== studentClassFilter
+      ) {
         return false;
       }
-      return true;
+
+      if (!q) return true;
+      return (
+        s.studentName.toLowerCase().includes(q) ||
+        s.referenceId.toLowerCase().includes(q) ||
+        s.fatherName.toLowerCase().includes(q) ||
+        s.mobileNumber.includes(q)
+      );
     });
   }, [students, studentQuery, studentClassFilter, assignedClassSet]);
 
@@ -677,7 +670,7 @@ export function TeacherPortalClient({
               }`}
             >
               <Search className="h-3.5 w-3.5" />
-              Student Lookup ({students.length})
+              Student Lookup ({assignedStudentsCount})
             </button>
             <button
               type="button"
@@ -741,7 +734,7 @@ export function TeacherPortalClient({
                 }`}
               >
                 <Search className="h-4 w-4" />
-                Student Lookup ({students.length})
+                Student Lookup ({assignedStudentsCount})
               </button>
               <button
                 type="button"
@@ -1546,8 +1539,13 @@ export function TeacherPortalClient({
                   />
                 </div>
                 <CustomSelect
-                  ariaLabel="Filter by Class"
-                  value={studentClassFilter}
+                  ariaLabel="Filter by Assigned Class"
+                  value={
+                    studentClassFilter === "MyClasses" ||
+                    activeTeacherClasses.includes(studentClassFilter)
+                      ? studentClassFilter
+                      : "MyClasses"
+                  }
                   onChange={setStudentClassFilter}
                   size="sm"
                   align="right"
@@ -1562,12 +1560,7 @@ export function TeacherPortalClient({
                       description:
                         activeTeacher?.classesTaught || "No classes assigned",
                     },
-                    {
-                      value: "All",
-                      label: "All School Classes",
-                      badge: "All",
-                    },
-                    ...CLASS_ORDER.map((c) => ({
+                    ...activeTeacherClasses.map((c) => ({
                       value: c,
                       label:
                         c === "Nursery" || c === "LKG" || c === "UKG"
