@@ -6,8 +6,6 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowUpRight,
-  BookOpen,
-  Briefcase,
   Camera,
   Check,
   CheckCircle2,
@@ -22,7 +20,6 @@ import {
   Trash2,
   User,
   UserPlus,
-  Users,
   X,
 } from "lucide-react";
 import {
@@ -141,7 +138,7 @@ export function TeacherPortalClient({
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<
-    "profile" | "approvals" | "students" | "award-roll" | "faculty"
+    "profile" | "approvals" | "students" | "award-roll"
   >("profile");
   const [students, setStudents] = useState<TeacherStudentLookupItem[]>(
     initialActiveStudents
@@ -694,18 +691,6 @@ export function TeacherPortalClient({
               <ClipboardList className="h-3.5 w-3.5" />
               Award Roll{activeTeacher?.formTeacherClass ? ` (${activeTeacher.formTeacherClass})` : ""}
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("faculty")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                activeTab === "faculty"
-                  ? "bg-amber-500 text-[#0F2942]"
-                  : "text-slate-300 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-              Faculty Directory ({teachers.length})
-            </button>
           </div>
         </div>
 
@@ -775,21 +760,6 @@ export function TeacherPortalClient({
                 {activeTeacher?.formTeacherClass
                   ? ` (${activeTeacher.formTeacherClass})`
                   : ""}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("faculty");
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                  activeTab === "faculty"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-slate-200 hover:bg-white/10"
-                }`}
-              >
-                <Users className="h-4 w-4" />
-                Faculty Directory ({teachers.length})
               </button>
               <button
                 type="button"
@@ -1766,76 +1736,6 @@ export function TeacherPortalClient({
           ) : (
             <AwardRollClient formTeacherClass={activeTeacher.formTeacherClass} />
           )}
-        </div>
-      )}
-
-      {/* TAB 4: Faculty Directory */}
-      {activeTab === "faculty" && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {teachers.map((teacher) => (
-            <div
-              key={teacher.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3.5">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-slate-400">
-                    {teacher.photoData ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={teacher.photoData}
-                        alt={teacher.fullName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <User className="h-6 w-6" />
-                    )}
-                  </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                        {teacher.teacherCode}
-                      </span>
-                      <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                        {teacher.qualification}
-                      </span>
-                    </div>
-                    <h3 className="font-heading mt-1 text-lg font-extrabold text-[#0F2942]">
-                      {teacher.fullName}
-                    </h3>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
-                      <Phone className="h-3.5 w-3.5" />
-                      {teacher.mobileNumber}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-2">
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="flex items-center gap-1.5 font-semibold text-slate-500">
-                    <BookOpen className="h-3.5 w-3.5 text-[#0F2942]" />
-                    Subjects &amp; Classes
-                  </p>
-                  <p className="mt-1 font-bold text-[#0F2942]">
-                    {teacher.subjects}
-                  </p>
-                  <p className="mt-0.5 text-slate-600">
-                    Classes: {teacher.classesTaught}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="flex items-center gap-1.5 font-semibold text-slate-500">
-                    <Briefcase className="h-3.5 w-3.5 text-amber-600" />
-                    Role &amp; Responsibilities
-                  </p>
-                  <p className="mt-1 leading-relaxed text-slate-700">
-                    {teacher.roleSummary}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))}
         </div>
       )}
 

@@ -1,16 +1,31 @@
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  GraduationCap,
-  Layers,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Sparkles } from "lucide-react";
+import { prisma, withFastFallback } from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { PortalRatingCard } from "@/components/PortalRatingCard";
 
-export default function DeveloperPage() {
+export const dynamic = "force-dynamic";
+
+export default async function DeveloperPage() {
+  const [session, ratingAgg] = await Promise.all([
+    getSession(),
+    withFastFallback(
+      prisma.portalRating.aggregate({
+        _avg: { stars: true },
+        _count: { stars: true },
+      }),
+      2000,
+      { _avg: { stars: null }, _count: { stars: 0 } }
+    ),
+  ]);
+
+  const initialAverage = ratingAgg._avg.stars
+    ? Number(ratingAgg._avg.stars.toFixed(1))
+    : 0;
+  const initialTotal = ratingAgg._count.stars ?? 0;
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
@@ -51,6 +66,24 @@ export default function DeveloperPage() {
                     Visit Full Portfolio
                     <ArrowUpRight className="h-4 w-4" />
                   </a>
+                  {session?.role === "teacher" && (
+                    <Link
+                      href="/teacher/dashboard"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-white/15 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-white/25"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      Back to Teacher Portal
+                    </Link>
+                  )}
+                  {session?.role === "admin" && (
+                    <Link
+                      href="/admin"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-white/15 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-white/25"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      Back to Admin Portal
+                    </Link>
+                  )}
                   <Link
                     href="/"
                     className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/20"
@@ -96,44 +129,11 @@ export default function DeveloperPage() {
             </p>
           </div>
 
-          {/* What Was Built for EMPHSS */}
-          <div className="grid gap-4 sm:grid-cols-3">
-            {[
-              {
-                icon: GraduationCap,
-                title: "Student ID & Profiles",
-                desc: "Mobile photo upload, Form Teacher verification, and instant Digital ID cards.",
-              },
-              {
-                icon: Layers,
-                title: "Teacher & Award Roll",
-                desc: "Class-wise examination Award Rolls with draft saving and student lookup.",
-              },
-              {
-                icon: ShieldCheck,
-                title: "Privacy & Role Security",
-                desc: "4-Factor student verification, encrypted staff sessions, and annual class promotion.",
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.title}
-                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
-                >
-                  <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <h3 className="font-heading mt-3 text-sm font-bold text-[#0F2942]">
-                    {item.title}
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                    {item.desc}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
+          {/* 5-Star Portal Rating & Feedback Section */}
+          <PortalRatingCard
+            initialAverage={initialAverage}
+            initialTotal={initialTotal}
+          />
         </div>
       </main>
 

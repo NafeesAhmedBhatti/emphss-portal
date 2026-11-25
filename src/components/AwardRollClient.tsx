@@ -221,11 +221,12 @@ export function AwardRollClient({
   return (
     <div className="space-y-5">
       {/* Controls Bar (Hidden on Print) */}
-      <div className="no-print rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="flex flex-wrap items-center gap-3">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-500 uppercase">
+      <div className="no-print rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          {/* Compact 3-Column Row for Exam, Section, and Max Marks */}
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:items-end sm:gap-2.5">
+            <div className="min-w-0 sm:w-36">
+              <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
                 Examination
               </label>
               <CustomSelect
@@ -233,7 +234,6 @@ export function AwardRollClient({
                 value={examName}
                 onChange={setExamName}
                 size="sm"
-                className="mt-1 w-36"
                 options={EXAM_OPTIONS.map((ex) => ({
                   value: ex,
                   label: ex,
@@ -241,21 +241,21 @@ export function AwardRollClient({
               />
             </div>
 
-            <div>
-              <label className="block text-[11px] font-bold text-slate-500 uppercase">
+            <div className="min-w-0 sm:w-20">
+              <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
                 Section
               </label>
               <input
                 type="text"
                 value={section}
                 onChange={(e) => setSection(e.target.value.toUpperCase())}
-                className="mt-1 w-20 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-[#0F2942] outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-center text-xs font-bold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942]"
               />
             </div>
 
-            <div>
-              <label className="block text-[11px] font-bold text-slate-500 uppercase">
-                Max Marks / Subject
+            <div className="min-w-0 sm:w-24">
+              <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
+                Max Marks
               </label>
               <input
                 type="number"
@@ -265,44 +265,47 @@ export function AwardRollClient({
                 onChange={(e) =>
                   setMaxMarks(Math.max(1, Number(e.target.value) || 50))
                 }
-                className="mt-1 w-24 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-[#0F2942] outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-center text-xs font-bold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942]"
               />
             </div>
+          </div>
 
-            <label className="mt-4 flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+          {/* Compact Action Row: Blank Sheet Toggle + Save Draft + Print/PDF */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 lg:border-t-0 lg:pt-0">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">
               <input
                 type="checkbox"
                 checked={blankPrintMode}
                 onChange={(e) => setBlankPrintMode(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300"
+                className="h-3.5 w-3.5 rounded border-slate-300"
               />
-              Print Blank Sheet (Hand-Entry)
+              <span>Blank Sheet</span>
             </label>
-          </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
-            <button
-              type="button"
-              disabled={saving || students.length === 0}
-              onClick={handleSaveDraft}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 sm:px-4"
-            >
-              {saving ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="h-4 w-4" />
-              )}
-              Save Draft Marks
-            </button>
-            <button
-              type="button"
-              disabled={students.length === 0}
-              onClick={() => window.print()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#163B5E] disabled:opacity-50 sm:px-4"
-            >
-              <Printer className="h-4 w-4 text-amber-400" />
-              Print / Save PDF
-            </button>
+            <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
+              <button
+                type="button"
+                disabled={saving || students.length === 0}
+                onClick={handleSaveDraft}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 sm:flex-initial sm:px-3.5"
+              >
+                {saving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                Save Draft
+              </button>
+              <button
+                type="button"
+                disabled={students.length === 0}
+                onClick={() => window.print()}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#163B5E] disabled:opacity-50 sm:flex-initial sm:px-3.5"
+              >
+                <Printer className="h-3.5 w-3.5 text-amber-400" />
+                Print / PDF
+              </button>
+            </div>
           </div>
         </div>
 

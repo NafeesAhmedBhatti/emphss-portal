@@ -14,7 +14,6 @@ import { prisma, withFastFallback } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { HeroSlider } from "@/components/HeroSlider";
-import { PortalRatingCard } from "@/components/PortalRatingCard";
 import {
   getDailyMotivationalQuote,
   getUpcomingAutoHolidays,
@@ -31,7 +30,7 @@ const CATEGORY_STYLES: Record<string, string> = {
 
 export default async function HomePage() {
   const now = new Date();
-  const [settings, notices, ratingAgg] = await Promise.all([
+  const [settings, notices] = await Promise.all([
     withFastFallback(
       prisma.schoolSettings.findUnique({ where: { id: "main" } }),
       2500,
@@ -49,23 +48,11 @@ export default async function HomePage() {
       2500,
       []
     ),
-    withFastFallback(
-      prisma.portalRating.aggregate({
-        _avg: { stars: true },
-        _count: { stars: true },
-      }),
-      2500,
-      { _avg: { stars: null }, _count: { stars: 0 } }
-    ),
   ]);
 
   const autoHolidays = getUpcomingAutoHolidays();
   const dailyQuote = getDailyMotivationalQuote();
   const currentSession = settings?.currentSession ?? "2026-27";
-  const initialAverage = ratingAgg._avg.stars
-    ? Number(ratingAgg._avg.stars.toFixed(1))
-    : 0;
-  const initialTotal = ratingAgg._count.stars ?? 0;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -424,12 +411,6 @@ export default async function HomePage() {
             </div>
           </div>
         </section>
-
-        {/* 5-Star Website Rating Card */}
-        <PortalRatingCard
-          initialAverage={initialAverage}
-          initialTotal={initialTotal}
-        />
 
         {/* Bottom CTA */}
         <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">

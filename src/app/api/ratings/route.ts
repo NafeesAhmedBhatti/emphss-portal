@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getStudentSession } from "@/lib/auth";
+import { getSession, getStudentSession } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 
@@ -11,6 +11,71 @@ const RATING_DEVICE_COOKIE = "emphss_rating_device";
 function cleanText(val: unknown, maxLen = 80): string {
   if (typeof val !== "string") return "";
   return val.trim().replace(/\s+/g, " ").slice(0, maxLen);
+}
+
+async function resolveViewerIdentity() {
+  const [cookieStore, studentSession, staffSession] = await Promise.all([
+    cookies(),
+    getStudentSession(),
+    getSession(),
+  ]);
+
+  if (staffSession?.role === "teacher" && staffSession.teacherId) {
+    const teacher = await prisma.teacher.findUnique({
+      where: { id: staffSession.teacherId },
+      select: {
+        id: true,
+        fullName: true,
+        teacherCode: true,
+        formTeacherClass: true,
+      },
+    });
+    if (teacher) {
+      return {
+        cookieStore,
+        deviceKey: `teacher:${teacher.id}`,
+        viewerProfile: {
+          role: "teacher" as const,
+          name: teacher.fullName,
+          className: teacher.formTeacherClass
+            ? `Faculty (Form Teacher • ${teacher.formTeacherClass})`
+            : "Faculty (Teacher)",
+          referenceId: teacher.teacherCode,
+        },
+      };
+    }
+  }
+
+  if (studentSession) {
+    const student = await prisma.student.findUnique({
+      where: { id: studentSession.studentId },
+      select: {
+        id: true,
+        studentName: true,
+        currentClass: true,
+        referenceId: true,
+      },
+    });
+    if (student) {
+      return {
+        cookieStore,
+        deviceKey: `student:${student.id}`,
+        viewerProfile: {
+          role: "student" as const,
+          name: student.studentName,
+          className: student.currentClass,
+          referenceId: student.referenceId,
+        },
+      };
+    }
+  }
+
+  const cookieDevice = cookieStore.get(RATING_DEVICE_COOKIE)?.value ?? null;
+  return {
+    cookieStore,
+    deviceKey: cookieDevice,
+    viewerProfile: null,
+  };
 }
 
 async function computeRatingSummary(deviceKey: string | null) {
@@ -65,17 +130,12 @@ async function computeRatingSummary(deviceKey: string | null) {
 
 export async function GET() {
   try {
-    const [cookieStore, studentSession] = await Promise.all([
-      cookies(),
-      getStudentSession(),
-    ]);
-    const cookieDevice = cookieStore.get(RATING_DEVICE_COOKIE)?.value ?? null;
-    const deviceKey = studentSession
-      ? `student:${studentSession.studentId}`
-      : cookieDevice;
-
+    const { deviceKey, viewerProfile } = await resolveViewerIdentity();
     const summary = await computeRatingSummary(deviceKey);
-    return privateJson(summary);
+    return privateJson({
+      ...summary,
+      viewerProfile,
+    });
   } catch (error) {
     console.error("GET /api/ratings error:", error);
     return privateJson(
@@ -84,6 +144,7 @@ export async function GET() {
         totalRatings: 0,
         distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
         myRating: null,
+        viewerProfile: null,
       },
       { status: 200 }
     );
@@ -115,51 +176,37 @@ export async function POST(request: Request) {
     }
 
     let studentName = cleanText(body.studentName, 60).toUpperCase();
-    let className = cleanText(body.className, 30);
+    let className = cleanText(body.className, 40);
     let referenceId = "";
     const comment = cleanText(body.comment, 160);
 
-    const [cookieStore, studentSession] = await Promise.all([
-      cookies(),
-      getStudentSession(),
-    ]);
+    const { cookieStore, deviceKey: resolvedKey, viewerProfile } =
+      await resolveViewerIdentity();
 
-    if (studentSession) {
-      const dbStudent = await prisma.student.findUnique({
-        where: { id: studentSession.studentId },
-        select: {
-          studentName: true,
-          currentClass: true,
-          referenceId: true,
-        },
-      });
-      if (dbStudent) {
-        studentName = dbStudent.studentName;
-        className = dbStudent.currentClass;
-        referenceId = dbStudent.referenceId;
-      }
+    if (viewerProfile) {
+      studentName = viewerProfile.name;
+      className = viewerProfile.className;
+      referenceId = viewerProfile.referenceId;
     }
 
     let cookieDevice = cookieStore.get(RATING_DEVICE_COOKIE)?.value ?? "";
     let setNewCookie = false;
-    if (!cookieDevice) {
+    if (!resolvedKey && !cookieDevice) {
       cookieDevice = `dev_${crypto.randomBytes(12).toString("hex")}`;
       setNewCookie = true;
     }
 
-    const deviceKey = studentSession
-      ? `student:${studentSession.studentId}`
-      : cookieDevice;
+    const finalDeviceKey = resolvedKey || cookieDevice;
 
     await prisma.portalRating.upsert({
-      where: { deviceKey },
+      where: { deviceKey: finalDeviceKey },
       create: {
         stars,
         studentName,
         className,
         referenceId,
         comment,
-        deviceKey,
+        deviceKey: finalDeviceKey,
       },
       update: {
         stars,
@@ -170,13 +217,14 @@ export async function POST(request: Request) {
       },
     });
 
-    revalidatePath("/");
+    revalidatePath("/developer");
     revalidatePath("/admin");
 
-    const summary = await computeRatingSummary(deviceKey);
+    const summary = await computeRatingSummary(finalDeviceKey);
     const response = privateJson({
       success: true,
       ...summary,
+      viewerProfile,
     });
 
     if (setNewCookie) {
