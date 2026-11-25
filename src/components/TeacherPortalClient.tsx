@@ -54,6 +54,7 @@ export interface TeacherRecord {
 export interface PendingStudentItem {
   id: string;
   referenceId: string;
+  rollNumber?: number;
   studentName: string;
   fatherName: string;
   motherName: string;
@@ -70,6 +71,7 @@ export interface PendingStudentItem {
 export interface TeacherStudentLookupItem {
   id: string;
   referenceId: string;
+  rollNumber?: number;
   studentName: string;
   fatherName: string;
   motherName: string;
@@ -1338,6 +1340,7 @@ export function TeacherPortalClient({
                     <div>
                       <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                         PENDING • {stu.referenceId}
+                        {stu.rollNumber ? ` • Roll No. ${stu.rollNumber}` : ""}
                       </span>
                       <h3 className="font-heading mt-1 text-base font-bold text-[#0F2942]">
                         {stu.studentName}
@@ -1476,6 +1479,7 @@ export function TeacherPortalClient({
                     <div>
                       <span className="rounded-md bg-[#0F2942]/10 px-2 py-0.5 text-[11px] font-bold text-[#0F2942]">
                         {s.referenceId} • Class {s.currentClass}
+                        {s.rollNumber ? ` • Roll No. ${s.rollNumber}` : ""}
                       </span>
                       <h3 className="font-heading mt-1 text-base font-extrabold text-[#0F2942]">
                         {s.studentName}

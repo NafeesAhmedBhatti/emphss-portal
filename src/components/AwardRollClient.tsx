@@ -12,6 +12,7 @@ import {
 interface AwardRollStudent {
   id: string;
   referenceId: string;
+  rollNumber: number;
   studentName: string;
   fatherName: string;
   subjects: string;
@@ -349,7 +350,7 @@ export function AwardRollClient({
               <thead>
                 <tr className="bg-slate-100 text-[#0F2942]">
                   <th className="border border-slate-300 px-2 py-2 text-center">
-                    Sr.
+                    Roll No.
                   </th>
                   <th className="sticky left-0 z-10 border border-slate-300 bg-slate-100 px-2.5 py-2 text-left">
                     Student Name
@@ -400,8 +401,8 @@ export function AwardRollClient({
 
                   return (
                     <tr key={stu.id} className="hover:bg-slate-50/70">
-                      <td className="border border-slate-300 px-2 py-1.5 text-center font-semibold">
-                        {idx + 1}
+                      <td className="border border-slate-300 px-2 py-1.5 text-center font-bold text-[#0F2942]">
+                        {stu.rollNumber || idx + 1}
                       </td>
                       <td className="sticky left-0 z-10 border border-slate-300 bg-white px-2.5 py-1.5 font-bold text-[#0F2942]">
                         {stu.studentName}

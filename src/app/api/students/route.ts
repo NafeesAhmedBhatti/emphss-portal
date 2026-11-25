@@ -51,6 +51,7 @@ export async function POST(request: Request) {
     const dateOfBirth = cleanText(body.dateOfBirth);
     const mobileNumber = cleanText(body.mobileNumber).replace(/\D/g, "");
     const currentClass = cleanText(body.currentClass);
+    const rollNumber = Number.parseInt(String(body.rollNumber ?? "1"), 10);
     const address = cleanText(body.address).toUpperCase();
     const transportMode = cleanText(body.transportMode);
     const vehicleRoute = cleanText(body.vehicleRoute).toUpperCase();
@@ -111,6 +112,12 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    if (Number.isNaN(rollNumber) || rollNumber < 1 || rollNumber > 200) {
+      return privateJson(
+        { error: "Please select a valid Class Roll Number (1 to 200)." },
+        { status: 400 }
+      );
+    }
     if (!address || address.length < 2) {
       return privateJson(
         { error: "Please enter the student's village or residential address." },
@@ -162,6 +169,21 @@ export async function POST(request: Request) {
               });
             }
 
+            const existingRoll = await tx.student.findFirst({
+              where: {
+                currentClass,
+                rollNumber,
+                status: { in: ["Active", "Pending"] },
+              },
+              select: { id: true },
+            });
+            if (existingRoll) {
+              throw Object.assign(new Error("DUPLICATE_ROLL"), {
+                statusCode: 409,
+                userMessage: `Roll No. ${rollNumber} is already registered in Class ${currentClass}. Please select your exact Class Roll Number or contact your Class Form Teacher.`,
+              });
+            }
+
             const sameMobileCount = await tx.student.count({
               where: { mobileNumber },
             });
@@ -201,6 +223,7 @@ export async function POST(request: Request) {
                 dateOfBirth,
                 mobileNumber,
                 currentClass,
+                rollNumber,
                 academicYear,
                 address,
                 transportMode,
@@ -259,6 +282,7 @@ export async function POST(request: Request) {
           studentName: created.studentName,
           fatherName: created.fatherName,
           currentClass: created.currentClass,
+          rollNumber: created.rollNumber,
           academicYear: created.academicYear,
           status: created.status,
           createdAt: created.createdAt,

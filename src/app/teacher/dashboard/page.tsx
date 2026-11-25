@@ -38,10 +38,15 @@ export default async function TeacherDashboardPage() {
     ? await Promise.all([
         prisma.student.findMany({
           where: { status: "Active" },
-          orderBy: [{ currentClass: "asc" }, { studentName: "asc" }],
+          orderBy: [
+            { currentClass: "asc" },
+            { rollNumber: "asc" },
+            { studentName: "asc" },
+          ],
           select: {
             id: true,
             referenceId: true,
+            rollNumber: true,
             studentName: true,
             fatherName: true,
             motherName: true,
@@ -57,10 +62,11 @@ export default async function TeacherDashboardPage() {
         pendingWhere
           ? prisma.student.findMany({
               where: pendingWhere,
-              orderBy: { createdAt: "desc" },
+              orderBy: [{ rollNumber: "asc" }, { createdAt: "desc" }],
               select: {
                 id: true,
                 referenceId: true,
+                rollNumber: true,
                 studentName: true,
                 fatherName: true,
                 motherName: true,

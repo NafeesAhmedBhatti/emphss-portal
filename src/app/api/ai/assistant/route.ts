@@ -47,6 +47,10 @@ function normalizeQuery(raw: string): string {
     [/बदाकन्ना/g, "badakanna"],
     [/महाराजपुरा/g, "maharajpura"],
     [/लाह|ला/g, "lah"],
+    [/गंदी|गाली|बकवास|पागल|बेवकूफ|गधा|कुत्ता|कमीना|हरामी|साला|साले|चूतिया/g, "vulgar_abuse"],
+    [/प्यार|इश्क|गर्लफ्रेंड|बॉयफ्रेंड|शादी|किस|सेक्स|हॉट|क्रश|जानू|बेबी|डार्लिंग/g, "vulgar_romance"],
+    [/जोक|चुटकुला|शायरी|गाना|मूवी|फिल्म|क्रिकेट|पबजी|फ्री फायर|गेम|इंस्टा|रील|टिकटोक|खाना खाया|क्या हाल|फालतू|टाइमपास/g, "faltu_timepass"],
+    [/रोल\s*नंबर|रोल\s*नम्बर/g, "roll number"],
     [/नर्सरी/g, "nursery"],
     [/एलकेजी/g, "lkg"],
     [/यूकेजी/g, "ukg"],
@@ -123,6 +127,41 @@ export async function POST(request: Request) {
     }
 
     const norm = normalizeQuery(rawQuestion);
+
+    // =========================================================================
+    // 0. STRICT SCHOOL DISCIPLINE & ANTI-MISBEHAVIOR GUARD
+    // =========================================================================
+    const isVulgarOrDisrespectful =
+      /\b(vulgar_abuse|vulgar_romance|gandi|gali|pagal|bewakoof|gadha|kutta|kamina|harami|sala|saala|saale|chutiya|bc|mc|bsdk|fuck|fucking|shit|bitch|bastard|asshole|dick|pussy|porn|nude|sex|sexy|kiss|girlfriend|boyfriend|gf|bf|crush|i love you|love you|darling|jaanu|shadi karoge|marry me|idiot|stupid|nonsense)\b/i.test(
+        norm
+      );
+
+    if (isVulgarOrDisrespectful) {
+      const rebuke =
+        "⚠️ SHARM KARO — DISCIPLINE WARNING: Ye EMPHSS Bawli ka Official Educational Portal hai, koi sadak-chhaap timepass chat box nahi! Ek talib-e-ilm (student) ho kar aisi behuda aur gair-akhlaqi baat likhte huye aapko apne walidain (parents) aur apne ustad (teachers) ki mehnat par sharm aani chahiye. Aapke alfaaz aapki tarbiyat aur aapke kirdar (character) ka aaina hain. Yaad rakhein — is portal ki har activity School Administration aur Principal Mr. Kafayat Hussain Sir ki nigrani mein hai. Apne kirdar ko sudharein aur sirf padhai ya school se jude sawal puchhein!";
+      return privateJson({
+        reply: rebuke,
+        speechText:
+          "Sharm karo! Ye EMPHSS Bawli ka official educational portal hai, koi timepass chat box nahi. Ek student ho kar aisi gair akhlaqi baat likhte huye aapko apne parents aur teachers ki mehnat par sharm aani chahiye. Is portal ki har activity Principal Mister Kafayat Hussain Sir ki nigrani mein hai. Apne kirdar ko sudharein aur sirf padhai par dhyan dein.",
+        mode: "student",
+      });
+    }
+
+    const isFaltuTimepass =
+      /\b(faltu_timepass|joke|chutkula|shayari|song|gaana|movie|film|cricket|ipl|virat|rohit|dhoni|babar|pubg|free\s*fire|bgmi|tiktok|reel|reels|instagram|insta|meme|khana khaya|kya kar rahe|dost banoge|timepass|faltu|bakwas|bored)\b/i.test(
+        norm
+      );
+
+    if (isFaltuTimepass) {
+      const faltuRebuke =
+        "⚠️ DHYAN DEIN: Ye EMPHSS Bawli ka Academic Portal hai, faltu sawalon ya timepass ki jagah nahi! Aapke walidain (parents) badi mehnat aur umeed ke saath aapko school padhne bhejte hain — apna qeemti waqt faltu baaton mein barbad karne ke bajaye apni talim (education) aur mustaqbil (future) par lagayein. Yahan sirf school exams, holidays, official contacts, Student Form, ya ID Card ke baare mein sawal puchhein.";
+      return privateJson({
+        reply: faltuRebuke,
+        speechText:
+          "Dhyan dein! Ye EMPHSS Bawli ka academic portal hai, faltu sawalon ya timepass ki jagah nahi. Aapke parents badi mehnat se aapko school padhne bhejte hain. Apna waqt faltu baaton mein barbad karne ke bajaye apni padhai par lagayein.",
+        mode: "student",
+      });
+    }
 
     // Server-side cryptographic role verification (Never trust client role!)
     const session = await getSession();
@@ -564,7 +603,7 @@ export async function POST(request: Request) {
       });
     }
 
-    // Default Helpful Response (Role-Aware)
+    // Default Response: For students asking off-topic/unrecognized questions, give a firm discipline reminder + allowed topics
     const defaultLinks: ActionLink[] = isFacultyOrAdmin
       ? [
           { label: "Teacher Dashboard", href: "/teacher/dashboard" },
@@ -575,15 +614,23 @@ export async function POST(request: Request) {
           { label: "Download My ID Card", href: "/student" },
         ];
 
+    const isGreeting = /\b(hi|hello|salam|assalam|hey|namaste|good morning|good evening|noor|help)\b/i.test(
+      norm
+    );
+
     const defaultReply = isFacultyOrAdmin
-      ? `Main EMPHSS Faculty AI Assistant hoon! Aap mujhse Roman English, Hindi voice, ya English mein puch sakte hain:\n• "4th class mein kitne bache aa gaye hain?"\n• "Meri class mein kitne bache pending hain?"\n• "Award Roll ka kya status hai?"\n• "Gaadiyon (Transport routes) par kitne bache aate hain?"\n• "School mein chhutti ya exam notice kya hai?"`
-      : `Main EMPHSS Smart AI Helpdesk hoon! Aap mujhse bol kar (Mic) ya likh kar puch sakte hain:\n• "U3 ke paper kab se start ho rahe hain?"\n• "School mein chhutti kis date ko hai?"\n• "Kafayat Sir / Khalid Sir / Aqib Sir ka number kya hai?"\n• "Main apna Student Form kaise bharun?"\n• "ID Card kaise download karun?"`;
+      ? `Main Noor AI (Faculty Edition) hoon! Aap mujhse Roman English, Hindi voice, ya English mein puch sakte hain:\n• "4th class mein kitne bache aa gaye hain?"\n• "Meri class mein kitne bache pending hain?"\n• "Award Roll ka kya status hai?"\n• "Gaadiyon (Transport routes) par kitne bache aate hain?"\n• "School mein chhutti ya exam notice kya hai?"`
+      : isGreeting
+      ? `Assalamu Alaikum! Main Noor AI (EMPHSS Educational Assistant) hoon. Aap mujhse sirf school aur padhai se jude sawal puch sakte hain:\n• "U3 ke paper kab se start ho rahe hain?"\n• "School mein chhutti kis date ko hai?"\n• "Kafayat Sir / Khalid Sir / Aqib Sir ka number kya hai?"\n• "Main apna Student Form kaise bharun?"\n• "ID Card kaise download karun?"`
+      : `⚠️ Ye sawal aapki padhai ya EMPHSS School Portal se juda hua nahi hai! Apna qeemti waqt gair-zaroori sawalon mein zaya na karein — ek student ka farz sirf apne ilm (knowledge) aur kirdar par dhyan dena hai. Yahan sirf school exams, chhutti (holidays), official phone numbers, Student Form (Roll No. & ID), ya ID Card download ke baare mein puchhein.`;
 
     return privateJson({
       reply: defaultReply,
       speechText: isFacultyOrAdmin
-        ? "Main EMPHSS Faculty AI Assistant hoon. Aap mujhse class enrollment, pending approvals, award roll, transport routes, ya school notices ke baare mein puch sakte hain."
-        : "Main EMPHSS Smart AI Helpdesk hoon. Aap mujhse exam dates, school holidays, Principal Sir ya Khalid Sir ka phone number, student form bharne, ya ID card download karne ke baare mein puch sakte hain.",
+        ? "Main Noor AI Faculty Assistant hoon. Aap mujhse class enrollment, pending approvals, award roll, transport routes, ya school notices ke baare mein puch sakte hain."
+        : isGreeting
+        ? "Assalamu Alaikum! Main Noor AI hoon. Aap mujhse exam dates, school holidays, Principal Sir ya Khalid Sir ka phone number, student form, ya ID card download karne ke baare mein puch sakte hain."
+        : "Ye sawal aapki padhai ya school portal se juda hua nahi hai. Apna qeemti waqt gair zaroori sawalon mein zaya na karein. Yahan sirf school exams, holidays, official contacts, student form, ya ID card ke baare mein puchhein.",
       mode: isFacultyOrAdmin ? "faculty" : "student",
       links: defaultLinks,
     });

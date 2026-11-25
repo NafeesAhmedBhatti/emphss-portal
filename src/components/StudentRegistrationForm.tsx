@@ -33,6 +33,7 @@ interface FormState {
   dateOfBirth: string;
   mobileNumber: string;
   currentClass: string;
+  rollNumber: string;
   address: string;
   transportMode: "Local" | "School Transport" | "";
   vehicleRoute: string;
@@ -51,6 +52,7 @@ interface SubmittedStudent {
   dateOfBirth: string;
   mobileNumber: string;
   currentClass: string;
+  rollNumber: number;
   academicYear: string;
   address: string;
   transportMode: string;
@@ -67,6 +69,7 @@ const INITIAL_FORM: FormState = {
   dateOfBirth: "",
   mobileNumber: "",
   currentClass: "",
+  rollNumber: "",
   address: "",
   transportMode: "",
   vehicleRoute: "",
@@ -129,6 +132,8 @@ export function StudentRegistrationForm({
     if (form.studentName.trim().length < 2)
       return "Please enter the student's full name.";
     if (!form.currentClass) return "Please select the student's class.";
+    if (!form.rollNumber || Number(form.rollNumber) < 1)
+      return "Please select the student's Class Roll Number.";
     if (form.subjects.length === 0)
       return "Please select at least one subject for your class.";
     if (!form.gender) return "Please select the student's gender.";
@@ -247,9 +252,10 @@ export function StudentRegistrationForm({
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Class &amp; Session</dt>
+              <dt className="text-slate-500">Class &amp; Roll No.</dt>
               <dd className="font-bold text-[#0F2942]">
-                {submittedStudent.currentClass} ({submittedStudent.academicYear})
+                {submittedStudent.currentClass} • Roll No.{" "}
+                {submittedStudent.rollNumber} ({submittedStudent.academicYear})
               </dd>
             </div>
             <div className="col-span-2">
@@ -419,6 +425,24 @@ export function StudentRegistrationForm({
                 {CLASS_ORDER.map((cls) => (
                   <option key={cls} value={cls}>
                     {cls}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                Class Roll Number *
+              </label>
+              <select
+                value={form.rollNumber}
+                onChange={(e) => updateField("rollNumber", e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+              >
+                <option value="">-- Select Roll No. --</option>
+                {Array.from({ length: 120 }, (_, i) => i + 1).map((num) => (
+                  <option key={num} value={String(num)}>
+                    Roll No. {num}
                   </option>
                 ))}
               </select>
@@ -754,7 +778,7 @@ export function StudentRegistrationForm({
               )}
               <div>
                 <span className="rounded-md bg-[#0F2942] px-2.5 py-0.5 text-xs font-bold text-amber-300">
-                  Class {form.currentClass}
+                  Class {form.currentClass} • Roll No. {form.rollNumber}
                 </span>
                 <h3 className="font-heading mt-1 text-lg font-extrabold text-[#0F2942]">
                   {form.studentName}

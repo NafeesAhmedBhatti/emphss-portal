@@ -18,6 +18,7 @@ model Student {
   dateOfBirth   String
   mobileNumber  String
   currentClass  String
+  rollNumber    Int      @default(1)
   academicYear  String   @default("2026-27")
   address       String
   transportMode String   // "Local" or "School Transport"
@@ -31,6 +32,7 @@ model Student {
   updatedAt            DateTime  @updatedAt
 
   @@index([currentClass])
+  @@index([currentClass, rollNumber])
   @@index([status, currentClass])
   @@index([mobileNumber])
   @@index([transportMode])

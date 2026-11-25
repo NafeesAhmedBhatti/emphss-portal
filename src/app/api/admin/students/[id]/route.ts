@@ -39,6 +39,10 @@ export async function PATCH(
     const dateOfBirth = cleanText(body.dateOfBirth);
     const mobileNumber = cleanText(body.mobileNumber).replace(/\D/g, "");
     const currentClass = cleanText(body.currentClass);
+    const rollNumber = Math.max(
+      1,
+      Math.min(200, Number.parseInt(String(body.rollNumber ?? "1"), 10) || 1)
+    );
     const address = cleanText(body.address).toUpperCase();
     const transportMode = cleanText(body.transportMode);
     const vehicleRoute = cleanText(body.vehicleRoute).toUpperCase();
@@ -91,6 +95,7 @@ export async function PATCH(
         dateOfBirth,
         mobileNumber,
         currentClass,
+        rollNumber,
         address,
         transportMode,
         vehicleRoute:

@@ -22,6 +22,7 @@ import { DobPicker } from "@/components/DobPicker";
 interface StudentProfile {
   id: string;
   referenceId: string;
+  rollNumber?: number;
   studentName: string;
   fatherName: string;
   motherName: string;
@@ -48,6 +49,7 @@ interface CorrectionReqItem {
 
 const CORRECTION_FIELDS = [
   { value: "studentName", label: "Student Name" },
+  { value: "rollNumber", label: "Class Roll Number" },
   { value: "fatherName", label: "Father's Name" },
   { value: "motherName", label: "Mother's Name" },
   { value: "dateOfBirth", label: "Date of Birth (YYYY-MM-DD)" },
@@ -377,7 +379,9 @@ export function StudentPortalClient() {
               idNumber: student.referenceId,
               name: student.studentName,
               photoData: student.photoData,
-              primaryBadge: `Class: ${student.currentClass}`,
+              primaryBadge: `Class: ${student.currentClass}${
+                student.rollNumber ? ` • Roll No: ${student.rollNumber}` : ""
+              }`,
               sessionOrRole: `Session ${student.academicYear}`,
               fields: [
                 { label: "Father's Name", value: student.fatherName },

@@ -48,10 +48,11 @@ export async function GET(request: Request) {
   const [students, existingRoll] = await Promise.all([
     prisma.student.findMany({
       where: { status: "Active", currentClass: className },
-      orderBy: { studentName: "asc" },
+      orderBy: [{ rollNumber: "asc" }, { studentName: "asc" }],
       select: {
         id: true,
         referenceId: true,
+        rollNumber: true,
         studentName: true,
         fatherName: true,
         subjects: true,

@@ -61,10 +61,10 @@ export function SchoolAiAssistant({
       role: "assistant",
       text:
         variant === "faculty"
-          ? `Assalamu Alaikum / Welcome to EMPHSS Faculty AI! Aap mujhse bol kar (Mic) ya likh kar apni class${
+          ? `Assalamu Alaikum / Welcome to Noor AI (Faculty Edition)! Aap mujhse bol kar (Mic) ya likh kar apni class${
               teacherClassHint ? ` (Class ${teacherClassHint})` : ""
-            } ki live enrollment, pending student approvals, Award Roll status, ya transport route counting Roman English mein puch sakte hain.`
-          : "Assalamu Alaikum / Welcome to EMPHSS Smart AI Helpdesk! Aap mujhse Mic दबाकर bol kar ya likh kar exam papers, school chhutti (holidays), Principal Kafayat Sir / Khalid Sir ka phone number, Student Form, ya ID Card download ke baare mein puch sakte hain.",
+            } ki live enrollment, Roll Number list, pending approvals, Award Roll status, ya transport route counting Roman English mein puch sakte hain.`
+          : "Assalamu Alaikum / Welcome to Noor AI! Aap mujhse Mic daba kar bol kar ya likh kar exam papers, school chhutti (holidays), Principal Kafayat Sir / Khalid Sir ka phone number, Student Form, ya ID Card download ke baare mein puch sakte hain.",
     },
   ]);
 
@@ -245,18 +245,16 @@ export function SchoolAiAssistant({
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h3 className="font-heading truncate text-sm font-extrabold text-white">
-                    {variant === "faculty"
-                      ? "EMPHSS Faculty AI"
-                      : "EMPHSS Smart AI"}
+                    Noor AI
                   </h3>
                   <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[9.5px] font-bold text-amber-300">
-                    {variant === "faculty" ? "Staff Live Data" : "Voice + Text"}
+                    {variant === "faculty" ? "Faculty Pro" : "Voice + Text"}
                   </span>
                 </div>
                 <p className="truncate text-[10.5px] text-slate-300">
                   {variant === "faculty"
-                    ? "Ask Class Counts, Approvals & Award Roll"
-                    : "Ask in Roman English, Hindi Voice or English"}
+                    ? "Live Class Strength, Roll No. & Award Roll"
+                    : "EMPHSS Educational Assistant"}
                 </p>
               </div>
             </div>
@@ -346,9 +344,7 @@ export function SchoolAiAssistant({
                     <div className="mb-1 flex items-center justify-between gap-2 border-b border-slate-100 pb-1">
                       <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#0F2942] uppercase">
                         <Bot className="h-3 w-3 text-amber-600" />
-                        {variant === "faculty"
-                          ? "EMPHSS Faculty AI"
-                          : "EMPHSS AI"}
+                        {variant === "faculty" ? "Noor AI • Faculty" : "Noor AI"}
                       </span>
                       <button
                         type="button"
@@ -461,11 +457,11 @@ export function SchoolAiAssistant({
             <Sparkles className="h-4 w-4" />
           </span>
           <span className="text-left">
-            <span className="block text-[10px] font-bold tracking-wider text-amber-300 uppercase">
-              {variant === "faculty" ? "Live Faculty AI" : "Voice & Text AI"}
+            <span className="block text-[9.5px] font-bold tracking-wider text-amber-300 uppercase">
+              {variant === "faculty" ? "Faculty AI" : "School AI"}
             </span>
             <span className="font-heading block text-xs font-extrabold text-white">
-              {variant === "faculty" ? "Ask School AI" : "Ask EMPHSS AI"}
+              Noor AI
             </span>
           </span>
         </button>

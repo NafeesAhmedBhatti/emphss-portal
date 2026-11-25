@@ -4,6 +4,7 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 
 const AUTO_UPDATABLE_FIELDS = new Set([
   "studentName",
+  "rollNumber",
   "fatherName",
   "motherName",
   "dateOfBirth",
@@ -61,12 +62,23 @@ export async function PATCH(request: Request) {
       );
     }
 
-    let validatedValue = existing.requestedValue.trim().replace(/\s+/g, " ");
+    let validatedValue: string | number = existing.requestedValue
+      .trim()
+      .replace(/\s+/g, " ");
     if (
       action === "Approved" &&
       AUTO_UPDATABLE_FIELDS.has(existing.fieldToCorrect)
     ) {
-      if (existing.fieldToCorrect === "dateOfBirth") {
+      if (existing.fieldToCorrect === "rollNumber") {
+        const parsedRoll = Number.parseInt(String(validatedValue), 10);
+        if (Number.isNaN(parsedRoll) || parsedRoll < 1 || parsedRoll > 200) {
+          return privateJson(
+            { error: "Invalid Roll Number (expected 1 to 200)." },
+            { status: 400 }
+          );
+        }
+        validatedValue = parsedRoll;
+      } else if (existing.fieldToCorrect === "dateOfBirth") {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(validatedValue)) {
           return privateJson(
             { error: "Invalid date of birth format (expected YYYY-MM-DD)." },

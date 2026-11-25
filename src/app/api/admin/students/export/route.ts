@@ -39,11 +39,16 @@ export async function GET(request: Request) {
 
   const students = await prisma.student.findMany({
     where,
-    orderBy: [{ currentClass: "asc" }, { studentName: "asc" }],
+    orderBy: [
+      { currentClass: "asc" },
+      { rollNumber: "asc" },
+      { studentName: "asc" },
+    ],
   });
 
   const headers = [
     "Reference ID",
+    "Roll Number",
     "Student Name",
     "Class",
     "Gender",
@@ -62,6 +67,7 @@ export async function GET(request: Request) {
   const rows = students.map((s) =>
     [
       csvCell(s.referenceId),
+      csvCell(String(s.rollNumber ?? 1)),
       csvCell(s.studentName),
       csvCell(s.currentClass),
       csvCell(s.gender),
