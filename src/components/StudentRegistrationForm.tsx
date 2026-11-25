@@ -17,10 +17,14 @@ import {
   UserCheck,
 } from "lucide-react";
 import {
-  CLASS_ORDER,
+  BASE_CLASS_ORDER,
+  CLASS_SECTIONS,
   GENDER_OPTIONS,
+  HIGHER_SECONDARY_STREAMS,
   TRANSPORT_ROUTES,
+  formatFullClassName,
   getSubjectsForClass,
+  parseClassSelection,
 } from "@/lib/constants";
 import { compressStudentPhoto } from "@/lib/image-utils";
 import { DobPicker } from "@/components/DobPicker";
@@ -131,9 +135,24 @@ export function StudentRegistrationForm({
     if (!form.photoData) return "Please upload a student photograph.";
     if (form.studentName.trim().length < 2)
       return "Please enter the student's full name.";
-    if (!form.currentClass) return "Please select the student's class.";
-    if (!form.rollNumber || Number(form.rollNumber) < 1)
-      return "Please select the student's Class Roll Number.";
+    const parsedCls = parseClassSelection(form.currentClass);
+    if (!parsedCls.baseClass) return "Please select the student's class.";
+    if (
+      (parsedCls.baseClass === "2nd" || parsedCls.baseClass === "3rd") &&
+      !form.currentClass.includes("Section")
+    ) {
+      return `Please select Section A or Section B for Class ${parsedCls.baseClass}.`;
+    }
+    if (
+      (parsedCls.baseClass === "11th" || parsedCls.baseClass === "12th") &&
+      !form.currentClass.includes("Arts") &&
+      !form.currentClass.includes("Medical")
+    ) {
+      return `Please select your Stream (Arts or Medical) for Class ${parsedCls.baseClass}.`;
+    }
+    const rollNum = Number.parseInt(form.rollNumber.trim(), 10);
+    if (!form.rollNumber.trim() || Number.isNaN(rollNum) || rollNum < 1 || rollNum > 200)
+      return "Please enter a valid Class Roll Number (e.g., 1, 2, 10).";
     if (form.subjects.length === 0)
       return "Please select at least one subject for your class.";
     if (!form.gender) return "Please select the student's gender.";
@@ -192,6 +211,10 @@ export function StudentRegistrationForm({
         setError(data.error || "Unable to submit form. Please try again.");
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
+      }
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("emphss_has_student", "1");
+        window.dispatchEvent(new Event("emphss-student-auth"));
       }
       setShowConfirmModal(false);
       setSubmittedStudent(data.student);
@@ -406,23 +429,38 @@ export function StudentRegistrationForm({
                 Class *
               </label>
               <select
-                value={form.currentClass}
+                value={parseClassSelection(form.currentClass).baseClass}
                 onChange={(e) => {
-                  const cls = e.target.value;
-                  const classSubjects = getSubjectsForClass(cls);
-                  const autoSelectAll =
-                    cls !== "11th" && cls !== "12th" ? classSubjects : [];
-                  setForm((prev) => ({
-                    ...prev,
-                    currentClass: cls,
-                    subjects: autoSelectAll,
-                  }));
+                  const base = e.target.value;
+                  if (base === "2nd" || base === "3rd") {
+                    const full = formatFullClassName(base, "Section A");
+                    const classSubjects = getSubjectsForClass(full);
+                    setForm((prev) => ({
+                      ...prev,
+                      currentClass: full,
+                      subjects: classSubjects,
+                    }));
+                  } else if (base === "11th" || base === "12th") {
+                    const full = formatFullClassName(base, "Medical");
+                    setForm((prev) => ({
+                      ...prev,
+                      currentClass: full,
+                      subjects: ["English", "Physics", "Chemistry", "Biology"],
+                    }));
+                  } else {
+                    const classSubjects = getSubjectsForClass(base);
+                    setForm((prev) => ({
+                      ...prev,
+                      currentClass: base,
+                      subjects: base ? classSubjects : [],
+                    }));
+                  }
                   if (error) setError("");
                 }}
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               >
                 <option value="">-- Select Class --</option>
-                {CLASS_ORDER.map((cls) => (
+                {BASE_CLASS_ORDER.map((cls) => (
                   <option key={cls} value={cls}>
                     {cls}
                   </option>
@@ -434,19 +472,102 @@ export function StudentRegistrationForm({
               <label className="mb-1.5 block text-sm font-semibold text-slate-700">
                 Class Roll Number *
               </label>
-              <select
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={3}
                 value={form.rollNumber}
-                onChange={(e) => updateField("rollNumber", e.target.value)}
+                onChange={(e) =>
+                  updateField(
+                    "rollNumber",
+                    e.target.value.replace(/\D/g, "").slice(0, 3)
+                  )
+                }
+                placeholder="Enter your Roll No. (e.g., 1, 2, 10)"
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-              >
-                <option value="">-- Select Roll No. --</option>
-                {Array.from({ length: 120 }, (_, i) => i + 1).map((num) => (
-                  <option key={num} value={String(num)}>
-                    Roll No. {num}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
+
+            {/* Section Selector for Class 2nd & 3rd Only */}
+            {(parseClassSelection(form.currentClass).baseClass === "2nd" ||
+              parseClassSelection(form.currentClass).baseClass === "3rd") && (
+              <div className="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+                <label className="mb-2 block text-sm font-bold text-[#0F2942]">
+                  Select Section for Class{" "}
+                  {parseClassSelection(form.currentClass).baseClass} (A or B) *
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  {CLASS_SECTIONS.map((sec) => {
+                    const base = parseClassSelection(form.currentClass).baseClass;
+                    const full = formatFullClassName(base, sec);
+                    const active = form.currentClass === full;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => updateField("currentClass", full)}
+                        className={`rounded-xl border py-3 text-sm font-extrabold transition-all ${
+                          active
+                            ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-xs"
+                            : "border-slate-300 bg-white text-[#0F2942] hover:bg-slate-50"
+                        }`}
+                      >
+                        Class {base} — {sec}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Stream Selector for Class 11th & 12th Only (Arts / Medical) */}
+            {(parseClassSelection(form.currentClass).baseClass === "11th" ||
+              parseClassSelection(form.currentClass).baseClass === "12th") && (
+              <div className="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+                <label className="mb-2 block text-sm font-bold text-[#0F2942]">
+                  Select Stream for Class{" "}
+                  {parseClassSelection(form.currentClass).baseClass} (Arts or
+                  Medical) *
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  {HIGHER_SECONDARY_STREAMS.map((stream) => {
+                    const base = parseClassSelection(form.currentClass).baseClass;
+                    const full = formatFullClassName(base, stream);
+                    const active = form.currentClass === full;
+                    return (
+                      <button
+                        key={stream}
+                        type="button"
+                        onClick={() => {
+                          const defaultSubjs =
+                            stream === "Medical"
+                              ? ["English", "Physics", "Chemistry", "Biology"]
+                              : [
+                                  "English",
+                                  "History",
+                                  "Political Science",
+                                  "Education",
+                                  "Urdu",
+                                ];
+                          setForm((prev) => ({
+                            ...prev,
+                            currentClass: full,
+                            subjects: defaultSubjs,
+                          }));
+                        }}
+                        className={`rounded-xl border py-3 text-sm font-extrabold transition-all ${
+                          active
+                            ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-xs"
+                            : "border-slate-300 bg-white text-[#0F2942] hover:bg-slate-50"
+                        }`}
+                      >
+                        {stream} Stream ({base})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {form.currentClass && (
               <div className="sm:col-span-2 rounded-2xl border border-slate-200 bg-slate-50/80 p-4">

@@ -25,11 +25,17 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { CLASS_ORDER } from "@/lib/constants";
+import {
+  BASE_CLASS_ORDER,
+  CLASS_ORDER,
+  CLASS_SECTIONS,
+  HIGHER_SECONDARY_STREAMS,
+  formatFullClassName,
+  parseClassSelection,
+} from "@/lib/constants";
 import { compressStudentPhoto } from "@/lib/image-utils";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { AwardRollClient } from "@/components/AwardRollClient";
-import { SchoolAiAssistant } from "@/components/SchoolAiAssistant";
 
 export interface TeacherRecord {
   id: string;
@@ -1129,22 +1135,134 @@ export function TeacherPortalClient({
                     Form Teacher Of (1st Period Class)
                   </label>
                   <select
-                    value={form.formTeacherClass}
-                    onChange={(e) =>
+                    value={
+                      form.formTeacherClass === "None"
+                        ? "None"
+                        : parseClassSelection(form.formTeacherClass).baseClass
+                    }
+                    onChange={(e) => {
+                      const base = e.target.value;
+                      let nextFull = "None";
+                      if (base === "2nd" || base === "3rd") {
+                        nextFull = formatFullClassName(base, "Section A");
+                      } else if (base === "11th" || base === "12th") {
+                        nextFull = formatFullClassName(base, "Medical");
+                      } else if (base !== "None") {
+                        nextFull = base;
+                      }
                       setForm((p) => ({
                         ...p,
-                        formTeacherClass: e.target.value,
-                      }))
-                    }
+                        formTeacherClass: nextFull,
+                        selectedClasses:
+                          nextFull !== "None" &&
+                          !p.selectedClasses.includes(nextFull)
+                            ? [...p.selectedClasses, nextFull]
+                            : p.selectedClasses,
+                      }));
+                    }}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                   >
                     <option value="None">None (Subject Teacher Only)</option>
-                    {CLASS_ORDER.map((cls) => (
+                    {BASE_CLASS_ORDER.map((cls) => (
                       <option key={cls} value={cls}>
                         Form Teacher — Class {cls}
                       </option>
                     ))}
                   </select>
+
+                  {/* Section A / B selector when Teacher selects Class 2nd or 3rd */}
+                  {(parseClassSelection(form.formTeacherClass).baseClass ===
+                    "2nd" ||
+                    parseClassSelection(form.formTeacherClass).baseClass ===
+                      "3rd") && (
+                    <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                      <p className="mb-1.5 text-xs font-bold text-[#0F2942]">
+                        Select Form Teacher Section for Class{" "}
+                        {parseClassSelection(form.formTeacherClass).baseClass} (A
+                        or B) *
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {CLASS_SECTIONS.map((sec) => {
+                          const base = parseClassSelection(
+                            form.formTeacherClass
+                          ).baseClass;
+                          const full = formatFullClassName(base, sec);
+                          const active = form.formTeacherClass === full;
+                          return (
+                            <button
+                              key={sec}
+                              type="button"
+                              onClick={() =>
+                                setForm((p) => ({
+                                  ...p,
+                                  formTeacherClass: full,
+                                  selectedClasses: p.selectedClasses.includes(
+                                    full
+                                  )
+                                    ? p.selectedClasses
+                                    : [...p.selectedClasses, full],
+                                }))
+                              }
+                              className={`rounded-xl border py-2 text-xs font-bold transition-all ${
+                                active
+                                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
+                                  : "border-slate-300 bg-white text-[#0F2942] hover:bg-slate-50"
+                              }`}
+                            >
+                              Class {base} — {sec}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Stream (Arts / Medical) selector when Teacher selects Class 11th or 12th */}
+                  {(parseClassSelection(form.formTeacherClass).baseClass ===
+                    "11th" ||
+                    parseClassSelection(form.formTeacherClass).baseClass ===
+                      "12th") && (
+                    <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                      <p className="mb-1.5 text-xs font-bold text-[#0F2942]">
+                        Select Form Teacher Stream for Class{" "}
+                        {parseClassSelection(form.formTeacherClass).baseClass}{" "}
+                        (Arts or Medical) *
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {HIGHER_SECONDARY_STREAMS.map((stream) => {
+                          const base = parseClassSelection(
+                            form.formTeacherClass
+                          ).baseClass;
+                          const full = formatFullClassName(base, stream);
+                          const active = form.formTeacherClass === full;
+                          return (
+                            <button
+                              key={stream}
+                              type="button"
+                              onClick={() =>
+                                setForm((p) => ({
+                                  ...p,
+                                  formTeacherClass: full,
+                                  selectedClasses: p.selectedClasses.includes(
+                                    full
+                                  )
+                                    ? p.selectedClasses
+                                    : [...p.selectedClasses, full],
+                                }))
+                              }
+                              className={`rounded-xl border py-2 text-xs font-bold transition-all ${
+                                active
+                                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
+                                  : "border-slate-300 bg-white text-[#0F2942] hover:bg-slate-50"
+                              }`}
+                            >
+                              {stream} Stream ({base})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -1790,12 +1908,6 @@ export function TeacherPortalClient({
             </div>
           </form>
         </div>
-      )}
-      {(role === "admin" || Boolean(activeTeacher)) && (
-        <SchoolAiAssistant
-          variant="faculty"
-          teacherClassHint={activeTeacher?.formTeacherClass}
-        />
       )}
     </div>
   );

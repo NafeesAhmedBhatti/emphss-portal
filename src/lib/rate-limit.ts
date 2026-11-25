@@ -1,5 +1,3 @@
-import { prisma } from "@/lib/prisma";
-
 interface AttemptEntry {
   count: number;
   resetAt: number;
@@ -8,7 +6,6 @@ interface AttemptEntry {
 const memoryBuckets = new Map<string, AttemptEntry>();
 
 export function getClientIp(request: Request): string {
-  // Prefer Vercel's trusted edge header when deployed on Vercel
   const vercelIp = request.headers.get("x-vercel-forwarded-for")?.trim();
   if (vercelIp) {
     const first = vercelIp.split(",")[0]?.trim();
@@ -34,6 +31,14 @@ export function checkMemoryRateLimit(
   windowMs: number
 ): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
+
+  // Opportunistically prune expired keys to keep memory footprint tiny
+  if (memoryBuckets.size > 500) {
+    for (const [k, v] of memoryBuckets.entries()) {
+      if (now > v.resetAt) memoryBuckets.delete(k);
+    }
+  }
+
   const entry = memoryBuckets.get(key);
 
   if (!entry || now > entry.resetAt) {
@@ -57,53 +62,9 @@ export async function checkRateLimit(
   maxAttempts: number,
   windowMs: number
 ): Promise<{ allowed: boolean; retryAfterSec: number }> {
-  const now = new Date();
-  const nextReset = new Date(now.getTime() + windowMs);
-
-  try {
-    // Opportunistically clean up expired rate-limit entries (~5% of requests)
-    if (Math.random() < 0.05) {
-      await prisma.rateLimit.deleteMany({
-        where: { resetAt: { lt: now } },
-      });
-    }
-
-    return await prisma.$transaction(async (tx) => {
-      const existing = await tx.rateLimit.findUnique({ where: { key } });
-
-      if (!existing || existing.resetAt <= now) {
-        await tx.rateLimit.upsert({
-          where: { key },
-          update: { count: 1, resetAt: nextReset },
-          create: { key, count: 1, resetAt: nextReset },
-        });
-        return { allowed: true, retryAfterSec: 0 };
-      }
-
-      if (existing.count >= maxAttempts) {
-        const retryAfterSec = Math.max(
-          1,
-          Math.ceil((existing.resetAt.getTime() - now.getTime()) / 1000)
-        );
-        return { allowed: false, retryAfterSec };
-      }
-
-      await tx.rateLimit.update({
-        where: { key },
-        data: { count: { increment: 1 } },
-      });
-      return { allowed: true, retryAfterSec: 0 };
-    });
-  } catch {
-    return checkMemoryRateLimit(key, maxAttempts, windowMs);
-  }
+  return checkMemoryRateLimit(key, maxAttempts, windowMs);
 }
 
 export async function resetRateLimit(key: string): Promise<void> {
   memoryBuckets.delete(key);
-  try {
-    await prisma.rateLimit.deleteMany({ where: { key } });
-  } catch {
-    // Ignore DB cleanup errors
-  }
 }

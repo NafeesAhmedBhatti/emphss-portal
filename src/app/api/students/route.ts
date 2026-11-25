@@ -1,4 +1,3 @@
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CLASS_ORDER, GENDER_OPTIONS } from "@/lib/constants";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -147,117 +146,109 @@ export async function POST(request: Request) {
 
     const academicYear = settings?.currentSession ?? "2026-27";
 
-    // Atomic serializable transaction prevents concurrent duplicate, sibling-cap, and referenceId races
+    // Fast parallel pre-check (single roundtrip on PgBouncer pooler)
+    const [possibleMatches, existingRoll, sameMobileCount] = await Promise.all([
+      prisma.student.findMany({
+        where: { dateOfBirth, mobileNumber },
+        select: { id: true, studentName: true },
+      }),
+      prisma.student.findFirst({
+        where: {
+          currentClass,
+          rollNumber,
+          status: { in: ["Active", "Pending"] },
+        },
+        select: { id: true },
+      }),
+      prisma.student.count({
+        where: { mobileNumber },
+      }),
+    ]);
+
+    const duplicate = possibleMatches.find(
+      (s) => s.studentName.toLowerCase() === studentName.toLowerCase()
+    );
+    if (duplicate) {
+      return privateJson(
+        {
+          error:
+            "This student is already registered. Please use Student Login or contact the school office if any correction is needed.",
+        },
+        { status: 409 }
+      );
+    }
+
+    if (existingRoll) {
+      return privateJson(
+        {
+          error: `Roll No. ${rollNumber} is already registered in Class ${currentClass}. Please enter your exact Class Roll Number or contact your Class Form Teacher.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    if (sameMobileCount >= 5) {
+      return privateJson(
+        {
+          error:
+            "Maximum registration limit (5 students) reached for this mobile number. Please contact the school office.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Allocate unique EMPHSS-001, EMPHSS-002... referenceId with automatic P2002 retry
     let created = null;
     for (let attempt = 0; attempt < 5; attempt++) {
+      const allIds = await prisma.student.findMany({
+        where: { referenceId: { startsWith: "EMPHSS-" } },
+        select: { referenceId: true },
+      });
+
+      let maxNumber = 0;
+      for (const row of allIds) {
+        const match = row.referenceId.match(/^EMPHSS-(\d+)$/);
+        if (match) {
+          const num = Number.parseInt(match[1], 10);
+          if (!Number.isNaN(num) && num > maxNumber) {
+            maxNumber = num;
+          }
+        }
+      }
+
+      const referenceId = `EMPHSS-${String(maxNumber + 1).padStart(3, "0")}`;
+
       try {
-        created = await prisma.$transaction(
-          async (tx) => {
-            const possibleMatches = await tx.student.findMany({
-              where: { dateOfBirth, mobileNumber },
-              select: { id: true, studentName: true },
-            });
-
-            const duplicate = possibleMatches.find(
-              (s) => s.studentName.toLowerCase() === studentName.toLowerCase()
-            );
-            if (duplicate) {
-              throw Object.assign(new Error("DUPLICATE_STUDENT"), {
-                statusCode: 409,
-                userMessage:
-                  "This student is already registered. Please use Student Login or contact the school office if any correction is needed.",
-              });
-            }
-
-            const existingRoll = await tx.student.findFirst({
-              where: {
-                currentClass,
-                rollNumber,
-                status: { in: ["Active", "Pending"] },
-              },
-              select: { id: true },
-            });
-            if (existingRoll) {
-              throw Object.assign(new Error("DUPLICATE_ROLL"), {
-                statusCode: 409,
-                userMessage: `Roll No. ${rollNumber} is already registered in Class ${currentClass}. Please select your exact Class Roll Number or contact your Class Form Teacher.`,
-              });
-            }
-
-            const sameMobileCount = await tx.student.count({
-              where: { mobileNumber },
-            });
-            if (sameMobileCount >= 5) {
-              throw Object.assign(new Error("SIBLING_CAP"), {
-                statusCode: 400,
-                userMessage:
-                  "Maximum registration limit (5 students) reached for this mobile number. Please contact the school office.",
-              });
-            }
-
-            const allIds = await tx.student.findMany({
-              where: { referenceId: { startsWith: "EMPHSS-" } },
-              select: { referenceId: true },
-            });
-
-            let maxNumber = 0;
-            for (const row of allIds) {
-              const match = row.referenceId.match(/^EMPHSS-(\d+)$/);
-              if (match) {
-                const num = Number.parseInt(match[1], 10);
-                if (!Number.isNaN(num) && num > maxNumber) {
-                  maxNumber = num;
-                }
-              }
-            }
-
-            const referenceId = `EMPHSS-${String(maxNumber + 1).padStart(3, "0")}`;
-
-            return tx.student.create({
-              data: {
-                referenceId,
-                studentName,
-                fatherName,
-                motherName,
-                gender,
-                dateOfBirth,
-                mobileNumber,
-                currentClass,
-                rollNumber,
-                academicYear,
-                address,
-                transportMode,
-                vehicleRoute:
-                  transportMode === "School Transport" ? vehicleRoute : null,
-                subjects,
-                photoData,
-                status: "Pending",
-                consentAcceptedAt: new Date(),
-                privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
-              },
-            });
+        created = await prisma.student.create({
+          data: {
+            referenceId,
+            studentName,
+            fatherName,
+            motherName,
+            gender,
+            dateOfBirth,
+            mobileNumber,
+            currentClass,
+            rollNumber,
+            academicYear,
+            address,
+            transportMode,
+            vehicleRoute:
+              transportMode === "School Transport" ? vehicleRoute : null,
+            subjects,
+            photoData,
+            status: "Pending",
+            consentAcceptedAt: new Date(),
+            privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
           },
-          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
-        );
+        });
         break;
       } catch (err: unknown) {
-        if (
-          typeof err === "object" &&
-          err !== null &&
-          "statusCode" in err &&
-          "userMessage" in err
-        ) {
-          const typed = err as { statusCode: number; userMessage: string };
-          return privateJson(
-            { error: typed.userMessage },
-            { status: typed.statusCode }
-          );
-        }
         const code =
           typeof err === "object" && err !== null && "code" in err
             ? (err as { code?: string }).code
             : undefined;
-        if ((code === "P2002" || code === "P2034") && attempt < 4) {
+        if (code === "P2002" && attempt < 4) {
           continue;
         }
         throw err;

@@ -21,6 +21,13 @@ export function Navbar() {
   useEffect(() => {
     let mounted = true;
     function loadStudentBadge() {
+      if (
+        typeof window !== "undefined" &&
+        window.localStorage.getItem("emphss_has_student") !== "1"
+      ) {
+        setActiveStudent(null);
+        return;
+      }
       fetch("/api/students/me", { cache: "no-store" })
         .then((res) => res.json())
         .then((data) => {
@@ -32,6 +39,7 @@ export function Navbar() {
               photoData: data.student.photoData,
             });
           } else {
+            window.localStorage.removeItem("emphss_has_student");
             setActiveStudent(null);
           }
         })

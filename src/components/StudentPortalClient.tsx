@@ -86,7 +86,11 @@ export function StudentPortalClient() {
       const res = await fetch("/api/students/me", { cache: "no-store" });
       const data = await res.json();
       if (data.student) {
-        setStudent(data.student);
+        if (typeof window !== "undefined") {
+        window.localStorage.setItem("emphss_has_student", "1");
+        window.dispatchEvent(new Event("emphss-student-auth"));
+      }
+      setStudent(data.student);
         if (Array.isArray(data.corrections)) {
           setCorrections(data.corrections);
         }
@@ -105,7 +109,11 @@ export function StudentPortalClient() {
       .then((data) => {
         if (!active) return;
         if (data.student) {
-          setStudent(data.student);
+          if (typeof window !== "undefined") {
+        window.localStorage.setItem("emphss_has_student", "1");
+        window.dispatchEvent(new Event("emphss-student-auth"));
+      }
+      setStudent(data.student);
           if (Array.isArray(data.corrections)) {
             setCorrections(data.corrections);
           }
@@ -152,6 +160,10 @@ export function StudentPortalClient() {
         return;
       }
 
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("emphss_has_student", "1");
+        window.dispatchEvent(new Event("emphss-student-auth"));
+      }
       setStudent(data.student);
       router.refresh();
       const cRes = await fetch("/api/students/correction");
@@ -168,6 +180,10 @@ export function StudentPortalClient() {
 
   async function handleLogoutStudent() {
     await fetch("/api/students/lookup", { method: "DELETE" });
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("emphss_has_student");
+      window.dispatchEvent(new Event("emphss-student-auth"));
+    }
     setStudent(null);
     setCorrections([]);
     setReferenceId("");

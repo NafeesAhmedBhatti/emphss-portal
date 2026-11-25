@@ -73,7 +73,10 @@ export function canAccessClass(
   if (authz.isAdmin) return true;
   if (!authz.teacher) return false;
   if (authz.teacher.formTeacherClass === className) return true;
-  return parseClassList(authz.teacher.classesTaught).includes(className);
+  const baseTarget = className.split("(")[0].trim();
+  return parseClassList(authz.teacher.classesTaught).some(
+    (c) => c === className || c === baseTarget
+  );
 }
 
 export function canApproveClass(
