@@ -1156,32 +1156,38 @@ export function TeacherPortalClient({
                   />
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    {editingId
-                      ? "Update Personal Teacher PIN (Optional)"
-                      : hasPendingPin
-                      ? "Personal Teacher PIN (Saved from Login — Optional Change)"
-                      : "Personal Teacher PIN * (4–32 chars)"}
-                  </label>
-                  <input
-                    type="password"
-                    minLength={4}
-                    maxLength={32}
-                    value={form.pin}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, pin: e.target.value }))
-                    }
-                    placeholder={
-                      editingId
-                        ? "Leave blank to keep current PIN"
-                        : hasPendingPin
-                        ? "Leave blank to keep the PIN you entered at login"
-                        : "Set a private PIN only you know"
-                    }
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-                  />
-                </div>
+                {!editingId && hasPendingPin ? (
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>
+                      Personal Teacher PIN set &amp; confirmed! Your PIN will be
+                      saved permanently with your Teacher ID.
+                    </span>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      {editingId
+                        ? "Update Personal Teacher PIN (Optional)"
+                        : "Personal Teacher PIN * (4–32 chars)"}
+                    </label>
+                    <input
+                      type="password"
+                      minLength={4}
+                      maxLength={32}
+                      value={form.pin}
+                      onChange={(e) =>
+                        setForm((p) => ({ ...p, pin: e.target.value }))
+                      }
+                      placeholder={
+                        editingId
+                          ? "Leave blank to keep current PIN"
+                          : "Set a private PIN only you know"
+                      }
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                    />
+                  </div>
+                )}
 
                 <div className="flex flex-col-reverse gap-2.5 sm:flex-row">
                   {(editingId || (creatingNew && activeTeacher)) && (

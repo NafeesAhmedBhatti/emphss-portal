@@ -5,6 +5,8 @@ import {
   getSession,
   SESSION_COOKIE_NAME,
   signSessionToken,
+  signTeacherDeviceToken,
+  TEACHER_DEVICE_COOKIE_NAME,
 } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
@@ -310,19 +312,29 @@ export async function POST(request: Request) {
     );
 
     if (session.role === "teacher") {
-      const token = await signSessionToken({
-        role: session.role,
-        email: session.email,
-        v: session.v,
-        teacherId: teacher.id,
-        tv: 1,
-      });
+      const [token, deviceToken] = await Promise.all([
+        signSessionToken({
+          role: session.role,
+          email: session.email,
+          v: session.v,
+          teacherId: teacher.id,
+          tv: 1,
+        }),
+        signTeacherDeviceToken(teacher.id),
+      ]);
       response.cookies.set(SESSION_COOKIE_NAME, token, {
         httpOnly: true,
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",
         path: "/",
         maxAge: 60 * 60 * 24 * 30,
+      });
+      response.cookies.set(TEACHER_DEVICE_COOKIE_NAME, deviceToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
       });
     }
 

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 
 export const SESSION_COOKIE_NAME = "emphss_session";
 export const STUDENT_COOKIE_NAME = "emphss_student";
+export const TEACHER_DEVICE_COOKIE_NAME = "emphss_teacher_device";
 
 export type UserRole = "admin" | "teacher";
 
@@ -144,4 +145,31 @@ export async function getStudentSession(): Promise<StudentSessionPayload | null>
   const token = cookieStore.get(STUDENT_COOKIE_NAME)?.value;
   if (!token) return null;
   return verifyStudentToken(token);
+}
+
+export async function signTeacherDeviceToken(
+  teacherId: string
+): Promise<string> {
+  return new SignJWT({ teacherId, kind: "teacher_device" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("365d")
+    .sign(getSecretKey());
+}
+
+export async function verifyTeacherDeviceToken(
+  token: string
+): Promise<string | null> {
+  try {
+    const { payload } = await jwtVerify(token, getSecretKey());
+    if (
+      payload.kind === "teacher_device" &&
+      typeof payload.teacherId === "string"
+    ) {
+      return payload.teacherId;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }

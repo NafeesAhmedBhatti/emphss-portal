@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Bell,
   Check,
+  CheckCircle2,
   Edit3,
   KeyRound,
   Loader2,
@@ -42,6 +43,7 @@ interface CorrectionRecord {
 
 export function AdminSettingsClient({
   initialNotices,
+  hasTeacherPasscode,
   initialRegistrationOpen,
   initialCorrections,
 }: {
@@ -57,6 +59,10 @@ export function AdminSettingsClient({
   const [expireDays, setExpireDays] = useState<number>(15);
   const [isPinned, setIsPinned] = useState(false);
   const [publishing, setPublishing] = useState(false);
+
+  const [teacherPasscode, setTeacherPasscode] = useState("");
+  const [savingPass, setSavingPass] = useState(false);
+  const [passMessage, setPassMessage] = useState("");
 
   const [registrationOpen, setRegistrationOpen] = useState(
     initialRegistrationOpen
@@ -146,6 +152,30 @@ export function AdminSettingsClient({
     const res = await fetch(`/api/admin/notices/${id}`, { method: "DELETE" });
     if (res.ok) {
       setNotices((prev) => prev.filter((n) => n.id !== id));
+    }
+  }
+
+  async function handleUpdatePasscode(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPass(true);
+    setPassMessage("");
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teacherPasscode }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setTeacherPasscode("");
+        setPassMessage(
+          "First-Time Teacher Access Password updated successfully."
+        );
+      } else {
+        setPassMessage(data.error || "Failed to update password.");
+      }
+    } finally {
+      setSavingPass(false);
     }
   }
 
@@ -422,39 +452,71 @@ export function AdminSettingsClient({
           </div>
         </div>
 
-        {/* Right: Teacher Mobile + PIN Access Info */}
-        <div className="lg:col-span-5">
+        {/* Right: First-Time Teacher Access Password & Personal PIN Control */}
+        <div className="space-y-5 lg:col-span-5">
           <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
             <h2 className="font-heading flex items-center gap-2 text-base font-bold text-[#0F2942] sm:text-lg">
               <KeyRound className="h-5 w-5 shrink-0 text-amber-600" />
-              Teacher Login &amp; PIN Control
+              First-Time Teacher Access Password
             </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-              Each teacher logs in at <strong>/login</strong> using their{" "}
-              <strong>10-Digit Mobile Number</strong> and their{" "}
-              <strong>Personal Teacher PIN</strong>. Every teacher&apos;s mobile
-              number and encrypted PIN are stored individually in the database.
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">
+              Used <strong>only once</strong> when a new teacher visits{" "}
+              <strong>/login</strong> for the first-ever time to set their
+              Personal PIN and create their Teacher ID. After that, returning
+              teachers sign in using only their Personal PIN.
             </p>
 
-            <div className="mt-4 space-y-2 rounded-2xl border border-slate-100 bg-slate-50 p-3.5 text-xs text-slate-700">
-              <p>
-                • <strong>New Teacher:</strong> Enters Mobile Number + chooses a
-                Personal PIN at login, then completes their Teacher Profile &amp;
-                ID Card (`EMPHSS-T01`, `EMPHSS-T02`...).
-              </p>
-              <p>
-                • <strong>Forgot PIN:</strong> Admin can view any teacher&apos;s
-                registered mobile number and change/reset their PIN in one tap.
-              </p>
-            </div>
+            <form onSubmit={handleUpdatePasscode} className="mt-4 space-y-3.5">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                Status:{" "}
+                <strong className="text-emerald-700">
+                  {hasTeacherPasscode
+                    ? "Active & Encrypted"
+                    : "Configured"}
+                </strong>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Update First-Time Teacher Access Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  maxLength={128}
+                  placeholder="Enter new first-time teacher password (min 6 chars)"
+                  value={teacherPasscode}
+                  onChange={(e) => setTeacherPasscode(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-sm font-bold text-[#0F2942] outline-none focus:border-[#0F2942]"
+                />
+              </div>
 
-            <Link
-              href="/admin/teachers"
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-xs font-bold text-white shadow-xs hover:bg-[#163B5E]"
-            >
-              Manage Teachers &amp; Reset PINs
-              <ArrowRight className="h-4 w-4 text-amber-400" />
-            </Link>
+              {passMessage && (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>{passMessage}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={savingPass}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
+              >
+                {savingPass && <Loader2 className="h-4 w-4 animate-spin" />}
+                Update First-Time Password
+              </button>
+            </form>
+
+            <div className="mt-4 border-t border-slate-100 pt-4">
+              <Link
+                href="/admin/teachers"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-[#0F2942] hover:bg-slate-100"
+              >
+                Manage Registered Teacher PINs
+                <ArrowRight className="h-4 w-4 text-amber-600" />
+              </Link>
+            </div>
           </div>
         </div>
       </div>

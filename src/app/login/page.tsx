@@ -1,7 +1,12 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import {
+  getSession,
+  TEACHER_DEVICE_COOKIE_NAME,
+  verifyTeacherDeviceToken,
+} from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { StaffLoginForm } from "@/components/StaffLoginForm";
@@ -9,14 +14,58 @@ import { StaffLoginForm } from "@/components/StaffLoginForm";
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  const session = token ? await verifySessionToken(token) : null;
+  const session = await getSession();
   if (session?.role === "admin") {
     redirect("/admin");
   }
   if (session?.role === "teacher") {
-    redirect("/teacher/dashboard");
+    if (session.teacherId) {
+      const active = await prisma.teacher.findUnique({
+        where: { id: session.teacherId },
+        select: { id: true, isActive: true, pinVersion: true },
+      });
+      if (active && active.isActive && active.pinVersion === session.tv) {
+        redirect("/teacher/dashboard");
+      }
+    } else if (session.pendingPinHash) {
+      redirect("/teacher/dashboard");
+    }
+  }
+
+  // Check if this teacher already has a registered Teacher ID in the database (after Sign Out)
+  const cookieStore = await cookies();
+  const deviceToken = cookieStore.get(TEACHER_DEVICE_COOKIE_NAME)?.value;
+  const deviceTeacherId = deviceToken
+    ? await verifyTeacherDeviceToken(deviceToken)
+    : null;
+
+  let knownTeacher: {
+    id: string;
+    teacherCode: string;
+    fullName: string;
+    mobileNumber: string;
+  } | null = null;
+
+  if (deviceTeacherId) {
+    const dbTeacher = await prisma.teacher.findUnique({
+      where: { id: deviceTeacherId },
+      select: {
+        id: true,
+        teacherCode: true,
+        fullName: true,
+        mobileNumber: true,
+        pinHash: true,
+        isActive: true,
+      },
+    });
+    if (dbTeacher && dbTeacher.isActive && dbTeacher.pinHash) {
+      knownTeacher = {
+        id: dbTeacher.id,
+        teacherCode: dbTeacher.teacherCode,
+        fullName: dbTeacher.fullName,
+        mobileNumber: dbTeacher.mobileNumber,
+      };
+    }
   }
 
   return (
@@ -24,7 +73,7 @@ export default async function LoginPage() {
       <Navbar />
       <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
         <Suspense fallback={<div className="text-sm text-slate-500">Loading...</div>}>
-          <StaffLoginForm />
+          <StaffLoginForm initialKnownTeacher={knownTeacher} />
         </Suspense>
       </main>
       <Footer />
