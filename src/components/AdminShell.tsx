@@ -15,6 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { SchoolAiAssistant } from "@/components/SchoolAiAssistant";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -188,6 +189,7 @@ export function AdminShell({
           <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-amber-600" />
         </Link>
       </footer>
+      <SchoolAiAssistant variant="faculty" />
     </div>
   );
 }

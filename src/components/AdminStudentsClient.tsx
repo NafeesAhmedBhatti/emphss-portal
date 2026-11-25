@@ -785,18 +785,18 @@ export function AdminStudentsClient({
                 )}
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-3">
+              <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3 sm:flex sm:justify-end">
                 <button
                   type="button"
                   onClick={() => setEditing(null)}
-                  className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Save Changes

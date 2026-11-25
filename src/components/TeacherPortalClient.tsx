@@ -29,6 +29,7 @@ import { CLASS_ORDER } from "@/lib/constants";
 import { compressStudentPhoto } from "@/lib/image-utils";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { AwardRollClient } from "@/components/AwardRollClient";
+import { SchoolAiAssistant } from "@/components/SchoolAiAssistant";
 
 export interface TeacherRecord {
   id: string;
@@ -888,41 +889,59 @@ export function TeacherPortalClient({
             </div>
           ) : (
             <div className="mx-auto max-w-xl">
-              <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-heading flex items-center gap-2 text-lg font-bold text-[#0F2942]">
-                    <UserPlus className="h-5 w-5 text-amber-600" />
-                    {editingId
-                      ? "Update Teacher Profile"
-                      : "Create Your Teacher Profile & ID"}
-                  </h2>
+              <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+                {/* Clean Executive Header Banner */}
+                <div className="flex items-center justify-between gap-3 border-b-4 border-amber-500 bg-gradient-to-r from-[#0F2942] to-[#173E63] px-4 py-3.5 text-white sm:px-6 sm:py-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942] shadow-xs">
+                      {editingId ? (
+                        <Pencil className="h-5 w-5" />
+                      ) : (
+                        <UserPlus className="h-5 w-5" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+                        {editingId && activeTeacher
+                          ? `Faculty ID • ${activeTeacher.teacherCode}`
+                          : "EMPHSS Faculty Registration"}
+                      </p>
+                      <h2 className="font-heading truncate text-base font-extrabold text-white sm:text-lg">
+                        {editingId
+                          ? "Edit Teacher Profile"
+                          : "Create Teacher Profile & ID"}
+                      </h2>
+                    </div>
+                  </div>
+
                   {(editingId || (creatingNew && activeTeacher)) && (
                     <button
                       type="button"
                       onClick={cancelEdit}
-                      className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                      aria-label="Close Edit Form"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20"
                     >
-                      <X className="h-3.5 w-3.5" />
-                      Cancel
+                      <X className="h-4 w-4" />
                     </button>
                   )}
                 </div>
 
+                <div className="p-4 sm:p-6">
               {error && (
-                <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                   <span>{error}</span>
                 </div>
               )}
 
               {success && (
-                <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <span>{success}</span>
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-4">
                 {/* Photo Upload */}
                 <div className="flex items-center gap-4">
                   <label
@@ -1189,35 +1208,41 @@ export function TeacherPortalClient({
                   </div>
                 )}
 
-                <div className="flex flex-col-reverse gap-2.5 sm:flex-row">
+                <div
+                  className={
+                    editingId || (creatingNew && activeTeacher)
+                      ? "grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3"
+                      : "pt-2"
+                  }
+                >
                   {(editingId || (creatingNew && activeTeacher)) && (
                     <button
                       type="button"
                       onClick={cancelEdit}
-                      className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-100 sm:w-1/3"
+                      className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-700 hover:bg-slate-100 sm:text-sm"
                     >
-                      <X className="h-4 w-4" />
                       Cancel
                     </button>
                   )}
                   <button
                     type="submit"
                     disabled={saving}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#163B5E] disabled:opacity-60"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] disabled:opacity-60 sm:text-sm"
                   >
                     {saving ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Saving Profile...
+                        Saving...
                       </>
                     ) : editingId ? (
-                      "Update Teacher Profile"
+                      "Save Profile Changes"
                     ) : (
                       "Submit & Generate Teacher ID Card"
                     )}
                   </button>
                 </div>
               </form>
+                </div>
             </div>
           </div>
           )}
@@ -1761,6 +1786,12 @@ export function TeacherPortalClient({
             </div>
           </form>
         </div>
+      )}
+      {(role === "admin" || Boolean(activeTeacher)) && (
+        <SchoolAiAssistant
+          variant="faculty"
+          teacherClassHint={activeTeacher?.formTeacherClass}
+        />
       )}
     </div>
   );

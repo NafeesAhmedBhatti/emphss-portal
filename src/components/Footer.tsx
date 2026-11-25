@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { ArrowUpRight, GraduationCap, MapPin, ShieldCheck } from "lucide-react";
+import { SchoolAiAssistant } from "@/components/SchoolAiAssistant";
 
 export function Footer() {
   return (
     <footer className="no-print mt-auto border-t border-slate-200 bg-white">
+      <SchoolAiAssistant variant="student" />
       <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-8">
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-start">
           {/* School Identity */}
