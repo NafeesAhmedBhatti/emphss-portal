@@ -113,7 +113,7 @@ export const NOTICE_CATEGORIES = [
  */
 export function getSubjectsForClass(cls: string): string[] {
   if (["Nursery", "LKG", "UKG"].includes(cls)) {
-    return ["English", "Mathematics", "Hindi / Urdu", "EVS / General Awareness"];
+    return ["English", "Math", "Science", "Hindi", "Urdu"];
   }
   if (
     [
@@ -126,59 +126,44 @@ export function getSubjectsForClass(cls: string): string[] {
       "3rd (Section B)",
       "4th",
       "5th",
+      "6th",
+      "7th",
     ].includes(cls)
   ) {
     return [
       "English",
-      "Mathematics",
-      "EVS / Science",
+      "Math",
+      "Science",
+      "SST",
+      "Arabic",
+      "Computer",
       "Hindi",
       "Urdu",
-      "Computer",
     ];
   }
-  if (["6th", "7th", "8th"].includes(cls)) {
-    return [
-      "English",
-      "Mathematics",
-      "Science",
-      "Social Science",
-      "Hindi",
-      "Urdu",
-      "Computer",
-    ];
-  }
-  if (["9th", "10th"].includes(cls)) {
-    return [
-      "English",
-      "Mathematics",
-      "Science",
-      "Social Science",
-      "Hindi / Urdu",
-      "Computer / IT",
-    ];
-  }
-  if (cls === "11th (Medical)" || cls === "12th (Medical)") {
-    return [
-      "English",
-      "Physics",
-      "Chemistry",
-      "Biology",
-      "Physical Education",
-      "Environmental Science",
-      "Computer Science",
-    ];
+  if (["8th", "9th", "10th"].includes(cls)) {
+    return ["English", "Math", "Science", "SST", "Urdu"];
   }
   if (cls === "11th (Arts)" || cls === "12th (Arts)") {
     return [
       "English",
-      "History",
+      "Physical Education",
       "Political Science",
-      "Education",
-      "Sociology",
-      "Economics",
+      "Geography",
+      "Computer",
+      "IP (Information Practice)",
       "Urdu",
-      "Hindi",
+      "Arabic",
+    ];
+  }
+  if (cls === "11th (Medical)" || cls === "12th (Medical)") {
+    return [
+      "Math",
+      "Botany",
+      "Zoology",
+      "Physics",
+      "Chemistry",
+      "English",
       "Physical Education",
     ];
   }
@@ -187,16 +172,16 @@ export function getSubjectsForClass(cls: string): string[] {
     "English",
     "Physics",
     "Chemistry",
-    "Biology",
-    "Mathematics",
-    "History",
-    "Political Science",
-    "Economics",
-    "Education",
-    "Sociology",
-    "Urdu / Hindi",
-    "Computer Science",
+    "Botany",
+    "Zoology",
+    "Math",
     "Physical Education",
+    "Political Science",
+    "Geography",
+    "Computer",
+    "IP (Information Practice)",
+    "Urdu",
+    "Arabic",
   ];
 }
 

@@ -442,10 +442,11 @@ export function StudentRegistrationForm({
                     }));
                   } else if (base === "11th" || base === "12th") {
                     const full = formatFullClassName(base, "Medical");
+                    const classSubjects = getSubjectsForClass(full);
                     setForm((prev) => ({
                       ...prev,
                       currentClass: full,
-                      subjects: ["English", "Physics", "Chemistry", "Biology"],
+                      subjects: classSubjects,
                     }));
                   } else {
                     const classSubjects = getSubjectsForClass(base);
@@ -466,6 +467,80 @@ export function StudentRegistrationForm({
                   </option>
                 ))}
               </select>
+
+              {/* Compact Inline Section Selector directly under Class (2nd & 3rd only) */}
+              {(parseClassSelection(form.currentClass).baseClass === "2nd" ||
+                parseClassSelection(form.currentClass).baseClass === "3rd") && (
+                <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
+                  <span className="pl-2 text-xs font-bold text-slate-500">
+                    Section:
+                  </span>
+                  <div className="grid flex-1 grid-cols-2 gap-1.5">
+                    {CLASS_SECTIONS.map((sec) => {
+                      const base = parseClassSelection(
+                        form.currentClass
+                      ).baseClass;
+                      const full = formatFullClassName(base, sec);
+                      const active = form.currentClass === full;
+                      return (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => updateField("currentClass", full)}
+                          className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+                            active
+                              ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                              : "bg-white text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          {sec}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Compact Inline Stream Selector directly under Class (11th & 12th only) */}
+              {(parseClassSelection(form.currentClass).baseClass === "11th" ||
+                parseClassSelection(form.currentClass).baseClass ===
+                  "12th") && (
+                <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
+                  <span className="pl-2 text-xs font-bold text-slate-500">
+                    Stream:
+                  </span>
+                  <div className="grid flex-1 grid-cols-2 gap-1.5">
+                    {HIGHER_SECONDARY_STREAMS.map((stream) => {
+                      const base = parseClassSelection(
+                        form.currentClass
+                      ).baseClass;
+                      const full = formatFullClassName(base, stream);
+                      const active = form.currentClass === full;
+                      return (
+                        <button
+                          key={stream}
+                          type="button"
+                          onClick={() => {
+                            const streamSubjs = getSubjectsForClass(full);
+                            setForm((prev) => ({
+                              ...prev,
+                              currentClass: full,
+                              subjects: streamSubjs,
+                            }));
+                          }}
+                          className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+                            active
+                              ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                              : "bg-white text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          {stream}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>
@@ -488,95 +563,15 @@ export function StudentRegistrationForm({
               />
             </div>
 
-            {/* Section Selector for Class 2nd & 3rd Only */}
-            {(parseClassSelection(form.currentClass).baseClass === "2nd" ||
-              parseClassSelection(form.currentClass).baseClass === "3rd") && (
-              <div className="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-                <label className="mb-2 block text-sm font-bold text-[#0F2942]">
-                  Select Section for Class{" "}
-                  {parseClassSelection(form.currentClass).baseClass} (A or B) *
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  {CLASS_SECTIONS.map((sec) => {
-                    const base = parseClassSelection(form.currentClass).baseClass;
-                    const full = formatFullClassName(base, sec);
-                    const active = form.currentClass === full;
-                    return (
-                      <button
-                        key={sec}
-                        type="button"
-                        onClick={() => updateField("currentClass", full)}
-                        className={`rounded-xl border py-3 text-sm font-extrabold transition-all ${
-                          active
-                            ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-xs"
-                            : "border-slate-300 bg-white text-[#0F2942] hover:bg-slate-50"
-                        }`}
-                      >
-                        Class {base} — {sec}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Stream Selector for Class 11th & 12th Only (Arts / Medical) */}
-            {(parseClassSelection(form.currentClass).baseClass === "11th" ||
-              parseClassSelection(form.currentClass).baseClass === "12th") && (
-              <div className="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-                <label className="mb-2 block text-sm font-bold text-[#0F2942]">
-                  Select Stream for Class{" "}
-                  {parseClassSelection(form.currentClass).baseClass} (Arts or
-                  Medical) *
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  {HIGHER_SECONDARY_STREAMS.map((stream) => {
-                    const base = parseClassSelection(form.currentClass).baseClass;
-                    const full = formatFullClassName(base, stream);
-                    const active = form.currentClass === full;
-                    return (
-                      <button
-                        key={stream}
-                        type="button"
-                        onClick={() => {
-                          const defaultSubjs =
-                            stream === "Medical"
-                              ? ["English", "Physics", "Chemistry", "Biology"]
-                              : [
-                                  "English",
-                                  "History",
-                                  "Political Science",
-                                  "Education",
-                                  "Urdu",
-                                ];
-                          setForm((prev) => ({
-                            ...prev,
-                            currentClass: full,
-                            subjects: defaultSubjs,
-                          }));
-                        }}
-                        className={`rounded-xl border py-3 text-sm font-extrabold transition-all ${
-                          active
-                            ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-xs"
-                            : "border-slate-300 bg-white text-[#0F2942] hover:bg-slate-50"
-                        }`}
-                      >
-                        {stream} Stream ({base})
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
             {form.currentClass && (
               <div className="sm:col-span-2 rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
                 <label className="mb-1.5 block text-sm font-semibold text-[#0F2942]">
                   Subjects for Class {form.currentClass} *
                 </label>
                 <p className="mb-2.5 text-xs text-slate-500">
-                  {form.currentClass === "11th" || form.currentClass === "12th"
-                    ? "Select all subjects chosen by the student."
+                  {form.currentClass.startsWith("11th") ||
+                  form.currentClass.startsWith("12th")
+                    ? "Tap to select or unselect subjects for your stream."
                     : "All standard subjects for this class are pre-selected (tap to adjust if needed)."}
                 </p>
                 <div className="flex flex-wrap gap-2">

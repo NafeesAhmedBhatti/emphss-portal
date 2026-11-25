@@ -1170,18 +1170,16 @@ export function TeacherPortalClient({
                     ))}
                   </select>
 
-                  {/* Section A / B selector when Teacher selects Class 2nd or 3rd */}
+                  {/* Compact Inline Section A / B selector when Teacher selects Class 2nd or 3rd */}
                   {(parseClassSelection(form.formTeacherClass).baseClass ===
                     "2nd" ||
                     parseClassSelection(form.formTeacherClass).baseClass ===
                       "3rd") && (
-                    <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-                      <p className="mb-1.5 text-xs font-bold text-[#0F2942]">
-                        Select Form Teacher Section for Class{" "}
-                        {parseClassSelection(form.formTeacherClass).baseClass} (A
-                        or B) *
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
+                    <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
+                      <span className="pl-2 text-xs font-bold text-slate-500">
+                        Section:
+                      </span>
+                      <div className="grid flex-1 grid-cols-2 gap-1.5">
                         {CLASS_SECTIONS.map((sec) => {
                           const base = parseClassSelection(
                             form.formTeacherClass
@@ -1203,13 +1201,13 @@ export function TeacherPortalClient({
                                     : [...p.selectedClasses, full],
                                 }))
                               }
-                              className={`rounded-xl border py-2 text-xs font-bold transition-all ${
+                              className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
                                 active
-                                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
-                                  : "border-slate-300 bg-white text-[#0F2942] hover:bg-slate-50"
+                                  ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                                  : "bg-white text-slate-700 hover:bg-slate-100"
                               }`}
                             >
-                              Class {base} — {sec}
+                              {sec}
                             </button>
                           );
                         })}
@@ -1217,18 +1215,16 @@ export function TeacherPortalClient({
                     </div>
                   )}
 
-                  {/* Stream (Arts / Medical) selector when Teacher selects Class 11th or 12th */}
+                  {/* Compact Inline Stream (Arts / Medical) selector when Teacher selects Class 11th or 12th */}
                   {(parseClassSelection(form.formTeacherClass).baseClass ===
                     "11th" ||
                     parseClassSelection(form.formTeacherClass).baseClass ===
                       "12th") && (
-                    <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-                      <p className="mb-1.5 text-xs font-bold text-[#0F2942]">
-                        Select Form Teacher Stream for Class{" "}
-                        {parseClassSelection(form.formTeacherClass).baseClass}{" "}
-                        (Arts or Medical) *
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
+                    <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
+                      <span className="pl-2 text-xs font-bold text-slate-500">
+                        Stream:
+                      </span>
+                      <div className="grid flex-1 grid-cols-2 gap-1.5">
                         {HIGHER_SECONDARY_STREAMS.map((stream) => {
                           const base = parseClassSelection(
                             form.formTeacherClass
@@ -1250,13 +1246,13 @@ export function TeacherPortalClient({
                                     : [...p.selectedClasses, full],
                                 }))
                               }
-                              className={`rounded-xl border py-2 text-xs font-bold transition-all ${
+                              className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
                                 active
-                                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
-                                  : "border-slate-300 bg-white text-[#0F2942] hover:bg-slate-50"
+                                  ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                                  : "bg-white text-slate-700 hover:bg-slate-100"
                               }`}
                             >
-                              {stream} Stream ({base})
+                              {stream}
                             </button>
                           );
                         })}
