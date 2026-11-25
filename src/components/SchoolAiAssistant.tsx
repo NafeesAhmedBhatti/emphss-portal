@@ -10,8 +10,6 @@ import {
   MicOff,
   Send,
   Sparkles,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 
@@ -24,23 +22,22 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
-  speechText?: string;
   links?: ActionLink[];
 }
 
 const STUDENT_SUGGESTIONS = [
-  "U3 ke paper kab se start ho rahe hain?",
-  "School mein chhutti kis date ko hai?",
-  "Kafayat Sir aur Khalid Sir ka number kya hai?",
-  "Form kaise bharun aur ID Card kaise download karun?",
+  "When do exams start?",
+  "Upcoming school holidays",
+  "Principal & Office contact numbers",
+  "How to fill form & download ID card?",
 ];
 
 const FACULTY_SUGGESTIONS = [
-  "Meri class mein kitne student enroll ho chuke hain?",
-  "4th class mein kitne bache aa gaye hain?",
-  "Kitne bache pending approval mein hain?",
-  "Award Roll ka kya status hai?",
-  "Gaadiyon (Transport routes) par kitne bache aate hain?",
+  "How many students are enrolled in my class?",
+  "How many students in Class 4th?",
+  "How many students are pending approval?",
+  "What is the Award Roll status?",
+  "Transport route student counts",
 ];
 
 export function SchoolAiAssistant({
@@ -54,17 +51,16 @@ export function SchoolAiAssistant({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: "welcome",
       role: "assistant",
       text:
         variant === "faculty"
-          ? `Assalamu Alaikum / Welcome to Noor AI (Faculty Edition)! Aap mujhse bol kar (Mic) ya likh kar apni class${
+          ? `Welcome to EMPHSS AI! Ask about live class enrollment${
               teacherClassHint ? ` (Class ${teacherClassHint})` : ""
-            } ki live enrollment, Roll Number list, pending approvals, Award Roll status, ya transport route counting Roman English mein puch sakte hain.`
-          : "Assalamu Alaikum / Welcome to Noor AI! Aap mujhse Mic daba kar bol kar ya likh kar exam papers, school chhutti (holidays), Principal Kafayat Sir / Khalid Sir ka phone number, Student Form, ya ID Card download ke baare mein puch sakte hain.",
+            }, pending student approvals, Award Roll status, or transport route counts.`
+          : "Welcome to EMPHSS AI! Ask any question about exam schedules, school holidays, official contact numbers, student registration, or downloading your ID card.",
     },
   ]);
 
@@ -81,48 +77,28 @@ export function SchoolAiAssistant({
 
   useEffect(() => {
     return () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
       }
     };
   }, []);
 
-  function speakText(textToRead: string) {
-    if (
-      !voiceEnabled ||
-      typeof window === "undefined" ||
-      !("speechSynthesis" in window)
-    ) {
-      return;
-    }
-    try {
-      window.speechSynthesis.cancel();
-      const cleaned = textToRead
-        .replace(/[•*#]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-      const utterance = new SpeechSynthesisUtterance(cleaned);
-      const voices = window.speechSynthesis.getVoices();
-      const preferred =
-        voices.find((v) => /hi-IN|en-IN/i.test(v.lang)) ||
-        voices.find((v) => /en/i.test(v.lang)) ||
-        null;
-      if (preferred) {
-        utterance.voice = preferred;
-        utterance.lang = preferred.lang;
-      } else {
-        utterance.lang = "en-IN";
-      }
-      utterance.rate = 1.0;
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      // ignore speech synthesis unsupported errors
-    }
-  }
-
   async function askQuestion(questionText: string) {
     const trimmed = questionText.trim();
     if (!trimmed || loading) return;
+
+    if (listening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      setListening(false);
+    }
 
     msgSeqRef.current += 1;
     const userMsg: ChatMessage = {
@@ -144,19 +120,16 @@ export function SchoolAiAssistant({
       const replyText =
         data.reply ||
         data.error ||
-        "Maaf kijiye, abhi jawab load nahi ho paya. Kripya dobara puchhein.";
-      const speech = data.speechText || replyText;
+        "Unable to load response right now. Please try again.";
 
       msgSeqRef.current += 1;
       const aiMsg: ChatMessage = {
         id: `a-${msgSeqRef.current}`,
         role: "assistant",
         text: replyText,
-        speechText: speech,
         links: Array.isArray(data.links) ? data.links : undefined,
       };
       setMessages((prev) => [...prev, aiMsg]);
-      speakText(speech);
     } catch {
       msgSeqRef.current += 1;
       setMessages((prev) => [
@@ -164,7 +137,7 @@ export function SchoolAiAssistant({
         {
           id: `err-${msgSeqRef.current}`,
           role: "assistant",
-          text: "Network connection slow hai. Kripya ek second baad dobara try karein.",
+          text: "Network error. Please try again in a moment.",
         },
       ]);
     } finally {
@@ -176,7 +149,11 @@ export function SchoolAiAssistant({
     if (typeof window === "undefined") return;
 
     if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
       setListening(false);
       return;
     }
@@ -190,7 +167,7 @@ export function SchoolAiAssistant({
         {
           id: `mic-err-${msgSeqRef.current}`,
           role: "assistant",
-          text: "Aapke browser mein Voice Mic supported nahi hai (Chrome ya Edge browser use karein), ya neeche box mein type karke puchhein.",
+          text: "Voice input is not supported in this browser. Please use Chrome/Edge or type your question below.",
         },
       ]);
       return;
@@ -198,20 +175,25 @@ export function SchoolAiAssistant({
 
     try {
       const rec = new SpeechRec();
-      // hi-IN recognizes Hindi, Urdu/Hinglish, and English words seamlessly on mobile
-      rec.lang = "hi-IN";
-      rec.interimResults = false;
+      // en-IN captures English & Roman English/Hindi phrases cleanly into the input box; user then clicks Send
+      rec.lang = "en-IN";
+      rec.continuous = true;
+      rec.interimResults = true;
       rec.maxAlternatives = 1;
+
+      const baseInput = input.trim() ? `${input.trim()} ` : "";
 
       rec.onstart = () => {
         setListening(true);
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       rec.onresult = (event: any) => {
-        const transcript = event?.results?.[0]?.[0]?.transcript || "";
+        let transcript = "";
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript;
+        }
         if (transcript.trim()) {
-          setInput(transcript.trim());
-          askQuestion(transcript.trim());
+          setInput(`${baseInput}${transcript.trim()}`);
         }
       };
       rec.onerror = () => {
@@ -243,70 +225,40 @@ export function SchoolAiAssistant({
                 <Sparkles className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <h3 className="font-heading truncate text-sm font-extrabold text-white">
-                    Noor AI
-                  </h3>
-                  <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[9.5px] font-bold text-amber-300">
-                    {variant === "faculty" ? "Faculty Pro" : "Voice + Text"}
-                  </span>
-                </div>
+                <h3 className="font-heading truncate text-sm font-extrabold text-white">
+                  EMPHSS AI
+                </h3>
                 <p className="truncate text-[10.5px] text-slate-300">
                   {variant === "faculty"
-                    ? "Live Class Strength, Roll No. & Award Roll"
-                    : "EMPHSS Educational Assistant"}
+                    ? "Faculty & Live School Data Assistant"
+                    : "Official School Assistant"}
                 </p>
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !voiceEnabled;
-                  setVoiceEnabled(next);
-                  if (!next && typeof window !== "undefined" && "speechSynthesis" in window) {
-                    window.speechSynthesis.cancel();
+            <button
+              type="button"
+              aria-label="Close EMPHSS AI"
+              onClick={() => {
+                setOpen(false);
+                if (listening && recognitionRef.current) {
+                  try {
+                    recognitionRef.current.stop();
+                  } catch {
+                    // ignore
                   }
-                }}
-                title={voiceEnabled ? "Mute Voice Reply" : "Enable Voice Reply"}
-                className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
-                  voiceEnabled
-                    ? "border-amber-400/50 bg-amber-400/20 text-amber-300"
-                    : "border-white/15 bg-white/10 text-slate-300"
-                }`}
-              >
-                {voiceEnabled ? (
-                  <Volume2 className="h-4 w-4" />
-                ) : (
-                  <VolumeX className="h-4 w-4" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                aria-label="Close AI Assistant"
-                onClick={() => {
-                  setOpen(false);
-                  if (typeof window !== "undefined" && "speechSynthesis" in window) {
-                    window.speechSynthesis.cancel();
-                  }
-                }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/20"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+                  setListening(false);
+                }
+              }}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/20"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
-          {/* Quick Role-Specific Question Chips */}
+          {/* Quick Role-Specific Question Chips (English) */}
           <div className="border-b border-slate-100 bg-slate-50/90 px-3 py-2">
-            <p className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-              {variant === "faculty"
-                ? "Quick Faculty Queries (Tap to Ask):"
-                : "Quick Student Questions (Tap to Ask):"}
-            </p>
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
               {suggestions.map((q) => (
                 <button
                   key={q}
@@ -341,20 +293,11 @@ export function SchoolAiAssistant({
                   }`}
                 >
                   {m.role === "assistant" && (
-                    <div className="mb-1 flex items-center justify-between gap-2 border-b border-slate-100 pb-1">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#0F2942] uppercase">
-                        <Bot className="h-3 w-3 text-amber-600" />
-                        {variant === "faculty" ? "Noor AI • Faculty" : "Noor AI"}
+                    <div className="mb-1 flex items-center gap-1.5 border-b border-slate-100 pb-1">
+                      <Bot className="h-3 w-3 text-amber-600" />
+                      <span className="text-[10px] font-extrabold text-[#0F2942] uppercase">
+                        EMPHSS AI
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => speakText(m.speechText || m.text)}
-                        className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold text-amber-700 hover:bg-amber-50"
-                        title="Listen to reply"
-                      >
-                        <Volume2 className="h-3 w-3" />
-                        Listen
-                      </button>
                     </div>
                   )}
                   <p>{m.text}</p>
@@ -392,12 +335,12 @@ export function SchoolAiAssistant({
             {loading && (
               <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-500">
                 <Loader2 className="h-4 w-4 animate-spin text-amber-600" />
-                <span>Checking live school records...</span>
+                <span>EMPHSS AI is typing...</span>
               </div>
             )}
           </div>
 
-          {/* Input & Voice Mic Bar */}
+          {/* Input & Voice Mic Bar (Speak into input box, then click Send) */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -408,7 +351,7 @@ export function SchoolAiAssistant({
             <button
               type="button"
               onClick={toggleVoiceMic}
-              title="Tap & Speak in Hindi, Roman English, or English"
+              title={listening ? "Stop voice input" : "Speak your question"}
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-all ${
                 listening
                   ? "animate-pulse border-rose-500 bg-rose-600 text-white shadow-md"
@@ -428,10 +371,8 @@ export function SchoolAiAssistant({
               onChange={(e) => setInput(e.target.value)}
               placeholder={
                 listening
-                  ? "Bolिये... Listening (Hindi / English)..."
-                  : variant === "faculty"
-                  ? "Ask class count, pending, award roll..."
-                  : "Ask exam, holiday, number, ID card..."
+                  ? "Listening... Speak now, then tap Send"
+                  : "Type or use mic, then tap Send..."
               }
               className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs text-slate-900 outline-none focus:border-[#0F2942] focus:bg-white"
             />
@@ -447,22 +388,17 @@ export function SchoolAiAssistant({
           </form>
         </div>
       ) : (
-        /* Floating Launcher Pill */
+        /* Floating Launcher Button — EMPHSS AI */
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group flex items-center gap-2.5 rounded-full border-2 border-amber-400 bg-gradient-to-r from-[#0F2942] to-[#173E63] py-2.5 pr-4 pl-3 text-white shadow-xl transition-all hover:scale-103 hover:shadow-2xl"
+          className="group flex items-center gap-2 rounded-full border-2 border-amber-400 bg-gradient-to-r from-[#0F2942] to-[#173E63] py-2.5 pr-4 pl-3 text-white shadow-xl transition-all hover:scale-103 hover:shadow-2xl"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-400 text-[#0F2942] shadow-xs">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-[#0F2942] shadow-xs">
             <Sparkles className="h-4 w-4" />
           </span>
-          <span className="text-left">
-            <span className="block text-[9.5px] font-bold tracking-wider text-amber-300 uppercase">
-              {variant === "faculty" ? "Faculty AI" : "School AI"}
-            </span>
-            <span className="font-heading block text-xs font-extrabold text-white">
-              Noor AI
-            </span>
+          <span className="font-heading text-xs font-extrabold tracking-wide text-white">
+            EMPHSS AI
           </span>
         </button>
       )}
