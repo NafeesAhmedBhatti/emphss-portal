@@ -304,6 +304,11 @@ export function TeacherPortalClient({
     );
   }, [activeTeacher]);
 
+  const activeTeacherClasses = useMemo(
+    () => Array.from(assignedClassSet),
+    [assignedClassSet]
+  );
+
   const filteredStudents = useMemo(() => {
     const q = studentQuery.trim().toLowerCase();
     return students.filter((s) => {
