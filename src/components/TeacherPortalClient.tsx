@@ -36,6 +36,7 @@ import {
 import { compressStudentPhoto } from "@/lib/image-utils";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { AwardRollClient } from "@/components/AwardRollClient";
+import { CustomSelect } from "@/components/CustomSelect";
 
 export interface TeacherRecord {
   id: string;
@@ -566,7 +567,6 @@ export function TeacherPortalClient({
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
-    router.refresh();
   }
 
   return (
@@ -823,17 +823,21 @@ export function TeacherPortalClient({
                     Active Faculty Profile
                   </p>
                   {role === "admin" && teachers.length > 1 ? (
-                    <select
+                    <CustomSelect
+                      ariaLabel="Select Faculty Profile"
                       value={activeTeacher.id}
-                      onChange={(e) => selectActiveTeacher(e.target.value)}
-                      className="mt-0.5 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-heading text-sm font-bold text-[#0F2942] outline-none sm:w-auto"
-                    >
-                      {teachers.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.fullName} ({t.teacherCode})
-                        </option>
-                      ))}
-                    </select>
+                      onChange={selectActiveTeacher}
+                      size="sm"
+                      className="mt-1 w-full sm:w-72"
+                      options={teachers.map((t) => ({
+                        value: t.id,
+                        label: t.fullName,
+                        badge: t.teacherCode,
+                        description: t.formTeacherClass
+                          ? `Form Teacher: Class ${t.formTeacherClass}`
+                          : `Classes: ${t.classesTaught}`,
+                      }))}
+                    />
                   ) : (
                     <p className="font-heading truncate text-base font-bold text-[#0F2942]">
                       {activeTeacher.fullName} ({activeTeacher.teacherCode})
@@ -1141,14 +1145,30 @@ export function TeacherPortalClient({
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Form Teacher Of (1st Period Class)
                   </label>
-                  <select
+                  <CustomSelect
+                    ariaLabel="Form Teacher Of (1st Period Class)"
                     value={
                       form.formTeacherClass === "None"
                         ? "None"
                         : parseClassSelection(form.formTeacherClass).baseClass
                     }
-                    onChange={(e) => {
-                      const base = e.target.value;
+                    options={[
+                      {
+                        value: "None",
+                        label: "None (Subject Teacher Only)",
+                      },
+                      ...BASE_CLASS_ORDER.map((cls) => ({
+                        value: cls,
+                        label: `Form Teacher — Class ${cls}`,
+                        badge:
+                          cls === "2nd" || cls === "3rd"
+                            ? "Sec A / B"
+                            : cls === "11th" || cls === "12th"
+                            ? "Arts / Medical"
+                            : undefined,
+                      })),
+                    ]}
+                    onChange={(base) => {
                       let nextFull = "None";
                       if (base === "2nd" || base === "3rd") {
                         nextFull = formatFullClassName(base, "Section A");
@@ -1167,15 +1187,7 @@ export function TeacherPortalClient({
                             : p.selectedClasses,
                       }));
                     }}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-                  >
-                    <option value="None">None (Subject Teacher Only)</option>
-                    {BASE_CLASS_ORDER.map((cls) => (
-                      <option key={cls} value={cls}>
-                        Form Teacher — Class {cls}
-                      </option>
-                    ))}
-                  </select>
+                  />
 
                   {/* Compact Inline Section A / B selector when Teacher selects Class 2nd or 3rd */}
                   {(parseClassSelection(form.formTeacherClass).baseClass ===
@@ -1391,21 +1403,21 @@ export function TeacherPortalClient({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {role === "admin" && teachers.length > 0 && (
-                <select
+                <CustomSelect
+                  ariaLabel="Select Teacher for Approvals"
                   value={activeTeacher?.id ?? ""}
-                  onChange={(e) => selectActiveTeacher(e.target.value)}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#0F2942] outline-none"
-                >
-                  {teachers.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.fullName} (
-                      {t.formTeacherClass
-                        ? `Form Teacher: ${t.formTeacherClass}`
-                        : "No Form Class"}
-                      )
-                    </option>
-                  ))}
-                </select>
+                  onChange={selectActiveTeacher}
+                  size="sm"
+                  className="w-full sm:w-64"
+                  options={teachers.map((t) => ({
+                    value: t.id,
+                    label: t.fullName,
+                    badge: t.formTeacherClass || "No Class",
+                    description: t.formTeacherClass
+                      ? `Form Teacher: Class ${t.formTeacherClass}`
+                      : "Subject Teacher Only",
+                  }))}
+                />
               )}
               {pendingForMyClass.length > 0 && (
                 <button
@@ -1518,59 +1530,112 @@ export function TeacherPortalClient({
       {/* TAB 3: Student Lookup (Read-Only) */}
       {activeTab === "students" && (
         <div className="space-y-5">
-          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
-            <div>
-              <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                Student Directory (Read-Only)
-              </h2>
-              <p className="text-xs text-slate-500">
-                Search by Student ID, Name, or Class to view parent contact and
-                transport details. Editing is restricted to Admin only.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {role === "admin" && teachers.length > 0 && (
-                <select
-                  value={activeTeacher?.id ?? ""}
-                  onChange={(e) => {
-                    selectActiveTeacher(e.target.value);
-                    setStudentClassFilter("MyClasses");
-                  }}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
-                >
-                  {teachers.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      Teacher: {t.fullName} ({t.classesTaught})
-                    </option>
-                  ))}
-                </select>
-              )}
-              <div className="relative w-full sm:w-auto">
-                <Search className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  value={studentQuery}
-                  onChange={(e) => setStudentQuery(e.target.value)}
-                  placeholder="Search any student by ID, name, mobile..."
-                  className="w-full rounded-xl border border-slate-300 py-2 pr-3 pl-9 text-xs outline-none focus:border-[#0F2942] sm:w-60"
+          <div className="space-y-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+              <div className="min-w-0 flex-1">
+                <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+                  Student Directory (Read-Only)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Search by Student ID, Name, or Class to view parent contact and
+                  transport details. Editing is restricted to Admin only.
+                </p>
+              </div>
+              <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:w-auto lg:items-center">
+                {role === "admin" && teachers.length > 0 && (
+                  <CustomSelect
+                    ariaLabel="Select Teacher"
+                    value={activeTeacher?.id ?? ""}
+                    onChange={(val) => {
+                      selectActiveTeacher(val);
+                      setStudentClassFilter("MyClasses");
+                    }}
+                    size="sm"
+                    className="w-full lg:w-56"
+                    options={teachers.map((t) => ({
+                      value: t.id,
+                      label: t.fullName,
+                      badge: t.teacherCode,
+                      description: `Classes: ${t.classesTaught || "None"}`,
+                    }))}
+                  />
+                )}
+                <div className="relative w-full lg:w-60">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={studentQuery}
+                    onChange={(e) => setStudentQuery(e.target.value)}
+                    placeholder="Search by ID, name, mobile..."
+                    className="w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 pl-9 text-xs text-slate-900 shadow-2xs outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                  />
+                </div>
+                <CustomSelect
+                  ariaLabel="Filter by Class"
+                  value={studentClassFilter}
+                  onChange={setStudentClassFilter}
+                  size="sm"
+                  align="right"
+                  className="w-full lg:w-56"
+                  options={[
+                    {
+                      value: "MyClasses",
+                      label: "My Assigned Classes",
+                      badge: `${activeTeacherClasses.length} ${
+                        activeTeacherClasses.length === 1 ? "Class" : "Classes"
+                      }`,
+                      description:
+                        activeTeacher?.classesTaught || "No classes assigned",
+                    },
+                    {
+                      value: "All",
+                      label: "All School Classes",
+                      badge: "All",
+                    },
+                    ...CLASS_ORDER.map((c) => ({
+                      value: c,
+                      label:
+                        c === "Nursery" || c === "LKG" || c === "UKG"
+                          ? c
+                          : `Class ${c}`,
+                    })),
+                  ]}
                 />
               </div>
-              <select
-                value={studentClassFilter}
-                onChange={(e) => setStudentClassFilter(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-[#0F2942]"
-              >
-                <option value="MyClasses">
-                  My Assigned Classes ({activeTeacher?.classesTaught || "None"})
-                </option>
-                <option value="All">All Classes</option>
-                {CLASS_ORDER.map((c) => (
-                  <option key={c} value={c}>
-                    Class {c}
-                  </option>
-                ))}
-              </select>
             </div>
+
+            {activeTeacherClasses.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+                <span className="mr-1 text-[11px] font-bold text-slate-500">
+                  Assigned Classes:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setStudentClassFilter("MyClasses")}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    studentClassFilter === "MyClasses"
+                      ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  All Assigned ({activeTeacherClasses.length})
+                </button>
+                {activeTeacherClasses.map((cls) => (
+                  <button
+                    key={cls}
+                    type="button"
+                    onClick={() => setStudentClassFilter(cls)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      studentClassFilter === cls
+                        ? "bg-[#0F2942] font-bold text-white shadow-2xs"
+                        : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0F2942]/30 hover:bg-white"
+                    }`}
+                  >
+                    {cls}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {filteredStudents.length === 0 ? (
@@ -1663,21 +1728,21 @@ export function TeacherPortalClient({
                   strictly for their own Form Teacher class.
                 </p>
               </div>
-              <select
+              <CustomSelect
+                ariaLabel="Select Teacher for Award Roll"
                 value={activeTeacher?.id ?? ""}
-                onChange={(e) => selectActiveTeacher(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#0F2942] outline-none"
-              >
-                {teachers.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.fullName} (
-                    {t.formTeacherClass
-                      ? `Form Teacher: ${t.formTeacherClass}`
-                      : "No Form Class"}
-                    )
-                  </option>
-                ))}
-              </select>
+                onChange={selectActiveTeacher}
+                size="sm"
+                className="w-full sm:w-64"
+                options={teachers.map((t) => ({
+                  value: t.id,
+                  label: t.fullName,
+                  badge: t.formTeacherClass || "No Class",
+                  description: t.formTeacherClass
+                    ? `Form Teacher: Class ${t.formTeacherClass}`
+                    : "No Form Teacher Class",
+                }))}
+              />
             </div>
           )}
 

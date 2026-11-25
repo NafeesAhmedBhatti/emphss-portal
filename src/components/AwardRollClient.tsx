@@ -8,6 +8,7 @@ import {
   Printer,
   Save,
 } from "lucide-react";
+import { CustomSelect } from "@/components/CustomSelect";
 
 interface AwardRollStudent {
   id: string;
@@ -227,17 +228,17 @@ export function AwardRollClient({
               <label className="block text-[11px] font-bold text-slate-500 uppercase">
                 Examination
               </label>
-              <select
+              <CustomSelect
+                ariaLabel="Examination"
                 value={examName}
-                onChange={(e) => setExamName(e.target.value)}
-                className="mt-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#0F2942] outline-none"
-              >
-                {EXAM_OPTIONS.map((ex) => (
-                  <option key={ex} value={ex}>
-                    {ex}
-                  </option>
-                ))}
-              </select>
+                onChange={setExamName}
+                size="sm"
+                className="mt-1 w-36"
+                options={EXAM_OPTIONS.map((ex) => ({
+                  value: ex,
+                  label: ex,
+                }))}
+              />
             </div>
 
             <div>

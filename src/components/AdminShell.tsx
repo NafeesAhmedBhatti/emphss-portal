@@ -38,7 +38,6 @@ export function AdminShell({
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login?tab=admin");
-    router.refresh();
   }
 
   return (

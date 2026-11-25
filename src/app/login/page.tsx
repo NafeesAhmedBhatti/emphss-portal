@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
+import { prisma, withFastFallback } from "@/lib/prisma";
 import {
   getSession,
   TEACHER_DEVICE_COOKIE_NAME,
@@ -20,10 +20,14 @@ export default async function LoginPage() {
   }
   if (session?.role === "teacher") {
     if (session.teacherId) {
-      const active = await prisma.teacher.findUnique({
-        where: { id: session.teacherId },
-        select: { id: true, isActive: true, pinVersion: true },
-      });
+      const active = await withFastFallback(
+        prisma.teacher.findUnique({
+          where: { id: session.teacherId },
+          select: { id: true, isActive: true, pinVersion: true },
+        }),
+        2000,
+        null
+      );
       if (active && active.isActive && active.pinVersion === session.tv) {
         redirect("/teacher/dashboard");
       }
@@ -47,17 +51,21 @@ export default async function LoginPage() {
   } | null = null;
 
   if (deviceTeacherId) {
-    const dbTeacher = await prisma.teacher.findUnique({
-      where: { id: deviceTeacherId },
-      select: {
-        id: true,
-        teacherCode: true,
-        fullName: true,
-        mobileNumber: true,
-        pinHash: true,
-        isActive: true,
-      },
-    });
+    const dbTeacher = await withFastFallback(
+      prisma.teacher.findUnique({
+        where: { id: deviceTeacherId },
+        select: {
+          id: true,
+          teacherCode: true,
+          fullName: true,
+          mobileNumber: true,
+          pinHash: true,
+          isActive: true,
+        },
+      }),
+      2000,
+      null
+    );
     if (dbTeacher && dbTeacher.isActive && dbTeacher.pinHash) {
       knownTeacher = {
         id: dbTeacher.id,

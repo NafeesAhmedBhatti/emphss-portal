@@ -89,7 +89,6 @@ export function StaffLoginForm({
           return;
         }
         router.push(data.redirectTo);
-        router.refresh();
       } catch {
         setError("Network error. Please try again.");
         setLoading(false);
@@ -126,7 +125,6 @@ export function StaffLoginForm({
           return;
         }
         router.push(data.redirectTo);
-        router.refresh();
       } catch {
         setError("Network error. Please try again.");
         setLoading(false);
@@ -202,7 +200,6 @@ export function StaffLoginForm({
           return;
         }
         router.push(data.redirectTo);
-        router.refresh();
       } catch {
         setError("Network error. Please try again.");
         setLoading(false);
@@ -231,7 +228,6 @@ export function StaffLoginForm({
         return;
       }
       router.push(data.redirectTo);
-      router.refresh();
     } catch {
       setError("Network error. Please check your connection and try again.");
       setLoading(false);

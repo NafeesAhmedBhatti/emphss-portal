@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { DobPicker } from "@/components/DobPicker";
+import { CustomSelect } from "@/components/CustomSelect";
 
 interface StudentProfile {
   id: string;
@@ -298,17 +299,13 @@ export function StudentPortalClient() {
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Field to Correct *
                 </label>
-                <select
+                <CustomSelect
+                  ariaLabel="Field to Correct"
                   value={fieldToCorrect}
-                  onChange={(e) => setFieldToCorrect(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-[#0F2942]"
-                >
-                  {CORRECTION_FIELDS.map((f) => (
-                    <option key={f.value} value={f.value}>
-                      {f.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setFieldToCorrect}
+                  options={CORRECTION_FIELDS}
+                  size="sm"
+                />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">

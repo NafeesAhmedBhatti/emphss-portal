@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma, withFastFallback } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { StudentRegistrationForm } from "@/components/StudentRegistrationForm";
@@ -8,10 +8,14 @@ import Link from "next/link";
 export const revalidate = 3600;
 
 export default async function RegisterPage() {
-  const settings = await prisma.schoolSettings.findUnique({
-    where: { id: "main" },
-    select: { currentSession: true, registrationOpen: true },
-  });
+  const settings = await withFastFallback(
+    prisma.schoolSettings.findUnique({
+      where: { id: "main" },
+      select: { currentSession: true, registrationOpen: true },
+    }),
+    2500,
+    null
+  );
 
   const currentSession = settings?.currentSession ?? "2026-27";
   const registrationOpen = settings?.registrationOpen ?? true;

@@ -13,8 +13,18 @@ export function TopProgressBar() {
     return () => cancelAnimationFrame(id);
   }, [pathname, searchParams]);
 
+  // Safety auto-clear so the top progress bar never remains stuck
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setLoading(false), 3500);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
   useEffect(() => {
     function handleClick(e: MouseEvent) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const anchor = target?.closest("a");
       if (!anchor) return;
@@ -24,12 +34,23 @@ export function TopProgressBar() {
         href.startsWith("#") ||
         href.startsWith("tel:") ||
         href.startsWith("mailto:") ||
+        href.startsWith("javascript:") ||
+        anchor.hasAttribute("download") ||
         anchor.target === "_blank"
       ) {
         return;
       }
-      if (href !== pathname) {
+      try {
+        const dest = new URL(href, window.location.origin);
+        if (dest.origin !== window.location.origin) return;
+        if (dest.pathname.startsWith("/api/")) return;
+        const currentSearch = window.location.search || "";
+        if (dest.pathname === pathname && dest.search === currentSearch) {
+          return;
+        }
         setLoading(true);
+      } catch {
+        // Ignore malformed URLs
       }
     }
     document.addEventListener("click", handleClick);

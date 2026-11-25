@@ -21,6 +21,8 @@ import {
   TRANSPORT_ROUTES,
 } from "@/lib/constants";
 import { IdCardPreview } from "@/components/IdCardPreview";
+import { CustomSelect } from "@/components/CustomSelect";
+import { DobPicker } from "@/components/DobPicker";
 
 export interface StudentRecord {
   id: string;
@@ -210,73 +212,81 @@ export function AdminStudentsClient({
           />
         </div>
 
-        <select
+        <CustomSelect
+          ariaLabel="Filter by Class"
           value={classFilter}
-          onChange={(e) => setClassFilter(e.target.value)}
-          className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#0F2942] sm:px-3 sm:py-2.5 sm:text-sm"
-        >
-          <option value="All">All Classes</option>
-          {CLASS_ORDER.map((cls) => (
-            <option key={cls} value={cls}>
-              Class: {cls}
-            </option>
-          ))}
-          <option value={PASSED_OUT_STATUS}>Passed Out</option>
-        </select>
+          onChange={setClassFilter}
+          size="sm"
+          options={[
+            { value: "All", label: "All Classes" },
+            ...CLASS_ORDER.map((cls) => ({
+              value: cls,
+              label:
+                cls === "Nursery" || cls === "LKG" || cls === "UKG"
+                  ? cls
+                  : `Class ${cls}`,
+            })),
+            { value: PASSED_OUT_STATUS, label: "Passed Out" },
+          ]}
+        />
 
-        <select
+        <CustomSelect
+          ariaLabel="Filter by Transport Mode"
           value={transportFilter}
-          onChange={(e) => {
-            setTransportFilter(e.target.value);
-            if (e.target.value === "Local") setRouteFilter("All");
+          onChange={(val) => {
+            setTransportFilter(val);
+            if (val === "Local") setRouteFilter("All");
           }}
-          className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#0F2942] sm:px-3 sm:py-2.5 sm:text-sm"
-        >
-          <option value="All">All Transport</option>
-          <option value="Local">Local</option>
-          <option value="School Transport">School Transport</option>
-        </select>
+          size="sm"
+          options={[
+            { value: "All", label: "All Transport" },
+            { value: "Local", label: "Local" },
+            { value: "School Transport", label: "School Transport" },
+          ]}
+        />
 
-        <select
+        <CustomSelect
+          ariaLabel="Filter by Van Route"
           value={routeFilter}
-          onChange={(e) => {
-            setRouteFilter(e.target.value);
-            if (e.target.value !== "All") {
+          onChange={(val) => {
+            setRouteFilter(val);
+            if (val !== "All") {
               setTransportFilter("School Transport");
             }
           }}
-          className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs outline-none focus:border-[#0F2942] sm:px-3 sm:py-2.5 sm:text-sm"
-        >
-          <option value="All">All Van Routes</option>
-          {TRANSPORT_ROUTES.map((r) => (
-            <option key={r} value={r}>
-              Route: {r}
-            </option>
-          ))}
-        </select>
+          size="sm"
+          options={[
+            { value: "All", label: "All Van Routes" },
+            ...TRANSPORT_ROUTES.map((r) => ({
+              value: r,
+              label: `Route: ${r}`,
+            })),
+          ]}
+        />
 
-        <div className="grid grid-cols-2 gap-2 col-span-2 sm:col-span-1 lg:col-span-1">
-          <select
+        <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-1 lg:col-span-1">
+          <CustomSelect
+            ariaLabel="Filter by Status"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs outline-none focus:border-[#0F2942] sm:py-2.5"
-          >
-            <option value="All">All Status</option>
-            <option value="Active">Active</option>
-            <option value="Pending">Pending</option>
-          </select>
-          <select
+            onChange={setStatusFilter}
+            size="sm"
+            options={[
+              { value: "All", label: "All Status" },
+              { value: "Active", label: "Active" },
+              { value: "Pending", label: "Pending" },
+            ]}
+          />
+          <CustomSelect
+            ariaLabel="Filter by Gender"
             value={genderFilter}
-            onChange={(e) => setGenderFilter(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs outline-none focus:border-[#0F2942] sm:py-2.5"
-          >
-            <option value="All">Gender</option>
-            {GENDER_OPTIONS.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
+            onChange={setGenderFilter}
+            size="sm"
+            align="right"
+            options={[
+              { value: "All", label: "Gender" },
+              ...GENDER_OPTIONS.map((g) => ({ value: g, label: g })),
+            ]}
+          />
         </div>
       </div>
 
@@ -632,20 +642,17 @@ export function AdminStudentsClient({
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Class
                   </label>
-                  <select
+                  <CustomSelect
+                    ariaLabel="Edit Class"
                     value={editing.currentClass}
-                    onChange={(e) =>
-                      setEditing({ ...editing, currentClass: e.target.value })
+                    onChange={(val) =>
+                      setEditing({ ...editing, currentClass: val })
                     }
-                    className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 outline-none focus:border-[#0F2942]"
-                  >
-                    {CLASS_ORDER.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                    <option value={PASSED_OUT_STATUS}>Passed Out</option>
-                  </select>
+                    options={[
+                      ...CLASS_ORDER.map((c) => ({ value: c, label: c })),
+                      { value: PASSED_OUT_STATUS, label: "Passed Out" },
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -672,19 +679,18 @@ export function AdminStudentsClient({
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Gender
                   </label>
-                  <select
+                  <CustomSelect
+                    ariaLabel="Edit Gender"
                     value={editing.gender}
-                    onChange={(e) =>
-                      setEditing({ ...editing, gender: e.target.value })
+                    onChange={(val) =>
+                      setEditing({ ...editing, gender: val })
                     }
-                    className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 outline-none focus:border-[#0F2942]"
-                  >
-                    {GENDER_OPTIONS.map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </select>
+                    align="right"
+                    options={GENDER_OPTIONS.map((g) => ({
+                      value: g,
+                      label: g,
+                    }))}
+                  />
                 </div>
               </div>
 
@@ -693,13 +699,12 @@ export function AdminStudentsClient({
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Date of Birth
                   </label>
-                  <input
-                    type="date"
+                  <DobPicker
                     value={editing.dateOfBirth}
-                    onChange={(e) =>
-                      setEditing({ ...editing, dateOfBirth: e.target.value })
+                    onChange={(val) =>
+                      setEditing({ ...editing, dateOfBirth: val })
                     }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-[#0F2942]"
+                    compact
                   />
                 </div>
                 <div>
@@ -769,46 +774,51 @@ export function AdminStudentsClient({
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Transport Mode
                   </label>
-                  <select
+                  <CustomSelect
+                    ariaLabel="Edit Transport Mode"
                     value={editing.transportMode}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       setEditing({
                         ...editing,
-                        transportMode: e.target.value,
+                        transportMode: val,
                         vehicleRoute:
-                          e.target.value === "Local"
+                          val === "Local"
                             ? ""
                             : editing.vehicleRoute || TRANSPORT_ROUTES[0],
                       })
                     }
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-[#0F2942]"
-                  >
-                    <option value="Local">Local</option>
-                    <option value="School Transport">School Transport</option>
-                  </select>
+                    options={[
+                      { value: "Local", label: "Local" },
+                      {
+                        value: "School Transport",
+                        label: "School Transport",
+                      },
+                    ]}
+                  />
                 </div>
                 {editing.transportMode === "School Transport" && (
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
                       Vehicle / Route
                     </label>
-                    <select
+                    <CustomSelect
+                      ariaLabel="Edit Vehicle Route"
                       value={editing.vehicleRoute ?? ""}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setEditing({
                           ...editing,
-                          vehicleRoute: e.target.value,
+                          vehicleRoute: val,
                         })
                       }
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-[#0F2942]"
-                    >
-                      <option value="">Select Route</option>
-                      {TRANSPORT_ROUTES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Select Route"
+                      options={[
+                        { value: "", label: "Select Route" },
+                        ...TRANSPORT_ROUTES.map((r) => ({
+                          value: r,
+                          label: r,
+                        })),
+                      ]}
+                    />
                   </div>
                 )}
               </div>

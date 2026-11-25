@@ -1,12 +1,17 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { CustomSelect } from "@/components/CustomSelect";
 
-const DAYS = Array.from({ length: 31 }, (_, i) =>
-  String(i + 1).padStart(2, "0")
-);
+const DAY_OPTIONS = [
+  { value: "", label: "Day" },
+  ...Array.from({ length: 31 }, (_, i) => {
+    const day = String(i + 1).padStart(2, "0");
+    return { value: day, label: day };
+  }),
+];
 
-const MONTHS = [
+const MONTH_OPTIONS = [
+  { value: "", label: "Month" },
   { value: "01", label: "Jan" },
   { value: "02", label: "Feb" },
   { value: "03", label: "Mar" },
@@ -22,9 +27,13 @@ const MONTHS = [
 ];
 
 const CURRENT_YEAR = new Date().getFullYear();
-const YEARS = Array.from({ length: 32 }, (_, i) =>
-  String(CURRENT_YEAR - 2 - i)
-);
+const YEAR_OPTIONS = [
+  { value: "", label: "Year" },
+  ...Array.from({ length: 32 }, (_, i) => {
+    const yr = String(CURRENT_YEAR - 2 - i);
+    return { value: yr, label: yr };
+  }),
+];
 
 export function DobPicker({
   value,
@@ -47,62 +56,37 @@ export function DobPicker({
     }
   }
 
-  const baseSelect = compact
-    ? "w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pr-7 pl-2.5 text-xs font-medium outline-none focus:border-[#0F2942]"
-    : "w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pr-7 pl-3 text-xs sm:text-sm font-medium outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15";
+  const size = compact ? "sm" : "md";
 
   return (
     <div className="grid grid-cols-3 gap-2">
-      <div className="relative">
-        <select
-          aria-label="Birth Day"
-          value={d}
-          onChange={(e) => update(e.target.value, m, y)}
-          className={`${baseSelect} ${d ? "text-slate-900" : "text-slate-400"}`}
-        >
-          <option value="">Day</option>
-          {DAYS.map((day) => (
-            <option key={day} value={day} className="text-slate-900">
-              {day}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-      </div>
+      <CustomSelect
+        ariaLabel="Birth Day"
+        value={d}
+        onChange={(nextD) => update(nextD, m, y)}
+        options={DAY_OPTIONS}
+        placeholder="Day"
+        size={size}
+      />
 
-      <div className="relative">
-        <select
-          aria-label="Birth Month"
-          value={m}
-          onChange={(e) => update(d, e.target.value, y)}
-          className={`${baseSelect} ${m ? "text-slate-900" : "text-slate-400"}`}
-        >
-          <option value="">Month</option>
-          {MONTHS.map((mon) => (
-            <option key={mon.value} value={mon.value} className="text-slate-900">
-              {mon.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-      </div>
+      <CustomSelect
+        ariaLabel="Birth Month"
+        value={m}
+        onChange={(nextM) => update(d, nextM, y)}
+        options={MONTH_OPTIONS}
+        placeholder="Month"
+        size={size}
+      />
 
-      <div className="relative">
-        <select
-          aria-label="Birth Year"
-          value={y}
-          onChange={(e) => update(d, m, e.target.value)}
-          className={`${baseSelect} ${y ? "text-slate-900" : "text-slate-400"}`}
-        >
-          <option value="">Year</option>
-          {YEARS.map((yr) => (
-            <option key={yr} value={yr} className="text-slate-900">
-              {yr}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-      </div>
+      <CustomSelect
+        ariaLabel="Birth Year"
+        value={y}
+        onChange={(nextY) => update(d, m, nextY)}
+        options={YEAR_OPTIONS}
+        placeholder="Year"
+        size={size}
+        align="right"
+      />
     </div>
   );
 }

@@ -82,16 +82,23 @@ async function getCurrentSessionVersion(): Promise<number | null> {
   if (cachedSessionVersion && cachedSessionVersion.expiresAt > now) {
     return cachedSessionVersion.value;
   }
-  const settings = await prisma.schoolSettings.findUnique({
-    where: { id: "main" },
-    select: { sessionVersion: true },
-  });
-  if (!settings) return null;
-  cachedSessionVersion = {
-    value: settings.sessionVersion,
-    expiresAt: now + 30_000,
-  };
-  return settings.sessionVersion;
+  try {
+    const settings = await Promise.race([
+      prisma.schoolSettings.findUnique({
+        where: { id: "main" },
+        select: { sessionVersion: true },
+      }),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+    ]);
+    if (!settings) return null;
+    cachedSessionVersion = {
+      value: settings.sessionVersion,
+      expiresAt: now + 5 * 60_000,
+    };
+    return settings.sessionVersion;
+  } catch {
+    return null;
+  }
 }
 
 export async function getSession(): Promise<SessionPayload | null> {

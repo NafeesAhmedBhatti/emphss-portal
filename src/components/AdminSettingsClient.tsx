@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { NOTICE_CATEGORIES } from "@/lib/constants";
+import { CustomSelect } from "@/components/CustomSelect";
 
 interface NoticeRecord {
   id: string;
@@ -332,32 +333,35 @@ export function AdminSettingsClient({
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Category
                   </label>
-                  <select
+                  <CustomSelect
+                    ariaLabel="Notice Category"
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0F2942]"
-                  >
-                    {NOTICE_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setCategory}
+                    options={NOTICE_CATEGORIES.map((cat) => ({
+                      value: cat,
+                      label: cat,
+                    }))}
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Auto-Delete After
                   </label>
-                  <select
-                    value={expireDays}
-                    onChange={(e) => setExpireDays(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0F2942]"
-                  >
-                    <option value={7}>7 Days</option>
-                    <option value={15}>15 Days (Recommended)</option>
-                    <option value={30}>30 Days</option>
-                    <option value={0}>Keep Until Deleted</option>
-                  </select>
+                  <CustomSelect
+                    ariaLabel="Auto-Delete After"
+                    value={String(expireDays)}
+                    onChange={(val) => setExpireDays(Number(val))}
+                    options={[
+                      { value: "7", label: "7 Days" },
+                      {
+                        value: "15",
+                        label: "15 Days",
+                        badge: "Recommended",
+                      },
+                      { value: "30", label: "30 Days" },
+                      { value: "0", label: "Keep Until Deleted" },
+                    ]}
+                  />
                 </div>
                 <label className="flex cursor-pointer items-center gap-2 self-end rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700">
                   <input

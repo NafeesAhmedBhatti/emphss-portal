@@ -140,3 +140,18 @@ model PromotionLog {
   passedOutCount Int
   createdAt      DateTime @default(now())
 }
+
+model PortalRating {
+  id          String   @id @default(cuid())
+  stars       Int
+  studentName String   @default("")
+  className   String   @default("")
+  referenceId String   @default("")
+  comment     String   @default("")
+  deviceKey   String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([stars])
+  @@index([createdAt])
+}

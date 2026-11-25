@@ -6,21 +6,36 @@ function getOptimizedDatabaseUrl(rawUrl: string | undefined): string | undefined
     const parsed = new URL(rawUrl);
     if (parsed.hostname.includes("-pooler")) {
       parsed.searchParams.set("pgbouncer", "true");
-      if (!parsed.searchParams.has("connect_timeout")) {
-        parsed.searchParams.set("connect_timeout", "10");
-      }
-      if (!parsed.searchParams.has("pool_timeout")) {
-        parsed.searchParams.set("pool_timeout", "10");
-      }
-      if (!parsed.searchParams.has("connection_limit")) {
-        parsed.searchParams.set("connection_limit", "5");
-      }
-      // channel_binding=require causes SCRAM-SHA-256-PLUS negotiation stalls on PgBouncer poolers
-      parsed.searchParams.delete("channel_binding");
     }
+    parsed.searchParams.set("connect_timeout", "5");
+    parsed.searchParams.set("pool_timeout", "5");
+    parsed.searchParams.set("socket_timeout", "8");
+    if (!parsed.searchParams.has("connection_limit")) {
+      parsed.searchParams.set("connection_limit", "3");
+    }
+    // channel_binding=require causes SCRAM-SHA-256-PLUS negotiation stalls on PgBouncer poolers
+    parsed.searchParams.delete("channel_binding");
     return parsed.toString();
   } catch {
     return rawUrl;
+  }
+}
+
+export async function withFastFallback<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  fallback: T
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise.catch(() => fallback),
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

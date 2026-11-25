@@ -28,6 +28,7 @@ import {
 } from "@/lib/constants";
 import { compressStudentPhoto } from "@/lib/image-utils";
 import { DobPicker } from "@/components/DobPicker";
+import { CustomSelect } from "@/components/CustomSelect";
 
 interface FormState {
   studentName: string;
@@ -429,10 +430,27 @@ export function StudentRegistrationForm({
               <label className="mb-1.5 block text-xs font-semibold text-slate-700 sm:text-sm">
                 Class *
               </label>
-              <select
+              <CustomSelect
+                ariaLabel="Select Class"
                 value={parseClassSelection(form.currentClass).baseClass}
-                onChange={(e) => {
-                  const base = e.target.value;
+                placeholder="Select Class"
+                options={[
+                  { value: "", label: "Select Class" },
+                  ...BASE_CLASS_ORDER.map((cls) => ({
+                    value: cls,
+                    label:
+                      cls === "Nursery" || cls === "LKG" || cls === "UKG"
+                        ? cls
+                        : `Class ${cls}`,
+                    badge:
+                      cls === "2nd" || cls === "3rd"
+                        ? "Sec A / B"
+                        : cls === "11th" || cls === "12th"
+                        ? "Arts / Medical"
+                        : undefined,
+                  })),
+                ]}
+                onChange={(base) => {
                   if (base === "2nd" || base === "3rd") {
                     const full = formatFullClassName(base, "Section A");
                     const classSubjects = getSubjectsForClass(full);
@@ -459,15 +477,7 @@ export function StudentRegistrationForm({
                   }
                   if (error) setError("");
                 }}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-              >
-                <option value="">Select Class</option>
-                {BASE_CLASS_ORDER.map((cls) => (
-                  <option key={cls} value={cls}>
-                    {cls}
-                  </option>
-                ))}
-              </select>
+              />
 
               {/* Compact Inline Section Selector directly under Class (2nd & 3rd only) */}
               {(parseClassSelection(form.currentClass).baseClass === "2nd" ||
