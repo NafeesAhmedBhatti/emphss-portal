@@ -950,44 +950,51 @@ export function TeacherPortalClient({
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Photo Upload */}
-                <div className="flex items-center gap-4">
-                  <label
-                    htmlFor="teacher-photo"
-                    className="flex h-20 w-20 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 hover:border-[#0F2942]"
-                  >
-                    {photoLoading ? (
-                      <Loader2 className="h-5 w-5 animate-spin text-[#0F2942]" />
-                    ) : form.photoData ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={form.photoData}
-                        alt="Teacher preview"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <Camera className="h-6 w-6 text-slate-400" />
-                    )}
-                    <input
-                      id="teacher-photo"
-                      type="file"
-                      accept="image/*"
-                      onChange={handlePhotoUpload}
-                      className="sr-only"
-                    />
-                  </label>
-                  <div>
+                {/* Photo Upload (Heading at Top, Photo Frame Below) */}
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 text-center">
+                  <p className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                    Upload Teacher Photograph
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Clear portrait photo for your official Teacher ID Card
+                  </p>
+                  <div className="mt-3 flex flex-col items-center gap-2.5">
                     <label
                       htmlFor="teacher-photo"
-                      className="cursor-pointer text-xs font-bold text-[#0F2942] hover:underline"
+                      className="flex h-24 w-24 shrink-0 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-white hover:border-[#0F2942]"
                     >
-                      {form.photoData
-                        ? "Change Teacher Photo"
-                        : "Upload Photo for Teacher ID Card"}
+                      {photoLoading ? (
+                        <Loader2 className="h-5 w-5 animate-spin text-[#0F2942]" />
+                      ) : form.photoData ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={form.photoData}
+                          alt="Teacher preview"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <>
+                          <Camera className="h-6 w-6 text-[#0F2942]" />
+                          <span className="mt-1 text-[10px] font-semibold text-slate-500">
+                            Tap to Upload
+                          </span>
+                        </>
+                      )}
+                      <input
+                        id="teacher-photo"
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoUpload}
+                        className="sr-only"
+                      />
                     </label>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
-                      Clear portrait photo recommended for your official ID Card
-                    </p>
+                    <label
+                      htmlFor="teacher-photo"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-[#0F2942] shadow-2xs hover:bg-slate-50"
+                    >
+                      <Camera className="h-3.5 w-3.5 text-amber-600" />
+                      {form.photoData ? "Change Photo" : "Choose Photo"}
+                    </label>
                   </div>
                 </div>
 
@@ -1004,8 +1011,8 @@ export function TeacherPortalClient({
                         fullName: e.target.value.toUpperCase(),
                       }))
                     }
-                    placeholder="e.g., NAFEES AHMED"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                    placeholder="Enter full name"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                   />
                 </div>
 
@@ -1024,7 +1031,7 @@ export function TeacherPortalClient({
                         }))
                       }
                       placeholder="Enter father's name"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                     />
                   </div>
                   <div>
@@ -1041,7 +1048,7 @@ export function TeacherPortalClient({
                         }))
                       }
                       placeholder="Enter mother's name"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                     />
                   </div>
                 </div>
@@ -1059,8 +1066,8 @@ export function TeacherPortalClient({
                         address: e.target.value.toUpperCase(),
                       }))
                     }
-                    placeholder="e.g., BAWLI / VILLAGE NAME"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                    placeholder="e.g. Bawli / village name"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                   />
                 </div>
 
@@ -1082,8 +1089,8 @@ export function TeacherPortalClient({
                             .slice(0, 10),
                         }))
                       }
-                      placeholder="10-digit number"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                      placeholder="10-digit mobile number"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                     />
                   </div>
                   <div>
@@ -1099,8 +1106,8 @@ export function TeacherPortalClient({
                           qualification: e.target.value,
                         }))
                       }
-                      placeholder="e.g., M.Sc., B.Ed."
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                      placeholder="e.g. M.Sc., B.Ed."
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                     />
                   </div>
                 </div>
@@ -1271,8 +1278,8 @@ export function TeacherPortalClient({
                     onChange={(e) =>
                       setForm((p) => ({ ...p, subjects: e.target.value }))
                     }
-                    placeholder="e.g., Mathematics, Physics"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                    placeholder="e.g. Math, Science, English"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                   />
                 </div>
 
@@ -1286,8 +1293,8 @@ export function TeacherPortalClient({
                     onChange={(e) =>
                       setForm((p) => ({ ...p, roleSummary: e.target.value }))
                     }
-                    placeholder="e.g., Class Teacher of 8th, Science Lab Coordinator"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                    placeholder="e.g. Form Teacher of Class 4th, Science Faculty"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                   />
                 </div>
 

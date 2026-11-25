@@ -1,5 +1,7 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+
 const DAYS = Array.from({ length: 31 }, (_, i) =>
   String(i + 1).padStart(2, "0")
 );
@@ -41,58 +43,66 @@ export function DobPicker({
     } else if (!nextD && !nextM && !nextY) {
       onChange("");
     } else {
-      // Partial selection preserved cleanly so user can pick in any order
       onChange(`${nextY || ""}-${nextM || ""}-${nextD || ""}`);
     }
   }
 
-  const selectClass = compact
-    ? "w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#0F2942]"
-    : "w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm sm:text-base text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15";
+  const baseSelect = compact
+    ? "w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pr-7 pl-2.5 text-xs font-medium outline-none focus:border-[#0F2942]"
+    : "w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pr-7 pl-3 text-xs sm:text-sm font-medium outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15";
 
   return (
     <div className="grid grid-cols-3 gap-2">
-      <select
-        aria-label="Birth Day"
-        value={d}
-        onChange={(e) => update(e.target.value, m, y)}
-        className={selectClass}
-      >
-        <option value="">Day</option>
-        {DAYS.map((day) => (
-          <option key={day} value={day}>
-            {day}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          aria-label="Birth Day"
+          value={d}
+          onChange={(e) => update(e.target.value, m, y)}
+          className={`${baseSelect} ${d ? "text-slate-900" : "text-slate-400"}`}
+        >
+          <option value="">Day</option>
+          {DAYS.map((day) => (
+            <option key={day} value={day} className="text-slate-900">
+              {day}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+      </div>
 
-      <select
-        aria-label="Birth Month"
-        value={m}
-        onChange={(e) => update(d, e.target.value, y)}
-        className={selectClass}
-      >
-        <option value="">Month</option>
-        {MONTHS.map((mon) => (
-          <option key={mon.value} value={mon.value}>
-            {mon.label}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          aria-label="Birth Month"
+          value={m}
+          onChange={(e) => update(d, e.target.value, y)}
+          className={`${baseSelect} ${m ? "text-slate-900" : "text-slate-400"}`}
+        >
+          <option value="">Month</option>
+          {MONTHS.map((mon) => (
+            <option key={mon.value} value={mon.value} className="text-slate-900">
+              {mon.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+      </div>
 
-      <select
-        aria-label="Birth Year"
-        value={y}
-        onChange={(e) => update(d, m, e.target.value)}
-        className={selectClass}
-      >
-        <option value="">Year</option>
-        {YEARS.map((yr) => (
-          <option key={yr} value={yr}>
-            {yr}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          aria-label="Birth Year"
+          value={y}
+          onChange={(e) => update(d, m, e.target.value)}
+          className={`${baseSelect} ${y ? "text-slate-900" : "text-slate-400"}`}
+        >
+          <option value="">Year</option>
+          {YEARS.map((yr) => (
+            <option key={yr} value={yr} className="text-slate-900">
+              {yr}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+      </div>
     </div>
   );
 }

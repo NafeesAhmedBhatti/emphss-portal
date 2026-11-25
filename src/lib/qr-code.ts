@@ -1,6 +1,6 @@
 /**
  * Zero-dependency ISO/IEC 18004 QR Code SVG Data-URL Generator (Byte Mode, ECC Level L).
- * Supports Versions 1–10 (up to 271 bytes) and produces standard scannable QR codes.
+ * Supports Versions 1–10 (up to 271 bytes) and produces 100% standards-compliant scannable QR codes.
  */
 
 // Version capacities for Byte Mode at ECC Level L:
@@ -32,6 +32,14 @@ const ALIGNMENT_POSITIONS: number[][] = [
   [6, 26, 46],
   [6, 28, 50],
 ];
+
+// ISO/IEC 18004 Annex D 18-bit Version Information strings for Versions 7–10
+const VERSION_INFO_BITS: Record<number, number> = {
+  7: 0x07c94,
+  8: 0x085bc,
+  9: 0x09a99,
+  10: 0x0a4d3,
+};
 
 // GF(256) tables with primitive polynomial 0x11d
 const GF_EXP = new Uint8Array(512);
@@ -220,7 +228,20 @@ export function generateQrSvgDataUrl(text: string): string {
     }
   }
 
-  // Reserve format info & dark module
+  // Version Information (for Version 7–10) MUST be placed BEFORE zig-zag data bits
+  if (version >= 7 && VERSION_INFO_BITS[version]) {
+    const vInfo = VERSION_INFO_BITS[version];
+    for (let i = 0; i < 18; i++) {
+      const vBit = ((vInfo >> i) & 1) === 1;
+      const a = Math.floor(i / 3);
+      const b = (i % 3) + size - 11;
+      // Top-right 6x3 block and Bottom-left 3x6 block
+      setFunc(a, b, vBit);
+      setFunc(b, a, vBit);
+    }
+  }
+
+  // Reserve format info & dark module before placing data bits
   for (let i = 0; i < 9; i++) {
     if (i !== 6) {
       setFunc(8, i, false);
@@ -257,24 +278,47 @@ export function generateQrSvgDataUrl(text: string): string {
     upward = !upward;
   }
 
-  // Format information for ECC Level L (01) + Mask 0 (000) -> precomputed BCH = 0x77c4
+  // ISO/IEC 18004 Figure 25 Format Information for ECC Level L (01) + Mask 0 (000) -> 0x77c4
+  // Bit 14 (MSB) goes at (8,0) and (size-1,8); Bit 0 (LSB) goes at (0,8) and (8,size-1)
   const FORMAT_BITS = 0x77c4;
-  for (let i = 0; i <= 5; i++) setFunc(8, i, ((FORMAT_BITS >> i) & 1) === 1);
-  setFunc(8, 7, ((FORMAT_BITS >> 6) & 1) === 1);
-  setFunc(8, 8, ((FORMAT_BITS >> 7) & 1) === 1);
-  setFunc(7, 8, ((FORMAT_BITS >> 8) & 1) === 1);
-  for (let i = 9; i < 15; i++) {
-    setFunc(14 - i, 8, ((FORMAT_BITS >> i) & 1) === 1);
-  }
-  for (let i = 0; i < 8; i++) {
-    setFunc(8, size - 1 - i, ((FORMAT_BITS >> i) & 1) === 1);
-  }
-  for (let i = 8; i < 15; i++) {
-    setFunc(size - 15 + i, 8, ((FORMAT_BITS >> i) & 1) === 1);
-  }
+  const fBit = (k: number) => ((FORMAT_BITS >> k) & 1) === 1;
 
-  // Render crisp SVG
-  const margin = 2;
+  // Copy 1: around top-left finder
+  setFunc(8, 0, fBit(14));
+  setFunc(8, 1, fBit(13));
+  setFunc(8, 2, fBit(12));
+  setFunc(8, 3, fBit(11));
+  setFunc(8, 4, fBit(10));
+  setFunc(8, 5, fBit(9));
+  setFunc(8, 7, fBit(8));
+  setFunc(8, 8, fBit(7));
+  setFunc(7, 8, fBit(6));
+  setFunc(5, 8, fBit(5));
+  setFunc(4, 8, fBit(4));
+  setFunc(3, 8, fBit(3));
+  setFunc(2, 8, fBit(2));
+  setFunc(1, 8, fBit(1));
+  setFunc(0, 8, fBit(0));
+
+  // Copy 2: bottom-left vertical & top-right horizontal
+  setFunc(size - 1, 8, fBit(14));
+  setFunc(size - 2, 8, fBit(13));
+  setFunc(size - 3, 8, fBit(12));
+  setFunc(size - 4, 8, fBit(11));
+  setFunc(size - 5, 8, fBit(10));
+  setFunc(size - 6, 8, fBit(9));
+  setFunc(size - 7, 8, fBit(8));
+  setFunc(8, size - 8, fBit(7));
+  setFunc(8, size - 7, fBit(6));
+  setFunc(8, size - 6, fBit(5));
+  setFunc(8, size - 5, fBit(4));
+  setFunc(8, size - 4, fBit(3));
+  setFunc(8, size - 3, fBit(2));
+  setFunc(8, size - 2, fBit(1));
+  setFunc(8, size - 1, fBit(0));
+
+  // Render crisp SVG with standard 4-module Quiet Zone
+  const margin = 4;
   const viewSize = size + margin * 2;
   let path = "";
   for (let r = 0; r < size; r++) {

@@ -345,9 +345,22 @@ export function StudentRegistrationForm({
           </div>
         )}
 
-        {/* Section 1: Student Photo Upload */}
+        {/* Section 1: Student Photo Upload (Heading at Top, Photo Frame Below) */}
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
-          <div className="flex flex-col items-center gap-5 sm:flex-row">
+          <div className="text-center">
+            <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+              Session {currentSession}
+            </span>
+            <h2 className="font-heading mt-1.5 text-lg font-extrabold text-[#0F2942]">
+              Upload Student Photograph *
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">
+              Upload a clear passport-size or recent photo for the official
+              Student ID Card.
+            </p>
+          </div>
+
+          <div className="mt-4 flex flex-col items-center gap-3">
             <label
               htmlFor="student-photo"
               className="group relative flex h-32 w-32 shrink-0 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 transition-colors hover:border-[#0F2942] hover:bg-slate-100"
@@ -378,33 +391,21 @@ export function StudentRegistrationForm({
               />
             </label>
 
-            <div className="text-center sm:text-left">
-              <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800">
-                Session {currentSession}
-              </span>
-              <h2 className="font-heading mt-1.5 text-lg font-extrabold text-[#0F2942]">
-                Upload Student Photograph *
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-sm">
-                Please upload a clear passport-size or recent photo of the
-                student. It will appear on the Digital Profile Card.
-              </p>
-              <label
-                htmlFor="student-photo"
-                className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#0F2942] shadow-xs hover:bg-slate-50"
-              >
-                <Camera className="h-4 w-4 text-amber-600" />
-                {form.photoData ? "Change Photo" : "Choose Photo"}
-              </label>
-            </div>
+            <label
+              htmlFor="student-photo"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#0F2942] shadow-xs hover:bg-slate-50"
+            >
+              <Camera className="h-4 w-4 text-amber-600" />
+              {form.photoData ? "Change Photo" : "Choose Photo"}
+            </label>
           </div>
         </div>
 
-        {/* Section 2: Student & Family Details */}
+        {/* Section 2: Student Details */}
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
           <h2 className="font-heading flex items-center gap-2 text-lg font-extrabold text-[#0F2942]">
             <User className="h-5 w-5 text-amber-600" />
-            Student &amp; Family Details
+            Student Details
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
             Please enter all names and details accurately in English.
@@ -412,7 +413,7 @@ export function StudentRegistrationForm({
 
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 sm:text-sm">
                 Student&apos;s Full Name *
               </label>
               <input
@@ -420,12 +421,12 @@ export function StudentRegistrationForm({
                 value={form.studentName}
                 onChange={(e) => updateField("studentName", e.target.value)}
                 placeholder="Enter student's full name"
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 sm:text-sm">
                 Class *
               </label>
               <select
@@ -458,9 +459,9 @@ export function StudentRegistrationForm({
                   }
                   if (error) setError("");
                 }}
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               >
-                <option value="">-- Select Class --</option>
+                <option value="">Select Class</option>
                 {BASE_CLASS_ORDER.map((cls) => (
                   <option key={cls} value={cls}>
                     {cls}
@@ -544,7 +545,7 @@ export function StudentRegistrationForm({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 sm:text-sm">
                 Class Roll Number *
               </label>
               <input
@@ -558,8 +559,8 @@ export function StudentRegistrationForm({
                     e.target.value.replace(/\D/g, "").slice(0, 3)
                   )
                 }
-                placeholder="Enter your Roll No. (e.g., 1, 2, 10)"
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                placeholder="Enter Roll No. (e.g. 1, 2)"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               />
             </div>
 
@@ -636,33 +637,33 @@ export function StudentRegistrationForm({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 sm:text-sm">
                 Father&apos;s Name *
               </label>
               <input
                 type="text"
                 value={form.fatherName}
                 onChange={(e) => updateField("fatherName", e.target.value)}
-                placeholder="Enter father's full name"
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                placeholder="Enter father's name"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 sm:text-sm">
                 Mother&apos;s Name *
               </label>
               <input
                 type="text"
                 value={form.motherName}
                 onChange={(e) => updateField("motherName", e.target.value)}
-                placeholder="Enter mother's full name"
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                placeholder="Enter mother's name"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 sm:text-sm">
                 <Phone className="h-4 w-4 text-slate-400" />
                 Parent&apos;s Mobile Number *
               </label>
@@ -677,8 +678,8 @@ export function StudentRegistrationForm({
                     e.target.value.replace(/\D/g, "").slice(0, 10)
                   )
                 }
-                placeholder="Enter 10-digit mobile number"
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base tracking-wide text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                placeholder="10-digit mobile number"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm tracking-wide text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               />
             </div>
           </div>
@@ -693,15 +694,15 @@ export function StudentRegistrationForm({
 
           <div className="mt-4 space-y-4">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 sm:text-sm">
                 Village / Locality / Residential Address *
               </label>
               <input
                 type="text"
                 value={form.address}
                 onChange={(e) => updateField("address", e.target.value)}
-                placeholder="e.g., Bawli / Nearby Village Name"
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none transition-all focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                placeholder="e.g. Bawli / village name"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               />
             </div>
 

@@ -23,16 +23,14 @@ export interface IdCardData {
 
 function buildQrPayload(card: IdCardData): string {
   const lines = [
-    "EMPHSS BAWLI - OFFICIAL ID CARD",
-    `Type: ${card.type === "student" ? "Student" : "Faculty"}`,
+    "EMPHSS BAWLI ID",
     `ID: ${card.idNumber}`,
     `Name: ${card.name}`,
-    `${card.primaryBadge} | ${card.sessionOrRole}`,
+    card.primaryBadge,
   ];
-  for (const f of card.fields.slice(0, 4)) {
+  for (const f of card.fields.slice(0, 3)) {
     lines.push(`${f.label}: ${f.value}`);
   }
-  lines.push("Portal: https://emphss.vercel.app");
   return lines.join("\n");
 }
 
