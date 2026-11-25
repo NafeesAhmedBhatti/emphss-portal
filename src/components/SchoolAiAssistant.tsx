@@ -69,6 +69,7 @@ export function SchoolAiAssistant({
   ]);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const msgSeqRef = useRef(1);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
 
@@ -123,8 +124,9 @@ export function SchoolAiAssistant({
     const trimmed = questionText.trim();
     if (!trimmed || loading) return;
 
+    msgSeqRef.current += 1;
     const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
+      id: `u-${msgSeqRef.current}`,
       role: "user",
       text: trimmed,
     };
@@ -145,8 +147,9 @@ export function SchoolAiAssistant({
         "Maaf kijiye, abhi jawab load nahi ho paya. Kripya dobara puchhein.";
       const speech = data.speechText || replyText;
 
+      msgSeqRef.current += 1;
       const aiMsg: ChatMessage = {
-        id: `a-${Date.now()}`,
+        id: `a-${msgSeqRef.current}`,
         role: "assistant",
         text: replyText,
         speechText: speech,
@@ -155,10 +158,11 @@ export function SchoolAiAssistant({
       setMessages((prev) => [...prev, aiMsg]);
       speakText(speech);
     } catch {
+      msgSeqRef.current += 1;
       setMessages((prev) => [
         ...prev,
         {
-          id: `err-${Date.now()}`,
+          id: `err-${msgSeqRef.current}`,
           role: "assistant",
           text: "Network connection slow hai. Kripya ek second baad dobara try karein.",
         },
@@ -180,10 +184,11 @@ export function SchoolAiAssistant({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
+      msgSeqRef.current += 1;
       setMessages((prev) => [
         ...prev,
         {
-          id: `mic-err-${Date.now()}`,
+          id: `mic-err-${msgSeqRef.current}`,
           role: "assistant",
           text: "Aapke browser mein Voice Mic supported nahi hai (Chrome ya Edge browser use karein), ya neeche box mein type karke puchhein.",
         },
