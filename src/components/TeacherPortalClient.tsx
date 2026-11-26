@@ -9,6 +9,7 @@ import {
   Award,
   BadgeCheck,
   BarChart3,
+  BellRing,
   Camera,
   Check,
   CheckCircle2,
@@ -21,6 +22,7 @@ import {
   Pencil,
   Phone,
   Search,
+  Send,
   Sparkles,
   Trash2,
   User,
@@ -270,6 +272,81 @@ export function TeacherPortalClient({
   });
   const [studentQuery, setStudentQuery] = useState("");
   const [studentClassFilter, setStudentClassFilter] = useState("MyClasses");
+
+  // Teacher Notification Sender Modal State (Send to Specific Student or Assigned Class)
+  const [notifyModal, setNotifyModal] = useState<{
+    targetType: "STUDENT" | "CLASS";
+    targetValue: string;
+    recipientLabel: string;
+    title: string;
+    message: string;
+    sending: boolean;
+    feedback: string;
+  } | null>(null);
+
+  async function handleSendTeacherNotification(e: React.FormEvent) {
+    e.preventDefault();
+    if (!notifyModal) return;
+    if (
+      notifyModal.title.trim().length < 3 ||
+      notifyModal.message.trim().length < 4
+    ) {
+      return;
+    }
+    setNotifyModal((prev) => (prev ? { ...prev, sending: true, feedback: "" } : null));
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: notifyModal.title.trim(),
+          message: notifyModal.message.trim(),
+          targetType: notifyModal.targetType,
+          targetValue: notifyModal.targetValue,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setNotifyModal((prev) =>
+          prev
+            ? {
+                ...prev,
+                sending: false,
+                title: "",
+                message: "",
+                feedback: `Notification sent to ${prev.recipientLabel}!`,
+              }
+            : null
+        );
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("emphss-trigger-notif-refresh"));
+        }
+        window.setTimeout(() => {
+          setNotifyModal(null);
+        }, 1200);
+      } else {
+        setNotifyModal((prev) =>
+          prev
+            ? {
+                ...prev,
+                sending: false,
+                feedback: data.error || "Unable to send notification.",
+              }
+            : null
+        );
+      }
+    } catch {
+      setNotifyModal((prev) =>
+        prev
+          ? {
+              ...prev,
+              sending: false,
+              feedback: "Network error while sending notification.",
+            }
+          : null
+      );
+    }
+  }
 
   const activeTeacher = useMemo(() => {
     if (role === "teacher") {
@@ -2114,35 +2191,72 @@ export function TeacherPortalClient({
             </div>
 
             {activeTeacherClasses.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
-                <span className="mr-1 text-[11px] font-bold text-slate-500">
-                  Assigned Classes:
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setStudentClassFilter("MyClasses")}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                    studentClassFilter === "MyClasses"
-                      ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  All Assigned ({activeTeacherClasses.length})
-                </button>
-                {activeTeacherClasses.map((cls) => (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[11px] font-bold text-slate-500">
+                    Assigned Classes:
+                  </span>
                   <button
-                    key={cls}
                     type="button"
-                    onClick={() => setStudentClassFilter(cls)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                      studentClassFilter === cls
-                        ? "bg-[#0F2942] font-bold text-white shadow-2xs"
-                        : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0F2942]/30 hover:bg-white"
+                    onClick={() => setStudentClassFilter("MyClasses")}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      studentClassFilter === "MyClasses"
+                        ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
-                    {cls}
+                    All Assigned ({activeTeacherClasses.length})
                   </button>
-                ))}
+                  {activeTeacherClasses.map((cls) => (
+                    <button
+                      key={cls}
+                      type="button"
+                      onClick={() => setStudentClassFilter(cls)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        studentClassFilter === cls
+                          ? "bg-[#0F2942] font-bold text-white shadow-2xs"
+                          : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0F2942]/30 hover:bg-white"
+                      }`}
+                    >
+                      {cls}
+                    </button>
+                  ))}
+                </div>
+
+                {/* 1-Tap Class Alert Button for Teachers */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetCls =
+                      studentClassFilter !== "MyClasses"
+                        ? studentClassFilter
+                        : activeTeacher?.formTeacherClass ||
+                          activeTeacherClasses[0];
+                    if (!targetCls) return;
+                    setNotifyModal({
+                      targetType: "CLASS",
+                      targetValue: targetCls,
+                      recipientLabel: `Class ${targetCls} Students`,
+                      title: `Class ${targetCls} Notice — ${
+                        activeTeacher?.fullName || "Faculty"
+                      }`,
+                      message: "",
+                      sending: false,
+                      feedback: "",
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-[#0F2942] shadow-2xs transition-colors hover:bg-amber-300"
+                >
+                  <BellRing className="h-3.5 w-3.5" />
+                  <span>
+                    Send Alert to{" "}
+                    {studentClassFilter !== "MyClasses"
+                      ? `Class ${studentClassFilter}`
+                      : activeTeacher?.formTeacherClass
+                      ? `Class ${activeTeacher.formTeacherClass}`
+                      : `Class ${activeTeacherClasses[0]}`}
+                  </span>
+                </button>
               </div>
             )}
           </div>
@@ -2234,10 +2348,31 @@ export function TeacherPortalClient({
                     </div>
                   </div>
 
-                  {(role === "admin" ||
-                    (activeTeacher?.formTeacherClass &&
-                      activeTeacher.formTeacherClass === s.currentClass)) && (
-                    <div className="mt-3 flex justify-end border-t border-slate-100 pt-2.5">
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNotifyModal({
+                          targetType: "STUDENT",
+                          targetValue: s.referenceId,
+                          recipientLabel: `${s.studentName} (${s.referenceId} • Class ${s.currentClass})`,
+                          title: `Message from ${
+                            activeTeacher?.fullName || "Faculty"
+                          }`,
+                          message: "",
+                          sending: false,
+                          feedback: "",
+                        })
+                      }
+                      className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 text-[11px] font-bold whitespace-nowrap text-white shadow-2xs transition-colors hover:bg-[#163B5E]"
+                    >
+                      <BellRing className="h-3.5 w-3.5 text-amber-400" />
+                      <span>Send Notification</span>
+                    </button>
+
+                    {(role === "admin" ||
+                      (activeTeacher?.formTeacherClass &&
+                        activeTeacher.formTeacherClass === s.currentClass)) && (
                       <button
                         type="button"
                         disabled={approvalBusyId === s.id}
@@ -2249,10 +2384,10 @@ export function TeacherPortalClient({
                         ) : (
                           <Trash2 className="h-3.5 w-3.5" />
                         )}
-                        <span>Delete Student</span>
+                        <span>Delete</span>
                       </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -2316,6 +2451,107 @@ export function TeacherPortalClient({
           portalMode="teacher"
           defaultName={activeTeacher?.fullName ?? ""}
         />
+      )}
+
+      {/* Teacher Direct Student / Class Notification Modal */}
+      {notifyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b-2 border-amber-400 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-5 py-4 text-white">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
+                  <BellRing className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-heading text-sm font-extrabold text-white sm:text-base">
+                    Send Student Notification
+                  </h3>
+                  <p className="text-[11px] text-amber-200">
+                    To: {notifyModal.recipientLabel}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotifyModal(null)}
+                className="rounded-xl bg-white/10 p-1.5 text-slate-200 hover:bg-white/20 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSendTeacherNotification}
+              className="space-y-3.5 p-5"
+            >
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Notification Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={notifyModal.title}
+                  onChange={(e) =>
+                    setNotifyModal((prev) =>
+                      prev ? { ...prev, title: e.target.value } : null
+                    )
+                  }
+                  placeholder="e.g., Homework / Practical / Photo Correction"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold outline-none focus:border-[#0F2942] sm:text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Message for Student *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  autoFocus
+                  value={notifyModal.message}
+                  onChange={(e) =>
+                    setNotifyModal((prev) =>
+                      prev ? { ...prev, message: e.target.value } : null
+                    )
+                  }
+                  placeholder="Write your message here — it will slide down at the top of the student's screen..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
+                />
+              </div>
+
+              {notifyModal.feedback && (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>{notifyModal.feedback}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setNotifyModal(null)}
+                  className="rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={notifyModal.sending}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] disabled:opacity-60"
+                >
+                  {notifyModal.sending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5 text-amber-400" />
+                  )}
+                  <span>Send Alert</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Teacher ID Card Modal */}

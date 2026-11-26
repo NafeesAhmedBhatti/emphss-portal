@@ -8,6 +8,7 @@ import {
   BellRing,
   Check,
   CheckCircle2,
+  ChevronDown,
   Edit3,
   KeyRound,
   Loader2,
@@ -55,6 +56,8 @@ interface SentAlertRecord {
   createdAt: string;
 }
 
+type CollapsibleDrawer = "corrections" | "notices" | "alerts" | "password" | null;
+
 export function AdminSettingsClient({
   initialNotices,
   hasTeacherPasscode,
@@ -80,6 +83,9 @@ export function AdminSettingsClient({
   }[];
   initialSentAlerts?: SentAlertRecord[];
 }) {
+  // Collapsible drawers — closed by default so the page looks clean, balanced, and never overcrowded
+  const [openDrawer, setOpenDrawer] = useState<CollapsibleDrawer>(null);
+
   const [notices, setNotices] = useState<NoticeRecord[]>(initialNotices);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -110,6 +116,10 @@ export function AdminSettingsClient({
   const [corrections, setCorrections] =
     useState<CorrectionRecord[]>(initialCorrections);
   const [processingCorrId, setProcessingCorrId] = useState<string | null>(null);
+
+  function toggleDrawer(drawer: Exclude<CollapsibleDrawer, null>) {
+    setOpenDrawer((prev) => (prev === drawer ? null : drawer));
+  }
 
   async function handleToggleRegistration() {
     setTogglingReg(true);
@@ -272,235 +282,160 @@ export function AdminSettingsClient({
   const pendingCount = corrections.filter((c) => c.status === "Pending").length;
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      {/* Top Row: Registration Open/Close Control & Correction Requests */}
-      <div className="grid gap-5 sm:gap-6 lg:grid-cols-12">
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-5">
-          <div className="flex items-start justify-between gap-3">
+    <div className="space-y-6">
+      {/* Page Title & Quick Registration Status Bar */}
+      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:p-5">
+        <div>
+          <h1 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
+            Notices, Live Alerts &amp; Portal Controls
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+            Publish Notice Board updates, dispatch live popup/push alerts to
+            students or teachers, and review correction requests.
+          </p>
+        </div>
+
+        {/* Compact Registration Open/Close Toggle */}
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 sm:justify-end">
+          <div className="flex items-center gap-2">
+            {registrationOpen ? (
+              <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <Lock className="h-4 w-4 shrink-0 text-rose-600" />
+            )}
             <div>
-              <h2 className="font-heading flex items-center gap-2 text-base font-bold text-[#0F2942] sm:text-lg">
-                {registrationOpen ? (
-                  <Unlock className="h-5 w-5 shrink-0 text-emerald-600" />
-                ) : (
-                  <Lock className="h-5 w-5 shrink-0 text-rose-600" />
-                )}
-                Public Student Registration
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Close public registration once all students have submitted their
-                forms to prevent any outside or fake entries.
+              <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                Student Registration
+              </p>
+              <p
+                className={`text-xs font-extrabold ${
+                  registrationOpen ? "text-emerald-700" : "text-rose-700"
+                }`}
+              >
+                {registrationOpen ? "CURRENTLY OPEN" : "CLOSED"}
               </p>
             </div>
-            <span
-              className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
-                registrationOpen
-                  ? "bg-emerald-100 text-emerald-800"
-                  : "bg-rose-100 text-rose-800"
-              }`}
-            >
-              {registrationOpen ? "OPEN" : "CLOSED"}
-            </span>
           </div>
 
           <button
             type="button"
             disabled={togglingReg}
             onClick={handleToggleRegistration}
-            className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-bold text-white shadow-xs transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
               registrationOpen
                 ? "bg-rose-600 hover:bg-rose-700"
                 : "bg-emerald-600 hover:bg-emerald-700"
             }`}
           >
-            {togglingReg && <Loader2 className="h-4 w-4 animate-spin" />}
-            {registrationOpen
-              ? "Close Public Registration"
-              : "Re-Open Public Registration"}
+            {togglingReg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {registrationOpen ? "Close Form" : "Re-Open Form"}
           </button>
-        </div>
-
-        {/* Student Correction Requests */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-7">
-          <h2 className="font-heading flex items-center gap-2 text-base font-bold text-[#0F2942] sm:text-lg">
-            <Edit3 className="h-5 w-5 shrink-0 text-amber-600" />
-            Student Correction Requests ({pendingCount} Pending)
-          </h2>
-          {corrections.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-500">
-              No correction requests submitted by students yet.
-            </p>
-          ) : (
-            <div className="mt-4 max-h-72 space-y-2.5 overflow-y-auto pr-1">
-              {corrections.map((c) => (
-                <div
-                  key={c.id}
-                  className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
-                        {c.studentName}
-                      </span>
-                      <span className="rounded-md bg-white px-2 py-0.5 text-[10.5px] font-bold text-[#0F2942] shadow-2xs">
-                        {c.referenceId}
-                      </span>
-                    </div>
-                    <span
-                      className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
-                        c.status === "Approved"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : c.status === "Rejected"
-                          ? "bg-rose-100 text-rose-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      {c.status}
-                    </span>
-                  </div>
-
-                  <div className="mt-2.5 grid grid-cols-1 gap-2 rounded-xl border border-slate-200/70 bg-white p-2.5 sm:grid-cols-2">
-                    <div>
-                      <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                        Field to Update
-                      </p>
-                      <p className="mt-0.5 font-bold text-slate-700">
-                        {c.fieldToCorrect}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                        Requested New Value
-                      </p>
-                      <p className="mt-0.5 font-bold text-[#0F2942]">
-                        {c.requestedValue}
-                      </p>
-                    </div>
-                  </div>
-
-                  {c.reason && (
-                    <p className="mt-2 text-[11px] text-slate-500">
-                      <strong className="text-slate-600">Reason:</strong>{" "}
-                      {c.reason}
-                    </p>
-                  )}
-
-                  {c.status === "Pending" && (
-                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200/70 pt-2.5">
-                      <button
-                        type="button"
-                        disabled={processingCorrId === c.id}
-                        onClick={() => handleCorrectionAction(c.id, "Approve")}
-                        className="inline-flex h-8 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 text-xs font-bold whitespace-nowrap text-white hover:bg-emerald-700"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        <span>Approve Change</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={processingCorrId === c.id}
-                        onClick={() => handleCorrectionAction(c.id, "Reject")}
-                        className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-white px-3 text-xs font-bold whitespace-nowrap text-rose-700 hover:bg-rose-50"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                        <span>Reject</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Bottom Row: Notice Board & Teacher Password */}
-      <div className="grid gap-6 sm:gap-8 lg:grid-cols-12">
-        {/* Left: Notice Board Manager */}
-        <div className="space-y-5 sm:space-y-6 lg:col-span-7">
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-            <h2 className="font-heading flex items-center gap-2 text-base font-bold text-[#0F2942] sm:text-lg">
-              <Bell className="h-5 w-5 shrink-0 text-amber-600" />
-              Publish Notice to Home Page
-            </h2>
-            <form onSubmit={handlePublishNotice} className="mt-4 space-y-3.5">
+      {/* Main 2-Column Equal-Height Compose Cards: Left = Notice Board | Right = Live Push & Popup Alert */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        {/* LEFT CARD: Publish Notice to Home Page Notice Board */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+              <Bell className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                Publish Notice to Home Page
+              </h2>
+              <p className="text-xs text-slate-500">
+                Appears on the public Digital Notice Board &amp; sends a
+                school-wide alert.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handlePublishNotice} className="mt-4 space-y-3.5">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Notice Title *
+              </label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g., Summer School Timings Effective Monday"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold outline-none focus:border-[#0F2942] sm:text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Notice Title *
+                  Category
                 </label>
+                <CustomSelect
+                  ariaLabel="Notice Category"
+                  value={category}
+                  onChange={setCategory}
+                  size="sm"
+                  options={NOTICE_CATEGORIES.map((cat) => ({
+                    value: cat,
+                    label: cat,
+                  }))}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Auto-Delete After
+                </label>
+                <CustomSelect
+                  ariaLabel="Auto-Delete After"
+                  value={String(expireDays)}
+                  onChange={(val) => setExpireDays(Number(val))}
+                  size="sm"
+                  align="right"
+                  options={[
+                    { value: "7", label: "7 Days" },
+                    {
+                      value: "15",
+                      label: "15 Days",
+                      badge: "Default",
+                    },
+                    { value: "30", label: "30 Days" },
+                    { value: "0", label: "Keep Forever" },
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Notice Details *
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder="Write clear announcement details for parents and students..."
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
+              />
+            </div>
+
+            <div className="flex flex-col justify-between gap-3 pt-1 sm:flex-row sm:items-center">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700">
                 <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Summer School Timings Effective Monday"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#0F2942]"
+                  type="checkbox"
+                  checked={isPinned}
+                  onChange={(e) => setIsPinned(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300"
                 />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Category
-                  </label>
-                  <CustomSelect
-                    ariaLabel="Notice Category"
-                    value={category}
-                    onChange={setCategory}
-                    options={NOTICE_CATEGORIES.map((cat) => ({
-                      value: cat,
-                      label: cat,
-                    }))}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Auto-Delete After
-                  </label>
-                  <CustomSelect
-                    ariaLabel="Auto-Delete After"
-                    value={String(expireDays)}
-                    onChange={(val) => setExpireDays(Number(val))}
-                    options={[
-                      { value: "7", label: "7 Days" },
-                      {
-                        value: "15",
-                        label: "15 Days",
-                        badge: "Recommended",
-                      },
-                      { value: "30", label: "30 Days" },
-                      { value: "0", label: "Keep Until Deleted" },
-                    ]}
-                  />
-                </div>
-                <label className="flex cursor-pointer items-center gap-2 self-end rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={isPinned}
-                    onChange={(e) => setIsPinned(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300"
-                  />
-                  Pin Notice to Top
-                </label>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Notice Details *
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder="Write clear announcement details for parents and students..."
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#0F2942]"
-                />
-              </div>
+                Pin Notice to Top
+              </label>
 
               <button
                 type="submit"
                 disabled={publishing}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#163B5E] disabled:opacity-60"
               >
                 {publishing ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -509,84 +444,45 @@ export function AdminSettingsClient({
                 )}
                 Publish Notice
               </button>
-            </form>
-          </div>
-
-          {/* Existing Notices */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-            <h3 className="font-heading text-base font-bold text-[#0F2942]">
-              Active Notices ({notices.length})
-            </h3>
-            <div className="mt-4 space-y-3">
-              {notices.map((n) => (
-                <div
-                  key={n.id}
-                  className="flex items-start justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4"
-                >
-                  <div>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="rounded-md bg-white px-2 py-0.5 font-bold text-[#0F2942] shadow-2xs">
-                        {n.category}
-                      </span>
-                      {n.isPinned && (
-                        <span className="font-bold text-amber-700">Pinned</span>
-                      )}
-                    </div>
-                    <p className="mt-1.5 text-sm font-bold text-[#0F2942]">
-                      {n.title}
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-600">{n.content}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleTogglePin(n)}
-                      className={`rounded-lg border p-1.5 ${
-                        n.isPinned
-                          ? "border-amber-300 bg-amber-50 text-amber-700"
-                          : "border-slate-200 bg-white text-slate-500"
-                      }`}
-                      title="Toggle Pin"
-                    >
-                      <Pin className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteNotice(n.id)}
-                      className="rounded-lg border border-slate-200 bg-white p-1.5 text-rose-600 hover:bg-rose-50"
-                      title="Delete Notice"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
             </div>
-          </div>
+          </form>
         </div>
 
-        {/* Right: Live Push & Popup Notification Center + First-Time Teacher Access Password */}
-        <div className="space-y-5 lg:col-span-5">
-          {/* Direct Notification & Push Alert Sender */}
-          <div className="rounded-3xl border border-amber-300/90 bg-white p-4 shadow-xs ring-1 ring-amber-200/40 sm:p-6">
-            <h2 className="font-heading flex items-center gap-2 text-base font-extrabold text-[#0F2942] sm:text-lg">
-              <BellRing className="h-5 w-5 shrink-0 text-amber-600" />
-              Send Live Popup &amp; Phone Push Alert
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-500">
-              Send a top slide-down notification &amp; lock-screen push alert to
-              the entire school, all teachers, a specific class, or an
-              individual student/teacher.
-            </p>
+        {/* RIGHT CARD: Send Targeted Live Popup & Phone Push Alert */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
+              <BellRing className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                Send Targeted Popup &amp; Push Alert
+              </h2>
+              <p className="text-xs text-slate-500">
+                Send a top slide-down popup &amp; lock-screen push to a student,
+                teacher, class, or everyone.
+              </p>
+            </div>
+          </div>
 
-            <form onSubmit={handleSendAlert} className="mt-4 space-y-3">
+          <form onSubmit={handleSendAlert} className="mt-4 space-y-3.5">
+            <div
+              className={
+                alertTargetType === "CLASS" ||
+                alertTargetType === "STUDENT" ||
+                alertTargetType === "TEACHER"
+                  ? "grid grid-cols-1 gap-3 sm:grid-cols-2"
+                  : ""
+              }
+            >
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Send Notification To *
+                  Target Recipient *
                 </label>
                 <CustomSelect
                   ariaLabel="Notification Target Audience"
                   value={alertTargetType}
+                  size="sm"
                   onChange={(val) => {
                     setAlertTargetType(val);
                     if (val === "CLASS") {
@@ -606,8 +502,8 @@ export function AdminSettingsClient({
                   options={[
                     {
                       value: "ALL",
-                      label: "Entire School (All Students & Teachers)",
-                      badge: "Broadcast",
+                      label: "Entire School",
+                      badge: "All",
                     },
                     {
                       value: "STUDENTS_ALL",
@@ -616,22 +512,22 @@ export function AdminSettingsClient({
                     },
                     {
                       value: "TEACHERS_ALL",
-                      label: "All Teachers & Staff Only",
+                      label: "All Teachers & Staff",
                       badge: "Faculty",
                     },
                     {
                       value: "CLASS",
-                      label: "Specific Class (e.g. Class 12th)",
+                      label: "Specific Class",
                       badge: "Class",
                     },
                     {
                       value: "STUDENT",
-                      label: "Specific Student (Personal Alert)",
+                      label: "Specific Student",
                       badge: "1 Student",
                     },
                     {
                       value: "TEACHER",
-                      label: "Specific Teacher (Personal Alert)",
+                      label: "Specific Teacher",
                       badge: "1 Teacher",
                     },
                   ]}
@@ -641,12 +537,14 @@ export function AdminSettingsClient({
               {alertTargetType === "CLASS" && (
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Select Target Class *
+                    Select Class *
                   </label>
                   <CustomSelect
                     ariaLabel="Select Target Class"
                     value={alertTargetValue}
                     onChange={setAlertTargetValue}
+                    size="sm"
+                    align="right"
                     options={CLASS_ORDER.map((c) => ({
                       value: c,
                       label:
@@ -667,10 +565,12 @@ export function AdminSettingsClient({
                     ariaLabel="Select Target Student"
                     value={alertTargetValue}
                     onChange={setAlertTargetValue}
+                    size="sm"
+                    align="right"
                     placeholder="Choose Student"
                     options={studentOptions.map((s) => ({
                       value: s.referenceId,
-                      label: `${s.studentName} (Class ${s.currentClass})`,
+                      label: `${s.studentName} (${s.currentClass})`,
                       badge: s.referenceId,
                     }))}
                   />
@@ -680,178 +580,499 @@ export function AdminSettingsClient({
               {alertTargetType === "TEACHER" && (
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Select Teacher / Staff *
+                    Select Teacher *
                   </label>
                   <CustomSelect
                     ariaLabel="Select Target Teacher"
                     value={alertTargetValue}
                     onChange={setAlertTargetValue}
+                    size="sm"
+                    align="right"
                     placeholder="Choose Teacher"
                     options={teacherOptions.map((t) => ({
                       value: t.teacherCode,
                       label: t.fullName,
                       badge: t.teacherCode,
-                      description: t.roleSummary,
                     }))}
                   />
                 </div>
               )}
+            </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Alert Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={alertTitle}
-                  onChange={(e) => setAlertTitle(e.target.value)}
-                  placeholder="e.g., Tomorrow's U3 Exam Timing / Personal Office Call"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold outline-none focus:border-[#0F2942] sm:text-sm"
-                />
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Alert Title *
+              </label>
+              <input
+                type="text"
+                required
+                value={alertTitle}
+                onChange={(e) => setAlertTitle(e.target.value)}
+                placeholder="e.g., Important Exam Notice / Office Verification"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold outline-none focus:border-[#0F2942] sm:text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Alert Message *
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={alertMessage}
+                onChange={(e) => setAlertMessage(e.target.value)}
+                placeholder="Write concise message that will slide down on the recipient's screen..."
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
+              />
+            </div>
+
+            {alertFeedback && (
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>{alertFeedback}</span>
               </div>
+            )}
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Alert Message *
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  value={alertMessage}
-                  onChange={(e) => setAlertMessage(e.target.value)}
-                  placeholder="Write concise alert message..."
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
-                />
-              </div>
-
-              {alertFeedback && (
-                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                  <span>{alertFeedback}</span>
-                </div>
-              )}
-
+            <div className="flex justify-end pt-1">
               <button
                 type="submit"
                 disabled={sendingAlert}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#163B5E] disabled:opacity-60 sm:w-auto"
               >
                 {sendingAlert ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <Send className="h-3.5 w-3.5 text-amber-400" />
                 )}
-                Send Instant Notification Now
+                Send Live Alert Now
               </button>
-            </form>
+            </div>
+          </form>
+        </div>
+      </div>
 
-            {sentAlerts.length > 0 && (
-              <div className="mt-4 border-t border-slate-100 pt-3.5">
-                <p className="text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-                  Recent Sent Notifications ({sentAlerts.length})
+      {/* Clean Collapsible Dropdown Drawers (Only Expand When Clicked!) */}
+      <div className="space-y-3">
+        {/* DRAWER 1: Student Correction Requests */}
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+          <button
+            type="button"
+            onClick={() => toggleDrawer("corrections")}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 sm:px-5"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <Edit3 className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
+                  Student Correction Requests
+                </h2>
+                <p className="truncate text-xs text-slate-500">
+                  Tap to view &amp; approve profile correction requests from
+                  students
                 </p>
-                <div className="mt-2 max-h-48 space-y-2 overflow-y-auto pr-1">
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <span
+                className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+                  pendingCount > 0
+                    ? "bg-amber-100 text-amber-900"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {pendingCount > 0
+                  ? `${pendingCount} Pending`
+                  : `${corrections.length} Total`}
+              </span>
+              <span
+                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
+                  openDrawer === "corrections"
+                    ? "rotate-180 bg-[#0F2942] text-amber-400"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                <ChevronDown className="h-4 w-4" />
+              </span>
+            </div>
+          </button>
+
+          {openDrawer === "corrections" && (
+            <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
+              {corrections.length === 0 ? (
+                <p className="text-center text-xs text-slate-500">
+                  No correction requests submitted by students yet.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {corrections.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-xs shadow-2xs"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                              {c.studentName}
+                            </span>
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
+                              {c.referenceId}
+                            </span>
+                          </div>
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
+                              c.status === "Approved"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : c.status === "Rejected"
+                                ? "bg-rose-100 text-rose-800"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {c.status}
+                          </span>
+                        </div>
+
+                        <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+                          <div>
+                            <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                              Field to Update
+                            </p>
+                            <p className="mt-0.5 font-bold text-slate-700">
+                              {c.fieldToCorrect}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                              New Correct Value
+                            </p>
+                            <p className="mt-0.5 font-bold text-[#0F2942]">
+                              {c.requestedValue}
+                            </p>
+                          </div>
+                        </div>
+
+                        {c.reason && (
+                          <p className="mt-2 text-[11px] text-slate-500">
+                            <strong className="text-slate-600">Reason:</strong>{" "}
+                            {c.reason}
+                          </p>
+                        )}
+                      </div>
+
+                      {c.status === "Pending" && (
+                        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5">
+                          <button
+                            type="button"
+                            disabled={processingCorrId === c.id}
+                            onClick={() =>
+                              handleCorrectionAction(c.id, "Approve")
+                            }
+                            className="inline-flex h-8 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 text-xs font-bold whitespace-nowrap text-white hover:bg-emerald-700"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            <span>Approve Change</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={processingCorrId === c.id}
+                            onClick={() =>
+                              handleCorrectionAction(c.id, "Reject")
+                            }
+                            className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold whitespace-nowrap text-rose-700 hover:bg-rose-100"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            <span>Reject</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* DRAWER 2: Active Home Page Notices */}
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+          <button
+            type="button"
+            onClick={() => toggleDrawer("notices")}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 sm:px-5"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                <Bell className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
+                  Active Home Page Notices
+                </h2>
+                <p className="truncate text-xs text-slate-500">
+                  Tap to view, pin, or delete published Notice Board
+                  announcements
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942]">
+                {notices.length} Active
+              </span>
+              <span
+                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
+                  openDrawer === "notices"
+                    ? "rotate-180 bg-[#0F2942] text-amber-400"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                <ChevronDown className="h-4 w-4" />
+              </span>
+            </div>
+          </button>
+
+          {openDrawer === "notices" && (
+            <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
+              {notices.length === 0 ? (
+                <p className="text-center text-xs text-slate-500">
+                  No active notices published yet.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {notices.map((n) => (
+                    <div
+                      key={n.id}
+                      className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 font-bold text-[#0F2942]">
+                            {n.category}
+                          </span>
+                          {n.isPinned && (
+                            <span className="rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-900">
+                              Pinned
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1.5 text-sm font-bold text-[#0F2942]">
+                          {n.title}
+                        </p>
+                        <p className="mt-0.5 line-clamp-3 text-xs text-slate-600">
+                          {n.content}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePin(n)}
+                          className={`rounded-xl border p-2 ${
+                            n.isPinned
+                              ? "border-amber-300 bg-amber-50 text-amber-700"
+                              : "border-slate-200 bg-slate-50 text-slate-500"
+                          }`}
+                          title="Toggle Pin"
+                        >
+                          <Pin className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteNotice(n.id)}
+                          className="rounded-xl border border-rose-200 bg-rose-50/70 p-2 text-rose-600 hover:bg-rose-100"
+                          title="Delete Notice"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* DRAWER 3: Recent Sent Popup & Push Notifications */}
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+          <button
+            type="button"
+            onClick={() => toggleDrawer("alerts")}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 sm:px-5"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
+                <BellRing className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
+                  Sent Popup &amp; Push Notifications History
+                </h2>
+                <p className="truncate text-xs text-slate-500">
+                  Tap to view or remove sent personal, class, and faculty alerts
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+                {sentAlerts.length} Sent
+              </span>
+              <span
+                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
+                  openDrawer === "alerts"
+                    ? "rotate-180 bg-[#0F2942] text-amber-400"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                <ChevronDown className="h-4 w-4" />
+              </span>
+            </div>
+          </button>
+
+          {openDrawer === "alerts" && (
+            <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
+              {sentAlerts.length === 0 ? (
+                <p className="text-center text-xs text-slate-500">
+                  No custom notifications dispatched yet.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {sentAlerts.map((a) => (
                     <div
                       key={a.id}
-                      className="flex items-start justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs"
+                      className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs shadow-2xs"
                     >
-                      <div className="min-w-0">
-                        <span className="rounded bg-[#0F2942] px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300">
-                          {a.targetType === "ALL"
-                            ? "Entire School"
-                            : a.targetType === "STUDENTS_ALL"
-                            ? "All Students"
-                            : a.targetType === "TEACHERS_ALL"
-                            ? "All Teachers"
-                            : `${a.targetType}: ${a.targetValue}`}
-                        </span>
-                        <p className="mt-1 truncate font-bold text-[#0F2942]">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                            {a.targetType === "ALL"
+                              ? "Entire School"
+                              : a.targetType === "STUDENTS_ALL"
+                              ? "All Students"
+                              : a.targetType === "TEACHERS_ALL"
+                              ? "All Teachers"
+                              : `${a.targetType}: ${a.targetValue}`}
+                          </span>
+                          <span className="text-[10.5px] text-slate-400">
+                            From: {a.senderName}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 font-bold text-[#0F2942]">
                           {a.title}
                         </p>
-                        <p className="line-clamp-1 text-[11px] text-slate-600">
-                          {a.message}
-                        </p>
+                        <p className="mt-0.5 text-slate-600">{a.message}</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleDeleteAlert(a.id)}
-                        className="shrink-0 rounded-lg border border-slate-200 bg-white p-1 text-rose-600 hover:bg-rose-50"
+                        className="shrink-0 rounded-xl border border-rose-200 bg-rose-50/70 p-2 text-rose-600 hover:bg-rose-100"
                         title="Delete Notification"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-          </div>
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-            <h2 className="font-heading flex items-center gap-2 text-base font-bold text-[#0F2942] sm:text-lg">
-              <KeyRound className="h-5 w-5 shrink-0 text-amber-600" />
-              First-Time Teacher Access Password
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-500">
-              Used <strong>only once</strong> when a new teacher visits{" "}
-              <strong>/login</strong> for the first-ever time to set their
-              Personal PIN and create their Teacher ID. After that, returning
-              teachers sign in using only their Personal PIN.
-            </p>
-
-            <form onSubmit={handleUpdatePasscode} className="mt-4 space-y-3.5">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-                Status:{" "}
-                <strong className="text-emerald-700">
-                  {hasTeacherPasscode
-                    ? "Active & Encrypted"
-                    : "Configured"}
-                </strong>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Update First-Time Teacher Access Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  maxLength={128}
-                  placeholder="Enter new first-time teacher password (min 6 chars)"
-                  value={teacherPasscode}
-                  onChange={(e) => setTeacherPasscode(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-sm font-bold text-[#0F2942] outline-none focus:border-[#0F2942]"
-                />
-              </div>
-
-              {passMessage && (
-                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                  <span>{passMessage}</span>
-                </div>
               )}
-
-              <button
-                type="submit"
-                disabled={savingPass}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
-              >
-                {savingPass && <Loader2 className="h-4 w-4 animate-spin" />}
-                Update First-Time Password
-              </button>
-            </form>
-
-            <div className="mt-4 border-t border-slate-100 pt-4">
-              <Link
-                href="/admin/teachers"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-[#0F2942] hover:bg-slate-100"
-              >
-                Manage Registered Teacher PINs
-                <ArrowRight className="h-4 w-4 text-amber-600" />
-              </Link>
             </div>
-          </div>
+          )}
+        </div>
+
+        {/* DRAWER 4: First-Time Teacher Access Password */}
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+          <button
+            type="button"
+            onClick={() => toggleDrawer("password")}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 sm:px-5"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
+                <KeyRound className="h-5 w-5 text-amber-600" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
+                  First-Time Teacher Access Password
+                </h2>
+                <p className="truncate text-xs text-slate-500">
+                  Tap to view status or update the one-time password for new
+                  teachers
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+                {hasTeacherPasscode ? "Active" : "Set"}
+              </span>
+              <span
+                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
+                  openDrawer === "password"
+                    ? "rotate-180 bg-[#0F2942] text-amber-400"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                <ChevronDown className="h-4 w-4" />
+              </span>
+            </div>
+          </button>
+
+          {openDrawer === "password" && (
+            <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
+              <div className="mx-auto max-w-lg space-y-4">
+                <p className="text-xs leading-relaxed text-slate-600">
+                  Used <strong>only once</strong> when a new teacher visits{" "}
+                  <strong>/login</strong> for the first-ever time to set their
+                  Personal PIN and create their Teacher ID. After that,
+                  returning teachers sign in using only their Personal PIN.
+                </p>
+
+                <form
+                  onSubmit={handleUpdatePasscode}
+                  className="flex flex-col gap-2.5 sm:flex-row"
+                >
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    maxLength={128}
+                    placeholder="Enter new first-time teacher password (min 6 chars)"
+                    value={teacherPasscode}
+                    onChange={(e) => setTeacherPasscode(e.target.value)}
+                    className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs font-bold text-[#0F2942] outline-none focus:border-[#0F2942]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingPass}
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
+                  >
+                    {savingPass && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    Update Password
+                  </button>
+                </form>
+
+                {passMessage && (
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>{passMessage}</span>
+                  </div>
+                )}
+
+                <Link
+                  href="/admin/teachers"
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0F2942] hover:underline"
+                >
+                  <span>Manage Individual Teacher PINs</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
