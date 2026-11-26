@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 export const PRIVATE_CACHE_HEADERS = {
   "Cache-Control": "private, no-store, no-cache, must-revalidate",
   Pragma: "no-cache",
-  Vary: "Cookie",
+  Vary: "Cookie, x-emphss-student-token",
 } as const;
 
 export function privateJson(

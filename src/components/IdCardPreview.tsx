@@ -542,30 +542,44 @@ function drawBackSide(
     ctx.lineWidth = 4;
     ctx.strokeRect(3, 3, 954, 574);
 
+    // Full Header Strip on Student Back Side so it clearly looks like the Official Back Card
     ctx.fillStyle = "#0F2942";
-    ctx.fillRect(0, 0, 960, 22);
+    ctx.fillRect(0, 0, 960, 56);
     ctx.fillStyle = "#F59E0B";
-    ctx.fillRect(0, 22, 960, 6);
+    ctx.fillRect(0, 56, 960, 6);
+
+    ctx.fillStyle = "#FBBF24";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText(
+      `EMPHSS BAWLI • OFFICIAL STUDENT ID CARD (BACK SIDE • ${card.idNumber})`,
+      36,
+      35
+    );
 
     ctx.fillStyle = "#F8FAFC";
-    ctx.fillRect(48, 86, 260, 380);
-    ctx.strokeStyle = "#E2E8F0";
+    ctx.fillRect(48, 96, 260, 380);
+    ctx.strokeStyle = "#CBD5E1";
     ctx.lineWidth = 2;
-    ctx.strokeRect(48, 86, 260, 380);
+    ctx.strokeRect(48, 96, 260, 380);
 
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(68, 114, 220, 220);
     if (qrImg) {
-      ctx.drawImage(qrImg, 68, 110, 220, 220);
+      ctx.drawImage(qrImg, 72, 118, 212, 212);
     }
     ctx.fillStyle = "#0F2942";
     ctx.font = "bold 16px sans-serif";
-    ctx.fillText("SCAN FOR DETAILS", 100, 375);
+    ctx.fillText("SCAN FOR DETAILS", 100, 378);
     ctx.fillStyle = "#64748B";
     ctx.font = "14px sans-serif";
-    ctx.fillText("Digital Verification", 118, 402);
+    ctx.fillText("Digital Verification", 118, 405);
+    ctx.fillStyle = "#0F2942";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText(card.idNumber, 130, 440);
 
     ctx.fillStyle = "#0F2942";
     ctx.font = "bold 24px sans-serif";
-    ctx.fillText("RULES & REGULATIONS", 348, 122);
+    ctx.fillText("RULES & REGULATIONS", 348, 128);
 
     ctx.strokeStyle = "#E2E8F0";
     ctx.lineWidth = 2;

@@ -80,7 +80,37 @@ export function StudentPortalClient() {
   const [motherName, setMotherName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [student, setStudent] = useState<StudentProfile | null>(null);
+  const [student, setStudent] = useState<StudentProfile | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = window.localStorage.getItem("emphss_student_profile");
+        if (cached) return JSON.parse(cached) as StudentProfile;
+      } catch {
+        // ignore malformed cache
+      }
+    }
+    return null;
+  });
+
+  function persistStudentLocally(
+    profile: StudentProfile,
+    token?: string | null
+  ) {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem("emphss_has_student", "1");
+      window.localStorage.setItem(
+        "emphss_student_profile",
+        JSON.stringify(profile)
+      );
+      if (token) {
+        window.localStorage.setItem("emphss_student_token", token);
+      }
+      window.dispatchEvent(new Event("emphss-student-auth"));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
 
   // Correction Request state
   const [showCorrection, setShowCorrection] = useState(false);
@@ -108,16 +138,7 @@ export function StudentPortalClient() {
       });
       const data = await res.json();
       if (data.student) {
-        if (typeof window !== "undefined") {
-          window.localStorage.setItem("emphss_has_student", "1");
-          if (data.studentToken) {
-            window.localStorage.setItem(
-              "emphss_student_token",
-              data.studentToken
-            );
-          }
-          window.dispatchEvent(new Event("emphss-student-auth"));
-        }
+        persistStudentLocally(data.student, data.studentToken);
         setStudent(data.student);
         if (Array.isArray(data.corrections)) {
           setCorrections(data.corrections);
@@ -140,21 +161,15 @@ export function StudentPortalClient() {
       .then((data) => {
         if (!active) return;
         if (data.student) {
-          if (typeof window !== "undefined") {
-            window.localStorage.setItem("emphss_has_student", "1");
-            if (data.studentToken) {
-              window.localStorage.setItem(
-                "emphss_student_token",
-                data.studentToken
-              );
-            }
-            window.dispatchEvent(new Event("emphss-student-auth"));
-          }
+          persistStudentLocally(data.student, data.studentToken);
           setStudent(data.student);
           if (Array.isArray(data.corrections)) {
             setCorrections(data.corrections);
           }
         }
+      })
+      .catch(() => {
+        // If offline or transient error, keep cached student profile from localStorage
       })
       .finally(() => {
         if (active) setInitializing(false);
@@ -200,16 +215,7 @@ export function StudentPortalClient() {
         return;
       }
 
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem("emphss_has_student", "1");
-        if (data.studentToken) {
-          window.localStorage.setItem(
-            "emphss_student_token",
-            data.studentToken
-          );
-        }
-        window.dispatchEvent(new Event("emphss-student-auth"));
-      }
+      persistStudentLocally(data.student, data.studentToken);
       setStudent(data.student);
       router.refresh();
       const cRes = await fetch("/api/students/correction", {
@@ -231,6 +237,7 @@ export function StudentPortalClient() {
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("emphss_has_student");
       window.localStorage.removeItem("emphss_student_token");
+      window.localStorage.removeItem("emphss_student_profile");
       window.dispatchEvent(new Event("emphss-student-auth"));
     }
     setStudent(null);
