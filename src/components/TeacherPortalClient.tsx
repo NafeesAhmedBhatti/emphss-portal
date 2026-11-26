@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowUpRight,
+  BarChart3,
   Camera,
   Check,
   CheckCircle2,
@@ -36,6 +37,7 @@ import { IdCardPreview } from "@/components/IdCardPreview";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { CustomSelect } from "@/components/CustomSelect";
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
+import { SchoolMonitoringTab } from "@/components/SchoolMonitoringTab";
 
 const TEACHER_SUBJECT_SUGGESTIONS = [
   "English",
@@ -173,6 +175,7 @@ export function TeacherPortalClient({
   initialPendingStudents = [],
   role,
   initialVerifiedTeacherId = "",
+  initialTab = "",
   pendingMobile = "",
   hasPendingPin = false,
 }: {
@@ -181,14 +184,22 @@ export function TeacherPortalClient({
   initialPendingStudents?: PendingStudentItem[];
   role: "teacher" | "admin";
   initialVerifiedTeacherId?: string;
+  initialTab?: string;
   pendingMobile?: string;
   hasPendingPin?: boolean;
 }) {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<
-    "profile" | "approvals" | "students" | "award-roll" | "developer"
-  >("profile");
+    "profile" | "monitoring" | "approvals" | "students" | "award-roll" | "developer"
+  >(() =>
+    initialTab === "monitoring" ||
+    initialTab === "approvals" ||
+    initialTab === "students" ||
+    initialTab === "award-roll"
+      ? initialTab
+      : "profile"
+  );
   const [students, setStudents] = useState<TeacherStudentLookupItem[]>(
     initialActiveStudents
   );
@@ -243,6 +254,11 @@ export function TeacherPortalClient({
       teachers.find((t) => t.id === selectedTeacherId) ?? teachers[0] ?? null
     );
   }, [role, teachers, selectedTeacherId, verifiedTeacherId]);
+
+  const canAccessSchoolMonitor = useMemo(() => {
+    if (!activeTeacher) return false;
+    return /principal|office|admin/i.test(activeTeacher.roleSummary || "");
+  }, [activeTeacher]);
 
   function selectActiveTeacher(id: string) {
     const target = teachers.find((t) => t.id === id);
@@ -773,6 +789,20 @@ export function TeacherPortalClient({
               <UserPlus className="h-3.5 w-3.5" />
               My Profile &amp; ID Card
             </button>
+            {canAccessSchoolMonitor && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("monitoring")}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                  activeTab === "monitoring"
+                    ? "bg-amber-500 text-[#0F2942]"
+                    : "text-amber-300 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5" />
+                School Monitoring ({students.length})
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setActiveTab("approvals")}
@@ -831,6 +861,23 @@ export function TeacherPortalClient({
                 <UserPlus className="h-4 w-4" />
                 My Profile &amp; ID Card
               </button>
+              {canAccessSchoolMonitor && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("monitoring");
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                    activeTab === "monitoring"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-amber-300 hover:bg-white/10"
+                  }`}
+                >
+                  <BarChart3 className="h-4 w-4" />
+                  School Monitoring ({students.length})
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -1661,6 +1708,17 @@ export function TeacherPortalClient({
           </div>
           )}
         </>
+      )}
+
+      {/* TAB: Executive & Office School Monitoring (Principal & Office/Administrative Staff Only) */}
+      {activeTab === "monitoring" && canAccessSchoolMonitor && activeTeacher && (
+        <SchoolMonitoringTab
+          viewerName={activeTeacher.fullName}
+          viewerRole={activeTeacher.roleSummary || "Principal"}
+          teachers={teachers}
+          students={students}
+          pendingStudents={pendingStudents}
+        />
       )}
 
       {/* TAB 2: Pending Student Approvals (Form Teacher Only) */}

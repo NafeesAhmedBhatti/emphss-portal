@@ -5,12 +5,17 @@ import { TeacherPortalClient } from "@/components/TeacherPortalClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function TeacherDashboardPage() {
+export default async function TeacherDashboardPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ teacherId?: string; tab?: string }>;
+}) {
   const session = await getSession();
   if (!session) {
     redirect("/login?tab=teacher");
   }
 
+  const resolvedSearchParams = searchParams ? await searchParams : {};
   const now = new Date();
   const teachers = await prisma.teacher.findMany({
     where: { isActive: true },
@@ -24,11 +29,16 @@ export default async function TeacherDashboardPage() {
         ) ?? null
       : null;
 
+  const isPrincipalOrOfficeTeacher = Boolean(
+    verifiedTeacher &&
+      /principal|office|admin/i.test(verifiedTeacher.roleSummary || "")
+  );
+
   const isAuthorizedForData =
     session.role === "admin" || Boolean(verifiedTeacher);
 
   const pendingWhere =
-    session.role === "admin"
+    session.role === "admin" || isPrincipalOrOfficeTeacher
       ? { status: "Pending" }
       : verifiedTeacher?.formTeacherClass
       ? { status: "Pending", currentClass: verifiedTeacher.formTeacherClass }
@@ -115,13 +125,21 @@ export default async function TeacherDashboardPage() {
     }
   );
 
+  const adminRequestedTeacherId =
+    session.role === "admin" && resolvedSearchParams.teacherId
+      ? teachers.find((t) => t.id === resolvedSearchParams.teacherId)?.id ?? ""
+      : "";
+
   return (
     <TeacherPortalClient
       initialTeachers={serializedTeachers}
       students={activeStudents}
       initialPendingStudents={pendingStudents}
       role={session.role}
-      initialVerifiedTeacherId={verifiedTeacher?.id ?? ""}
+      initialVerifiedTeacherId={
+        adminRequestedTeacherId || verifiedTeacher?.id || ""
+      }
+      initialTab={resolvedSearchParams.tab || ""}
       pendingMobile={session.pendingMobile ?? ""}
       hasPendingPin={Boolean(session.pendingPinHash)}
     />

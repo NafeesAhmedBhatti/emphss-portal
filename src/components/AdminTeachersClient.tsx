@@ -3,12 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  AlertCircle,
   Award,
+  BarChart3,
   BookOpen,
   Check,
   CreditCard,
   KeyRound,
+  Loader2,
   MapPin,
+  Pencil,
   Phone,
   Trash2,
   User,
@@ -17,6 +21,36 @@ import {
 } from "lucide-react";
 import type { TeacherRecord } from "@/components/TeacherPortalClient";
 import { IdCardPreview } from "@/components/IdCardPreview";
+import { CustomSelect } from "@/components/CustomSelect";
+import { CLASS_ORDER } from "@/lib/constants";
+
+const STAFF_ROLE_OPTIONS = [
+  {
+    value: "Teaching Faculty",
+    label: "Teaching Faculty (Subject / Class Teacher)",
+    badge: "Teacher",
+  },
+  {
+    value: "Principal",
+    label: "Principal (Head of Institution)",
+    badge: "Executive ID",
+  },
+  {
+    value: "Vice Principal",
+    label: "Vice Principal",
+    badge: "Admin",
+  },
+  {
+    value: "Accountant (Fee Section)",
+    label: "Accountant (Fee & Finance Section)",
+    badge: "Accounts",
+  },
+  {
+    value: "Office & Administrative Staff",
+    label: "Office & Administrative Staff",
+    badge: "Office",
+  },
+];
 
 export function AdminTeachersClient({
   initialTeachers,
@@ -31,6 +65,13 @@ export function AdminTeachersClient({
   const [idCardTeacher, setIdCardTeacher] = useState<TeacherRecord | null>(
     null
   );
+
+  // Direct Admin Edit Modal State (No Redirect Needed)
+  const [editingTeacher, setEditingTeacher] = useState<TeacherRecord | null>(
+    null
+  );
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
 
   async function handleSetTeacherPin(teacher: TeacherRecord, e: React.FormEvent) {
     e.preventDefault();
@@ -61,6 +102,49 @@ export function AdminTeachersClient({
       setNewPinValue("");
     } finally {
       setPinSavingId(null);
+    }
+  }
+
+  async function handleSaveTeacherEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingTeacher) return;
+    setSavingEdit(true);
+    setEditError("");
+    try {
+      const res = await fetch(`/api/teachers/${editingTeacher.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: editingTeacher.fullName,
+          fatherName: editingTeacher.fatherName,
+          motherName: editingTeacher.motherName,
+          address: editingTeacher.address,
+          mobileNumber: editingTeacher.mobileNumber,
+          qualification: editingTeacher.qualification,
+          classesTaught: editingTeacher.classesTaught,
+          formTeacherClass: editingTeacher.formTeacherClass || "None",
+          subjects: editingTeacher.subjects,
+          roleSummary: editingTeacher.roleSummary,
+          isActive: editingTeacher.isActive,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEditError(data.error || "Unable to update teacher profile.");
+        setSavingEdit(false);
+        return;
+      }
+      setTeachers((prev) =>
+        prev.map((t) => (t.id === editingTeacher.id ? data.teacher : t))
+      );
+      setStatusMessage(
+        `Saved profile changes for ${data.teacher.fullName} (${data.teacher.teacherCode}).`
+      );
+      setEditingTeacher(null);
+    } catch {
+      setEditError("Network error while saving teacher profile.");
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -109,7 +193,8 @@ export function AdminTeachersClient({
             Faculty Management ({teachers.length})
           </h1>
           <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-            View faculty profiles, official ID cards, reset Personal PINs, or manage status.
+            Edit any teacher profile directly, view ID cards, reset PINs, or
+            preview their Teacher Portal view.
           </p>
         </div>
 
@@ -118,7 +203,7 @@ export function AdminTeachersClient({
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] sm:w-auto"
         >
           <UserPlus className="h-4 w-4 text-amber-400" />
-          Add / Edit in Teacher Portal
+          Open Teacher Portal View
         </Link>
       </div>
 
@@ -146,6 +231,9 @@ export function AdminTeachersClient({
             const isPrincipal =
               /\bprincipal\b/i.test(t.roleSummary || "") &&
               !/\bvice\s*principal\b/i.test(t.roleSummary || "");
+            const hasMonitorDesk = /principal|office|admin/i.test(
+              t.roleSummary || ""
+            );
 
             return (
               <div
@@ -199,7 +287,9 @@ export function AdminTeachersClient({
                               : "bg-slate-100 text-slate-700"
                           }`}
                         >
-                          {isPrincipal && <Award className="h-3 w-3 text-amber-600" />}
+                          {isPrincipal && (
+                            <Award className="h-3 w-3 text-amber-600" />
+                          )}
                           {t.roleSummary || "Teaching Faculty"}
                         </span>
                       </div>
@@ -223,7 +313,7 @@ export function AdminTeachersClient({
                     </div>
                   </div>
 
-                  {/* 2. Structured Details Grid (Clean Boxes Instead of Jammed Bullet Dots) */}
+                  {/* 2. Structured Details Grid */}
                   <div className="mt-3.5 grid grid-cols-2 gap-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3 text-xs">
                     <div className="min-w-0">
                       <p className="text-[10px] font-bold tracking-wide text-slate-400 uppercase">
@@ -262,31 +352,57 @@ export function AdminTeachersClient({
                     </div>
 
                     <div className="col-span-2 border-t border-slate-200/70 pt-2">
-                      <div className="flex items-start gap-1.5">
-                        <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F2942]" />
-                        <div className="min-w-0 flex-1">
-                          <p className="font-bold text-[#0F2942]">
-                            {t.subjects}
-                          </p>
-                          <p className="mt-0.5 text-[11px] font-medium text-slate-600">
-                            Classes: {t.classesTaught}
-                          </p>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 flex-1 items-start gap-1.5">
+                          <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F2942]" />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold text-[#0F2942]">
+                              {t.subjects}
+                            </p>
+                            <p className="mt-0.5 text-[11px] font-medium text-slate-600">
+                              Classes: {t.classesTaught}
+                            </p>
+                          </div>
                         </div>
+                        {hasMonitorDesk && (
+                          <Link
+                            href={`/teacher/dashboard?teacherId=${encodeURIComponent(
+                              t.id
+                            )}&tab=monitoring`}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[10.5px] font-bold text-amber-900 hover:bg-amber-100"
+                            title="Preview this teacher's School Monitoring Desk"
+                          >
+                            <BarChart3 className="h-3 w-3 text-amber-700" />
+                            <span>Monitoring Desk</span>
+                          </Link>
+                        )}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 3. Single-Row Equal-Height Action Buttons Bar (Never Wraps or Breaks Lines) */}
+                {/* 3. Single-Row Equal-Height Action Buttons Bar (ID Card | Edit | Set PIN | Delete) */}
                 <div className="mt-3.5">
                   <div className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setIdCardTeacher(t)}
-                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-2.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs hover:bg-[#163B5E]"
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-[#0F2942] px-2 text-xs font-bold whitespace-nowrap text-white shadow-2xs hover:bg-[#163B5E]"
                     >
                       <CreditCard className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                       <span>ID Card</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingTeacher({ ...t });
+                        setEditError("");
+                      }}
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 text-xs font-bold whitespace-nowrap text-[#0F2942] hover:bg-slate-100"
+                    >
+                      <Pencil className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                      <span>Edit</span>
                     </button>
 
                     <button
@@ -300,18 +416,10 @@ export function AdminTeachersClient({
                           setNewPinValue("");
                         }
                       }}
-                      className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-xs font-bold whitespace-nowrap text-amber-900 hover:bg-amber-100"
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2 text-xs font-bold whitespace-nowrap text-amber-900 hover:bg-amber-100"
                     >
                       <KeyRound className="h-3.5 w-3.5 shrink-0 text-amber-700" />
                       <span>Set PIN</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleToggleActive(t)}
-                      className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold whitespace-nowrap text-slate-700 hover:bg-slate-100"
-                    >
-                      {t.isActive ? "Deactivate" : "Activate"}
                     </button>
 
                     <button
@@ -366,6 +474,279 @@ export function AdminTeachersClient({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Direct Admin Edit Teacher Modal (No Redirect to Personal Teacher Profile) */}
+      {editingTeacher && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs">
+          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-6">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-heading text-lg font-extrabold text-[#0F2942]">
+                  Edit Teacher Profile
+                </h3>
+                <p className="text-xs font-bold text-amber-700">
+                  {editingTeacher.teacherCode} • {editingTeacher.fullName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingTeacher(null)}
+                className="rounded-xl border border-slate-200 p-1.5 text-slate-500 hover:text-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {editError && (
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{editError}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleSaveTeacherEdit}
+              className="mt-4 space-y-3.5 text-sm"
+            >
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingTeacher.fullName}
+                  onChange={(e) =>
+                    setEditingTeacher({
+                      ...editingTeacher,
+                      fullName: e.target.value.toUpperCase(),
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Designation / Role *
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Edit Teacher Role"
+                    value={editingTeacher.roleSummary || "Teaching Faculty"}
+                    onChange={(val) =>
+                      setEditingTeacher({
+                        ...editingTeacher,
+                        roleSummary: val,
+                      })
+                    }
+                    options={STAFF_ROLE_OPTIONS}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Form Teacher Of (Class)
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Edit Form Teacher Class"
+                    value={editingTeacher.formTeacherClass || "None"}
+                    onChange={(val) =>
+                      setEditingTeacher({
+                        ...editingTeacher,
+                        formTeacherClass: val === "None" ? null : val,
+                      })
+                    }
+                    align="right"
+                    options={[
+                      { value: "None", label: "Not a Form Teacher" },
+                      ...CLASS_ORDER.map((c) => ({
+                        value: c,
+                        label:
+                          c === "Nursery" || c === "LKG" || c === "UKG"
+                            ? c
+                            : `Class ${c}`,
+                      })),
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Qualification *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editingTeacher.qualification}
+                    onChange={(e) =>
+                      setEditingTeacher({
+                        ...editingTeacher,
+                        qualification: e.target.value.toUpperCase(),
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Mobile Number *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    maxLength={10}
+                    value={editingTeacher.mobileNumber}
+                    onChange={(e) =>
+                      setEditingTeacher({
+                        ...editingTeacher,
+                        mobileNumber: e.target.value.replace(/\D/g, ""),
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Father&apos;s Name
+                  </label>
+                  <input
+                    type="text"
+                    value={editingTeacher.fatherName}
+                    onChange={(e) =>
+                      setEditingTeacher({
+                        ...editingTeacher,
+                        fatherName: e.target.value.toUpperCase(),
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Mother&apos;s Name
+                  </label>
+                  <input
+                    type="text"
+                    value={editingTeacher.motherName}
+                    onChange={(e) =>
+                      setEditingTeacher({
+                        ...editingTeacher,
+                        motherName: e.target.value.toUpperCase(),
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Address / Village
+                </label>
+                <input
+                  type="text"
+                  value={editingTeacher.address}
+                  onChange={(e) =>
+                    setEditingTeacher({
+                      ...editingTeacher,
+                      address: e.target.value.toUpperCase(),
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Subjects / Department *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingTeacher.subjects}
+                  onChange={(e) =>
+                    setEditingTeacher({
+                      ...editingTeacher,
+                      subjects: e.target.value.toUpperCase(),
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Classes Taught / Wing *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editingTeacher.classesTaught}
+                  onChange={(e) =>
+                    setEditingTeacher({
+                      ...editingTeacher,
+                      classesTaught: e.target.value,
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                />
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+                <span className="font-bold text-slate-700">
+                  Account Status:{" "}
+                  <strong
+                    className={
+                      editingTeacher.isActive
+                        ? "text-emerald-700"
+                        : "text-rose-700"
+                    }
+                  >
+                    {editingTeacher.isActive ? "Active" : "Inactive"}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditingTeacher({
+                      ...editingTeacher,
+                      isActive: !editingTeacher.isActive,
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-bold text-[#0F2942] hover:bg-slate-100"
+                >
+                  Toggle Active / Inactive
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3 sm:flex sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setEditingTeacher(null)}
+                  className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
+                >
+                  {savingEdit && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  Save Profile Changes
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
