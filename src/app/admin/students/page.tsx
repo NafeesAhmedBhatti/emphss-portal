@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { AdminShell } from "@/components/AdminShell";
 import { AdminStudentsClient } from "@/components/AdminStudentsClient";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +20,8 @@ export default async function AdminStudentsPage({
     redirect("/login?tab=admin");
   }
 
-  const resolvedParams = await searchParams;
-  const [settings, students] = await Promise.all([
-    prisma.schoolSettings.findUnique({ where: { id: "main" } }),
+  const [resolvedParams, students] = await Promise.all([
+    searchParams,
     prisma.student.findMany({ orderBy: { createdAt: "desc" } }),
   ]);
 
@@ -33,14 +31,12 @@ export default async function AdminStudentsPage({
   }));
 
   return (
-    <AdminShell currentSession={settings?.currentSession ?? "2026-27"}>
-      <AdminStudentsClient
-        initialStudents={serialized}
-        initialClassFilter={resolvedParams.class || "All"}
-        initialTransportFilter={resolvedParams.transport || "All"}
-        initialRouteFilter={resolvedParams.route || "All"}
-        initialStatusFilter={resolvedParams.status || "All"}
-      />
-    </AdminShell>
+    <AdminStudentsClient
+      initialStudents={serialized}
+      initialClassFilter={resolvedParams.class || "All"}
+      initialTransportFilter={resolvedParams.transport || "All"}
+      initialRouteFilter={resolvedParams.route || "All"}
+      initialStatusFilter={resolvedParams.status || "All"}
+    />
   );
 }

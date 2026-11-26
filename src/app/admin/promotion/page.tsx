@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { AdminShell } from "@/components/AdminShell";
 import { AdminPromotionClient } from "@/components/AdminPromotionClient";
 
 export const dynamic = "force-dynamic";
@@ -42,12 +41,10 @@ export default async function AdminPromotionPage() {
   }));
 
   return (
-    <AdminShell currentSession={settings?.currentSession ?? "2026-27"}>
-      <AdminPromotionClient
-        currentSession={settings?.currentSession ?? "2026-27"}
-        activeStudents={activeStudents}
-        logs={serializedLogs}
-      />
-    </AdminShell>
+    <AdminPromotionClient
+      currentSession={settings?.currentSession ?? "2026-27"}
+      activeStudents={activeStudents}
+      logs={serializedLogs}
+    />
   );
 }

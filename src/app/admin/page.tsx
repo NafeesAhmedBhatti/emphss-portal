@@ -13,7 +13,6 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { CLASS_ORDER, TRANSPORT_ROUTES } from "@/lib/constants";
-import { AdminShell } from "@/components/AdminShell";
 
 export const dynamic = "force-dynamic";
 
@@ -24,22 +23,29 @@ export default async function AdminOverviewPage() {
   }
 
   const [
-    settings,
-    activeStatsStudents,
+    classGroupCounts,
+    transportGroupCounts,
+    routeGroupCounts,
     pendingCount,
     recentStudents,
     teachersCount,
     ratingGrouped,
     recentRatings,
   ] = await Promise.all([
-    prisma.schoolSettings.findUnique({ where: { id: "main" } }),
-    prisma.student.findMany({
+    prisma.student.groupBy({
+      by: ["currentClass"],
       where: { status: "Active" },
-      select: {
-        currentClass: true,
-        transportMode: true,
-        vehicleRoute: true,
-      },
+      _count: { _all: true },
+    }),
+    prisma.student.groupBy({
+      by: ["transportMode"],
+      where: { status: "Active" },
+      _count: { _all: true },
+    }),
+    prisma.student.groupBy({
+      by: ["vehicleRoute"],
+      where: { status: "Active", transportMode: "School Transport" },
+      _count: { _all: true },
     }),
     prisma.student.count({ where: { status: "Pending" } }),
     prisma.student.findMany({
@@ -97,26 +103,34 @@ export default async function AdminOverviewPage() {
   const averageRating =
     totalRatings > 0 ? Number((weightedStarSum / totalRatings).toFixed(1)) : 0;
 
-  const totalStudents = activeStatsStudents.length;
-  const localCount = activeStatsStudents.filter(
-    (s) => s.transportMode === "Local"
-  ).length;
-  const transportCount = activeStatsStudents.filter(
-    (s) => s.transportMode === "School Transport"
-  ).length;
+  const classCountMap = new Map<string, number>();
+  let totalStudents = 0;
+  for (const row of classGroupCounts) {
+    classCountMap.set(row.currentClass, row._count._all);
+    totalStudents += row._count._all;
+  }
+
+  let localCount = 0;
+  let transportCount = 0;
+  for (const row of transportGroupCounts) {
+    if (row.transportMode === "Local") localCount += row._count._all;
+    if (row.transportMode === "School Transport")
+      transportCount += row._count._all;
+  }
 
   const classCounts = CLASS_ORDER.map((cls) => ({
     cls,
-    count: activeStatsStudents.filter((s) => s.currentClass === cls).length,
+    count: classCountMap.get(cls) ?? 0,
   }));
 
   // Group school transport routes (standardize official routes + include any custom stops)
   const routeCountByUpper = new Map<string, number>();
-  for (const s of activeStatsStudents) {
-    if (s.transportMode === "School Transport") {
-      const key = (s.vehicleRoute?.trim() || "Unspecified Route").toUpperCase();
-      routeCountByUpper.set(key, (routeCountByUpper.get(key) ?? 0) + 1);
-    }
+  for (const row of routeGroupCounts) {
+    const key = (row.vehicleRoute?.trim() || "Unspecified Route").toUpperCase();
+    routeCountByUpper.set(
+      key,
+      (routeCountByUpper.get(key) ?? 0) + row._count._all
+    );
   }
 
   const officialUpperSet = new Set(
@@ -133,7 +147,7 @@ export default async function AdminOverviewPage() {
   const routeSummary = [...officialRouteSummary, ...otherRouteSummary];
 
   return (
-    <AdminShell currentSession={settings?.currentSession ?? "2026-27"}>
+    <>
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
@@ -512,6 +526,6 @@ export default async function AdminOverviewPage() {
           </div>
         )}
       </div>
-    </AdminShell>
+    </>
   );
 }

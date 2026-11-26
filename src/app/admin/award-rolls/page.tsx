@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { CLASS_ORDER } from "@/lib/constants";
-import { AdminShell } from "@/components/AdminShell";
 import { AdminAwardRollsClient } from "@/components/AdminAwardRollsClient";
 
 export const dynamic = "force-dynamic";
@@ -13,11 +12,11 @@ export default async function AdminAwardRollsPage() {
     redirect("/login?tab=admin");
   }
 
-  const [settings, activeStudents, savedRolls] = await Promise.all([
-    prisma.schoolSettings.findUnique({ where: { id: "main" } }),
-    prisma.student.findMany({
+  const [classGroups, savedRolls] = await Promise.all([
+    prisma.student.groupBy({
+      by: ["currentClass"],
       where: { status: "Active" },
-      select: { currentClass: true },
+      _count: { _all: true },
     }),
     prisma.awardRoll.findMany({
       orderBy: { updatedAt: "desc" },
@@ -33,9 +32,8 @@ export default async function AdminAwardRollsPage() {
   for (const cls of CLASS_ORDER) {
     classStudentCounts[cls] = 0;
   }
-  for (const s of activeStudents) {
-    classStudentCounts[s.currentClass] =
-      (classStudentCounts[s.currentClass] ?? 0) + 1;
+  for (const row of classGroups) {
+    classStudentCounts[row.currentClass] = row._count._all;
   }
 
   const firstPopulatedClass =
@@ -49,12 +47,10 @@ export default async function AdminAwardRollsPage() {
   }));
 
   return (
-    <AdminShell currentSession={settings?.currentSession ?? "2026-27"}>
-      <AdminAwardRollsClient
-        classStudentCounts={classStudentCounts}
-        savedRolls={serializedRolls}
-        initialClass={firstPopulatedClass}
-      />
-    </AdminShell>
+    <AdminAwardRollsClient
+      classStudentCounts={classStudentCounts}
+      savedRolls={serializedRolls}
+      initialClass={firstPopulatedClass}
+    />
   );
 }

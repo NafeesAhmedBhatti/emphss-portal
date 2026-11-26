@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { AdminShell } from "@/components/AdminShell";
 import { AdminSettingsClient } from "@/components/AdminSettingsClient";
 
 export const dynamic = "force-dynamic";
@@ -33,13 +32,11 @@ export default async function AdminSettingsPage() {
   }));
 
   return (
-    <AdminShell currentSession={settings?.currentSession ?? "2026-27"}>
-      <AdminSettingsClient
-        initialNotices={serializedNotices}
-        hasTeacherPasscode={Boolean(settings?.teacherAccessHash)}
-        initialRegistrationOpen={settings?.registrationOpen ?? true}
-        initialCorrections={serializedCorrections}
-      />
-    </AdminShell>
+    <AdminSettingsClient
+      initialNotices={serializedNotices}
+      hasTeacherPasscode={Boolean(settings?.teacherAccessHash)}
+      initialRegistrationOpen={settings?.registrationOpen ?? true}
+      initialCorrections={serializedCorrections}
+    />
   );
 }
