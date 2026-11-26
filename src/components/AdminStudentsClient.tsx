@@ -683,8 +683,8 @@ export function AdminStudentsClient({
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5">
-                <div>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[1.45fr_0.75fr_1fr]">
+                <div className="col-span-2 sm:col-span-1">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Class
                   </label>
@@ -718,7 +718,7 @@ export function AdminStudentsClient({
                         ),
                       })
                     }
-                    className="w-full rounded-xl border border-slate-300 px-2.5 py-2.5 outline-none focus:border-[#0F2942]"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-[#0F2942]"
                   />
                 </div>
                 <div>
@@ -740,10 +740,10 @@ export function AdminStudentsClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.35fr_1fr]">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Date of Birth
+                    Date of Birth (Day / Month / Year)
                   </label>
                   <DobPicker
                     value={editing.dateOfBirth}
@@ -823,6 +823,7 @@ export function AdminStudentsClient({
                   <CustomSelect
                     ariaLabel="Edit Transport Mode"
                     value={editing.transportMode}
+                    direction="up"
                     onChange={(val) =>
                       setEditing({
                         ...editing,
@@ -850,6 +851,8 @@ export function AdminStudentsClient({
                     <CustomSelect
                       ariaLabel="Edit Vehicle Route"
                       value={editing.vehicleRoute ?? ""}
+                      direction="up"
+                      align="right"
                       onChange={(val) =>
                         setEditing({
                           ...editing,
@@ -863,6 +866,19 @@ export function AdminStudentsClient({
                           value: r,
                           label: r,
                         })),
+                        ...(editing.vehicleRoute &&
+                        !TRANSPORT_ROUTES.some(
+                          (r) =>
+                            r.toLowerCase() ===
+                            editing.vehicleRoute?.trim().toLowerCase()
+                        )
+                          ? [
+                              {
+                                value: editing.vehicleRoute,
+                                label: editing.vehicleRoute,
+                              },
+                            ]
+                          : []),
                       ]}
                     />
                   </div>

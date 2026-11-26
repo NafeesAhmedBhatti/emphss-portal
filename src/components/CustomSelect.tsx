@@ -21,6 +21,7 @@ interface CustomSelectProps {
   disabled?: boolean;
   ariaLabel?: string;
   align?: "left" | "right";
+  direction?: "down" | "up";
 }
 
 export function CustomSelect({
@@ -34,12 +35,19 @@ export function CustomSelect({
   disabled = false,
   ariaLabel,
   align = "left",
+  direction = "down",
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const selectedItemRef = useRef<HTMLButtonElement | null>(null);
 
-  const selectedOption = options.find((opt) => opt.value === value) ?? null;
+  const selectedOption =
+    options.find((opt) => opt.value === value) ??
+    options.find(
+      (opt) =>
+        opt.value.trim().toLowerCase() === (value || "").trim().toLowerCase()
+    ) ??
+    null;
   const isPlaceholder = !selectedOption || selectedOption.value === "";
 
   useEffect(() => {
@@ -130,13 +138,13 @@ export function CustomSelect({
       {open && (
         <div
           role="listbox"
-          className={`absolute z-50 mt-1.5 max-w-[calc(100vw-2rem)] min-w-full overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-[0_16px_38px_-10px_rgba(15,41,66,0.26)] ring-1 ring-[#0F2942]/10 ${
-            align === "right" ? "right-0" : "left-0"
-          } ${menuClassName}`}
+          className={`absolute z-50 max-w-[calc(100vw-2rem)] min-w-full overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-[0_16px_38px_-10px_rgba(15,41,66,0.26)] ring-1 ring-[#0F2942]/10 ${
+            direction === "up" ? "bottom-full mb-1.5" : "top-full mt-1.5"
+          } ${align === "right" ? "right-0" : "left-0"} ${menuClassName}`}
         >
           <div className="max-h-60 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
             {options.map((opt) => {
-              const isSelected = opt.value === value;
+              const isSelected = selectedOption?.value === opt.value;
               return (
                 <button
                   key={opt.value || "__empty__"}
