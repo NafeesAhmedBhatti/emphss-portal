@@ -95,6 +95,11 @@ export function AdminSettingsClient({
     id: string,
     action: "Approve" | "Reject"
   ) {
+    const prevCorrections = corrections;
+    const nextStatus = action === "Approve" ? "Approved" : "Rejected";
+    setCorrections((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, status: nextStatus } : c))
+    );
     setProcessingCorrId(id);
     try {
       const res = await fetch("/api/admin/corrections", {
@@ -102,12 +107,11 @@ export function AdminSettingsClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, action }),
       });
-      const data = await res.json();
-      if (res.ok) {
-        setCorrections((prev) =>
-          prev.map((c) => (c.id === id ? data.request : c))
-        );
+      if (!res.ok) {
+        setCorrections(prevCorrections);
       }
+    } catch {
+      setCorrections(prevCorrections);
     } finally {
       setProcessingCorrId(null);
     }
@@ -241,59 +245,79 @@ export function AdminSettingsClient({
               No correction requests submitted by students yet.
             </p>
           ) : (
-            <div className="mt-4 max-h-64 space-y-2.5 overflow-y-auto pr-1">
+            <div className="mt-4 max-h-72 space-y-2.5 overflow-y-auto pr-1">
               {corrections.map((c) => (
                 <div
                   key={c.id}
-                  className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3.5 text-xs sm:flex-row sm:items-center"
+                  className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs"
                 >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-[#0F2942]">
-                        {c.studentName} ({c.referenceId})
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                        {c.studentName}
                       </span>
-                      <span
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                          c.status === "Approved"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : c.status === "Rejected"
-                            ? "bg-rose-100 text-rose-800"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        {c.status}
+                      <span className="rounded-md bg-white px-2 py-0.5 text-[10.5px] font-bold text-[#0F2942] shadow-2xs">
+                        {c.referenceId}
                       </span>
                     </div>
-                    <p className="mt-1 text-slate-700">
-                      Update <strong>{c.fieldToCorrect}</strong> →{" "}
-                      <span className="font-bold text-[#0F2942]">
-                        {c.requestedValue}
-                      </span>
-                    </p>
-                    {c.reason && (
-                      <p className="mt-0.5 text-slate-500">Note: {c.reason}</p>
-                    )}
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
+                        c.status === "Approved"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : c.status === "Rejected"
+                          ? "bg-rose-100 text-rose-800"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {c.status}
+                    </span>
                   </div>
 
+                  <div className="mt-2.5 grid grid-cols-1 gap-2 rounded-xl border border-slate-200/70 bg-white p-2.5 sm:grid-cols-2">
+                    <div>
+                      <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                        Field to Update
+                      </p>
+                      <p className="mt-0.5 font-bold text-slate-700">
+                        {c.fieldToCorrect}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                        Requested New Value
+                      </p>
+                      <p className="mt-0.5 font-bold text-[#0F2942]">
+                        {c.requestedValue}
+                      </p>
+                    </div>
+                  </div>
+
+                  {c.reason && (
+                    <p className="mt-2 text-[11px] text-slate-500">
+                      <strong className="text-slate-600">Reason:</strong>{" "}
+                      {c.reason}
+                    </p>
+                  )}
+
                   {c.status === "Pending" && (
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200/70 pt-2.5">
                       <button
                         type="button"
                         disabled={processingCorrId === c.id}
                         onClick={() => handleCorrectionAction(c.id, "Approve")}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                        className="inline-flex h-8 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 text-xs font-bold whitespace-nowrap text-white hover:bg-emerald-700"
                       >
                         <Check className="h-3.5 w-3.5" />
-                        Approve
+                        <span>Approve Change</span>
                       </button>
                       <button
                         type="button"
                         disabled={processingCorrId === c.id}
                         onClick={() => handleCorrectionAction(c.id, "Reject")}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                        className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-white px-3 text-xs font-bold whitespace-nowrap text-rose-700 hover:bg-rose-50"
                       >
                         <X className="h-3.5 w-3.5" />
-                        Reject
+                        <span>Reject</span>
                       </button>
                     </div>
                   )}

@@ -107,6 +107,7 @@ export function AdminShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={true}
                   onClick={() => setShowDeveloperProfile(false)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 sm:text-sm ${
                     active
@@ -133,6 +134,7 @@ export function AdminShell({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={true}
                     onClick={() => {
                       setShowDeveloperProfile(false);
                       setMobileMenuOpen(false);

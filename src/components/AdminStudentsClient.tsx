@@ -107,6 +107,10 @@ export function AdminStudentsClient({
   ]);
 
   async function handleQuickApprove(student: StudentRecord) {
+    // Instant optimistic UI update so approval feels 0ms immediate
+    setStudents((prev) =>
+      prev.map((s) => (s.id === student.id ? { ...s, status: "Active" } : s))
+    );
     setApprovingId(student.id);
     try {
       const res = await fetch(`/api/admin/students/${student.id}`, {
@@ -114,12 +118,19 @@ export function AdminStudentsClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "approve" }),
       });
-      if (res.ok) {
-        const data = await res.json();
+      if (!res.ok) {
         setStudents((prev) =>
-          prev.map((s) => (s.id === student.id ? data.student : s))
+          prev.map((s) =>
+            s.id === student.id ? { ...s, status: student.status } : s
+          )
         );
       }
+    } catch {
+      setStudents((prev) =>
+        prev.map((s) =>
+          s.id === student.id ? { ...s, status: student.status } : s
+        )
+      );
     } finally {
       setApprovingId(null);
     }
@@ -298,14 +309,19 @@ export function AdminStudentsClient({
       ) : (
         <>
           {/* Mobile Cards View */}
-          <div className="space-y-3 md:hidden">
+          <div className="space-y-3.5 md:hidden">
             {filtered.map((s) => (
               <div
                 key={s.id}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                className={`overflow-hidden rounded-3xl border bg-white p-4 shadow-xs transition-all ${
+                  s.status === "Pending"
+                    ? "border-amber-300 ring-1 ring-amber-200/60"
+                    : "border-slate-200"
+                }`}
               >
-                <div className="flex items-start gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
+                {/* Top Header: Photo + Badges + Student Name + Tap-to-Call Mobile */}
+                <div className="flex items-start gap-3.5">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-slate-400 shadow-2xs">
                     {s.photoData ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -314,84 +330,75 @@ export function AdminStudentsClient({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <User className="h-5 w-5" />
+                      <User className="h-6 w-6" />
                     )}
                   </div>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-md bg-[#0F2942]/10 px-2 py-0.5 text-[11px] font-bold text-[#0F2942]">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-[#0F2942]">
                         {s.referenceId}
-                      </span>
-                      <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-900">
-                        Class {s.currentClass}
-                        {s.rollNumber ? ` • Roll No. ${s.rollNumber}` : ""}
                       </span>
                       <span
                         className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
                           s.status === "Active"
                             ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-100 text-amber-800"
+                            : "bg-amber-100 text-amber-900"
                         }`}
                       >
-                        {s.status}
+                        {s.status === "Pending" ? "Pending Approval" : s.status}
+                      </span>
+                      <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-bold text-amber-300">
+                        Class {s.currentClass}
+                        {s.rollNumber ? ` • Roll ${s.rollNumber}` : ""}
                       </span>
                     </div>
-                    <p className="font-heading mt-1 truncate text-base font-extrabold text-[#0F2942]">
+
+                    <p className="font-heading mt-1.5 truncate text-base font-extrabold text-[#0F2942]">
                       {s.studentName}
                     </p>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                      <a
+                        href={`tel:${s.mobileNumber}`}
+                        className="inline-flex items-center gap-1 font-bold text-[#0F2942] hover:underline"
+                      >
+                        <Phone className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                        <span>{s.mobileNumber}</span>
+                      </a>
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        {s.gender} • DOB: {s.dateOfBirth}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
-                  <p className="truncate">
-                    <strong className="text-slate-700">Father:</strong>{" "}
-                    {s.fatherName} •{" "}
-                    <strong className="text-slate-700">Mother:</strong>{" "}
-                    {s.motherName}
-                  </p>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <a
-                      href={`tel:${s.mobileNumber}`}
-                      className="inline-flex items-center gap-1 font-bold text-[#0F2942] hover:underline"
-                    >
-                      <Phone className="h-3.5 w-3.5 text-emerald-600" />
-                      {s.mobileNumber}
-                    </a>
-                    <p className="text-slate-500">
-                      DOB: {s.dateOfBirth} ({s.gender})
-                    </p>
-                  </div>
-                  <p className="truncate text-slate-600">
-                    <strong className="text-slate-700">Address:</strong>{" "}
-                    {s.address} •{" "}
-                    <span className="font-semibold text-[#0F2942]">
-                      {s.transportMode === "School Transport"
-                        ? `Van: ${s.vehicleRoute || "School Transport"}`
-                        : "Local"}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
+                {/* Single-Row Aligned Action Bar */}
+                <div
+                  className={`mt-3.5 grid items-center gap-1.5 border-y border-slate-100 py-2.5 ${
+                    s.status === "Pending"
+                      ? "grid-cols-[1.15fr_1fr_0.9fr_auto]"
+                      : "grid-cols-[1fr_1fr_auto]"
+                  }`}
+                >
                   {s.status === "Pending" && (
                     <button
                       type="button"
                       disabled={approvingId === s.id}
                       onClick={() => handleQuickApprove(s)}
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-2.5 text-[11px] font-bold whitespace-nowrap text-white shadow-2xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
                     >
-                      <Check className="h-3.5 w-3.5" />
-                      {approvingId === s.id ? "Approving..." : "Approve"}
+                      <Check className="h-3.5 w-3.5 shrink-0" />
+                      <span>Approve</span>
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => setIdCardStudent(s)}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                    className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 text-[11px] font-bold whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-100"
                   >
-                    <CreditCard className="h-3.5 w-3.5 text-amber-700" />
-                    ID Card
+                    <CreditCard className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                    <span>ID Card</span>
                   </button>
                   <button
                     type="button"
@@ -399,19 +406,58 @@ export function AdminStudentsClient({
                       setEditing({ ...s });
                       setError("");
                     }}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100"
+                    className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:bg-slate-100"
                   >
-                    <Pencil className="h-3.5 w-3.5 text-amber-600" />
-                    Edit
+                    <Pencil className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                    <span>Edit</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(s)}
-                    className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 p-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                    aria-label="Delete Student"
                     title="Delete Student"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 text-rose-600 transition-colors hover:bg-rose-100"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
+                </div>
+
+                {/* Clean 2x2 Structured Details Grid */}
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                    <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                      Father&apos;s Name
+                    </p>
+                    <p className="mt-0.5 truncate font-semibold text-slate-700">
+                      {s.fatherName || "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                    <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                      Mother&apos;s Name
+                    </p>
+                    <p className="mt-0.5 truncate font-semibold text-slate-700">
+                      {s.motherName || "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                    <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                      Transport Mode
+                    </p>
+                    <p className="mt-0.5 truncate font-semibold text-[#0F2942]">
+                      {s.transportMode === "School Transport"
+                        ? `Van: ${s.vehicleRoute || "School Transport"}`
+                        : "Local (Self)"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                    <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                      Village / Address
+                    </p>
+                    <p className="mt-0.5 truncate font-semibold text-slate-700">
+                      {s.address || "—"}
+                    </p>
+                  </div>
                 </div>
               </div>
             ))}

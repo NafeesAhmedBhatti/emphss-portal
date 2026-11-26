@@ -608,6 +608,29 @@ export function TeacherPortalClient({
     ) {
       return;
     }
+
+    const prevPending = pendingStudents;
+    const prevStudents = students;
+
+    // Instant optimistic UI update so approval feels 0ms immediate
+    if (action === "approve_all") {
+      const toApprove = pendingStudents.filter(
+        (p) => p.currentClass === activeTeacher.formTeacherClass
+      );
+      setPendingStudents((prev) =>
+        prev.filter((p) => p.currentClass !== activeTeacher.formTeacherClass)
+      );
+      setStudents((prev) => [...toApprove, ...prev]);
+    } else if (action === "approve" && studentId) {
+      const target = pendingStudents.find((p) => p.id === studentId);
+      setPendingStudents((prev) => prev.filter((p) => p.id !== studentId));
+      if (target) {
+        setStudents((prev) => [target, ...prev]);
+      }
+    } else if (action === "reject" && studentId) {
+      setPendingStudents((prev) => prev.filter((p) => p.id !== studentId));
+    }
+
     setApprovalBusyId(studentId || "all");
     try {
       const res = await fetch("/api/teacher/approvals", {
@@ -619,25 +642,13 @@ export function TeacherPortalClient({
           className: activeTeacher.formTeacherClass,
         }),
       });
-      if (res.ok) {
-        if (action === "approve_all") {
-          const toApprove = pendingStudents.filter(
-            (p) => p.currentClass === activeTeacher.formTeacherClass
-          );
-          setPendingStudents((prev) =>
-            prev.filter((p) => p.currentClass !== activeTeacher.formTeacherClass)
-          );
-          setStudents((prev) => [...toApprove, ...prev]);
-        } else if (action === "approve" && studentId) {
-          const target = pendingStudents.find((p) => p.id === studentId);
-          setPendingStudents((prev) => prev.filter((p) => p.id !== studentId));
-          if (target) {
-            setStudents((prev) => [target, ...prev]);
-          }
-        } else if (action === "reject" && studentId) {
-          setPendingStudents((prev) => prev.filter((p) => p.id !== studentId));
-        }
+      if (!res.ok) {
+        setPendingStudents(prevPending);
+        setStudents(prevStudents);
       }
+    } catch {
+      setPendingStudents(prevPending);
+      setStudents(prevStudents);
     } finally {
       setApprovalBusyId(null);
     }
@@ -1723,69 +1734,104 @@ export function TeacherPortalClient({
               {pendingForMyClass.map((stu) => (
                 <div
                   key={stu.id}
-                  className="rounded-2xl border border-amber-200 bg-white p-4 shadow-xs"
+                  className="flex flex-col justify-between rounded-3xl border border-amber-300 bg-white p-4 shadow-xs ring-1 ring-amber-200/50"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
-                      {stu.photoData ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={stu.photoData}
-                          alt={stu.studentName}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <User className="h-5 w-5" />
-                      )}
+                  <div>
+                    <div className="flex items-start gap-3.5">
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-slate-400 shadow-2xs">
+                        {stu.photoData ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={stu.photoData}
+                            alt={stu.studentName}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <User className="h-6 w-6" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-900">
+                            Pending Approval
+                          </span>
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
+                            {stu.referenceId}
+                          </span>
+                          <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-bold text-amber-300">
+                            Class {stu.currentClass}
+                            {stu.rollNumber ? ` • Roll ${stu.rollNumber}` : ""}
+                          </span>
+                        </div>
+                        <h3 className="font-heading mt-1.5 truncate text-base font-extrabold text-[#0F2942]">
+                          {stu.studentName}
+                        </h3>
+                        <a
+                          href={`tel:${stu.mobileNumber}`}
+                          className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#0F2942] hover:underline"
+                        >
+                          <Phone className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                          <span>{stu.mobileNumber}</span>
+                        </a>
+                      </div>
                     </div>
-                    <div>
-                      <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        PENDING • {stu.referenceId}
-                        {stu.rollNumber ? ` • Roll No. ${stu.rollNumber}` : ""}
-                      </span>
-                      <h3 className="font-heading mt-1 text-base font-bold text-[#0F2942]">
-                        {stu.studentName}
-                      </h3>
+
+                    {/* Clean 2x2 Details Grid */}
+                    <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
+                      <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                          Father&apos;s Name
+                        </p>
+                        <p className="mt-0.5 truncate font-semibold text-slate-700">
+                          {stu.fatherName || "—"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                          Mother&apos;s Name
+                        </p>
+                        <p className="mt-0.5 truncate font-semibold text-slate-700">
+                          {stu.motherName || "—"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                          DOB &amp; Gender
+                        </p>
+                        <p className="mt-0.5 truncate font-semibold text-slate-700">
+                          {stu.dateOfBirth} ({stu.gender})
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                          Address / Village
+                        </p>
+                        <p className="mt-0.5 truncate font-semibold text-slate-700">
+                          {stu.address || "—"}
+                        </p>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="mt-3 space-y-1 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
-                    <p>
-                      <strong>Father:</strong> {stu.fatherName}
-                    </p>
-                    <p>
-                      <strong>Mother:</strong> {stu.motherName}
-                    </p>
-                    <p>
-                      <strong>DOB:</strong> {stu.dateOfBirth} ({stu.gender})
-                    </p>
-                    <p>
-                      <strong>Mobile:</strong> {stu.mobileNumber}
-                    </p>
-                    <p>
-                      <strong>Address:</strong> {stu.address}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex gap-2">
+                  <div className="mt-3.5 grid grid-cols-[1fr_auto] items-center gap-2 border-t border-slate-100 pt-3">
                     <button
                       type="button"
                       disabled={approvalBusyId === stu.id}
                       onClick={() => handleApprovalAction("approve", stu.id)}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
                     >
-                      <Check className="h-3.5 w-3.5" />
-                      Approve
+                      <Check className="h-3.5 w-3.5 shrink-0" />
+                      <span>Approve Student</span>
                     </button>
                     <button
                       type="button"
                       disabled={approvalBusyId === stu.id}
                       onClick={() => handleApprovalAction("reject", stu.id)}
-                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold whitespace-nowrap text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
                       title="Delete Fake Entry"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Delete
+                      <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>Delete</span>
                     </button>
                   </div>
                 </div>
@@ -1915,66 +1961,84 @@ export function TeacherPortalClient({
               {filteredStudents.map((s) => (
                 <div
                   key={s.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                  className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 shadow-xs transition-all hover:border-slate-300"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
-                      {s.photoData ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={s.photoData}
-                          alt={s.studentName}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <User className="h-5 w-5" />
-                      )}
+                  <div>
+                    <div className="flex items-start gap-3.5">
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-slate-400 shadow-2xs">
+                        {s.photoData ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={s.photoData}
+                            alt={s.studentName}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <User className="h-6 w-6" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-[#0F2942]">
+                            {s.referenceId}
+                          </span>
+                          <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-bold text-amber-300">
+                            Class {s.currentClass}
+                            {s.rollNumber ? ` • Roll ${s.rollNumber}` : ""}
+                          </span>
+                        </div>
+                        <h3 className="font-heading mt-1.5 truncate text-base font-extrabold text-[#0F2942]">
+                          {s.studentName}
+                        </h3>
+                        <a
+                          href={`tel:${s.mobileNumber}`}
+                          className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#0F2942] hover:underline"
+                        >
+                          <Phone className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                          <span>{s.mobileNumber}</span>
+                        </a>
+                      </div>
                     </div>
-                    <div>
-                      <span className="rounded-md bg-[#0F2942]/10 px-2 py-0.5 text-[11px] font-bold text-[#0F2942]">
-                        {s.referenceId} • Class {s.currentClass}
-                        {s.rollNumber ? ` • Roll No. ${s.rollNumber}` : ""}
-                      </span>
-                      <h3 className="font-heading mt-1 text-base font-extrabold text-[#0F2942]">
-                        {s.studentName}
-                      </h3>
+
+                    {/* Clean 2x2 Details Grid */}
+                    <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
+                      <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                          Father&apos;s Name
+                        </p>
+                        <p className="mt-0.5 truncate font-semibold text-slate-700">
+                          {s.fatherName || "—"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                          Mother&apos;s Name
+                        </p>
+                        <p className="mt-0.5 truncate font-semibold text-slate-700">
+                          {s.motherName || "—"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                          Transport Mode
+                        </p>
+                        <p className="mt-0.5 truncate font-semibold text-[#0F2942]">
+                          {s.transportMode === "School Transport"
+                            ? `Van: ${s.vehicleRoute || "School Transport"}`
+                            : "Local (Self)"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                          Village / Address
+                        </p>
+                        <p className="mt-0.5 truncate font-semibold text-slate-700">
+                          {s.address || "—"}
+                        </p>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600">
-                    <p>
-                      <span className="font-semibold text-slate-500">
-                        Father:
-                      </span>{" "}
-                      {s.fatherName}
-                    </p>
-                    <p>
-                      <span className="font-semibold text-slate-500">
-                        Mother:
-                      </span>{" "}
-                      {s.motherName}
-                    </p>
-                    <p className="flex items-center gap-1.5 font-bold text-[#0F2942]">
-                      <Phone className="h-3.5 w-3.5 text-emerald-600" />
-                      <a href={`tel:${s.mobileNumber}`} className="hover:underline">
-                        {s.mobileNumber}
-                      </a>
-                    </p>
-                    <p>
-                      <span className="font-semibold text-slate-500">
-                        Address:
-                      </span>{" "}
-                      {s.address}
-                    </p>
-                    <p>
-                      <span className="font-semibold text-slate-500">
-                        Transport:
-                      </span>{" "}
-                      {s.transportMode === "School Transport"
-                        ? s.vehicleRoute
-                        : "Local"}
-                    </p>
-                  </div>
                   {(role === "admin" ||
                     (activeTeacher?.formTeacherClass &&
                       activeTeacher.formTeacherClass === s.currentClass)) && (
@@ -1983,14 +2047,14 @@ export function TeacherPortalClient({
                         type="button"
                         disabled={approvalBusyId === s.id}
                         onClick={() => handleDeleteApprovedStudent(s)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                        className="inline-flex h-8 items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-[11px] font-bold whitespace-nowrap text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
                       >
                         {approvalBusyId === s.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
                           <Trash2 className="h-3.5 w-3.5" />
                         )}
-                        Delete Student
+                        <span>Delete Student</span>
                       </button>
                     </div>
                   )}

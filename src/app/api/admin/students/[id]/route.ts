@@ -25,11 +25,12 @@ export async function PATCH(
 
     // Direct 1-tap Admin approval for Pending students
     if (body.action === "approve") {
-      const approved = await prisma.student.update({
+      await prisma.student.update({
         where: { id },
         data: { status: "Active" },
+        select: { id: true, status: true },
       });
-      return privateJson({ student: approved });
+      return privateJson({ success: true });
     }
 
     const studentName = cleanText(body.studentName).toUpperCase();

@@ -117,10 +117,7 @@ export async function POST(request: Request) {
           { status: 404 }
         );
       }
-      const updated = await prisma.student.findUnique({
-        where: { id: studentId },
-      });
-      return privateJson({ success: true, student: updated });
+      return privateJson({ success: true });
     }
 
     if (action === "approve_all" && className) {
