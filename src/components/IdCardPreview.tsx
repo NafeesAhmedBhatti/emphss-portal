@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { generateQrSvgDataUrl } from "@/lib/qr-code";
 import {
+  Award,
   Download,
   Printer,
   QrCode,
@@ -21,11 +22,23 @@ export interface IdCardData {
   fields: { label: string; value: string }[];
 }
 
+function isPrincipalCard(card: IdCardData): boolean {
+  if (card.type !== "teacher") return false;
+  const roleText = `${card.sessionOrRole} ${card.primaryBadge} ${card.fields
+    .map((f) => f.value)
+    .join(" ")}`.toLowerCase();
+  return (
+    /\bprincipal\b/.test(roleText) && !/\bvice\s*principal\b/.test(roleText)
+  );
+}
+
 function buildQrPayload(card: IdCardData): string {
+  const principal = isPrincipalCard(card);
   const lines = [
-    "EMPHSS BAWLI ID",
+    principal ? "EMPHSS BAWLI • PRINCIPAL ID" : "EMPHSS BAWLI ID",
     `ID: ${card.idNumber}`,
     `Name: ${card.name}`,
+    `Role: ${card.sessionOrRole}`,
     card.primaryBadge,
   ];
   for (const f of card.fields.slice(0, 3)) {
@@ -34,11 +47,19 @@ function buildQrPayload(card: IdCardData): string {
   return lines.join("\n");
 }
 
-function getBackRules(type: "student" | "teacher"): string[] {
-  if (type === "teacher") {
+function getBackRules(card: IdCardData): string[] {
+  if (isPrincipalCard(card)) {
     return [
-      "This card is for official faculty identification within school premises.",
-      "Strictly non-transferable and valid for active faculty members only.",
+      "Official Head of Institution & Chief Executive Identity Card of EMPHSS Bawli.",
+      "Authorized across all academic, administrative, and examination wings (Nursery–12th).",
+      "Scan the official QR verification code on the left to verify credentials.",
+      "English Medium Public Higher Secondary School (EMPHSS), Bawli.",
+    ];
+  }
+  if (card.type === "teacher") {
+    return [
+      "This card is for official faculty & staff identification within school premises.",
+      "Strictly non-transferable and valid for active EMPHSS staff members only.",
       "Must be carried during school hours and official school duties.",
       "In case of loss, report immediately to the School Administration.",
     ];
@@ -57,64 +78,94 @@ function drawFrontSide(
   photoImg: HTMLImageElement | null,
   offsetY = 0
 ) {
+  const principal = isPrincipalCard(card);
   ctx.save();
   ctx.translate(0, offsetY);
 
   // Card background
-  ctx.fillStyle = "#FFFFFF";
+  ctx.fillStyle = principal ? "#FFFDF7" : "#FFFFFF";
   ctx.fillRect(0, 0, 960, 580);
 
   // Outer border
-  ctx.strokeStyle = "#CBD5E1";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, 956, 576);
+  ctx.strokeStyle = principal ? "#D97706" : "#CBD5E1";
+  ctx.lineWidth = principal ? 6 : 4;
+  ctx.strokeRect(3, 3, 954, 574);
 
-  // Header Navy Bar
-  ctx.fillStyle = "#0F2942";
-  ctx.fillRect(0, 0, 960, 128);
+  // Header Bar
+  if (principal) {
+    const grad = ctx.createLinearGradient(0, 0, 960, 132);
+    grad.addColorStop(0, "#071726");
+    grad.addColorStop(0.55, "#0F2942");
+    grad.addColorStop(1, "#3B2806");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 960, 132);
 
-  // Gold accent strip
-  ctx.fillStyle = "#F59E0B";
-  ctx.fillRect(0, 128, 960, 8);
+    // Double Royal Gold accent strip
+    ctx.fillStyle = "#F59E0B";
+    ctx.fillRect(0, 132, 960, 10);
+  } else {
+    ctx.fillStyle = "#0F2942";
+    ctx.fillRect(0, 0, 960, 128);
+
+    ctx.fillStyle = "#F59E0B";
+    ctx.fillRect(0, 128, 960, 8);
+  }
 
   // School Name
   ctx.fillStyle = "#FBBF24";
   ctx.font = "bold 20px sans-serif";
-  ctx.fillText("EMPHSS BAWLI • OFFICIAL IDENTITY CARD", 36, 46);
+  ctx.fillText(
+    principal
+      ? "EMPHSS BAWLI • HEAD OF INSTITUTION EXECUTIVE ID"
+      : "EMPHSS BAWLI • OFFICIAL IDENTITY CARD",
+    36,
+    46
+  );
 
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "bold 26px sans-serif";
   ctx.fillText("English Medium Public Higher Secondary School", 36, 86);
 
-  ctx.fillStyle = "#CBD5E1";
-  ctx.font = "16px sans-serif";
+  ctx.fillStyle = principal ? "#FDE68A" : "#CBD5E1";
+  ctx.font = principal ? "bold 16px sans-serif" : "16px sans-serif";
   ctx.fillText(
     card.type === "student"
       ? `Student ID • ${card.sessionOrRole}`
-      : `Faculty ID • ${card.sessionOrRole}`,
+      : principal
+      ? "★ PRINCIPAL & HEAD OF INSTITUTION • EMPHSS BAWLI"
+      : `Staff ID • ${card.sessionOrRole}`,
     36,
-    112
+    114
   );
 
   // ID Number Pill on right
-  ctx.fillStyle = "rgba(255,255,255,0.14)";
-  ctx.fillRect(720, 32, 206, 64);
+  ctx.fillStyle = principal ? "rgba(245,158,11,0.24)" : "rgba(255,255,255,0.14)";
+  ctx.fillRect(710, 30, 216, 68);
+  if (principal) {
+    ctx.strokeStyle = "#FBBF24";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(710, 30, 216, 68);
+  }
   ctx.fillStyle = "#FDE68A";
   ctx.font = "bold 13px sans-serif";
   ctx.fillText(
-    card.type === "student" ? "STUDENT ID" : "TEACHER ID",
-    740,
-    56
+    card.type === "student"
+      ? "STUDENT ID"
+      : principal
+      ? "PRINCIPAL ID"
+      : "STAFF ID",
+    730,
+    54
   );
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "bold 22px sans-serif";
-  ctx.fillText(card.idNumber, 740, 84);
+  ctx.fillText(card.idNumber, 730, 84);
 
   // Photo box
   ctx.fillStyle = "#F1F5F9";
   ctx.fillRect(36, 172, 210, 250);
-  ctx.strokeStyle = "#0F2942";
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = principal ? "#D97706" : "#0F2942";
+  ctx.lineWidth = principal ? 4 : 3;
   ctx.strokeRect(36, 172, 210, 250);
 
   if (photoImg) {
@@ -126,11 +177,15 @@ function drawFrontSide(
   }
 
   // Primary Badge under photo
-  ctx.fillStyle = "#0F2942";
+  ctx.fillStyle = principal ? "#B45309" : "#0F2942";
   ctx.fillRect(36, 438, 210, 44);
-  ctx.fillStyle = "#FBBF24";
-  ctx.font = "bold 18px sans-serif";
-  ctx.fillText(card.primaryBadge.slice(0, 20), 52, 466);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "bold 17px sans-serif";
+  ctx.fillText(
+    (principal ? "PRINCIPAL" : card.primaryBadge).slice(0, 20),
+    52,
+    466
+  );
 
   // Name
   ctx.fillStyle = "#0F2942";
@@ -138,7 +193,7 @@ function drawFrontSide(
   ctx.fillText(card.name.slice(0, 34), 280, 208);
 
   // Divider line
-  ctx.strokeStyle = "#E2E8F0";
+  ctx.strokeStyle = principal ? "#FCD34D" : "#E2E8F0";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(280, 228);
@@ -148,7 +203,7 @@ function drawFrontSide(
   // Details grid
   let y = 270;
   for (const field of card.fields.slice(0, 6)) {
-    ctx.fillStyle = "#64748B";
+    ctx.fillStyle = principal ? "#92400E" : "#64748B";
     ctx.font = "bold 15px sans-serif";
     ctx.fillText(field.label.toUpperCase(), 280, y);
 
@@ -160,14 +215,20 @@ function drawFrontSide(
   }
 
   // Footer strip
-  ctx.fillStyle = "#F8FAFC";
-  ctx.fillRect(2, 520, 956, 58);
-  ctx.fillStyle = "#475569";
-  ctx.font = "15px sans-serif";
-  ctx.fillText("EMPHSS, Bawli • Front Side", 36, 555);
+  ctx.fillStyle = principal ? "#FEF3C7" : "#F8FAFC";
+  ctx.fillRect(4, 520, 952, 56);
+  ctx.fillStyle = principal ? "#92400E" : "#475569";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText(
+    principal
+      ? "EMPHSS, Bawli • Executive Principal Identity Card"
+      : "EMPHSS, Bawli • Front Side",
+    36,
+    554
+  );
   ctx.fillStyle = "#0F2942";
   ctx.font = "bold 15px sans-serif";
-  ctx.fillText("Authorized Digital Record", 730, 555);
+  ctx.fillText("Authorized Digital Record", 730, 554);
 
   ctx.restore();
 }
@@ -178,19 +239,20 @@ function drawBackSide(
   qrImg: HTMLImageElement | null,
   offsetY = 0
 ) {
+  const principal = isPrincipalCard(card);
   ctx.save();
   ctx.translate(0, offsetY);
 
   // Card background
-  ctx.fillStyle = "#FFFFFF";
+  ctx.fillStyle = principal ? "#FFFDF7" : "#FFFFFF";
   ctx.fillRect(0, 0, 960, 580);
 
   // Outer border
-  ctx.strokeStyle = "#CBD5E1";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, 956, 576);
+  ctx.strokeStyle = principal ? "#D97706" : "#CBD5E1";
+  ctx.lineWidth = principal ? 6 : 4;
+  ctx.strokeRect(3, 3, 954, 574);
 
-  // Clean Top Navy + Gold Accent Strip (No repeated school name or ID number)
+  // Clean Top Navy + Gold Accent Strip
   ctx.fillStyle = "#0F2942";
   ctx.fillRect(0, 0, 960, 22);
   ctx.fillStyle = "#F59E0B";
@@ -199,7 +261,7 @@ function drawBackSide(
   // Left QR Box
   ctx.fillStyle = "#F8FAFC";
   ctx.fillRect(48, 86, 260, 380);
-  ctx.strokeStyle = "#E2E8F0";
+  ctx.strokeStyle = principal ? "#F59E0B" : "#E2E8F0";
   ctx.lineWidth = 2;
   ctx.strokeRect(48, 86, 260, 380);
 
@@ -216,7 +278,11 @@ function drawBackSide(
   // Right Rules & Guidelines
   ctx.fillStyle = "#0F2942";
   ctx.font = "bold 24px sans-serif";
-  ctx.fillText("RULES & REGULATIONS", 348, 122);
+  ctx.fillText(
+    principal ? "EXECUTIVE AUTHORITY & VERIFICATION" : "RULES & REGULATIONS",
+    348,
+    122
+  );
 
   ctx.strokeStyle = "#E2E8F0";
   ctx.lineWidth = 2;
@@ -225,7 +291,7 @@ function drawBackSide(
   ctx.lineTo(912, 144);
   ctx.stroke();
 
-  const rules = getBackRules(card.type);
+  const rules = getBackRules(card);
   let ry = 198;
   rules.forEach((rule, idx) => {
     ctx.fillStyle = "#F59E0B";
@@ -298,10 +364,11 @@ export function IdCardPreview({
   showPrintButton?: boolean;
 }) {
   const [side, setSide] = useState<"front" | "back">("front");
+  const principal = useMemo(() => isPrincipalCard(card), [card]);
 
   const qrPayload = useMemo(() => buildQrPayload(card), [card]);
   const qrDataUrl = useMemo(() => generateQrSvgDataUrl(qrPayload), [qrPayload]);
-  const rules = useMemo(() => getBackRules(card.type), [card.type]);
+  const rules = useMemo(() => getBackRules(card), [card]);
 
   return (
     <div className="space-y-4">
@@ -345,21 +412,47 @@ export function IdCardPreview({
 
       {/* FRONT SIDE */}
       {side === "front" ? (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg sm:rounded-3xl">
+        <div
+          className={`overflow-hidden rounded-2xl shadow-lg sm:rounded-3xl ${
+            principal
+              ? "border-2 border-amber-400 bg-gradient-to-b from-amber-50/35 via-white to-amber-50/25 ring-2 ring-amber-400/25"
+              : "border border-slate-200 bg-white"
+          }`}
+        >
           {/* Header */}
-          <div className="border-b-4 border-amber-500 bg-gradient-to-r from-[#0F2942] to-[#173E63] px-3.5 py-3 text-white sm:px-6 sm:py-4">
+          <div
+            className={`border-b-4 px-3.5 py-3 text-white sm:px-6 sm:py-4 ${
+              principal
+                ? "border-amber-400 bg-gradient-to-r from-[#071626] via-[#0F2942] to-[#3B2806]"
+                : "border-amber-500 bg-gradient-to-r from-[#0F2942] to-[#173E63]"
+            }`}
+          >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="whitespace-nowrap text-[9.5px] font-bold tracking-normal text-amber-300 uppercase sm:text-[11px] sm:tracking-wider">
-                  EMPHSS Bawli • {card.sessionOrRole}
+                <p className="flex items-center gap-1 whitespace-nowrap text-[9.5px] font-bold tracking-normal text-amber-300 uppercase sm:text-[11px] sm:tracking-wider">
+                  {principal && <Award className="h-3.5 w-3.5 shrink-0 text-amber-400" />}
+                  <span>
+                    EMPHSS Bawli •{" "}
+                    {principal ? "Head of Institution" : card.sessionOrRole}
+                  </span>
                 </p>
                 <h3 className="font-heading mt-0.5 text-[11px] leading-snug font-bold text-white sm:text-base">
                   English Medium Public Higher Secondary School, Bawli
                 </h3>
               </div>
-              <div className="shrink-0 rounded-lg border border-amber-400/40 bg-white/10 px-2 py-1 text-right sm:rounded-xl sm:px-3.5 sm:py-1.5">
-                <p className="text-[8px] font-semibold tracking-wider text-amber-200 uppercase sm:text-[10px]">
-                  {card.type === "student" ? "Student ID" : "Teacher ID"}
+              <div
+                className={`shrink-0 rounded-lg px-2 py-1 text-right sm:rounded-xl sm:px-3.5 sm:py-1.5 ${
+                  principal
+                    ? "border border-amber-400 bg-amber-400/20 shadow-xs"
+                    : "border border-amber-400/40 bg-white/10"
+                }`}
+              >
+                <p className="text-[8px] font-bold tracking-wider text-amber-200 uppercase sm:text-[10px]">
+                  {card.type === "student"
+                    ? "Student ID"
+                    : principal
+                    ? "Principal ID"
+                    : "Staff ID"}
                 </p>
                 <p className="font-heading text-[11px] font-bold text-white sm:text-sm">
                   {card.idNumber}
@@ -372,7 +465,13 @@ export function IdCardPreview({
           <div className="p-4 sm:p-5">
             <div className="flex items-center gap-3.5 border-b border-slate-100 pb-3.5 sm:gap-5">
               <div className="flex shrink-0 flex-col items-center">
-                <div className="h-24 w-20 overflow-hidden rounded-xl border-2 border-[#0F2942] bg-slate-100 shadow-xs sm:h-28 sm:w-24 sm:rounded-2xl">
+                <div
+                  className={`h-24 w-20 overflow-hidden rounded-xl bg-slate-100 shadow-xs sm:h-28 sm:w-24 sm:rounded-2xl ${
+                    principal
+                      ? "border-2 border-amber-500 ring-2 ring-amber-400/30"
+                      : "border-2 border-[#0F2942]"
+                  }`}
+                >
                   {card.photoData ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -389,14 +488,24 @@ export function IdCardPreview({
               </div>
 
               <div className="min-w-0 flex-1">
-                <span className="inline-block rounded-md bg-[#0F2942] px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
-                  {card.primaryBadge}
-                </span>
-                <h4 className="font-heading mt-1.5 truncate text-lg font-bold text-[#0F2942] sm:text-xl">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {principal && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-amber-500 to-amber-400 px-2.5 py-0.5 text-[11px] font-extrabold text-[#0F2942] shadow-2xs">
+                      <Award className="h-3 w-3" />
+                      PRINCIPAL
+                    </span>
+                  )}
+                  <span className="inline-block rounded-md bg-[#0F2942] px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+                    {card.primaryBadge}
+                  </span>
+                </div>
+                <h4 className="font-heading mt-1.5 truncate text-lg font-extrabold text-[#0F2942] sm:text-xl">
                   {card.name}
                 </h4>
                 <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-                  Official EMPHSS Identity Card • Front Side
+                  {principal
+                    ? "Principal & Head of Institution • EMPHSS Bawli"
+                    : "Official EMPHSS Identity Card • Front Side"}
                 </p>
               </div>
             </div>
@@ -405,9 +514,17 @@ export function IdCardPreview({
               {card.fields.map((f) => (
                 <div
                   key={f.label}
-                  className="rounded-lg bg-slate-50 px-2.5 py-1.5 sm:rounded-xl sm:px-3 sm:py-2"
+                  className={`rounded-lg px-2.5 py-1.5 sm:rounded-xl sm:px-3 sm:py-2 ${
+                    principal
+                      ? "border border-amber-200/80 bg-amber-50/50"
+                      : "bg-slate-50"
+                  }`}
                 >
-                  <dt className="truncate text-[10px] font-semibold text-slate-500 uppercase">
+                  <dt
+                    className={`truncate text-[10px] font-bold uppercase ${
+                      principal ? "text-amber-900" : "text-slate-500"
+                    }`}
+                  >
                     {f.label}
                   </dt>
                   <dd className="mt-0.5 truncate font-semibold text-slate-900">
@@ -419,8 +536,14 @@ export function IdCardPreview({
           </div>
         </div>
       ) : (
-        /* BACK SIDE (CLEAN COMPACT CARD — NO REPEATED SCHOOL HEADER OR ID) */
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg sm:rounded-3xl">
+        /* BACK SIDE */
+        <div
+          className={`overflow-hidden rounded-2xl bg-white shadow-lg sm:rounded-3xl ${
+            principal
+              ? "border-2 border-amber-400 ring-2 ring-amber-400/25"
+              : "border border-slate-200"
+          }`}
+        >
           {/* Thin Top Accent Bar */}
           <div className="h-2.5 bg-gradient-to-r from-[#0F2942] via-[#173E63] to-amber-500" />
 
@@ -428,7 +551,13 @@ export function IdCardPreview({
           <div className="p-4 sm:p-6">
             <div className="flex items-center gap-3.5 sm:gap-6">
               {/* Compact Left QR Box */}
-              <div className="flex shrink-0 flex-col items-center rounded-xl border border-slate-200 bg-slate-50 p-2 text-center sm:rounded-2xl sm:p-3">
+              <div
+                className={`flex shrink-0 flex-col items-center rounded-xl border p-2 text-center sm:rounded-2xl sm:p-3 ${
+                  principal
+                    ? "border-amber-300 bg-amber-50/40"
+                    : "border-slate-200 bg-slate-50"
+                }`}
+              >
                 <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white p-1.5 sm:h-28 sm:w-28">
                   {qrDataUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -450,7 +579,9 @@ export function IdCardPreview({
               {/* Compact Right Rules List */}
               <div className="min-w-0 flex-1">
                 <p className="font-heading border-b border-slate-100 pb-1.5 text-[11px] font-extrabold tracking-wider text-[#0F2942] uppercase sm:text-xs">
-                  Rules &amp; Regulations
+                  {principal
+                    ? "Executive Authority & Verification"
+                    : "Rules & Regulations"}
                 </p>
                 <ul className="mt-2 space-y-1.5 sm:space-y-2">
                   {rules.map((rule, idx) => (

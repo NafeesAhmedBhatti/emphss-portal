@@ -24,13 +24,6 @@ import { ensureMarch15AnnualPromotion } from "@/lib/promotion";
 
 export const revalidate = 3600;
 
-const CATEGORY_STYLES: Record<string, string> = {
-  Admission: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  Transport: "bg-sky-50 text-sky-700 border-sky-200",
-  Timing: "bg-amber-50 text-amber-800 border-amber-200",
-  General: "bg-slate-100 text-slate-700 border-slate-200",
-};
-
 export default async function HomePage() {
   void ensureMarch15AnnualPromotion();
   const now = new Date();
@@ -133,8 +126,6 @@ export default async function HomePage() {
                 );
               })}
               {notices.map((notice) => {
-                const badgeClass =
-                  CATEGORY_STYLES[notice.category] ?? CATEGORY_STYLES.General;
                 return (
                   <article
                     key={notice.id}
@@ -146,28 +137,19 @@ export default async function HomePage() {
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badgeClass}`}
-                        >
-                          {notice.category}
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                          {notice.isPinned && <Pin className="h-3 w-3" />}
+                          Official Notice
                         </span>
-                        <div className="flex items-center gap-2 text-xs text-slate-400">
-                          {notice.isPinned && (
-                            <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
-                              <Pin className="h-3 w-3" />
-                              Pinned
-                            </span>
-                          )}
-                          <span>
-                            {new Date(notice.createdAt)
-                              .toLocaleDateString("en-GB", {
-                                day: "2-digit",
-                                month: "2-digit",
-                                year: "numeric",
-                              })
-                              .replace(/\//g, "-")}
-                          </span>
-                        </div>
+                        <span className="text-xs font-medium text-slate-400">
+                          {new Date(notice.createdAt)
+                            .toLocaleDateString("en-GB", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              year: "numeric",
+                            })
+                            .replace(/\//g, "-")}
+                        </span>
                       </div>
                       <h3 className="font-heading mt-2.5 text-sm font-bold text-[#0F2942] sm:text-base">
                         {notice.title}

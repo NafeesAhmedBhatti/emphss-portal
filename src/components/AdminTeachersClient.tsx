@@ -345,15 +345,20 @@ export function AdminTeachersClient({
                 name: idCardTeacher.fullName,
                 photoData: idCardTeacher.photoData,
                 primaryBadge: idCardTeacher.qualification,
-                sessionOrRole: "Faculty Member",
+                sessionOrRole:
+                  idCardTeacher.roleSummary || "Teaching Faculty",
                 fields: [
-                  { label: "Subjects", value: idCardTeacher.subjects },
-                  { label: "Classes", value: idCardTeacher.classesTaught },
+                  {
+                    label: "Designation",
+                    value: idCardTeacher.roleSummary || "Teaching Faculty",
+                  },
+                  { label: "Subjects / Dept", value: idCardTeacher.subjects },
+                  { label: "Classes / Wing", value: idCardTeacher.classesTaught },
                   {
                     label: "Form Teacher",
                     value: idCardTeacher.formTeacherClass
                       ? `Class ${idCardTeacher.formTeacherClass}`
-                      : "Subject Faculty",
+                      : "Not Assigned",
                   },
                   {
                     label: "Mobile Number",

@@ -9,6 +9,7 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   GraduationCap,
   Loader2,
@@ -123,6 +124,39 @@ interface TeacherFormState {
   pin: string;
 }
 
+const STAFF_ROLE_OPTIONS = [
+  {
+    value: "Teaching Faculty",
+    label: "Teaching Faculty (Subject / Class Teacher)",
+    badge: "Teacher",
+  },
+  {
+    value: "Principal",
+    label: "Principal (Head of Institution)",
+    badge: "Executive ID",
+  },
+  {
+    value: "Vice Principal",
+    label: "Vice Principal",
+    badge: "Admin",
+  },
+  {
+    value: "Accountant (Fee Section)",
+    label: "Accountant (Fee & Finance Section)",
+    badge: "Accounts",
+  },
+  {
+    value: "Record & Exam Incharge",
+    label: "Record & Examination Incharge",
+    badge: "Records",
+  },
+  {
+    value: "Office & Admin Staff",
+    label: "Office & Administrative Staff",
+    badge: "Office",
+  },
+];
+
 const EMPTY_FORM: TeacherFormState = {
   fullName: "",
   fatherName: "",
@@ -133,7 +167,7 @@ const EMPTY_FORM: TeacherFormState = {
   selectedClasses: [],
   formTeacherClass: "None",
   subjects: "",
-  roleSummary: "",
+  roleSummary: "Teaching Faculty",
   photoData: "",
   pin: "",
 };
@@ -174,6 +208,8 @@ export function TeacherPortalClient({
   }));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [creatingNew, setCreatingNew] = useState<boolean>(false);
+  const [classesDropdownOpen, setClassesDropdownOpen] = useState(false);
+  const [subjectsDropdownOpen, setSubjectsDropdownOpen] = useState(false);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -462,21 +498,32 @@ export function TeacherPortalClient({
       setError("Please enter highest qualification (e.g., M.Sc., B.Ed.).");
       return;
     }
-    if (form.selectedClasses.length === 0) {
+    const effectiveRole = form.roleSummary.trim() || "Teaching Faculty";
+    const isAdminOrOfficeRole =
+      /principal|accountant|fee|record|office|admin/i.test(effectiveRole);
+
+    if (!isAdminOrOfficeRole && form.selectedClasses.length === 0) {
       setError("Please select at least one class taught.");
       return;
     }
-    if (form.subjects.trim().length < 2) {
-      setError("Please select or enter at least one subject taught.");
+    if (!isAdminOrOfficeRole && form.subjects.trim().length < 2) {
+      setError("Please select at least one subject taught.");
       return;
     }
 
-    const effectiveRoleSummary =
-      form.roleSummary.trim().length >= 2
-        ? form.roleSummary.trim()
-        : form.formTeacherClass && form.formTeacherClass !== "None"
-        ? `Form Teacher of Class ${form.formTeacherClass} • ${form.subjects.trim()} Faculty`
-        : `${form.subjects.trim()} Faculty`;
+    const effectiveClasses =
+      form.selectedClasses.length > 0
+        ? form.selectedClasses.join(", ")
+        : /principal/i.test(effectiveRole)
+        ? "All Wings (Nursery – 12th)"
+        : "School Office & Administration";
+
+    const effectiveSubjects =
+      form.subjects.trim().length >= 2
+        ? form.subjects.trim()
+        : /principal/i.test(effectiveRole)
+        ? "INSTITUTIONAL LEADERSHIP & ADMINISTRATION"
+        : effectiveRole.toUpperCase();
 
     if (
       !editingId &&
@@ -497,10 +544,10 @@ export function TeacherPortalClient({
         address: form.address.trim(),
         mobileNumber: form.mobileNumber.replace(/\D/g, ""),
         qualification: form.qualification.trim(),
-        classesTaught: form.selectedClasses.join(", "),
+        classesTaught: effectiveClasses,
         formTeacherClass: form.formTeacherClass,
-        subjects: form.subjects.trim(),
-        roleSummary: effectiveRoleSummary,
+        subjects: effectiveSubjects,
+        roleSummary: effectiveRole,
         photoData: form.photoData,
         ...(form.pin.trim() ? { pin: form.pin.trim() } : {}),
       };
@@ -913,7 +960,7 @@ export function TeacherPortalClient({
                 </div>
               </div>
 
-              {/* Official Teacher ID Card (Main Info Only) */}
+              {/* Official Teacher / Principal ID Card */}
               <IdCardPreview
                 card={{
                   type: "teacher",
@@ -921,15 +968,20 @@ export function TeacherPortalClient({
                   name: activeTeacher.fullName,
                   photoData: activeTeacher.photoData,
                   primaryBadge: activeTeacher.qualification,
-                  sessionOrRole: "Faculty Member",
+                  sessionOrRole:
+                    activeTeacher.roleSummary || "Teaching Faculty",
                   fields: [
-                    { label: "Subjects", value: activeTeacher.subjects },
-                    { label: "Classes", value: activeTeacher.classesTaught },
+                    {
+                      label: "Designation",
+                      value: activeTeacher.roleSummary || "Teaching Faculty",
+                    },
+                    { label: "Subjects / Dept", value: activeTeacher.subjects },
+                    { label: "Classes / Wing", value: activeTeacher.classesTaught },
                     {
                       label: "Form Teacher",
                       value: activeTeacher.formTeacherClass
                         ? `Class ${activeTeacher.formTeacherClass}`
-                        : "Subject Faculty",
+                        : "Not Assigned",
                     },
                     {
                       label: "Mobile Number",
@@ -1156,37 +1208,34 @@ export function TeacherPortalClient({
                   </div>
                 </div>
 
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Classes Taught *
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CLASS_ORDER.map((cls) => {
-                      const selected = form.selectedClasses.includes(cls);
-                      return (
-                        <button
-                          key={cls}
-                          type="button"
-                          onClick={() => toggleClass(cls)}
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
-                            selected
-                              ? "border-[#0F2942] bg-[#0F2942] text-white"
-                              : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                          }`}
-                        >
-                          {cls}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
+                {/* 1. Designation / Role Dropdown */}
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Form Teacher Of (1st Period Class)
+                    Designation / Staff Role *
                   </label>
                   <CustomSelect
-                    ariaLabel="Form Teacher Of (1st Period Class)"
+                    ariaLabel="Designation / Staff Role"
+                    value={
+                      STAFF_ROLE_OPTIONS.some(
+                        (r) => r.value === form.roleSummary
+                      )
+                        ? form.roleSummary
+                        : "Teaching Faculty"
+                    }
+                    onChange={(val) =>
+                      setForm((p) => ({ ...p, roleSummary: val }))
+                    }
+                    options={STAFF_ROLE_OPTIONS}
+                  />
+                </div>
+
+                {/* 2. Form Teacher Of (100% Optional) */}
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Form Teacher Of (Optional)
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Form Teacher Of (Optional)"
                     value={
                       form.formTeacherClass === "None"
                         ? "None"
@@ -1195,7 +1244,7 @@ export function TeacherPortalClient({
                     options={[
                       {
                         value: "None",
-                        label: "None (Subject Teacher Only)",
+                        label: "None (Not a Form Teacher)",
                       },
                       ...BASE_CLASS_ORDER.map((cls) => ({
                         value: cls,
@@ -1320,59 +1369,218 @@ export function TeacherPortalClient({
                   )}
                 </div>
 
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                    Subjects Taught * (Tap to Select or Type Below)
-                  </label>
-                  <div className="mb-2 flex flex-wrap gap-1.5">
-                    {TEACHER_SUBJECT_SUGGESTIONS.map((subj) => {
-                      const activeList = form.subjects
-                        .split(",")
-                        .map((s) => s.trim().toLowerCase())
-                        .filter(Boolean);
-                      const isSelected = activeList.includes(
-                        subj.toLowerCase()
-                      );
-                      return (
-                        <button
-                          key={subj}
-                          type="button"
-                          onClick={() => toggleSubjectChip(subj)}
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
-                            isSelected
-                              ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
-                              : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                          }`}
-                        >
-                          {subj}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <input
-                    type="text"
-                    value={form.subjects}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, subjects: e.target.value }))
-                    }
-                    placeholder="Selected subjects appear here (e.g. Math, Science)"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-                  />
-                </div>
-
+                {/* 3. Clean Collapsible Multi-Select Dropdown for Classes Taught */}
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Role &amp; Responsibilities (Optional)
+                    Classes Taught{" "}
+                    {/principal|accountant|fee|record|office|admin/i.test(
+                      form.roleSummary
+                    )
+                      ? "(Optional)"
+                      : "*"}
                   </label>
-                  <textarea
-                    rows={2}
-                    value={form.roleSummary}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, roleSummary: e.target.value }))
-                    }
-                    placeholder="e.g. Form Teacher of Class 4th, Science Faculty (auto-filled if left blank)"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClassesDropdownOpen((p) => !p);
+                      setSubjectsDropdownOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white py-2.5 pr-2.5 pl-3.5 text-left text-sm transition-all ${
+                      classesDropdownOpen
+                        ? "border-[#0F2942] shadow-sm ring-2 ring-[#0F2942]/15"
+                        : "border-slate-300 shadow-2xs hover:border-[#0F2942]/50"
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <span
+                        className={`block truncate ${
+                          form.selectedClasses.length === 0
+                            ? "text-xs font-normal text-slate-400"
+                            : "font-semibold text-slate-900"
+                        }`}
+                      >
+                        {form.selectedClasses.length > 0
+                          ? form.selectedClasses.join(", ")
+                          : /principal|accountant|fee|record|office|admin/i.test(
+                              form.roleSummary
+                            )
+                          ? "Optional — Tap if you also teach classes"
+                          : "Tap to Select Classes You Teach"}
+                      </span>
+                      {form.selectedClasses.length > 0 && (
+                        <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                          {form.selectedClasses.length} Selected
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all ${
+                        classesDropdownOpen
+                          ? "rotate-180 bg-[#0F2942] text-amber-400"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      <ChevronDown className="h-3.5 w-3.5 stroke-[2.5]" />
+                    </span>
+                  </button>
+
+                  {classesDropdownOpen && (
+                    <div className="mt-2 rounded-2xl border border-slate-200 bg-slate-50/90 p-3 shadow-sm">
+                      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                        {CLASS_ORDER.map((cls) => {
+                          const selected = form.selectedClasses.includes(cls);
+                          return (
+                            <button
+                              key={cls}
+                              type="button"
+                              onClick={() => toggleClass(cls)}
+                              className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition-all ${
+                                selected
+                                  ? "border-[#0F2942] bg-[#0F2942] text-white shadow-2xs"
+                                  : "border-slate-200 bg-white text-slate-700 hover:border-[#0F2942]/40"
+                              }`}
+                            >
+                              <span className="truncate">{cls}</span>
+                              {selected && (
+                                <Check className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between border-t border-slate-200/80 pt-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((p) => ({ ...p, selectedClasses: [] }))
+                          }
+                          className="text-[11px] font-semibold text-slate-500 hover:text-rose-600"
+                        >
+                          Clear All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setClassesDropdownOpen(false)}
+                          className="rounded-lg bg-[#0F2942] px-3 py-1 text-xs font-bold text-amber-300"
+                        >
+                          Done
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Clean Collapsible Multi-Select Dropdown for Subjects Taught */}
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Subjects Taught{" "}
+                    {/principal|accountant|fee|record|office|admin/i.test(
+                      form.roleSummary
+                    )
+                      ? "(Optional)"
+                      : "*"}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubjectsDropdownOpen((p) => !p);
+                      setClassesDropdownOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white py-2.5 pr-2.5 pl-3.5 text-left text-sm transition-all ${
+                      subjectsDropdownOpen
+                        ? "border-[#0F2942] shadow-sm ring-2 ring-[#0F2942]/15"
+                        : "border-slate-300 shadow-2xs hover:border-[#0F2942]/50"
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <span
+                        className={`block truncate ${
+                          !form.subjects.trim()
+                            ? "text-xs font-normal text-slate-400"
+                            : "font-semibold text-slate-900"
+                        }`}
+                      >
+                        {form.subjects.trim()
+                          ? form.subjects
+                          : /principal|accountant|fee|record|office|admin/i.test(
+                              form.roleSummary
+                            )
+                          ? "Optional — Tap if you also teach subjects"
+                          : "Tap to Select Subjects You Teach"}
+                      </span>
+                    </div>
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all ${
+                        subjectsDropdownOpen
+                          ? "rotate-180 bg-[#0F2942] text-amber-400"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      <ChevronDown className="h-3.5 w-3.5 stroke-[2.5]" />
+                    </span>
+                  </button>
+
+                  {subjectsDropdownOpen && (
+                    <div className="mt-2 space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/90 p-3 shadow-sm">
+                      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                        {TEACHER_SUBJECT_SUGGESTIONS.map((subj) => {
+                          const activeList = form.subjects
+                            .split(",")
+                            .map((s) => s.trim().toLowerCase())
+                            .filter(Boolean);
+                          const isSelected = activeList.includes(
+                            subj.toLowerCase()
+                          );
+                          return (
+                            <button
+                              key={subj}
+                              type="button"
+                              onClick={() => toggleSubjectChip(subj)}
+                              className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition-all ${
+                                isSelected
+                                  ? "border-[#0F2942] bg-[#0F2942] text-white shadow-2xs"
+                                  : "border-slate-200 bg-white text-slate-700 hover:border-[#0F2942]/40"
+                              }`}
+                            >
+                              <span className="truncate">{subj}</span>
+                              {isSelected && (
+                                <Check className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <input
+                        type="text"
+                        value={form.subjects}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, subjects: e.target.value }))
+                        }
+                        placeholder="Or type custom subjects (comma-separated)..."
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942]"
+                      />
+
+                      <div className="flex items-center justify-between border-t border-slate-200/80 pt-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((p) => ({ ...p, subjects: "" }))
+                          }
+                          className="text-[11px] font-semibold text-slate-500 hover:text-rose-600"
+                        >
+                          Clear Subjects
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSubjectsDropdownOpen(false)}
+                          className="rounded-lg bg-[#0F2942] px-3 py-1 text-xs font-bold text-amber-300"
+                        >
+                          Done
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {!editingId && hasPendingPin ? (

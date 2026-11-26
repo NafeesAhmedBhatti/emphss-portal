@@ -120,10 +120,24 @@ export async function PATCH(
     const address = cleanText(body.address).toUpperCase();
     const mobileNumber = cleanText(body.mobileNumber).replace(/\D/g, "");
     const qualification = cleanText(body.qualification).toUpperCase();
-    const classesTaught = cleanText(body.classesTaught);
     const formTeacherClass = cleanText(body.formTeacherClass);
-    const subjects = cleanText(body.subjects).toUpperCase();
-    const roleSummary = cleanText(body.roleSummary);
+    const roleSummary = cleanText(body.roleSummary) || "Teaching Faculty";
+    const isNonTeachingOrAdminRole =
+      /principal|accountant|fee|record|office|admin/i.test(roleSummary);
+
+    const rawClassesTaught = cleanText(body.classesTaught);
+    const classesTaught =
+      rawClassesTaught ||
+      (isNonTeachingOrAdminRole
+        ? /principal/i.test(roleSummary)
+          ? "All Wings (Nursery – 12th)"
+          : "School Office & Administration"
+        : "");
+
+    const rawSubjects = cleanText(body.subjects).toUpperCase();
+    const subjects =
+      rawSubjects ||
+      (isNonTeachingOrAdminRole ? roleSummary.toUpperCase() : "");
 
     if (
       !fullName ||

@@ -120,17 +120,32 @@ export async function POST(request: Request) {
       (session.pendingMobile ?? "");
     const mobileNumber = rawMobile;
     const qualification = cleanText(body.qualification).toUpperCase();
-    const classesTaught = cleanText(body.classesTaught);
     const formTeacherClass = cleanText(body.formTeacherClass);
-    const subjects = cleanText(body.subjects).toUpperCase();
-    const roleSummary = cleanText(body.roleSummary);
+    const roleSummary = cleanText(body.roleSummary) || "Teaching Faculty";
+    const isNonTeachingOrAdminRole =
+      /principal|accountant|fee|record|office|admin/i.test(roleSummary);
+
+    const rawClassesTaught = cleanText(body.classesTaught);
+    const classesTaught =
+      rawClassesTaught ||
+      (isNonTeachingOrAdminRole
+        ? /principal/i.test(roleSummary)
+          ? "All Wings (Nursery – 12th)"
+          : "School Office & Administration"
+        : "");
+
+    const rawSubjects = cleanText(body.subjects).toUpperCase();
+    const subjects =
+      rawSubjects ||
+      (isNonTeachingOrAdminRole ? roleSummary.toUpperCase() : "");
+
     const pin = typeof body.pin === "string" ? body.pin.trim() : "";
     const photoData =
       typeof body.photoData === "string" ? body.photoData.trim() : "";
 
     if (!fullName || fullName.length < 2) {
       return privateJson(
-        { error: "Please enter the teacher's full name." },
+        { error: "Please enter the full name." },
         { status: 400 }
       );
     }
@@ -148,7 +163,7 @@ export async function POST(request: Request) {
     }
     if (!address || address.length < 2) {
       return privateJson(
-        { error: "Please enter the teacher's residential address / village." },
+        { error: "Please enter the residential address / village." },
         { status: 400 }
       );
     }
@@ -160,7 +175,7 @@ export async function POST(request: Request) {
     }
     if (!qualification || qualification.length < 2) {
       return privateJson(
-        { error: "Please enter the teacher's qualification." },
+        { error: "Please enter the qualification." },
         { status: 400 }
       );
     }
@@ -172,13 +187,7 @@ export async function POST(request: Request) {
     }
     if (!subjects || subjects.length < 2) {
       return privateJson(
-        { error: "Please enter the subjects taught." },
-        { status: 400 }
-      );
-    }
-    if (!roleSummary || roleSummary.length < 2) {
-      return privateJson(
-        { error: "Please enter a brief role or work summary." },
+        { error: "Please select at least one subject taught." },
         { status: 400 }
       );
     }
