@@ -60,17 +60,19 @@ export async function createNotificationAndDispatchPush(
     },
   });
 
-  // Dispatch Web Push in the background without blocking HTTP response
-  dispatchWebPushForNotification({
-    id: notification.id,
-    title: notification.title,
-    message: notification.message,
-    targetType: input.targetType,
-    targetValue: notification.targetValue,
-    linkUrl: notification.linkUrl,
-  }).catch((err) => {
-    console.error("Background web push dispatch error:", err);
-  });
+  // MUST await Web Push dispatch on Vercel Serverless before returning HTTP response
+  try {
+    await dispatchWebPushForNotification({
+      id: notification.id,
+      title: notification.title,
+      message: notification.message,
+      targetType: input.targetType,
+      targetValue: notification.targetValue,
+      linkUrl: notification.linkUrl,
+    });
+  } catch (err) {
+    console.error("Web push dispatch error:", err);
+  }
 
   return notification;
 }
@@ -97,11 +99,17 @@ async function dispatchWebPushForNotification(item: {
     };
   } else if (item.targetType === "STUDENT") {
     whereClause = {
-      referenceId: { equals: item.targetValue, mode: "insensitive" },
+      OR: [
+        { referenceId: { equals: item.targetValue, mode: "insensitive" } },
+        { role: "admin" },
+      ],
     };
   } else if (item.targetType === "TEACHER") {
     whereClause = {
-      referenceId: { equals: item.targetValue, mode: "insensitive" },
+      OR: [
+        { referenceId: { equals: item.targetValue, mode: "insensitive" } },
+        { role: "admin" },
+      ],
     };
   }
 

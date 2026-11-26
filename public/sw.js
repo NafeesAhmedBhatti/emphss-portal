@@ -30,11 +30,12 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: payload.body,
-    icon: "/icon.svg",
+    icon: "/nafees.jpg",
     badge: "/icon.svg",
     tag: payload.tag,
     renotify: true,
-    vibrate: [180, 80, 180],
+    requireInteraction: true,
+    vibrate: [240, 100, 240, 100, 300],
     data: { url: payload.url },
   };
 

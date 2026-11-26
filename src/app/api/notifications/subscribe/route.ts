@@ -36,7 +36,24 @@ export async function POST(request: Request) {
     let className =
       typeof body.className === "string" ? body.className.trim() : "";
 
-    if (stuSession?.studentId) {
+    const activeTeacherIdFromBody =
+      typeof body.activeTeacherId === "string"
+        ? body.activeTeacherId.trim()
+        : "";
+
+    if (staffSession?.teacherId || activeTeacherIdFromBody) {
+      const targetTeacherId =
+        staffSession?.teacherId || activeTeacherIdFromBody;
+      const tea = await prisma.teacher.findUnique({
+        where: { id: targetTeacherId },
+        select: { teacherCode: true, formTeacherClass: true },
+      });
+      if (tea) {
+        role = "teacher";
+        referenceId = tea.teacherCode;
+        className = tea.formTeacherClass || "";
+      }
+    } else if (stuSession?.studentId) {
       const stu = await prisma.student.findUnique({
         where: { id: stuSession.studentId },
         select: { referenceId: true, currentClass: true },
@@ -45,16 +62,6 @@ export async function POST(request: Request) {
         role = "student";
         referenceId = stu.referenceId;
         className = stu.currentClass;
-      }
-    } else if (staffSession?.teacherId) {
-      const tea = await prisma.teacher.findUnique({
-        where: { id: staffSession.teacherId },
-        select: { teacherCode: true, formTeacherClass: true },
-      });
-      if (tea) {
-        role = staffSession.role;
-        referenceId = tea.teacherCode;
-        className = tea.formTeacherClass || "";
       }
     } else if (staffSession?.role === "admin") {
       role = "admin";

@@ -64,6 +64,51 @@ function saveStoredIdSet(key: string, set: Set<string>) {
 export function GlobalNotificationWatcher() {
   const [activePopup, setActivePopup] =
     useState<PortalNotificationItem | null>(null);
+  const [showPushOptInBanner, setShowPushOptInBanner] = useState(false);
+  const [subscribingPush, setSubscribingPush] = useState(false);
+
+  const syncBrowserPushSubscription = useCallback(async (vapidKey?: string) => {
+    if (
+      typeof window === "undefined" ||
+      !("Notification" in window) ||
+      !("serviceWorker" in navigator)
+    ) {
+      return;
+    }
+    if (Notification.permission !== "granted") return;
+
+    try {
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const keyToUse =
+        vapidKey ||
+        "BA7vQzwSNzdIPXbbYCdIydHpb0p7R8dIynZNiiwGjxzJ4ozY1cfXIlcr0SEnuHK80hgwfb73mSUlfvL2CMYors0";
+      const existing = await reg.pushManager.getSubscription();
+      const sub =
+        existing ||
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(keyToUse) as BufferSource,
+        }));
+
+      const savedToken = window.localStorage.getItem("emphss_student_token");
+      const activeTeacherId =
+        window.localStorage.getItem("emphss_active_teacher_id") || "";
+      await fetch("/api/notifications/subscribe", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(savedToken ? { "x-emphss-student-token": savedToken } : {}),
+        },
+        body: JSON.stringify({
+          subscription: sub.toJSON(),
+          activeTeacherId,
+        }),
+      });
+    } catch {
+      // ignore background subscription errors
+    }
+  }, []);
 
   const checkNotifications = useCallback(async () => {
     if (typeof window === "undefined") return;
@@ -83,6 +128,30 @@ export function GlobalNotificationWatcher() {
         new CustomEvent("emphss-notifications-updated", { detail: data })
       );
 
+      // Check if user is logged in as Student, Teacher, or Admin and hasn't enabled lock-screen push yet
+      const isLoggedUser =
+        data.identity?.role === "student" ||
+        data.identity?.role === "teacher" ||
+        data.identity?.role === "admin" ||
+        Boolean(window.localStorage.getItem("emphss_has_student")) ||
+        Boolean(window.localStorage.getItem("emphss_active_teacher_id"));
+
+      if (
+        isLoggedUser &&
+        "Notification" in window &&
+        "serviceWorker" in navigator
+      ) {
+        if (Notification.permission === "granted") {
+          setShowPushOptInBanner(false);
+          syncBrowserPushSubscription(data.vapidPublicKey);
+        } else if (
+          Notification.permission === "default" &&
+          window.sessionStorage.getItem("emphss_push_prompt_dismissed") !== "1"
+        ) {
+          setShowPushOptInBanner(true);
+        }
+      }
+
       if (list.length === 0) return;
 
       const popupShown = getStoredIdSet(POPUP_SHOWN_STORAGE_KEY);
@@ -95,7 +164,7 @@ export function GlobalNotificationWatcher() {
     } catch {
       // ignore transient network errors
     }
-  }, []);
+  }, [syncBrowserPushSubscription]);
 
   useEffect(() => {
     // Register Service Worker on load for Web Push
@@ -142,16 +211,87 @@ export function GlobalNotificationWatcher() {
     setActivePopup(null);
   }
 
-  if (!activePopup) return null;
+  async function handleOneTapActivatePush() {
+    if (
+      typeof window === "undefined" ||
+      !("Notification" in window) ||
+      !("serviceWorker" in navigator)
+    ) {
+      return;
+    }
+    setSubscribingPush(true);
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        await syncBrowserPushSubscription();
+        setShowPushOptInBanner(false);
+        window.dispatchEvent(new Event("emphss-push-granted"));
+      } else {
+        setShowPushOptInBanner(false);
+      }
+    } finally {
+      setSubscribingPush(false);
+    }
+  }
+
+  if (!activePopup && !showPushOptInBanner) return null;
 
   const isPersonal =
-    activePopup.targetType === "STUDENT" ||
-    activePopup.targetType === "TEACHER" ||
-    activePopup.category === "Approval" ||
-    activePopup.category === "Personal";
+    activePopup?.targetType === "STUDENT" ||
+    activePopup?.targetType === "TEACHER" ||
+    activePopup?.category === "Approval" ||
+    activePopup?.category === "Personal";
 
   return (
-    <div className="no-print pointer-events-none fixed top-3 right-0 left-0 z-[100] flex justify-center px-3 sm:top-4 sm:px-4">
+    <>
+      {/* 1-Tap Auto Prompt for Chrome Lock-Screen Notifications (Appears automatically if permission not granted yet) */}
+      {showPushOptInBanner && !activePopup && (
+        <div className="no-print pointer-events-none fixed right-0 bottom-4 left-0 z-[95] flex justify-center px-3 sm:bottom-5 sm:px-4">
+          <div className="emphss-rise pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-4 py-3 text-white shadow-2xl">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942] shadow-xs">
+                <BellRing className="emphss-wave h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-heading text-xs font-extrabold text-white sm:text-sm">
+                  Enable Lock-Screen School Alerts
+                </p>
+                <p className="text-[11px] text-amber-200/90">
+                  Get instant notifications even when your phone screen is off.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                disabled={subscribingPush}
+                onClick={handleOneTapActivatePush}
+                className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold whitespace-nowrap text-[#0F2942] shadow-xs hover:bg-amber-300 disabled:opacity-60"
+              >
+                {subscribingPush ? "Enabling..." : "Allow"}
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => {
+                  window.sessionStorage.setItem(
+                    "emphss_push_prompt_dismissed",
+                    "1"
+                  );
+                  setShowPushOptInBanner(false);
+                }}
+                className="rounded-lg bg-white/10 p-1.5 text-slate-300 hover:bg-white/20 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activePopup && (
+        <div className="no-print pointer-events-none fixed top-3 right-0 left-0 z-[100] flex justify-center px-3 sm:top-4 sm:px-4">
       <div className="emphss-notif-slide-down pointer-events-auto relative w-full max-w-md overflow-hidden rounded-3xl p-[2px] shadow-[0_22px_50px_-12px_rgba(15,41,66,0.55)]">
         {/* Continuous Rotating Gold-Emerald-Sky Glowing Ring */}
         <div
@@ -230,6 +370,8 @@ export function GlobalNotificationWatcher() {
         </div>
       </div>
     </div>
+      )}
+    </>
   );
 }
 
@@ -332,13 +474,18 @@ export function NotificationBellButton({
             ) as BufferSource,
           }));
         const savedToken = window.localStorage.getItem("emphss_student_token");
+        const activeTeacherId =
+          window.localStorage.getItem("emphss_active_teacher_id") || "";
         await fetch("/api/notifications/subscribe", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             ...(savedToken ? { "x-emphss-student-token": savedToken } : {}),
           },
-          body: JSON.stringify({ subscription: sub.toJSON() }),
+          body: JSON.stringify({
+            subscription: sub.toJSON(),
+            activeTeacherId,
+          }),
         });
       })
       .catch(() => {});
