@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
-import { getStudentSession } from "@/lib/auth";
+import {
+  getStudentSession,
+  signStudentToken,
+  STUDENT_COOKIE_NAME,
+} from "@/lib/auth";
 import { privateJson } from "@/lib/http";
 
 export async function GET() {
@@ -26,5 +30,25 @@ export async function GET() {
   const safeStudent =
     student.status === "Pending" ? { ...student, photoData: null } : student;
 
-  return privateJson({ student: safeStudent, corrections });
+  const refreshedToken = await signStudentToken({
+    studentId: student.id,
+    referenceId: student.referenceId,
+  });
+
+  const response = privateJson({
+    student: safeStudent,
+    studentToken: refreshedToken,
+    corrections,
+  });
+
+  // Always refresh the 365-day cookie so returning students stay permanently signed in
+  response.cookies.set(STUDENT_COOKIE_NAME, refreshedToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+
+  return response;
 }

@@ -93,17 +93,32 @@ export function StudentPortalClient() {
 
   const [checkingApproval, setCheckingApproval] = useState(false);
 
+  function getStudentAuthHeaders(): Record<string, string> {
+    if (typeof window === "undefined") return {};
+    const tok = window.localStorage.getItem("emphss_student_token");
+    return tok ? { "x-emphss-student-token": tok } : {};
+  }
+
   async function refreshStudentStatus(silent = false) {
     if (!silent) setCheckingApproval(true);
     try {
-      const res = await fetch("/api/students/me", { cache: "no-store" });
+      const res = await fetch("/api/students/me", {
+        cache: "no-store",
+        headers: getStudentAuthHeaders(),
+      });
       const data = await res.json();
       if (data.student) {
         if (typeof window !== "undefined") {
-        window.localStorage.setItem("emphss_has_student", "1");
-        window.dispatchEvent(new Event("emphss-student-auth"));
-      }
-      setStudent(data.student);
+          window.localStorage.setItem("emphss_has_student", "1");
+          if (data.studentToken) {
+            window.localStorage.setItem(
+              "emphss_student_token",
+              data.studentToken
+            );
+          }
+          window.dispatchEvent(new Event("emphss-student-auth"));
+        }
+        setStudent(data.student);
         if (Array.isArray(data.corrections)) {
           setCorrections(data.corrections);
         }
@@ -117,16 +132,25 @@ export function StudentPortalClient() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/students/me", { cache: "no-store" })
+    fetch("/api/students/me", {
+      cache: "no-store",
+      headers: getStudentAuthHeaders(),
+    })
       .then((res) => res.json())
       .then((data) => {
         if (!active) return;
         if (data.student) {
           if (typeof window !== "undefined") {
-        window.localStorage.setItem("emphss_has_student", "1");
-        window.dispatchEvent(new Event("emphss-student-auth"));
-      }
-      setStudent(data.student);
+            window.localStorage.setItem("emphss_has_student", "1");
+            if (data.studentToken) {
+              window.localStorage.setItem(
+                "emphss_student_token",
+                data.studentToken
+              );
+            }
+            window.dispatchEvent(new Event("emphss-student-auth"));
+          }
+          setStudent(data.student);
           if (Array.isArray(data.corrections)) {
             setCorrections(data.corrections);
           }
@@ -178,11 +202,19 @@ export function StudentPortalClient() {
 
       if (typeof window !== "undefined") {
         window.localStorage.setItem("emphss_has_student", "1");
+        if (data.studentToken) {
+          window.localStorage.setItem(
+            "emphss_student_token",
+            data.studentToken
+          );
+        }
         window.dispatchEvent(new Event("emphss-student-auth"));
       }
       setStudent(data.student);
       router.refresh();
-      const cRes = await fetch("/api/students/correction");
+      const cRes = await fetch("/api/students/correction", {
+        headers: getStudentAuthHeaders(),
+      });
       if (cRes.ok) {
         const cData = await cRes.json();
         setCorrections(cData.requests || []);
@@ -198,6 +230,7 @@ export function StudentPortalClient() {
     await fetch("/api/students/lookup", { method: "DELETE" });
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("emphss_has_student");
+      window.localStorage.removeItem("emphss_student_token");
       window.dispatchEvent(new Event("emphss-student-auth"));
     }
     setStudent(null);
@@ -216,7 +249,10 @@ export function StudentPortalClient() {
     try {
       const res = await fetch("/api/students/correction", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getStudentAuthHeaders(),
+        },
         body: JSON.stringify({ fieldToCorrect, requestedValue, reason }),
       });
       const data = await res.json();

@@ -615,12 +615,15 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-async function downloadIdCardPng(card: IdCardData, qrDataUrl: string) {
+async function renderCombinedCardDataUrl(
+  card: IdCardData,
+  qrDataUrl: string
+): Promise<string | null> {
   const canvas = document.createElement("canvas");
   canvas.width = 960;
   canvas.height = 1200; // Front (580) + gap (40) + Back (580)
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return null;
 
   ctx.fillStyle = "#F1F5F9";
   ctx.fillRect(0, 0, 960, 1200);
@@ -633,10 +636,95 @@ async function downloadIdCardPng(card: IdCardData, qrDataUrl: string) {
   drawFrontSide(ctx, card, photoImg, 0);
   drawBackSide(ctx, card, qrImg, 620);
 
+  return canvas.toDataURL("image/png");
+}
+
+async function downloadIdCardPng(card: IdCardData, qrDataUrl: string) {
+  const dataUrl = await renderCombinedCardDataUrl(card, qrDataUrl);
+  if (!dataUrl) return;
   const link = document.createElement("a");
   link.download = `${card.idNumber}-${card.name.replace(/\s+/g, "_")}-Front-Back.png`;
-  link.href = canvas.toDataURL("image/png");
+  link.href = dataUrl;
   link.click();
+}
+
+async function printOrSavePdfBothSides(card: IdCardData, qrDataUrl: string) {
+  const dataUrl = await renderCombinedCardDataUrl(card, qrDataUrl);
+  if (!dataUrl) {
+    window.print();
+    return;
+  }
+
+  const title = `${card.idNumber} — ${card.name} (Front & Back Official ID Card)`;
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${title}</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #ffffff;
+      color: #0F2942;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 16px;
+    }
+    .sheet-header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .sheet-header h1 {
+      font-size: 16px;
+      font-weight: 800;
+      color: #0F2942;
+    }
+    .sheet-header p {
+      font-size: 12px;
+      color: #64748B;
+      margin-top: 2px;
+    }
+    .card-sheet {
+      width: 100%;
+      max-width: 560px;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #F1F5F9;
+      padding: 10px;
+    }
+    .card-sheet img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet-header">
+    <h1>English Medium Public Higher Secondary School (EMPHSS), Bawli</h1>
+    <p>Official Identity Card (Front &amp; Back Side) • ${card.idNumber} • ${card.name}</p>
+  </div>
+  <div class="card-sheet">
+    <img src="${dataUrl}" alt="${title}" onload="setTimeout(function(){ window.focus(); window.print(); }, 180);" />
+  </div>
+</body>
+</html>`;
+
+  const printWin = window.open("", "_blank");
+  if (printWin) {
+    printWin.document.open();
+    printWin.document.write(html);
+    printWin.document.close();
+  } else {
+    window.print();
+  }
 }
 
 export function IdCardPreview({
@@ -698,9 +786,9 @@ export function IdCardPreview({
         </button>
       </div>
 
-      {/* FRONT SIDE */}
-      {side === "front" ? (
-        isTeacher && teacherDetails ? (
+      {/* FRONT SIDE (Always rendered in DOM; both Front & Back visible when window.print() runs) */}
+      <div className={side === "front" ? "block" : "hidden print:block"}>
+        {isTeacher && teacherDetails ? (
           /* ULTRA-PREMIUM OPEN ROYAL NAVY & GOLD LEDGER FACULTY ID CARD (NO CLUTTERED BOXES) */
           <div
             className={`relative overflow-hidden rounded-2xl shadow-xl sm:rounded-3xl ${
@@ -949,9 +1037,15 @@ export function IdCardPreview({
               </dl>
             </div>
           </div>
-        )
-      ) : (
-        /* BACK SIDE */
+        )}
+      </div>
+
+      {/* BACK SIDE (Always rendered in DOM so both Front & Back print together) */}
+      <div
+        className={
+          side === "back" ? "block" : "hidden print:mt-6 print:block"
+        }
+      >
         <div
           className={`overflow-hidden rounded-2xl shadow-xl sm:rounded-3xl ${
             isTeacher
@@ -1062,7 +1156,7 @@ export function IdCardPreview({
             </div>
           </div>
         </div>
-      )}
+      </div>
 
       {/* Download & Print Actions */}
       <div className="no-print flex flex-wrap items-center justify-center gap-3">
@@ -1077,11 +1171,11 @@ export function IdCardPreview({
         {showPrintButton && (
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => printOrSavePdfBothSides(card, qrDataUrl)}
             className="inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#163B5E]"
           >
             <Printer className="h-4 w-4 text-amber-400" />
-            Print / Save PDF
+            Print / Save PDF (Front &amp; Back)
           </button>
         )}
       </div>

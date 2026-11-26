@@ -67,18 +67,27 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
   useEffect(() => {
     let mounted = true;
     function loadLoggedStudent() {
-      if (
-        typeof window !== "undefined" &&
-        window.localStorage.getItem("emphss_has_student") !== "1"
-      ) {
-        setStudent(null);
-        return;
-      }
-      fetch("/api/students/me", { cache: "no-store" })
+      const savedToken =
+        typeof window !== "undefined"
+          ? window.localStorage.getItem("emphss_student_token")
+          : null;
+      fetch("/api/students/me", {
+        cache: "no-store",
+        headers: savedToken ? { "x-emphss-student-token": savedToken } : {},
+      })
         .then((res) => res.json())
         .then((data) => {
           if (!mounted) return;
           if (data.student) {
+            if (typeof window !== "undefined") {
+              window.localStorage.setItem("emphss_has_student", "1");
+              if (data.studentToken) {
+                window.localStorage.setItem(
+                  "emphss_student_token",
+                  data.studentToken
+                );
+              }
+            }
             setStudent({
               referenceId: data.student.referenceId,
               studentName: data.student.studentName,

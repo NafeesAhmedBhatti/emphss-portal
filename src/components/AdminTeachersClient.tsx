@@ -148,32 +148,6 @@ export function AdminTeachersClient({
     }
   }
 
-  async function handleToggleActive(teacher: TeacherRecord) {
-    const res = await fetch(`/api/teachers/${teacher.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fullName: teacher.fullName,
-        fatherName: teacher.fatherName,
-        motherName: teacher.motherName,
-        address: teacher.address,
-        mobileNumber: teacher.mobileNumber,
-        qualification: teacher.qualification,
-        classesTaught: teacher.classesTaught,
-        formTeacherClass: teacher.formTeacherClass || "None",
-        subjects: teacher.subjects,
-        roleSummary: teacher.roleSummary,
-        isActive: !teacher.isActive,
-      }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setTeachers((prev) =>
-        prev.map((t) => (t.id === teacher.id ? data.teacher : t))
-      );
-    }
-  }
-
   async function handleDelete(teacher: TeacherRecord) {
     if (!window.confirm(`Delete ${teacher.fullName} (${teacher.teacherCode})?`))
       return;

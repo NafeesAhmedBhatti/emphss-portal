@@ -136,13 +136,16 @@ export async function POST(request: Request) {
     const safeStudent =
       student.status === "Pending" ? { ...student, photoData: null } : student;
 
-    const response = privateJson({ student: safeStudent });
+    const response = privateJson({
+      student: safeStudent,
+      studentToken: token,
+    });
     response.cookies.set(STUDENT_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
       path: "/",
-      maxAge: 60 * 60 * 24 * 30,
+      maxAge: 60 * 60 * 24 * 365,
     });
     return response;
   } catch (error) {

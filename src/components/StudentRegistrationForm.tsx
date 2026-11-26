@@ -215,6 +215,12 @@ export function StudentRegistrationForm({
       }
       if (typeof window !== "undefined") {
         window.localStorage.setItem("emphss_has_student", "1");
+        if (data.studentToken) {
+          window.localStorage.setItem(
+            "emphss_student_token",
+            data.studentToken
+          );
+        }
         window.dispatchEvent(new Event("emphss-student-auth"));
       }
       setShowConfirmModal(false);

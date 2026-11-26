@@ -1,9 +1,10 @@
 import { SignJWT, jwtVerify } from "jose";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 
 export const SESSION_COOKIE_NAME = "emphss_session";
 export const STUDENT_COOKIE_NAME = "emphss_student";
+export const STUDENT_TOKEN_HEADER = "x-emphss-student-token";
 export const TEACHER_DEVICE_COOKIE_NAME = "emphss_teacher_device";
 
 export type UserRole = "admin" | "teacher";
@@ -122,7 +123,7 @@ export async function signStudentToken(
   return new SignJWT({ ...payload, kind: "student" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("30d")
+    .setExpirationTime("365d")
     .sign(getSecretKey());
 }
 
@@ -149,9 +150,24 @@ export async function verifyStudentToken(
 
 export async function getStudentSession(): Promise<StudentSessionPayload | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(STUDENT_COOKIE_NAME)?.value;
-  if (!token) return null;
-  return verifyStudentToken(token);
+  const cookieToken = cookieStore.get(STUDENT_COOKIE_NAME)?.value;
+  if (cookieToken) {
+    const verified = await verifyStudentToken(cookieToken);
+    if (verified) return verified;
+  }
+
+  // Fallback to persistent localStorage token sent via X-Emphss-Student-Token header (survives mobile in-app browser closes)
+  try {
+    const headerStore = await headers();
+    const headerToken = headerStore.get(STUDENT_TOKEN_HEADER)?.trim();
+    if (headerToken) {
+      return await verifyStudentToken(headerToken);
+    }
+  } catch {
+    // ignore if headers() is unavailable
+  }
+
+  return null;
 }
 
 export async function signTeacherDeviceToken(
