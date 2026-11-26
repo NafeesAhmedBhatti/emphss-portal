@@ -100,10 +100,11 @@ model SchoolSettings {
   adminEmail         String   @default("admin@emphss.edu.in")
   adminPasswordHash  String
   teacherAccessHash  String
-  teacherPasscodeRaw String   @default("[REDACTED]")
-  sessionVersion     Int      @default(1)
-  registrationOpen   Boolean  @default(true)
-  updatedAt          DateTime @updatedAt
+  teacherPasscodeRaw      String   @default("[REDACTED]")
+  sessionVersion          Int      @default(1)
+  registrationOpen        Boolean  @default(true)
+  teacherRegistrationOpen Boolean  @default(true)
+  updatedAt               DateTime @updatedAt
 }
 
 model RateLimit {

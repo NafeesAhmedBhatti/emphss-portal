@@ -109,6 +109,22 @@ export async function POST(request: Request) {
     return privateJson({ error: "Unauthorized access." }, { status: 401 });
   }
 
+  if (session.role !== "admin") {
+    const settings = await prisma.schoolSettings.findUnique({
+      where: { id: "main" },
+      select: { teacherRegistrationOpen: true },
+    });
+    if (settings && settings.teacherRegistrationOpen === false) {
+      return privateJson(
+        {
+          error:
+            "New Teacher Profile Registration is currently closed by the School Administration.",
+        },
+        { status: 403 }
+      );
+    }
+  }
+
   try {
     const body = await request.json();
     const fullName = cleanText(body.fullName).toUpperCase();

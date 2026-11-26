@@ -22,6 +22,10 @@ export async function PATCH(request: Request) {
       data.registrationOpen = body.registrationOpen;
     }
 
+    if (typeof body.teacherRegistrationOpen === "boolean") {
+      data.teacherRegistrationOpen = body.teacherRegistrationOpen;
+    }
+
     if (typeof body.teacherPasscode === "string") {
       const newTeacherPasscode = body.teacherPasscode.trim();
       if (newTeacherPasscode.length < 6 || newTeacherPasscode.length > 128) {
@@ -41,12 +45,16 @@ export async function PATCH(request: Request) {
       select: {
         currentSession: true,
         registrationOpen: true,
+        teacherRegistrationOpen: true,
       },
     });
 
     invalidateSessionVersionCache();
     revalidatePath("/");
     revalidatePath("/register");
+    revalidatePath("/login");
+    revalidatePath("/admin/teachers");
+    revalidatePath("/admin/settings");
 
     return privateJson({ settings: updated });
   } catch (error) {

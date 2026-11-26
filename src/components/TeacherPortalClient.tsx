@@ -1047,6 +1047,14 @@ export function TeacherPortalClient({
                   ? ` (${activeTeacher.formTeacherClass})`
                   : ""}
               </button>
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-2.5 rounded-xl border border-white/15 px-3.5 py-2.5 text-left text-sm font-semibold text-slate-200 hover:bg-white/10"
+              >
+                <ArrowUpRight className="h-4 w-4 text-amber-300" />
+                Student / Main Website
+              </Link>
               <button
                 type="button"
                 onClick={() => {

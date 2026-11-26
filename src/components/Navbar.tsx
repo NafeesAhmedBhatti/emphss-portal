@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, UserPlus, CreditCard, Download } from "lucide-react";
+import {
+  Menu,
+  X,
+  UserPlus,
+  CreditCard,
+  Download,
+  ShieldCheck,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NotificationBellButton } from "@/components/NotificationCenter";
 
@@ -188,6 +195,18 @@ export function Navbar() {
               </Link>
             )}
 
+            <Link
+              href="/login"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+                isActive("/login") || pathname.startsWith("/teacher")
+                  ? "bg-slate-100 text-[#0F2942]"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              <ShieldCheck className="h-4 w-4 text-amber-600" />
+              Faculty Portal
+            </Link>
+
             <div className="ml-1">
               <NotificationBellButton variant="light" />
             </div>
@@ -273,6 +292,14 @@ export function Navbar() {
               >
                 <UserPlus className="h-4 w-4 text-amber-600" />
                 Student Profile Form
+              </Link>
+              <Link
+                href="/login"
+                onClick={() => setOpen(false)}
+                className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
+              >
+                <ShieldCheck className="h-4 w-4 text-amber-600" />
+                Faculty &amp; Staff Portal
               </Link>
               <button
                 type="button"

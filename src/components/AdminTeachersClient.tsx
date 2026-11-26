@@ -11,10 +11,12 @@ import {
   CreditCard,
   KeyRound,
   Loader2,
+  Lock,
   MapPin,
   Pencil,
   Phone,
   Trash2,
+  Unlock,
   User,
   UserPlus,
   X,
@@ -54,10 +56,38 @@ const STAFF_ROLE_OPTIONS = [
 
 export function AdminTeachersClient({
   initialTeachers,
+  initialTeacherRegistrationOpen = true,
 }: {
   initialTeachers: TeacherRecord[];
+  initialTeacherRegistrationOpen?: boolean;
 }) {
   const [teachers, setTeachers] = useState<TeacherRecord[]>(initialTeachers);
+  const [teacherRegOpen, setTeacherRegOpen] = useState<boolean>(
+    initialTeacherRegistrationOpen
+  );
+  const [togglingTeacherReg, setTogglingTeacherReg] = useState(false);
+
+  async function handleToggleTeacherRegistration() {
+    setTogglingTeacherReg(true);
+    try {
+      const nextState = !teacherRegOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teacherRegistrationOpen: nextState }),
+      });
+      if (res.ok) {
+        setTeacherRegOpen(nextState);
+        setStatusMessage(
+          nextState
+            ? "New Teacher Registration is now OPEN. New faculty can create their Teacher ID using the First-Time Password."
+            : "New Teacher Registration is now CLOSED. Already-registered teachers can still sign in anytime with their Personal PIN."
+        );
+      }
+    } finally {
+      setTogglingTeacherReg(false);
+    }
+  }
   const [pinEditId, setPinEditId] = useState<string | null>(null);
   const [newPinValue, setNewPinValue] = useState("");
   const [pinSavingId, setPinSavingId] = useState<string | null>(null);
@@ -161,24 +191,65 @@ export function AdminTeachersClient({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:p-5">
         <div>
           <h1 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
             Faculty Management ({teachers.length})
           </h1>
           <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
             Edit any teacher profile directly, view ID cards, reset PINs, or
-            preview their Teacher Portal view.
+            lock new teacher sign-ups once all staff are registered.
           </p>
         </div>
 
-        <Link
-          href="/teacher/dashboard"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] sm:w-auto"
-        >
-          <UserPlus className="h-4 w-4 text-amber-400" />
-          Open Teacher Portal View
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Teacher Registration Open/Close Toggle */}
+          <div className="flex flex-1 items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3 py-2 sm:flex-initial">
+            <div className="flex items-center gap-2">
+              {teacherRegOpen ? (
+                <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <Lock className="h-4 w-4 shrink-0 text-rose-600" />
+              )}
+              <div>
+                <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
+                  New Teacher Sign-Up
+                </p>
+                <p
+                  className={`text-[11px] font-extrabold ${
+                    teacherRegOpen ? "text-emerald-700" : "text-rose-700"
+                  }`}
+                >
+                  {teacherRegOpen ? "OPEN" : "CLOSED (PIN ONLY)"}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={togglingTeacherReg}
+              onClick={handleToggleTeacherRegistration}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                teacherRegOpen
+                  ? "bg-rose-600 hover:bg-rose-700"
+                  : "bg-emerald-600 hover:bg-emerald-700"
+              }`}
+            >
+              {togglingTeacherReg && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              )}
+              {teacherRegOpen ? "Close Registration" : "Re-Open"}
+            </button>
+          </div>
+
+          <Link
+            href="/teacher/dashboard"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] sm:w-auto"
+          >
+            <UserPlus className="h-4 w-4 text-amber-400" />
+            Open Teacher Portal View
+          </Link>
+        </div>
       </div>
 
       {statusMessage && (

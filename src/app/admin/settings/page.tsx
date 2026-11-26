@@ -64,6 +64,7 @@ export default async function AdminSettingsPage() {
       initialNotices={serializedNotices}
       hasTeacherPasscode={Boolean(settings?.teacherAccessHash)}
       initialRegistrationOpen={settings?.registrationOpen ?? true}
+      initialTeacherRegistrationOpen={settings?.teacherRegistrationOpen ?? true}
       initialCorrections={serializedCorrections}
       studentOptions={students}
       teacherOptions={teachers}

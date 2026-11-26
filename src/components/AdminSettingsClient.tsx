@@ -62,6 +62,7 @@ export function AdminSettingsClient({
   initialNotices,
   hasTeacherPasscode,
   initialRegistrationOpen,
+  initialTeacherRegistrationOpen = true,
   initialCorrections,
   studentOptions = [],
   teacherOptions = [],
@@ -70,6 +71,7 @@ export function AdminSettingsClient({
   initialNotices: NoticeRecord[];
   hasTeacherPasscode?: boolean;
   initialRegistrationOpen: boolean;
+  initialTeacherRegistrationOpen?: boolean;
   initialCorrections: CorrectionRecord[];
   studentOptions?: {
     referenceId: string;
@@ -113,6 +115,11 @@ export function AdminSettingsClient({
   );
   const [togglingReg, setTogglingReg] = useState(false);
 
+  const [teacherRegistrationOpen, setTeacherRegistrationOpen] = useState(
+    initialTeacherRegistrationOpen
+  );
+  const [togglingTeacherReg, setTogglingTeacherReg] = useState(false);
+
   const [corrections, setCorrections] =
     useState<CorrectionRecord[]>(initialCorrections);
   const [processingCorrId, setProcessingCorrId] = useState<string | null>(null);
@@ -135,6 +142,23 @@ export function AdminSettingsClient({
       }
     } finally {
       setTogglingReg(false);
+    }
+  }
+
+  async function handleToggleTeacherRegistration() {
+    setTogglingTeacherReg(true);
+    try {
+      const nextState = !teacherRegistrationOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teacherRegistrationOpen: nextState }),
+      });
+      if (res.ok) {
+        setTeacherRegistrationOpen(nextState);
+      }
+    } finally {
+      setTogglingTeacherReg(false);
     }
   }
 
@@ -295,41 +319,85 @@ export function AdminSettingsClient({
           </p>
         </div>
 
-        {/* Compact Registration Open/Close Toggle */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 sm:justify-end">
-          <div className="flex items-center gap-2">
-            {registrationOpen ? (
-              <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
-            ) : (
-              <Lock className="h-4 w-4 shrink-0 text-rose-600" />
-            )}
-            <div>
-              <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                Student Registration
-              </p>
-              <p
-                className={`text-xs font-extrabold ${
-                  registrationOpen ? "text-emerald-700" : "text-rose-700"
-                }`}
-              >
-                {registrationOpen ? "CURRENTLY OPEN" : "CLOSED"}
-              </p>
+        {/* Compact Student & Teacher Registration Open/Close Toggles */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Student Registration Toggle */}
+          <div className="flex flex-1 items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3 py-2 sm:flex-initial">
+            <div className="flex items-center gap-2">
+              {registrationOpen ? (
+                <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <Lock className="h-4 w-4 shrink-0 text-rose-600" />
+              )}
+              <div>
+                <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
+                  Student Form
+                </p>
+                <p
+                  className={`text-[11px] font-extrabold ${
+                    registrationOpen ? "text-emerald-700" : "text-rose-700"
+                  }`}
+                >
+                  {registrationOpen ? "OPEN" : "CLOSED"}
+                </p>
+              </div>
             </div>
+
+            <button
+              type="button"
+              disabled={togglingReg}
+              onClick={handleToggleRegistration}
+              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                registrationOpen
+                  ? "bg-rose-600 hover:bg-rose-700"
+                  : "bg-emerald-600 hover:bg-emerald-700"
+              }`}
+            >
+              {togglingReg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {registrationOpen ? "Close" : "Re-Open"}
+            </button>
           </div>
 
-          <button
-            type="button"
-            disabled={togglingReg}
-            onClick={handleToggleRegistration}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-              registrationOpen
-                ? "bg-rose-600 hover:bg-rose-700"
-                : "bg-emerald-600 hover:bg-emerald-700"
-            }`}
-          >
-            {togglingReg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            {registrationOpen ? "Close Form" : "Re-Open Form"}
-          </button>
+          {/* Teacher Registration Toggle */}
+          <div className="flex flex-1 items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3 py-2 sm:flex-initial">
+            <div className="flex items-center gap-2">
+              {teacherRegistrationOpen ? (
+                <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <Lock className="h-4 w-4 shrink-0 text-rose-600" />
+              )}
+              <div>
+                <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
+                  New Teacher Sign-Up
+                </p>
+                <p
+                  className={`text-[11px] font-extrabold ${
+                    teacherRegistrationOpen
+                      ? "text-emerald-700"
+                      : "text-rose-700"
+                  }`}
+                >
+                  {teacherRegistrationOpen ? "OPEN" : "CLOSED (PIN ONLY)"}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={togglingTeacherReg}
+              onClick={handleToggleTeacherRegistration}
+              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                teacherRegistrationOpen
+                  ? "bg-rose-600 hover:bg-rose-700"
+                  : "bg-emerald-600 hover:bg-emerald-700"
+              }`}
+            >
+              {togglingTeacherReg && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              )}
+              {teacherRegistrationOpen ? "Close" : "Re-Open"}
+            </button>
+          </div>
         </div>
       </div>
 

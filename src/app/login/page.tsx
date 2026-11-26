@@ -37,7 +37,18 @@ export default async function LoginPage() {
   }
 
   // Check if this teacher already has a registered Teacher ID in the database (after Sign Out)
-  const cookieStore = await cookies();
+  const [settings, cookieStore] = await Promise.all([
+    withFastFallback(
+      prisma.schoolSettings.findUnique({
+        where: { id: "main" },
+        select: { teacherRegistrationOpen: true },
+      }),
+      2000,
+      null
+    ),
+    cookies(),
+  ]);
+  const teacherRegistrationOpen = settings?.teacherRegistrationOpen ?? true;
   const deviceToken = cookieStore.get(TEACHER_DEVICE_COOKIE_NAME)?.value;
   const deviceTeacherId = deviceToken
     ? await verifyTeacherDeviceToken(deviceToken)
@@ -81,7 +92,10 @@ export default async function LoginPage() {
       <Navbar />
       <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
         <Suspense fallback={<div className="text-sm text-slate-500">Loading...</div>}>
-          <StaffLoginForm initialKnownTeacher={knownTeacher} />
+          <StaffLoginForm
+            initialKnownTeacher={knownTeacher}
+            teacherRegistrationOpen={teacherRegistrationOpen}
+          />
         </Suspense>
       </main>
       <Footer />

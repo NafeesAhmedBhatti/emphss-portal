@@ -11,9 +11,15 @@ export default async function AdminTeachersPage() {
     redirect("/login?tab=admin");
   }
 
-  const teachers = await prisma.teacher.findMany({
-    orderBy: { createdAt: "desc" },
-  });
+  const [teachers, settings] = await Promise.all([
+    prisma.teacher.findMany({
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.schoolSettings.findUnique({
+      where: { id: "main" },
+      select: { teacherRegistrationOpen: true },
+    }),
+  ]);
 
   const serialized = teachers.map(({ pinHash, ...t }) => ({
     ...t,
@@ -21,5 +27,12 @@ export default async function AdminTeachersPage() {
     createdAt: t.createdAt.toISOString(),
   }));
 
-  return <AdminTeachersClient initialTeachers={serialized} />;
+  return (
+    <AdminTeachersClient
+      initialTeachers={serialized}
+      initialTeacherRegistrationOpen={
+        settings?.teacherRegistrationOpen ?? true
+      }
+    />
+  );
 }

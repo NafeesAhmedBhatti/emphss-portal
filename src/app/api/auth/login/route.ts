@@ -180,6 +180,16 @@ export async function POST(request: Request) {
       }
 
       // CASE B: First-Ever Time Teacher Step 1 -> Verify Main School Teacher Access Password
+      if (settings.teacherRegistrationOpen === false) {
+        return privateJson(
+          {
+            error:
+              "New Teacher Profile Registration is currently closed by the School Admin. Existing teachers can sign in directly using their Mobile Number / Teacher ID and Personal PIN.",
+          },
+          { status: 403 }
+        );
+      }
+
       if (!password) {
         return privateJson(
           { error: "Please enter the School Teacher Access Password." },

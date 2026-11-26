@@ -53,6 +53,12 @@ export function Footer() {
             >
               Student Form
             </Link>
+            <Link
+              href="/login"
+              className="col-span-2 rounded-xl border border-amber-300/80 bg-amber-50/80 px-3 py-2 text-center font-bold text-[#0F2942] transition-colors hover:border-amber-400 hover:bg-amber-100/70 md:col-span-1 md:rounded-lg md:px-3 md:py-1.5"
+            >
+              Staff &amp; Admin Portal
+            </Link>
           </div>
         </div>
 

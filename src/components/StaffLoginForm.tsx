@@ -24,8 +24,10 @@ export interface KnownTeacherInfo {
 
 export function StaffLoginForm({
   initialKnownTeacher = null,
+  teacherRegistrationOpen = true,
 }: {
   initialKnownTeacher?: KnownTeacherInfo | null;
+  teacherRegistrationOpen?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -39,11 +41,17 @@ export function StaffLoginForm({
 
   // Teacher flow states:
   // - If knownTeacher exists in DB -> "known_pin" (asks ONLY for Personal PIN!)
-  // - If first-ever time -> "first_password" (asks for Main School Password) -> then "set_pin" (Set PIN + Confirm PIN)
-  // - Or if returning teacher on a new phone -> "other_device_pin" (Mobile/ID + Personal PIN)
+  // - If teacherRegistrationOpen is false -> default directly to "other_device_pin" (Mobile/ID + Personal PIN) so registered teachers sign in seamlessly while new signups are locked
+  // - If first-ever time and registration open -> "first_password" -> then "set_pin"
   const [teacherStep, setTeacherStep] = useState<
     "known_pin" | "first_password" | "set_pin" | "other_device_pin"
-  >(initialKnownTeacher ? "known_pin" : "first_password");
+  >(
+    initialKnownTeacher
+      ? "known_pin"
+      : teacherRegistrationOpen
+      ? "first_password"
+      : "other_device_pin"
+  );
 
   const [schoolPassword, setSchoolPassword] = useState("");
   const [newPin, setNewPin] = useState("");
@@ -370,11 +378,15 @@ export function StaffLoginForm({
                       setKnownTeacher(null);
                       setPinInput("");
                       setError("");
-                      setTeacherStep("first_password");
+                      setTeacherStep(
+                        teacherRegistrationOpen
+                          ? "first_password"
+                          : "other_device_pin"
+                      );
                     }}
                     className="text-xs font-semibold text-slate-500 hover:text-[#0F2942] hover:underline"
                   >
-                    Not {knownTeacher.fullName}? Switch or Set Up New Teacher ID
+                    Not {knownTeacher.fullName}? Switch Teacher Account
                   </button>
                 </div>
               </>
@@ -583,16 +595,23 @@ export function StaffLoginForm({
                 </button>
 
                 <div className="border-t border-slate-100 pt-3 text-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError("");
-                      setTeacherStep("first_password");
-                    }}
-                    className="text-xs font-semibold text-slate-500 hover:text-[#0F2942] hover:underline"
-                  >
-                    ← First-time Teacher? Use Teacher Access Password
-                  </button>
+                  {teacherRegistrationOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError("");
+                        setTeacherStep("first_password");
+                      }}
+                      className="text-xs font-semibold text-slate-500 hover:text-[#0F2942] hover:underline"
+                    >
+                      ← First-time Teacher? Use Teacher Access Password
+                    </button>
+                  ) : (
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      New Teacher Registration is closed by Admin. Registered
+                      faculty members can sign in above with their Personal PIN.
+                    </p>
+                  )}
                 </div>
               </>
             )}
