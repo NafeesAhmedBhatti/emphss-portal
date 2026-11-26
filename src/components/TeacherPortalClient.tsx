@@ -2083,18 +2083,27 @@ export function TeacherPortalClient({
                 name: idCardTeacher.fullName,
                 photoData: idCardTeacher.photoData,
                 primaryBadge: idCardTeacher.qualification,
-                sessionOrRole: "Faculty Member",
+                sessionOrRole:
+                  idCardTeacher.roleSummary.toLowerCase() === "principal"
+                    ? "Head of Institution"
+                    : idCardTeacher.roleSummary,
                 fields: [
-                  { label: "Subjects", value: idCardTeacher.subjects },
-                  { label: "Classes", value: idCardTeacher.classesTaught },
+                  { label: "Designation", value: idCardTeacher.roleSummary },
+                  {
+                    label: "Subjects / Dept",
+                    value: idCardTeacher.subjects || "General Faculty",
+                  },
+                  {
+                    label: "Classes / Wing",
+                    value: idCardTeacher.classesTaught || "All Wings",
+                  },
                   {
                     label: "Form Teacher",
                     value: idCardTeacher.formTeacherClass
                       ? `Class ${idCardTeacher.formTeacherClass}`
-                      : "Subject Faculty",
+                      : "Not Assigned",
                   },
                   { label: "Mobile Number", value: idCardTeacher.mobileNumber },
-                  { label: "Role", value: idCardTeacher.roleSummary },
                 ],
               }}
             />
