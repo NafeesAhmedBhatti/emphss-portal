@@ -825,7 +825,7 @@ export function IdCardPreview({
             >
               <div className="flex items-center justify-between gap-2.5">
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1 truncate text-[9.5px] font-extrabold tracking-widest text-amber-300 uppercase sm:text-[11px]">
+                  <p className="flex items-center gap-1 truncate text-[9.5px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-[11px]">
                     {principal ? (
                       <Award className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                     ) : (
@@ -833,8 +833,8 @@ export function IdCardPreview({
                     )}
                     <span className="truncate">
                       {principal
-                        ? "EMPHSS Bawli • Executive ID"
-                        : "EMPHSS Bawli • Faculty Card"}
+                        ? "EMPHSS Bawli • Principal"
+                        : "EMPHSS Bawli • Faculty"}
                     </span>
                   </p>
                   <h3 className="font-heading mt-0.5 text-[11.5px] leading-snug font-extrabold text-white sm:text-base">
@@ -883,7 +883,7 @@ export function IdCardPreview({
                 <div className="min-w-0 flex-1">
                   {/* Designation & Qualification Micro-Ribbon */}
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#0F2942] shadow-2xs">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-amber-400 to-amber-500 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-[#0F2942] shadow-2xs">
                       {principal ? (
                         <Award className="h-3 w-3 shrink-0 text-[#0F2942]" />
                       ) : (
@@ -891,24 +891,24 @@ export function IdCardPreview({
                       )}
                       <span>{teacherDetails.designation}</span>
                     </span>
-                    <span className="inline-flex items-center rounded-full border border-amber-300/45 bg-amber-300/10 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-amber-200">
+                    <span className="inline-flex items-center rounded-md border border-amber-300/45 bg-amber-300/10 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-200">
                       {card.primaryBadge}
                     </span>
                   </div>
 
                   {/* Full Name on Open Navy Canvas */}
-                  <h4 className="font-heading mt-2 text-lg leading-tight font-extrabold tracking-tight text-white sm:text-2xl">
+                  <h4 className="font-heading mt-1.5 text-base leading-tight font-extrabold tracking-tight text-white sm:text-2xl">
                     {card.name}
                   </h4>
 
-                  <p className="mt-0.5 text-[11px] font-medium text-amber-200/80">
+                  <p className="mt-0.5 text-[10.5px] font-medium text-amber-200/85 sm:text-[11px]">
                     {principal
-                      ? "Principal & Head of Institution • EMPHSS Bawli"
-                      : "Verified Faculty & Staff Member • EMPHSS Bawli"}
+                      ? "Principal & Head of Institution"
+                      : "Verified Faculty • EMPHSS Bawli"}
                   </p>
 
                   {/* Gradient Gold Divider Line under Name */}
-                  <div className="mt-2.5 h-[1.5px] w-full bg-gradient-to-r from-amber-400/80 via-white/20 to-transparent" />
+                  <div className="mt-2 h-[1.5px] w-full bg-gradient-to-r from-amber-400/80 via-white/20 to-transparent" />
                 </div>
               </div>
 

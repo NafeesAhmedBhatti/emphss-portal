@@ -979,84 +979,80 @@ export function TeacherPortalClient({
                   <div className="emphss-twinkle pointer-events-none absolute top-5 right-1/4 h-2 w-2 rounded-full bg-amber-300/80 shadow-[0_0_10px_#fbbf24]" />
                   <div className="emphss-twinkle pointer-events-none absolute bottom-6 left-1/3 h-2 w-2 rounded-full bg-emerald-300/75 shadow-[0_0_10px_#34d399]" />
 
-                  <div className="emphss-rise relative z-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div className="flex items-start gap-3.5 sm:items-center sm:gap-4">
-                      {/* Animated Gold-Ringed Faculty Portrait */}
-                      <div className="relative shrink-0">
-                        <div className="rounded-2xl border border-amber-400/40 bg-white/10 p-1 shadow-md">
-                          <div className="flex h-15 w-15 items-center justify-center overflow-hidden rounded-xl border-2 border-amber-400 bg-[#153656] sm:h-18 sm:w-18">
-                            {activeTeacher.photoData ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={activeTeacher.photoData}
-                                alt={activeTeacher.fullName}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <User className="h-7 w-7 text-amber-200" />
-                            )}
+                  <div className="emphss-rise relative z-10 flex flex-col justify-between gap-3.5 lg:flex-row lg:items-center">
+                    <div className="min-w-0 flex-1 space-y-2.5">
+                      {/* Row 1: Photo + Clean Separate Badges + Animated Welcome Name (Zero Empty Gap Below Photo!) */}
+                      <div className="flex items-center gap-3.5 sm:gap-4">
+                        <div className="relative shrink-0">
+                          <div className="rounded-2xl border border-amber-400/40 bg-white/10 p-1 shadow-md">
+                            <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border-2 border-amber-400 bg-[#153656] sm:h-18 sm:w-18">
+                              {activeTeacher.photoData ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={activeTeacher.photoData}
+                                  alt={activeTeacher.fullName}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <User className="h-7 w-7 text-amber-200" />
+                              )}
+                            </div>
                           </div>
-                        </div>
-                        <span className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#0F2942] bg-amber-400 text-[#0F2942] shadow-xs">
-                          {isPrin ? (
-                            <Award className="h-3.5 w-3.5" />
-                          ) : (
-                            <BadgeCheck className="h-3.5 w-3.5" />
-                          )}
-                        </span>
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        {/* Top Sparkling Role Pill */}
-                        <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-amber-300/35 bg-white/10 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-300 backdrop-blur-xs sm:px-3 sm:py-1 sm:text-[11px]">
-                          <Sparkles className="h-3 w-3 shrink-0 text-amber-300" />
-                          <span>{activeTeacher.teacherCode}</span>
-                          <span className="text-white/40">•</span>
-                          <span className="truncate text-white">
-                            {isPrin
-                              ? "Principal & Head of Institution"
-                              : activeTeacher.roleSummary || "Teaching Faculty"}
+                          <span className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#0F2942] bg-amber-400 text-[#0F2942] shadow-xs">
+                            {isPrin ? (
+                              <Award className="h-3.5 w-3.5" />
+                            ) : (
+                              <BadgeCheck className="h-3.5 w-3.5" />
+                            )}
                           </span>
-                          {activeTeacher.qualification && (
-                            <>
-                              <span className="text-white/40">•</span>
-                              <span className="text-amber-200">
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          {/* Clean Separate Chips Instead of One Giant Multi-Line Circle */}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942] shadow-2xs">
+                              <Sparkles className="h-2.5 w-2.5 shrink-0" />
+                              {activeTeacher.teacherCode}
+                            </span>
+                            <span className="inline-flex items-center rounded-md border border-amber-300/35 bg-white/12 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                              {isPrin
+                                ? "Principal"
+                                : activeTeacher.roleSummary || "Teaching Faculty"}
+                            </span>
+                            {activeTeacher.qualification && (
+                              <span className="inline-flex items-center rounded-md border border-white/20 bg-white/8 px-2 py-0.5 text-[10px] font-bold text-white">
                                 {activeTeacher.qualification}
                               </span>
-                            </>
-                          )}
+                            )}
+                          </div>
+
+                          {/* Personalized Animated Welcome Title Right Next to Photo */}
+                          <h1 className="font-heading mt-1.5 text-base leading-snug font-extrabold tracking-tight text-white sm:text-2xl">
+                            <span className="emphss-wave mr-1.5">👋</span>
+                            {isPrin ? "Welcome, Principal " : "Welcome, "}
+                            <span className="emphss-shimmer-text">
+                              {activeTeacher.fullName}!
+                            </span>
+                          </h1>
                         </div>
+                      </div>
 
-                        {/* Personalized Animated Welcome Title */}
-                        <h1 className="font-heading mt-1.5 text-lg leading-snug font-extrabold tracking-tight text-white sm:text-2xl">
-                          <span className="emphss-wave mr-1.5">👋</span>
-                          {isPrin
-                            ? "Welcome, Principal "
-                            : isOffice
-                            ? "Welcome, "
-                            : "Welcome, "}
-                          <span className="emphss-shimmer-text">
-                            {activeTeacher.fullName}!
-                          </span>
-                        </h1>
-
-                        {/* Role-Specific Warm Subtitle */}
-                        <p className="mt-1 text-[11.5px] leading-relaxed text-slate-200 sm:text-xs">
-                          {isPrin
-                            ? "Head of Institution Desk • EMPHSS Bawli. Monitor live school strength, faculty logins, and official records."
-                            : isOffice
-                            ? `${activeTeacher.roleSummary} Desk • EMPHSS Bawli. Manage official administrative records and school monitoring.`
-                            : activeTeacher.formTeacherClass
-                            ? `Form Teacher of Class ${activeTeacher.formTeacherClass} • Subjects: ${activeTeacher.subjects}. Your official Faculty ID, student approvals & award roll are ready.`
-                            : `Faculty of ${activeTeacher.subjects} (${activeTeacher.classesTaught}) • EMPHSS Bawli. Your official Faculty ID Card & student directory are ready.`}
-                        </p>
+                      {/* Row 2: Full-Width Balanced Info Strip Below Photo & Name (Fills the Entire Card Width Evenly!) */}
+                      <div className="rounded-xl border border-white/12 bg-white/8 px-3 py-2 text-[11.5px] leading-relaxed text-slate-100 backdrop-blur-2xs sm:text-xs">
+                        {isPrin
+                          ? "★ Head of Institution Desk • EMPHSS Bawli — Monitor live school strength, faculty logins, and official records."
+                          : isOffice
+                          ? `★ ${activeTeacher.roleSummary} Desk • EMPHSS Bawli — Manage official administrative records and school monitoring.`
+                          : activeTeacher.formTeacherClass
+                          ? `★ Form Teacher of Class ${activeTeacher.formTeacherClass} • Subjects: ${activeTeacher.subjects} — Your official Faculty ID, student approvals & award roll are ready.`
+                          : `★ Faculty of ${activeTeacher.subjects} (${activeTeacher.classesTaught}) • EMPHSS Bawli — Your official Faculty ID Card & student directory are ready.`}
                       </div>
                     </div>
 
                     {/* Right Quick Switch / Edit Controls */}
-                    <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-col lg:items-end">
                       {role === "admin" && teachers.length > 1 && (
-                        <div className="w-full sm:w-56">
+                        <div className="w-full lg:w-56">
                           <CustomSelect
                             ariaLabel="Switch Faculty Profile"
                             value={activeTeacher.id}
@@ -1072,11 +1068,11 @@ export function TeacherPortalClient({
                           />
                         </div>
                       )}
-                      <div className="flex w-full items-center gap-2 sm:w-auto">
+                      <div className="flex w-full items-center gap-2 lg:w-auto">
                         <button
                           type="button"
                           onClick={() => startEdit(activeTeacher)}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] shadow-sm transition-all hover:bg-amber-300 sm:flex-initial"
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-all hover:bg-amber-300 lg:flex-initial"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           <span>Edit My Profile</span>
@@ -1091,7 +1087,7 @@ export function TeacherPortalClient({
                               setError("");
                               setSuccess("");
                             }}
-                            className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20"
+                            className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/25 bg-white/10 px-3 py-2.5 text-xs font-bold text-white hover:bg-white/20"
                           >
                             <UserPlus className="h-3.5 w-3.5 text-amber-300" />
                             <span>Add New</span>
