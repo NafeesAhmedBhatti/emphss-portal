@@ -129,18 +129,25 @@ function drawFrontSide(
   ctx.translate(0, offsetY);
 
   if (isTeacher) {
-    // Full Royal Navy Executive Background for Faculty & Principal
+    // Open Royal Navy Executive Surface (Zero Cluttered Boxes)
     const bgGrad = ctx.createLinearGradient(0, 0, 960, 580);
     if (principal) {
-      bgGrad.addColorStop(0, "#05101B");
-      bgGrad.addColorStop(0.55, "#0B1E32");
-      bgGrad.addColorStop(1, "#18293D");
+      bgGrad.addColorStop(0, "#05101C");
+      bgGrad.addColorStop(0.55, "#0B1F33");
+      bgGrad.addColorStop(1, "#182A3E");
     } else {
-      bgGrad.addColorStop(0, "#071728");
-      bgGrad.addColorStop(0.5, "#0F2942");
-      bgGrad.addColorStop(1, "#133554");
+      bgGrad.addColorStop(0, "#071829");
+      bgGrad.addColorStop(0.55, "#0F2942");
+      bgGrad.addColorStop(1, "#153858");
     }
     ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 960, 580);
+
+    // Subtle Diagonal Gold Shimmer Glow in Top-Right
+    const glowGrad = ctx.createRadialGradient(840, 90, 10, 840, 90, 340);
+    glowGrad.addColorStop(0, "rgba(251, 191, 36, 0.14)");
+    glowGrad.addColorStop(1, "rgba(251, 191, 36, 0)");
+    ctx.fillStyle = glowGrad;
     ctx.fillRect(0, 0, 960, 580);
 
     // Outer Gold Frame
@@ -149,169 +156,190 @@ function drawFrontSide(
     ctx.strokeRect(3, 3, 954, 574);
 
     // Top Header Banner
-    const hdrGrad = ctx.createLinearGradient(0, 0, 960, 130);
+    const hdrGrad = ctx.createLinearGradient(0, 0, 960, 126);
     if (principal) {
       hdrGrad.addColorStop(0, "#040D17");
       hdrGrad.addColorStop(0.6, "#0B2137");
       hdrGrad.addColorStop(1, "#3A2707");
     } else {
-      hdrGrad.addColorStop(0, "#061322");
-      hdrGrad.addColorStop(0.6, "#0B2138");
-      hdrGrad.addColorStop(1, "#163B5E");
+      hdrGrad.addColorStop(0, "#051220");
+      hdrGrad.addColorStop(0.6, "#0B2239");
+      hdrGrad.addColorStop(1, "#133554");
     }
     ctx.fillStyle = hdrGrad;
-    ctx.fillRect(6, 6, 948, 124);
+    ctx.fillRect(6, 6, 948, 122);
 
-    // Gold Divider Stripe under Header
-    ctx.fillStyle = "#F59E0B";
-    ctx.fillRect(6, 130, 948, 7);
+    // Crisp Gold Hairline under Header
+    const goldLine = ctx.createLinearGradient(6, 0, 954, 0);
+    goldLine.addColorStop(0, "#F59E0B");
+    goldLine.addColorStop(0.5, "#FDE68A");
+    goldLine.addColorStop(1, "#D97706");
+    ctx.fillStyle = goldLine;
+    ctx.fillRect(6, 128, 948, 4);
 
-    // Short Header Kicker (Never Overlaps Right ID Pill)
+    // Short Header Kicker
     ctx.fillStyle = "#FBBF24";
-    ctx.font = "bold 18px sans-serif";
+    ctx.font = "bold 17px sans-serif";
     ctx.fillText(
       principal
         ? "★ EMPHSS BAWLI • EXECUTIVE ID"
         : "★ EMPHSS BAWLI • FACULTY CARD",
-      36,
-      46
+      38,
+      45
     );
 
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "bold 25px sans-serif";
-    ctx.fillText("English Medium Public Higher Secondary School", 36, 82);
+    ctx.fillText("English Medium Public Higher Secondary School", 38, 80);
 
     ctx.fillStyle = "#FDE68A";
-    ctx.font = "bold 15px sans-serif";
+    ctx.font = "bold 14px sans-serif";
     ctx.fillText(
       principal
         ? "Head of Institution • Bawli"
         : "Official Faculty & Staff Identity • Bawli",
-      36,
-      110
+      38,
+      107
     );
 
-    // Right Gold-Trimmed ID Badge
-    ctx.fillStyle = "rgba(245, 158, 11, 0.16)";
-    ctx.fillRect(706, 28, 220, 72);
-    ctx.strokeStyle = "#FBBF24";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(706, 28, 220, 72);
+    // Right Gold Monogram ID Tag
+    ctx.fillStyle = "rgba(245, 158, 11, 0.14)";
+    ctx.fillRect(712, 28, 212, 70);
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.75)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(712, 28, 212, 70);
 
     ctx.fillStyle = "#FDE68A";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText(principal ? "PRINCIPAL ID" : "FACULTY ID", 726, 52);
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText(principal ? "PRINCIPAL ID" : "FACULTY ID", 732, 52);
 
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "bold 22px sans-serif";
-    ctx.fillText(card.idNumber, 726, 84);
+    ctx.fillText(card.idNumber, 732, 82);
 
-    // Gold-Framed Photo Box
-    ctx.fillStyle = "#163859";
-    ctx.fillRect(36, 168, 206, 246);
+    // Double-Ringed Gold Portrait Frame
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(34, 162, 212, 254);
+
+    ctx.fillStyle = "#133250";
+    ctx.fillRect(40, 168, 200, 242);
     ctx.strokeStyle = "#FBBF24";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(36, 168, 206, 246);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(40, 168, 200, 242);
 
     if (photoImg) {
-      ctx.drawImage(photoImg, 38, 170, 202, 242);
+      ctx.drawImage(photoImg, 42, 170, 196, 238);
     } else {
       ctx.fillStyle = "#94A3B8";
-      ctx.font = "bold 19px sans-serif";
-      ctx.fillText("NO PHOTO", 86, 298);
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText("NO PHOTO", 92, 296);
     }
 
-    // Gold Role Ribbon under Photo
+    // Sleek Gold Qualification Pill below Photo
     ctx.fillStyle = "#F59E0B";
-    ctx.fillRect(36, 426, 206, 42);
+    ctx.fillRect(40, 424, 200, 38);
     ctx.fillStyle = "#0F2942";
-    ctx.font = "bold 16px sans-serif";
+    ctx.font = "bold 15px sans-serif";
     ctx.fillText(
       (principal ? "★ PRINCIPAL" : card.primaryBadge || "FACULTY").slice(0, 18),
-      52,
-      453
+      56,
+      449
     );
 
     const td = extractTeacherDetails(card);
 
-    // Teacher Full Name in Crisp White
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "bold 31px sans-serif";
-    ctx.fillText(card.name.slice(0, 30), 274, 202);
-
-    // Gold Designation & Qualification Sub-line
+    // Editorial Typography Block (Right of Photo — Open Surface, No Boxes)
     ctx.fillStyle = "#FBBF24";
-    ctx.font = "bold 17px sans-serif";
+    ctx.font = "bold 14px sans-serif";
     ctx.fillText(
-      `${td.designation}  •  Qualification: ${card.primaryBadge}`.slice(0, 56),
-      274,
-      232
+      `${td.designation.toUpperCase()}  •  ${card.primaryBadge.toUpperCase()}`.slice(
+        0,
+        58
+      ),
+      284,
+      184
     );
 
-    // Four Executive Dark-Navy Frosted Boxes with Gold Labels
-    // Top Row: Form Teacher (Left) + Mobile Number (Right)
-    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.fillRect(274, 252, 314, 70);
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(274, 252, 314, 70);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 33px sans-serif";
+    ctx.fillText(card.name.slice(0, 28), 284, 224);
+
+    // Fine Gold Gradient Hairline under Name
+    const ruleGrad = ctx.createLinearGradient(284, 0, 916, 0);
+    ruleGrad.addColorStop(0, "rgba(251, 191, 36, 0.85)");
+    ruleGrad.addColorStop(0.5, "rgba(255, 255, 255, 0.22)");
+    ruleGrad.addColorStop(1, "rgba(255, 255, 255, 0.04)");
+    ctx.fillStyle = ruleGrad;
+    ctx.fillRect(284, 242, 632, 1.5);
+
+    // Row 1: Two Open Columns with 2px Gold Left Pillar (Form Teacher | Mobile Number)
+    // Left Pillar 1
+    ctx.fillStyle = "#F59E0B";
+    ctx.fillRect(284, 262, 3, 44);
     ctx.fillStyle = "#FCD34D";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText("FORM TEACHER", 292, 276);
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText("FORM TEACHER", 298, 278);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(td.formTeacher.slice(0, 24), 298, 303);
+
+    // Right Pillar 2
+    ctx.fillStyle = "#F59E0B";
+    ctx.fillRect(606, 262, 3, 44);
+    ctx.fillStyle = "#FCD34D";
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText("MOBILE NUMBER", 620, 278);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(td.mobile.slice(0, 20), 620, 303);
+
+    // Subtle Hairline Divider 1
+    ctx.fillStyle = "rgba(255, 255, 255, 0.11)";
+    ctx.fillRect(284, 324, 632, 1);
+
+    // Row 2: Open Ledger Row for Subjects / Department
+    ctx.fillStyle = "#F59E0B";
+    ctx.fillRect(284, 340, 3, 44);
+    ctx.fillStyle = "#FCD34D";
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText("SUBJECTS / DEPARTMENT", 298, 356);
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "bold 19px sans-serif";
-    ctx.fillText(td.formTeacher.slice(0, 24), 292, 305);
+    ctx.fillText(td.subjects.slice(0, 56), 298, 381);
 
-    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.fillRect(604, 252, 322, 70);
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
-    ctx.strokeRect(604, 252, 322, 70);
-    ctx.fillStyle = "#FCD34D";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText("MOBILE NUMBER", 622, 276);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "bold 19px sans-serif";
-    ctx.fillText(td.mobile.slice(0, 20), 622, 305);
+    // Subtle Hairline Divider 2
+    ctx.fillStyle = "rgba(255, 255, 255, 0.11)";
+    ctx.fillRect(284, 402, 632, 1);
 
-    // Full-Width Box 3: Subjects / Department
-    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.fillRect(274, 334, 652, 70);
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
-    ctx.strokeRect(274, 334, 652, 70);
+    // Row 3: Open Ledger Row for Assigned Classes / Wing
+    ctx.fillStyle = "#F59E0B";
+    ctx.fillRect(284, 418, 3, 44);
     ctx.fillStyle = "#FCD34D";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText("SUBJECTS / DEPARTMENT", 292, 358);
-    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText("ASSIGNED CLASSES / WING", 298, 434);
+    ctx.fillStyle = "#F8FAFC";
     ctx.font = "bold 18px sans-serif";
-    ctx.fillText(td.subjects.slice(0, 56), 292, 387);
-
-    // Full-Width Box 4: Assigned Classes / Wing
-    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.fillRect(274, 416, 652, 70);
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
-    ctx.strokeRect(274, 416, 652, 70);
-    ctx.fillStyle = "#FCD34D";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText("ASSIGNED CLASSES / WING", 292, 440);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "bold 18px sans-serif";
-    ctx.fillText(td.classes.slice(0, 56), 292, 469);
+    ctx.fillText(td.classes.slice(0, 56), 298, 459);
 
     // Bottom Executive Footer Bar
-    ctx.fillStyle = "#05111E";
+    ctx.fillStyle = "#040E1A";
     ctx.fillRect(6, 520, 948, 54);
+    ctx.fillStyle = "rgba(251, 191, 36, 0.35)";
+    ctx.fillRect(6, 520, 948, 1);
+
     ctx.fillStyle = "#FCD34D";
     ctx.font = "bold 15px sans-serif";
     ctx.fillText(
       principal
-        ? "EMPHSS, Bawli • Head of Institution Executive Identity Card"
-        : "EMPHSS, Bawli • Verified Faculty & Staff Identity Card",
-      36,
+        ? "★ EMPHSS, Bawli • Head of Institution Executive Identity Card"
+        : "★ EMPHSS, Bawli • Verified Faculty & Staff Identity Card",
+      38,
       553
     );
-    ctx.fillStyle = "#E2E8F0";
-    ctx.font = "bold 15px sans-serif";
-    ctx.fillText("Authorized Institutional Record", 695, 553);
+    ctx.fillStyle = "#CBD5E1";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("Authorized Institutional Record", 706, 553);
   } else {
     // Classic White + Navy + Gold Student ID Card
     ctx.fillStyle = "#FFFFFF";
@@ -438,10 +466,10 @@ function drawBackSide(
     ctx.fillRect(6, 6, 948, 10);
 
     // Left White QR Verification Box with Gold Frame
-    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
     ctx.fillRect(48, 78, 260, 392);
     ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
     ctx.strokeRect(48, 78, 260, 392);
 
     ctx.fillStyle = "#FFFFFF";
@@ -472,7 +500,7 @@ function drawBackSide(
     );
 
     ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(348, 140);
     ctx.lineTo(912, 140);
@@ -673,25 +701,29 @@ export function IdCardPreview({
       {/* FRONT SIDE */}
       {side === "front" ? (
         isTeacher && teacherDetails ? (
-          /* IDEA 1: FULL ROYAL NAVY & GOLD EXECUTIVE TEACHER / PRINCIPAL ID CARD */
+          /* ULTRA-PREMIUM OPEN ROYAL NAVY & GOLD LEDGER FACULTY ID CARD (NO CLUTTERED BOXES) */
           <div
-            className={`overflow-hidden rounded-2xl shadow-xl sm:rounded-3xl ${
+            className={`relative overflow-hidden rounded-2xl shadow-xl sm:rounded-3xl ${
               principal
-                ? "border-2 border-amber-400 bg-gradient-to-br from-[#061423] via-[#0F2942] to-[#1D2E42] text-white ring-2 ring-amber-400/30"
-                : "border-2 border-amber-400/80 bg-gradient-to-br from-[#081A2C] via-[#0F2942] to-[#163B5E] text-white ring-1 ring-amber-400/20"
+                ? "border-2 border-amber-400 bg-gradient-to-br from-[#05111D] via-[#0B2035] to-[#1A2B3F] text-white ring-2 ring-amber-400/30"
+                : "border-2 border-amber-400/80 bg-gradient-to-br from-[#071829] via-[#0F2942] to-[#15395A] text-white ring-1 ring-amber-400/20"
             }`}
           >
+            {/* Subtle Ambient Gold Corner Glow */}
+            <div className="pointer-events-none absolute -top-20 -right-20 h-56 w-56 rounded-full bg-amber-400/10 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-20 -left-20 h-48 w-48 rounded-full bg-sky-400/10 blur-3xl" />
+
             {/* Executive Header — Zero Overlap Guaranteed */}
             <div
-              className={`border-b-2 border-amber-400 px-3.5 py-3 sm:px-6 sm:py-4 ${
+              className={`relative border-b border-amber-400/60 px-3.5 py-3 sm:px-6 sm:py-4 ${
                 principal
-                  ? "bg-gradient-to-r from-[#040E18] via-[#0C2238] to-[#3A2707]"
-                  : "bg-gradient-to-r from-[#061524] via-[#0B2239] to-[#133554]"
+                  ? "bg-gradient-to-r from-[#040D17] via-[#0C2238] to-[#3A2707]"
+                  : "bg-gradient-to-r from-[#051321] via-[#0B2239] to-[#133554]"
               }`}
             >
               <div className="flex items-center justify-between gap-2.5">
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1 truncate text-[9.5px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-[11px]">
+                  <p className="flex items-center gap-1 truncate text-[9.5px] font-extrabold tracking-widest text-amber-300 uppercase sm:text-[11px]">
                     {principal ? (
                       <Award className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                     ) : (
@@ -708,9 +740,9 @@ export function IdCardPreview({
                   </h3>
                 </div>
 
-                {/* Right Gold-Framed ID Box */}
-                <div className="shrink-0 rounded-xl border border-amber-400/80 bg-amber-400/15 px-2.5 py-1.5 text-right shadow-xs">
-                  <p className="text-[8px] font-extrabold tracking-wider text-amber-200 uppercase sm:text-[9.5px]">
+                {/* Right Gold Monogram ID Tag */}
+                <div className="shrink-0 rounded-xl border border-amber-400/70 bg-amber-400/12 px-2.5 py-1.5 text-right shadow-2xs">
+                  <p className="text-[8px] font-extrabold tracking-widest text-amber-200 uppercase sm:text-[9.5px]">
                     {principal ? "Principal ID" : "Faculty ID"}
                   </p>
                   <p className="font-heading text-[11.5px] font-extrabold whitespace-nowrap text-white sm:text-sm">
@@ -718,32 +750,38 @@ export function IdCardPreview({
                   </p>
                 </div>
               </div>
+
+              {/* Fine Metallic Gold Hairline Accent */}
+              <div className="absolute right-0 bottom-0 left-0 h-[2px] bg-gradient-to-r from-amber-500 via-amber-200 to-amber-500" />
             </div>
 
-            {/* Navy Executive Body */}
-            <div className="p-4 sm:p-5">
-              {/* Top Profile Section: Gold-Ringed Photo + Full Designation & Name */}
-              <div className="flex items-center gap-3.5 border-b border-white/10 pb-4 sm:gap-5">
-                <div className="flex shrink-0 flex-col items-center">
-                  <div className="h-24 w-20 overflow-hidden rounded-xl border-2 border-amber-400 bg-[#163B5E] shadow-md ring-2 ring-amber-400/20 sm:h-28 sm:w-24 sm:rounded-2xl">
-                    {card.photoData ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={card.photoData}
-                        alt={card.name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-amber-200/60">
-                        <User className="h-8 w-8" />
-                      </div>
-                    )}
+            {/* Open Surface Body — No Separate Boxes */}
+            <div className="relative p-4 sm:px-6 sm:py-5">
+              {/* Top Hero Profile Row: Double-Framed Gold Portrait + Editorial Name Block */}
+              <div className="flex items-center gap-3.5 sm:gap-5">
+                <div className="relative shrink-0">
+                  <div className="rounded-2xl border border-amber-400/35 p-1">
+                    <div className="h-24 w-20 overflow-hidden rounded-xl border-2 border-amber-400 bg-[#153656] shadow-lg sm:h-28 sm:w-24">
+                      {card.photoData ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={card.photoData}
+                          alt={card.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-amber-200/60">
+                          <User className="h-8 w-8" />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
                 <div className="min-w-0 flex-1">
+                  {/* Designation & Qualification Micro-Ribbon */}
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-amber-400 to-amber-500 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#0F2942] shadow-2xs">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#0F2942] shadow-2xs">
                       {principal ? (
                         <Award className="h-3 w-3 shrink-0 text-[#0F2942]" />
                       ) : (
@@ -751,65 +789,83 @@ export function IdCardPreview({
                       )}
                       <span>{teacherDetails.designation}</span>
                     </span>
-                    <span className="inline-block rounded-md border border-amber-300/40 bg-white/10 px-2 py-0.5 text-[10.5px] font-bold text-amber-200">
+                    <span className="inline-flex items-center rounded-full border border-amber-300/45 bg-amber-300/10 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-amber-200">
                       {card.primaryBadge}
                     </span>
                   </div>
 
-                  <h4 className="font-heading mt-2 text-base leading-tight font-extrabold tracking-tight text-white sm:text-xl">
+                  {/* Full Name on Open Navy Canvas */}
+                  <h4 className="font-heading mt-2 text-lg leading-tight font-extrabold tracking-tight text-white sm:text-2xl">
                     {card.name}
                   </h4>
-                  <p className="mt-1 text-[11px] font-semibold text-amber-200/85">
+
+                  <p className="mt-0.5 text-[11px] font-medium text-amber-200/80">
                     {principal
                       ? "Principal & Head of Institution • EMPHSS Bawli"
                       : "Verified Faculty & Staff Member • EMPHSS Bawli"}
                   </p>
+
+                  {/* Gradient Gold Divider Line under Name */}
+                  <div className="mt-2.5 h-[1.5px] w-full bg-gradient-to-r from-amber-400/80 via-white/20 to-transparent" />
                 </div>
               </div>
 
-              {/* Balanced 4-Box Frosted Navy Grid with Gold Labels — Zero Truncation */}
-              <div className="mt-3.5 grid grid-cols-2 gap-2 text-xs sm:gap-2.5">
-                <div className="rounded-xl border border-white/12 bg-white/8 px-3 py-2.5 backdrop-blur-2xs">
-                  <p className="text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
-                    Form Teacher
-                  </p>
-                  <p className="mt-0.5 font-bold text-white">
-                    {teacherDetails.formTeacher}
-                  </p>
+              {/* Open Architectural Specification Ledger (Zero Boxes — Clean Hairlines & Gold Left Pillars) */}
+              <div className="mt-4 divide-y divide-white/12 border-t border-white/12 text-xs">
+                {/* Row 1: Two Columns Divided by Fine Vertical Hairline */}
+                <div className="grid grid-cols-2 divide-x divide-white/12 py-2.5">
+                  <div className="pr-3">
+                    <div className="border-l-2 border-amber-400 pl-2.5">
+                      <p className="text-[9.5px] font-extrabold tracking-widest text-amber-300/90 uppercase">
+                        Form Teacher
+                      </p>
+                      <p className="mt-0.5 text-xs font-bold text-white sm:text-sm">
+                        {teacherDetails.formTeacher}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pl-3">
+                    <div className="border-l-2 border-amber-400 pl-2.5">
+                      <p className="text-[9.5px] font-extrabold tracking-widest text-amber-300/90 uppercase">
+                        Mobile Number
+                      </p>
+                      <p className="mt-0.5 text-xs font-bold tracking-wide text-white sm:text-sm">
+                        {teacherDetails.mobile}
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="rounded-xl border border-white/12 bg-white/8 px-3 py-2.5 backdrop-blur-2xs">
-                  <p className="text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
-                    Mobile Number
-                  </p>
-                  <p className="mt-0.5 font-bold text-white">
-                    {teacherDetails.mobile}
-                  </p>
+                {/* Row 2: Full-Width Open Ledger Row for Subjects / Department */}
+                <div className="py-2.5">
+                  <div className="border-l-2 border-amber-400 pl-2.5">
+                    <p className="text-[9.5px] font-extrabold tracking-widest text-amber-300/90 uppercase">
+                      Subjects / Department
+                    </p>
+                    <p className="mt-0.5 text-xs leading-snug font-bold text-white sm:text-sm">
+                      {teacherDetails.subjects}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="col-span-2 rounded-xl border border-white/12 bg-white/8 px-3 py-2.5 backdrop-blur-2xs">
-                  <p className="text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
-                    Subjects / Department
-                  </p>
-                  <p className="mt-0.5 leading-snug font-bold text-white">
-                    {teacherDetails.subjects}
-                  </p>
-                </div>
-
-                <div className="col-span-2 rounded-xl border border-white/12 bg-white/8 px-3 py-2.5 backdrop-blur-2xs">
-                  <p className="text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
-                    Assigned Classes / Wing
-                  </p>
-                  <p className="mt-0.5 leading-snug font-semibold text-slate-100">
-                    {teacherDetails.classes}
-                  </p>
+                {/* Row 3: Full-Width Open Ledger Row for Assigned Classes / Wing */}
+                <div className="pt-2.5 pb-1">
+                  <div className="border-l-2 border-amber-400 pl-2.5">
+                    <p className="text-[9.5px] font-extrabold tracking-widest text-amber-300/90 uppercase">
+                      Assigned Classes / Wing
+                    </p>
+                    <p className="mt-0.5 text-xs leading-snug font-semibold text-slate-100 sm:text-sm">
+                      {teacherDetails.classes}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Bottom Gold-Trimmed Verification Strip */}
-            <div className="flex items-center justify-between border-t border-white/10 bg-[#061320]/80 px-4 py-2 text-[10px] sm:px-6 sm:text-[11px]">
-              <span className="font-bold text-amber-300">
+            <div className="flex items-center justify-between border-t border-amber-400/25 bg-[#040E1A]/90 px-4 py-2.5 text-[10px] sm:px-6 sm:text-[11px]">
+              <span className="font-bold tracking-wide text-amber-300">
                 {principal
                   ? "★ Official Executive Identity Card"
                   : "★ Official EMPHSS Faculty Identity Card"}
@@ -899,7 +955,7 @@ export function IdCardPreview({
         <div
           className={`overflow-hidden rounded-2xl shadow-xl sm:rounded-3xl ${
             isTeacher
-              ? "border-2 border-amber-400/80 bg-gradient-to-br from-[#081A2C] via-[#0F2942] to-[#163B5E] text-white ring-1 ring-amber-400/20"
+              ? "border-2 border-amber-400/80 bg-gradient-to-br from-[#071829] via-[#0F2942] to-[#15395A] text-white ring-1 ring-amber-400/20"
               : "border border-slate-200 bg-white"
           }`}
         >
@@ -907,7 +963,7 @@ export function IdCardPreview({
           <div
             className={`h-2.5 bg-gradient-to-r ${
               isTeacher
-                ? "from-amber-400 via-amber-500 to-amber-300"
+                ? "from-amber-500 via-amber-200 to-amber-500"
                 : "from-[#0F2942] via-[#173E63] to-amber-500"
             }`}
           />
@@ -919,7 +975,7 @@ export function IdCardPreview({
               <div
                 className={`flex shrink-0 flex-col items-center rounded-xl border p-2 text-center sm:rounded-2xl sm:p-3 ${
                   isTeacher
-                    ? "border-amber-400/40 bg-white/10"
+                    ? "border-amber-400/40 bg-white/8"
                     : "border-slate-200 bg-slate-50"
                 }`}
               >
