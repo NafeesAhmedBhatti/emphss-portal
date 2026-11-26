@@ -138,42 +138,54 @@ export default async function HomePage() {
                 return (
                   <article
                     key={notice.id}
-                    className={`rounded-2xl border bg-white p-4 shadow-xs transition-all hover:shadow-md sm:p-5 ${
+                    className={`flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-xs transition-all hover:shadow-md sm:p-5 ${
                       notice.isPinned
                         ? "border-amber-300 ring-1 ring-amber-200/60"
                         : "border-slate-200"
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badgeClass}`}
-                      >
-                        {notice.category}
-                      </span>
-                      <div className="flex items-center gap-2 text-xs text-slate-400">
-                        {notice.isPinned && (
-                          <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
-                            <Pin className="h-3 w-3" />
-                            Pinned
-                          </span>
-                        )}
-                        <span>
-                          {new Date(notice.createdAt)
-                            .toLocaleDateString("en-GB", {
-                              day: "2-digit",
-                              month: "2-digit",
-                              year: "numeric",
-                            })
-                            .replace(/\//g, "-")}
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badgeClass}`}
+                        >
+                          {notice.category}
                         </span>
+                        <div className="flex items-center gap-2 text-xs text-slate-400">
+                          {notice.isPinned && (
+                            <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+                              <Pin className="h-3 w-3" />
+                              Pinned
+                            </span>
+                          )}
+                          <span>
+                            {new Date(notice.createdAt)
+                              .toLocaleDateString("en-GB", {
+                                day: "2-digit",
+                                month: "2-digit",
+                                year: "numeric",
+                              })
+                              .replace(/\//g, "-")}
+                          </span>
+                        </div>
                       </div>
+                      <h3 className="font-heading mt-2.5 text-sm font-bold text-[#0F2942] sm:text-base">
+                        {notice.title}
+                      </h3>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                        {notice.content}
+                      </p>
                     </div>
-                    <h3 className="font-heading mt-2.5 text-sm font-bold text-[#0F2942] sm:text-base">
-                      {notice.title}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                      {notice.content}
-                    </p>
+
+                    <div className="mt-3.5 border-t border-slate-100 pt-3">
+                      <Link
+                        href={`/notices/${notice.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0F2942] transition-colors hover:bg-slate-100"
+                      >
+                        Read Full Notice
+                        <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
+                      </Link>
+                    </div>
                   </article>
                 );
               })}
