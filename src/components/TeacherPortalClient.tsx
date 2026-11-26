@@ -6,6 +6,8 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowUpRight,
+  Award,
+  BadgeCheck,
   BarChart3,
   Camera,
   Check,
@@ -19,6 +21,7 @@ import {
   Pencil,
   Phone,
   Search,
+  Sparkles,
   Trash2,
   User,
   UserPlus,
@@ -942,7 +945,166 @@ export function TeacherPortalClient({
         )}
       </header>
 
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
+        {/* Personalized Animated Faculty / Principal Welcome Hero Banner */}
+        {activeTeacher && !editingId && !creatingNew && (
+          <div className="no-print relative mb-5 overflow-hidden rounded-[26px] p-[2.5px] shadow-xl">
+            {/* Continuous 360-degree colorful rotating border aura */}
+            <div
+              aria-hidden="true"
+              className="emphss-ring-spin-slow pointer-events-none absolute -inset-[130%] bg-[conic-gradient(from_0deg,#f59e0b_0deg,#10b981_75deg,#38bdf8_155deg,#a855f7_235deg,#ec4899_295deg,#fbbf24_360deg)] opacity-90"
+            />
+
+            {(() => {
+              const isPrin =
+                /\bprincipal\b/i.test(activeTeacher.roleSummary || "") &&
+                !/\bvice\s*principal\b/i.test(activeTeacher.roleSummary || "");
+              const isOffice =
+                /office|admin|accountant|fee/i.test(
+                  activeTeacher.roleSummary || ""
+                ) && !isPrin;
+
+              return (
+                <div
+                  key={activeTeacher.id}
+                  className={`relative overflow-hidden rounded-[23.5px] p-4 text-white sm:p-6 ${
+                    isPrin
+                      ? "bg-gradient-to-br from-[#061423] via-[#0F2942] to-[#3B2806]"
+                      : "bg-gradient-to-br from-[#071829] via-[#0F2942] to-[#163B5E]"
+                  }`}
+                >
+                  {/* Floating animated ambient orbs & twinkling stars */}
+                  <div className="emphss-float pointer-events-none absolute -top-16 -right-12 h-48 w-48 rounded-full bg-amber-400/20 blur-3xl" />
+                  <div className="emphss-float-delayed pointer-events-none absolute -bottom-16 -left-12 h-48 w-48 rounded-full bg-sky-400/20 blur-3xl" />
+                  <div className="emphss-twinkle pointer-events-none absolute top-5 right-1/4 h-2 w-2 rounded-full bg-amber-300/80 shadow-[0_0_10px_#fbbf24]" />
+                  <div className="emphss-twinkle pointer-events-none absolute bottom-6 left-1/3 h-2 w-2 rounded-full bg-emerald-300/75 shadow-[0_0_10px_#34d399]" />
+
+                  <div className="emphss-rise relative z-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div className="flex items-start gap-3.5 sm:items-center sm:gap-4">
+                      {/* Animated Gold-Ringed Faculty Portrait */}
+                      <div className="relative shrink-0">
+                        <div className="rounded-2xl border border-amber-400/40 bg-white/10 p-1 shadow-md">
+                          <div className="flex h-15 w-15 items-center justify-center overflow-hidden rounded-xl border-2 border-amber-400 bg-[#153656] sm:h-18 sm:w-18">
+                            {activeTeacher.photoData ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={activeTeacher.photoData}
+                                alt={activeTeacher.fullName}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <User className="h-7 w-7 text-amber-200" />
+                            )}
+                          </div>
+                        </div>
+                        <span className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#0F2942] bg-amber-400 text-[#0F2942] shadow-xs">
+                          {isPrin ? (
+                            <Award className="h-3.5 w-3.5" />
+                          ) : (
+                            <BadgeCheck className="h-3.5 w-3.5" />
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        {/* Top Sparkling Role Pill */}
+                        <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-amber-300/35 bg-white/10 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-300 backdrop-blur-xs sm:px-3 sm:py-1 sm:text-[11px]">
+                          <Sparkles className="h-3 w-3 shrink-0 text-amber-300" />
+                          <span>{activeTeacher.teacherCode}</span>
+                          <span className="text-white/40">•</span>
+                          <span className="truncate text-white">
+                            {isPrin
+                              ? "Principal & Head of Institution"
+                              : activeTeacher.roleSummary || "Teaching Faculty"}
+                          </span>
+                          {activeTeacher.qualification && (
+                            <>
+                              <span className="text-white/40">•</span>
+                              <span className="text-amber-200">
+                                {activeTeacher.qualification}
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        {/* Personalized Animated Welcome Title */}
+                        <h1 className="font-heading mt-1.5 text-lg leading-snug font-extrabold tracking-tight text-white sm:text-2xl">
+                          <span className="emphss-wave mr-1.5">👋</span>
+                          {isPrin
+                            ? "Welcome, Principal "
+                            : isOffice
+                            ? "Welcome, "
+                            : "Welcome, "}
+                          <span className="emphss-shimmer-text">
+                            {activeTeacher.fullName}!
+                          </span>
+                        </h1>
+
+                        {/* Role-Specific Warm Subtitle */}
+                        <p className="mt-1 text-[11.5px] leading-relaxed text-slate-200 sm:text-xs">
+                          {isPrin
+                            ? "Head of Institution Desk • EMPHSS Bawli. Monitor live school strength, faculty logins, and official records."
+                            : isOffice
+                            ? `${activeTeacher.roleSummary} Desk • EMPHSS Bawli. Manage official administrative records and school monitoring.`
+                            : activeTeacher.formTeacherClass
+                            ? `Form Teacher of Class ${activeTeacher.formTeacherClass} • Subjects: ${activeTeacher.subjects}. Your official Faculty ID, student approvals & award roll are ready.`
+                            : `Faculty of ${activeTeacher.subjects} (${activeTeacher.classesTaught}) • EMPHSS Bawli. Your official Faculty ID Card & student directory are ready.`}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Right Quick Switch / Edit Controls */}
+                    <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                      {role === "admin" && teachers.length > 1 && (
+                        <div className="w-full sm:w-56">
+                          <CustomSelect
+                            ariaLabel="Switch Faculty Profile"
+                            value={activeTeacher.id}
+                            onChange={selectActiveTeacher}
+                            size="sm"
+                            align="right"
+                            options={teachers.map((t) => ({
+                              value: t.id,
+                              label: t.fullName,
+                              badge: t.teacherCode,
+                              description: t.roleSummary || "Teaching Faculty",
+                            }))}
+                          />
+                        </div>
+                      )}
+                      <div className="flex w-full items-center gap-2 sm:w-auto">
+                        <button
+                          type="button"
+                          onClick={() => startEdit(activeTeacher)}
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] shadow-sm transition-all hover:bg-amber-300 sm:flex-initial"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Edit My Profile</span>
+                        </button>
+                        {role === "admin" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(null);
+                              setForm(EMPTY_FORM);
+                              setCreatingNew(true);
+                              setError("");
+                              setSuccess("");
+                            }}
+                            className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/20"
+                          >
+                            <UserPlus className="h-3.5 w-3.5 text-amber-300" />
+                            <span>Add New</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        )}
 
       {/* TAB 1: My Profile & Official Teacher ID Card */}
       {activeTab === "profile" && (
@@ -955,63 +1117,6 @@ export function TeacherPortalClient({
                   <span>{success}</span>
                 </div>
               )}
-
-              {/* Clean Teacher Action Bar */}
-              <div className="no-print flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Active Faculty Profile
-                  </p>
-                  {role === "admin" && teachers.length > 1 ? (
-                    <CustomSelect
-                      ariaLabel="Select Faculty Profile"
-                      value={activeTeacher.id}
-                      onChange={selectActiveTeacher}
-                      size="sm"
-                      className="mt-1 w-full sm:w-72"
-                      options={teachers.map((t) => ({
-                        value: t.id,
-                        label: t.fullName,
-                        badge: t.teacherCode,
-                        description: t.formTeacherClass
-                          ? `Form Teacher: Class ${t.formTeacherClass}`
-                          : `Classes: ${t.classesTaught}`,
-                      }))}
-                    />
-                  ) : (
-                    <p className="font-heading truncate text-base font-bold text-[#0F2942]">
-                      {activeTeacher.fullName} ({activeTeacher.teacherCode})
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => startEdit(activeTeacher)}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-bold text-white hover:bg-[#163B5E] sm:w-auto"
-                  >
-                    <Pencil className="h-3.5 w-3.5 text-amber-400" />
-                    Edit My Profile
-                  </button>
-                  {role === "admin" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingId(null);
-                        setForm(EMPTY_FORM);
-                        setCreatingNew(true);
-                        setError("");
-                        setSuccess("");
-                      }}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
-                    >
-                      <UserPlus className="h-3.5 w-3.5" />
-                      Add New
-                    </button>
-                  )}
-                </div>
-              </div>
 
               {/* Official Teacher / Principal ID Card */}
               <IdCardPreview
