@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { CLASS_ORDER, GENDER_OPTIONS, PASSED_OUT_STATUS } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { createNotificationAndDispatchPush } from "@/lib/web-push";
 
 function cleanText(val: unknown): string {
   return typeof val === "string" ? val.trim().replace(/\s+/g, " ") : "";
@@ -25,11 +26,27 @@ export async function PATCH(
 
     // Direct 1-tap Admin approval for Pending students
     if (body.action === "approve") {
-      await prisma.student.update({
+      const approved = await prisma.student.update({
         where: { id },
         data: { status: "Active" },
-        select: { id: true, status: true },
+        select: {
+          id: true,
+          referenceId: true,
+          studentName: true,
+          currentClass: true,
+        },
       });
+
+      createNotificationAndDispatchPush({
+        title: `🎉 ID Card Approved — ${approved.studentName}!`,
+        message: `Congratulations! Your EMPHSS Student ID Card (${approved.referenceId} • Class ${approved.currentClass}) has been verified and is ready to download.`,
+        category: "Approval",
+        targetType: "STUDENT",
+        targetValue: approved.referenceId,
+        senderName: "EMPHSS Administration",
+        linkUrl: "/student",
+      }).catch(() => {});
+
       return privateJson({ success: true });
     }
 

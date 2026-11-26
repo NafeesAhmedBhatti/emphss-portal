@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Bell,
+  BellRing,
   Check,
   CheckCircle2,
   Edit3,
@@ -13,11 +14,12 @@ import {
   Lock,
   Pin,
   Plus,
+  Send,
   Trash2,
   Unlock,
   X,
 } from "lucide-react";
-import { NOTICE_CATEGORIES } from "@/lib/constants";
+import { CLASS_ORDER, NOTICE_CATEGORIES } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 
 interface NoticeRecord {
@@ -42,16 +44,41 @@ interface CorrectionRecord {
   createdAt: string;
 }
 
+interface SentAlertRecord {
+  id: string;
+  title: string;
+  message: string;
+  category: string;
+  targetType: string;
+  targetValue: string;
+  senderName: string;
+  createdAt: string;
+}
+
 export function AdminSettingsClient({
   initialNotices,
   hasTeacherPasscode,
   initialRegistrationOpen,
   initialCorrections,
+  studentOptions = [],
+  teacherOptions = [],
+  initialSentAlerts = [],
 }: {
   initialNotices: NoticeRecord[];
   hasTeacherPasscode?: boolean;
   initialRegistrationOpen: boolean;
   initialCorrections: CorrectionRecord[];
+  studentOptions?: {
+    referenceId: string;
+    studentName: string;
+    currentClass: string;
+  }[];
+  teacherOptions?: {
+    teacherCode: string;
+    fullName: string;
+    roleSummary: string;
+  }[];
+  initialSentAlerts?: SentAlertRecord[];
 }) {
   const [notices, setNotices] = useState<NoticeRecord[]>(initialNotices);
   const [title, setTitle] = useState("");
@@ -60,6 +87,16 @@ export function AdminSettingsClient({
   const [expireDays, setExpireDays] = useState<number>(15);
   const [isPinned, setIsPinned] = useState(false);
   const [publishing, setPublishing] = useState(false);
+
+  // Instant Push & Popup Alert Dispatcher State
+  const [sentAlerts, setSentAlerts] =
+    useState<SentAlertRecord[]>(initialSentAlerts);
+  const [alertTargetType, setAlertTargetType] = useState<string>("ALL");
+  const [alertTargetValue, setAlertTargetValue] = useState<string>("");
+  const [alertTitle, setAlertTitle] = useState("");
+  const [alertMessage, setAlertMessage] = useState("");
+  const [sendingAlert, setSendingAlert] = useState(false);
+  const [alertFeedback, setAlertFeedback] = useState("");
 
   const [teacherPasscode, setTeacherPasscode] = useState("");
   const [savingPass, setSavingPass] = useState(false);
@@ -133,6 +170,9 @@ export function AdminSettingsClient({
         setTitle("");
         setContent("");
         setIsPinned(false);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("emphss-trigger-notif-refresh"));
+        }
       }
     } finally {
       setPublishing(false);
@@ -181,6 +221,51 @@ export function AdminSettingsClient({
       }
     } finally {
       setSavingPass(false);
+    }
+  }
+
+  async function handleSendAlert(e: React.FormEvent) {
+    e.preventDefault();
+    if (alertTitle.trim().length < 3 || alertMessage.trim().length < 4) return;
+    setSendingAlert(true);
+    setAlertFeedback("");
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: alertTitle,
+          message: alertMessage,
+          targetType: alertTargetType,
+          targetValue: alertTargetValue,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.notification) {
+        setSentAlerts((prev) => [data.notification, ...prev]);
+        setAlertTitle("");
+        setAlertMessage("");
+        setAlertFeedback(
+          "Live Top Slide-Down Popup & Phone Push Notification dispatched!"
+        );
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("emphss-trigger-notif-refresh"));
+        }
+      } else {
+        setAlertFeedback(data.error || "Unable to send notification.");
+      }
+    } finally {
+      setSendingAlert(false);
+    }
+  }
+
+  async function handleDeleteAlert(id: string) {
+    const res = await fetch(
+      `/api/notifications?id=${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      setSentAlerts((prev) => prev.filter((a) => a.id !== id));
     }
   }
 
@@ -480,8 +565,229 @@ export function AdminSettingsClient({
           </div>
         </div>
 
-        {/* Right: First-Time Teacher Access Password & Personal PIN Control */}
+        {/* Right: Live Push & Popup Notification Center + First-Time Teacher Access Password */}
         <div className="space-y-5 lg:col-span-5">
+          {/* Direct Notification & Push Alert Sender */}
+          <div className="rounded-3xl border border-amber-300/90 bg-white p-4 shadow-xs ring-1 ring-amber-200/40 sm:p-6">
+            <h2 className="font-heading flex items-center gap-2 text-base font-extrabold text-[#0F2942] sm:text-lg">
+              <BellRing className="h-5 w-5 shrink-0 text-amber-600" />
+              Send Live Popup &amp; Phone Push Alert
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">
+              Send a top slide-down notification &amp; lock-screen push alert to
+              the entire school, all teachers, a specific class, or an
+              individual student/teacher.
+            </p>
+
+            <form onSubmit={handleSendAlert} className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Send Notification To *
+                </label>
+                <CustomSelect
+                  ariaLabel="Notification Target Audience"
+                  value={alertTargetType}
+                  onChange={(val) => {
+                    setAlertTargetType(val);
+                    if (val === "CLASS") {
+                      setAlertTargetValue(CLASS_ORDER[0]);
+                    } else if (val === "STUDENT") {
+                      setAlertTargetValue(
+                        studentOptions[0]?.referenceId || ""
+                      );
+                    } else if (val === "TEACHER") {
+                      setAlertTargetValue(
+                        teacherOptions[0]?.teacherCode || ""
+                      );
+                    } else {
+                      setAlertTargetValue("");
+                    }
+                  }}
+                  options={[
+                    {
+                      value: "ALL",
+                      label: "Entire School (All Students & Teachers)",
+                      badge: "Broadcast",
+                    },
+                    {
+                      value: "STUDENTS_ALL",
+                      label: "All Students Only",
+                      badge: "Students",
+                    },
+                    {
+                      value: "TEACHERS_ALL",
+                      label: "All Teachers & Staff Only",
+                      badge: "Faculty",
+                    },
+                    {
+                      value: "CLASS",
+                      label: "Specific Class (e.g. Class 12th)",
+                      badge: "Class",
+                    },
+                    {
+                      value: "STUDENT",
+                      label: "Specific Student (Personal Alert)",
+                      badge: "1 Student",
+                    },
+                    {
+                      value: "TEACHER",
+                      label: "Specific Teacher (Personal Alert)",
+                      badge: "1 Teacher",
+                    },
+                  ]}
+                />
+              </div>
+
+              {alertTargetType === "CLASS" && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Select Target Class *
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Select Target Class"
+                    value={alertTargetValue}
+                    onChange={setAlertTargetValue}
+                    options={CLASS_ORDER.map((c) => ({
+                      value: c,
+                      label:
+                        c === "Nursery" || c === "LKG" || c === "UKG"
+                          ? c
+                          : `Class ${c}`,
+                    }))}
+                  />
+                </div>
+              )}
+
+              {alertTargetType === "STUDENT" && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Select Student *
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Select Target Student"
+                    value={alertTargetValue}
+                    onChange={setAlertTargetValue}
+                    placeholder="Choose Student"
+                    options={studentOptions.map((s) => ({
+                      value: s.referenceId,
+                      label: `${s.studentName} (Class ${s.currentClass})`,
+                      badge: s.referenceId,
+                    }))}
+                  />
+                </div>
+              )}
+
+              {alertTargetType === "TEACHER" && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Select Teacher / Staff *
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Select Target Teacher"
+                    value={alertTargetValue}
+                    onChange={setAlertTargetValue}
+                    placeholder="Choose Teacher"
+                    options={teacherOptions.map((t) => ({
+                      value: t.teacherCode,
+                      label: t.fullName,
+                      badge: t.teacherCode,
+                      description: t.roleSummary,
+                    }))}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Alert Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={alertTitle}
+                  onChange={(e) => setAlertTitle(e.target.value)}
+                  placeholder="e.g., Tomorrow's U3 Exam Timing / Personal Office Call"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold outline-none focus:border-[#0F2942] sm:text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Alert Message *
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  value={alertMessage}
+                  onChange={(e) => setAlertMessage(e.target.value)}
+                  placeholder="Write concise alert message..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
+                />
+              </div>
+
+              {alertFeedback && (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>{alertFeedback}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={sendingAlert}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] disabled:opacity-60"
+              >
+                {sendingAlert ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5 text-amber-400" />
+                )}
+                Send Instant Notification Now
+              </button>
+            </form>
+
+            {sentAlerts.length > 0 && (
+              <div className="mt-4 border-t border-slate-100 pt-3.5">
+                <p className="text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
+                  Recent Sent Notifications ({sentAlerts.length})
+                </p>
+                <div className="mt-2 max-h-48 space-y-2 overflow-y-auto pr-1">
+                  {sentAlerts.map((a) => (
+                    <div
+                      key={a.id}
+                      className="flex items-start justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <span className="rounded bg-[#0F2942] px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300">
+                          {a.targetType === "ALL"
+                            ? "Entire School"
+                            : a.targetType === "STUDENTS_ALL"
+                            ? "All Students"
+                            : a.targetType === "TEACHERS_ALL"
+                            ? "All Teachers"
+                            : `${a.targetType}: ${a.targetValue}`}
+                        </span>
+                        <p className="mt-1 truncate font-bold text-[#0F2942]">
+                          {a.title}
+                        </p>
+                        <p className="line-clamp-1 text-[11px] text-slate-600">
+                          {a.message}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAlert(a.id)}
+                        className="shrink-0 rounded-lg border border-slate-200 bg-white p-1 text-rose-600 hover:bg-rose-50"
+                        title="Delete Notification"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
             <h2 className="font-heading flex items-center gap-2 text-base font-bold text-[#0F2942] sm:text-lg">
               <KeyRound className="h-5 w-5 shrink-0 text-amber-600" />

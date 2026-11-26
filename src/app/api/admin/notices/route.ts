@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { NOTICE_CATEGORIES } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { createNotificationAndDispatchPush } from "@/lib/web-push";
 
 export async function GET() {
   const session = await getSession();
@@ -61,6 +62,17 @@ export async function POST(request: Request) {
         expiresAt,
       },
     });
+
+    // Automatically broadcast a school-wide live popup + background Web Push notification
+    await createNotificationAndDispatchPush({
+      title: `📢 ${title}`,
+      message: content,
+      category: "Notice",
+      targetType: "ALL",
+      targetValue: "",
+      senderName: "EMPHSS Notice Board",
+      linkUrl: `/notices/${notice.id}`,
+    }).catch(() => {});
 
     revalidatePath("/");
     return privateJson({ notice }, { status: 201 });

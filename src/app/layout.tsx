@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import "./globals.css";
 import { TopProgressBar } from "@/components/TopProgressBar";
+import { GlobalNotificationWatcher } from "@/components/NotificationCenter";
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-heading",
@@ -20,6 +21,7 @@ export const metadata: Metadata = {
   title: "EMPHSS Bawli | English Medium Public Higher Secondary School",
   description:
     "Official Student & Staff Portal of English Medium Public Higher Secondary School, Bawli (Nursery to 12th).",
+  manifest: "/manifest.json",
   icons: {
     icon: "/icon.svg",
     apple: "/icon.svg",
@@ -41,6 +43,7 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <TopProgressBar />
         </Suspense>
+        <GlobalNotificationWatcher />
         {children}
       </body>
     </html>

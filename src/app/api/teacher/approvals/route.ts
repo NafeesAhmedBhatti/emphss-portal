@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { CLASS_ORDER } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { canApproveClass, getAuthorizedTeacher } from "@/lib/teacher-authz";
+import { createNotificationAndDispatchPush } from "@/lib/web-push";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -92,7 +93,13 @@ export async function POST(request: Request) {
     if (action === "approve" && studentId) {
       const target = await prisma.student.findUnique({
         where: { id: studentId },
-        select: { id: true, currentClass: true, status: true },
+        select: {
+          id: true,
+          referenceId: true,
+          studentName: true,
+          currentClass: true,
+          status: true,
+        },
       });
       if (!target || target.status !== "Pending") {
         return privateJson(
@@ -117,6 +124,19 @@ export async function POST(request: Request) {
           { status: 404 }
         );
       }
+
+      createNotificationAndDispatchPush({
+        title: `🎉 ID Card Approved — ${target.studentName}!`,
+        message: `Your Class ${target.currentClass} Form Teacher has verified your details. Your official EMPHSS Student ID Card (${target.referenceId}) is now ready to download!`,
+        category: "Approval",
+        targetType: "STUDENT",
+        targetValue: target.referenceId,
+        senderName: authz.teacher?.fullName
+          ? `${authz.teacher.fullName} (Form Teacher)`
+          : "Class Form Teacher",
+        linkUrl: "/student",
+      }).catch(() => {});
+
       return privateJson({ success: true });
     }
 

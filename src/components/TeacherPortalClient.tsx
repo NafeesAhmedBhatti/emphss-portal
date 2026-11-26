@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -41,6 +41,7 @@ import { AwardRollClient } from "@/components/AwardRollClient";
 import { CustomSelect } from "@/components/CustomSelect";
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
 import { SchoolMonitoringTab } from "@/components/SchoolMonitoringTab";
+import { NotificationBellButton } from "@/components/NotificationCenter";
 
 const TEACHER_SUBJECT_SUGGESTIONS = [
   "English",
@@ -193,6 +194,28 @@ export function TeacherPortalClient({
 }) {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  // Automatically close mobile burger menu when tapping anywhere outside the header
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    function handleOutsideTap(e: MouseEvent | TouchEvent) {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setMobileMenuOpen(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutsideTap);
+    document.addEventListener("touchstart", handleOutsideTap);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideTap);
+      document.removeEventListener("touchstart", handleOutsideTap);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
   const [activeTab, setActiveTab] = useState<
     "profile" | "monitoring" | "approvals" | "students" | "award-roll" | "developer"
   >(() =>
@@ -710,8 +733,20 @@ export function TeacherPortalClient({
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
+      {/* Outside-tap overlay to close mobile menu when tapping anywhere below */}
+      {mobileMenuOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-900/20 backdrop-blur-[1px] md:hidden"
+        />
+      )}
+
       {/* Dedicated Faculty Top Bar (No Student Form / My ID Card links) */}
-      <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-[#0F2942] text-white shadow-sm">
+      <header
+        ref={headerRef}
+        className="no-print sticky top-0 z-40 border-b border-slate-200 bg-[#0F2942] text-white shadow-sm"
+      >
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
@@ -728,6 +763,7 @@ export function TeacherPortalClient({
           </div>
 
           <div className="flex items-center gap-2">
+            <NotificationBellButton variant="dark" />
             {role === "admin" && (
               <Link
                 href="/admin"

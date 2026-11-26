@@ -1,0 +1,17 @@
+{
+  "name": "EMPHSS Bawli Digital Portal",
+  "short_name": "EMPHSS Bawli",
+  "description": "English Medium Public Higher Secondary School, Bawli — Official Student & Faculty Portal",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F2942",
+  "theme_color": "#0F2942",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

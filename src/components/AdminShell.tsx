@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -17,13 +17,14 @@ import {
   X,
 } from "lucide-react";
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
+import { NotificationBellButton } from "@/components/NotificationCenter";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/students", label: "Students", icon: Users },
   { href: "/admin/teachers", label: "Teachers", icon: UserCheck },
   { href: "/admin/award-rolls", label: "Award Rolls", icon: ClipboardList },
-  { href: "/admin/settings", label: "Notices & Settings", icon: Bell },
+  { href: "/admin/settings", label: "Notices & Alerts", icon: Bell },
   { href: "/admin/promotion", label: "Class Promotion", icon: TrendingUp },
 ];
 
@@ -38,6 +39,28 @@ export function AdminShell({
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showDeveloperProfile, setShowDeveloperProfile] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  // Automatically close mobile burger menu when tapping anywhere outside the header
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    function handleOutsideTap(e: MouseEvent | TouchEvent) {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setMobileMenuOpen(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutsideTap);
+    document.addEventListener("touchstart", handleOutsideTap);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideTap);
+      document.removeEventListener("touchstart", handleOutsideTap);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -46,8 +69,20 @@ export function AdminShell({
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
+      {/* Outside-tap overlay to close mobile menu when tapping anywhere below */}
+      {mobileMenuOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-900/20 backdrop-blur-[1px] md:hidden"
+        />
+      )}
+
       {/* Top Admin Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-[#0F2942] text-white shadow-sm">
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-40 border-b border-slate-200 bg-[#0F2942] text-white shadow-sm"
+      >
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
@@ -66,6 +101,7 @@ export function AdminShell({
           </div>
 
           <div className="flex items-center gap-2">
+            <NotificationBellButton variant="dark" />
             <Link
               href="/"
               target="_blank"
@@ -108,7 +144,10 @@ export function AdminShell({
                   key={item.href}
                   href={item.href}
                   prefetch={true}
-                  onClick={() => setShowDeveloperProfile(false)}
+                  onClick={() => {
+                    setShowDeveloperProfile(false);
+                    setMobileMenuOpen(false);
+                  }}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 sm:text-sm ${
                     active
                       ? "bg-amber-500 text-[#0F2942]"
@@ -125,7 +164,7 @@ export function AdminShell({
 
         {/* Mobile Clean Drawer Menu */}
         {mobileMenuOpen && (
-          <div className="border-t border-white/10 bg-[#0B2034] px-4 py-3 md:hidden">
+          <div className="border-t border-white/10 bg-[#0B2034] px-4 py-3 shadow-xl md:hidden">
             <div className="flex flex-col gap-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -177,7 +216,10 @@ export function AdminShell({
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         {showDeveloperProfile ? (
-          <DeveloperProfileContent portalMode="admin" defaultName="PRINCIPAL / ADMIN" />
+          <DeveloperProfileContent
+            portalMode="admin"
+            defaultName="PRINCIPAL / ADMIN"
+          />
         ) : (
           children
         )}

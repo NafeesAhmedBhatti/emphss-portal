@@ -155,3 +155,34 @@ model PortalRating {
   @@index([stars])
   @@index([createdAt])
 }
+
+model PortalNotification {
+  id          String   @id @default(cuid())
+  title       String
+  message     String
+  category    String   @default("General") // "Notice" | "Personal" | "Approval" | "Class" | "Faculty" | "General"
+  targetType  String   @default("ALL")     // "ALL" | "STUDENTS_ALL" | "TEACHERS_ALL" | "CLASS" | "STUDENT" | "TEACHER"
+  targetValue String   @default("")        // e.g. "12th (Medical)", "EMPHSS-007", "EMPHSS-T04", or ""
+  senderName  String   @default("EMPHSS Administration")
+  linkUrl     String   @default("/")
+  createdAt   DateTime @default(now())
+
+  @@index([targetType, targetValue])
+  @@index([createdAt])
+}
+
+model PushSubscription {
+  id          String   @id @default(cuid())
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  role        String   @default("student") // "student" | "teacher" | "admin"
+  referenceId String   @default("")        // e.g. "EMPHSS-007" or "EMPHSS-T04"
+  className   String   @default("")        // e.g. "12th (Medical)"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([role])
+  @@index([referenceId])
+  @@index([className])
+}

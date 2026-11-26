@@ -11,15 +11,38 @@ export default async function AdminSettingsPage() {
     redirect("/login?tab=admin");
   }
 
-  const [settings, notices, corrections] = await Promise.all([
-    prisma.schoolSettings.findUnique({ where: { id: "main" } }),
-    prisma.notice.findMany({
-      orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
-    }),
-    prisma.correctionRequest.findMany({
-      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-    }),
-  ]);
+  const [settings, notices, corrections, students, teachers, sentAlerts] =
+    await Promise.all([
+      prisma.schoolSettings.findUnique({ where: { id: "main" } }),
+      prisma.notice.findMany({
+        orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
+      }),
+      prisma.correctionRequest.findMany({
+        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+      }),
+      prisma.student.findMany({
+        where: { status: "Active" },
+        orderBy: [{ currentClass: "asc" }, { studentName: "asc" }],
+        select: {
+          referenceId: true,
+          studentName: true,
+          currentClass: true,
+        },
+      }),
+      prisma.teacher.findMany({
+        where: { isActive: true },
+        orderBy: { fullName: "asc" },
+        select: {
+          teacherCode: true,
+          fullName: true,
+          roleSummary: true,
+        },
+      }),
+      prisma.portalNotification.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 15,
+      }),
+    ]);
 
   const serializedNotices = notices.map((n) => ({
     ...n,
@@ -31,12 +54,20 @@ export default async function AdminSettingsPage() {
     createdAt: c.createdAt.toISOString(),
   }));
 
+  const serializedAlerts = sentAlerts.map((a) => ({
+    ...a,
+    createdAt: a.createdAt.toISOString(),
+  }));
+
   return (
     <AdminSettingsClient
       initialNotices={serializedNotices}
       hasTeacherPasscode={Boolean(settings?.teacherAccessHash)}
       initialRegistrationOpen={settings?.registrationOpen ?? true}
       initialCorrections={serializedCorrections}
+      studentOptions={students}
+      teacherOptions={teachers}
+      initialSentAlerts={serializedAlerts}
     />
   );
 }

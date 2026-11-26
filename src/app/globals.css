@@ -144,6 +144,21 @@
   animation: emphss-card-flip 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes emphss-notif-slide-down {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -28px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.emphss-notif-slide-down {
+  animation: emphss-notif-slide-down 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .emphss-progress-bar {
   animation: emphss-progress-bar 4.8s linear both;
 }
