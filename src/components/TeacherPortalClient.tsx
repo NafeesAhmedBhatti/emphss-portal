@@ -30,7 +30,7 @@ import {
   formatFullClassName,
   parseClassSelection,
 } from "@/lib/constants";
-import { processPassportPhotoVariants } from "@/lib/image-utils";
+import { compressStudentPhoto } from "@/lib/image-utils";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -174,11 +174,6 @@ export function TeacherPortalClient({
   }));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [creatingNew, setCreatingNew] = useState<boolean>(false);
-  const [photoVariants, setPhotoVariants] = useState<{
-    whiteBg: string;
-    original: string;
-  } | null>(null);
-  const [useWhiteBg, setUseWhiteBg] = useState(true);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -376,13 +371,8 @@ export function TeacherPortalClient({
     setPhotoLoading(true);
     setError("");
     try {
-      const variants = await processPassportPhotoVariants(file, 360, 0.82);
-      setPhotoVariants({
-        whiteBg: variants.whiteBgDataUrl,
-        original: variants.originalDataUrl,
-      });
-      setUseWhiteBg(true);
-      setForm((prev) => ({ ...prev, photoData: variants.whiteBgDataUrl }));
+      const compressed = await compressStudentPhoto(file, 360, 0.8);
+      setForm((prev) => ({ ...prev, photoData: compressed }));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to process the photo."
@@ -1042,54 +1032,13 @@ export function TeacherPortalClient({
                         className="sr-only"
                       />
                     </label>
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      <label
-                        htmlFor="teacher-photo"
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-[#0F2942] shadow-2xs hover:bg-slate-50"
-                      >
-                        <Camera className="h-3.5 w-3.5 text-amber-600" />
-                        {form.photoData ? "Change Photo" : "Choose Photo"}
-                      </label>
-
-                      {photoVariants && (
-                        <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUseWhiteBg(true);
-                              setForm((p) => ({
-                                ...p,
-                                photoData: photoVariants.whiteBg,
-                              }));
-                            }}
-                            className={`rounded-lg px-2.5 py-1 transition-all ${
-                              useWhiteBg
-                                ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                                : "text-slate-600 hover:text-[#0F2942]"
-                            }`}
-                          >
-                            White BG (Auto)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUseWhiteBg(false);
-                              setForm((p) => ({
-                                ...p,
-                                photoData: photoVariants.original,
-                              }));
-                            }}
-                            className={`rounded-lg px-2.5 py-1 transition-all ${
-                              !useWhiteBg
-                                ? "bg-[#0F2942] text-white shadow-2xs"
-                                : "text-slate-600 hover:text-[#0F2942]"
-                            }`}
-                          >
-                            Original
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    <label
+                      htmlFor="teacher-photo"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-[#0F2942] shadow-2xs hover:bg-slate-50"
+                    >
+                      <Camera className="h-3.5 w-3.5 text-amber-600" />
+                      {form.photoData ? "Change Photo" : "Choose Photo"}
+                    </label>
                   </div>
                 </div>
 
