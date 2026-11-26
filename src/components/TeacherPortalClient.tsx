@@ -560,6 +560,36 @@ export function TeacherPortalClient({
     }
   }
 
+  async function handleDeleteApprovedStudent(stu: {
+    id: string;
+    studentName: string;
+    referenceId: string;
+  }) {
+    if (
+      !window.confirm(
+        `Permanently delete ${stu.studentName} (${stu.referenceId}) from your class? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    setApprovalBusyId(stu.id);
+    try {
+      const res = await fetch("/api/teacher/approvals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete_student", studentId: stu.id }),
+      });
+      if (res.ok) {
+        setStudents((prev) => prev.filter((s) => s.id !== stu.id));
+      } else {
+        const data = await res.json().catch(() => ({}));
+        window.alert(data.error || "Unable to delete this student.");
+      }
+    } finally {
+      setApprovalBusyId(null);
+    }
+  }
+
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
@@ -1676,6 +1706,25 @@ export function TeacherPortalClient({
                         : "Local"}
                     </p>
                   </div>
+                  {(role === "admin" ||
+                    (activeTeacher?.formTeacherClass &&
+                      activeTeacher.formTeacherClass === s.currentClass)) && (
+                    <div className="mt-3 flex justify-end border-t border-slate-100 pt-2.5">
+                      <button
+                        type="button"
+                        disabled={approvalBusyId === s.id}
+                        onClick={() => handleDeleteApprovedStudent(s)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                      >
+                        {approvalBusyId === s.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                        Delete Student
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

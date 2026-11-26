@@ -1,0 +1,183 @@
+import { prisma } from "@/lib/prisma";
+import {
+  getNextClass,
+  getSubjectsForClass,
+  PASSED_OUT_STATUS,
+} from "@/lib/constants";
+
+export interface AutoPromotionSummary {
+  fromSession: string;
+  toSession: string;
+  promotedCount: number;
+  heldBackCount: number;
+  passedOutCount: number;
+}
+
+/** Returns the academic session that starts in the given calendar year, e.g. 2027 -> "2027-28". */
+export function sessionForStartYear(year: number): string {
+  return `${year}-${String((year + 1) % 100).padStart(2, "0")}`;
+}
+
+/** Current calendar year in IST. */
+export function getIstYear(): number {
+  const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  return ist.getUTCFullYear();
+}
+
+function getIstDateStr(): string {
+  const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(ist.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+let lastAutoCheckAt = 0;
+
+/**
+ * Automatically promotes all active students on or after 15th March of the
+ * current academic session's ending year (e.g., 2027-03-15 for session 2026-27).
+ */
+export async function ensureMarch15AnnualPromotion(): Promise<void> {
+  const now = Date.now();
+  if (now - lastAutoCheckAt < 60 * 60_000) return;
+  lastAutoCheckAt = now;
+
+  try {
+    const settings = await prisma.schoolSettings.findUnique({
+      where: { id: "main" },
+      select: { currentSession: true },
+    });
+    const currentSession = settings?.currentSession ?? "2026-27";
+    const match = currentSession.match(/^(\d{4})-(\d{2})$/);
+    if (!match) return;
+
+    const startYear = Number.parseInt(match[1], 10);
+    const march15Threshold = `${startYear + 1}-03-15`;
+    const todayIst = getIstDateStr();
+
+    if (todayIst >= march15Threshold) {
+      const nextSession = sessionForStartYear(startYear + 1);
+      await runAutoPromotion(nextSession);
+    }
+  } catch {
+    // Non-blocking check
+  }
+}
+
+/**
+ * Promotes every Active student to the next class (12th -> Passed Out),
+ * updates subjects for the new class, and switches the school session.
+ * Uses batched updateMany queries (safe on the Neon PgBouncer pooler).
+ */
+export async function runAutoPromotion(
+  toSessionInput: string | null,
+  heldBackIds: string[] = []
+): Promise<{ summary: AutoPromotionSummary; logId: string; createdAt: Date }> {
+  const settings = await prisma.schoolSettings.findUnique({
+    where: { id: "main" },
+    select: { currentSession: true },
+  });
+  const fromSession = settings?.currentSession ?? "2026-27";
+  const toSession =
+    toSessionInput && toSessionInput.trim().length >= 4
+      ? toSessionInput.trim()
+      : fromSession;
+
+  const heldBackSet = new Set(heldBackIds);
+  const activeStudents = await prisma.student.findMany({
+    where: { status: "Active" },
+    select: { id: true, currentClass: true },
+  });
+
+  let promotedCount = 0;
+  let heldBackCount = 0;
+  let passedOutCount = 0;
+  const idsByTargetClass = new Map<string, string[]>();
+  const heldBackList: string[] = [];
+
+  for (const s of activeStudents) {
+    if (heldBackSet.has(s.id)) {
+      heldBackCount += 1;
+      heldBackList.push(s.id);
+      continue;
+    }
+    const nextClass = getNextClass(s.currentClass);
+    if (nextClass === PASSED_OUT_STATUS) passedOutCount += 1;
+    else promotedCount += 1;
+    const list = idsByTargetClass.get(nextClass) ?? [];
+    list.push(s.id);
+    idsByTargetClass.set(nextClass, list);
+  }
+
+  const ops: Promise<unknown>[] = [];
+
+  if (heldBackList.length > 0 && toSession !== fromSession) {
+    ops.push(
+      prisma.student.updateMany({
+        where: { id: { in: heldBackList } },
+        data: { academicYear: toSession },
+      })
+    );
+  }
+
+  for (const [targetCls, ids] of idsByTargetClass.entries()) {
+    if (ids.length === 0) continue;
+    if (targetCls === PASSED_OUT_STATUS) {
+      ops.push(
+        prisma.student.updateMany({
+          where: { id: { in: ids } },
+          data: {
+            currentClass: PASSED_OUT_STATUS,
+            status: "Passed Out",
+            academicYear: toSession,
+          },
+        })
+      );
+    } else {
+      ops.push(
+        prisma.student.updateMany({
+          where: { id: { in: ids } },
+          data: {
+            currentClass: targetCls,
+            academicYear: toSession,
+            subjects: getSubjectsForClass(targetCls).join(", "),
+          },
+        })
+      );
+    }
+  }
+
+  if (toSession !== fromSession) {
+    ops.push(
+      prisma.schoolSettings.update({
+        where: { id: "main" },
+        data: { currentSession: toSession },
+      })
+    );
+  }
+
+  await Promise.all(ops);
+
+  const log = await prisma.promotionLog.create({
+    data: {
+      fromSession,
+      toSession,
+      promotedCount,
+      heldBackCount,
+      passedOutCount,
+    },
+  });
+
+  return {
+    summary: {
+      fromSession,
+      toSession,
+      promotedCount,
+      heldBackCount,
+      passedOutCount,
+    },
+    logId: log.id,
+    createdAt: log.createdAt,
+  };
+}

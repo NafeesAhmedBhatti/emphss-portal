@@ -1,3 +1,9 @@
 {
-  "regions": ["sin1"]
+  "regions": ["sin1"],
+  "crons": [
+    {
+      "path": "/api/cron/annual-promotion",
+      "schedule": "30 18 14 3 *"
+    }
+  ]
 }

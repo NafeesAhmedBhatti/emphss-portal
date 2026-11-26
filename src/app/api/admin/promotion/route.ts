@@ -3,11 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import {
   CLASS_ORDER,
-  getNextClass,
   getSubjectsForClass,
   PASSED_OUT_STATUS,
 } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { runAutoPromotion } from "@/lib/promotion";
 
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
@@ -153,104 +153,20 @@ export async function POST(request: Request) {
         ) as string[])
       : [];
 
-    const heldBackSet = new Set(heldBackIds);
-
-    const activeStudents = await prisma.student.findMany({
+    const activeCount = await prisma.student.count({
       where: { status: "Active" },
-      select: { id: true, currentClass: true },
     });
-
-    if (activeStudents.length === 0) {
+    if (activeCount === 0) {
       return privateJson(
         { error: "There are no active students to promote." },
         { status: 400 }
       );
     }
 
-    let promotedCount = 0;
-    let heldBackCount = 0;
-    let passedOutCount = 0;
-
-    // Group student IDs by target class for fast PgBouncer-safe batch updateMany queries
-    const idsByTargetClass = new Map<string, string[]>();
-    const heldBackStudentIdList: string[] = [];
-
-    for (const s of activeStudents) {
-      if (heldBackSet.has(s.id)) {
-        heldBackCount += 1;
-        heldBackStudentIdList.push(s.id);
-        continue;
-      }
-      const nextClass = getNextClass(s.currentClass);
-      if (nextClass === PASSED_OUT_STATUS) {
-        passedOutCount += 1;
-      } else {
-        promotedCount += 1;
-      }
-      const list = idsByTargetClass.get(nextClass) ?? [];
-      list.push(s.id);
-      idsByTargetClass.set(nextClass, list);
-    }
-
-    const updatePromises: Promise<unknown>[] = [];
-
-    if (heldBackStudentIdList.length > 0 && toSession !== fromSession) {
-      updatePromises.push(
-        prisma.student.updateMany({
-          where: { id: { in: heldBackStudentIdList } },
-          data: { academicYear: toSession },
-        })
-      );
-    }
-
-    for (const [targetCls, ids] of idsByTargetClass.entries()) {
-      if (ids.length === 0) continue;
-      if (targetCls === PASSED_OUT_STATUS) {
-        updatePromises.push(
-          prisma.student.updateMany({
-            where: { id: { in: ids } },
-            data: {
-              currentClass: PASSED_OUT_STATUS,
-              status: "Passed Out",
-              academicYear: toSession,
-            },
-          })
-        );
-      } else {
-        const nextSubjects = getSubjectsForClass(targetCls).join(", ");
-        updatePromises.push(
-          prisma.student.updateMany({
-            where: { id: { in: ids } },
-            data: {
-              currentClass: targetCls,
-              academicYear: toSession,
-              ...(nextSubjects ? { subjects: nextSubjects } : {}),
-            },
-          })
-        );
-      }
-    }
-
-    if (toSession !== fromSession) {
-      updatePromises.push(
-        prisma.schoolSettings.update({
-          where: { id: "main" },
-          data: { currentSession: toSession },
-        })
-      );
-    }
-
-    await Promise.all(updatePromises);
-
-    const logEntry = await prisma.promotionLog.create({
-      data: {
-        fromSession,
-        toSession,
-        promotedCount,
-        heldBackCount,
-        passedOutCount,
-      },
-    });
+    const { summary, logId, createdAt } = await runAutoPromotion(
+      toSession,
+      heldBackIds
+    );
 
     revalidatePath("/");
     revalidatePath("/register");
@@ -261,16 +177,11 @@ export async function POST(request: Request) {
 
     return privateJson({
       success: true,
-      summary: {
-        fromSession,
-        toSession,
-        promotedCount,
-        heldBackCount,
-        passedOutCount,
-      },
+      summary,
       log: {
-        ...logEntry,
-        createdAt: logEntry.createdAt.toISOString(),
+        id: logId,
+        ...summary,
+        createdAt: createdAt.toISOString(),
       },
     });
   } catch (error) {

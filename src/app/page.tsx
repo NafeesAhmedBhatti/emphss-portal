@@ -18,6 +18,8 @@ import {
   getDailyMotivationalQuote,
   getUpcomingAutoHolidays,
 } from "@/lib/holidays";
+import { getCurrentPrincipalMessage } from "@/lib/principal-messages";
+import { ensureMarch15AnnualPromotion } from "@/lib/promotion";
 
 export const revalidate = 3600;
 
@@ -29,6 +31,7 @@ const CATEGORY_STYLES: Record<string, string> = {
 };
 
 export default async function HomePage() {
+  void ensureMarch15AnnualPromotion();
   const now = new Date();
   const [settings, notices] = await Promise.all([
     withFastFallback(
@@ -52,6 +55,7 @@ export default async function HomePage() {
 
   const autoHolidays = getUpcomingAutoHolidays();
   const dailyQuote = getDailyMotivationalQuote();
+  const principalMessage = getCurrentPrincipalMessage();
   const currentSession = settings?.currentSession ?? "2026-27";
 
   return (
@@ -127,13 +131,19 @@ export default async function HomePage() {
                 </h2>
                 <div className="mt-3 flex items-start gap-3">
                   <Quote className="mt-1 h-6 w-6 shrink-0 text-amber-500" />
-                  <p className="text-sm leading-relaxed text-slate-700 sm:text-base">
-                    &ldquo;At EMPHSS Bawli, our commitment is to provide
-                    disciplined, value-driven English Medium education from
-                    Nursery to Class 12th. With our digital portal, every
-                    student&apos;s record and official ID card is accurate,
-                    accessible, and transparent.&rdquo;
-                  </p>
+                  <div>
+                    <span className="inline-flex items-center rounded-full bg-[#0F2942]/8 px-2.5 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
+                      {principalMessage.category}
+                    </span>
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base">
+                      &ldquo;{principalMessage.message}&rdquo;
+                    </p>
+                    {principalMessage.reference && (
+                      <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                        — {principalMessage.reference}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <div className="mt-5 flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5 sm:inline-flex">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] font-heading text-xs font-bold text-amber-400">

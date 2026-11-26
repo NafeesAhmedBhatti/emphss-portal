@@ -19,3 +19,115 @@
     background: #ffffff !important;
   }
 }
+
+/* ---------- Hero Animations ---------- */
+@keyframes emphss-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes emphss-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -22px, 0) scale(1.08);
+  }
+}
+@keyframes emphss-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+@keyframes emphss-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes emphss-wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+  10%,
+  30% {
+    transform: rotate(16deg);
+  }
+  20%,
+  40% {
+    transform: rotate(-8deg);
+  }
+}
+@keyframes emphss-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.emphss-ring-spin {
+  animation: emphss-spin 4s linear infinite;
+}
+.emphss-ring-spin-slow {
+  animation: emphss-spin 9s linear infinite;
+}
+.emphss-float {
+  animation: emphss-float 9s ease-in-out infinite;
+}
+.emphss-float-delayed {
+  animation: emphss-float 11s ease-in-out -4s infinite;
+}
+.emphss-shimmer-text {
+  background-image: linear-gradient(
+    90deg,
+    #fbbf24,
+    #fde68a,
+    #ffffff,
+    #7dd3fc,
+    #fbbf24
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: emphss-shimmer 4s linear infinite;
+}
+.emphss-rise {
+  animation: emphss-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.emphss-wave {
+  display: inline-block;
+  transform-origin: 70% 70%;
+  animation: emphss-wave 2.4s ease-in-out infinite;
+}
+.emphss-twinkle {
+  animation: emphss-twinkle 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emphss-ring-spin,
+  .emphss-ring-spin-slow,
+  .emphss-float,
+  .emphss-float-delayed,
+  .emphss-shimmer-text,
+  .emphss-rise,
+  .emphss-wave,
+  .emphss-twinkle {
+    animation: none !important;
+  }
+}

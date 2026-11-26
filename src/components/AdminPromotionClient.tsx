@@ -317,6 +317,11 @@ export function AdminPromotionClient({
             Promote students directly class-by-class (Select Class → Select
             Students → Promote) or run 1-click Automatic All-Class Promotion.
           </p>
+          <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
+            <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+            Auto-Scheduled: Every year on 15th March, all students automatically
+            advance to the next class.
+          </p>
         </div>
 
         {/* Mode Switcher Tabs: Manual Class-Wise vs Automatic All Classes */}

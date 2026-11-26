@@ -173,6 +173,29 @@ export async function POST(request: Request) {
       return privateJson({ success: true });
     }
 
+    // Form Teacher (or Admin) can permanently delete an already-approved student of their own class
+    if (action === "delete_student" && studentId) {
+      const target = await prisma.student.findUnique({
+        where: { id: studentId },
+        select: { id: true, currentClass: true, status: true },
+      });
+      if (!target) {
+        return privateJson({ error: "Student not found." }, { status: 404 });
+      }
+      if (!canApproveClass(authz, target.currentClass)) {
+        return privateJson(
+          { error: "Only the Form Teacher of this class or Admin can delete this student." },
+          { status: 403 }
+        );
+      }
+
+      await prisma.correctionRequest.deleteMany({
+        where: { studentId: target.id },
+      });
+      await prisma.student.delete({ where: { id: target.id } });
+      return privateJson({ success: true });
+    }
+
     return privateJson({ error: "Invalid action." }, { status: 400 });
   } catch (error) {
     console.error("Approval action error:", error);
