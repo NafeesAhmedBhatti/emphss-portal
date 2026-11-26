@@ -22,7 +22,7 @@ import {
 import { getCurrentPrincipalMessage } from "@/lib/principal-messages";
 import { ensureMarch15AnnualPromotion } from "@/lib/promotion";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   void ensureMarch15AnnualPromotion();
@@ -30,7 +30,7 @@ export default async function HomePage() {
   const [settings, notices] = await Promise.all([
     withFastFallback(
       prisma.schoolSettings.findUnique({ where: { id: "main" } }),
-      2500,
+      8000,
       null
     ),
     withFastFallback(
@@ -42,7 +42,7 @@ export default async function HomePage() {
         orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
         take: 6,
       }),
-      2500,
+      8000,
       []
     ),
   ]);

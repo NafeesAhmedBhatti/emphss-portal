@@ -146,12 +146,7 @@ const STAFF_ROLE_OPTIONS = [
     badge: "Accounts",
   },
   {
-    value: "Record & Exam Incharge",
-    label: "Record & Examination Incharge",
-    badge: "Records",
-  },
-  {
-    value: "Office & Admin Staff",
+    value: "Office & Administrative Staff",
     label: "Office & Administrative Staff",
     badge: "Office",
   },

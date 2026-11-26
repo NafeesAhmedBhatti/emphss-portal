@@ -15,7 +15,7 @@ export default async function NoticeDetailPage({
   const { id } = await params;
   const notice = await withFastFallback(
     prisma.notice.findUnique({ where: { id } }),
-    2500,
+    8000,
     null
   );
 
