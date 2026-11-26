@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardList,
+  Download,
   Loader2,
   LogOut,
   Menu,
@@ -1045,6 +1046,17 @@ export function TeacherPortalClient({
                 {activeTeacher?.formTeacherClass
                   ? ` (${activeTeacher.formTeacherClass})`
                   : ""}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  window.dispatchEvent(new Event("emphss-trigger-app-install"));
+                }}
+                className="flex items-center gap-2.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2.5 text-left text-sm font-bold text-amber-300 hover:bg-amber-400/25"
+              >
+                <Download className="h-4 w-4 text-amber-400" />
+                Install Official EMPHSS App
               </button>
               <button
                 type="button"

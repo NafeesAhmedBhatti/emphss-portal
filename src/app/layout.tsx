@@ -22,6 +22,11 @@ export const metadata: Metadata = {
   description:
     "Official Student & Staff Portal of English Medium Public Higher Secondary School, Bawli (Nursery to 12th).",
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "EMPHSS",
+    statusBarStyle: "black-translucent",
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

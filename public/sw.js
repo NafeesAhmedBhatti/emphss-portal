@@ -6,9 +6,14 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+// Required fetch handler so Chrome / Android recognizes the site as a 100% installable PWA
+self.addEventListener("fetch", () => {
+  // Network-first default behavior handled natively by browser
+});
+
 self.addEventListener("push", (event) => {
   let payload = {
-    title: "EMPHSS Bawli • Official Alert",
+    title: "EMPHSS • Official Alert",
     body: "You have a new school notification.",
     url: "/",
     tag: "emphss-alert",

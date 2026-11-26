@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   Bell,
   ClipboardList,
+  Download,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -193,6 +194,17 @@ export function AdminShell({
                   </Link>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  window.dispatchEvent(new Event("emphss-trigger-app-install"));
+                }}
+                className="mt-1 flex items-center gap-2.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2.5 text-left text-sm font-bold text-amber-300"
+              >
+                <Download className="h-4 w-4 text-amber-400" />
+                Install Official EMPHSS App
+              </button>
               <Link
                 href="/"
                 target="_blank"
