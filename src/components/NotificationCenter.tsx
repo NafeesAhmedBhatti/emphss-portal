@@ -301,15 +301,23 @@ export function GlobalNotificationWatcher() {
 
         <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#071829] via-[#0F2942] to-[#163B5E] p-3.5 text-white sm:p-4">
           <div className="flex items-start gap-3">
-            {/* Animated Ringing Bell Icon */}
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#0F2942] shadow-md">
-              {activePopup.category === "Approval" ? (
-                <CheckCircle2 className="h-6 w-6" />
-              ) : isPersonal ? (
-                <Sparkles className="h-5 w-5" />
-              ) : (
-                <BellRing className="emphss-wave h-5 w-5" />
-              )}
+            {/* Official EMPHSS Royal Crest Shield Icon with Animated Badge */}
+            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-2xl border border-amber-400/80 bg-[#0A1628] shadow-md">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/emphss-logo.png"
+                alt="EMPHSS Bawli Crest"
+                className="h-full w-full object-cover"
+              />
+              <span className=" absolute -right-0.5 -bottom-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-amber-400 text-[#0F2942] shadow-2xs">
+                {activePopup.category === "Approval" ? (
+                  <CheckCircle2 className="h-3 w-3" />
+                ) : isPersonal ? (
+                  <Sparkles className="h-3 w-3" />
+                ) : (
+                  <BellRing className="emphss-wave h-3 w-3" />
+                )}
+              </span>
             </div>
 
             <div className="min-w-0 flex-1">

@@ -30,7 +30,7 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: payload.body,
-    icon: "/nafees.jpg",
+    icon: "/emphss-logo-192.png",
     badge: "/icon.svg",
     tag: payload.tag,
     renotify: true,

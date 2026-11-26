@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, GraduationCap, MapPin } from "lucide-react";
+import { ArrowUpRight, MapPin } from "lucide-react";
 
 export function Footer() {
   return (
@@ -8,8 +8,13 @@ export function Footer() {
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-start">
           {/* School Identity */}
           <div className="flex flex-col items-center gap-2.5 text-center md:flex-row md:items-start md:gap-3 md:text-left">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400 shadow-xs">
-              <GraduationCap className="h-5 w-5" />
+            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-amber-400/75 bg-[#0A1628] shadow-xs">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/emphss-logo.png"
+                alt="EMPHSS Bawli Royal Crest"
+                className="h-full w-full object-cover"
+              />
             </div>
             <div>
               <p className="font-heading text-sm font-bold leading-snug text-[#0F2942] sm:text-base">

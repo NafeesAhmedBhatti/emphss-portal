@@ -121,6 +121,7 @@ function drawFrontSide(
   ctx: CanvasRenderingContext2D,
   card: IdCardData,
   photoImg: HTMLImageElement | null,
+  logoImg: HTMLImageElement | null,
   offsetY = 0
 ) {
   const principal = isPrincipalCard(card);
@@ -177,20 +178,32 @@ function drawFrontSide(
     ctx.fillStyle = goldLine;
     ctx.fillRect(6, 128, 948, 4);
 
+    // Royal Crest Shield Logo in Header
+    if (logoImg) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(32, 26, 76, 76);
+      ctx.drawImage(logoImg, 33, 27, 74, 74);
+      ctx.restore();
+    }
+
+    const hdrTextX = logoImg ? 124 : 38;
+
     // Short Header Kicker
     ctx.fillStyle = "#FBBF24";
-    ctx.font = "bold 17px sans-serif";
+    ctx.font = "bold 16px sans-serif";
     ctx.fillText(
       principal
         ? "★ EMPHSS BAWLI • EXECUTIVE ID"
         : "★ EMPHSS BAWLI • FACULTY CARD",
-      38,
-      45
+      hdrTextX,
+      46
     );
 
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = "bold 25px sans-serif";
-    ctx.fillText("English Medium Public Higher Secondary School", 38, 80);
+    ctx.font = "bold 23px sans-serif";
+    ctx.fillText("English Medium Public Higher Secondary School", hdrTextX, 79);
 
     ctx.fillStyle = "#FDE68A";
     ctx.font = "bold 14px sans-serif";
@@ -198,8 +211,8 @@ function drawFrontSide(
       principal
         ? "Head of Institution • Bawli"
         : "Official Faculty & Staff Identity • Bawli",
-      38,
-      107
+      hdrTextX,
+      105
     );
 
     // Right Gold Monogram ID Tag
@@ -355,17 +368,28 @@ function drawFrontSide(
     ctx.fillStyle = "#F59E0B";
     ctx.fillRect(0, 128, 960, 8);
 
+    if (logoImg) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(32, 26, 76, 76);
+      ctx.drawImage(logoImg, 33, 27, 74, 74);
+      ctx.restore();
+    }
+
+    const stuHdrX = logoImg ? 124 : 36;
+
     ctx.fillStyle = "#FBBF24";
-    ctx.font = "bold 19px sans-serif";
-    ctx.fillText("EMPHSS BAWLI • OFFICIAL STUDENT ID CARD", 36, 46);
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText("EMPHSS BAWLI • OFFICIAL STUDENT ID CARD", stuHdrX, 46);
 
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = "bold 25px sans-serif";
-    ctx.fillText("English Medium Public Higher Secondary School", 36, 84);
+    ctx.font = "bold 23px sans-serif";
+    ctx.fillText("English Medium Public Higher Secondary School", stuHdrX, 82);
 
     ctx.fillStyle = "#CBD5E1";
     ctx.font = "bold 15px sans-serif";
-    ctx.fillText(`Bawli • ${card.sessionOrRole}`, 36, 112);
+    ctx.fillText(`Bawli • ${card.sessionOrRole}`, stuHdrX, 110);
 
     ctx.fillStyle = "rgba(255,255,255,0.14)";
     ctx.fillRect(710, 30, 216, 68);
@@ -642,12 +666,13 @@ async function renderCombinedCardDataUrl(
   ctx.fillStyle = "#F1F5F9";
   ctx.fillRect(0, 0, 960, 1200);
 
-  const [photoImg, qrImg] = await Promise.all([
+  const [photoImg, qrImg, logoImg] = await Promise.all([
     card.photoData ? loadImage(card.photoData) : Promise.resolve(null),
     qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
+    loadImage("/emphss-logo.png"),
   ]);
 
-  drawFrontSide(ctx, card, photoImg, 0);
+  drawFrontSide(ctx, card, photoImg, logoImg, 0);
   drawBackSide(ctx, card, qrImg, 620);
 
   return canvas.toDataURL("image/png");
@@ -824,22 +849,32 @@ export function IdCardPreview({
               }`}
             >
               <div className="flex items-center justify-between gap-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1 truncate text-[9.5px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-[11px]">
-                    {principal ? (
-                      <Award className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                    ) : (
-                      <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                    )}
-                    <span className="truncate">
-                      {principal
-                        ? "EMPHSS Bawli • Principal"
-                        : "EMPHSS Bawli • Faculty"}
-                    </span>
-                  </p>
-                  <h3 className="font-heading mt-0.5 text-[11.5px] leading-snug font-extrabold text-white sm:text-base">
-                    English Medium Public Higher Secondary School, Bawli
-                  </h3>
+                <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/80 bg-[#0A1628] shadow-xs sm:h-11 sm:w-11">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/emphss-logo.png"
+                      alt="EMPHSS Crest"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1 truncate text-[9.5px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-[11px]">
+                      {principal ? (
+                        <Award className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                      ) : (
+                        <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                      )}
+                      <span className="truncate">
+                        {principal
+                          ? "EMPHSS Bawli • Principal"
+                          : "EMPHSS Bawli • Faculty"}
+                      </span>
+                    </p>
+                    <h3 className="font-heading mt-0.5 text-[11.5px] leading-snug font-extrabold text-white sm:text-base">
+                      English Medium Public Higher Secondary School, Bawli
+                    </h3>
+                  </div>
                 </div>
 
                 {/* Right Gold Monogram ID Tag */}
@@ -982,13 +1017,23 @@ export function IdCardPreview({
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg sm:rounded-3xl">
             <div className="border-b-4 border-amber-500 bg-gradient-to-r from-[#0F2942] to-[#173E63] px-3.5 py-3 text-white sm:px-6 sm:py-4">
               <div className="flex items-center justify-between gap-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[9.5px] font-extrabold tracking-wide text-amber-300 uppercase sm:text-[11px]">
-                    EMPHSS Bawli • {card.sessionOrRole}
-                  </p>
-                  <h3 className="font-heading mt-0.5 text-[11.5px] leading-snug font-bold text-white sm:text-base">
-                    English Medium Public Higher Secondary School, Bawli
-                  </h3>
+                <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/80 bg-[#0A1628] shadow-xs sm:h-11 sm:w-11">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/emphss-logo.png"
+                      alt="EMPHSS Crest"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[9.5px] font-extrabold tracking-wide text-amber-300 uppercase sm:text-[11px]">
+                      EMPHSS Bawli • {card.sessionOrRole}
+                    </p>
+                    <h3 className="font-heading mt-0.5 text-[11.5px] leading-snug font-bold text-white sm:text-base">
+                      English Medium Public Higher Secondary School, Bawli
+                    </h3>
+                  </div>
                 </div>
 
                 <div className="shrink-0 rounded-xl border border-amber-400/40 bg-white/10 px-2.5 py-1.5 text-right">

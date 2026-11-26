@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GraduationCap, Menu, X, UserPlus, CreditCard } from "lucide-react";
+import { Menu, X, UserPlus, CreditCard } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NotificationBellButton } from "@/components/NotificationCenter";
 
@@ -106,8 +106,13 @@ export function Navbar() {
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
           <Link href="/" className="group flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400 shadow-xs transition-transform group-hover:scale-105 sm:h-10 sm:w-10">
-              <GraduationCap className="h-5 w-5 sm:h-6 sm:w-6" />
+            <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/75 bg-[#0A1628] shadow-xs transition-transform group-hover:scale-105 sm:h-10 sm:w-10">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/emphss-logo.png"
+                alt="EMPHSS Bawli Royal Crest"
+                className="h-full w-full object-cover"
+              />
             </div>
             <div className="min-w-0 leading-tight">
               <span className="font-heading block text-base font-bold tracking-tight text-[#0F2942] sm:text-lg">

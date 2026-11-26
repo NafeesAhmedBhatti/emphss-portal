@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Calendar, GraduationCap } from "lucide-react";
+import { ArrowLeft, Calendar } from "lucide-react";
 import { prisma, withFastFallback } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -62,8 +62,13 @@ export default async function NoticeDetailPage({
 
               <div className="mt-7 flex flex-col justify-between gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                    <GraduationCap className="h-5 w-5" />
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/80 bg-[#0A1628] shadow-xs">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/emphss-logo.png"
+                      alt="EMPHSS Bawli Royal Crest"
+                      className="h-full w-full object-cover"
+                    />
                   </div>
                   <div>
                     <p className="font-heading text-xs font-bold text-[#0F2942] sm:text-sm">

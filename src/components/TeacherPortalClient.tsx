@@ -15,7 +15,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardList,
-  GraduationCap,
   Loader2,
   LogOut,
   Menu,
@@ -826,8 +825,13 @@ export function TeacherPortalClient({
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
-              <GraduationCap className="h-5 w-5" />
+            <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/80 bg-[#0A1628] shadow-xs sm:h-10 sm:w-10">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/emphss-logo.png"
+                alt="EMPHSS Bawli Royal Crest"
+                className="h-full w-full object-cover"
+              />
             </div>
             <div>
               <span className="font-heading text-sm font-extrabold tracking-tight sm:text-base">

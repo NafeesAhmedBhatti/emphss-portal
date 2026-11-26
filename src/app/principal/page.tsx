@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Award, BookOpen, GraduationCap, Phone, Quote, ShieldCheck, Sparkles } from "lucide-react";
+import { Award, BookOpen, Phone, Quote, ShieldCheck, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { getCurrentPrincipalMessage } from "@/lib/principal-messages";
@@ -17,8 +17,13 @@ export default function PrincipalPage() {
           {/* Header Banner */}
           <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#153A5B] to-[#0B1E30] p-5 text-white shadow-lg sm:p-8">
             <div className="flex items-center gap-4 sm:gap-6">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-amber-400/40 bg-amber-400/15 text-amber-300 shadow-md sm:h-20 sm:w-20">
-                <GraduationCap className="h-7 w-7 sm:h-10 sm:w-10" />
+              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-[#0A1628] shadow-md sm:h-20 sm:w-20">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/emphss-logo.png"
+                  alt="EMPHSS Bawli Royal Crest"
+                  className="h-full w-full object-cover"
+                />
               </div>
               <div className="min-w-0">
                 <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300 sm:px-3 sm:py-1 sm:text-xs">
