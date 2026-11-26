@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Award,
   Bus,
   ChevronLeft,
   ChevronRight,
@@ -26,15 +25,6 @@ interface LoggedInStudentHero {
   rollNumber?: number;
   photoData: string | null;
   status: string;
-}
-
-interface LoggedInTeacherHero {
-  teacherCode: string;
-  fullName: string;
-  roleSummary: string;
-  qualification: string;
-  formTeacherClass: string | null;
-  photoData: string | null;
 }
 
 const DEFAULT_SLIDES = [
@@ -73,11 +63,10 @@ const DEFAULT_SLIDES = [
 export function HeroSlider({ currentSession }: HeroSliderProps) {
   const [active, setActive] = useState(0);
   const [student, setStudent] = useState<LoggedInStudentHero | null>(null);
-  const [teacher, setTeacher] = useState<LoggedInTeacherHero | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    function loadLoggedIdentity() {
+    function loadLoggedStudent() {
       const savedToken =
         typeof window !== "undefined"
           ? window.localStorage.getItem("emphss_student_token")
@@ -113,75 +102,32 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
           }
         })
         .catch(() => {});
-
-      fetch("/api/teachers/me", { cache: "no-store" })
-        .then((res) => res.json())
-        .then((data) => {
-          if (!mounted) return;
-          if (data.teacher) {
-            setTeacher(data.teacher);
-            setActive(0);
-          } else {
-            setTeacher(null);
-          }
-        })
-        .catch(() => {});
     }
 
-    loadLoggedIdentity();
-    window.addEventListener("emphss-student-auth", loadLoggedIdentity);
+    loadLoggedStudent();
+    window.addEventListener("emphss-student-auth", loadLoggedStudent);
     return () => {
       mounted = false;
-      window.removeEventListener("emphss-student-auth", loadLoggedIdentity);
+      window.removeEventListener("emphss-student-auth", loadLoggedStudent);
     };
   }, []);
 
   const slides = useMemo(() => {
-    const customSlides = [];
-    if (teacher) {
-      const isPrin =
-        /\bprincipal\b/i.test(teacher.roleSummary || "") &&
-        !/\bvice\s*principal\b/i.test(teacher.roleSummary || "");
-      customSlides.push({
-        badge: `${
-          isPrin ? "Head of Institution" : teacher.roleSummary || "Faculty"
-        }${
-          teacher.formTeacherClass
-            ? ` • Form Teacher: Class ${teacher.formTeacherClass}`
-            : ""
-        } • ${teacher.teacherCode}`,
-        title: teacher.fullName,
-        subtitle: isPrin
-          ? "Welcome to your Official EMPHSS Bawli Principal & Executive Portal! Monitor school records, faculty logins, and digital IDs anytime."
-          : "Welcome back to your Official EMPHSS Bawli Faculty Workspace! Your digital Faculty ID Card, class approvals, and award rolls are ready.",
-        accent: isPrin
-          ? "from-[#061423] via-[#0F2942] to-[#3B2806]"
-          : "from-[#071829] via-[#0F2942] to-[#163B5E]",
-        highlightLabel: `${
-          isPrin ? "Principal" : "Verified Faculty"
-        } • ${teacher.teacherCode}`,
-        icon: isPrin ? Award : UserCheck,
-        isPersonalized: true,
-        personKind: isPrin ? ("principal" as const) : ("teacher" as const),
-      });
-    }
-    if (student) {
-      customSlides.push({
-        badge: `Class ${student.currentClass}${
-          student.rollNumber ? ` • Roll No. ${student.rollNumber}` : ""
-        } • ${student.referenceId}`,
-        title: student.studentName,
-        subtitle:
-          "Welcome back to your official EMPHSS Bawli Digital Portal! Your student profile and official Digital ID Card are ready anytime.",
-        accent: "from-[#0B1E30] via-[#0F2942] to-[#183E61]",
-        highlightLabel: `Verified Student • ${student.referenceId}`,
-        icon: UserCheck,
-        isPersonalized: true,
-        personKind: "student" as const,
-      });
-    }
-    return [...customSlides, ...DEFAULT_SLIDES];
-  }, [student, teacher]);
+    if (!student) return DEFAULT_SLIDES;
+    const welcomeSlide = {
+      badge: `Class ${student.currentClass}${
+        student.rollNumber ? ` • Roll No. ${student.rollNumber}` : ""
+      } • ${student.referenceId}`,
+      title: student.studentName,
+      subtitle:
+        "Welcome back to your official EMPHSS Bawli Digital Portal! Your student profile and official Digital ID Card are ready anytime.",
+      accent: "from-[#0B1E30] via-[#0F2942] to-[#183E61]",
+      highlightLabel: `Verified Student • ${student.referenceId}`,
+      icon: UserCheck,
+      isPersonalized: true,
+    };
+    return [welcomeSlide, ...DEFAULT_SLIDES];
+  }, [student]);
 
   const safeIndex = active % slides.length;
   const slide = slides[safeIndex];
@@ -230,21 +176,7 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
                   <span className="text-white">{slide.badge}</span>
                 </div>
 
-                {slide.isPersonalized &&
-                "personKind" in slide &&
-                (slide.personKind === "principal" ||
-                  slide.personKind === "teacher") &&
-                teacher ? (
-                  <h1 className="font-heading mt-3.5 text-2xl leading-snug font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">
-                    <span className="emphss-wave mr-2">👋</span>
-                    {slide.personKind === "principal"
-                      ? "Welcome, Principal "
-                      : "Welcome to EMPHSS Faculty, "}
-                    <span className="emphss-shimmer-text block sm:inline">
-                      {teacher.fullName}!
-                    </span>
-                  </h1>
-                ) : slide.isPersonalized && student ? (
+                {slide.isPersonalized && student ? (
                   <h1 className="font-heading mt-3.5 text-2xl leading-snug font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">
                     <span className="emphss-wave mr-2">👋</span>
                     Welcome to EMPHSS,{" "}
@@ -263,29 +195,7 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
                 </p>
 
                 <div className="mt-5 flex w-full flex-col gap-2.5 sm:mt-6 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-                  {slide.isPersonalized &&
-                  "personKind" in slide &&
-                  (slide.personKind === "principal" ||
-                    slide.personKind === "teacher") ? (
-                    <>
-                      <Link
-                        href="/teacher/dashboard"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-[#0F2942] shadow-lg shadow-amber-500/25 transition-all hover:bg-amber-400 active:scale-[0.98]"
-                      >
-                        <CreditCard className="h-4 w-4" />
-                        {slide.personKind === "principal"
-                          ? "Open Principal Portal & ID"
-                          : "Open My Faculty Portal & ID"}
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                      <Link
-                        href="/#notices"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-                      >
-                        View Notice Board
-                      </Link>
-                    </>
-                  ) : slide.isPersonalized ? (
+                  {slide.isPersonalized ? (
                     <>
                       <Link
                         href="/student"
@@ -327,20 +237,7 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
               <div className="hidden lg:col-span-4 lg:flex lg:justify-end">
                 <div className="w-full max-w-xs rounded-2xl border border-white/15 bg-white/10 p-6 backdrop-blur-md">
                   <div className="flex items-center gap-3.5">
-                    {slide.isPersonalized &&
-                    "personKind" in slide &&
-                    (slide.personKind === "principal" ||
-                      slide.personKind === "teacher") &&
-                    teacher?.photoData ? (
-                      <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400 shadow-md">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={teacher.photoData}
-                          alt={teacher.fullName}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    ) : slide.isPersonalized && student?.photoData ? (
+                    {slide.isPersonalized && student?.photoData ? (
                       <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400 shadow-md">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
@@ -365,32 +262,7 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
                   </div>
 
                   <div className="mt-4 space-y-2 border-t border-white/15 pt-4 text-xs text-slate-200">
-                    {slide.isPersonalized &&
-                    "personKind" in slide &&
-                    (slide.personKind === "principal" ||
-                      slide.personKind === "teacher") &&
-                    teacher ? (
-                      <>
-                        <div className="flex items-center justify-between">
-                          <span>Faculty Name</span>
-                          <span className="max-w-[140px] truncate font-bold text-amber-300">
-                            {teacher.fullName}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>Designation</span>
-                          <span className="max-w-[140px] truncate font-semibold text-white">
-                            {teacher.roleSummary || "Teaching Faculty"}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>Qualification</span>
-                          <span className="font-semibold text-emerald-300">
-                            {teacher.qualification}
-                          </span>
-                        </div>
-                      </>
-                    ) : slide.isPersonalized && student ? (
+                    {slide.isPersonalized && student ? (
                       <>
                         <div className="flex items-center justify-between">
                           <span>Student Name</span>

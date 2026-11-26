@@ -946,9 +946,9 @@ export function TeacherPortalClient({
       </header>
 
       <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
-        {/* Personalized Animated Faculty / Principal Welcome Hero Banner */}
-        {activeTeacher && !editingId && !creatingNew && (
-          <div className="no-print relative mb-5 overflow-hidden rounded-[26px] p-[2.5px] shadow-xl">
+        {/* Personalized Animated Faculty / Principal Welcome Hero Banner — Strictly on Teacher Main Page (Profile Tab) Only */}
+        {activeTab === "profile" && activeTeacher && !editingId && !creatingNew && (
+          <div className="no-print relative mx-auto mb-5 max-w-2xl overflow-hidden rounded-[26px] p-[2.5px] shadow-xl">
             {/* Continuous 360-degree colorful rotating border aura */}
             <div
               aria-hidden="true"
