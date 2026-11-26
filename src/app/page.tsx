@@ -255,7 +255,10 @@ export default async function HomePage() {
         </section>
 
         {/* Digital Notice Board */}
-        <section id="notices" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+        <section
+          id="notices"
+          className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-2 pb-12 sm:px-6"
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700">

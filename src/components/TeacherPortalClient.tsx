@@ -30,11 +30,30 @@ import {
   formatFullClassName,
   parseClassSelection,
 } from "@/lib/constants";
-import { compressStudentPhoto } from "@/lib/image-utils";
+import { processPassportPhotoVariants } from "@/lib/image-utils";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { CustomSelect } from "@/components/CustomSelect";
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
+
+const TEACHER_SUBJECT_SUGGESTIONS = [
+  "English",
+  "Math",
+  "Science",
+  "SST",
+  "Urdu",
+  "Hindi",
+  "Arabic",
+  "Computer",
+  "Physical Education",
+  "Physics",
+  "Chemistry",
+  "Botany",
+  "Zoology",
+  "Political Science",
+  "Geography",
+  "IP (Information Practice)",
+] as const;
 
 export interface TeacherRecord {
   id: string;
@@ -155,6 +174,11 @@ export function TeacherPortalClient({
   }));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [creatingNew, setCreatingNew] = useState<boolean>(false);
+  const [photoVariants, setPhotoVariants] = useState<{
+    whiteBg: string;
+    original: string;
+  } | null>(null);
+  const [useWhiteBg, setUseWhiteBg] = useState(true);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -352,8 +376,13 @@ export function TeacherPortalClient({
     setPhotoLoading(true);
     setError("");
     try {
-      const compressed = await compressStudentPhoto(file, 360, 0.8);
-      setForm((prev) => ({ ...prev, photoData: compressed }));
+      const variants = await processPassportPhotoVariants(file, 360, 0.82);
+      setPhotoVariants({
+        whiteBg: variants.whiteBgDataUrl,
+        original: variants.originalDataUrl,
+      });
+      setUseWhiteBg(true);
+      setForm((prev) => ({ ...prev, photoData: variants.whiteBgDataUrl }));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to process the photo."
@@ -361,6 +390,25 @@ export function TeacherPortalClient({
     } finally {
       setPhotoLoading(false);
     }
+  }
+
+  function toggleSubjectChip(subj: string) {
+    setForm((prev) => {
+      const currentList = prev.subjects
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const exists = currentList.some(
+        (s) => s.toLowerCase() === subj.toLowerCase()
+      );
+      const nextList = exists
+        ? currentList.filter((s) => s.toLowerCase() !== subj.toLowerCase())
+        : [...currentList, subj];
+      return {
+        ...prev,
+        subjects: nextList.join(", "),
+      };
+    });
   }
 
   function startEdit(teacher: TeacherRecord) {
@@ -429,13 +477,16 @@ export function TeacherPortalClient({
       return;
     }
     if (form.subjects.trim().length < 2) {
-      setError("Please enter the subjects taught.");
+      setError("Please select or enter at least one subject taught.");
       return;
     }
-    if (form.roleSummary.trim().length < 2) {
-      setError("Please enter a brief role or responsibility description.");
-      return;
-    }
+
+    const effectiveRoleSummary =
+      form.roleSummary.trim().length >= 2
+        ? form.roleSummary.trim()
+        : form.formTeacherClass && form.formTeacherClass !== "None"
+        ? `Form Teacher of Class ${form.formTeacherClass} • ${form.subjects.trim()} Faculty`
+        : `${form.subjects.trim()} Faculty`;
 
     if (
       !editingId &&
@@ -459,7 +510,7 @@ export function TeacherPortalClient({
         classesTaught: form.selectedClasses.join(", "),
         formTeacherClass: form.formTeacherClass,
         subjects: form.subjects.trim(),
-        roleSummary: form.roleSummary.trim(),
+        roleSummary: effectiveRoleSummary,
         photoData: form.photoData,
         ...(form.pin.trim() ? { pin: form.pin.trim() } : {}),
       };
@@ -991,13 +1042,54 @@ export function TeacherPortalClient({
                         className="sr-only"
                       />
                     </label>
-                    <label
-                      htmlFor="teacher-photo"
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-[#0F2942] shadow-2xs hover:bg-slate-50"
-                    >
-                      <Camera className="h-3.5 w-3.5 text-amber-600" />
-                      {form.photoData ? "Change Photo" : "Choose Photo"}
-                    </label>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <label
+                        htmlFor="teacher-photo"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-[#0F2942] shadow-2xs hover:bg-slate-50"
+                      >
+                        <Camera className="h-3.5 w-3.5 text-amber-600" />
+                        {form.photoData ? "Change Photo" : "Choose Photo"}
+                      </label>
+
+                      {photoVariants && (
+                        <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUseWhiteBg(true);
+                              setForm((p) => ({
+                                ...p,
+                                photoData: photoVariants.whiteBg,
+                              }));
+                            }}
+                            className={`rounded-lg px-2.5 py-1 transition-all ${
+                              useWhiteBg
+                                ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                                : "text-slate-600 hover:text-[#0F2942]"
+                            }`}
+                          >
+                            White BG (Auto)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUseWhiteBg(false);
+                              setForm((p) => ({
+                                ...p,
+                                photoData: photoVariants.original,
+                              }));
+                            }}
+                            className={`rounded-lg px-2.5 py-1 transition-all ${
+                              !useWhiteBg
+                                ? "bg-[#0F2942] text-white shadow-2xs"
+                                : "text-slate-600 hover:text-[#0F2942]"
+                            }`}
+                          >
+                            Original
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -1280,31 +1372,56 @@ export function TeacherPortalClient({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Subjects Taught *
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Subjects Taught * (Tap to Select or Type Below)
                   </label>
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {TEACHER_SUBJECT_SUGGESTIONS.map((subj) => {
+                      const activeList = form.subjects
+                        .split(",")
+                        .map((s) => s.trim().toLowerCase())
+                        .filter(Boolean);
+                      const isSelected = activeList.includes(
+                        subj.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={subj}
+                          type="button"
+                          onClick={() => toggleSubjectChip(subj)}
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
+                            isSelected
+                              ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
+                              : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          {subj}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <input
                     type="text"
                     value={form.subjects}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, subjects: e.target.value }))
                     }
-                    placeholder="e.g. Math, Science, English"
+                    placeholder="Selected subjects appear here (e.g. Math, Science)"
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                   />
                 </div>
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Role &amp; Responsibilities *
+                    Role &amp; Responsibilities (Optional)
                   </label>
                   <textarea
-                    rows={3}
+                    rows={2}
                     value={form.roleSummary}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, roleSummary: e.target.value }))
                     }
-                    placeholder="e.g. Form Teacher of Class 4th, Science Faculty"
+                    placeholder="e.g. Form Teacher of Class 4th, Science Faculty (auto-filled if left blank)"
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                   />
                 </div>

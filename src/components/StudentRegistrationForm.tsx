@@ -26,7 +26,7 @@ import {
   getSubjectsForClass,
   parseClassSelection,
 } from "@/lib/constants";
-import { compressStudentPhoto } from "@/lib/image-utils";
+import { processPassportPhotoVariants } from "@/lib/image-utils";
 import { DobPicker } from "@/components/DobPicker";
 import { CustomSelect } from "@/components/CustomSelect";
 
@@ -89,6 +89,11 @@ export function StudentRegistrationForm({
   currentSession: string;
 }) {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
+  const [photoVariants, setPhotoVariants] = useState<{
+    whiteBg: string;
+    original: string;
+  } | null>(null);
+  const [useWhiteBg, setUseWhiteBg] = useState(true);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [error, setError] = useState("");
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -121,8 +126,13 @@ export function StudentRegistrationForm({
     setError("");
     setPhotoLoading(true);
     try {
-      const compressed = await compressStudentPhoto(file);
-      updateField("photoData", compressed);
+      const variants = await processPassportPhotoVariants(file);
+      setPhotoVariants({
+        whiteBg: variants.whiteBgDataUrl,
+        original: variants.originalDataUrl,
+      });
+      setUseWhiteBg(true);
+      updateField("photoData", variants.whiteBgDataUrl);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to process the selected photo."
@@ -392,13 +402,48 @@ export function StudentRegistrationForm({
               />
             </label>
 
-            <label
-              htmlFor="student-photo"
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#0F2942] shadow-xs hover:bg-slate-50"
-            >
-              <Camera className="h-4 w-4 text-amber-600" />
-              {form.photoData ? "Change Photo" : "Choose Photo"}
-            </label>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <label
+                htmlFor="student-photo"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-[#0F2942] shadow-xs hover:bg-slate-50"
+              >
+                <Camera className="h-4 w-4 text-amber-600" />
+                {form.photoData ? "Change Photo" : "Choose Photo"}
+              </label>
+
+              {photoVariants && (
+                <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseWhiteBg(true);
+                      updateField("photoData", photoVariants.whiteBg);
+                    }}
+                    className={`rounded-lg px-2.5 py-1.5 transition-all ${
+                      useWhiteBg
+                        ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                        : "text-slate-600 hover:text-[#0F2942]"
+                    }`}
+                  >
+                    White BG (Auto)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseWhiteBg(false);
+                      updateField("photoData", photoVariants.original);
+                    }}
+                    className={`rounded-lg px-2.5 py-1.5 transition-all ${
+                      !useWhiteBg
+                        ? "bg-[#0F2942] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-[#0F2942]"
+                    }`}
+                  >
+                    Original
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

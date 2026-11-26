@@ -120,16 +120,18 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
     return [welcomeSlide, ...DEFAULT_SLIDES];
   }, [student]);
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setActive((prev) => (prev + 1) % slides.length);
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [slides.length]);
-
   const safeIndex = active % slides.length;
   const slide = slides[safeIndex];
   const SlideIcon = slide.icon;
+
+  useEffect(() => {
+    // Give the first card (especially the personalized student welcome card) 1.5s extra display time
+    const delayMs = safeIndex === 0 ? 7200 : 5500;
+    const timer = setTimeout(() => {
+      setActive((prev) => (prev + 1) % slides.length);
+    }, delayMs);
+    return () => clearTimeout(timer);
+  }, [safeIndex, slides.length]);
 
   return (
     <section className="relative overflow-hidden">

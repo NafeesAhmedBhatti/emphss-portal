@@ -187,10 +187,20 @@ export async function POST(request: Request) {
         );
       }
 
-      const validSchoolPass = await bcrypt.compare(
+      const normalizedPassVariant = password.replace(
+        /^staff@emphss/i,
+        "Staff@EMPHSS"
+      );
+      let validSchoolPass = await bcrypt.compare(
         password,
         settings.teacherAccessHash
       );
+      if (!validSchoolPass && normalizedPassVariant !== password) {
+        validSchoolPass = await bcrypt.compare(
+          normalizedPassVariant,
+          settings.teacherAccessHash
+        );
+      }
       if (!validSchoolPass) {
         return privateJson(
           {
