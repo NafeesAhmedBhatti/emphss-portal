@@ -903,10 +903,24 @@ export function NoticeBoardAppInstallCard() {
 
   useEffect(() => {
     setInstalled(isEmphssAppInstalled());
+    const nav = window.navigator as Navigator & {
+      getInstalledRelatedApps?: () => Promise<unknown[]>;
+    };
+    if (!isEmphssAppInstalled() && typeof nav.getInstalledRelatedApps === "function") {
+      nav
+        .getInstalledRelatedApps()
+        .then((apps) => {
+          if (Array.isArray(apps) && apps.length > 0) {
+            setInstalled(true);
+          }
+        })
+        .catch(() => {});
+    }
     function handleSync() {
       setInstalled(isEmphssAppInstalled());
     }
     window.addEventListener("emphss-app-installed-change", handleSync);
+    window.addEventListener("appinstalled", () => setInstalled(true));
     return () => {
       window.removeEventListener("emphss-app-installed-change", handleSync);
     };

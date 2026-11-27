@@ -1,5 +1,5 @@
-// EMPHSS Official PWA & Push Service Worker — Version v3 (Auto-Updating for All Devices)
-const SW_VERSION = "emphss-pwa-v3";
+// EMPHSS Official PWA & Push Service Worker — Version v4 (Auto-Updating for All Devices)
+const SW_VERSION = "emphss-pwa-v4";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -37,7 +37,7 @@ self.addEventListener("fetch", () => {
 
 self.addEventListener("push", (event) => {
   let payload = {
-    title: "EMPHSS • Official Alert",
+    title: "EMPHSS",
     body: "You have a new school notification.",
     url: "/",
     tag: "emphss-alert",
@@ -59,7 +59,7 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: payload.body,
-    icon: "/emphss-crest-192-v3.png",
+    icon: "/emphss-crest-192-v3.png?v=4",
     badge: "/icon.svg",
     tag: payload.tag,
     renotify: true,
