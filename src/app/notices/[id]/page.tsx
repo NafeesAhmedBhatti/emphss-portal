@@ -62,12 +62,12 @@ export default async function NoticeDetailPage({
 
               <div className="mt-7 flex flex-col justify-between gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/80 bg-[#0A1628] shadow-xs">
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full drop-shadow-xs">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/emphss-logo.png"
+                      src="/emphss-crest-v3.png?v=5"
                       alt="EMPHSS Bawli Royal Crest"
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain"
                     />
                   </div>
                   <div>

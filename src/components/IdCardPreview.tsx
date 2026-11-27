@@ -178,13 +178,10 @@ function drawFrontSide(
     ctx.fillStyle = goldLine;
     ctx.fillRect(6, 128, 948, 4);
 
-    // Royal Crest Shield Logo in Header
+    // Royal Crest Shield Logo in Header (Circular Medallion — No Square Box)
     if (logoImg) {
       ctx.save();
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(32, 26, 76, 76);
-      ctx.drawImage(logoImg, 33, 27, 74, 74);
+      ctx.drawImage(logoImg, 32, 26, 76, 76);
       ctx.restore();
     }
 
@@ -370,10 +367,7 @@ function drawFrontSide(
 
     if (logoImg) {
       ctx.save();
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(32, 26, 76, 76);
-      ctx.drawImage(logoImg, 33, 27, 74, 74);
+      ctx.drawImage(logoImg, 32, 26, 76, 76);
       ctx.restore();
     }
 
@@ -669,7 +663,7 @@ async function renderCombinedCardDataUrl(
   const [photoImg, qrImg, logoImg] = await Promise.all([
     card.photoData ? loadImage(card.photoData) : Promise.resolve(null),
     qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
-    loadImage("/emphss-logo.png"),
+    loadImage("/emphss-crest-v3.png?v=5"),
   ]);
 
   drawFrontSide(ctx, card, photoImg, logoImg, 0);
@@ -850,12 +844,12 @@ export function IdCardPreview({
             >
               <div className="flex items-center justify-between gap-2.5">
                 <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/80 bg-[#0A1628] shadow-xs sm:h-11 sm:w-11">
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full drop-shadow-xs sm:h-11 sm:w-11">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/emphss-logo.png"
+                      src="/emphss-crest-v3.png?v=5"
                       alt="EMPHSS Crest"
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -1018,12 +1012,12 @@ export function IdCardPreview({
             <div className="border-b-4 border-amber-500 bg-gradient-to-r from-[#0F2942] to-[#173E63] px-3.5 py-3 text-white sm:px-6 sm:py-4">
               <div className="flex items-center justify-between gap-2.5">
                 <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/80 bg-[#0A1628] shadow-xs sm:h-11 sm:w-11">
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full drop-shadow-xs sm:h-11 sm:w-11">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/emphss-logo.png"
+                      src="/emphss-crest-v3.png?v=5"
                       alt="EMPHSS Crest"
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain"
                     />
                   </div>
                   <div className="min-w-0 flex-1">

@@ -8,12 +8,12 @@ export function Footer() {
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-start">
           {/* School Identity */}
           <div className="flex flex-col items-center gap-2.5 text-center md:flex-row md:items-start md:gap-3 md:text-left">
-            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-amber-400/75 bg-[#0A1628] shadow-xs">
+            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full drop-shadow-xs">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/emphss-crest-v3.png"
+                src="/emphss-crest-v3.png?v=5"
                 alt="EMPHSS Bawli Royal Crest"
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain"
               />
             </div>
             <div>

@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   title: "EMPHSS Bawli | English Medium Public Higher Secondary School",
   description:
     "Official Student & Staff Portal of English Medium Public Higher Secondary School, Bawli (Nursery to 12th).",
-  manifest: "/manifest.json?v=4",
+  manifest: "/manifest.json?v=5",
   appleWebApp: {
     capable: true,
     title: "EMPHSS",
@@ -29,14 +29,14 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.ico?v=4", sizes: "any" },
-      { url: "/favicon.png?v=4", type: "image/png", sizes: "64x64" },
-      { url: "/emphss-crest-192-v3.png?v=4", type: "image/png", sizes: "192x192" },
+      { url: "/favicon.ico?v=5", sizes: "any" },
+      { url: "/favicon.png?v=5", type: "image/png", sizes: "64x64" },
+      { url: "/emphss-crest-192-v3.png?v=5", type: "image/png", sizes: "192x192" },
     ],
-    shortcut: "/favicon.png?v=4",
+    shortcut: "/favicon.png?v=5",
     apple: [
       {
-        url: "/apple-touch-icon-v3.png?v=4",
+        url: "/apple-touch-icon-v3.png?v=5",
         sizes: "180x180",
         type: "image/png",
       },

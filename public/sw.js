@@ -1,5 +1,5 @@
-// EMPHSS Official PWA & Push Service Worker — Version v6 (Auto-Updating for All Devices)
-const SW_VERSION = "emphss-pwa-v6";
+// EMPHSS Official PWA & Push Service Worker — Version v7 (Auto-Updating for All Devices)
+const SW_VERSION = "emphss-pwa-v7";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -59,7 +59,7 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: payload.body,
-    icon: "/emphss-crest-192-v3.png?v=4",
+    icon: "/emphss-crest-192-v3.png?v=5",
     badge: "/icon.svg",
     tag: payload.tag,
     renotify: true,

@@ -246,12 +246,12 @@ export function StaffLoginForm({
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
         {/* Header */}
         <div className="bg-gradient-to-r from-[#0F2942] to-[#173E63] px-6 py-6 text-center text-white">
-          <div className="mx-auto h-14 w-14 overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-[#0A1628] shadow-md">
+          <div className="mx-auto h-16 w-16 overflow-hidden rounded-full drop-shadow-md">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/emphss-crest-v3.png"
+              src="/emphss-crest-v3.png?v=5"
               alt="EMPHSS Bawli Royal Crest"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain"
             />
           </div>
           <h1 className="font-heading mt-3 text-xl font-extrabold">

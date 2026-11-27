@@ -629,12 +629,12 @@ export function GlobalNotificationWatcher() {
         <div className="no-print pointer-events-none fixed right-0 bottom-3.5 left-0 z-[95] flex justify-center px-3 sm:bottom-5 sm:px-4">
           <div className="emphss-rise pointer-events-auto flex w-full max-w-md items-center justify-between gap-2.5 rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-[#061526] via-[#0F2942] to-[#163B5E] px-3.5 py-2.5 text-white shadow-[0_20px_50px_-10px_rgba(10,22,40,0.75)] sm:px-4 sm:py-3">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border-2 border-amber-400 bg-[#0A1628] shadow-sm">
+              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full drop-shadow-xs">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/emphss-crest-v3.png"
+                  src="/emphss-crest-v3.png?v=5"
                   alt="EMPHSS App Logo"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain"
                 />
               </div>
               <div className="min-w-0">
@@ -711,12 +711,12 @@ export function GlobalNotificationWatcher() {
             </button>
 
             <div className="flex flex-col items-center text-center">
-              <div className="h-20 w-20 overflow-hidden rounded-2xl border-2 border-amber-400 bg-[#0A1628] shadow-lg">
+              <div className="h-20 w-20 overflow-hidden rounded-full drop-shadow-lg">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/emphss-crest-v3.png"
+                  src="/emphss-crest-v3.png?v=5"
                   alt="EMPHSS Logo"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain"
                 />
               </div>
               <span className="mt-3 rounded-full bg-amber-400/20 px-3 py-0.5 text-[10px] font-extrabold tracking-widest text-amber-300 uppercase">
@@ -805,12 +805,12 @@ export function GlobalNotificationWatcher() {
             <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#071829] via-[#0F2942] to-[#163B5E] p-3.5 text-white sm:p-4">
               <div className="flex items-start gap-3">
                 {/* Official EMPHSS Royal Crest Shield Icon with Animated Badge */}
-                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-2xl border border-amber-400/80 bg-[#0A1628] shadow-md">
+                <div className="relative h-11 w-11 shrink-0 rounded-full drop-shadow-md">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/emphss-crest-v3.png"
+                    src="/emphss-crest-v3.png?v=5"
                     alt="EMPHSS Bawli Crest"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full rounded-full object-contain"
                   />
                   <span className="absolute -right-0.5 -bottom-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-amber-400 text-[#0F2942] shadow-2xs">
                     {activePopup.category === "Approval" ? (
@@ -932,12 +932,12 @@ export function NoticeBoardAppInstallCard() {
     <div className="mt-4 overflow-hidden rounded-2xl border-2 border-amber-400/90 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] p-4 text-white shadow-md sm:p-5">
       <div className="flex flex-col justify-between gap-3.5 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3.5">
-          <div className="h-13 w-13 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400 bg-[#0A1628] shadow-sm sm:h-14 sm:w-14">
+          <div className="h-13 w-13 shrink-0 overflow-hidden rounded-full drop-shadow-sm sm:h-14 sm:w-14">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/emphss-crest-v3.png"
+              src="/emphss-crest-v3.png?v=5"
               alt="EMPHSS Official App"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain"
             />
           </div>
           <div className="min-w-0">
@@ -1220,12 +1220,12 @@ export function NotificationBellButton({
           <div className="border-b-2 border-amber-400 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-4 py-3.5 text-white">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 shrink-0 overflow-hidden rounded-xl border border-amber-400 bg-[#0A1628]">
+                <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full drop-shadow-2xs">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/emphss-crest-v3.png"
+                    src="/emphss-crest-v3.png?v=5"
                     alt="EMPHSS"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain"
                   />
                 </div>
                 <div>

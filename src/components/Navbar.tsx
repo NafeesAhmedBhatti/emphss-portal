@@ -139,12 +139,12 @@ export function Navbar() {
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
           <Link href="/" className="group flex min-w-0 items-center gap-2.5">
-            <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/75 bg-[#0A1628] shadow-xs transition-transform group-hover:scale-105 sm:h-10 sm:w-10">
+            <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full drop-shadow-xs transition-transform group-hover:scale-105 sm:h-10 sm:w-10">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/emphss-crest-v3.png"
+                src="/emphss-crest-v3.png?v=5"
                 alt="EMPHSS Bawli Royal Crest"
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain"
               />
             </div>
             <div className="min-w-0 leading-tight">
