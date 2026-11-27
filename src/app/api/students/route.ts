@@ -197,7 +197,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Allocate unique EMPHSS-001, EMPHSS-002... referenceId with automatic P2002 retry
+    // Allocate unique EMPHSS-001, EMPHSS-002... referenceId (automatically fills any deleted gap like EMPHSS-010 first)
     let created = null;
     for (let attempt = 0; attempt < 5; attempt++) {
       const allIds = await prisma.student.findMany({
@@ -205,18 +205,23 @@ export async function POST(request: Request) {
         select: { referenceId: true },
       });
 
-      let maxNumber = 0;
+      const usedNumbers = new Set<number>();
       for (const row of allIds) {
         const match = row.referenceId.match(/^EMPHSS-(\d+)$/);
         if (match) {
           const num = Number.parseInt(match[1], 10);
-          if (!Number.isNaN(num) && num > maxNumber) {
-            maxNumber = num;
+          if (!Number.isNaN(num) && num > 0) {
+            usedNumbers.add(num);
           }
         }
       }
 
-      const referenceId = `EMPHSS-${String(maxNumber + 1).padStart(3, "0")}`;
+      let nextNumber = 1;
+      while (usedNumbers.has(nextNumber)) {
+        nextNumber += 1;
+      }
+
+      const referenceId = `EMPHSS-${String(nextNumber).padStart(3, "0")}`;
 
       try {
         created = await prisma.student.create({

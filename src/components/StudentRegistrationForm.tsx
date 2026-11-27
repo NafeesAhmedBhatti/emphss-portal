@@ -173,6 +173,14 @@ export function StudentRegistrationForm({
 
   function handleOpenPreview(e: React.FormEvent) {
     e.preventDefault();
+    setForm((prev) => ({
+      ...prev,
+      studentName: prev.studentName.trim().toUpperCase(),
+      fatherName: prev.fatherName.trim().toUpperCase(),
+      motherName: prev.motherName.trim().toUpperCase(),
+      address: prev.address.trim().toUpperCase(),
+      vehicleRoute: prev.vehicleRoute.trim().toUpperCase(),
+    }));
     const validationError = validateForm();
     if (validationError) {
       setError(validationError);

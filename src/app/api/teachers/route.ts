@@ -269,18 +269,23 @@ export async function POST(request: Request) {
         select: { teacherCode: true },
       });
 
-      let maxNum = 0;
+      const usedNums = new Set<number>();
       for (const row of allTeacherCodes) {
         const match = row.teacherCode.match(/^EMPHSS-T(\d+)$/);
         if (match) {
           const parsed = Number.parseInt(match[1], 10);
-          if (!Number.isNaN(parsed) && parsed > maxNum) {
-            maxNum = parsed;
+          if (!Number.isNaN(parsed) && parsed > 0) {
+            usedNums.add(parsed);
           }
         }
       }
 
-      const teacherCode = `EMPHSS-T${String(maxNum + 1).padStart(2, "0")}`;
+      let nextNum = 1;
+      while (usedNums.has(nextNum)) {
+        nextNum += 1;
+      }
+
+      const teacherCode = `EMPHSS-T${String(nextNum).padStart(2, "0")}`;
 
       try {
         teacher = await prisma.teacher.create({
