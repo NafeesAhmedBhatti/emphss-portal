@@ -68,6 +68,7 @@ export function AdminStudentsClient({
   const [editing, setEditing] = useState<StudentRecord | null>(null);
   const [idCardStudent, setIdCardStudent] = useState<StudentRecord | null>(null);
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [approvingAll, setApprovingAll] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -105,6 +106,40 @@ export function AdminStudentsClient({
     statusFilter,
     genderFilter,
   ]);
+
+  const pendingInFiltered = useMemo(
+    () => filtered.filter((s) => s.status === "Pending"),
+    [filtered]
+  );
+
+  async function handleApproveAllFiltered() {
+    if (pendingInFiltered.length === 0) return;
+    if (
+      !window.confirm(
+        `Approve all ${pendingInFiltered.length} pending student(s) currently shown? Each student will receive their official ID Card approval notification.`
+      )
+    ) {
+      return;
+    }
+    const targetIds = new Set(pendingInFiltered.map((s) => s.id));
+    setStudents((prev) =>
+      prev.map((s) => (targetIds.has(s.id) ? { ...s, status: "Active" } : s))
+    );
+    setApprovingAll(true);
+    try {
+      await Promise.all(
+        pendingInFiltered.map((stu) =>
+          fetch(`/api/admin/students/${stu.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "approve" }),
+          })
+        )
+      );
+    } finally {
+      setApprovingAll(false);
+    }
+  }
 
   async function handleQuickApprove(student: StudentRecord) {
     // Instant optimistic UI update so approval feels 0ms immediate
@@ -201,13 +236,28 @@ export function AdminStudentsClient({
           </p>
         </div>
 
-        <a
-          href={exportUrl}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] sm:w-auto"
-        >
-          <Download className="h-4 w-4 text-amber-400" />
-          Export Filtered CSV
-        </a>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {pendingInFiltered.length > 0 && (
+            <button
+              type="button"
+              disabled={approvingAll}
+              onClick={handleApproveAllFiltered}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60 sm:w-auto"
+            >
+              <Check className="h-4 w-4" />
+              {approvingAll
+                ? "Approving..."
+                : `Approve All Pending (${pendingInFiltered.length})`}
+            </button>
+          )}
+          <a
+            href={exportUrl}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] sm:w-auto"
+          >
+            <Download className="h-4 w-4 text-amber-400" />
+            Export Filtered CSV
+          </a>
+        </div>
       </div>
 
       {/* Filters Bar */}

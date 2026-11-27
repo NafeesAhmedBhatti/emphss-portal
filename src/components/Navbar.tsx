@@ -28,6 +28,25 @@ export function Navbar() {
 
   useEffect(() => {
     let mounted = true;
+    // Instant 0ms hydration from cached localStorage profile
+    if (typeof window !== "undefined") {
+      try {
+        const cachedRaw = window.localStorage.getItem("emphss_student_profile");
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached && cached.referenceId && cached.studentName) {
+            setActiveStudent({
+              referenceId: cached.referenceId,
+              studentName: cached.studentName,
+              photoData: cached.photoData || null,
+            });
+          }
+        }
+      } catch {
+        // Ignore parse errors
+      }
+    }
+
     function loadStudentBadge() {
       const savedToken =
         typeof window !== "undefined"
@@ -43,6 +62,14 @@ export function Navbar() {
           if (data.student) {
             if (typeof window !== "undefined") {
               window.localStorage.setItem("emphss_has_student", "1");
+              try {
+                window.localStorage.setItem(
+                  "emphss_student_profile",
+                  JSON.stringify(data.student)
+                );
+              } catch {
+                // Ignore quota exceeded
+              }
               if (data.studentToken) {
                 window.localStorage.setItem(
                   "emphss_student_token",

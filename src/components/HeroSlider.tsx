@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
   UserCheck,
+  UserPlus,
 } from "lucide-react";
 
 interface HeroSliderProps {
@@ -66,6 +67,28 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
 
   useEffect(() => {
     let mounted = true;
+    // Instant 0ms hydration from cached localStorage profile before network finishes
+    if (typeof window !== "undefined") {
+      try {
+        const cachedRaw = window.localStorage.getItem("emphss_student_profile");
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached && cached.referenceId && cached.studentName) {
+            setStudent({
+              referenceId: cached.referenceId,
+              studentName: cached.studentName,
+              currentClass: cached.currentClass || "—",
+              rollNumber: cached.rollNumber,
+              photoData: cached.photoData || null,
+              status: cached.status || "Active",
+            });
+          }
+        }
+      } catch {
+        // Ignore parse errors
+      }
+    }
+
     function loadLoggedStudent() {
       const savedToken =
         typeof window !== "undefined"
@@ -81,6 +104,14 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
           if (data.student) {
             if (typeof window !== "undefined") {
               window.localStorage.setItem("emphss_has_student", "1");
+              try {
+                window.localStorage.setItem(
+                  "emphss_student_profile",
+                  JSON.stringify(data.student)
+                );
+              } catch {
+                // Ignore quota exceeded
+              }
               if (data.studentToken) {
                 window.localStorage.setItem(
                   "emphss_student_token",
@@ -210,6 +241,13 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
                         className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
                       >
                         View Notice Board
+                      </Link>
+                      <Link
+                        href="/register"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-400/10 px-3.5 py-2.5 text-xs font-bold text-amber-200 backdrop-blur-sm transition-colors hover:bg-amber-400/20"
+                      >
+                        <UserPlus className="h-3.5 w-3.5 text-amber-300" />
+                        Register Another Student
                       </Link>
                     </>
                   ) : (

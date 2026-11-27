@@ -140,23 +140,62 @@ export async function POST(request: Request) {
       return privateJson({ success: true });
     }
 
-    if (action === "approve_all" && className) {
-      if (!CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
+    if (action === "approve_all") {
+      if (className && !CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
         return privateJson(
           { error: "Invalid class name." },
           { status: 400 }
         );
       }
-      if (!canApproveClass(authz, className)) {
+      if (!authz.isAdmin && (!className || !canApproveClass(authz, className))) {
         return privateJson(
           { error: "Only the assigned Form Teacher or Admin can approve this class." },
           { status: 403 }
         );
       }
+
+      const pendingWhere: Record<string, string> = { status: "Pending" };
+      if (className) {
+        pendingWhere.currentClass = className;
+      }
+
+      const pendingTargets = await prisma.student.findMany({
+        where: pendingWhere,
+        select: {
+          id: true,
+          referenceId: true,
+          studentName: true,
+          currentClass: true,
+        },
+      });
+
+      if (pendingTargets.length === 0) {
+        return privateJson({ success: true, count: 0 });
+      }
+
       const result = await prisma.student.updateMany({
-        where: { currentClass: className, status: "Pending" },
+        where: pendingWhere,
         data: { status: "Active" },
       });
+
+      const senderLabel = authz.isAdmin
+        ? "EMPHSS Administration"
+        : authz.teacher?.fullName
+          ? `${authz.teacher.fullName} (Form Teacher)`
+          : "Class Form Teacher";
+
+      for (const stu of pendingTargets) {
+        createNotificationAndDispatchPush({
+          title: `🎉 ID Card Approved — ${stu.studentName}!`,
+          message: `Congratulations! Your EMPHSS Student ID Card (${stu.referenceId} • Class ${stu.currentClass}) has been verified and is ready to download.`,
+          category: "Approval",
+          targetType: "STUDENT",
+          targetValue: stu.referenceId,
+          senderName: senderLabel,
+          linkUrl: "/student",
+        }).catch(() => {});
+      }
+
       return privateJson({ success: true, count: result.count });
     }
 
