@@ -741,10 +741,13 @@ export function StudentPortalClient() {
             <input
               type="text"
               required
+              autoCorrect="off"
+              spellCheck={false}
               value={motherName}
-              onChange={(e) => setMotherName(e.target.value.toUpperCase())}
+              onChange={(e) => setMotherName(e.target.value)}
+              onBlur={() => setMotherName((m) => m.toUpperCase())}
               placeholder="Registered mother's name"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase text-slate-900 outline-none focus:border-[#0F2942]"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase text-slate-900 outline-none placeholder:normal-case focus:border-[#0F2942]"
             />
           </div>
 

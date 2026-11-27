@@ -672,14 +672,22 @@ export function AdminStudentsClient({
                 </label>
                 <input
                   type="text"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={editing.studentName}
                   onChange={(e) =>
                     setEditing({
                       ...editing,
-                      studentName: e.target.value.toUpperCase(),
+                      studentName: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                  onBlur={() =>
+                    setEditing({
+                      ...editing,
+                      studentName: editing.studentName.toUpperCase(),
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 uppercase outline-none focus:border-[#0F2942]"
                 />
               </div>
 

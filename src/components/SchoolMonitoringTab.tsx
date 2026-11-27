@@ -128,20 +128,6 @@ export function SchoolMonitoringTab({
     [routeBreakdown]
   );
 
-  // Village / Area breakdown (Where students come from)
-  const villageBreakdown = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const s of students) {
-      const village = (s.address || "Bawli").trim().toUpperCase();
-      if (village) {
-        map.set(village, (map.get(village) ?? 0) + 1);
-      }
-    }
-    return Array.from(map.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([village, count]) => ({ village, count }));
-  }, [students]);
-
   // Top Universal Instant Search Results (Matches Student Name, ID, DOB, Father/Mother Name, Mobile, Village, Class, Roll, or Teacher Name/ID/Subject)
   const universalResults = useMemo(() => {
     const q = universalQuery.trim().toLowerCase();
@@ -784,7 +770,7 @@ export function SchoolMonitoringTab({
           )}
         </div>
 
-        {/* DRAWER 2: Transport & Area / Village Summary */}
+        {/* DRAWER 2: Transport Route Summary */}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
           <button
             type="button"
@@ -797,7 +783,7 @@ export function SchoolMonitoringTab({
               </div>
               <div className="min-w-0 flex-1">
                 <h2 className="font-heading text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-base">
-                  Transport Routes &amp; Villages
+                  Transport Routes Summary
                 </h2>
                 <p className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
                   {transportStudentsCount} on school van • {localStudentsCount}{" "}
@@ -823,7 +809,7 @@ export function SchoolMonitoringTab({
           </button>
 
           {openSection === "transport" && (
-            <div className="space-y-4 border-t border-slate-100 bg-slate-50/50 p-3.5 sm:p-4">
+            <div className="border-t border-slate-100 bg-slate-50/50 p-3.5 sm:p-4">
               {/* Van Routes */}
               <div>
                 <p className="mb-2 text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
@@ -851,31 +837,6 @@ export function SchoolMonitoringTab({
                         }`}
                       >
                         {count} student{count === 1 ? "" : "s"}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Where students come from (Villages) */}
-              <div className="border-t border-slate-200/70 pt-3">
-                <p className="mb-2 flex items-center gap-1 text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
-                  <MapPin className="h-3.5 w-3.5 text-amber-600" />
-                  Students by Village / Area (Tap any village)
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {villageBreakdown.map((v) => (
-                    <button
-                      key={v.village}
-                      type="button"
-                      onClick={() =>
-                        jumpToFilteredStudents({ query: v.village })
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs hover:border-[#0F2942]"
-                    >
-                      <span>{v.village}</span>
-                      <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900">
-                        {v.count}
                       </span>
                     </button>
                   ))}

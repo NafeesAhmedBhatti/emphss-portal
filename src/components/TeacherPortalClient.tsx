@@ -1385,11 +1385,19 @@ export function TeacherPortalClient({
                   </label>
                   <input
                     type="text"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={form.fullName}
                     onChange={(e) =>
                       setForm((p) => ({
                         ...p,
-                        fullName: e.target.value.toUpperCase(),
+                        fullName: e.target.value,
+                      }))
+                    }
+                    onBlur={() =>
+                      setForm((p) => ({
+                        ...p,
+                        fullName: p.fullName.toUpperCase(),
                       }))
                     }
                     placeholder="Enter full name"
@@ -1404,11 +1412,19 @@ export function TeacherPortalClient({
                     </label>
                     <input
                       type="text"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={form.fatherName}
                       onChange={(e) =>
                         setForm((p) => ({
                           ...p,
-                          fatherName: e.target.value.toUpperCase(),
+                          fatherName: e.target.value,
+                        }))
+                      }
+                      onBlur={() =>
+                        setForm((p) => ({
+                          ...p,
+                          fatherName: p.fatherName.toUpperCase(),
                         }))
                       }
                       placeholder="Enter father's name"
@@ -1421,11 +1437,19 @@ export function TeacherPortalClient({
                     </label>
                     <input
                       type="text"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={form.motherName}
                       onChange={(e) =>
                         setForm((p) => ({
                           ...p,
-                          motherName: e.target.value.toUpperCase(),
+                          motherName: e.target.value,
+                        }))
+                      }
+                      onBlur={() =>
+                        setForm((p) => ({
+                          ...p,
+                          motherName: p.motherName.toUpperCase(),
                         }))
                       }
                       placeholder="Enter mother's name"
@@ -1440,11 +1464,19 @@ export function TeacherPortalClient({
                   </label>
                   <input
                     type="text"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={form.address}
                     onChange={(e) =>
                       setForm((p) => ({
                         ...p,
-                        address: e.target.value.toUpperCase(),
+                        address: e.target.value,
+                      }))
+                    }
+                    onBlur={() =>
+                      setForm((p) => ({
+                        ...p,
+                        address: p.address.toUpperCase(),
                       }))
                     }
                     placeholder="e.g. Bawli / village name"

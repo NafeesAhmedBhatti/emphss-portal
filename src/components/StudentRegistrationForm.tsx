@@ -100,18 +100,7 @@ export function StudentRegistrationForm({
     key: K,
     value: FormState[K]
   ) => {
-    const upperKeys = new Set([
-      "studentName",
-      "fatherName",
-      "motherName",
-      "address",
-      "vehicleRoute",
-    ]);
-    const finalVal =
-      typeof value === "string" && upperKeys.has(key as string)
-        ? (value.toUpperCase() as FormState[K])
-        : value;
-    setForm((prev) => ({ ...prev, [key]: finalVal }));
+    setForm((prev) => ({ ...prev, [key]: value }));
     if (error) setError("");
   };
 
@@ -203,6 +192,11 @@ export function StudentRegistrationForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          studentName: form.studentName.trim().toUpperCase(),
+          fatherName: form.fatherName.trim().toUpperCase(),
+          motherName: form.motherName.trim().toUpperCase(),
+          address: form.address.trim().toUpperCase(),
+          vehicleRoute: form.vehicleRoute.trim().toUpperCase(),
           subjects: form.subjects.join(", "),
         }),
       });
@@ -431,10 +425,16 @@ export function StudentRegistrationForm({
               </label>
               <input
                 type="text"
+                autoComplete="name"
+                autoCorrect="off"
+                spellCheck={false}
                 value={form.studentName}
                 onChange={(e) => updateField("studentName", e.target.value)}
+                onBlur={() =>
+                  updateField("studentName", form.studentName.toUpperCase())
+                }
                 placeholder="Enter student's full name"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm uppercase text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               />
             </div>
 
@@ -664,10 +664,15 @@ export function StudentRegistrationForm({
               </label>
               <input
                 type="text"
+                autoCorrect="off"
+                spellCheck={false}
                 value={form.fatherName}
                 onChange={(e) => updateField("fatherName", e.target.value)}
+                onBlur={() =>
+                  updateField("fatherName", form.fatherName.toUpperCase())
+                }
                 placeholder="Enter father's name"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm uppercase text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               />
             </div>
 
@@ -677,10 +682,15 @@ export function StudentRegistrationForm({
               </label>
               <input
                 type="text"
+                autoCorrect="off"
+                spellCheck={false}
                 value={form.motherName}
                 onChange={(e) => updateField("motherName", e.target.value)}
+                onBlur={() =>
+                  updateField("motherName", form.motherName.toUpperCase())
+                }
                 placeholder="Enter mother's name"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm uppercase text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               />
             </div>
 
@@ -721,10 +731,13 @@ export function StudentRegistrationForm({
               </label>
               <input
                 type="text"
+                autoCorrect="off"
+                spellCheck={false}
                 value={form.address}
                 onChange={(e) => updateField("address", e.target.value)}
+                onBlur={() => updateField("address", form.address.toUpperCase())}
                 placeholder="e.g. Bawli / village name"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm uppercase text-slate-900 outline-none transition-all placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
               />
             </div>
 
@@ -832,10 +845,15 @@ export function StudentRegistrationForm({
                   </label>
                   <input
                     type="text"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={form.vehicleRoute}
                     onChange={(e) => updateField("vehicleRoute", e.target.value)}
+                    onBlur={() =>
+                      updateField("vehicleRoute", form.vehicleRoute.toUpperCase())
+                    }
                     placeholder="Select a route above or type stop name"
-                    className="w-full rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                    className="w-full rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm uppercase text-slate-900 outline-none placeholder:normal-case focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
                   />
                 </div>
               </div>

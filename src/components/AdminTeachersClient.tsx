@@ -562,14 +562,22 @@ export function AdminTeachersClient({
                 <input
                   type="text"
                   required
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={editingTeacher.fullName}
                   onChange={(e) =>
                     setEditingTeacher({
                       ...editingTeacher,
-                      fullName: e.target.value.toUpperCase(),
+                      fullName: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                  onBlur={() =>
+                    setEditingTeacher({
+                      ...editingTeacher,
+                      fullName: editingTeacher.fullName.toUpperCase(),
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 uppercase outline-none focus:border-[#0F2942]"
                 />
               </div>
 
@@ -626,14 +634,22 @@ export function AdminTeachersClient({
                   <input
                     type="text"
                     required
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={editingTeacher.qualification}
                     onChange={(e) =>
                       setEditingTeacher({
                         ...editingTeacher,
-                        qualification: e.target.value.toUpperCase(),
+                        qualification: e.target.value,
                       })
                     }
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                    onBlur={() =>
+                      setEditingTeacher({
+                        ...editingTeacher,
+                        qualification: editingTeacher.qualification.toUpperCase(),
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 uppercase outline-none focus:border-[#0F2942]"
                   />
                 </div>
                 <div>
@@ -663,14 +679,22 @@ export function AdminTeachersClient({
                   </label>
                   <input
                     type="text"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={editingTeacher.fatherName}
                     onChange={(e) =>
                       setEditingTeacher({
                         ...editingTeacher,
-                        fatherName: e.target.value.toUpperCase(),
+                        fatherName: e.target.value,
                       })
                     }
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                    onBlur={() =>
+                      setEditingTeacher({
+                        ...editingTeacher,
+                        fatherName: editingTeacher.fatherName.toUpperCase(),
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 uppercase outline-none focus:border-[#0F2942]"
                   />
                 </div>
                 <div>
@@ -679,14 +703,22 @@ export function AdminTeachersClient({
                   </label>
                   <input
                     type="text"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={editingTeacher.motherName}
                     onChange={(e) =>
                       setEditingTeacher({
                         ...editingTeacher,
-                        motherName: e.target.value.toUpperCase(),
+                        motherName: e.target.value,
                       })
                     }
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                    onBlur={() =>
+                      setEditingTeacher({
+                        ...editingTeacher,
+                        motherName: editingTeacher.motherName.toUpperCase(),
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 uppercase outline-none focus:border-[#0F2942]"
                   />
                 </div>
               </div>
@@ -697,14 +729,22 @@ export function AdminTeachersClient({
                 </label>
                 <input
                   type="text"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={editingTeacher.address}
                   onChange={(e) =>
                     setEditingTeacher({
                       ...editingTeacher,
-                      address: e.target.value.toUpperCase(),
+                      address: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                  onBlur={() =>
+                    setEditingTeacher({
+                      ...editingTeacher,
+                      address: editingTeacher.address.toUpperCase(),
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 uppercase outline-none focus:border-[#0F2942]"
                 />
               </div>
 
@@ -715,14 +755,22 @@ export function AdminTeachersClient({
                 <input
                   type="text"
                   required
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={editingTeacher.subjects}
                   onChange={(e) =>
                     setEditingTeacher({
                       ...editingTeacher,
-                      subjects: e.target.value.toUpperCase(),
+                      subjects: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
+                  onBlur={() =>
+                    setEditingTeacher({
+                      ...editingTeacher,
+                      subjects: editingTeacher.subjects.toUpperCase(),
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 uppercase outline-none focus:border-[#0F2942]"
                 />
               </div>
 
