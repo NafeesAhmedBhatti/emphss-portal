@@ -36,6 +36,7 @@ interface BeforeInstallPromptEvent extends Event {
 const SEEN_STORAGE_KEY = "emphss_seen_notification_ids_v1";
 const POPUP_SHOWN_STORAGE_KEY = "emphss_popup_notification_ids_v1";
 const OS_NOTIF_SHOWN_STORAGE_KEY = "emphss_os_notification_ids_v1";
+export const APP_INSTALLED_STORAGE_KEY = "emphss_pwa_installed_v1";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -69,13 +70,33 @@ function saveStoredIdSet(key: string, set: Set<string>) {
   }
 }
 
-function isRunningStandalone(): boolean {
+export function isEmphssAppInstalled(): boolean {
   if (typeof window === "undefined") return false;
   const nav = window.navigator as Navigator & { standalone?: boolean };
-  return (
+  const isStandalone =
     window.matchMedia("(display-mode: standalone)").matches ||
-    nav.standalone === true
-  );
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    window.matchMedia("(display-mode: minimal-ui)").matches ||
+    nav.standalone === true ||
+    window.location.search.includes("source=pwa");
+
+  if (isStandalone) {
+    try {
+      window.localStorage.setItem(APP_INSTALLED_STORAGE_KEY, "1");
+    } catch {
+      // ignore
+    }
+    return true;
+  }
+
+  try {
+    if (window.localStorage.getItem(APP_INSTALLED_STORAGE_KEY) === "1") {
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
 }
 
 export function GlobalNotificationWatcher() {
@@ -183,14 +204,36 @@ export function GlobalNotificationWatcher() {
   // Capture Android/Chrome beforeinstallprompt & global install triggers
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const standalone = isRunningStandalone();
-    setIsAppInstalled(standalone);
 
-    if (
-      !standalone &&
-      window.sessionStorage.getItem("emphss_app_bar_dismissed") !== "1"
-    ) {
-      setShowInstallBar(true);
+    function markInstalledEverywhere() {
+      try {
+        window.localStorage.setItem(APP_INSTALLED_STORAGE_KEY, "1");
+      } catch {
+        // ignore
+      }
+      setIsAppInstalled(true);
+      setShowInstallBar(false);
+      setShowInstallGuideModal(false);
+      setDeferredInstallPrompt(null);
+      window.dispatchEvent(new Event("emphss-app-installed-change"));
+    }
+
+    const alreadyInstalled = isEmphssAppInstalled();
+    setIsAppInstalled(alreadyInstalled);
+
+    // Check navigator.getInstalledRelatedApps() where supported on Android Chrome
+    const navWithRelated = window.navigator as Navigator & {
+      getInstalledRelatedApps?: () => Promise<unknown[]>;
+    };
+    if (typeof navWithRelated.getInstalledRelatedApps === "function") {
+      navWithRelated
+        .getInstalledRelatedApps()
+        .then((apps) => {
+          if (Array.isArray(apps) && apps.length > 0) {
+            markInstalledEverywhere();
+          }
+        })
+        .catch(() => {});
     }
 
     function handleBeforeInstallPrompt(e: Event) {
@@ -202,19 +245,23 @@ export function GlobalNotificationWatcher() {
           __emphssInstallPrompt?: BeforeInstallPromptEvent;
         }
       ).__emphssInstallPrompt = promptEvent;
-      if (!isRunningStandalone()) {
+      if (
+        !isEmphssAppInstalled() &&
+        window.sessionStorage.getItem("emphss_app_bar_dismissed") !== "1"
+      ) {
         setShowInstallBar(true);
       }
     }
 
     function handleAppInstalled() {
-      setIsAppInstalled(true);
-      setShowInstallBar(false);
-      setShowInstallGuideModal(false);
-      setDeferredInstallPrompt(null);
+      markInstalledEverywhere();
     }
 
     function handleTriggerInstallEvent() {
+      if (isEmphssAppInstalled()) {
+        markInstalledEverywhere();
+        return;
+      }
       const globalPrompt =
         deferredInstallPrompt ||
         (
@@ -223,15 +270,26 @@ export function GlobalNotificationWatcher() {
           }
         ).__emphssInstallPrompt;
       if (globalPrompt) {
-        globalPrompt.prompt().catch(() => {});
-      } else if (!isRunningStandalone()) {
+        globalPrompt
+          .prompt()
+          .then(() => globalPrompt.userChoice)
+          .then((choice) => {
+            if (choice.outcome === "accepted") {
+              markInstalledEverywhere();
+            }
+          })
+          .catch(() => {});
+      } else {
         setShowInstallGuideModal(true);
       }
     }
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
-    window.addEventListener("emphss-trigger-app-install", handleTriggerInstallEvent);
+    window.addEventListener(
+      "emphss-trigger-app-install",
+      handleTriggerInstallEvent
+    );
 
     return () => {
       window.removeEventListener(
@@ -456,8 +514,14 @@ export function GlobalNotificationWatcher() {
         await promptToUse.prompt();
         const choice = await promptToUse.userChoice;
         if (choice.outcome === "accepted") {
+          try {
+            window.localStorage.setItem(APP_INSTALLED_STORAGE_KEY, "1");
+          } catch {
+            // ignore
+          }
           setIsAppInstalled(true);
           setShowInstallBar(false);
+          window.dispatchEvent(new Event("emphss-app-installed-change"));
         }
         setDeferredInstallPrompt(null);
       } else {
@@ -639,13 +703,32 @@ export function GlobalNotificationWatcher() {
                 </button>
               )}
 
-            <button
-              type="button"
-              onClick={() => setShowInstallGuideModal(false)}
-              className="mt-3 w-full rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-md hover:bg-amber-300"
-            >
-              Got It
-            </button>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    window.localStorage.setItem(APP_INSTALLED_STORAGE_KEY, "1");
+                  } catch {
+                    // ignore
+                  }
+                  setIsAppInstalled(true);
+                  setShowInstallBar(false);
+                  setShowInstallGuideModal(false);
+                  window.dispatchEvent(new Event("emphss-app-installed-change"));
+                }}
+                className="flex-1 rounded-xl border border-white/20 bg-white/10 py-2.5 text-xs font-bold text-slate-200 hover:bg-white/20"
+              >
+                Already Installed
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowInstallGuideModal(false)}
+                className="flex-1 rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-md hover:bg-amber-300"
+              >
+                Got It
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -809,7 +892,7 @@ export function NotificationBellButton({
   }, []);
 
   useEffect(() => {
-    setIsStandaloneApp(isRunningStandalone());
+    setIsStandaloneApp(isEmphssAppInstalled());
     const initTimer = window.setTimeout(() => {
       loadNotifications();
     }, 100);
@@ -828,9 +911,16 @@ export function NotificationBellButton({
     function handlePushGranted() {
       setPushState("granted");
     }
+    function handleAppInstalledSync() {
+      setIsStandaloneApp(isEmphssAppInstalled());
+    }
     window.addEventListener("emphss-notifications-updated", handleDataEvent);
     window.addEventListener("emphss-notif-seen-change", handleSeenSync);
     window.addEventListener("emphss-push-granted", handlePushGranted);
+    window.addEventListener(
+      "emphss-app-installed-change",
+      handleAppInstalledSync
+    );
     return () => {
       window.clearTimeout(initTimer);
       window.removeEventListener(
@@ -839,6 +929,10 @@ export function NotificationBellButton({
       );
       window.removeEventListener("emphss-notif-seen-change", handleSeenSync);
       window.removeEventListener("emphss-push-granted", handlePushGranted);
+      window.removeEventListener(
+        "emphss-app-installed-change",
+        handleAppInstalledSync
+      );
     };
   }, [loadNotifications]);
 

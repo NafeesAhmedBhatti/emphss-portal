@@ -11,7 +11,10 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { NotificationBellButton } from "@/components/NotificationCenter";
+import {
+  isEmphssAppInstalled,
+  NotificationBellButton,
+} from "@/components/NotificationCenter";
 
 interface ActiveStudentBadge {
   referenceId: string;
@@ -22,10 +25,28 @@ interface ActiveStudentBadge {
 export function Navbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [appInstalled, setAppInstalled] = useState(false);
   const [activeStudent, setActiveStudent] = useState<ActiveStudentBadge | null>(
     null
   );
   const headerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setAppInstalled(isEmphssAppInstalled());
+    function handleAppInstalledSync() {
+      setAppInstalled(isEmphssAppInstalled());
+    }
+    window.addEventListener(
+      "emphss-app-installed-change",
+      handleAppInstalledSync
+    );
+    return () => {
+      window.removeEventListener(
+        "emphss-app-installed-change",
+        handleAppInstalledSync
+      );
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -138,6 +159,7 @@ export function Navbar() {
           <nav className="hidden items-center gap-1.5 lg:flex">
             <Link
               href="/"
+              prefetch={true}
               className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
                 isActive("/")
                   ? "bg-slate-100 text-[#0F2942]"
@@ -154,6 +176,7 @@ export function Navbar() {
             </Link>
             <Link
               href="/principal"
+              prefetch={true}
               className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
                 isActive("/principal")
                   ? "bg-slate-100 text-[#0F2942]"
@@ -166,6 +189,7 @@ export function Navbar() {
             {activeStudent ? (
               <Link
                 href="/student"
+                prefetch={true}
                 className="ml-1 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1 text-xs font-bold text-[#0F2942] shadow-2xs transition-all hover:border-[#0F2942]/30 hover:bg-white"
                 title="Open My Student ID Card"
               >
@@ -184,6 +208,7 @@ export function Navbar() {
             ) : (
               <Link
                 href="/student"
+                prefetch={true}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
                   isActive("/student")
                     ? "bg-slate-100 text-[#0F2942]"
@@ -197,6 +222,7 @@ export function Navbar() {
 
             <Link
               href="/login"
+              prefetch={true}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
                 isActive("/login") || pathname.startsWith("/teacher")
                   ? "bg-slate-100 text-[#0F2942]"
@@ -256,6 +282,7 @@ export function Navbar() {
             <div className="flex flex-col gap-1">
               <Link
                 href="/"
+                prefetch={true}
                 onClick={() => setOpen(false)}
                 className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
@@ -270,6 +297,7 @@ export function Navbar() {
               </Link>
               <Link
                 href="/principal"
+                prefetch={true}
                 onClick={() => setOpen(false)}
                 className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
@@ -277,6 +305,7 @@ export function Navbar() {
               </Link>
               <Link
                 href="/student"
+                prefetch={true}
                 onClick={() => setOpen(false)}
                 className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
               >
@@ -287,6 +316,7 @@ export function Navbar() {
               </Link>
               <Link
                 href="/register"
+                prefetch={true}
                 onClick={() => setOpen(false)}
                 className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
               >
@@ -295,23 +325,26 @@ export function Navbar() {
               </Link>
               <Link
                 href="/login"
+                prefetch={true}
                 onClick={() => setOpen(false)}
                 className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
               >
                 <ShieldCheck className="h-4 w-4 text-amber-600" />
                 Faculty &amp; Staff Portal
               </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  window.dispatchEvent(new Event("emphss-trigger-app-install"));
-                }}
-                className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2942] to-[#163B5E] px-3.5 py-2.5 text-sm font-bold text-amber-300 shadow-xs"
-              >
-                <Download className="h-4 w-4 text-amber-400" />
-                Install Official EMPHSS App
-              </button>
+              {!appInstalled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    window.dispatchEvent(new Event("emphss-trigger-app-install"));
+                  }}
+                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2942] to-[#163B5E] px-3.5 py-2.5 text-sm font-bold text-amber-300 shadow-xs"
+                >
+                  <Download className="h-4 w-4 text-amber-400" />
+                  Install Official EMPHSS App
+                </button>
+              )}
             </div>
           </div>
         )}

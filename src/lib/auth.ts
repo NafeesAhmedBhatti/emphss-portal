@@ -108,12 +108,6 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (!token) return null;
   const session = await verifySessionToken(token);
   if (!session) return null;
-
-  const currentVersion = await getCurrentSessionVersion();
-  if (currentVersion !== null && session.v !== currentVersion) {
-    return null;
-  }
-
   return session;
 }
 

@@ -31,30 +31,35 @@ export function Footer() {
           <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-slate-700 md:flex md:flex-wrap md:items-center md:gap-5 md:text-sm md:text-slate-600">
             <Link
               href="/"
+              prefetch={true}
               className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center transition-colors hover:border-slate-300 hover:text-[#0F2942] md:rounded-none md:border-0 md:bg-transparent md:p-0"
             >
               Home
             </Link>
             <Link
               href="/principal"
+              prefetch={true}
               className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center transition-colors hover:border-slate-300 hover:text-[#0F2942] md:rounded-none md:border-0 md:bg-transparent md:p-0"
             >
               Principal&apos;s Desk
             </Link>
             <Link
               href="/student"
+              prefetch={true}
               className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center transition-colors hover:border-slate-300 hover:text-[#0F2942] md:rounded-none md:border-0 md:bg-transparent md:p-0"
             >
               My ID Card
             </Link>
             <Link
               href="/register"
+              prefetch={true}
               className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center transition-colors hover:border-slate-300 hover:text-[#0F2942] md:rounded-none md:border-0 md:bg-transparent md:p-0"
             >
               Student Form
             </Link>
             <Link
               href="/login"
+              prefetch={true}
               className="col-span-2 rounded-xl border border-amber-300/80 bg-amber-50/80 px-3 py-2 text-center font-bold text-[#0F2942] transition-colors hover:border-amber-400 hover:bg-amber-100/70 md:col-span-1 md:rounded-lg md:px-3 md:py-1.5"
             >
               Staff &amp; Admin Portal

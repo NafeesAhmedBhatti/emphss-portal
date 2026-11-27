@@ -14,40 +14,28 @@ import { StaffLoginForm } from "@/components/StaffLoginForm";
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
-  const session = await getSession();
-  if (session?.role === "admin") {
-    redirect("/admin");
-  }
-  if (session?.role === "teacher") {
-    if (session.teacherId) {
-      const active = await withFastFallback(
-        prisma.teacher.findUnique({
-          where: { id: session.teacherId },
-          select: { id: true, isActive: true, pinVersion: true },
-        }),
-        2000,
-        null
-      );
-      if (active && active.isActive && active.pinVersion === session.tv) {
-        redirect("/teacher/dashboard");
-      }
-    } else if (session.pendingPinHash) {
-      redirect("/teacher/dashboard");
-    }
-  }
-
-  // Check if this teacher already has a registered Teacher ID in the database (after Sign Out)
-  const [settings, cookieStore] = await Promise.all([
+  const [session, cookieStore, settings] = await Promise.all([
+    getSession(),
+    cookies(),
     withFastFallback(
       prisma.schoolSettings.findUnique({
         where: { id: "main" },
         select: { teacherRegistrationOpen: true },
       }),
-      2000,
+      1500,
       null
     ),
-    cookies(),
   ]);
+
+  if (session?.role === "admin") {
+    redirect("/admin");
+  }
+  if (session?.role === "teacher") {
+    if (session.teacherId || session.pendingPinHash) {
+      redirect("/teacher/dashboard");
+    }
+  }
+
   const teacherRegistrationOpen = settings?.teacherRegistrationOpen ?? true;
   const deviceToken = cookieStore.get(TEACHER_DEVICE_COOKIE_NAME)?.value;
   const deviceTeacherId = deviceToken
@@ -74,7 +62,7 @@ export default async function LoginPage() {
           isActive: true,
         },
       }),
-      2000,
+      1500,
       null
     );
     if (dbTeacher && dbTeacher.isActive && dbTeacher.pinHash) {

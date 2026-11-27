@@ -43,7 +43,10 @@ import { AwardRollClient } from "@/components/AwardRollClient";
 import { CustomSelect } from "@/components/CustomSelect";
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
 import { SchoolMonitoringTab } from "@/components/SchoolMonitoringTab";
-import { NotificationBellButton } from "@/components/NotificationCenter";
+import {
+  isEmphssAppInstalled,
+  NotificationBellButton,
+} from "@/components/NotificationCenter";
 
 const TEACHER_SUBJECT_SUGGESTIONS = [
   "English",
@@ -196,7 +199,25 @@ export function TeacherPortalClient({
 }) {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [appInstalled, setAppInstalled] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setAppInstalled(isEmphssAppInstalled());
+    function handleAppInstalledSync() {
+      setAppInstalled(isEmphssAppInstalled());
+    }
+    window.addEventListener(
+      "emphss-app-installed-change",
+      handleAppInstalledSync
+    );
+    return () => {
+      window.removeEventListener(
+        "emphss-app-installed-change",
+        handleAppInstalledSync
+      );
+    };
+  }, []);
 
   // Automatically close mobile burger menu when tapping anywhere outside the header
   useEffect(() => {
@@ -1055,17 +1076,19 @@ export function TeacherPortalClient({
                 <ArrowUpRight className="h-4 w-4 text-amber-300" />
                 Student / Main Website
               </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  window.dispatchEvent(new Event("emphss-trigger-app-install"));
-                }}
-                className="flex items-center gap-2.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2.5 text-left text-sm font-bold text-amber-300 hover:bg-amber-400/25"
-              >
-                <Download className="h-4 w-4 text-amber-400" />
-                Install Official EMPHSS App
-              </button>
+              {!appInstalled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    window.dispatchEvent(new Event("emphss-trigger-app-install"));
+                  }}
+                  className="flex items-center gap-2.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2.5 text-left text-sm font-bold text-amber-300 hover:bg-amber-400/25"
+                >
+                  <Download className="h-4 w-4 text-amber-400" />
+                  Install Official EMPHSS App
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
