@@ -249,7 +249,7 @@ export function StaffLoginForm({
           <div className="mx-auto h-14 w-14 overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-[#0A1628] shadow-md">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/emphss-logo.png"
+              src="/emphss-crest-v3.png"
               alt="EMPHSS Bawli Royal Crest"
               className="h-full w-full object-cover"
             />

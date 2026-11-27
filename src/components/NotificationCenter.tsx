@@ -397,8 +397,44 @@ export function GlobalNotificationWatcher() {
   }, [syncBrowserPushSubscription, dispatchChromeSystemNotification]);
 
   useEffect(() => {
+    let swReg: ServiceWorkerRegistration | null = null;
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .then((reg) => {
+          swReg = reg;
+          reg.update().catch(() => {});
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: "SKIP_WAITING" });
+          }
+          reg.addEventListener("updatefound", () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener("statechange", () => {
+              if (
+                newWorker.state === "installed" &&
+                navigator.serviceWorker.controller
+              ) {
+                newWorker.postMessage({ type: "SKIP_WAITING" });
+              }
+            });
+          });
+        })
+        .catch(() => {});
+
+      const handleSwMessage = (event: MessageEvent) => {
+        if (event.data && event.data.type === "EMPHSS_SW_UPDATED") {
+          const v = String(event.data.version || "");
+          const lastReloadedVersion = window.sessionStorage.getItem(
+            "emphss_sw_reloaded_version"
+          );
+          if (v && lastReloadedVersion !== v) {
+            window.sessionStorage.setItem("emphss_sw_reloaded_version", v);
+            window.location.reload();
+          }
+        }
+      };
+      navigator.serviceWorker.addEventListener("message", handleSwMessage);
     }
 
     // Check url query for ?install=app
@@ -416,10 +452,18 @@ export function GlobalNotificationWatcher() {
     }, 500);
 
     // Poll every 12 seconds + immediately on visibilitychange / focus when phone screen turns back on
-    const interval = window.setInterval(checkNotifications, 12_000);
+    const interval = window.setInterval(() => {
+      checkNotifications();
+      if (swReg) {
+        swReg.update().catch(() => {});
+      }
+    }, 12_000);
     function handleWakeUp() {
       if (document.visibilityState === "visible") {
         checkNotifications();
+        if (swReg) {
+          swReg.update().catch(() => {});
+        }
       }
     }
     document.addEventListener("visibilitychange", handleWakeUp);
@@ -554,7 +598,7 @@ export function GlobalNotificationWatcher() {
               <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border-2 border-amber-400 bg-[#0A1628] shadow-sm">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/emphss-logo.png"
+                  src="/emphss-crest-v3.png"
                   alt="EMPHSS App Logo"
                   className="h-full w-full object-cover"
                 />
@@ -749,7 +793,7 @@ export function GlobalNotificationWatcher() {
                 <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-2xl border border-amber-400/80 bg-[#0A1628] shadow-md">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/emphss-logo.png"
+                    src="/emphss-crest-v3.png"
                     alt="EMPHSS Bawli Crest"
                     className="h-full w-full object-cover"
                   />

@@ -137,7 +137,7 @@ export function Navbar() {
             <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/75 bg-[#0A1628] shadow-xs transition-transform group-hover:scale-105 sm:h-10 sm:w-10">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/emphss-logo.png"
+                src="/emphss-crest-v3.png"
                 alt="EMPHSS Bawli Royal Crest"
                 className="h-full w-full object-cover"
               />

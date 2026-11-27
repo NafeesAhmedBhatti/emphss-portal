@@ -109,7 +109,7 @@ export function AdminShell({
             <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/80 bg-[#0A1628] shadow-xs sm:h-10 sm:w-10">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/emphss-logo.png"
+                src="/emphss-crest-v3.png"
                 alt="EMPHSS Bawli Royal Crest"
                 className="h-full w-full object-cover"
               />

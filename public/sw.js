@@ -1,14 +1,38 @@
+// EMPHSS Official PWA & Push Service Worker — Version v3 (Auto-Updating for All Devices)
+const SW_VERSION = "emphss-pwa-v3";
+
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      if ("caches" in self) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      await self.clients.claim();
+      const windowClients = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      for (const client of windowClients) {
+        client.postMessage({ type: "EMPHSS_SW_UPDATED", version: SW_VERSION });
+      }
+    })()
+  );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 // Required fetch handler so Chrome / Android recognizes the site as a 100% installable PWA
 self.addEventListener("fetch", () => {
-  // Network-first default behavior handled natively by browser
+  // Always use fresh live network response so installed apps never get stuck on stale HTML
 });
 
 self.addEventListener("push", (event) => {
@@ -35,7 +59,7 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: payload.body,
-    icon: "/emphss-logo-192.png",
+    icon: "/emphss-crest-192-v3.png",
     badge: "/icon.svg",
     tag: payload.tag,
     renotify: true,
@@ -49,7 +73,8 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/";
+  const targetUrl =
+    (event.notification.data && event.notification.data.url) || "/";
 
   event.waitUntil(
     self.clients

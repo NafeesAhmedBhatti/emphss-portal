@@ -11,7 +11,7 @@ export function Footer() {
             <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-amber-400/75 bg-[#0A1628] shadow-xs">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/emphss-logo.png"
+                src="/emphss-crest-v3.png"
                 alt="EMPHSS Bawli Royal Crest"
                 className="h-full w-full object-cover"
               />
