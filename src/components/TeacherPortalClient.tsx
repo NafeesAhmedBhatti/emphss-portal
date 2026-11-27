@@ -38,6 +38,7 @@ import {
 } from "@/lib/constants";
 import { compressStudentPhoto } from "@/lib/image-utils";
 import { IdCardPreview } from "@/components/IdCardPreview";
+import { StudentReportCard } from "@/components/StudentReportCard";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { CustomSelect } from "@/components/CustomSelect";
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
@@ -251,6 +252,19 @@ export function TeacherPortalClient({
   const [idCardTeacher, setIdCardTeacher] = useState<TeacherRecord | null>(
     null
   );
+  const [reportCardStudent, setReportCardStudent] = useState<{
+    referenceId: string;
+    studentName: string;
+  } | null>(null);
+  const [deleteStudentModal, setDeleteStudentModal] = useState<{
+    id: string;
+    referenceId: string;
+    studentName: string;
+    currentClass: string;
+    mode: "reject_pending" | "delete_active";
+    reason: string;
+    busy: boolean;
+  } | null>(null);
 
   const [verifiedTeacherId, setVerifiedTeacherId] = useState<string>(
     initialVerifiedTeacherId
@@ -773,30 +787,61 @@ export function TeacherPortalClient({
     }
   }
 
-  async function handleDeleteApprovedStudent(stu: {
-    id: string;
-    studentName: string;
-    referenceId: string;
-  }) {
-    if (
-      !window.confirm(
-        `Permanently delete ${stu.studentName} (${stu.referenceId}) from your class? This cannot be undone.`
-      )
-    ) {
-      return;
-    }
-    setApprovalBusyId(stu.id);
+  function openTeacherDeleteModal(
+    stu: {
+      id: string;
+      referenceId: string;
+      studentName: string;
+      currentClass: string;
+    },
+    mode: "reject_pending" | "delete_active"
+  ) {
+    setDeleteStudentModal({
+      id: stu.id,
+      referenceId: stu.referenceId,
+      studentName: stu.studentName,
+      currentClass: stu.currentClass,
+      mode,
+      reason: "Wrong or unclear student photo / incorrect details in form",
+      busy: false,
+    });
+  }
+
+  async function handleConfirmTeacherDelete(e: React.FormEvent) {
+    e.preventDefault();
+    if (!deleteStudentModal) return;
+    const target = deleteStudentModal;
+    const cleanReason =
+      target.reason.trim() ||
+      "Incorrect details found during Form Teacher verification.";
+
+    setDeleteStudentModal((prev) => (prev ? { ...prev, busy: true } : null));
+    setApprovalBusyId(target.id);
     try {
       const res = await fetch("/api/teacher/approvals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "delete_student", studentId: stu.id }),
+        body: JSON.stringify({
+          action:
+            target.mode === "reject_pending" ? "reject" : "delete_student",
+          studentId: target.id,
+          className: target.currentClass,
+          reason: cleanReason,
+        }),
       });
       if (res.ok) {
-        setStudents((prev) => prev.filter((s) => s.id !== stu.id));
+        if (target.mode === "reject_pending") {
+          setPendingStudents((prev) => prev.filter((p) => p.id !== target.id));
+        } else {
+          setStudents((prev) => prev.filter((s) => s.id !== target.id));
+        }
+        setDeleteStudentModal(null);
       } else {
         const data = await res.json().catch(() => ({}));
         window.alert(data.error || "Unable to delete this student.");
+        setDeleteStudentModal((prev) =>
+          prev ? { ...prev, busy: false } : null
+        );
       }
     } finally {
       setApprovalBusyId(null);
@@ -2151,9 +2196,11 @@ export function TeacherPortalClient({
                     <button
                       type="button"
                       disabled={approvalBusyId === stu.id}
-                      onClick={() => handleApprovalAction("reject", stu.id)}
+                      onClick={() =>
+                        openTeacherDeleteModal(stu, "reject_pending")
+                      }
                       className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold whitespace-nowrap text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
-                      title="Delete Fake Entry"
+                      title="Delete With Reason"
                     >
                       <Trash2 className="h-3.5 w-3.5 shrink-0" />
                       <span>Delete</span>
@@ -2401,27 +2448,43 @@ export function TeacherPortalClient({
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setNotifyModal({
-                          targetType: "STUDENT",
-                          targetValue: s.referenceId,
-                          recipientLabel: `${s.studentName} (${s.referenceId} • Class ${s.currentClass})`,
-                          title: `Message from ${
-                            activeTeacher?.fullName || "Faculty"
-                          }`,
-                          message: "",
-                          sending: false,
-                          feedback: "",
-                        })
-                      }
-                      className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 text-[11px] font-bold whitespace-nowrap text-white shadow-2xs transition-colors hover:bg-[#163B5E]"
-                    >
-                      <BellRing className="h-3.5 w-3.5 text-amber-400" />
-                      <span>Send Notification</span>
-                    </button>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setReportCardStudent({
+                            referenceId: s.referenceId,
+                            studentName: s.studentName,
+                          })
+                        }
+                        className="inline-flex h-8 items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-100"
+                      >
+                        <Award className="h-3.5 w-3.5 text-amber-600" />
+                        <span>Report Card</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNotifyModal({
+                            targetType: "STUDENT",
+                            targetValue: s.referenceId,
+                            recipientLabel: `${s.studentName} (${s.referenceId} • Class ${s.currentClass})`,
+                            title: `Message from ${
+                              activeTeacher?.fullName || "Faculty"
+                            }`,
+                            message: "",
+                            sending: false,
+                            feedback: "",
+                          })
+                        }
+                        className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#0F2942] px-2.5 text-[11px] font-bold whitespace-nowrap text-white shadow-2xs transition-colors hover:bg-[#163B5E]"
+                      >
+                        <BellRing className="h-3.5 w-3.5 text-amber-400" />
+                        <span>Alert</span>
+                      </button>
+                    </div>
 
                     {(role === "admin" ||
                       (activeTeacher?.formTeacherClass &&
@@ -2429,7 +2492,7 @@ export function TeacherPortalClient({
                       <button
                         type="button"
                         disabled={approvalBusyId === s.id}
-                        onClick={() => handleDeleteApprovedStudent(s)}
+                        onClick={() => openTeacherDeleteModal(s, "delete_active")}
                         className="inline-flex h-8 items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-[11px] font-bold whitespace-nowrap text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
                       >
                         {approvalBusyId === s.id ? (
@@ -2603,6 +2666,136 @@ export function TeacherPortalClient({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Teacher Delete Student With Reason Modal */}
+      {deleteStudentModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b-2 border-rose-500 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-5 py-4 text-white">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500 text-white">
+                  <Trash2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-heading text-sm font-extrabold text-white sm:text-base">
+                    Delete Student ID &amp; Send Reason
+                  </h3>
+                  <p className="text-[11px] text-amber-200">
+                    {deleteStudentModal.studentName} ({deleteStudentModal.referenceId} • Class{" "}
+                    {deleteStudentModal.currentClass})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteStudentModal(null)}
+                className="rounded-xl bg-white/10 p-1.5 text-slate-200 hover:bg-white/20 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleConfirmTeacherDelete}
+              className="space-y-3.5 p-5"
+            >
+              <p className="text-xs leading-relaxed text-slate-600">
+                Select or write why this student&apos;s ID is being deleted. The
+                student will see this exact reason on their screen and be asked
+                to fill the form again.
+              </p>
+
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "Wrong / unclear student photo uploaded",
+                  "Incorrect Class or Roll Number entered",
+                  "Spelling mistake in Student or Parent Name",
+                  "Duplicate or fake registration entry",
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() =>
+                      setDeleteStudentModal((prev) =>
+                        prev ? { ...prev, reason: preset } : null
+                      )
+                    }
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      deleteStudentModal.reason === preset
+                        ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Reason Shown to Student *
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  value={deleteStudentModal.reason}
+                  onChange={(e) =>
+                    setDeleteStudentModal((prev) =>
+                      prev ? { ...prev, reason: e.target.value } : null
+                    )
+                  }
+                  placeholder="Write reason why this ID is being deleted..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={deleteStudentModal.busy}
+                  onClick={() => setDeleteStudentModal(null)}
+                  className="rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={deleteStudentModal.busy}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {deleteStudentModal.busy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>Delete &amp; Notify Student</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Student Report Card Preview Modal inside Teacher Portal */}
+      {reportCardStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-[#F8FAFC] p-4 shadow-2xl sm:p-6">
+            <div className="no-print mb-3 flex items-center justify-between">
+              <h3 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                Report Card — {reportCardStudent.studentName} ({reportCardStudent.referenceId})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReportCardStudent(null)}
+                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:text-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <StudentReportCard referenceId={reportCardStudent.referenceId} />
           </div>
         </div>
       )}

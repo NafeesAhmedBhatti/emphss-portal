@@ -115,6 +115,37 @@ export async function POST(request: Request) {
     }
 
     if (!student) {
+      // Check if this student's ID was deleted by Teacher or Admin and show the exact deletion reason
+      const deletedMatch = await prisma.deletedStudentNotice.findFirst({
+        where:
+          lookupMode === "class_roll"
+            ? {
+                currentClass,
+                rollNumber,
+                dateOfBirth,
+                mobileNumber,
+              }
+            : {
+                referenceId,
+                dateOfBirth,
+                mobileNumber,
+              },
+        orderBy: { deletedAt: "desc" },
+      });
+
+      if (
+        deletedMatch &&
+        deletedMatch.motherName.trim().toLowerCase() === motherName
+      ) {
+        return privateJson(
+          {
+            deletedNotice: deletedMatch,
+            error: `Your Student ID (${deletedMatch.referenceId}) was deleted by ${deletedMatch.deletedBy}. Reason: "${deletedMatch.reason}". Please fill the Student Form again with correct details.`,
+          },
+          { status: 410 }
+        );
+      }
+
       return privateJson(
         {
           error:

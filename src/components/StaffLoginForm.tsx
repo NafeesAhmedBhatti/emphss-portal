@@ -45,13 +45,7 @@ export function StaffLoginForm({
   // - If first-ever time and registration open -> "first_password" -> then "set_pin"
   const [teacherStep, setTeacherStep] = useState<
     "known_pin" | "first_password" | "set_pin" | "other_device_pin"
-  >(
-    initialKnownTeacher
-      ? "known_pin"
-      : teacherRegistrationOpen
-      ? "first_password"
-      : "other_device_pin"
-  );
+  >(initialKnownTeacher ? "known_pin" : "other_device_pin");
 
   const [schoolPassword, setSchoolPassword] = useState("");
   const [newPin, setNewPin] = useState("");
@@ -378,11 +372,7 @@ export function StaffLoginForm({
                       setKnownTeacher(null);
                       setPinInput("");
                       setError("");
-                      setTeacherStep(
-                        teacherRegistrationOpen
-                          ? "first_password"
-                          : "other_device_pin"
-                      );
+                      setTeacherStep("other_device_pin");
                     }}
                     className="text-xs font-semibold text-slate-500 hover:text-[#0F2942] hover:underline"
                   >

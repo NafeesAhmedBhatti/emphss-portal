@@ -8,11 +8,9 @@ function getOptimizedDatabaseUrl(rawUrl: string | undefined): string | undefined
       parsed.searchParams.set("pgbouncer", "true");
     }
     parsed.searchParams.set("connect_timeout", "5");
-    parsed.searchParams.set("pool_timeout", "5");
-    parsed.searchParams.set("socket_timeout", "8");
-    if (!parsed.searchParams.has("connection_limit")) {
-      parsed.searchParams.set("connection_limit", "3");
-    }
+    parsed.searchParams.set("pool_timeout", "8");
+    parsed.searchParams.set("socket_timeout", "10");
+    parsed.searchParams.set("connection_limit", "15");
     // channel_binding=require causes SCRAM-SHA-256-PLUS negotiation stalls on PgBouncer poolers
     parsed.searchParams.delete("channel_binding");
     return parsed.toString();

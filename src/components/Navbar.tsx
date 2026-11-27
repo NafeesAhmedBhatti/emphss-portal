@@ -8,6 +8,7 @@ import {
   UserPlus,
   CreditCard,
   ShieldCheck,
+  Trophy,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NotificationBellButton } from "@/components/NotificationCenter";
@@ -190,6 +191,18 @@ export function Navbar() {
             >
               Principal
             </Link>
+            <Link
+              href="/hall-of-fame"
+              prefetch={true}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+                isActive("/hall-of-fame")
+                  ? "bg-slate-100 text-[#0F2942]"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              <Trophy className="h-4 w-4 text-amber-600" />
+              Hall of Fame
+            </Link>
 
             {activeStudent ? (
               <Link
@@ -307,6 +320,15 @@ export function Navbar() {
                 className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Principal&apos;s Desk
+              </Link>
+              <Link
+                href="/hall-of-fame"
+                prefetch={true}
+                onClick={() => setOpen(false)}
+                className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
+              >
+                <Trophy className="h-4 w-4 text-amber-600" />
+                Hall of Fame (School Toppers)
               </Link>
               <Link
                 href="/student"

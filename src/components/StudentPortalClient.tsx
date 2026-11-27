@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
+  Award,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -17,6 +18,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { IdCardPreview } from "@/components/IdCardPreview";
+import { StudentReportCard } from "@/components/StudentReportCard";
 import { DobPicker } from "@/components/DobPicker";
 import { CustomSelect } from "@/components/CustomSelect";
 import {
@@ -55,6 +57,17 @@ interface CorrectionReqItem {
   createdAt: string;
 }
 
+interface DeletedNoticeInfo {
+  id: string;
+  referenceId: string;
+  studentName: string;
+  currentClass: string;
+  rollNumber: number;
+  reason: string;
+  deletedBy: string;
+  deletedAt: string;
+}
+
 const CORRECTION_FIELDS = [
   { value: "studentName", label: "Student Name" },
   { value: "rollNumber", label: "Class Roll Number" },
@@ -68,6 +81,10 @@ const CORRECTION_FIELDS = [
 
 export function StudentPortalClient() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [activeStudentTab, setActiveStudentTab] = useState<"idcard" | "result">(
+    () => (searchParams.get("tab") === "result" ? "result" : "idcard")
+  );
   const [initializing, setInitializing] = useState(true);
   const [lookupMode, setLookupMode] = useState<"class_roll" | "reference_id">(
     "class_roll"
@@ -120,6 +137,9 @@ export function StudentPortalClient() {
   const [submittingCorr, setSubmittingCorr] = useState(false);
   const [corrMsg, setCorrMsg] = useState("");
   const [corrections, setCorrections] = useState<CorrectionReqItem[]>([]);
+  const [deletedNotice, setDeletedNotice] = useState<DeletedNoticeInfo | null>(
+    null
+  );
 
   const [checkingApproval, setCheckingApproval] = useState(false);
 
@@ -140,8 +160,17 @@ export function StudentPortalClient() {
       if (data.student) {
         persistStudentLocally(data.student, data.studentToken);
         setStudent(data.student);
+        setDeletedNotice(null);
         if (Array.isArray(data.corrections)) {
           setCorrections(data.corrections);
+        }
+      } else if (data.deletedNotice) {
+        setStudent(null);
+        setDeletedNotice(data.deletedNotice);
+        if (typeof window !== "undefined") {
+          window.localStorage.removeItem("emphss_has_student");
+          window.localStorage.removeItem("emphss_student_profile");
+          window.dispatchEvent(new Event("emphss-student-auth"));
         }
       }
     } catch {
@@ -150,6 +179,15 @@ export function StudentPortalClient() {
       if (!silent) setCheckingApproval(false);
     }
   }
+
+  useEffect(() => {
+    const tabParam = searchParams.get("tab");
+    if (tabParam === "result") {
+      setActiveStudentTab("result");
+    } else if (tabParam === "idcard") {
+      setActiveStudentTab("idcard");
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     let active = true;
@@ -163,8 +201,17 @@ export function StudentPortalClient() {
         if (data.student) {
           persistStudentLocally(data.student, data.studentToken);
           setStudent(data.student);
+          setDeletedNotice(null);
           if (Array.isArray(data.corrections)) {
             setCorrections(data.corrections);
+          }
+        } else if (data.deletedNotice) {
+          setStudent(null);
+          setDeletedNotice(data.deletedNotice);
+          if (typeof window !== "undefined") {
+            window.localStorage.removeItem("emphss_has_student");
+            window.localStorage.removeItem("emphss_student_profile");
+            window.dispatchEvent(new Event("emphss-student-auth"));
           }
         }
       })
@@ -210,11 +257,15 @@ export function StudentPortalClient() {
 
       const data = await res.json();
       if (!res.ok) {
+        if (data.deletedNotice) {
+          setDeletedNotice(data.deletedNotice);
+        }
         setError(data.error || "Unable to find your student profile.");
         setLoading(false);
         return;
       }
 
+      setDeletedNotice(null);
       persistStudentLocally(data.student, data.studentToken);
       setStudent(data.student);
       router.refresh();
@@ -282,6 +333,83 @@ export function StudentPortalClient() {
       <div className="flex items-center justify-center py-16 text-sm text-slate-500">
         <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#0F2942]" />
         Loading Student Portal...
+      </div>
+    );
+  }
+
+  if (!student && deletedNotice) {
+    return (
+      <div className="mx-auto max-w-lg">
+        <div className="overflow-hidden rounded-3xl border-2 border-rose-300 bg-white shadow-xl">
+          <div className="bg-gradient-to-r from-rose-700 via-rose-600 to-rose-800 px-6 py-5 text-white">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-amber-300">
+                <AlertCircle className="h-6 w-6" />
+              </div>
+              <div>
+                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-200 uppercase">
+                  ID Removed • Action Required
+                </span>
+                <h1 className="font-heading mt-0.5 text-lg font-extrabold sm:text-xl">
+                  Your Student ID ({deletedNotice.referenceId}) Was Deleted
+                </h1>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4 p-6">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+              <p className="font-bold text-[#0F2942]">
+                Student: {deletedNotice.studentName} (Class{" "}
+                {deletedNotice.currentClass} • Roll No.{" "}
+                {deletedNotice.rollNumber})
+              </p>
+              <p className="mt-0.5 text-slate-500">
+                Removed by: <strong>{deletedNotice.deletedBy}</strong>
+              </p>
+            </div>
+
+            <div className="rounded-2xl border-2 border-rose-200 bg-rose-50/80 p-4">
+              <p className="text-[11px] font-extrabold tracking-wider text-rose-800 uppercase">
+                Reason Why Your ID Was Deleted:
+              </p>
+              <p className="font-heading mt-1 text-sm leading-relaxed font-extrabold text-rose-950 sm:text-base">
+                &ldquo;{deletedNotice.reason}&rdquo;
+              </p>
+            </div>
+
+            <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
+              Please fill the <strong>Student Registration Form</strong> again
+              carefully and make sure you fix the issue mentioned above so your
+              Class Form Teacher can approve your official ID Card.
+            </p>
+
+            <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
+              <Link
+                href="/register"
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    window.localStorage.removeItem("emphss_student_token");
+                  }
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-sm font-extrabold text-white shadow-md transition-all hover:bg-[#163B5E]"
+              >
+                <span>Fill Student Form Again</span>
+                <ArrowRight className="h-4 w-4 text-amber-400" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeletedNotice(null);
+                  handleLogoutStudent();
+                }}
+                className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              >
+                Check Another ID
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -425,7 +553,8 @@ export function StudentPortalClient() {
               Your registration (<strong>{student.referenceId}</strong>) has
               been received. Once your Class Form Teacher verifies and approves
               your details, your official downloadable{" "}
-              <strong>EMPHSS Student ID Card</strong> will appear right here.
+              <strong>EMPHSS Student ID Card</strong> &amp;{" "}
+              <strong>Report Card</strong> will appear right here.
             </p>
             <button
               type="button"
@@ -444,35 +573,81 @@ export function StudentPortalClient() {
             </button>
           </div>
         ) : (
-          <IdCardPreview
-            card={{
-              type: "student",
-              idNumber: student.referenceId,
-              name: student.studentName,
-              photoData: student.photoData,
-              primaryBadge: `Class: ${student.currentClass}${
-                student.rollNumber ? ` • Roll No: ${student.rollNumber}` : ""
-              }`,
-              sessionOrRole: `Session ${student.academicYear}`,
-              fields: [
-                { label: "Father's Name", value: student.fatherName },
-                { label: "Mother's Name", value: student.motherName },
-                {
-                  label: "Date of Birth",
-                  value: `${student.dateOfBirth} (${student.gender})`,
-                },
-                { label: "Mobile Number", value: student.mobileNumber },
-                { label: "Address", value: student.address },
-                {
-                  label: "Transport",
-                  value:
-                    student.transportMode === "School Transport"
-                      ? `${student.vehicleRoute}`
-                      : "Local",
-                },
-              ],
-            }}
-          />
+          <>
+            {/* Digital ID Card vs Exam Result / Report Card Switcher */}
+            <div className="no-print grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setActiveStudentTab("idcard")}
+                className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
+                  activeStudentTab === "idcard"
+                    ? "bg-[#0F2942] text-white shadow-sm"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+                }`}
+              >
+                <CreditCard
+                  className={`h-4 w-4 ${
+                    activeStudentTab === "idcard"
+                      ? "text-amber-400"
+                      : "text-amber-600"
+                  }`}
+                />
+                <span>My Digital ID Card</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveStudentTab("result")}
+                className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
+                  activeStudentTab === "result"
+                    ? "bg-[#0F2942] text-white shadow-sm"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+                }`}
+              >
+                <Award
+                  className={`h-4 w-4 ${
+                    activeStudentTab === "result"
+                      ? "text-amber-400"
+                      : "text-amber-600"
+                  }`}
+                />
+                <span>My Result / Report Card</span>
+              </button>
+            </div>
+
+            {activeStudentTab === "result" ? (
+              <StudentReportCard referenceId={student.referenceId} />
+            ) : (
+              <IdCardPreview
+                card={{
+                  type: "student",
+                  idNumber: student.referenceId,
+                  name: student.studentName,
+                  photoData: student.photoData,
+                  primaryBadge: `Class: ${student.currentClass}${
+                    student.rollNumber ? ` • Roll No: ${student.rollNumber}` : ""
+                  }`,
+                  sessionOrRole: `Session ${student.academicYear}`,
+                  fields: [
+                    { label: "Father's Name", value: student.fatherName },
+                    { label: "Mother's Name", value: student.motherName },
+                    {
+                      label: "Date of Birth",
+                      value: `${student.dateOfBirth} (${student.gender})`,
+                    },
+                    { label: "Mobile Number", value: student.mobileNumber },
+                    { label: "Address", value: student.address },
+                    {
+                      label: "Transport",
+                      value:
+                        student.transportMode === "School Transport"
+                          ? `${student.vehicleRoute}`
+                          : "Local",
+                    },
+                  ],
+                }}
+              />
+            )}
+          </>
         )}
 
         {corrections.length > 0 && (
@@ -515,16 +690,51 @@ export function StudentPortalClient() {
   return (
     <div className="mx-auto max-w-md">
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
+        {/* Top Purpose Switcher on Login Card so Student Knows if They are Checking ID Card or Result Card */}
+        <div className="grid grid-cols-2 gap-1.5 border-b border-slate-100 bg-slate-50 p-2.5">
+          <button
+            type="button"
+            onClick={() => setActiveStudentTab("idcard")}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition-all ${
+              activeStudentTab === "idcard"
+                ? "bg-[#0F2942] text-white shadow-xs"
+                : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
+            }`}
+          >
+            <CreditCard className="h-3.5 w-3.5 text-amber-400" />
+            <span>My Digital ID Card</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveStudentTab("result")}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition-all ${
+              activeStudentTab === "result"
+                ? "bg-[#0F2942] text-white shadow-xs"
+                : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
+            }`}
+          >
+            <Award className="h-3.5 w-3.5 text-amber-400" />
+            <span>Check Exam Result</span>
+          </button>
+        </div>
+
         <div className="bg-gradient-to-r from-[#0F2942] to-[#173E63] px-6 py-6 text-center text-white">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400 text-[#0F2942] shadow-md">
-            <CreditCard className="h-7 w-7" />
+            {activeStudentTab === "result" ? (
+              <Award className="h-7 w-7" />
+            ) : (
+              <CreditCard className="h-7 w-7" />
+            )}
           </div>
           <h1 className="font-heading mt-3 text-xl font-bold">
-            Student Profile &amp; ID Card
+            {activeStudentTab === "result"
+              ? "Student Exam Result & Marks Card"
+              : "Student Profile & ID Card"}
           </h1>
           <p className="mt-1 text-xs text-slate-300">
-            Verify your identity using 4 details to view and download your
-            official EMPHSS ID Card.
+            {activeStudentTab === "result"
+              ? "Enter your Class & Roll No. (or Student ID) and verify your details to view & download your official EMPHSS Marks Card."
+              : "Verify your identity using 4 details to view and download your official EMPHSS ID Card."}
           </p>
         </div>
 
@@ -760,6 +970,11 @@ export function StudentPortalClient() {
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Verifying...
+              </>
+            ) : activeStudentTab === "result" ? (
+              <>
+                <Award className="h-4 w-4 text-amber-400" />
+                Check My Exam Result &amp; Marks Card
               </>
             ) : (
               <>

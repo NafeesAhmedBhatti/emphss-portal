@@ -1,12 +1,17 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { CLASS_ORDER, getSubjectsForClass } from "@/lib/constants";
+import {
+  CLASS_ORDER,
+  getSubjectsForClass,
+  sortSubjectsCanonically,
+} from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import {
   canAccessClass,
   canEditSubject,
   getAuthorizedTeacher,
 } from "@/lib/teacher-authz";
+import { createNotificationAndDispatchPush } from "@/lib/web-push";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -74,18 +79,28 @@ export async function GET(request: Request) {
   let marks: Record<string, Record<string, string>> = {};
   let section = "A";
   let maxMarksPerSubject = 50;
+  let isPublished = false;
+  let publishedAt: string | null = null;
 
   if (existingRoll) {
     try {
-      const parsedSubjects = JSON.parse(existingRoll.subjectsJson);
-      if (Array.isArray(parsedSubjects) && parsedSubjects.length > 0) {
-        subjects = parsedSubjects;
-      }
       marks = JSON.parse(existingRoll.marksJson) || {};
       section = existingRoll.section;
       maxMarksPerSubject = existingRoll.maxMarksPerSubject;
+      isPublished = Boolean(existingRoll.isPublished);
+      publishedAt = existingRoll.publishedAt
+        ? existingRoll.publishedAt.toISOString()
+        : null;
     } catch {
       // fallback to defaults
+    }
+    try {
+      const parsedSubjects = JSON.parse(existingRoll.subjectsJson);
+      if (Array.isArray(parsedSubjects) && parsedSubjects.length > 0) {
+        subjects = sortSubjectsCanonically(parsedSubjects);
+      }
+    } catch {
+      // fallback
     }
   }
 
@@ -98,6 +113,8 @@ export async function GET(request: Request) {
     subjects,
     students,
     marks,
+    isPublished,
+    publishedAt,
   });
 }
 
@@ -153,11 +170,13 @@ export async function POST(request: Request) {
     const rawSubjects: unknown[] = Array.isArray(body.subjects)
       ? body.subjects
       : getSubjectsForClass(className);
-    const subjects = rawSubjects
-      .filter((s): s is string => typeof s === "string")
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0 && s.length <= 60)
-      .slice(0, 25);
+    const subjects = sortSubjectsCanonically(
+      rawSubjects
+        .filter((s): s is string => typeof s === "string")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0 && s.length <= 60)
+        .slice(0, 25)
+    );
 
     if (subjects.length === 0) {
       return privateJson(
@@ -240,6 +259,37 @@ export async function POST(request: Request) {
       }
     }
 
+    const publishAction =
+      body.publishAction === "publish"
+        ? "publish"
+        : body.publishAction === "unpublish"
+        ? "unpublish"
+        : null;
+
+    if (publishAction && !isFormTeacherOrAdmin) {
+      return privateJson(
+        {
+          error:
+            "Only the Class Form Teacher or School Admin can publish or unpublish results for this class.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const nextIsPublished =
+      publishAction === "publish"
+        ? true
+        : publishAction === "unpublish"
+        ? false
+        : existingRoll?.isPublished ?? false;
+
+    const nextPublishedAt =
+      publishAction === "publish"
+        ? new Date()
+        : publishAction === "unpublish"
+        ? null
+        : existingRoll?.publishedAt ?? null;
+
     const saved = await prisma.awardRoll.upsert({
       where: {
         className_examName_session: {
@@ -253,6 +303,8 @@ export async function POST(request: Request) {
         maxMarksPerSubject,
         subjectsJson: JSON.stringify(subjects),
         marksJson: JSON.stringify(sanitizedMarks),
+        isPublished: nextIsPublished,
+        publishedAt: nextPublishedAt,
       },
       create: {
         className,
@@ -262,8 +314,24 @@ export async function POST(request: Request) {
         maxMarksPerSubject,
         subjectsJson: JSON.stringify(subjects),
         marksJson: JSON.stringify(sanitizedMarks),
+        isPublished: nextIsPublished,
+        publishedAt: nextPublishedAt,
       },
     });
+
+    if (publishAction === "publish" && !existingRoll?.isPublished) {
+      createNotificationAndDispatchPush({
+        title: `🏆 ${examName} Result Published — Class ${className}!`,
+        message: `Your Class ${className} ${examName} Examination Marks Card has been published. Tap here to view and download your official Report Card!`,
+        category: "Class",
+        targetType: "CLASS",
+        targetValue: className,
+        senderName: authz.teacher?.fullName
+          ? `${authz.teacher.fullName} (Form Teacher)`
+          : "EMPHSS Examination Cell",
+        linkUrl: "/student?tab=result",
+      }).catch(() => {});
+    }
 
     return privateJson({ success: true, awardRoll: saved });
   } catch (error) {

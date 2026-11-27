@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  Award,
   Bus,
   ChevronLeft,
   ChevronRight,
@@ -11,6 +12,7 @@ import {
   GraduationCap,
   ShieldCheck,
   Sparkles,
+  Trophy,
   UserCheck,
   UserPlus,
 } from "lucide-react";
@@ -241,13 +243,6 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
                         className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
                       >
                         View Notice Board
-                      </Link>
-                      <Link
-                        href="/register"
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-400/10 px-3.5 py-2.5 text-xs font-bold text-amber-200 backdrop-blur-sm transition-colors hover:bg-amber-400/20"
-                      >
-                        <UserPlus className="h-3.5 w-3.5 text-amber-300" />
-                        Register Another Student
                       </Link>
                     </>
                   ) : (

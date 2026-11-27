@@ -23,7 +23,21 @@ export async function GET() {
   ]);
 
   if (!student) {
-    return privateJson({ student: null, corrections: [] });
+    // Check if this student's ID was deleted with a reason so we can clearly inform them on their device
+    const deletedNotice = await prisma.deletedStudentNotice.findFirst({
+      where: {
+        OR: [
+          { studentId: stuSession.studentId },
+          { referenceId: stuSession.referenceId },
+        ],
+      },
+      orderBy: { deletedAt: "desc" },
+    });
+    return privateJson({
+      student: null,
+      corrections: [],
+      deletedNotice: deletedNotice || null,
+    });
   }
 
   // Only Active / Passed Out students may receive official ID card photo data

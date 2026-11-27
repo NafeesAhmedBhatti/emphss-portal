@@ -40,7 +40,7 @@ export function AdminAwardRollsClient({
             </h1>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Select any Class and Examination (U1, U2, T1, U3, T2) to view, edit,
+            Select any Class and Examination (U3, T2) to view, edit, publish,
             or print the official Roll-Number-wise Award Roll.
           </p>
         </div>

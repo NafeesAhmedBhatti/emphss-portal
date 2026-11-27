@@ -200,9 +200,13 @@ export async function POST(request: Request) {
     }
 
     if (action === "reject" && studentId) {
+      const reason =
+        typeof body.reason === "string" && body.reason.trim().length >= 3
+          ? body.reason.trim().slice(0, 300)
+          : "Incorrect or incomplete details found during Form Teacher verification.";
+
       const target = await prisma.student.findUnique({
         where: { id: studentId },
-        select: { id: true, currentClass: true, status: true },
       });
       if (!target || target.status !== "Pending") {
         return privateJson(
@@ -217,6 +221,26 @@ export async function POST(request: Request) {
         );
       }
 
+      const deletedByLabel = authz.teacher?.fullName
+        ? `${authz.teacher.fullName} (Class ${target.currentClass} Form Teacher)`
+        : "Class Form Teacher";
+
+      await prisma.deletedStudentNotice.create({
+        data: {
+          studentId: target.id,
+          referenceId: target.referenceId,
+          studentName: target.studentName,
+          fatherName: target.fatherName,
+          motherName: target.motherName,
+          dateOfBirth: target.dateOfBirth,
+          mobileNumber: target.mobileNumber,
+          currentClass: target.currentClass,
+          rollNumber: target.rollNumber,
+          reason,
+          deletedBy: deletedByLabel,
+        },
+      });
+
       const result = await prisma.student.deleteMany({
         where: { id: studentId, status: "Pending" },
       });
@@ -226,14 +250,29 @@ export async function POST(request: Request) {
           { status: 404 }
         );
       }
+
+      createNotificationAndDispatchPush({
+        title: `⚠️ Form Rejected (${target.referenceId}) — Please Fill Again`,
+        message: `Your Class ${target.currentClass} registration (${target.studentName}) was removed by ${deletedByLabel}. Reason: "${reason}". Please fill the Student Form again carefully.`,
+        category: "Personal",
+        targetType: "STUDENT",
+        targetValue: target.referenceId,
+        senderName: deletedByLabel,
+        linkUrl: "/register",
+      }).catch(() => {});
+
       return privateJson({ success: true });
     }
 
     // Form Teacher (or Admin) can permanently delete an already-approved student of their own class
     if (action === "delete_student" && studentId) {
+      const reason =
+        typeof body.reason === "string" && body.reason.trim().length >= 3
+          ? body.reason.trim().slice(0, 300)
+          : "Incorrect details in student record.";
+
       const target = await prisma.student.findUnique({
         where: { id: studentId },
-        select: { id: true, currentClass: true, status: true },
       });
       if (!target) {
         return privateJson({ error: "Student not found." }, { status: 404 });
@@ -245,10 +284,41 @@ export async function POST(request: Request) {
         );
       }
 
+      const deletedByLabel = authz.teacher?.fullName
+        ? `${authz.teacher.fullName} (Class ${target.currentClass} Form Teacher)`
+        : "School Administration";
+
+      await prisma.deletedStudentNotice.create({
+        data: {
+          studentId: target.id,
+          referenceId: target.referenceId,
+          studentName: target.studentName,
+          fatherName: target.fatherName,
+          motherName: target.motherName,
+          dateOfBirth: target.dateOfBirth,
+          mobileNumber: target.mobileNumber,
+          currentClass: target.currentClass,
+          rollNumber: target.rollNumber,
+          reason,
+          deletedBy: deletedByLabel,
+        },
+      });
+
       await prisma.correctionRequest.deleteMany({
         where: { studentId: target.id },
       });
       await prisma.student.delete({ where: { id: target.id } });
+
+      createNotificationAndDispatchPush({
+        title: `⚠️ ID Deleted (${target.referenceId}) — Please Re-Submit Form`,
+        message: `Your student record (${target.studentName} • Class ${target.currentClass}) was removed by ${deletedByLabel}. Reason: "${reason}". Please fill the Student Registration Form again with correct details.`,
+        category: "Personal",
+        targetType: "STUDENT",
+        targetValue: target.referenceId,
+        senderName: deletedByLabel,
+        linkUrl: "/register",
+      }).catch(() => {});
+
       return privateJson({ success: true });
     }
 

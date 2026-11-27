@@ -146,7 +146,54 @@ export async function DELETE(
 
   try {
     const { id } = await context.params;
+    let reason = "Wrong or incomplete registration details submitted.";
+    try {
+      const body = await request.json();
+      if (typeof body?.reason === "string" && body.reason.trim().length >= 3) {
+        reason = body.reason.trim().slice(0, 300);
+      }
+    } catch {
+      // fallback if no JSON body sent
+    }
+
+    const target = await prisma.student.findUnique({
+      where: { id },
+    });
+    if (!target) {
+      return privateJson({ error: "Student not found." }, { status: 404 });
+    }
+
+    await prisma.deletedStudentNotice.create({
+      data: {
+        studentId: target.id,
+        referenceId: target.referenceId,
+        studentName: target.studentName,
+        fatherName: target.fatherName,
+        motherName: target.motherName,
+        dateOfBirth: target.dateOfBirth,
+        mobileNumber: target.mobileNumber,
+        currentClass: target.currentClass,
+        rollNumber: target.rollNumber,
+        reason,
+        deletedBy: "School Administration",
+      },
+    });
+
+    await prisma.correctionRequest.deleteMany({
+      where: { studentId: target.id },
+    });
     await prisma.student.delete({ where: { id } });
+
+    createNotificationAndDispatchPush({
+      title: `⚠️ ID Deleted (${target.referenceId}) — Please Re-Submit Form`,
+      message: `Your student record (${target.studentName} • Class ${target.currentClass}) was removed by School Administration. Reason: "${reason}". Please fill the Student Registration Form again with correct details.`,
+      category: "Personal",
+      targetType: "STUDENT",
+      targetValue: target.referenceId,
+      senderName: "EMPHSS Administration",
+      linkUrl: "/register",
+    }).catch(() => {});
+
     return privateJson({ success: true });
   } catch (error) {
     console.error("Admin student delete error:", error);

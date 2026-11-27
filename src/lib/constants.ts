@@ -110,11 +110,48 @@ export const NOTICE_CATEGORIES = [
 ] as const;
 
 /**
+ * Official canonical subject order for EMPHSS Award Rolls & Report Cards:
+ * 8-subject classes: English, Math, Science, SST, Urdu, Hindi, Arabic, Computer
+ * 5-subject classes: English, Math, Science, SST, Urdu
+ */
+export const CANONICAL_SUBJECT_PRIORITY = [
+  "English",
+  "Math",
+  "Science",
+  "SST",
+  "Urdu",
+  "Hindi",
+  "Arabic",
+  "Computer",
+  "Physics",
+  "Chemistry",
+  "Botany",
+  "Zoology",
+  "Political Science",
+  "Geography",
+  "Physical Education",
+  "IP (Information Practice)",
+] as const;
+
+export function sortSubjectsCanonically(subjects: string[]): string[] {
+  const rankMap = new Map<string, number>();
+  CANONICAL_SUBJECT_PRIORITY.forEach((s, idx) => {
+    rankMap.set(s.toLowerCase(), idx);
+  });
+  return [...subjects].sort((a, b) => {
+    const ra = rankMap.get(a.trim().toLowerCase()) ?? 999;
+    const rb = rankMap.get(b.trim().toLowerCase()) ?? 999;
+    if (ra !== rb) return ra - rb;
+    return a.localeCompare(b);
+  });
+}
+
+/**
  * Standard subject list by class wing / stream for EMPHSS Bawli.
  */
 export function getSubjectsForClass(cls: string): string[] {
   if (["Nursery", "LKG", "UKG"].includes(cls)) {
-    return ["English", "Math", "Science", "Hindi", "Urdu"];
+    return ["English", "Math", "Science", "Urdu", "Hindi"];
   }
   if (
     [
@@ -136,10 +173,10 @@ export function getSubjectsForClass(cls: string): string[] {
       "Math",
       "Science",
       "SST",
+      "Urdu",
+      "Hindi",
       "Arabic",
       "Computer",
-      "Hindi",
-      "Urdu",
     ];
   }
   if (["8th", "9th", "10th"].includes(cls)) {
@@ -148,34 +185,34 @@ export function getSubjectsForClass(cls: string): string[] {
   if (cls === "11th (Arts)" || cls === "12th (Arts)") {
     return [
       "English",
-      "Physical Education",
-      "Political Science",
-      "Geography",
-      "Computer",
-      "IP (Information Practice)",
       "Urdu",
       "Arabic",
+      "Computer",
+      "Political Science",
+      "Geography",
+      "Physical Education",
+      "IP (Information Practice)",
     ];
   }
   if (cls === "11th (Medical)" || cls === "12th (Medical)") {
     return [
+      "English",
       "Math",
-      "Botany",
-      "Zoology",
       "Physics",
       "Chemistry",
-      "English",
+      "Botany",
+      "Zoology",
       "Physical Education",
     ];
   }
   // Fallback for generic 11th & 12th
   return [
     "English",
+    "Math",
     "Physics",
     "Chemistry",
     "Botany",
     "Zoology",
-    "Math",
     "Physical Education",
     "Political Science",
     "Geography",

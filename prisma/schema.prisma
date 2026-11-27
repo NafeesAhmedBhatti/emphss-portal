@@ -66,16 +66,18 @@ model Teacher {
 }
 
 model AwardRoll {
-  id                 String   @id @default(cuid())
+  id                 String    @id @default(cuid())
   className          String
-  examName           String   @default("T1")
-  session            String   @default("2026-27")
-  section            String   @default("A")
-  maxMarksPerSubject Int      @default(50)
-  subjectsJson       String   // JSON array of subject names
-  marksJson          String   // JSON object: { [studentId]: { [subject]: string } }
-  updatedAt          DateTime @updatedAt
-  createdAt          DateTime @default(now())
+  examName           String    @default("T1")
+  session            String    @default("2026-27")
+  section            String    @default("A")
+  maxMarksPerSubject Int       @default(50)
+  subjectsJson       String    // JSON array of subject names
+  marksJson          String    // JSON object: { [studentId]: { [subject]: string } }
+  isPublished        Boolean   @default(false)
+  publishedAt        DateTime?
+  updatedAt          DateTime  @updatedAt
+  createdAt          DateTime  @default(now())
 
   @@unique([className, examName, session])
 }
@@ -186,4 +188,24 @@ model PushSubscription {
   @@index([role])
   @@index([referenceId])
   @@index([className])
+}
+
+model DeletedStudentNotice {
+  id           String   @id @default(cuid())
+  studentId    String
+  referenceId  String
+  studentName  String
+  fatherName   String   @default("")
+  motherName   String   @default("")
+  dateOfBirth  String   @default("")
+  mobileNumber String   @default("")
+  currentClass String   @default("")
+  rollNumber   Int      @default(1)
+  reason       String
+  deletedBy    String   @default("EMPHSS Administration")
+  deletedAt    DateTime @default(now())
+
+  @@index([studentId])
+  @@index([referenceId])
+  @@index([mobileNumber, dateOfBirth])
 }

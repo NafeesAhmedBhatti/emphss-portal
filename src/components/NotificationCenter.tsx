@@ -431,16 +431,18 @@ export function GlobalNotificationWatcher() {
   }, [syncBrowserPushSubscription, dispatchChromeSystemNotification]);
 
   useEffect(() => {
-    let swReg: ServiceWorkerRegistration | null = null;
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker
         .register("/sw.js", { updateViaCache: "none" })
         .then((reg) => {
-          swReg = reg;
-          reg.update().catch(() => {});
-          if (reg.waiting) {
-            reg.waiting.postMessage({ type: "SKIP_WAITING" });
-          }
+          reg
+            .update()
+            .then(() => {
+              if (reg.waiting) {
+                reg.waiting.postMessage({ type: "SKIP_WAITING" });
+              }
+            })
+            .catch(() => {});
           reg.addEventListener("updatefound", () => {
             const newWorker = reg.installing;
             if (!newWorker) return;
@@ -469,8 +471,13 @@ export function GlobalNotificationWatcher() {
         }
       };
       navigator.serviceWorker.addEventListener("message", handleSwMessage);
+      return () => {
+        navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+      };
     }
+  }, []);
 
+  useEffect(() => {
     // Check url query for ?install=app
     if (
       typeof window !== "undefined" &&
@@ -483,25 +490,27 @@ export function GlobalNotificationWatcher() {
 
     const initialTimer = window.setTimeout(() => {
       checkNotifications();
-    }, 500);
+    }, 600);
 
-    // Poll every 12 seconds + immediately on visibilitychange / focus when phone screen turns back on
+    // Poll every 25 seconds ONLY while tab is visible (zero wasted DB requests in background)
     const interval = window.setInterval(() => {
-      checkNotifications();
-      if (swReg) {
-        swReg.update().catch(() => {});
-      }
-    }, 12_000);
-    function handleWakeUp() {
       if (document.visibilityState === "visible") {
         checkNotifications();
-        if (swReg) {
-          swReg.update().catch(() => {});
+      }
+    }, 25_000);
+
+    let lastWakeCheck = 0;
+    function handleWakeUp() {
+      if (document.visibilityState === "visible") {
+        const now = Date.now();
+        if (now - lastWakeCheck > 5000) {
+          lastWakeCheck = now;
+          checkNotifications();
         }
       }
     }
     document.addEventListener("visibilitychange", handleWakeUp);
-    window.addEventListener("focus", checkNotifications);
+    window.addEventListener("focus", handleWakeUp);
     window.addEventListener("emphss-student-auth", checkNotifications);
     window.addEventListener("emphss-trigger-notif-refresh", checkNotifications);
 
@@ -509,7 +518,7 @@ export function GlobalNotificationWatcher() {
       window.clearTimeout(initialTimer);
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", handleWakeUp);
-      window.removeEventListener("focus", checkNotifications);
+      window.removeEventListener("focus", handleWakeUp);
       window.removeEventListener("emphss-student-auth", checkNotifications);
       window.removeEventListener(
         "emphss-trigger-notif-refresh",

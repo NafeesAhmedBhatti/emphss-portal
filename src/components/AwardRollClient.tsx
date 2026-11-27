@@ -3,10 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  Award,
   CheckCircle2,
+  EyeOff,
   Loader2,
   Printer,
   Save,
+  Send,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 
@@ -19,14 +22,15 @@ interface AwardRollStudent {
   subjects: string;
 }
 
-const EXAM_OPTIONS = ["U1", "U2", "T1", "U3", "T2"];
+// Remaining exams for Session 2026-27 (U3 & T2 first)
+const EXAM_OPTIONS = ["U3", "T2"];
 
 export function AwardRollClient({
   formTeacherClass,
 }: {
   formTeacherClass: string;
 }) {
-  const [examName, setExamName] = useState("U1");
+  const [examName, setExamName] = useState("U3");
   const [section, setSection] = useState("A");
   const [maxMarks, setMaxMarks] = useState(50);
   const [sessionName, setSessionName] = useState("2026-27");
@@ -35,6 +39,8 @@ export function AwardRollClient({
   const [marks, setMarks] = useState<Record<string, Record<string, string>>>(
     {}
   );
+  const [isPublished, setIsPublished] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [blankPrintMode, setBlankPrintMode] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -67,6 +73,7 @@ export function AwardRollClient({
         setSubjects(data.subjects || []);
         setStudents(data.students || []);
         setMarks(data.marks || {});
+        setIsPublished(Boolean(data.isPublished));
       } catch {
         if (active) setError("Network error while loading Award Roll.");
       } finally {
@@ -97,8 +104,17 @@ export function AwardRollClient({
     }));
   }
 
-  async function handleSaveDraft() {
-    setSaving(true);
+  async function handleSaveDraft(publishAction?: "publish" | "unpublish") {
+    if (publishAction) {
+      const confirmText =
+        publishAction === "publish"
+          ? `Publish Class ${formTeacherClass} (${examName}) Result Cards to all students now? Students will immediately see their marks and receive a notification.`
+          : `Unpublish Class ${formTeacherClass} (${examName}) Result Cards? Students will see "Result Not Declared Yet" until you publish again.`;
+      if (!window.confirm(confirmText)) return;
+      setPublishing(true);
+    } else {
+      setSaving(true);
+    }
     setError("");
     setSavedMsg("");
     try {
@@ -112,20 +128,39 @@ export function AwardRollClient({
           maxMarksPerSubject: maxMarks,
           subjects,
           marks,
+          publishAction,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to save draft.");
+        setError(data.error || "Unable to save Award Roll.");
         return;
       }
-      setSavedMsg(
-        `Draft saved for Class ${formTeacherClass} (${examName})! You can continue entering remaining subjects anytime.`
-      );
+      if (data.awardRoll) {
+        setIsPublished(Boolean(data.awardRoll.isPublished));
+      }
+      if (publishAction === "publish") {
+        setSavedMsg(
+          `🎉 Class ${formTeacherClass} (${examName}) Result Published! Every student of Class ${formTeacherClass} can now view & download their official Marks Card.`
+        );
+      } else if (publishAction === "unpublish") {
+        setSavedMsg(
+          `Class ${formTeacherClass} (${examName}) Result is now hidden (Draft Mode). Students will see "Result Not Declared Yet".`
+        );
+      } else {
+        setSavedMsg(
+          `Draft saved for Class ${formTeacherClass} (${examName})!${
+            isPublished
+              ? " (Live Published Result cards also updated)"
+              : " (Not visible to students until you tap Publish Result)"
+          }`
+        );
+      }
     } catch {
-      setError("Network error while saving draft.");
+      setError("Network error while saving Award Roll.");
     } finally {
       setSaving(false);
+      setPublishing(false);
     }
   }
 
@@ -270,40 +305,75 @@ export function AwardRollClient({
             </div>
           </div>
 
-          {/* Compact Action Row: Blank Sheet Toggle + Save Draft + Print/PDF */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 lg:border-t-0 lg:pt-0">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">
-              <input
-                type="checkbox"
-                checked={blankPrintMode}
-                onChange={(e) => setBlankPrintMode(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300"
-              />
-              <span>Blank Sheet</span>
-            </label>
+          {/* Mobile-Friendly Action Bar: Blank Sheet + Save Draft + Publish Result + Print/PDF */}
+          <div className="flex flex-col gap-2 border-t border-slate-100 pt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between lg:border-t-0 lg:pt-0">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">
+                <input
+                  type="checkbox"
+                  checked={blankPrintMode}
+                  onChange={(e) => setBlankPrintMode(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300"
+                />
+                <span>Blank Sheet</span>
+              </label>
 
-            <div className="flex flex-1 items-center justify-end gap-2 sm:flex-initial">
               <button
                 type="button"
-                disabled={saving || students.length === 0}
-                onClick={handleSaveDraft}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 sm:flex-initial sm:px-3.5"
+                disabled={saving || publishing || students.length === 0}
+                onClick={() => handleSaveDraft()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50 sm:px-3.5"
               >
                 {saving ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Save className="h-3.5 w-3.5" />
+                  <Save className="h-3.5 w-3.5 text-amber-600" />
                 )}
-                Save Draft
+                <span>Save Draft</span>
               </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              {isPublished ? (
+                <button
+                  type="button"
+                  disabled={saving || publishing || students.length === 0}
+                  onClick={() => handleSaveDraft("unpublish")}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-900 shadow-2xs hover:bg-amber-100 disabled:opacity-50 sm:px-3.5"
+                  title="Hide result from students while making edits"
+                >
+                  {publishing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <EyeOff className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                  )}
+                  <span className="truncate">Published (Hide)</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={saving || publishing || students.length === 0}
+                  onClick={() => handleSaveDraft("publish")}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 sm:px-4"
+                  title="Save and publish Marks Card to students"
+                >
+                  {publishing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Award className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                  )}
+                  <span className="truncate">Publish Result</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 disabled={students.length === 0}
                 onClick={() => window.print()}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#163B5E] disabled:opacity-50 sm:flex-initial sm:px-3.5"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#163B5E] disabled:opacity-50 sm:px-3.5"
               >
-                <Printer className="h-3.5 w-3.5 text-amber-400" />
-                Print / PDF
+                <Printer className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <span>Print / PDF</span>
               </button>
             </div>
           </div>
@@ -373,14 +443,17 @@ export function AwardRollClient({
                       </div>
                     </th>
                   ))}
-                  <th className="border border-slate-300 px-2 py-2 text-center">
-                    <div>Total</div>
-                    <div className="text-[10px] font-semibold text-slate-500">
+                  <th className="min-w-[74px] border border-slate-300 bg-amber-50/70 px-2 py-2 text-center text-[#0F2942]">
+                    <div>Total Marks</div>
+                    <div className="text-[10px] font-semibold text-amber-800">
                       MM {totalMaxPerStudent}
                     </div>
                   </th>
-                  <th className="border border-slate-300 px-2 py-2 text-center">
-                    %
+                  <th className="min-w-[74px] border border-slate-300 bg-emerald-50/70 px-2 py-2 text-center text-[#0F2942]">
+                    <div>Percentage</div>
+                    <div className="text-[10px] font-semibold text-emerald-800">
+                      (%)
+                    </div>
                   </th>
                 </tr>
               </thead>
@@ -434,11 +507,15 @@ export function AwardRollClient({
                           )}
                         </td>
                       ))}
-                      <td className="border border-slate-300 px-2 py-1.5 text-center font-bold text-[#0F2942]">
-                        {blankPrintMode ? "" : hasAnyMark ? rowSum : ""}
+                      <td className="border border-slate-300 bg-amber-50/35 px-2 py-1.5 text-center font-extrabold text-[#0F2942]">
+                        {blankPrintMode
+                          ? ""
+                          : hasAnyMark
+                          ? `${rowSum} / ${totalMaxPerStudent}`
+                          : ""}
                       </td>
-                      <td className="border border-slate-300 px-2 py-1.5 text-center font-semibold text-slate-700">
-                        {blankPrintMode ? "" : rowPct}
+                      <td className="border border-slate-300 bg-emerald-50/35 px-2 py-1.5 text-center font-extrabold text-emerald-800">
+                        {blankPrintMode ? "" : rowPct ? `${rowPct}%` : ""}
                       </td>
                     </tr>
                   );

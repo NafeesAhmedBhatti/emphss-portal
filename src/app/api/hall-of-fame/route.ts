@@ -1,0 +1,306 @@
+import { prisma } from "@/lib/prisma";
+import { getSubjectsForClass, sortSubjectsCanonically } from "@/lib/constants";
+import { privateJson } from "@/lib/http";
+
+export const HALL_OF_FAME_CLASSES = [
+  "1st",
+  "2nd (Section A)",
+  "2nd (Section B)",
+  "3rd (Section A)",
+  "3rd (Section B)",
+  "4th",
+  "5th",
+  "6th",
+  "7th",
+  "8th",
+  "9th",
+  "10th",
+  "11th (Arts)",
+  "11th (Medical)",
+  "12th (Arts)",
+  "12th (Medical)",
+] as const;
+
+export interface TopperEntry {
+  rank: 1 | 2 | 3;
+  studentId: string;
+  referenceId: string;
+  rollNumber: number;
+  studentName: string;
+  fatherName: string;
+  currentClass: string;
+  photoData: string | null;
+  totalObtained: number;
+  totalMax: number;
+  percentage: number;
+  grade: string;
+}
+
+export interface ClassToppersGroup {
+  className: string;
+  examName: string;
+  maxMarksPerSubject: number;
+  totalMax: number;
+  qualifiedStudentsCount: number;
+  toppers: TopperEntry[];
+}
+
+const EXAM_FULL_LABELS: Record<string, string> = {
+  U3: "Unit Test 3 (U3)",
+  T2: "Final / Term 2 Examination (T2)",
+};
+
+const EXAM_PRIORITY_ORDER = ["U3", "T2"];
+
+function computeGrade(pct: number): string {
+  if (pct >= 90) return "A+";
+  if (pct >= 80) return "A";
+  if (pct >= 70) return "B+";
+  if (pct >= 60) return "B";
+  if (pct >= 50) return "C";
+  if (pct >= 33) return "D";
+  return "E";
+}
+
+/**
+ * Ranks a list of qualified students into 1st, 2nd, and 3rd Positions using
+ * competition ranking (ties share the same rank, e.g., two students at 97.50% both get 1st).
+ */
+function assignTopThreePositions(
+  candidates: Omit<TopperEntry, "rank">[]
+): TopperEntry[] {
+  const sorted = [...candidates].sort((a, b) => {
+    if (b.percentage !== a.percentage) return b.percentage - a.percentage;
+    if (b.totalObtained !== a.totalObtained)
+      return b.totalObtained - a.totalObtained;
+    return a.studentName.localeCompare(b.studentName);
+  });
+
+  const result: TopperEntry[] = [];
+  let currentRank = 0;
+  let lastPct: number | null = null;
+
+  for (const stu of sorted) {
+    if (lastPct === null || Math.abs(stu.percentage - lastPct) > 0.001) {
+      currentRank += 1;
+      lastPct = stu.percentage;
+    }
+    if (currentRank > 3) break;
+    result.push({
+      ...stu,
+      rank: currentRank as 1 | 2 | 3,
+    });
+  }
+
+  return result;
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const requestedExam = (searchParams.get("examName") || "").trim().toUpperCase();
+
+  const settings = await prisma.schoolSettings.findUnique({
+    where: { id: "main" },
+    select: { currentSession: true },
+  });
+  const currentSession = settings?.currentSession ?? "2026-27";
+
+  // Fetch all published award rolls for Classes 1st to 10th in current session
+  const allPublishedRolls = await prisma.awardRoll.findMany({
+    where: {
+      session: currentSession,
+      isPublished: true,
+      className: { in: [...HALL_OF_FAME_CLASSES] },
+    },
+  });
+
+  // Determine available published exams across 1st-10th
+  const publishedExamSet = new Set(allPublishedRolls.map((r) => r.examName));
+  const publishedExams = EXAM_PRIORITY_ORDER.filter((ex) =>
+    publishedExamSet.has(ex)
+  );
+
+  // Pick requestedExam if valid (strictly U3 or T2 for Session 2026-27 Hall of Fame)
+  const activeExam =
+    requestedExam && ["U3", "T2"].includes(requestedExam)
+      ? requestedExam
+      : publishedExams[0] || "U3";
+
+  const rollsForExam = allPublishedRolls.filter(
+    (r) => r.examName === activeExam
+  );
+
+  if (rollsForExam.length === 0) {
+    return privateJson({
+      session: currentSession,
+      examName: activeExam,
+      examFullLabel:
+        EXAM_FULL_LABELS[activeExam] || `Examination (${activeExam})`,
+      publishedExams,
+      overallSchoolToppers: [],
+      classGroups: [],
+      totalPublishedClasses: 0,
+    });
+  }
+
+  // Collect ONLY the candidate student IDs that actually have marks in the published rolls
+  const candidateIdSet = new Set<string>();
+  for (const roll of rollsForExam) {
+    try {
+      const marksMap = JSON.parse(roll.marksJson) || {};
+      for (const stuId of Object.keys(marksMap)) {
+        candidateIdSet.add(stuId);
+      }
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+
+  // First fetch lightweight student metadata WITHOUT base64 photoData for fast math & ranking
+  const activeStudents =
+    candidateIdSet.size > 0
+      ? await prisma.student.findMany({
+          where: {
+            id: { in: [...candidateIdSet] },
+            status: "Active",
+          },
+          select: {
+            id: true,
+            referenceId: true,
+            rollNumber: true,
+            studentName: true,
+            fatherName: true,
+            currentClass: true,
+          },
+        })
+      : [];
+
+  const studentsByClass = new Map<string, typeof activeStudents>();
+  for (const stu of activeStudents) {
+    const arr = studentsByClass.get(stu.currentClass) || [];
+    arr.push(stu);
+    studentsByClass.set(stu.currentClass, arr);
+  }
+
+  const allSchoolQualifiedCandidates: Omit<TopperEntry, "rank">[] = [];
+  const classGroups: ClassToppersGroup[] = [];
+
+  for (const clsName of HALL_OF_FAME_CLASSES) {
+    const roll = rollsForExam.find((r) => r.className === clsName);
+    if (!roll) continue;
+
+    let subjects = getSubjectsForClass(clsName);
+    let marksMap: Record<string, Record<string, string>> = {};
+    try {
+      marksMap = JSON.parse(roll.marksJson) || {};
+    } catch {
+      marksMap = {};
+    }
+    try {
+      const parsedSub = JSON.parse(roll.subjectsJson);
+      if (Array.isArray(parsedSub) && parsedSub.length > 0) {
+        subjects = sortSubjectsCanonically(parsedSub);
+      }
+    } catch {
+      // fallback to default subjects
+    }
+
+    const maxPerSub = roll.maxMarksPerSubject || 50;
+    const passThreshold = Math.ceil(maxPerSub * 0.33);
+    const totalMax = subjects.length * maxPerSub;
+    const clsStudents = studentsByClass.get(clsName) || [];
+
+    const clsCandidates: Omit<TopperEntry, "rank">[] = [];
+
+    for (const stu of clsStudents) {
+      const stuMarks = marksMap[stu.id] || {};
+      let sum = 0;
+      let allEnteredAndPassed = subjects.length > 0;
+
+      for (const sub of subjects) {
+        const subKey =
+          Object.keys(stuMarks).find(
+            (k) => k.trim().toLowerCase() === sub.trim().toLowerCase()
+          ) ?? sub;
+        const raw = String(stuMarks[subKey] ?? "").trim().toUpperCase();
+        if (!raw || raw === "AB" || raw === "A") {
+          allEnteredAndPassed = false;
+          break;
+        }
+        const num = Number(raw);
+        if (Number.isNaN(num) || num < passThreshold || num > maxPerSub) {
+          allEnteredAndPassed = false;
+          break;
+        }
+        sum += num;
+      }
+
+      if (allEnteredAndPassed && totalMax > 0) {
+        const pct = Number(((sum / totalMax) * 100).toFixed(2));
+        const entry: Omit<TopperEntry, "rank"> = {
+          studentId: stu.id,
+          referenceId: stu.referenceId,
+          rollNumber: stu.rollNumber,
+          studentName: stu.studentName,
+          fatherName: stu.fatherName,
+          currentClass: stu.currentClass,
+          photoData: null,
+          totalObtained: sum,
+          totalMax,
+          percentage: pct,
+          grade: computeGrade(pct),
+        };
+        clsCandidates.push(entry);
+        allSchoolQualifiedCandidates.push(entry);
+      }
+    }
+
+    const classToppers = assignTopThreePositions(clsCandidates);
+    classGroups.push({
+      className: clsName,
+      examName: activeExam,
+      maxMarksPerSubject: maxPerSub,
+      totalMax,
+      qualifiedStudentsCount: clsCandidates.length,
+      toppers: classToppers,
+    });
+  }
+
+  const overallSchoolToppers = assignTopThreePositions(
+    allSchoolQualifiedCandidates
+  );
+
+  // Fetch photoData ONLY for the winning Top 3 students (at most ~30 students instead of the entire school)
+  const winningIds = new Set<string>();
+  for (const t of overallSchoolToppers) winningIds.add(t.studentId);
+  for (const g of classGroups) {
+    for (const t of g.toppers) winningIds.add(t.studentId);
+  }
+
+  if (winningIds.size > 0) {
+    const photos = await prisma.student.findMany({
+      where: { id: { in: [...winningIds] } },
+      select: { id: true, photoData: true },
+    });
+    const photoMap = new Map(photos.map((p) => [p.id, p.photoData]));
+    for (const t of overallSchoolToppers) {
+      t.photoData = photoMap.get(t.studentId) ?? null;
+    }
+    for (const g of classGroups) {
+      for (const t of g.toppers) {
+        t.photoData = photoMap.get(t.studentId) ?? null;
+      }
+    }
+  }
+
+  return privateJson({
+    session: currentSession,
+    examName: activeExam,
+    examFullLabel:
+      EXAM_FULL_LABELS[activeExam] || `Examination (${activeExam})`,
+    publishedExams,
+    overallSchoolToppers,
+    classGroups,
+    totalPublishedClasses: classGroups.length,
+  });
+}

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   AlertCircle,
+  Award,
   Check,
   CreditCard,
   Download,
@@ -21,6 +22,7 @@ import {
   TRANSPORT_ROUTES,
 } from "@/lib/constants";
 import { IdCardPreview } from "@/components/IdCardPreview";
+import { StudentReportCard } from "@/components/StudentReportCard";
 import { CustomSelect } from "@/components/CustomSelect";
 import { DobPicker } from "@/components/DobPicker";
 
@@ -67,6 +69,12 @@ export function AdminStudentsClient({
 
   const [editing, setEditing] = useState<StudentRecord | null>(null);
   const [idCardStudent, setIdCardStudent] = useState<StudentRecord | null>(null);
+  const [modalTab, setModalTab] = useState<"idcard" | "result">("idcard");
+  const [deletingStudent, setDeletingStudent] = useState<StudentRecord | null>(
+    null
+  );
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deletingBusy, setDeletingBusy] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [approvingAll, setApprovingAll] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -199,19 +207,30 @@ export function AdminStudentsClient({
     }
   }
 
-  async function handleDelete(student: StudentRecord) {
-    if (
-      !window.confirm(
-        `Delete ${student.studentName} (${student.referenceId}) permanently?`
-      )
-    ) {
-      return;
-    }
-    const res = await fetch(`/api/admin/students/${student.id}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      setStudents((prev) => prev.filter((s) => s.id !== student.id));
+  function handleDelete(student: StudentRecord) {
+    setDeletingStudent(student);
+    setDeleteReason("Incorrect or incomplete details submitted in form");
+  }
+
+  async function confirmDeleteWithReason(e: React.FormEvent) {
+    e.preventDefault();
+    if (!deletingStudent) return;
+    const cleanReason =
+      deleteReason.trim() ||
+      "Incorrect or incomplete registration details submitted.";
+    setDeletingBusy(true);
+    try {
+      const res = await fetch(`/api/admin/students/${deletingStudent.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: cleanReason }),
+      });
+      if (res.ok) {
+        setStudents((prev) => prev.filter((s) => s.id !== deletingStudent.id));
+        setDeletingStudent(null);
+      }
+    } finally {
+      setDeletingBusy(false);
     }
   }
 
@@ -635,53 +654,88 @@ export function AdminStudentsClient({
         </>
       )}
 
-      {/* Student ID Card Preview Modal */}
+      {/* Student ID Card & Report Card Preview Modal */}
       {idCardStudent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs">
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-[#F8FAFC] p-4 shadow-2xl sm:p-6">
             <div className="no-print mb-3 flex items-center justify-between">
               <h3 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-                Student ID Card — {idCardStudent.studentName}
+                {idCardStudent.studentName} ({idCardStudent.referenceId})
               </h3>
               <button
                 type="button"
-                onClick={() => setIdCardStudent(null)}
+                onClick={() => {
+                  setIdCardStudent(null);
+                  setModalTab("idcard");
+                }}
                 className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:text-slate-800"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <IdCardPreview
-              card={{
-                type: "student",
-                idNumber: idCardStudent.referenceId,
-                name: idCardStudent.studentName,
-                photoData: idCardStudent.photoData,
-                primaryBadge: `Class: ${idCardStudent.currentClass}${
-                  idCardStudent.rollNumber
-                    ? ` • Roll No: ${idCardStudent.rollNumber}`
-                    : ""
-                }`,
-                sessionOrRole: `Session ${idCardStudent.academicYear}`,
-                fields: [
-                  { label: "Father's Name", value: idCardStudent.fatherName },
-                  { label: "Mother's Name", value: idCardStudent.motherName },
-                  {
-                    label: "Date of Birth",
-                    value: `${idCardStudent.dateOfBirth} (${idCardStudent.gender})`,
-                  },
-                  { label: "Mobile Number", value: idCardStudent.mobileNumber },
-                  { label: "Address", value: idCardStudent.address },
-                  {
-                    label: "Transport",
-                    value:
-                      idCardStudent.transportMode === "School Transport"
-                        ? `${idCardStudent.vehicleRoute}`
-                        : "Local",
-                  },
-                ],
-              }}
-            />
+
+            <div className="no-print mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setModalTab("idcard")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition-all ${
+                  modalTab === "idcard"
+                    ? "bg-[#0F2942] text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <CreditCard className="h-3.5 w-3.5 text-amber-400" />
+                <span>Digital ID Card</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalTab("result")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition-all ${
+                  modalTab === "result"
+                    ? "bg-[#0F2942] text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <Award className="h-3.5 w-3.5 text-amber-400" />
+                <span>Exam Report Card</span>
+              </button>
+            </div>
+
+            {modalTab === "result" ? (
+              <StudentReportCard referenceId={idCardStudent.referenceId} />
+            ) : (
+              <IdCardPreview
+                card={{
+                  type: "student",
+                  idNumber: idCardStudent.referenceId,
+                  name: idCardStudent.studentName,
+                  photoData: idCardStudent.photoData,
+                  primaryBadge: `Class: ${idCardStudent.currentClass}${
+                    idCardStudent.rollNumber
+                      ? ` • Roll No: ${idCardStudent.rollNumber}`
+                      : ""
+                  }`,
+                  sessionOrRole: `Session ${idCardStudent.academicYear}`,
+                  fields: [
+                    { label: "Father's Name", value: idCardStudent.fatherName },
+                    { label: "Mother's Name", value: idCardStudent.motherName },
+                    {
+                      label: "Date of Birth",
+                      value: `${idCardStudent.dateOfBirth} (${idCardStudent.gender})`,
+                    },
+                    { label: "Mobile Number", value: idCardStudent.mobileNumber },
+                    { label: "Address", value: idCardStudent.address },
+                    {
+                      label: "Transport",
+                      value:
+                        idCardStudent.transportMode === "School Transport"
+                          ? `${idCardStudent.vehicleRoute}`
+                          : "Local",
+                    },
+                  ],
+                }}
+              />
+            )}
           </div>
         </div>
       )}
@@ -958,6 +1012,104 @@ export function AdminStudentsClient({
                 >
                   {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Student With Reason Modal */}
+      {deletingStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b-2 border-rose-500 bg-gradient-to-r from-[#0F2942] to-[#1E3A5F] px-5 py-4 text-white">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500 text-white">
+                  <Trash2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-heading text-sm font-extrabold text-white sm:text-base">
+                    Delete Student ID &amp; Send Reason
+                  </h3>
+                  <p className="text-[11px] text-amber-200">
+                    {deletingStudent.studentName} ({deletingStudent.referenceId} • Class{" "}
+                    {deletingStudent.currentClass})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeletingStudent(null)}
+                className="rounded-xl bg-white/10 p-1.5 text-slate-200 hover:bg-white/20 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={confirmDeleteWithReason} className="space-y-3.5 p-5">
+              <p className="text-xs leading-relaxed text-slate-600">
+                Select or type why this student&apos;s ID is being deleted. The
+                student will see this exact reason on their screen and be guided
+                to fill the form again.
+              </p>
+
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "Wrong / unclear student photo uploaded",
+                  "Incorrect Class or Roll Number entered",
+                  "Spelling mistake in Student or Parent Name",
+                  "Duplicate or fake registration entry",
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setDeleteReason(preset)}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      deleteReason === preset
+                        ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Reason Shown to Student *
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  placeholder="Write reason why this ID is being deleted..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={deletingBusy}
+                  onClick={() => setDeletingStudent(null)}
+                  className="rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={deletingBusy}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {deletingBusy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>Delete &amp; Notify Student</span>
                 </button>
               </div>
             </form>

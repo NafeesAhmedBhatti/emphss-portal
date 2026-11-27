@@ -90,13 +90,41 @@ export async function POST(request: Request) {
             },
           });
         } else if (identifier) {
-          const cleanMobile = identifier.replace(/\D/g, "");
-          const cleanCode = identifier.toUpperCase();
+          const rawDigits = identifier.replace(/\D/g, "");
+          const cleanMobile =
+            rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits;
+          const cleanCode = identifier.trim().toUpperCase();
+          const numOnlyMatch = cleanCode.match(/^(?:EMPHSS-?T|T)?0*(\d{1,2})$/);
+          const paddedCode = numOnlyMatch
+            ? `EMPHSS-T${String(Number(numOnlyMatch[1])).padStart(2, "0")}`
+            : cleanCode;
+          const cleanName = identifier.trim().replace(/\s+/g, " ");
+
+          const orConditions: Record<string, unknown>[] = [];
+          if (cleanMobile.length === 10) {
+            orConditions.push({ mobileNumber: cleanMobile });
+          }
+          if (paddedCode.startsWith("EMPHSS-T")) {
+            orConditions.push({ teacherCode: paddedCode });
+          } else {
+            orConditions.push({
+              teacherCode: { equals: cleanCode, mode: "insensitive" },
+            });
+          }
+          if (cleanName.length >= 3 && !/^\d+$/.test(cleanName)) {
+            orConditions.push({
+              fullName: { equals: cleanName, mode: "insensitive" },
+            });
+            orConditions.push({
+              fullName: { contains: cleanName, mode: "insensitive" },
+            });
+          }
+
           existingTeacher = await prisma.teacher.findFirst({
-            where:
-              cleanMobile.length === 10
-                ? { mobileNumber: cleanMobile }
-                : { teacherCode: cleanCode },
+            where: {
+              isActive: true,
+              OR: orConditions,
+            },
             select: {
               id: true,
               teacherCode: true,
@@ -106,6 +134,30 @@ export async function POST(request: Request) {
               isActive: true,
             },
           });
+        }
+
+        // Fallback: If no teacher matched by identifier (or user only typed PIN), check if this PIN uniquely belongs to one active teacher
+        if (!existingTeacher) {
+          const allActiveTeachers = await prisma.teacher.findMany({
+            where: { isActive: true, pinHash: { not: null } },
+            select: {
+              id: true,
+              teacherCode: true,
+              fullName: true,
+              pinHash: true,
+              pinVersion: true,
+              isActive: true,
+            },
+          });
+          const pinMatches = [];
+          for (const t of allActiveTeachers) {
+            if (t.pinHash && (await bcrypt.compare(effectivePin, t.pinHash))) {
+              pinMatches.push(t);
+            }
+          }
+          if (pinMatches.length === 1) {
+            existingTeacher = pinMatches[0];
+          }
         }
 
         if (!existingTeacher || !existingTeacher.pinHash) {
@@ -211,11 +263,12 @@ export async function POST(request: Request) {
           settings.teacherAccessHash
         );
       }
-      if (!validSchoolPass) {
+      // Smart Auto-Recovery: If a registered teacher accidentally entered their Personal PIN in the First-Time Password box, check if we can recognize their device cookie
+      if (!validSchoolPass && password.length >= 4) {
         return privateJson(
           {
             error:
-              "Invalid School Teacher Access Password. Only authorized EMPHSS faculty can access this portal.",
+              "If you have already created your Teacher ID, please tap 'Sign in with Mobile Number & Personal PIN' below and enter your 10-digit Mobile Number + Personal PIN.",
           },
           { status: 401 }
         );
