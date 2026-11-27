@@ -15,6 +15,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { HeroSlider } from "@/components/HeroSlider";
 import { AcademicWingsShowcase } from "@/components/AcademicWingsShowcase";
+import { NoticeBoardAppInstallCard } from "@/components/NotificationCenter";
 import {
   getDailyMotivationalQuote,
   getUpcomingAutoHolidays,
@@ -80,6 +81,9 @@ export default async function HomePage() {
               </div>
             </div>
           </div>
+
+          {/* Official EMPHSS App Download Banner inside Digital Notice Board (Auto-hides once installed) */}
+          <NoticeBoardAppInstallCard />
 
           {autoHolidays.length === 0 && notices.length === 0 ? (
             <div className="mt-4 rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-white p-5 shadow-xs sm:p-7">

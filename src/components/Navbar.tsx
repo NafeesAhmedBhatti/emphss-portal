@@ -233,6 +233,19 @@ export function Navbar() {
               Faculty Portal
             </Link>
 
+            {!appInstalled && (
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new Event("emphss-trigger-app-install"));
+                }}
+                className="ml-1 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F2942] to-[#163B5E] px-3.5 py-2 text-xs font-extrabold text-amber-300 shadow-xs transition-transform hover:scale-[1.02] active:scale-95"
+              >
+                <Download className="h-3.5 w-3.5 text-amber-400" />
+                <span>Install App</span>
+              </button>
+            )}
+
             <div className="ml-1">
               <NotificationBellButton variant="light" />
             </div>
@@ -240,6 +253,18 @@ export function Navbar() {
 
           {/* Mobile & Tablet Actions */}
           <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+            {!appInstalled && (
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new Event("emphss-trigger-app-install"));
+                }}
+                className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#0F2942] to-[#163B5E] px-2.5 py-2 text-[11px] font-extrabold text-amber-300 shadow-xs active:scale-95"
+              >
+                <Download className="h-3.5 w-3.5 text-amber-400" />
+                <span>App</span>
+              </button>
+            )}
             <NotificationBellButton variant="light" />
 
             <button

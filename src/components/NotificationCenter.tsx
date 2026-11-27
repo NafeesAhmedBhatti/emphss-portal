@@ -81,21 +81,17 @@ export function isEmphssAppInstalled(): boolean {
     window.location.search.includes("source=pwa");
 
   if (isStandalone) {
-    try {
-      window.localStorage.setItem(APP_INSTALLED_STORAGE_KEY, "1");
-    } catch {
-      // ignore
-    }
     return true;
   }
 
-  try {
-    if (window.localStorage.getItem(APP_INSTALLED_STORAGE_KEY) === "1") {
-      return true;
-    }
-  } catch {
-    // ignore
+  // When running in a regular browser tab, check if getInstalledRelatedApps confirmed installation in this tab
+  const win = window as Window & {
+    __emphssRelatedAppConfirmed?: boolean;
+  };
+  if (win.__emphssRelatedAppConfirmed === true) {
+    return true;
   }
+
   return false;
 }
 
@@ -206,11 +202,11 @@ export function GlobalNotificationWatcher() {
     if (typeof window === "undefined") return;
 
     function markInstalledEverywhere() {
-      try {
-        window.localStorage.setItem(APP_INSTALLED_STORAGE_KEY, "1");
-      } catch {
-        // ignore
-      }
+      (
+        window as Window & {
+          __emphssRelatedAppConfirmed?: boolean;
+        }
+      ).__emphssRelatedAppConfirmed = true;
       setIsAppInstalled(true);
       setShowInstallBar(false);
       setShowInstallGuideModal(false);
@@ -218,22 +214,58 @@ export function GlobalNotificationWatcher() {
       window.dispatchEvent(new Event("emphss-app-installed-change"));
     }
 
-    const alreadyInstalled = isEmphssAppInstalled();
-    setIsAppInstalled(alreadyInstalled);
+    function markUninstalledEverywhere() {
+      (
+        window as Window & {
+          __emphssRelatedAppConfirmed?: boolean;
+        }
+      ).__emphssRelatedAppConfirmed = false;
+      try {
+        window.localStorage.removeItem(APP_INSTALLED_STORAGE_KEY);
+        window.sessionStorage.removeItem("emphss_app_bar_dismissed");
+      } catch {
+        // ignore
+      }
+      setIsAppInstalled(false);
+      setShowInstallBar(true);
+      window.dispatchEvent(new Event("emphss-app-installed-change"));
+    }
 
-    // Check navigator.getInstalledRelatedApps() where supported on Android Chrome
-    const navWithRelated = window.navigator as Navigator & {
+    const nav = window.navigator as Navigator & {
+      standalone?: boolean;
       getInstalledRelatedApps?: () => Promise<unknown[]>;
     };
-    if (typeof navWithRelated.getInstalledRelatedApps === "function") {
-      navWithRelated
-        .getInstalledRelatedApps()
-        .then((apps) => {
-          if (Array.isArray(apps) && apps.length > 0) {
-            markInstalledEverywhere();
-          }
-        })
-        .catch(() => {});
+    const isCurrentlyInStandalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: fullscreen)").matches ||
+      window.matchMedia("(display-mode: minimal-ui)").matches ||
+      nav.standalone === true ||
+      window.location.search.includes("source=pwa");
+
+    if (isCurrentlyInStandalone) {
+      markInstalledEverywhere();
+    } else {
+      // Running in regular browser tab (NOT inside the installed app)
+      setIsAppInstalled(false);
+      if (window.sessionStorage.getItem("emphss_app_bar_dismissed") !== "1") {
+        setShowInstallBar(true);
+      }
+
+      // Check navigator.getInstalledRelatedApps() on Android Chrome:
+      // If length > 0 -> app is installed on this phone right now -> hide install buttons!
+      // If length === 0 -> app is NOT installed (or was uninstalled) -> keep install buttons visible!
+      if (typeof nav.getInstalledRelatedApps === "function") {
+        nav
+          .getInstalledRelatedApps()
+          .then((apps) => {
+            if (Array.isArray(apps) && apps.length > 0) {
+              markInstalledEverywhere();
+            } else {
+              markUninstalledEverywhere();
+            }
+          })
+          .catch(() => {});
+      }
     }
 
     function handleBeforeInstallPrompt(e: Event) {
@@ -245,12 +277,8 @@ export function GlobalNotificationWatcher() {
           __emphssInstallPrompt?: BeforeInstallPromptEvent;
         }
       ).__emphssInstallPrompt = promptEvent;
-      if (
-        !isEmphssAppInstalled() &&
-        window.sessionStorage.getItem("emphss_app_bar_dismissed") !== "1"
-      ) {
-        setShowInstallBar(true);
-      }
+      // Since Chrome fired beforeinstallprompt, the app is NOT installed (or was just uninstalled)!
+      markUninstalledEverywhere();
     }
 
     function handleAppInstalled() {
@@ -258,10 +286,6 @@ export function GlobalNotificationWatcher() {
     }
 
     function handleTriggerInstallEvent() {
-      if (isEmphssAppInstalled()) {
-        markInstalledEverywhere();
-        return;
-      }
       const globalPrompt =
         deferredInstallPrompt ||
         (
@@ -383,10 +407,32 @@ export function GlobalNotificationWatcher() {
       if (list.length === 0) return;
 
       const popupShown = getStoredIdSet(POPUP_SHOWN_STORAGE_KEY);
-      const newestUnshown = list.find((item) => !popupShown.has(item.id));
+      const currentlyInstalled = isEmphssAppInstalled();
+
+      const newestUnshown = list.find((item) => {
+        if (!popupShown.has(item.id)) return true;
+        // If user has NOT installed the app (or uninstalled it), re-show the App Download popup once per session!
+        const isAppNotif =
+          item.linkUrl?.includes("install=app") ||
+          /download|install.*app|emphss app/i.test(item.title || "");
+        if (
+          isAppNotif &&
+          !currentlyInstalled &&
+          window.sessionStorage.getItem("emphss_app_popup_shown_session") !== "1"
+        ) {
+          return true;
+        }
+        return false;
+      });
       if (newestUnshown) {
         popupShown.add(newestUnshown.id);
         saveStoredIdSet(POPUP_SHOWN_STORAGE_KEY, popupShown);
+        if (
+          newestUnshown.linkUrl?.includes("install=app") ||
+          /download|install.*app|emphss app/i.test(newestUnshown.title || "")
+        ) {
+          window.sessionStorage.setItem("emphss_app_popup_shown_session", "1");
+        }
         setActivePopup(newestUnshown);
         // Also fire a real Chrome OS system notification so it appears in the phone's top status bar
         void dispatchChromeSystemNotification(newestUnshown);
@@ -558,11 +604,11 @@ export function GlobalNotificationWatcher() {
         await promptToUse.prompt();
         const choice = await promptToUse.userChoice;
         if (choice.outcome === "accepted") {
-          try {
-            window.localStorage.setItem(APP_INSTALLED_STORAGE_KEY, "1");
-          } catch {
-            // ignore
-          }
+          (
+            window as Window & {
+              __emphssRelatedAppConfirmed?: boolean;
+            }
+          ).__emphssRelatedAppConfirmed = true;
           setIsAppInstalled(true);
           setShowInstallBar(false);
           window.dispatchEvent(new Event("emphss-app-installed-change"));
@@ -751,11 +797,11 @@ export function GlobalNotificationWatcher() {
               <button
                 type="button"
                 onClick={() => {
-                  try {
-                    window.localStorage.setItem(APP_INSTALLED_STORAGE_KEY, "1");
-                  } catch {
-                    // ignore
-                  }
+                  (
+                    window as Window & {
+                      __emphssRelatedAppConfirmed?: boolean;
+                    }
+                  ).__emphssRelatedAppConfirmed = true;
                   setIsAppInstalled(true);
                   setShowInstallBar(false);
                   setShowInstallGuideModal(false);
@@ -882,6 +928,70 @@ export function GlobalNotificationWatcher() {
         </div>
       )}
     </>
+  );
+}
+
+export function NoticeBoardAppInstallCard() {
+  const [installed, setInstalled] = useState(false);
+
+  useEffect(() => {
+    setInstalled(isEmphssAppInstalled());
+    function handleSync() {
+      setInstalled(isEmphssAppInstalled());
+    }
+    window.addEventListener("emphss-app-installed-change", handleSync);
+    return () => {
+      window.removeEventListener("emphss-app-installed-change", handleSync);
+    };
+  }, []);
+
+  if (installed) return null;
+
+  return (
+    <div className="mt-4 overflow-hidden rounded-2xl border-2 border-amber-400/90 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] p-4 text-white shadow-md sm:p-5">
+      <div className="flex flex-col justify-between gap-3.5 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-3.5">
+          <div className="h-13 w-13 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400 bg-[#0A1628] shadow-sm sm:h-14 sm:w-14">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/emphss-crest-v3.png"
+              alt="EMPHSS Official App"
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#0F2942] uppercase">
+                <Smartphone className="h-3 w-3" />
+                Official School App
+              </span>
+              <span className="rounded-full border border-amber-300/40 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                Free Download
+              </span>
+            </div>
+            <h3 className="font-heading mt-1 text-sm font-extrabold text-white sm:text-base">
+              Download Official &ldquo;EMPHSS&rdquo; Mobile App
+            </h3>
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-200">
+              Install the official EMPHSS Bawli app on your phone for 1-tap
+              Student &amp; Teacher ID Card access and instant lock-screen
+              notices.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            window.dispatchEvent(new Event("emphss-trigger-app-install"));
+          }}
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-4 py-2.5 text-xs font-extrabold whitespace-nowrap text-[#0F2942] shadow-md transition-transform hover:from-amber-300 hover:to-amber-400 active:scale-95 sm:px-5 sm:py-3 sm:text-sm"
+        >
+          <Download className="h-4 w-4" />
+          <span>Download App Now</span>
+        </button>
+      </div>
+    </div>
   );
 }
 
