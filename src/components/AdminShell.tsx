@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   Bell,
   ClipboardList,
-  Download,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -17,10 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
-import {
-  isEmphssAppInstalled,
-  NotificationBellButton,
-} from "@/components/NotificationCenter";
+import { NotificationBellButton } from "@/components/NotificationCenter";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -41,26 +37,8 @@ export function AdminShell({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [appInstalled, setAppInstalled] = useState(false);
   const [showDeveloperProfile, setShowDeveloperProfile] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    setAppInstalled(isEmphssAppInstalled());
-    function handleAppInstalledSync() {
-      setAppInstalled(isEmphssAppInstalled());
-    }
-    window.addEventListener(
-      "emphss-app-installed-change",
-      handleAppInstalledSync
-    );
-    return () => {
-      window.removeEventListener(
-        "emphss-app-installed-change",
-        handleAppInstalledSync
-      );
-    };
-  }, []);
 
   // Automatically close mobile burger menu when tapping anywhere outside the header
   useEffect(() => {
@@ -215,19 +193,6 @@ export function AdminShell({
                   </Link>
                 );
               })}
-              {!appInstalled && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    window.dispatchEvent(new Event("emphss-trigger-app-install"));
-                  }}
-                  className="mt-1 flex items-center gap-2.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2.5 text-left text-sm font-bold text-amber-300"
-                >
-                  <Download className="h-4 w-4 text-amber-400" />
-                  Install Official EMPHSS App
-                </button>
-              )}
               <Link
                 href="/"
                 target="_blank"

@@ -73,26 +73,13 @@ function saveStoredIdSet(key: string, set: Set<string>) {
 export function isEmphssAppInstalled(): boolean {
   if (typeof window === "undefined") return false;
   const nav = window.navigator as Navigator & { standalone?: boolean };
-  const isStandalone =
+  return (
     window.matchMedia("(display-mode: standalone)").matches ||
     window.matchMedia("(display-mode: fullscreen)").matches ||
     window.matchMedia("(display-mode: minimal-ui)").matches ||
     nav.standalone === true ||
-    window.location.search.includes("source=pwa");
-
-  if (isStandalone) {
-    return true;
-  }
-
-  // When running in a regular browser tab, check if getInstalledRelatedApps confirmed installation in this tab
-  const win = window as Window & {
-    __emphssRelatedAppConfirmed?: boolean;
-  };
-  if (win.__emphssRelatedAppConfirmed === true) {
-    return true;
-  }
-
-  return false;
+    window.location.search.includes("source=pwa")
+  );
 }
 
 export function GlobalNotificationWatcher() {
@@ -251,15 +238,16 @@ export function GlobalNotificationWatcher() {
         setShowInstallBar(true);
       }
 
-      // Check navigator.getInstalledRelatedApps() on Android Chrome:
-      // If length > 0 -> app is installed on this phone right now -> hide install buttons!
-      // If length === 0 -> app is NOT installed (or was uninstalled) -> keep install buttons visible!
-      if (typeof nav.getInstalledRelatedApps === "function") {
+      if (
+        !isCurrentlyInStandalone &&
+        typeof nav.getInstalledRelatedApps === "function"
+      ) {
         nav
           .getInstalledRelatedApps()
           .then((apps) => {
             if (Array.isArray(apps) && apps.length > 0) {
-              markInstalledEverywhere();
+              setIsAppInstalled(true);
+              setShowInstallBar(false);
             } else {
               markUninstalledEverywhere();
             }
@@ -654,12 +642,12 @@ export function GlobalNotificationWatcher() {
                   <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-[#0F2942] uppercase">
                     Official App
                   </span>
-                  <p className="font-heading truncate text-xs font-extrabold text-white sm:text-sm">
-                    EMPHSS Mobile App
+                  <p className="font-heading text-xs font-extrabold text-white sm:text-sm">
+                    EMPHSS
                   </p>
                 </div>
-                <p className="mt-0.5 truncate text-[11px] text-amber-200/95">
-                  Install official EMPHSS app &amp; get instant alerts
+                <p className="mt-0.5 text-[11px] leading-snug text-amber-200/95">
+                  Install official EMPHSS app on your phone
                 </p>
               </div>
             </div>
@@ -726,7 +714,7 @@ export function GlobalNotificationWatcher() {
               <div className="h-20 w-20 overflow-hidden rounded-2xl border-2 border-amber-400 bg-[#0A1628] shadow-lg">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/emphss-logo.png"
+                  src="/emphss-crest-v3.png"
                   alt="EMPHSS Logo"
                   className="h-full w-full object-cover"
                 />
@@ -793,32 +781,13 @@ export function GlobalNotificationWatcher() {
                 </button>
               )}
 
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  (
-                    window as Window & {
-                      __emphssRelatedAppConfirmed?: boolean;
-                    }
-                  ).__emphssRelatedAppConfirmed = true;
-                  setIsAppInstalled(true);
-                  setShowInstallBar(false);
-                  setShowInstallGuideModal(false);
-                  window.dispatchEvent(new Event("emphss-app-installed-change"));
-                }}
-                className="flex-1 rounded-xl border border-white/20 bg-white/10 py-2.5 text-xs font-bold text-slate-200 hover:bg-white/20"
-              >
-                Already Installed
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowInstallGuideModal(false)}
-                className="flex-1 rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-md hover:bg-amber-300"
-              >
-                Got It
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowInstallGuideModal(false)}
+              className="mt-3 w-full rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-md hover:bg-amber-300"
+            >
+              Got It
+            </button>
           </div>
         </div>
       )}
@@ -859,14 +828,12 @@ export function GlobalNotificationWatcher() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide text-[#0F2942] uppercase">
                         {activePopup.targetType === "STUDENT"
-                          ? `Personal Alert • ${activePopup.targetValue}`
+                          ? `EMPHSS • ${activePopup.targetValue}`
                           : activePopup.targetType === "TEACHER"
-                          ? `Faculty Alert • ${activePopup.targetValue}`
+                          ? `EMPHSS • ${activePopup.targetValue}`
                           : activePopup.targetType === "CLASS"
-                          ? `Class ${activePopup.targetValue}`
-                          : activePopup.targetType === "TEACHERS_ALL"
-                          ? "All Faculty Alert"
-                          : "Official School Alert"}
+                          ? `EMPHSS • Class ${activePopup.targetValue}`
+                          : "EMPHSS"}
                       </span>
                       <span className="text-[10px] font-semibold text-amber-200/85">
                         Just Now
@@ -886,16 +853,16 @@ export function GlobalNotificationWatcher() {
                   <p className="font-heading mt-1 text-sm leading-snug font-extrabold text-white">
                     {activePopup.title}
                   </p>
-                  <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-200">
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-100">
                     {activePopup.message}
                   </p>
 
                   <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">
-                    <span className="truncate font-semibold text-amber-300/90">
-                      From: {activePopup.senderName}
+                    <span className="font-bold text-amber-300">
+                      EMPHSS
                     </span>
                     <div className="flex items-center gap-2">
-                      {isAppDownloadPopup && !isAppInstalled ? (
+                      {isAppDownloadPopup ? (
                         <button
                           type="button"
                           onClick={() => {
@@ -905,7 +872,7 @@ export function GlobalNotificationWatcher() {
                           className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1 text-[11px] font-extrabold text-[#0F2942] shadow-xs hover:bg-amber-300"
                         >
                           <Download className="h-3 w-3" />
-                          <span>Install App Now</span>
+                          <span>Install App</span>
                         </button>
                       ) : (
                         activePopup.linkUrl && (
@@ -1242,7 +1209,7 @@ export function NotificationBellButton({
                 <div className="h-8 w-8 shrink-0 overflow-hidden rounded-xl border border-amber-400 bg-[#0A1628]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/emphss-logo.png"
+                    src="/emphss-crest-v3.png"
                     alt="EMPHSS"
                     className="h-full w-full object-cover"
                   />
@@ -1400,23 +1367,25 @@ export function NotificationBellButton({
                         </p>
 
                         <div className="mt-2 flex items-center justify-between text-[10.5px]">
-                          <span className="font-semibold text-slate-400">
-                            {item.senderName}
+                          <span className="font-bold text-slate-500">
+                            EMPHSS
                           </span>
-                          {isAppItem && !isStandaloneApp ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpen(false);
-                                window.dispatchEvent(
-                                  new Event("emphss-trigger-app-install")
-                                );
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E]"
-                            >
-                              <Download className="h-3 w-3" />
-                              <span>Install App</span>
-                            </button>
+                          {isAppItem ? (
+                            !isStandaloneApp && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpen(false);
+                                  window.dispatchEvent(
+                                    new Event("emphss-trigger-app-install")
+                                  );
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E]"
+                              >
+                                <Download className="h-3 w-3" />
+                                <span>Install App</span>
+                              </button>
+                            )
                           ) : (
                             item.linkUrl && (
                               <Link

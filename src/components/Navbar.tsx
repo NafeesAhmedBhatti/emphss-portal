@@ -7,14 +7,10 @@ import {
   X,
   UserPlus,
   CreditCard,
-  Download,
   ShieldCheck,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import {
-  isEmphssAppInstalled,
-  NotificationBellButton,
-} from "@/components/NotificationCenter";
+import { NotificationBellButton } from "@/components/NotificationCenter";
 
 interface ActiveStudentBadge {
   referenceId: string;
@@ -25,28 +21,10 @@ interface ActiveStudentBadge {
 export function Navbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [appInstalled, setAppInstalled] = useState(false);
   const [activeStudent, setActiveStudent] = useState<ActiveStudentBadge | null>(
     null
   );
   const headerRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    setAppInstalled(isEmphssAppInstalled());
-    function handleAppInstalledSync() {
-      setAppInstalled(isEmphssAppInstalled());
-    }
-    window.addEventListener(
-      "emphss-app-installed-change",
-      handleAppInstalledSync
-    );
-    return () => {
-      window.removeEventListener(
-        "emphss-app-installed-change",
-        handleAppInstalledSync
-      );
-    };
-  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -233,19 +211,6 @@ export function Navbar() {
               Faculty Portal
             </Link>
 
-            {!appInstalled && (
-              <button
-                type="button"
-                onClick={() => {
-                  window.dispatchEvent(new Event("emphss-trigger-app-install"));
-                }}
-                className="ml-1 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F2942] to-[#163B5E] px-3.5 py-2 text-xs font-extrabold text-amber-300 shadow-xs transition-transform hover:scale-[1.02] active:scale-95"
-              >
-                <Download className="h-3.5 w-3.5 text-amber-400" />
-                <span>Install App</span>
-              </button>
-            )}
-
             <div className="ml-1">
               <NotificationBellButton variant="light" />
             </div>
@@ -253,18 +218,6 @@ export function Navbar() {
 
           {/* Mobile & Tablet Actions */}
           <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
-            {!appInstalled && (
-              <button
-                type="button"
-                onClick={() => {
-                  window.dispatchEvent(new Event("emphss-trigger-app-install"));
-                }}
-                className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#0F2942] to-[#163B5E] px-2.5 py-2 text-[11px] font-extrabold text-amber-300 shadow-xs active:scale-95"
-              >
-                <Download className="h-3.5 w-3.5 text-amber-400" />
-                <span>App</span>
-              </button>
-            )}
             <NotificationBellButton variant="light" />
 
             <button
@@ -357,19 +310,6 @@ export function Navbar() {
                 <ShieldCheck className="h-4 w-4 text-amber-600" />
                 Faculty &amp; Staff Portal
               </Link>
-              {!appInstalled && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpen(false);
-                    window.dispatchEvent(new Event("emphss-trigger-app-install"));
-                  }}
-                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0F2942] to-[#163B5E] px-3.5 py-2.5 text-sm font-bold text-amber-300 shadow-xs"
-                >
-                  <Download className="h-4 w-4 text-amber-400" />
-                  Install Official EMPHSS App
-                </button>
-              )}
             </div>
           </div>
         )}
