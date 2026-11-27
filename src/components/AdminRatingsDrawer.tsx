@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Star } from "lucide-react";
+import Link from "next/link";
+import { Bus, ChevronDown, Star } from "lucide-react";
 
 export interface AdminRatingItem {
   id: string;
@@ -11,6 +12,84 @@ export interface AdminRatingItem {
   referenceId: string;
   comment: string;
   updatedAt: string;
+}
+
+export function AdminTransportRoutesDrawer({
+  transportCount,
+  routeSummary,
+}: {
+  transportCount: number;
+  routeSummary: { route: string; count: number }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const activeRoutes = routeSummary.filter((r) => r.count > 0).length;
+
+  return (
+    <div className="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs sm:mt-8">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 sm:px-6 sm:py-4"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+            <Bus className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+              Transport Route Summary
+            </h2>
+            <p className="mt-0.5 text-[11px] text-slate-500 sm:text-xs">
+              {transportCount} students across {activeRoutes} active school van
+              route(s) (Tap to view list)
+            </p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 sm:px-3 sm:text-xs">
+            Total: {transportCount}
+          </span>
+          <span
+            className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
+              open
+                ? "rotate-180 bg-[#0F2942] text-amber-400"
+                : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            <ChevronDown className="h-4 w-4" />
+          </span>
+        </div>
+      </button>
+
+      {open && (
+        <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-6">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {routeSummary.map(({ route, count }) => (
+              <Link
+                key={route}
+                href={`/admin/students?transport=${encodeURIComponent(
+                  "School Transport"
+                )}&route=${encodeURIComponent(route)}`}
+                className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-sm shadow-2xs transition-all hover:border-[#0F2942]/40 hover:shadow-xs sm:px-4"
+              >
+                <span className="font-semibold text-slate-800">{route}</span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                    count > 0
+                      ? "bg-[#0F2942] text-amber-300"
+                      : "bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  {count} student{count === 1 ? "" : "s"}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function AdminRatingsDrawer({

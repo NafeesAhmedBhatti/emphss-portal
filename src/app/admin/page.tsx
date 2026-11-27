@@ -12,7 +12,10 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { CLASS_ORDER, TRANSPORT_ROUTES } from "@/lib/constants";
-import { AdminRatingsDrawer } from "@/components/AdminRatingsDrawer";
+import {
+  AdminRatingsDrawer,
+  AdminTransportRoutesDrawer,
+} from "@/components/AdminRatingsDrawer";
 
 export const dynamic = "force-dynamic";
 
@@ -249,64 +252,34 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
-      {/* Class Distribution & Transport Route Summary */}
-      <div className="mt-6 grid gap-5 sm:mt-8 sm:gap-6 lg:grid-cols-12">
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-7">
-          <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-            Class-Wise Student Strength
-          </h2>
-          <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-2.5 md:grid-cols-5">
-            {classCounts.map((item) => (
-              <Link
-                key={item.cls}
-                href={`/admin/students?class=${encodeURIComponent(item.cls)}`}
-                className="flex flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-center transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs sm:p-3"
-              >
-                <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
-                  {item.cls}
-                </span>
-                <span className="font-heading mt-1 text-lg font-bold text-[#0F2942] sm:text-xl">
-                  {item.count}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-heading flex items-center gap-2 text-base font-extrabold text-[#0F2942]">
-              <Bus className="h-5 w-5 shrink-0 text-amber-600" />
-              Transport Route Summary
-            </h2>
-            <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900">
-              Total: {transportCount}
-            </span>
-          </div>
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
-            {routeSummary.map(({ route, count }) => (
-              <Link
-                key={route}
-                href={`/admin/students?transport=${encodeURIComponent(
-                  "School Transport"
-                )}&route=${encodeURIComponent(route)}`}
-                className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50 px-3.5 py-2.5 text-sm transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs sm:px-4"
-              >
-                <span className="font-semibold text-slate-800">{route}</span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                    count > 0
-                      ? "bg-[#0F2942] text-amber-300"
-                      : "bg-slate-200 text-slate-600"
-                  }`}
-                >
-                  {count} student{count === 1 ? "" : "s"}
-                </span>
-              </Link>
-            ))}
-          </div>
+      {/* Class-Wise Student Strength */}
+      <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:mt-8 sm:p-6">
+        <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+          Class-Wise Student Strength
+        </h2>
+        <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-2.5 md:grid-cols-6">
+          {classCounts.map((item) => (
+            <Link
+              key={item.cls}
+              href={`/admin/students?class=${encodeURIComponent(item.cls)}`}
+              className="flex flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-center transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs sm:p-3"
+            >
+              <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+                {item.cls}
+              </span>
+              <span className="font-heading mt-1 text-lg font-bold text-[#0F2942] sm:text-xl">
+                {item.count}
+              </span>
+            </Link>
+          ))}
         </div>
       </div>
+
+      {/* Transport Route Summary (Collapsible Dropdown Drawer) */}
+      <AdminTransportRoutesDrawer
+        transportCount={transportCount}
+        routeSummary={routeSummary}
+      />
 
       {/* Website Rating & Student Feedback Analytics (Collapsible Dropdown with Scrollable List) */}
       <AdminRatingsDrawer
