@@ -99,6 +99,7 @@ export const TRANSPORT_ROUTES = [
   "Lah",
   "Dodasan",
   "Hasyot",
+  "Nadyala",
 ] as const;
 
 export const NOTICE_CATEGORIES = [
