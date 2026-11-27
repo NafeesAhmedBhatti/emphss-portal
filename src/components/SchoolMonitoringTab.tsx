@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   Award,
   Bus,
+  Calendar,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -17,6 +18,7 @@ import {
   User,
   UserCheck,
   Users,
+  X,
 } from "lucide-react";
 import { CLASS_ORDER, TRANSPORT_ROUTES } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -34,20 +36,28 @@ export function SchoolMonitoringTab({
   teachers,
   students,
   pendingStudents,
+  isAdminViewer = false,
+  activeTeacherId = "",
+  onSelectTeacher,
 }: {
   viewerName: string;
   viewerRole: string;
   teachers: TeacherRecord[];
   students: TeacherStudentLookupItem[];
   pendingStudents: PendingStudentItem[];
+  isAdminViewer?: boolean;
+  activeTeacherId?: string;
+  onSelectTeacher?: (id: string) => void;
 }) {
   // Accordion drawer state — all closed by default so the screen fits cleanly on mobile without endless scrolling
   const [openSection, setOpenSection] = useState<MonitorSection>(null);
 
+  // Top Universal Instant Search Bar (Searches Any Student or Teacher across the Entire School)
+  const [universalQuery, setUniversalQuery] = useState<string>("");
+
   const [selectedClass, setSelectedClass] = useState<string>("All");
   const [selectedTransport, setSelectedTransport] = useState<string>("All");
   const [selectedRoute, setSelectedRoute] = useState<string>("All");
-  const [searchQuery, setSearchQuery] = useState<string>("");
 
   const isPrincipalViewer =
     /\bprincipal\b/i.test(viewerRole) && !/\bvice\s*principal\b/i.test(viewerRole);
@@ -132,9 +142,50 @@ export function SchoolMonitoringTab({
       .map(([village, count]) => ({ village, count }));
   }, [students]);
 
-  // Filtered students for directory drawer
+  // Top Universal Instant Search Results (Matches Student Name, ID, DOB, Father/Mother Name, Mobile, Village, Class, Roll, or Teacher Name/ID/Subject)
+  const universalResults = useMemo(() => {
+    const q = universalQuery.trim().toLowerCase();
+    if (!q) return { matchedStudents: [], matchedTeachers: [] };
+
+    const matchedStudents = students.filter((s) => {
+      const dobRaw = (s.dateOfBirth || "").toLowerCase();
+      const dobReversed = dobRaw.includes("-")
+        ? dobRaw.split("-").reverse().join("-")
+        : "";
+      const rollStr = s.rollNumber ? `roll ${s.rollNumber}` : "";
+      return (
+        s.studentName.toLowerCase().includes(q) ||
+        s.referenceId.toLowerCase().includes(q) ||
+        dobRaw.includes(q) ||
+        dobReversed.includes(q) ||
+        s.fatherName.toLowerCase().includes(q) ||
+        (s.motherName || "").toLowerCase().includes(q) ||
+        s.mobileNumber.includes(q) ||
+        s.address.toLowerCase().includes(q) ||
+        s.currentClass.toLowerCase().includes(q) ||
+        rollStr.includes(q) ||
+        (s.vehicleRoute || "").toLowerCase().includes(q)
+      );
+    });
+
+    const matchedTeachers = teachers.filter((t) => {
+      return (
+        t.fullName.toLowerCase().includes(q) ||
+        t.teacherCode.toLowerCase().includes(q) ||
+        t.mobileNumber.includes(q) ||
+        t.subjects.toLowerCase().includes(q) ||
+        t.classesTaught.toLowerCase().includes(q) ||
+        (t.formTeacherClass || "").toLowerCase().includes(q) ||
+        (t.roleSummary || "").toLowerCase().includes(q) ||
+        (t.address || "").toLowerCase().includes(q)
+      );
+    });
+
+    return { matchedStudents, matchedTeachers };
+  }, [universalQuery, students, teachers]);
+
+  // Filtered students for directory drawer (strictly class & transport dropdowns — no duplicate search bar inside drawer)
   const filteredDirectory = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     return students.filter((s) => {
       if (selectedClass !== "All" && s.currentClass !== selectedClass) {
         return false;
@@ -152,23 +203,9 @@ export function SchoolMonitoringTab({
       ) {
         return false;
       }
-      if (!q) return true;
-      return (
-        s.studentName.toLowerCase().includes(q) ||
-        s.referenceId.toLowerCase().includes(q) ||
-        s.fatherName.toLowerCase().includes(q) ||
-        s.address.toLowerCase().includes(q) ||
-        s.mobileNumber.includes(q) ||
-        (s.vehicleRoute || "").toLowerCase().includes(q)
-      );
+      return true;
     });
-  }, [
-    students,
-    selectedClass,
-    selectedTransport,
-    selectedRoute,
-    searchQuery,
-  ]);
+  }, [students, selectedClass, selectedTransport, selectedRoute]);
 
   function jumpToFilteredStudents(opts: {
     cls?: string;
@@ -176,16 +213,20 @@ export function SchoolMonitoringTab({
     route?: string;
     query?: string;
   }) {
+    if (opts.query) {
+      setUniversalQuery(opts.query);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     setSelectedClass(opts.cls ?? "All");
     setSelectedTransport(opts.transport ?? "All");
     setSelectedRoute(opts.route ?? "All");
-    setSearchQuery(opts.query ?? "");
     setOpenSection("students");
   }
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      {/* 1. Compact Mobile-First Executive Header */}
+      {/* 1. Compact Mobile-First Executive Header + Admin Quick Teacher Switcher */}
       <div
         className={`overflow-hidden rounded-3xl border p-4 text-white shadow-md sm:p-5 ${
           isPrincipalViewer
@@ -193,41 +234,264 @@ export function SchoolMonitoringTab({
             : "border-amber-400/40 bg-gradient-to-r from-[#081A2C] via-[#0F2942] to-[#163B5E]"
         }`}
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex items-start justify-between gap-2.5 sm:items-center">
+          <div className="min-w-0 flex-1">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-300 uppercase">
               {isPrincipalViewer ? (
                 <Award className="h-3 w-3 shrink-0 text-amber-400" />
               ) : (
                 <ShieldCheck className="h-3 w-3 shrink-0 text-amber-400" />
               )}
-              <span className="truncate">
+              <span>
                 {isPrincipalViewer
                   ? "Principal Monitoring Desk"
                   : "Office & Admin Monitoring"}
               </span>
             </div>
-            <h1 className="font-heading mt-1.5 truncate text-lg font-extrabold text-white sm:text-xl">
+            <h1 className="font-heading mt-1.5 text-lg leading-snug font-extrabold text-white sm:text-xl">
               {viewerName}
             </h1>
-            <p className="text-[11px] text-slate-300 sm:text-xs">
-              Tap any summary card or dropdown below to inspect live school
-              records.
+            <p className="mt-0.5 text-[11px] leading-snug text-slate-300 sm:text-xs">
+              Search any student or teacher below, or tap any summary card to
+              inspect live school records.
             </p>
           </div>
 
-          <span className="shrink-0 rounded-xl border border-amber-400/40 bg-white/10 px-3 py-1.5 text-center">
-            <span className="block text-[9px] font-bold tracking-wider text-amber-200 uppercase">
+          <span className="shrink-0 rounded-xl border border-amber-400/40 bg-white/10 px-2.5 py-1.5 text-center">
+            <span className="block text-[8.5px] font-bold tracking-wider text-amber-200 uppercase">
               Live Sync
             </span>
-            <span className="font-heading text-xs font-extrabold text-emerald-300">
+            <span className="font-heading text-[11px] font-extrabold text-emerald-300">
               ● Active
             </span>
           </span>
         </div>
+
+        {/* If Admin is previewing a teacher's Monitoring Desk, show a sleek Teacher Switcher right inside the header */}
+        {isAdminViewer && onSelectTeacher && teachers.length > 1 && (
+          <div className="mt-3.5 flex flex-col gap-1.5 border-t border-white/15 pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-[11px] font-bold text-amber-300">
+              Admin Preview Mode — Switch Faculty Profile:
+            </span>
+            <div className="w-full sm:w-64">
+              <CustomSelect
+                ariaLabel="Switch Faculty Profile"
+                value={activeTeacherId}
+                onChange={onSelectTeacher}
+                size="sm"
+                align="right"
+                options={teachers.map((t) => ({
+                  value: t.id,
+                  label: t.fullName,
+                  badge: t.teacherCode,
+                  description: t.roleSummary || "Teaching Faculty",
+                }))}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* 2. Interactive 2x2 Summary KPI Grid (Tapping any KPI directly opens its drawer!) */}
+      {/* 2. TOP UNIVERSAL SEARCH BAR FOR KHALID SIR & KAFAYAT SIR (Search Any Student or Teacher by Name, ID, DOB, Mobile, Father, Village) */}
+      <div className="rounded-2xl border-2 border-[#0F2942]/15 bg-white p-3 shadow-xs sm:p-3.5">
+        <div className="relative flex items-center">
+          <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#0F2942]" />
+          <input
+            type="text"
+            value={universalQuery}
+            onChange={(e) => setUniversalQuery(e.target.value)}
+            placeholder="Search any Student or Teacher by Name, ID, DOB, Mobile, Village..."
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2.5 pr-9 pl-10 text-xs font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:outline-none sm:text-sm"
+          />
+          {universalQuery && (
+            <button
+              type="button"
+              aria-label="Clear Search"
+              onClick={() => setUniversalQuery("")}
+              className="absolute right-2.5 rounded-lg bg-slate-200/80 p-1 text-slate-600 hover:bg-slate-300"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        <p className="mt-1.5 px-1 text-[10.5px] font-medium text-slate-500">
+          Instant Lookup: Type student name, ID (e.g. EMPHSS-007), Date of
+          Birth, father&apos;s name, mobile, village, or teacher name.
+        </p>
+
+        {/* Live Universal Search Results */}
+        {universalQuery.trim() !== "" && (
+          <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-[#0F2942]">
+                Found {universalResults.matchedStudents.length} Student(s) &amp;{" "}
+                {universalResults.matchedTeachers.length} Staff Member(s)
+              </span>
+              <button
+                type="button"
+                onClick={() => setUniversalQuery("")}
+                className="text-[11px] font-extrabold text-rose-600 hover:underline"
+              >
+                Close Search
+              </button>
+            </div>
+
+            {universalResults.matchedStudents.length === 0 &&
+              universalResults.matchedTeachers.length === 0 && (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-xs text-slate-500">
+                  No student or teacher found matching &ldquo;{universalQuery}
+                  &rdquo;.
+                </div>
+              )}
+
+            {/* Matched Students */}
+            {universalResults.matchedStudents.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[10.5px] font-extrabold tracking-wider text-slate-400 uppercase">
+                  Matching Students ({universalResults.matchedStudents.length})
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {universalResults.matchedStudents.map((s) => (
+                    <div
+                      key={s.id}
+                      className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 shadow-2xs"
+                    >
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-400">
+                            {s.photoData ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={s.photoData}
+                                alt={s.studentName}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <User className="h-5 w-5" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="rounded bg-white px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#0F2942] shadow-2xs">
+                                {s.referenceId}
+                              </span>
+                              <span className="rounded bg-[#0F2942] px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300">
+                                Class {s.currentClass}
+                                {s.rollNumber ? ` • Roll ${s.rollNumber}` : ""}
+                              </span>
+                            </div>
+                            <p className="font-heading mt-0.5 text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                              {s.studentName}
+                            </p>
+                            <p className="text-[10.5px] text-slate-600">
+                              Father: <strong>{s.fatherName}</strong>
+                            </p>
+                          </div>
+                        </div>
+
+                        <a
+                          href={`tel:${s.mobileNumber}`}
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                          title={`Call ${s.mobileNumber}`}
+                        >
+                          <Phone className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-200/70 pt-2 text-[10.5px]">
+                        <div className="flex flex-wrap items-center gap-2 text-slate-600">
+                          {s.dateOfBirth && (
+                            <span className="inline-flex items-center gap-1 font-semibold">
+                              <Calendar className="h-3 w-3 text-[#0F2942]" />
+                              DOB: {s.dateOfBirth}
+                            </span>
+                          )}
+                          <span className="inline-flex items-center gap-0.5 font-semibold">
+                            <MapPin className="h-3 w-3 text-amber-600" />
+                            {s.address}
+                          </span>
+                        </div>
+                        <span
+                          className={`rounded-md px-2 py-0.5 font-bold ${
+                            s.transportMode === "School Transport"
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-slate-200/80 text-slate-700"
+                          }`}
+                        >
+                          {s.transportMode === "School Transport"
+                            ? `Van: ${s.vehicleRoute || "Transport"}`
+                            : "Local"}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Matched Teachers */}
+            {universalResults.matchedTeachers.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[10.5px] font-extrabold tracking-wider text-slate-400 uppercase">
+                  Matching Teachers &amp; Staff (
+                  {universalResults.matchedTeachers.length})
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {universalResults.matchedTeachers.map((t) => (
+                    <div
+                      key={t.id}
+                      className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 shadow-2xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-400">
+                          {t.photoData ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={t.photoData}
+                              alt={t.fullName}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <User className="h-5 w-5" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="rounded bg-[#0F2942] px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300">
+                              {t.teacherCode}
+                            </span>
+                            <span className="rounded bg-white px-1.5 py-0.5 text-[9.5px] font-bold text-slate-700">
+                              {t.roleSummary || "Faculty"}
+                            </span>
+                          </div>
+                          <p className="font-heading mt-0.5 text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                            {t.fullName}
+                          </p>
+                          <p className="text-[10.5px] text-slate-600">
+                            {t.formTeacherClass
+                              ? `Form Teacher: Class ${t.formTeacherClass} • `
+                              : ""}
+                            {t.subjects}
+                          </p>
+                        </div>
+                      </div>
+                      <a
+                        href={`tel:${t.mobileNumber}`}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        title={`Call ${t.fullName}`}
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 3. Interactive 2x2 Summary KPI Grid (Tapping any KPI directly opens its drawer!) */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
         <button
           type="button"
@@ -266,7 +530,7 @@ export function SchoolMonitoringTab({
             {totalActiveStudents}
           </p>
           <p
-            className={`mt-0.5 truncate text-[10.5px] font-semibold ${
+            className={`mt-0.5 text-[10.5px] font-semibold ${
               openSection === "students" &&
               selectedTransport === "All" &&
               selectedClass === "All"
@@ -311,7 +575,7 @@ export function SchoolMonitoringTab({
             {transportStudentsCount}
           </p>
           <p
-            className={`mt-0.5 truncate text-[10.5px] font-semibold ${
+            className={`mt-0.5 text-[10.5px] font-semibold ${
               openSection === "transport" ? "text-slate-200" : "text-slate-500"
             }`}
           >
@@ -321,9 +585,7 @@ export function SchoolMonitoringTab({
 
         <button
           type="button"
-          onClick={() =>
-            jumpToFilteredStudents({ transport: "Local" })
-          }
+          onClick={() => jumpToFilteredStudents({ transport: "Local" })}
           className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-2xs transition-all ${
             openSection === "students" && selectedTransport === "Local"
               ? "border-[#0F2942] bg-[#0F2942] text-white"
@@ -358,7 +620,7 @@ export function SchoolMonitoringTab({
             {localStudentsCount}
           </p>
           <p
-            className={`mt-0.5 truncate text-[10.5px] font-semibold ${
+            className={`mt-0.5 text-[10.5px] font-semibold ${
               openSection === "students" && selectedTransport === "Local"
                 ? "text-slate-200"
                 : "text-slate-500"
@@ -395,7 +657,7 @@ export function SchoolMonitoringTab({
             {pinVerifiedFacultyCount}/{activeFacultyCount}
           </p>
           <p
-            className={`mt-0.5 truncate text-[10.5px] font-semibold ${
+            className={`mt-0.5 text-[10.5px] font-semibold ${
               openSection === "faculty" ? "text-slate-200" : "text-emerald-700"
             }`}
           >
@@ -404,36 +666,36 @@ export function SchoolMonitoringTab({
         </button>
       </div>
 
-      {/* 3. Clean Collapsible Accordion Drawers (One-Tap Expand / Collapse for Easy Mobile Viewing) */}
-      <div className="space-y-3">
+      {/* 4. Clean Collapsible Accordion Drawers — Full Readable Titles on Mobile (No Cut-Off Ellipsis!) */}
+      <div className="space-y-2.5">
         {/* DRAWER 1: Faculty & Staff Login Roster */}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
           <button
             type="button"
             onClick={() => toggleSection("faculty")}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50"
+            className="flex w-full items-center justify-between gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-slate-50 sm:px-4 sm:py-3.5"
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                <GraduationCap className="h-5 w-5" />
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400 sm:h-10 sm:w-10">
+                <GraduationCap className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
               </div>
-              <div className="min-w-0">
-                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
+              <div className="min-w-0 flex-1">
+                <h2 className="font-heading text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-base">
                   Teachers &amp; Staff Login List
                 </h2>
-                <p className="truncate text-xs text-slate-500">
+                <p className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
                   {pinVerifiedFacultyCount} of {activeFacultyCount} teachers
                   logged in &amp; PIN set
                 </p>
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap text-emerald-800 sm:px-2.5 sm:py-1 sm:text-[11px]">
                 {teachers.length} Staff
               </span>
               <span
-                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform ${
                   openSection === "faculty"
                     ? "rotate-180 bg-[#0F2942] text-amber-400"
                     : "bg-slate-100 text-slate-600"
@@ -496,10 +758,10 @@ export function SchoolMonitoringTab({
                               )}
                             </span>
                           </div>
-                          <p className="font-heading mt-0.5 truncate text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                          <p className="font-heading mt-0.5 text-xs font-extrabold text-[#0F2942] sm:text-sm">
                             {t.fullName}
                           </p>
-                          <p className="truncate text-[10.5px] font-semibold text-slate-500">
+                          <p className="text-[10.5px] font-semibold text-slate-500">
                             {t.formTeacherClass
                               ? `Form Teacher: Class ${t.formTeacherClass}`
                               : t.roleSummary || "Teaching Faculty"}
@@ -522,34 +784,34 @@ export function SchoolMonitoringTab({
           )}
         </div>
 
-        {/* DRAWER 2: Transport & Area / Village Summary (How Many Students Come By Van & From Which Village) */}
+        {/* DRAWER 2: Transport & Area / Village Summary */}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
           <button
             type="button"
             onClick={() => toggleSection("transport")}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50"
+            className="flex w-full items-center justify-between gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-slate-50 sm:px-4 sm:py-3.5"
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                <Bus className="h-5 w-5" />
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 sm:h-10 sm:w-10">
+                <Bus className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
               </div>
-              <div className="min-w-0">
-                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  Transport Routes &amp; Village Count
+              <div className="min-w-0 flex-1">
+                <h2 className="font-heading text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-base">
+                  Transport Routes &amp; Villages
                 </h2>
-                <p className="truncate text-xs text-slate-500">
+                <p className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
                   {transportStudentsCount} on school van • {localStudentsCount}{" "}
                   local students
                 </p>
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-900">
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap text-amber-900 sm:px-2.5 sm:py-1 sm:text-[11px]">
                 {transportStudentsCount} Van
               </span>
               <span
-                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform ${
                   openSection === "transport"
                     ? "rotate-180 bg-[#0F2942] text-amber-400"
                     : "bg-slate-100 text-slate-600"
@@ -628,28 +890,28 @@ export function SchoolMonitoringTab({
           <button
             type="button"
             onClick={() => toggleSection("classes")}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50"
+            className="flex w-full items-center justify-between gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-slate-50 sm:px-4 sm:py-3.5"
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800">
-                <LayoutGrid className="h-5 w-5" />
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800 sm:h-10 sm:w-10">
+                <LayoutGrid className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
               </div>
-              <div className="min-w-0">
-                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
+              <div className="min-w-0 flex-1">
+                <h2 className="font-heading text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-base">
                   Class-Wise Student Count
                 </h2>
-                <p className="truncate text-xs text-slate-500">
+                <p className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
                   Nursery to Class 12th ({populatedClassesCount} active classes)
                 </p>
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-extrabold text-sky-900">
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap text-sky-900 sm:px-2.5 sm:py-1 sm:text-[11px]">
                 {totalActiveStudents} Total
               </span>
               <span
-                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform ${
                   openSection === "classes"
                     ? "rotate-180 bg-[#0F2942] text-amber-400"
                     : "bg-slate-100 text-slate-600"
@@ -690,33 +952,33 @@ export function SchoolMonitoringTab({
           )}
         </div>
 
-        {/* DRAWER 4: Student Directory & Search */}
+        {/* DRAWER 4: Browse Student Records by Class & Transport (No Redundant Search Bar Inside) */}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
           <button
             type="button"
             onClick={() => toggleSection("students")}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50"
+            className="flex w-full items-center justify-between gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-slate-50 sm:px-4 sm:py-3.5"
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
-                <Search className="h-5 w-5" />
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 sm:h-10 sm:w-10">
+                <Users className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
               </div>
-              <div className="min-w-0">
-                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  Search &amp; View Student Records
+              <div className="min-w-0 flex-1">
+                <h2 className="font-heading text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-base">
+                  All Student Records Directory
                 </h2>
-                <p className="truncate text-xs text-slate-500">
-                  Filter by class, van route, village, or student name
+                <p className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
+                  Filter students by class or school transport route
                 </p>
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap text-emerald-800 sm:px-2.5 sm:py-1 sm:text-[11px]">
                 {filteredDirectory.length} Shown
               </span>
               <span
-                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform ${
                   openSection === "students"
                     ? "rotate-180 bg-[#0F2942] text-amber-400"
                     : "bg-slate-100 text-slate-600"
@@ -729,19 +991,8 @@ export function SchoolMonitoringTab({
 
           {openSection === "students" && (
             <div className="space-y-3.5 border-t border-slate-100 bg-slate-50/50 p-3.5 sm:p-4">
-              {/* Compact Filter Bar */}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search name, village, mobile..."
-                    className="w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 pl-9 text-xs outline-none focus:border-[#0F2942]"
-                  />
-                </div>
-
+              {/* 2-Column Class & Transport Filter Bar (No Search Input Inside Drawer) */}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <CustomSelect
                   ariaLabel="Filter by Class"
                   value={selectedClass}
@@ -794,8 +1045,7 @@ export function SchoolMonitoringTab({
 
               {(selectedClass !== "All" ||
                 selectedTransport !== "All" ||
-                selectedRoute !== "All" ||
-                searchQuery.trim() !== "") && (
+                selectedRoute !== "All") && (
                 <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs">
                   <span className="font-semibold text-amber-900">
                     Showing {filteredDirectory.length} filtered student(s)
@@ -806,7 +1056,6 @@ export function SchoolMonitoringTab({
                       setSelectedClass("All");
                       setSelectedTransport("All");
                       setSelectedRoute("All");
-                      setSearchQuery("");
                     }}
                     className="font-extrabold text-[#0F2942] underline"
                   >
@@ -850,10 +1099,10 @@ export function SchoolMonitoringTab({
                                 {s.rollNumber ? ` • Roll ${s.rollNumber}` : ""}
                               </span>
                             </div>
-                            <p className="font-heading mt-0.5 truncate text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                            <p className="font-heading mt-0.5 text-xs font-extrabold text-[#0F2942] sm:text-sm">
                               {s.studentName}
                             </p>
-                            <p className="truncate text-[10.5px] text-slate-500">
+                            <p className="text-[10.5px] text-slate-500">
                               F: {s.fatherName}
                             </p>
                           </div>
@@ -868,11 +1117,19 @@ export function SchoolMonitoringTab({
                         </a>
                       </div>
 
-                      <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-[10.5px]">
-                        <span className="truncate font-semibold text-slate-600">
-                          <MapPin className="mr-0.5 inline h-3 w-3 text-amber-600" />
-                          {s.address}
-                        </span>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-2 text-[10.5px]">
+                        <div className="flex flex-wrap items-center gap-2 font-semibold text-slate-600">
+                          {s.dateOfBirth && (
+                            <span className="inline-flex items-center gap-0.5">
+                              <Calendar className="h-3 w-3 text-[#0F2942]" />
+                              {s.dateOfBirth}
+                            </span>
+                          )}
+                          <span className="inline-flex items-center gap-0.5">
+                            <MapPin className="h-3 w-3 text-amber-600" />
+                            {s.address}
+                          </span>
+                        </div>
                         <span
                           className={`shrink-0 rounded-md px-2 py-0.5 font-bold ${
                             s.transportMode === "School Transport"

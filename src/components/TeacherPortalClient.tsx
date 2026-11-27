@@ -113,6 +113,7 @@ export interface TeacherStudentLookupItem {
   motherName: string;
   currentClass: string;
   gender: string;
+  dateOfBirth?: string;
   mobileNumber: string;
   address: string;
   transportMode: string;
@@ -840,13 +841,13 @@ export function TeacherPortalClient({
         />
       )}
 
-      {/* Dedicated Faculty Top Bar (No Student Form / My ID Card links) */}
+      {/* Dedicated Faculty Top Bar — Sleek Single-Row Mobile Header */}
       <header
         ref={headerRef}
         className="no-print sticky top-0 z-40 border-b border-slate-200 bg-[#0F2942] text-white shadow-sm"
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-amber-400/80 bg-[#0A1628] shadow-xs sm:h-10 sm:w-10">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -855,24 +856,29 @@ export function TeacherPortalClient({
                 className="h-full w-full object-cover"
               />
             </div>
-            <div>
-              <span className="font-heading text-sm font-extrabold tracking-tight sm:text-base">
-                EMPHSS Faculty Portal
+            <div className="min-w-0 leading-tight">
+              <span className="font-heading block truncate text-sm font-extrabold tracking-tight sm:text-base">
+                <span className="sm:hidden">EMPHSS Faculty</span>
+                <span className="hidden sm:inline">EMPHSS Faculty Portal</span>
               </span>
-              <p className="text-[11px] text-amber-300">
-                Authorized Staff Workspace
+              <p className="truncate text-[10.5px] text-amber-300 sm:text-[11px]">
+                <span className="sm:hidden">Staff Workspace</span>
+                <span className="hidden sm:inline">
+                  Authorized Staff Workspace
+                </span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <NotificationBellButton variant="dark" />
             {role === "admin" && (
               <Link
                 href="/admin"
-                className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-[#0F2942] hover:bg-amber-400"
+                prefetch={true}
+                className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap text-[#0F2942] shadow-2xs hover:bg-amber-300 sm:px-3 sm:text-xs"
               >
-                Admin Panel
+                <span>← Admin</span>
               </Link>
             )}
             <Link
@@ -895,7 +901,7 @@ export function TeacherPortalClient({
               type="button"
               aria-label="Toggle Faculty Menu"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 p-1 text-white transition-colors hover:bg-white/20 md:hidden"
+              className="flex items-center gap-1 rounded-full border border-white/20 bg-white/10 p-1 text-white transition-colors hover:bg-white/20 md:hidden"
             >
               {mobileMenuOpen ? (
                 <X className="m-1 h-5 w-5" />
@@ -1979,6 +1985,9 @@ export function TeacherPortalClient({
           teachers={teachers}
           students={students}
           pendingStudents={pendingStudents}
+          isAdminViewer={role === "admin"}
+          activeTeacherId={activeTeacher.id}
+          onSelectTeacher={selectActiveTeacher}
         />
       )}
 
