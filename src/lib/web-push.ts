@@ -98,18 +98,16 @@ async function dispatchWebPushForNotification(item: {
       className: { equals: item.targetValue, mode: "insensitive" },
     };
   } else if (item.targetType === "STUDENT") {
+    // Strictly send ONLY to that specific student's device (never spam Admin or other students)
     whereClause = {
-      OR: [
-        { referenceId: { equals: item.targetValue, mode: "insensitive" } },
-        { role: "admin" },
-      ],
+      role: "student",
+      referenceId: { equals: item.targetValue, mode: "insensitive" },
     };
   } else if (item.targetType === "TEACHER") {
+    // Strictly send ONLY to that specific teacher's device
     whereClause = {
-      OR: [
-        { referenceId: { equals: item.targetValue, mode: "insensitive" } },
-        { role: "admin" },
-      ],
+      role: "teacher",
+      referenceId: { equals: item.targetValue, mode: "insensitive" },
     };
   }
 

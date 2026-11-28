@@ -84,9 +84,15 @@ export async function GET() {
     }
   }
 
-  // If Admin, fetch recent notifications across all targets so Admin can inspect & monitor
-  const whereClause =
-    staffSession?.role === "admin" ? {} : { OR: orFilters };
+  // If Admin, fetch broadcasts (ALL, STUDENTS_ALL, TEACHERS_ALL, CLASS) — do NOT spam Admin with every individual student's personal ID card approval notification!
+  if (staffSession?.role === "admin") {
+    orFilters.push(
+      { targetType: "STUDENTS_ALL" },
+      { targetType: "TEACHERS_ALL" },
+      { targetType: "CLASS" }
+    );
+  }
+  const whereClause = { OR: orFilters };
 
   const [notifications, latestNotices] = await Promise.all([
     prisma.portalNotification.findMany({
