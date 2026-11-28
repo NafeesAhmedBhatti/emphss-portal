@@ -8,6 +8,31 @@ function cleanText(val: unknown): string {
   return typeof val === "string" ? val.trim().replace(/\s+/g, " ") : "";
 }
 
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getSession();
+  if (!session || (session.role !== "admin" && session.role !== "teacher")) {
+    return privateJson({ error: "Forbidden." }, { status: 403 });
+  }
+
+  try {
+    const { id } = await context.params;
+    const student = await prisma.student.findUnique({
+      where: { id },
+      select: { id: true, photoData: true },
+    });
+    if (!student) {
+      return privateJson({ error: "Student not found." }, { status: 404 });
+    }
+    return privateJson({ photoData: student.photoData });
+  } catch (error) {
+    console.error("Fetch student photo error:", error);
+    return privateJson({ error: "Unable to load student photo." }, { status: 500 });
+  }
+}
+
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }

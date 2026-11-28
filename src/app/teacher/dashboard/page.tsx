@@ -44,7 +44,7 @@ export default async function TeacherDashboardPage({
       ? { status: "Pending", currentClass: verifiedTeacher.formTeacherClass }
       : null;
 
-  const [activeStudents, pendingStudents] = isAuthorizedForData
+  const [rawActiveStudents, pendingStudents] = isAuthorizedForData
     ? await Promise.all([
         prisma.student.findMany({
           where: { status: "Active" },
@@ -67,7 +67,6 @@ export default async function TeacherDashboardPage({
             address: true,
             transportMode: true,
             vehicleRoute: true,
-            photoData: true,
           },
         }),
         pendingWhere
@@ -94,6 +93,11 @@ export default async function TeacherDashboardPage({
           : Promise.resolve([]),
       ])
     : [[], []];
+
+  const activeStudents = rawActiveStudents.map((s) => ({
+    ...s,
+    photoData: null,
+  }));
 
   // Never expose teacher PII (mobile/address/parents/photo) to an unbound shared-passcode session
   const serializedTeachers = teachers.map(

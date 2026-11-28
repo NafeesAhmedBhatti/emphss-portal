@@ -69,6 +69,52 @@ export function AdminStudentsClient({
 
   const [editing, setEditing] = useState<StudentRecord | null>(null);
   const [idCardStudent, setIdCardStudent] = useState<StudentRecord | null>(null);
+  const [loadingPhotoId, setLoadingPhotoId] = useState<string | null>(null);
+
+  async function handleOpenIdCard(student: StudentRecord) {
+    setIdCardStudent(student);
+    if (!student.photoData) {
+      setLoadingPhotoId(student.id);
+      try {
+        const res = await fetch(`/api/admin/students/${student.id}`);
+        const data = await res.json();
+        if (data.photoData) {
+          const withPhoto = { ...student, photoData: data.photoData };
+          setStudents((prev) =>
+            prev.map((s) => (s.id === student.id ? withPhoto : s))
+          );
+          setIdCardStudent(withPhoto);
+        }
+      } catch {
+        // ignore
+      } finally {
+        setLoadingPhotoId(null);
+      }
+    }
+  }
+
+  async function handleOpenEdit(student: StudentRecord) {
+    setEditing(student);
+    setError("");
+    if (!student.photoData) {
+      setLoadingPhotoId(student.id);
+      try {
+        const res = await fetch(`/api/admin/students/${student.id}`);
+        const data = await res.json();
+        if (data.photoData) {
+          const withPhoto = { ...student, photoData: data.photoData };
+          setStudents((prev) =>
+            prev.map((s) => (s.id === student.id ? withPhoto : s))
+          );
+          setEditing(withPhoto);
+        }
+      } catch {
+        // ignore
+      } finally {
+        setLoadingPhotoId(null);
+      }
+    }
+  }
   const [modalTab, setModalTab] = useState<"idcard" | "result">("idcard");
   const [deletingStudent, setDeletingStudent] = useState<StudentRecord | null>(
     null
@@ -390,7 +436,7 @@ export function AdminStudentsClient({
               >
                 {/* Top Header: Photo + Badges + Student Name + Tap-to-Call Mobile */}
                 <div className="flex items-start gap-3.5">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-slate-400 shadow-2xs">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-[#0F2942] to-[#1a446c] text-white shadow-2xs">
                     {s.photoData ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -399,7 +445,9 @@ export function AdminStudentsClient({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <User className="h-6 w-6" />
+                      <span className="font-heading text-sm font-extrabold text-amber-300">
+                        {s.studentName.slice(0, 2).toUpperCase()}
+                      </span>
                     )}
                   </div>
 
@@ -463,7 +511,7 @@ export function AdminStudentsClient({
                   )}
                   <button
                     type="button"
-                    onClick={() => setIdCardStudent(s)}
+                    onClick={() => handleOpenIdCard(s)}
                     className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 text-[11px] font-bold whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-100"
                   >
                     <CreditCard className="h-3.5 w-3.5 shrink-0 text-amber-700" />
@@ -471,10 +519,7 @@ export function AdminStudentsClient({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setEditing({ ...s });
-                      setError("");
-                    }}
+                    onClick={() => handleOpenEdit(s)}
                     className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:bg-slate-100"
                   >
                     <Pencil className="h-3.5 w-3.5 shrink-0 text-amber-600" />
@@ -551,7 +596,7 @@ export function AdminStudentsClient({
                   <tr key={s.id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-[#0F2942] to-[#1a446c] text-white">
                           {s.photoData ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -560,7 +605,9 @@ export function AdminStudentsClient({
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            <User className="h-5 w-5" />
+                            <span className="font-heading text-xs font-extrabold text-amber-300">
+                              {s.studentName.slice(0, 2).toUpperCase()}
+                            </span>
                           )}
                         </div>
                         <div>
@@ -618,7 +665,7 @@ export function AdminStudentsClient({
                         )}
                         <button
                           type="button"
-                          onClick={() => setIdCardStudent(s)}
+                          onClick={() => handleOpenIdCard(s)}
                           className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-800 hover:bg-amber-100"
                           title="View / Download Student ID Card"
                         >
@@ -626,10 +673,7 @@ export function AdminStudentsClient({
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setEditing({ ...s });
-                            setError("");
-                          }}
+                          onClick={() => handleOpenEdit(s)}
                           className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
                           title="Edit Student"
                         >

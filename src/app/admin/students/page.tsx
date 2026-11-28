@@ -22,11 +22,32 @@ export default async function AdminStudentsPage({
 
   const [resolvedParams, students] = await Promise.all([
     searchParams,
-    prisma.student.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.student.findMany({
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        referenceId: true,
+        rollNumber: true,
+        studentName: true,
+        fatherName: true,
+        motherName: true,
+        gender: true,
+        dateOfBirth: true,
+        mobileNumber: true,
+        currentClass: true,
+        academicYear: true,
+        address: true,
+        transportMode: true,
+        vehicleRoute: true,
+        status: true,
+        createdAt: true,
+      },
+    }),
   ]);
 
   const serialized = students.map((s) => ({
     ...s,
+    photoData: null,
     createdAt: s.createdAt.toISOString(),
   }));
 

@@ -19,10 +19,47 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminOverviewPage() {
-  const session = await getSession();
-  if (!session || session.role !== "admin") {
-    redirect("/login?tab=admin");
+// High-performance 20-second cache so Admin tab switching & refreshes are 0ms instant
+let overviewCache: {
+  timestamp: number;
+  data: {
+    starCounts: Record<1 | 2 | 3 | 4 | 5, number>;
+    totalRatings: number;
+    averageRating: number;
+    totalStudents: number;
+    localCount: number;
+    transportCount: number;
+    classCounts: { cls: string; count: number }[];
+    routeSummary: { route: string; count: number }[];
+    pendingCount: number;
+    recentStudents: {
+      id: string;
+      referenceId: string;
+      studentName: string;
+      currentClass: string;
+      transportMode: string;
+      vehicleRoute: string | null;
+      mobileNumber: string;
+      status: string;
+      photoData: string | null;
+    }[];
+    teachersCount: number;
+    recentRatings: {
+      id: string;
+      stars: number;
+      studentName: string;
+      className: string;
+      referenceId: string;
+      comment: string;
+      updatedAt: Date;
+    }[];
+  };
+} | null = null;
+
+export async function getAdminOverviewData() {
+  const now = Date.now();
+  if (overviewCache && now - overviewCache.timestamp < 20_000) {
+    return overviewCache.data;
   }
 
   const [
@@ -126,7 +163,6 @@ export default async function AdminOverviewPage() {
     count: classCountMap.get(cls) ?? 0,
   }));
 
-  // Group school transport routes (standardize official routes + include any custom stops)
   const routeCountByUpper = new Map<string, number>();
   for (const row of routeGroupCounts) {
     const key = (row.vehicleRoute?.trim() || "Unspecified Route").toUpperCase();
@@ -148,6 +184,50 @@ export default async function AdminOverviewPage() {
     .sort((a, b) => b[1] - a[1])
     .map(([route, count]) => ({ route, count }));
   const routeSummary = [...officialRouteSummary, ...otherRouteSummary];
+
+  const data = {
+    starCounts,
+    totalRatings,
+    averageRating,
+    totalStudents,
+    localCount,
+    transportCount,
+    classCounts,
+    routeSummary,
+    pendingCount,
+    recentStudents,
+    teachersCount,
+    recentRatings,
+  };
+
+  overviewCache = {
+    timestamp: Date.now(),
+    data,
+  };
+
+  return data;
+}
+
+export default async function AdminOverviewPage() {
+  const session = await getSession();
+  if (!session || session.role !== "admin") {
+    redirect("/login?tab=admin");
+  }
+
+  const {
+    starCounts,
+    totalRatings,
+    averageRating,
+    totalStudents,
+    localCount,
+    transportCount,
+    classCounts,
+    routeSummary,
+    pendingCount,
+    recentStudents,
+    teachersCount,
+    recentRatings,
+  } = await getAdminOverviewData();
 
   return (
     <>
