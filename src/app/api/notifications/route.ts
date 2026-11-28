@@ -51,7 +51,11 @@ export async function GET() {
 
   const orFilters: Record<string, unknown>[] = [{ targetType: "ALL" }];
 
-  if (studentInfo) {
+  // If the user is logged into Staff Portal (Teacher or Admin), prioritize staff targeting so stale student cookies on the same browser never leak student approval alerts!
+  const isStaffLoggedIn =
+    staffSession?.role === "teacher" || staffSession?.role === "admin";
+
+  if (!isStaffLoggedIn && studentInfo) {
     orFilters.push(
       { targetType: "STUDENTS_ALL" },
       {
@@ -84,7 +88,7 @@ export async function GET() {
     }
   }
 
-  // If Admin, fetch broadcasts (ALL, STUDENTS_ALL, TEACHERS_ALL, CLASS) — do NOT spam Admin with every individual student's personal ID card approval notification!
+  // If Admin, fetch broadcasts (ALL, STUDENTS_ALL, TEACHERS_ALL, CLASS) — never spam with individual STUDENT approval alerts
   if (staffSession?.role === "admin") {
     orFilters.push(
       { targetType: "STUDENTS_ALL" },

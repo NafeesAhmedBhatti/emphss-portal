@@ -360,12 +360,39 @@ export function GlobalNotificationWatcher() {
       });
       if (!res.ok) return;
       const data = await res.json();
-      const list: PortalNotificationItem[] = Array.isArray(data.notifications)
-        ? data.notifications
-        : [];
+      const role = data.identity?.role || "guest";
+      const myStudentRef = (data.identity?.studentReferenceId || "")
+        .trim()
+        .toUpperCase();
+      const myTeacherCode = (data.identity?.teacherCode || "")
+        .trim()
+        .toUpperCase();
+
+      // Strictly filter out any personal notification not meant for this exact current user
+      const list: PortalNotificationItem[] = (
+        Array.isArray(data.notifications) ? data.notifications : []
+      ).filter((item: PortalNotificationItem) => {
+        if (item.targetType === "STUDENT") {
+          return (
+            role === "student" &&
+            Boolean(myStudentRef) &&
+            item.targetValue.trim().toUpperCase() === myStudentRef
+          );
+        }
+        if (item.targetType === "TEACHER") {
+          return (
+            role === "teacher" &&
+            Boolean(myTeacherCode) &&
+            item.targetValue.trim().toUpperCase() === myTeacherCode
+          );
+        }
+        return true;
+      });
 
       window.dispatchEvent(
-        new CustomEvent("emphss-notifications-updated", { detail: data })
+        new CustomEvent("emphss-notifications-updated", {
+          detail: { ...data, notifications: list },
+        })
       );
 
       // Check if user is logged in as Student, Teacher, or Admin and hasn't enabled lock-screen push yet
@@ -1025,7 +1052,34 @@ export function NotificationBellButton({
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data.notifications)) {
-        setNotifications(data.notifications);
+        const role = data.identity?.role || "guest";
+        const myStudentRef = (data.identity?.studentReferenceId || "")
+          .trim()
+          .toUpperCase();
+        const myTeacherCode = (data.identity?.teacherCode || "")
+          .trim()
+          .toUpperCase();
+
+        const filtered = data.notifications.filter(
+          (item: PortalNotificationItem) => {
+            if (item.targetType === "STUDENT") {
+              return (
+                role === "student" &&
+                Boolean(myStudentRef) &&
+                item.targetValue.trim().toUpperCase() === myStudentRef
+              );
+            }
+            if (item.targetType === "TEACHER") {
+              return (
+                role === "teacher" &&
+                Boolean(myTeacherCode) &&
+                item.targetValue.trim().toUpperCase() === myTeacherCode
+              );
+            }
+            return true;
+          }
+        );
+        setNotifications(filtered);
       }
       if (data.vapidPublicKey) {
         setVapidPublicKey(data.vapidPublicKey);

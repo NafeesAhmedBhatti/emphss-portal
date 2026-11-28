@@ -4,6 +4,7 @@ import { ArrowLeft, Calendar } from "lucide-react";
 import { prisma, withFastFallback } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { U3DateSheetNoticeView } from "@/components/U3DateSheetNoticeView";
 
 export const dynamic = "force-dynamic";
 
@@ -35,8 +36,8 @@ export default async function NoticeDetailPage({
     <div className="flex min-h-screen flex-col">
       <Navbar />
 
-      <main className="flex-1 px-4 py-6 sm:px-6 sm:py-10">
-        <div className="mx-auto max-w-2xl">
+      <main className="flex-1 px-3.5 py-6 sm:px-6 sm:py-10">
+        <div className="mx-auto max-w-4xl">
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             {/* Compact Full-Width Header (No Empty Side Space) */}
             <div className="border-b-4 border-amber-500 bg-gradient-to-r from-[#0F2942] to-[#173E63] px-5 py-4 text-white sm:px-7 sm:py-5">
@@ -55,10 +56,19 @@ export default async function NoticeDetailPage({
             </div>
 
             {/* Clean Notice Body */}
-            <div className="p-5 sm:p-7">
-              <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700 sm:text-base">
-                {notice.content}
-              </div>
+            <div className="p-4 sm:p-7">
+              {/u3|date\s*sheet/i.test(notice.title) ? (
+                <div className="space-y-5">
+                  <U3DateSheetNoticeView />
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 whitespace-pre-line text-xs leading-relaxed text-slate-700 sm:text-sm">
+                    {notice.content}
+                  </div>
+                </div>
+              ) : (
+                <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700 sm:text-base">
+                  {notice.content}
+                </div>
+              )}
 
               <div className="mt-7 flex flex-col justify-between gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-3">
