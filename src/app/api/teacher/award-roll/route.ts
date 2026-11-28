@@ -329,7 +329,7 @@ export async function POST(request: Request) {
         senderName: authz.teacher?.fullName
           ? `${authz.teacher.fullName} (Form Teacher)`
           : "EMPHSS Examination Cell",
-        linkUrl: "/student?tab=result",
+        linkUrl: "/results",
       }).catch(() => {});
     }
 

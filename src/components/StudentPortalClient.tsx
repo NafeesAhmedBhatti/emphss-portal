@@ -79,11 +79,17 @@ const CORRECTION_FIELDS = [
   { value: "Other", label: "Other Detail" },
 ];
 
-export function StudentPortalClient() {
+export function StudentPortalClient({
+  fixedMode,
+}: {
+  fixedMode?: "idcard" | "result";
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeStudentTab, setActiveStudentTab] = useState<"idcard" | "result">(
-    () => (searchParams.get("tab") === "result" ? "result" : "idcard")
+    () =>
+      fixedMode ||
+      (searchParams.get("tab") === "result" ? "result" : "idcard")
   );
   const [initializing, setInitializing] = useState(true);
   const [lookupMode, setLookupMode] = useState<"class_roll" | "reference_id">(
@@ -181,13 +187,17 @@ export function StudentPortalClient() {
   }
 
   useEffect(() => {
+    if (fixedMode) {
+      setActiveStudentTab(fixedMode);
+      return;
+    }
     const tabParam = searchParams.get("tab");
     if (tabParam === "result") {
       setActiveStudentTab("result");
     } else if (tabParam === "idcard") {
       setActiveStudentTab("idcard");
     }
-  }, [searchParams]);
+  }, [searchParams, fixedMode]);
 
   useEffect(() => {
     let active = true;
@@ -574,46 +584,6 @@ export function StudentPortalClient() {
           </div>
         ) : (
           <>
-            {/* Digital ID Card vs Exam Result / Report Card Switcher */}
-            <div className="no-print grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xs">
-              <button
-                type="button"
-                onClick={() => setActiveStudentTab("idcard")}
-                className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
-                  activeStudentTab === "idcard"
-                    ? "bg-[#0F2942] text-white shadow-sm"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
-                }`}
-              >
-                <CreditCard
-                  className={`h-4 w-4 ${
-                    activeStudentTab === "idcard"
-                      ? "text-amber-400"
-                      : "text-amber-600"
-                  }`}
-                />
-                <span>My Digital ID Card</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveStudentTab("result")}
-                className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
-                  activeStudentTab === "result"
-                    ? "bg-[#0F2942] text-white shadow-sm"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
-                }`}
-              >
-                <Award
-                  className={`h-4 w-4 ${
-                    activeStudentTab === "result"
-                      ? "text-amber-400"
-                      : "text-amber-600"
-                  }`}
-                />
-                <span>My Result / Report Card</span>
-              </button>
-            </div>
-
             {activeStudentTab === "result" ? (
               <StudentReportCard referenceId={student.referenceId} />
             ) : (
@@ -690,34 +660,6 @@ export function StudentPortalClient() {
   return (
     <div className="mx-auto max-w-md">
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
-        {/* Top Purpose Switcher on Login Card so Student Knows if They are Checking ID Card or Result Card */}
-        <div className="grid grid-cols-2 gap-1.5 border-b border-slate-100 bg-slate-50 p-2.5">
-          <button
-            type="button"
-            onClick={() => setActiveStudentTab("idcard")}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition-all ${
-              activeStudentTab === "idcard"
-                ? "bg-[#0F2942] text-white shadow-xs"
-                : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
-            }`}
-          >
-            <CreditCard className="h-3.5 w-3.5 text-amber-400" />
-            <span>My Digital ID Card</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveStudentTab("result")}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition-all ${
-              activeStudentTab === "result"
-                ? "bg-[#0F2942] text-white shadow-xs"
-                : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
-            }`}
-          >
-            <Award className="h-3.5 w-3.5 text-amber-400" />
-            <span>Check Exam Result</span>
-          </button>
-        </div>
-
         <div className="bg-gradient-to-r from-[#0F2942] to-[#173E63] px-6 py-6 text-center text-white">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400 text-[#0F2942] shadow-md">
             {activeStudentTab === "result" ? (

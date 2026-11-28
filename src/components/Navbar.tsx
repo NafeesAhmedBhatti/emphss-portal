@@ -9,6 +9,7 @@ import {
   CreditCard,
   ShieldCheck,
   Trophy,
+  Award,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NotificationBellButton } from "@/components/NotificationCenter";
@@ -203,6 +204,18 @@ export function Navbar() {
               <Trophy className="h-4 w-4 text-amber-600" />
               Hall of Fame
             </Link>
+            <Link
+              href="/results"
+              prefetch={true}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+                isActive("/results")
+                  ? "bg-slate-100 text-[#0F2942]"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              <Award className="h-4 w-4 text-amber-600" />
+              Exam Results
+            </Link>
 
             {activeStudent ? (
               <Link
@@ -329,6 +342,17 @@ export function Navbar() {
               >
                 <Trophy className="h-4 w-4 text-amber-600" />
                 Hall of Fame (School Toppers)
+              </Link>
+              <Link
+                href="/results"
+                prefetch={true}
+                onClick={() => setOpen(false)}
+                className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
+              >
+                <Award className="h-4 w-4 text-amber-600" />
+                {activeStudent
+                  ? `My Exam Result (${activeStudent.referenceId})`
+                  : "Exam Result & Marks Card"}
               </Link>
               <Link
                 href="/student"

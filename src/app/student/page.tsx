@@ -9,7 +9,7 @@ export default function StudentPortalPage() {
       <Navbar />
       <main className="flex-1 px-4 py-10 sm:px-6">
         <Suspense fallback={null}>
-          <StudentPortalClient />
+          <StudentPortalClient fixedMode="idcard" />
         </Suspense>
       </main>
       <Footer />

@@ -206,7 +206,7 @@ export function HallOfFameClient() {
             </div>
 
             <Link
-              href="/student?tab=result"
+              href="/results"
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/50 bg-amber-400/15 px-3.5 py-2.5 text-xs font-extrabold whitespace-nowrap text-amber-200 backdrop-blur-xs transition-all hover:bg-amber-400/25"
             >
               <Award className="h-3.5 w-3.5 text-amber-300" />

@@ -51,6 +51,13 @@ export function Footer() {
               My ID Card
             </Link>
             <Link
+              href="/results"
+              prefetch={true}
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center transition-colors hover:border-slate-300 hover:text-[#0F2942] md:rounded-none md:border-0 md:bg-transparent md:p-0"
+            >
+              Exam Results
+            </Link>
+            <Link
               href="/register"
               prefetch={true}
               className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center transition-colors hover:border-slate-300 hover:text-[#0F2942] md:rounded-none md:border-0 md:bg-transparent md:p-0"
