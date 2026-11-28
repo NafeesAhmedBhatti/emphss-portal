@@ -54,6 +54,14 @@ export function Navbar() {
         typeof window !== "undefined"
           ? window.localStorage.getItem("emphss_student_token")
           : null;
+      const hasStudent =
+        typeof window !== "undefined"
+          ? window.localStorage.getItem("emphss_has_student")
+          : null;
+
+      // Skip unnecessary server query if visitor has never logged in as a student
+      if (!savedToken && !hasStudent) return;
+
       fetch("/api/students/me", {
         cache: "no-store",
         headers: savedToken ? { "x-emphss-student-token": savedToken } : {},

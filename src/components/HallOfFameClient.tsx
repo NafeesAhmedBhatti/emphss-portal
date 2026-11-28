@@ -104,8 +104,7 @@ export function HallOfFameClient() {
       setLoading(true);
       try {
         const res = await fetch(
-          `/api/hall-of-fame?examName=${encodeURIComponent(selectedExam)}`,
-          { cache: "no-store" }
+          `/api/hall-of-fame?examName=${encodeURIComponent(selectedExam)}`
         );
         const data = await res.json();
         if (!active) return;

@@ -6,11 +6,22 @@ import {
   VAPID_PUBLIC_KEY,
 } from "@/lib/web-push";
 
+let guestNotificationsCache: {
+  timestamp: number;
+  data: unknown;
+} | null = null;
+
 export async function GET() {
   const [staffSession, stuSession] = await Promise.all([
     getSession(),
     getStudentSession(),
   ]);
+
+  const isGuest = !staffSession && !stuSession?.studentId;
+  const now = Date.now();
+  if (isGuest && guestNotificationsCache && now - guestNotificationsCache.timestamp < 30_000) {
+    return privateJson(guestNotificationsCache.data);
+  }
 
   let studentInfo: {
     referenceId: string;
@@ -155,7 +166,7 @@ export async function GET() {
     )
     .slice(0, 25);
 
-  return privateJson({
+  const resultPayload = {
     notifications: combined,
     vapidPublicKey: VAPID_PUBLIC_KEY,
     identity: {
@@ -167,7 +178,16 @@ export async function GET() {
       teacherCode: teacherInfo?.teacherCode || "",
       teacherName: teacherInfo?.fullName || "",
     },
-  });
+  };
+
+  if (isGuest) {
+    guestNotificationsCache = {
+      timestamp: Date.now(),
+      data: resultPayload,
+    };
+  }
+
+  return privateJson(resultPayload);
 }
 
 export async function POST(request: Request) {

@@ -95,9 +95,29 @@ function assignTopThreePositions(
   return result;
 }
 
+// High-performance in-memory cache: prevents repeated expensive DB scans & recalculations
+let memoryCache: {
+  key: string;
+  timestamp: number;
+  data: Record<string, unknown>;
+} | null = null;
+const CACHE_TTL_MS = 60_000; // 60 seconds
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const requestedExam = (searchParams.get("examName") || "").trim().toUpperCase();
+  const cacheKey = requestedExam || "DEFAULT";
+
+  const now = Date.now();
+  if (memoryCache && memoryCache.key === cacheKey && now - memoryCache.timestamp < CACHE_TTL_MS) {
+    return new Response(JSON.stringify(memoryCache.data), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+      },
+    });
+  }
 
   const settings = await prisma.schoolSettings.findUnique({
     where: { id: "main" },
@@ -293,7 +313,7 @@ export async function GET(request: Request) {
     }
   }
 
-  return privateJson({
+  const responsePayload = {
     session: currentSession,
     examName: activeExam,
     examFullLabel:
@@ -302,5 +322,19 @@ export async function GET(request: Request) {
     overallSchoolToppers,
     classGroups,
     totalPublishedClasses: classGroups.length,
+  };
+
+  memoryCache = {
+    key: cacheKey,
+    timestamp: Date.now(),
+    data: responsePayload,
+  };
+
+  return new Response(JSON.stringify(responsePayload), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+    },
   });
 }

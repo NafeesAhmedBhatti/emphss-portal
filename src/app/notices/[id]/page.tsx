@@ -6,7 +6,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { U3DateSheetNoticeView } from "@/components/U3DateSheetNoticeView";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function NoticeDetailPage({
   params,
@@ -16,7 +16,7 @@ export default async function NoticeDetailPage({
   const { id } = await params;
   const notice = await withFastFallback(
     prisma.notice.findUnique({ where: { id } }),
-    8000,
+    3000,
     null
   );
 

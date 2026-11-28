@@ -7,10 +7,10 @@ function getOptimizedDatabaseUrl(rawUrl: string | undefined): string | undefined
     if (parsed.hostname.includes("-pooler")) {
       parsed.searchParams.set("pgbouncer", "true");
     }
-    parsed.searchParams.set("connect_timeout", "5");
-    parsed.searchParams.set("pool_timeout", "8");
-    parsed.searchParams.set("socket_timeout", "10");
-    parsed.searchParams.set("connection_limit", "15");
+    parsed.searchParams.set("connect_timeout", "10");
+    parsed.searchParams.set("pool_timeout", "10");
+    parsed.searchParams.set("socket_timeout", "15");
+    parsed.searchParams.set("connection_limit", "5");
     // channel_binding=require causes SCRAM-SHA-256-PLUS negotiation stalls on PgBouncer poolers
     parsed.searchParams.delete("channel_binding");
     return parsed.toString();
@@ -29,7 +29,7 @@ export async function withFastFallback<T>(
     return await Promise.race([
       promise.catch(() => fallback),
       new Promise<T>((resolve) => {
-        timer = setTimeout(() => resolve(fallback), timeoutMs);
+        timer = setTimeout(() => resolve(fallback), Math.min(timeoutMs, 4000));
       }),
     ]);
   } finally {

@@ -519,12 +519,12 @@ export function GlobalNotificationWatcher() {
       checkNotifications();
     }, 600);
 
-    // Poll every 25 seconds ONLY while tab is visible (zero wasted DB requests in background)
+    // Poll every 60 seconds ONLY while tab is visible (reduces background DB queries by 60%)
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         checkNotifications();
       }
-    }, 25_000);
+    }, 60_000);
 
     let lastWakeCheck = 0;
     function handleWakeUp() {
@@ -1091,9 +1091,6 @@ export function NotificationBellButton({
 
   useEffect(() => {
     setIsStandaloneApp(isEmphssAppInstalled());
-    const initTimer = window.setTimeout(() => {
-      loadNotifications();
-    }, 100);
     function handleDataEvent(e: Event) {
       const custom = e as CustomEvent;
       if (custom.detail?.notifications) {
@@ -1120,7 +1117,6 @@ export function NotificationBellButton({
       handleAppInstalledSync
     );
     return () => {
-      window.clearTimeout(initTimer);
       window.removeEventListener(
         "emphss-notifications-updated",
         handleDataEvent
@@ -1132,7 +1128,7 @@ export function NotificationBellButton({
         handleAppInstalledSync
       );
     };
-  }, [loadNotifications]);
+  }, []);
 
   // Auto-sync Web Push subscription silently if permission is already granted
   useEffect(() => {
