@@ -33,6 +33,7 @@ export function AwardRollClient({
   const [examName, setExamName] = useState("U3");
   const [section, setSection] = useState("A");
   const [maxMarks, setMaxMarks] = useState(50);
+  const [maxMarksInput, setMaxMarksInput] = useState("50");
   const [sessionName, setSessionName] = useState("2026-27");
   const [subjects, setSubjects] = useState<string[]>([]);
   const [students, setStudents] = useState<AwardRollStudent[]>([]);
@@ -67,9 +68,11 @@ export function AwardRollClient({
           setLoading(false);
           return;
         }
+        const loadedMax = Number(data.maxMarksPerSubject) || 50;
         setSessionName(data.session || "2026-27");
         setSection(data.section || "A");
-        setMaxMarks(data.maxMarksPerSubject || 50);
+        setMaxMarks(loadedMax);
+        setMaxMarksInput(String(loadedMax));
         setSubjects(data.subjects || []);
         setStudents(data.students || []);
         setMarks(data.marks || {});
@@ -288,19 +291,34 @@ export function AwardRollClient({
               />
             </div>
 
-            <div className="min-w-0 sm:w-24">
+            <div className="min-w-0 sm:w-28">
               <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
                 Max Marks
               </label>
               <input
-                type="number"
-                min={10}
-                max={200}
-                value={maxMarks}
-                onChange={(e) =>
-                  setMaxMarks(Math.max(1, Number(e.target.value) || 50))
-                }
-                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-center text-xs font-bold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942]"
+                type="text"
+                inputMode="numeric"
+                value={maxMarksInput}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+                  setMaxMarksInput(digits);
+                  setSavedMsg("");
+                  const parsed = Number.parseInt(digits, 10);
+                  if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 1000) {
+                    setMaxMarks(parsed);
+                  }
+                }}
+                onBlur={() => {
+                  const parsed = Number.parseInt(maxMarksInput, 10);
+                  const valid =
+                    !Number.isNaN(parsed) && parsed >= 1 && parsed <= 1000
+                      ? parsed
+                      : maxMarks || 50;
+                  setMaxMarks(valid);
+                  setMaxMarksInput(String(valid));
+                }}
+                placeholder="e.g. 20 or 50"
+                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-center text-xs font-bold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-amber-400/40"
               />
             </div>
           </div>
