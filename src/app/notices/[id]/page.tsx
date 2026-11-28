@@ -58,12 +58,7 @@ export default async function NoticeDetailPage({
             {/* Clean Notice Body */}
             <div className="p-4 sm:p-7">
               {/u3|date\s*sheet/i.test(notice.title) ? (
-                <div className="space-y-5">
-                  <U3DateSheetNoticeView />
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 whitespace-pre-line text-xs leading-relaxed text-slate-700 sm:text-sm">
-                    {notice.content}
-                  </div>
-                </div>
+                <U3DateSheetNoticeView />
               ) : (
                 <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700 sm:text-base">
                   {notice.content}

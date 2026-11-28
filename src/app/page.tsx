@@ -16,7 +16,6 @@ import { Footer } from "@/components/Footer";
 import { HeroSlider } from "@/components/HeroSlider";
 import { AcademicWingsShowcase } from "@/components/AcademicWingsShowcase";
 import { NoticeBoardAppInstallCard } from "@/components/NotificationCenter";
-import { U3DateSheetNoticeView } from "@/components/U3DateSheetNoticeView";
 import {
   getDailyMotivationalQuote,
   getUpcomingAutoHolidays,
@@ -131,14 +130,11 @@ export default async function HomePage() {
                 );
               })}
               {notices.map((notice) => {
-                const isU3DateSheet = /u3|date\s*sheet/i.test(notice.title);
                 return (
                   <article
                     key={notice.id}
                     className={`flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-xs transition-all hover:shadow-md sm:p-5 ${
-                      isU3DateSheet
-                        ? "border-2 border-amber-400 ring-2 ring-amber-200/70 md:col-span-2"
-                        : notice.isPinned
+                      notice.isPinned
                         ? "border-amber-300 ring-1 ring-amber-200/60"
                         : "border-slate-200"
                     }`}
@@ -147,9 +143,7 @@ export default async function HomePage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
                           {notice.isPinned && <Pin className="h-3 w-3" />}
-                          {isU3DateSheet
-                            ? "Official Examination Date Sheet • Classes 10th to 4th"
-                            : "Official Notice"}
+                          Official Notice
                         </span>
                         <span className="text-xs font-medium text-slate-400">
                           {new Date(notice.createdAt)
@@ -164,16 +158,9 @@ export default async function HomePage() {
                       <h3 className="font-heading mt-2.5 text-sm font-bold text-[#0F2942] sm:text-base">
                         {notice.title}
                       </h3>
-
-                      {isU3DateSheet ? (
-                        <div className="mt-3">
-                          <U3DateSheetNoticeView />
-                        </div>
-                      ) : (
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                          {notice.content}
-                        </p>
-                      )}
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                        {notice.content}
+                      </p>
                     </div>
 
                     <div className="mt-3.5 border-t border-slate-100 pt-3">
@@ -181,9 +168,7 @@ export default async function HomePage() {
                         href={`/notices/${notice.id}`}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0F2942] transition-colors hover:bg-slate-100"
                       >
-                        {isU3DateSheet
-                          ? "Open Full Printable Date Sheet Notice"
-                          : "Read Full Notice"}
+                        Read Full Notice
                         <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
                       </Link>
                     </div>

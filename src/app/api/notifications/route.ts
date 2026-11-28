@@ -121,17 +121,26 @@ export async function GET() {
 
   const syntheticNoticeAlerts = latestNotices
     .filter((n) => !existingTitles.has(n.title.trim().toLowerCase()))
-    .map((n) => ({
-      id: `notice-${n.id}`,
-      title: n.title,
-      message: n.content,
-      category: "Notice",
-      targetType: "ALL",
-      targetValue: "",
-      senderName: "EMPHSS Notice Board",
-      linkUrl: `/notices/${n.id}`,
-      createdAt: n.createdAt.toISOString(),
-    }));
+    .map((n) => {
+      const firstLine =
+        n.content
+          .split("\n")
+          .map((l) => l.trim())
+          .find((l) => l.length > 10) || n.content;
+      const shortSnippet =
+        firstLine.length > 120 ? `${firstLine.slice(0, 117)}...` : firstLine;
+      return {
+        id: `notice-${n.id}`,
+        title: n.title,
+        message: shortSnippet,
+        category: "Notice",
+        targetType: "ALL",
+        targetValue: "",
+        senderName: "EMPHSS Notice Board",
+        linkUrl: `/notices/${n.id}`,
+        createdAt: n.createdAt.toISOString(),
+      };
+    });
 
   const combined = [
     ...notifications.map((n) => ({

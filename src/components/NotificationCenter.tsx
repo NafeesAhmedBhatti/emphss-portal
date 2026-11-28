@@ -886,10 +886,10 @@ export function GlobalNotificationWatcher() {
                     </button>
                   </div>
 
-                  <p className="font-heading mt-1 text-sm leading-snug font-extrabold text-white">
+                  <p className="font-heading mt-1 line-clamp-2 text-sm leading-snug font-extrabold text-white">
                     {activePopup.title}
                   </p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-100">
+                  <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-100">
                     {activePopup.message}
                   </p>
 
@@ -1436,10 +1436,10 @@ export function NotificationBellButton({
                           </span>
                         </div>
 
-                        <p className="font-heading mt-1 text-xs font-extrabold text-[#0F2942]">
+                        <p className="font-heading mt-1 line-clamp-2 text-xs font-extrabold text-[#0F2942]">
                           {item.title}
                         </p>
-                        <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-600">
+                        <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-slate-600">
                           {item.message}
                         </p>
 
