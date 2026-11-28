@@ -412,34 +412,109 @@ function drawFrontSide(
       ctx.fillText("NO PHOTO", 88, 305);
     }
 
-    ctx.fillStyle = "#0F2942";
-    ctx.fillRect(36, 434, 210, 44);
-    ctx.fillStyle = "#FBBF24";
-    ctx.font = "bold 17px sans-serif";
-    ctx.fillText(card.primaryBadge.slice(0, 20), 50, 462);
+    const badgeParts = card.primaryBadge
+      .split("•")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const classBadgeText = badgeParts[0] || card.primaryBadge;
+    const rollBadgeText = badgeParts[1] || "";
 
+    // High-contrast Navy & Gold Badge Box below Photo (2 clear centered lines: Class/Section + Roll No)
     ctx.fillStyle = "#0F2942";
-    ctx.font = "bold 31px sans-serif";
-    ctx.fillText(card.name.slice(0, 32), 280, 206);
+    ctx.fillRect(36, 428, 210, 62);
+    ctx.strokeStyle = "#F59E0B";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(36, 428, 210, 62);
+
+    ctx.save();
+    ctx.textAlign = "center";
+    if (rollBadgeText) {
+      // Line 1: Full Class & Section / Stream (auto-fits width so Section A/B or Stream never gets cut off)
+      let classFontSize = 15;
+      ctx.font = `bold ${classFontSize}px sans-serif`;
+      while (
+        ctx.measureText(classBadgeText).width > 194 &&
+        classFontSize > 11
+      ) {
+        classFontSize -= 0.5;
+        ctx.font = `bold ${classFontSize}px sans-serif`;
+      }
+      ctx.fillStyle = "#FBBF24";
+      ctx.fillText(classBadgeText, 141, 452, 196);
+
+      // Subtle gold divider inside badge box
+      ctx.fillStyle = "rgba(251, 191, 36, 0.28)";
+      ctx.fillRect(52, 460, 178, 1);
+
+      // Line 2: Prominent Roll Number in bright white
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillText(rollBadgeText, 141, 481, 196);
+    } else {
+      let singleFontSize = 16;
+      ctx.font = `bold ${singleFontSize}px sans-serif`;
+      while (
+        ctx.measureText(classBadgeText).width > 194 &&
+        singleFontSize > 11
+      ) {
+        singleFontSize -= 0.5;
+        ctx.font = `bold ${singleFontSize}px sans-serif`;
+      }
+      ctx.fillStyle = "#FBBF24";
+      ctx.fillText(classBadgeText, 141, 465, 196);
+    }
+    ctx.restore();
+
+    // Right-Side Top Academic Pill (Class, Section/Stream & Roll No. clearly visible above Student Name)
+    ctx.fillStyle = "#0F2942";
+    ctx.font = "bold 30px sans-serif";
+    ctx.fillText(card.name.slice(0, 32), 280, 194);
+
+    // Dual High-Contrast Academic Badges right under Student Name
+    ctx.fillStyle = "#0F2942";
+    ctx.font = "bold 14px sans-serif";
+    const classPillW = Math.min(
+      Math.max(ctx.measureText(classBadgeText).width + 24, 130),
+      320
+    );
+    ctx.fillRect(280, 206, classPillW, 28);
+    ctx.fillStyle = "#FBBF24";
+    ctx.fillText(classBadgeText, 292, 225, classPillW - 20);
+
+    if (rollBadgeText) {
+      const rollPillX = 280 + classPillW + 10;
+      ctx.font = "bold 14px sans-serif";
+      const rollPillW = Math.min(
+        Math.max(ctx.measureText(rollBadgeText).width + 24, 115),
+        220
+      );
+      ctx.fillStyle = "#FEF3C7";
+      ctx.fillRect(rollPillX, 206, rollPillW, 28);
+      ctx.strokeStyle = "#F59E0B";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(rollPillX, 206, rollPillW, 28);
+      ctx.fillStyle = "#0F2942";
+      ctx.fillText(rollBadgeText, rollPillX + 12, 225, rollPillW - 20);
+    }
 
     ctx.strokeStyle = "#E2E8F0";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(280, 226);
-    ctx.lineTo(920, 226);
+    ctx.moveTo(280, 244);
+    ctx.lineTo(920, 244);
     ctx.stroke();
 
-    let y = 268;
+    let y = 280;
     for (const field of card.fields.slice(0, 6)) {
       ctx.fillStyle = "#64748B";
       ctx.font = "bold 15px sans-serif";
       ctx.fillText(field.label.toUpperCase(), 280, y);
 
       ctx.fillStyle = "#0F172A";
-      ctx.font = "600 20px sans-serif";
+      ctx.font = "600 19px sans-serif";
       ctx.fillText(field.value.slice(0, 42), 470, y);
 
-      y += 44;
+      y += 42;
     }
 
     ctx.fillStyle = "#F8FAFC";
@@ -1061,9 +1136,24 @@ export function IdCardPreview({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <span className="inline-block rounded-md bg-[#0F2942] px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
-                    {card.primaryBadge}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {card.primaryBadge
+                      .split("•")
+                      .map((p) => p.trim())
+                      .filter(Boolean)
+                      .map((part, idx) => (
+                        <span
+                          key={part}
+                          className={
+                            idx === 0
+                              ? "inline-block rounded-md bg-[#0F2942] px-2.5 py-0.5 text-[11px] font-bold text-amber-300 shadow-2xs"
+                              : "inline-block rounded-md border border-amber-400 bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-[#0F2942] shadow-2xs"
+                          }
+                        >
+                          {part}
+                        </span>
+                      ))}
+                  </div>
                   <h4 className="font-heading mt-1.5 truncate text-lg font-extrabold text-[#0F2942] sm:text-xl">
                     {card.name}
                   </h4>
