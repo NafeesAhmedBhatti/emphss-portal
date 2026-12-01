@@ -465,7 +465,7 @@ export function StudentRegistrationForm({
                         ? cls
                         : `Class ${cls}`,
                     badge:
-                      cls === "2nd" || cls === "3rd"
+                      cls === "UKG" || cls === "2nd" || cls === "3rd"
                         ? "Sec A / B"
                         : cls === "11th" || cls === "12th"
                         ? "Arts / Medical"
@@ -473,7 +473,7 @@ export function StudentRegistrationForm({
                   })),
                 ]}
                 onChange={(base) => {
-                  if (base === "2nd" || base === "3rd") {
+                  if (base === "UKG" || base === "2nd" || base === "3rd") {
                     const full = formatFullClassName(base, "Section A");
                     const classSubjects = getSubjectsForClass(full);
                     setForm((prev) => ({

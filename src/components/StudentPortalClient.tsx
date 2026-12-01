@@ -745,7 +745,7 @@ export function StudentPortalClient({
                             ? cls
                             : `Class ${cls}`,
                         badge:
-                          cls === "2nd" || cls === "3rd"
+                          cls === "UKG" || cls === "2nd" || cls === "3rd"
                             ? "Sec A/B"
                             : cls === "11th" || cls === "12th"
                             ? "Stream"
@@ -753,7 +753,7 @@ export function StudentPortalClient({
                       })),
                     ]}
                     onChange={(base) => {
-                      if (base === "2nd" || base === "3rd") {
+                      if (base === "UKG" || base === "2nd" || base === "3rd") {
                         setCurrentClass(formatFullClassName(base, "Section A"));
                       } else if (base === "11th" || base === "12th") {
                         setCurrentClass(formatFullClassName(base, "Medical"));

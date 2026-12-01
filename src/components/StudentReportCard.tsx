@@ -412,16 +412,13 @@ async function renderReportCardCanvasDataUrl(
 
   ctx.save();
   ctx.textAlign = "center";
-  ctx.fillText("MAX MARKS", tableX + 390, tableTop + 28);
-  ctx.fillText("PASS MARKS", tableX + 520, tableTop + 28);
-  ctx.fillText("MARKS OBTAINED", tableX + 665, tableTop + 28);
-  ctx.fillText("GRADE", tableX + 805, tableTop + 28);
-  ctx.fillText("RESULT", tableX + 918, tableTop + 28);
+  ctx.fillText("MAX MARKS", tableX + 430, tableTop + 28);
+  ctx.fillText("MARKS OBTAINED", tableX + 615, tableTop + 28);
+  ctx.fillText("GRADE", tableX + 785, tableTop + 28);
+  ctx.fillText("RESULT", tableX + 914, tableTop + 28);
   ctx.restore();
 
   let rowY = tableTop + 46;
-  const passThreshold =
-    exam.passMarksPerSubject ?? Math.ceil((exam.maxMarksPerSubject || 50) * 0.33);
 
   exam.subjects.forEach((sub, idx) => {
     ctx.fillStyle =
@@ -442,16 +439,7 @@ async function renderReportCardCanvasDataUrl(
     // Max Marks
     ctx.fillStyle = "#475569";
     ctx.font = "bold 15px sans-serif";
-    ctx.fillText(String(sub.maxMarks), tableX + 390, rowY + 31);
-
-    // Pass Marks
-    ctx.fillStyle = "#64748B";
-    ctx.font = "600 14.5px sans-serif";
-    ctx.fillText(
-      String(passThreshold).padStart(2, "0"),
-      tableX + 520,
-      rowY + 31
-    );
+    ctx.fillText(String(sub.maxMarks), tableX + 430, rowY + 31);
 
     // Marks Obtained
     ctx.fillStyle = "#0F2942";
@@ -460,12 +448,12 @@ async function renderReportCardCanvasDataUrl(
       sub.numericMark !== null
         ? `${sub.rawMark} / ${sub.maxMarks}`
         : sub.rawMark,
-      tableX + 665,
+      tableX + 615,
       rowY + 31
     );
 
     // Grade Pill
-    roundRectPath(ctx, tableX + 781, rowY + 12, 48, 26, 6);
+    roundRectPath(ctx, tableX + 761, rowY + 12, 48, 26, 6);
     ctx.fillStyle = "#FEF3C7";
     ctx.fill();
     ctx.strokeStyle = "#F59E0B";
@@ -473,7 +461,7 @@ async function renderReportCardCanvasDataUrl(
     ctx.stroke();
     ctx.fillStyle = "#92400E";
     ctx.font = "bold 14px sans-serif";
-    ctx.fillText(sub.grade, tableX + 805, rowY + 30);
+    ctx.fillText(sub.grade, tableX + 785, rowY + 30);
 
     // Status Pill
     const statusLabel =
@@ -485,7 +473,7 @@ async function renderReportCardCanvasDataUrl(
           : "NEEDS IMP."
         : "PENDING";
 
-    roundRectPath(ctx, tableX + 868, rowY + 12, 100, 26, 13);
+    roundRectPath(ctx, tableX + 864, rowY + 12, 100, 26, 13);
     ctx.fillStyle =
       sub.passed === true
         ? "#D1FAE5"
@@ -501,7 +489,7 @@ async function renderReportCardCanvasDataUrl(
         ? "#9F1239"
         : "#64748B";
     ctx.font = "bold 12px sans-serif";
-    ctx.fillText(statusLabel, tableX + 918, rowY + 30);
+    ctx.fillText(statusLabel, tableX + 914, rowY + 30);
 
     ctx.restore();
     rowY += rowH;
@@ -529,36 +517,29 @@ async function renderReportCardCanvasDataUrl(
 
   ctx.save();
   ctx.textAlign = "center";
-  ctx.fillText(String(exam.totalMax), tableX + 390, rowY + 32);
-  ctx.fillStyle = "#64748B";
-  ctx.font = "bold 15px sans-serif";
-  ctx.fillText(
-    String(passThreshold * exam.subjects.length),
-    tableX + 520,
-    rowY + 32
-  );
+  ctx.fillText(String(exam.totalMax), tableX + 430, rowY + 32);
 
   ctx.fillStyle = "#0F2942";
   ctx.font = "bold 19px sans-serif";
   ctx.fillText(
     `${exam.totalObtained} / ${exam.totalMax} (${exam.percentage}%)`,
-    tableX + 665,
+    tableX + 615,
     rowY + 32
   );
 
-  roundRectPath(ctx, tableX + 777, rowY + 12, 56, 28, 7);
+  roundRectPath(ctx, tableX + 757, rowY + 12, 56, 28, 7);
   ctx.fillStyle = "#0F2942";
   ctx.fill();
   ctx.fillStyle = "#FBBF24";
   ctx.font = "bold 15px sans-serif";
-  ctx.fillText(exam.overallGrade, tableX + 805, rowY + 31);
+  ctx.fillText(exam.overallGrade, tableX + 785, rowY + 31);
 
-  roundRectPath(ctx, tableX + 862, rowY + 12, 112, 28, 14);
+  roundRectPath(ctx, tableX + 858, rowY + 12, 112, 28, 14);
   ctx.fillStyle = exam.resultStatus === "PASSED" ? "#065F46" : "#9F1239";
   ctx.fill();
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "bold 12.5px sans-serif";
-  ctx.fillText(exam.resultStatus, tableX + 918, rowY + 31);
+  ctx.fillText(exam.resultStatus, tableX + 914, rowY + 31);
   ctx.restore();
 
   rowY += 68;
@@ -1142,7 +1123,6 @@ export function StudentReportCard({
                       <tr>
                         <th className="px-3.5 py-3 sm:px-4">Subject</th>
                         <th className="px-2 py-3 text-center">Max</th>
-                        <th className="px-2 py-3 text-center">Pass</th>
                         <th className="px-2.5 py-3 text-center">Obtained</th>
                         <th className="px-2 py-3 text-center">Grade</th>
                         <th className="px-3 py-3 text-right sm:px-4">Status</th>
@@ -1162,9 +1142,6 @@ export function StudentReportCard({
                             </td>
                             <td className="px-2 py-3 text-center font-semibold text-slate-500">
                               {sub.maxMarks}
-                            </td>
-                            <td className="px-2 py-3 text-center font-medium text-slate-500">
-                              {String(passPerSub).padStart(2, "0")}
                             </td>
                             <td className="px-2.5 py-3 text-center font-extrabold text-[#0F2942]">
                               {sub.numericMark !== null
@@ -1204,9 +1181,6 @@ export function StudentReportCard({
                         </td>
                         <td className="px-2 py-3.5 text-center">
                           {activeExam.totalMax}
-                        </td>
-                        <td className="px-2 py-3.5 text-center text-slate-600">
-                          {passPerSub * activeExam.subjects.length}
                         </td>
                         <td className="px-2.5 py-3.5 text-center text-sm text-[#0F2942] sm:text-base">
                           {activeExam.totalObtained} / {activeExam.totalMax}
