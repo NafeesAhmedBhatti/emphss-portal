@@ -7,13 +7,15 @@ import {
   CheckCircle2,
   Clock,
   Download,
-  FileSpreadsheet,
   Loader2,
   Printer,
+  QrCode,
+  ShieldCheck,
   Sparkles,
   Trophy,
   User,
 } from "lucide-react";
+import { generateQrSvgDataUrl } from "@/lib/qr-code";
 import type { ExamReportCard } from "@/app/api/students/results/route";
 
 interface ReportCardStudent {
@@ -40,10 +42,58 @@ const EXAM_TABS = [
 function loadImg(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
+    img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+function getRemarksByPercentage(pct: number, passed: boolean): string {
+  if (!passed) return "Needs Focused Revision & Improvement";
+  if (pct >= 90) return "Outstanding Excellence • Keep Shining!";
+  if (pct >= 80) return "Excellent Academic Performance";
+  if (pct >= 70) return "Very Good Performance • Keep Working Hard";
+  if (pct >= 60) return "Good Performance • Aim Higher";
+  return "Satisfactory • Passed Examination";
+}
+
+function buildReportQrPayload(
+  student: ReportCardStudent,
+  exam: ExamReportCard
+): string {
+  return [
+    "EMPHSS BAWLI • VERIFIED MARKS CARD",
+    `Exam: ${exam.examFullLabel} (${exam.session})`,
+    `Student: ${student.studentName}`,
+    `ID: ${student.referenceId} | Class: ${student.currentClass} | Roll: ${
+      student.rollNumber ?? "-"
+    }`,
+    `Father: ${student.fatherName}`,
+    `Total: ${exam.totalObtained}/${exam.totalMax} (${exam.percentage}%)`,
+    `Grade: ${exam.overallGrade} | Result: ${exam.resultStatus}`,
+  ].join("\n");
+}
+
+function roundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
 }
 
 async function renderReportCardCanvasDataUrl(
@@ -51,225 +101,584 @@ async function renderReportCardCanvasDataUrl(
   exam: ExamReportCard
 ): Promise<string | null> {
   const canvas = document.createElement("canvas");
-  canvas.width = 960;
+  // High-Definition Certificate Resolution (1080px wide)
+  canvas.width = 1080;
   const rowsCount = Math.max(exam.subjects.length, 5);
-  canvas.height = 560 + rowsCount * 46;
+  const rowH = 50;
+  canvas.height = 750 + rowsCount * rowH;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  const [logoImg, photoImg] = await Promise.all([
+  const qrDataUrl = generateQrSvgDataUrl(buildReportQrPayload(student, exam));
+
+  const [logoImg, photoImg, qrImg] = await Promise.all([
     loadImg("/emphss-crest-v3.png?v=5"),
     student.photoData ? loadImg(student.photoData) : Promise.resolve(null),
+    qrDataUrl ? loadImg(qrDataUrl) : Promise.resolve(null),
   ]);
 
-  // Background
-  ctx.fillStyle = "#FFFFFF";
+  // 1. Warm Ivory / Crisp White Certificate Surface
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  bgGrad.addColorStop(0, "#FFFFFF");
+  bgGrad.addColorStop(0.5, "#FFFDF9");
+  bgGrad.addColorStop(1, "#FFFFFF");
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Outer Royal Navy & Gold double border
+  // 2. Royal Navy & Metallic Gold Triple Certificate Border
   ctx.strokeStyle = "#0F2942";
-  ctx.lineWidth = 6;
-  ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+  ctx.lineWidth = 8;
+  ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+
   ctx.strokeStyle = "#F59E0B";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(22, 22, canvas.width - 44, canvas.height - 44);
 
-  // Header Banner
-  const hdrGrad = ctx.createLinearGradient(20, 20, canvas.width - 20, 148);
-  hdrGrad.addColorStop(0, "#071829");
-  hdrGrad.addColorStop(0.5, "#0F2942");
-  hdrGrad.addColorStop(1, "#163B5E");
-  ctx.fillStyle = hdrGrad;
-  ctx.fillRect(20, 20, canvas.width - 40, 126);
+  ctx.strokeStyle = "rgba(15, 41, 66, 0.18)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(28, 28, canvas.width - 56, canvas.height - 56);
 
+  // Corner Gold L-Ornament Accents
+  const corners = [
+    [22, 22, 1, 1],
+    [canvas.width - 22, 22, -1, 1],
+    [22, canvas.height - 22, 1, -1],
+    [canvas.width - 22, canvas.height - 22, -1, -1],
+  ];
   ctx.fillStyle = "#F59E0B";
-  ctx.fillRect(20, 146, canvas.width - 40, 5);
-
-  if (logoImg) {
-    ctx.drawImage(logoImg, 42, 39, 88, 88);
+  for (const [cx, cy, dx, dy] of corners) {
+    ctx.fillRect(cx, cy, dx * 28, dy * 5);
+    ctx.fillRect(cx, cy, dx * 5, dy * 28);
   }
 
-  ctx.fillStyle = "#FBBF24";
-  ctx.font = "bold 16px sans-serif";
-  ctx.fillText(
-    `OFFICIAL ACADEMIC PROGRESS REPORT CARD • SESSION ${exam.session}`,
-    150,
-    58
-  );
-
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 25px sans-serif";
-  ctx.fillText(
-    "English Medium Public Higher Secondary School, Bawli",
-    150,
-    92
-  );
-
-  ctx.fillStyle = "#FDE68A";
-  ctx.font = "bold 16px sans-serif";
-  ctx.fillText(`${exam.examFullLabel.toUpperCase()}`, 150, 122);
-
-  // Student Profile Box
-  ctx.fillStyle = "#F8FAFC";
-  ctx.fillRect(36, 170, canvas.width - 72, 134);
-  ctx.strokeStyle = "#E2E8F0";
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(36, 170, canvas.width - 72, 134);
-
-  if (photoImg) {
+  // 3. Subtle Central Royal Crest Watermark behind Table
+  if (logoImg) {
     ctx.save();
-    ctx.strokeStyle = "#0F2942";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(52, 184, 92, 106);
-    ctx.drawImage(photoImg, 53, 185, 90, 104);
+    ctx.globalAlpha = 0.045;
+    const wmSize = 370;
+    ctx.drawImage(
+      logoImg,
+      (canvas.width - wmSize) / 2,
+      360 + (rowsCount * rowH - wmSize) / 2,
+      wmSize,
+      wmSize
+    );
     ctx.restore();
   }
 
-  const infoX = photoImg ? 164 : 56;
-  ctx.fillStyle = "#0F2942";
-  ctx.font = "bold 24px sans-serif";
-  ctx.fillText(student.studentName, infoX, 208);
+  // 4. Royal Navy & Gold Executive Header Banner
+  const hdrGrad = ctx.createLinearGradient(32, 32, canvas.width - 32, 186);
+  hdrGrad.addColorStop(0, "#061524");
+  hdrGrad.addColorStop(0.5, "#0F2942");
+  hdrGrad.addColorStop(1, "#163B5E");
+  ctx.fillStyle = hdrGrad;
+  ctx.fillRect(32, 32, canvas.width - 64, 152);
 
-  ctx.fillStyle = "#475569";
-  ctx.font = "bold 15px sans-serif";
-  ctx.fillText(
-    `Student ID: ${student.referenceId}   •   Class: ${student.currentClass}   •   Roll No: ${
-      student.rollNumber ?? "—"
-    }`,
-    infoX,
-    236
-  );
-  ctx.fillText(
-    `Father's Name: ${student.fatherName}   •   Mother's Name: ${student.motherName}`,
-    infoX,
-    262
-  );
-  ctx.fillText(
-    `Date of Birth: ${student.dateOfBirth} (${student.gender})`,
-    infoX,
-    288
-  );
+  // Gold Ribbon Bottom Strip under Header
+  const goldStrip = ctx.createLinearGradient(32, 0, canvas.width - 32, 0);
+  goldStrip.addColorStop(0, "#D97706");
+  goldStrip.addColorStop(0.5, "#FDE047");
+  goldStrip.addColorStop(1, "#D97706");
+  ctx.fillStyle = goldStrip;
+  ctx.fillRect(32, 184, canvas.width - 64, 6);
 
-  // Right Percentage Badge inside Profile Box
-  ctx.fillStyle = "#0F2942";
-  ctx.fillRect(736, 186, 172, 102);
-  ctx.strokeStyle = "#F59E0B";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(736, 186, 172, 102);
-
-  ctx.fillStyle = "#FBBF24";
-  ctx.font = "bold 12px sans-serif";
-  ctx.fillText("PERCENTAGE & GRADE", 754, 210);
-
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 30px sans-serif";
-  ctx.fillText(
-    exam.enteredCount > 0 ? `${exam.percentage}%` : "Pending",
-    754,
-    248
-  );
-
-  ctx.fillStyle = "#34D399";
-  ctx.font = "bold 15px sans-serif";
-  ctx.fillText(`Grade: ${exam.overallGrade}`, 754, 274);
-
-  // Marks Table Header
-  const tableTop = 324;
-  ctx.fillStyle = "#0F2942";
-  ctx.fillRect(36, tableTop, canvas.width - 72, 44);
+  if (logoImg) {
+    ctx.drawImage(logoImg, 54, 54, 108, 108);
+  }
 
   ctx.fillStyle = "#FBBF24";
   ctx.font = "bold 14px sans-serif";
-  ctx.fillText("S.NO", 54, tableTop + 27);
-  ctx.fillText("SUBJECT", 120, tableTop + 27);
-  ctx.fillText("MAX MARKS", 470, tableTop + 27);
-  ctx.fillText("MARKS OBTAINED", 610, tableTop + 27);
-  ctx.fillText("GRADE", 775, tableTop + 27);
-  ctx.fillText("STATUS", 848, tableTop + 27);
+  ctx.fillText(
+    "RECOGNISED & AFFILIATED WITH J&K BOARD OF SCHOOL EDUCATION (JKBOSE)",
+    182,
+    66
+  );
 
-  let rowY = tableTop + 44;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "bold 24px sans-serif";
+  ctx.fillText(
+    "English Medium Public Higher Secondary School",
+    182,
+    100,
+    625
+  );
+
+  ctx.fillStyle = "#E2E8F0";
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText(
+    `Bawli (Saai)  •  Academic Session ${exam.session}`,
+    182,
+    129
+  );
+
+  // Gold Pill inside Header for Examination Title
+  roundRectPath(ctx, 182, 141, 410, 30, 8);
+  ctx.fillStyle = "#F59E0B";
+  ctx.fill();
+  ctx.fillStyle = "#0F2942";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText(
+    `★ OFFICIAL STATEMENT OF MARKS — ${exam.examFullLabel.toUpperCase()}`,
+    196,
+    161
+  );
+
+  // Top-Right Official Certificate ID Badge in Header
+  roundRectPath(ctx, canvas.width - 246, 54, 190, 104, 12);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.09)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#FDE68A";
+  ctx.font = "bold 11px sans-serif";
+  ctx.fillText("OFFICIAL STUDENT ID", canvas.width - 151, 78);
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "bold 22px sans-serif";
+  ctx.fillText(student.referenceId, canvas.width - 151, 108);
+
+  roundRectPath(ctx, canvas.width - 228, 120, 154, 26, 6);
+  ctx.fillStyle = "rgba(16, 185, 129, 0.22)";
+  ctx.fill();
+  ctx.fillStyle = "#6EE7B7";
+  ctx.font = "bold 11.5px sans-serif";
+  ctx.fillText("✓ VERIFIED RECORD", canvas.width - 151, 137);
+  ctx.restore();
+
+  // 5. Student Profile & Score Highlights Section (y=208..364)
+  roundRectPath(ctx, 42, 208, canvas.width - 84, 154, 14);
+  ctx.fillStyle = "#F8FAFC";
+  ctx.fill();
+  ctx.strokeStyle = "#CBD5E1";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Student Photo Frame
+  roundRectPath(ctx, 60, 223, 104, 124, 10);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fill();
+  ctx.strokeStyle = "#0F2942";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  if (photoImg) {
+    ctx.save();
+    roundRectPath(ctx, 62, 225, 100, 120, 8);
+    ctx.clip();
+    ctx.drawImage(photoImg, 62, 225, 100, 120);
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#0F2942";
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText(
+      student.studentName.slice(0, 2).toUpperCase(),
+      112,
+      295
+    );
+    ctx.restore();
+  }
+
+  // Student Details (2 Clean Columns next to Photo)
+  const infoX = 184;
+  ctx.fillStyle = "#0F2942";
+  ctx.font = "bold 25px sans-serif";
+  ctx.fillText(student.studentName.slice(0, 30), infoX, 246);
+
+  // Class & Roll Number Pills (Auto-sized tightly to text width)
+  const classLabel = `Class: ${student.currentClass}`;
+  ctx.font = "bold 13px sans-serif";
+  const classPillW = Math.ceil(ctx.measureText(classLabel).width) + 24;
+  roundRectPath(ctx, infoX, 257, classPillW, 26, 6);
+  ctx.fillStyle = "#0F2942";
+  ctx.fill();
+  ctx.fillStyle = "#FBBF24";
+  ctx.fillText(classLabel, infoX + 12, 275);
+
+  const rollLabel = `Roll No: ${student.rollNumber ?? "—"}`;
+  const rollPillW = Math.ceil(ctx.measureText(rollLabel).width) + 24;
+  const rollPillX = infoX + classPillW + 10;
+  roundRectPath(ctx, rollPillX, 257, rollPillW, 26, 6);
+  ctx.fillStyle = "#FEF3C7";
+  ctx.fill();
+  ctx.strokeStyle = "#F59E0B";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = "#0F2942";
+  ctx.fillText(rollLabel, rollPillX + 12, 275);
+
+  // Parentage & DOB Grid (No Gender — standard official Marks Card format)
+  ctx.fillStyle = "#64748B";
+  ctx.font = "bold 12px sans-serif";
+  ctx.fillText("FATHER'S NAME:", infoX, 308);
+  ctx.fillStyle = "#0F172A";
+  ctx.font = "bold 14.5px sans-serif";
+  ctx.fillText(student.fatherName.slice(0, 26), infoX + 112, 308);
+
+  ctx.fillStyle = "#64748B";
+  ctx.font = "bold 12px sans-serif";
+  ctx.fillText("MOTHER'S NAME:", infoX, 334);
+  ctx.fillStyle = "#0F172A";
+  ctx.font = "bold 14.5px sans-serif";
+  ctx.fillText(student.motherName.slice(0, 26), infoX + 112, 334);
+
+  ctx.fillStyle = "#64748B";
+  ctx.font = "bold 12px sans-serif";
+  ctx.fillText("DATE OF BIRTH:", infoX + 320, 308);
+  ctx.fillStyle = "#0F172A";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText(student.dateOfBirth, infoX + 428, 308);
+
+  ctx.fillStyle = "#64748B";
+  ctx.font = "bold 12px sans-serif";
+  ctx.fillText("EXAM SESSION:", infoX + 320, 334);
+  ctx.fillStyle = "#0F172A";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText(`${exam.examName} • Session ${exam.session}`, infoX + 428, 334);
+
+  // Right Royal Executive Score Box inside Profile Strip
+  roundRectPath(ctx, canvas.width - 256, 222, 196, 126, 12);
+  const scoreGrad = ctx.createLinearGradient(
+    canvas.width - 256,
+    222,
+    canvas.width - 60,
+    348
+  );
+  scoreGrad.addColorStop(0, "#071829");
+  scoreGrad.addColorStop(1, "#0F2942");
+  ctx.fillStyle = scoreGrad;
+  ctx.fill();
+  ctx.strokeStyle = "#F59E0B";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.save();
+  ctx.textAlign = "center";
+  const scoreCenterX = canvas.width - 158;
+  ctx.fillStyle = "#FBBF24";
+  ctx.font = "bold 11.5px sans-serif";
+  ctx.fillText("OVERALL PERCENTAGE", scoreCenterX, 245);
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "bold 33px sans-serif";
+  ctx.fillText(
+    exam.enteredCount > 0 ? `${exam.percentage}%` : "Pending",
+    scoreCenterX,
+    284
+  );
+
+  ctx.fillStyle = "#FDE68A";
+  ctx.font = "bold 13.5px sans-serif";
+  ctx.fillText(
+    `Marks: ${exam.totalObtained} / ${exam.totalMax}`,
+    scoreCenterX,
+    308
+  );
+
+  roundRectPath(ctx, scoreCenterX - 74, 316, 148, 22, 6);
+  ctx.fillStyle =
+    exam.resultStatus === "PASSED"
+      ? "rgba(16, 185, 129, 0.25)"
+      : "rgba(245, 158, 11, 0.25)";
+  ctx.fill();
+  ctx.fillStyle = exam.resultStatus === "PASSED" ? "#6EE7B7" : "#FDE68A";
+  ctx.font = "bold 11.5px sans-serif";
+  ctx.fillText(
+    `GRADE ${exam.overallGrade}  •  ${exam.resultStatus}`,
+    scoreCenterX,
+    331
+  );
+  ctx.restore();
+
+  // 6. Subject-Wise Statement of Marks Table (y=382)
+  const tableTop = 382;
+  const tableX = 42;
+  const tableW = canvas.width - 84; // 996px
+
+  // Table Header Bar
+  ctx.fillStyle = "#0F2942";
+  ctx.fillRect(tableX, tableTop, tableW, 46);
+  ctx.fillStyle = "#F59E0B";
+  ctx.fillRect(tableX, tableTop + 44, tableW, 2);
+
+  ctx.fillStyle = "#FBBF24";
+  ctx.font = "bold 13px sans-serif";
+  ctx.fillText("S.NO", tableX + 20, tableTop + 28);
+  ctx.fillText("SUBJECT NAME", tableX + 86, tableTop + 28);
+
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.fillText("MAX MARKS", tableX + 410, tableTop + 28);
+  ctx.fillText("PASS MARKS", tableX + 530, tableTop + 28);
+  ctx.fillText("MARKS OBTAINED", tableX + 670, tableTop + 28);
+  ctx.fillText("GRADE", tableX + 805, tableTop + 28);
+  ctx.fillText("RESULT", tableX + 918, tableTop + 28);
+  ctx.restore();
+
+  let rowY = tableTop + 46;
+  const passThreshold = Math.ceil((exam.maxMarksPerSubject || 50) * 0.33);
+
   exam.subjects.forEach((sub, idx) => {
-    ctx.fillStyle = idx % 2 === 0 ? "#FFFFFF" : "#F8FAFC";
-    ctx.fillRect(36, rowY, canvas.width - 72, 44);
+    ctx.fillStyle =
+      idx % 2 === 0 ? "rgba(255, 255, 255, 0.88)" : "rgba(248, 250, 252, 0.92)";
+    ctx.fillRect(tableX, rowY, tableW, rowH);
     ctx.strokeStyle = "#E2E8F0";
     ctx.lineWidth = 1;
-    ctx.strokeRect(36, rowY, canvas.width - 72, 44);
+    ctx.strokeRect(tableX, rowY, tableW, rowH);
 
-    ctx.fillStyle = "#64748B";
-    ctx.font = "bold 14px sans-serif";
-    ctx.fillText(String(idx + 1).padStart(2, "0"), 54, rowY + 27);
-
+    // S.No Pill
+    roundRectPath(ctx, tableX + 18, rowY + 12, 34, 26, 6);
+    ctx.fillStyle = "#F1F5F9";
+    ctx.fill();
+    ctx.save();
+    ctx.textAlign = "center";
     ctx.fillStyle = "#0F2942";
-    ctx.font = "bold 16px sans-serif";
-    ctx.fillText(sub.subject, 120, rowY + 27);
-
-    ctx.fillStyle = "#475569";
-    ctx.font = "600 15px sans-serif";
-    ctx.fillText(String(sub.maxMarks), 495, rowY + 27);
-
-    ctx.fillStyle = "#0F2942";
-    ctx.font = "bold 17px sans-serif";
-    ctx.fillText(sub.rawMark, 650, rowY + 27);
-
-    ctx.fillStyle = "#B45309";
-    ctx.font = "bold 15px sans-serif";
-    ctx.fillText(sub.grade, 788, rowY + 27);
-
-    ctx.fillStyle =
-      sub.passed === true
-        ? "#047857"
-        : sub.passed === false
-        ? "#BE123C"
-        : "#64748B";
     ctx.font = "bold 13px sans-serif";
+    ctx.fillText(String(idx + 1).padStart(2, "0"), tableX + 35, rowY + 30);
+    ctx.restore();
+
+    // Subject Name (Clean, no progress bar)
+    ctx.fillStyle = "#0F2942";
+    ctx.font = "bold 16.5px sans-serif";
+    ctx.fillText(sub.subject, tableX + 86, rowY + 31);
+
+    ctx.save();
+    ctx.textAlign = "center";
+
+    // Max Marks
+    ctx.fillStyle = "#475569";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText(String(sub.maxMarks), tableX + 410, rowY + 31);
+
+    // Pass Marks
+    ctx.fillStyle = "#64748B";
+    ctx.font = "600 14.5px sans-serif";
     ctx.fillText(
+      String(Math.ceil(sub.maxMarks * 0.33)).padStart(2, "0"),
+      tableX + 530,
+      rowY + 31
+    );
+
+    // Marks Obtained
+    ctx.fillStyle = "#0F2942";
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText(
+      sub.numericMark !== null
+        ? `${sub.rawMark} / ${sub.maxMarks}`
+        : sub.rawMark,
+      tableX + 670,
+      rowY + 31
+    );
+
+    // Grade Pill
+    roundRectPath(ctx, tableX + 781, rowY + 12, 48, 26, 6);
+    ctx.fillStyle = "#FEF3C7";
+    ctx.fill();
+    ctx.strokeStyle = "#F59E0B";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "#92400E";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText(sub.grade, tableX + 805, rowY + 30);
+
+    // Status Pill
+    const statusLabel =
       sub.passed === true
-        ? "PASS"
+        ? "✓ PASS"
         : sub.passed === false
         ? sub.rawMark === "AB"
           ? "ABSENT"
           : "NEEDS IMP."
-        : "PENDING",
-      848,
-      rowY + 27
-    );
+        : "PENDING";
 
-    rowY += 44;
+    roundRectPath(ctx, tableX + 868, rowY + 12, 100, 26, 13);
+    ctx.fillStyle =
+      sub.passed === true
+        ? "#D1FAE5"
+        : sub.passed === false
+        ? "#FFE4E6"
+        : "#F1F5F9";
+    ctx.fill();
+
+    ctx.fillStyle =
+      sub.passed === true
+        ? "#065F46"
+        : sub.passed === false
+        ? "#9F1239"
+        : "#64748B";
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText(statusLabel, tableX + 918, rowY + 30);
+
+    ctx.restore();
+    rowY += rowH;
   });
 
-  // Total Footer Row
-  ctx.fillStyle = "#FEF3C7";
-  ctx.fillRect(36, rowY, canvas.width - 72, 48);
+  // 7. Grand Total Summary Row
+  const totalGrad = ctx.createLinearGradient(
+    tableX,
+    rowY,
+    tableX + tableW,
+    rowY + 52
+  );
+  totalGrad.addColorStop(0, "#FEF3C7");
+  totalGrad.addColorStop(0.5, "#FDE68A");
+  totalGrad.addColorStop(1, "#FEF3C7");
+  ctx.fillStyle = totalGrad;
+  ctx.fillRect(tableX, rowY, tableW, 52);
   ctx.strokeStyle = "#F59E0B";
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(36, rowY, canvas.width - 72, 48);
+  ctx.lineWidth = 2;
+  ctx.strokeRect(tableX, rowY, tableW, 52);
 
   ctx.fillStyle = "#0F2942";
   ctx.font = "bold 17px sans-serif";
-  ctx.fillText("GRAND TOTAL", 120, rowY + 30);
-  ctx.fillText(String(exam.totalMax), 495, rowY + 30);
+  ctx.fillText("GRAND TOTAL & OVERALL RESULT", tableX + 24, rowY + 32);
+
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.fillText(String(exam.totalMax), tableX + 410, rowY + 32);
+  ctx.fillStyle = "#64748B";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText(
+    String(passThreshold * exam.subjects.length),
+    tableX + 530,
+    rowY + 32
+  );
+
+  ctx.fillStyle = "#0F2942";
+  ctx.font = "bold 19px sans-serif";
   ctx.fillText(
     `${exam.totalObtained} / ${exam.totalMax} (${exam.percentage}%)`,
-    610,
-    rowY + 30
+    tableX + 670,
+    rowY + 32
   );
-  ctx.fillText(exam.overallGrade, 788, rowY + 30);
 
-  // Signatures & Official Stamp Row
-  const footerY = rowY + 95;
+  roundRectPath(ctx, tableX + 777, rowY + 12, 56, 28, 7);
+  ctx.fillStyle = "#0F2942";
+  ctx.fill();
+  ctx.fillStyle = "#FBBF24";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText(exam.overallGrade, tableX + 805, rowY + 31);
+
+  roundRectPath(ctx, tableX + 862, rowY + 12, 112, 28, 14);
+  ctx.fillStyle = exam.resultStatus === "PASSED" ? "#065F46" : "#9F1239";
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "bold 12.5px sans-serif";
+  ctx.fillText(exam.resultStatus, tableX + 918, rowY + 31);
+  ctx.restore();
+
+  rowY += 68;
+
+  // 8. Official Performance Remarks Strip (Clean, no cluttered Grading Scale)
+  roundRectPath(ctx, tableX, rowY, tableW, 46, 10);
+  ctx.fillStyle = "#F8FAFC";
+  ctx.fill();
+  ctx.strokeStyle = "#E2E8F0";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const remarkText = getRemarksByPercentage(
+    exam.percentage,
+    exam.resultStatus === "PASSED"
+  );
+  ctx.fillStyle = "#0F2942";
+  ctx.font = "bold 14.5px sans-serif";
+  ctx.fillText(`PRINCIPAL'S REMARK:  ${remarkText}`, tableX + 20, rowY + 29);
+
+  rowY += 66;
+
+  // 9. Bottom Verification Section: Scannable QR Code + 3 Clean Authority Signature Columns
+  // Left QR Verification Box
+  roundRectPath(ctx, tableX, rowY, 240, 122, 12);
+  ctx.fillStyle = "#F8FAFC";
+  ctx.fill();
+  ctx.strokeStyle = "#CBD5E1";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  if (qrImg) {
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(tableX + 12, rowY + 11, 100, 100);
+    ctx.drawImage(qrImg, tableX + 14, rowY + 13, 96, 96);
+  }
+
+  ctx.fillStyle = "#0F2942";
+  ctx.font = "bold 12.5px sans-serif";
+  ctx.fillText("SCAN TO VERIFY", tableX + 122, rowY + 38);
   ctx.fillStyle = "#64748B";
-  ctx.font = "bold 13px sans-serif";
-  ctx.fillText("Class Form Teacher", 70, footerY);
-  ctx.fillText("Examination Cell (EMPHSS)", 400, footerY);
-  ctx.fillText("Principal • EMPHSS Bawli", 730, footerY);
+  ctx.font = "bold 11px sans-serif";
+  ctx.fillText("100% Authentic", tableX + 122, rowY + 58);
+  ctx.fillText("EMPHSS Digital", tableX + 122, rowY + 75);
+  ctx.fillText("Exam Record", tableX + 122, rowY + 92);
 
-  ctx.fillStyle = "#94A3B8";
-  ctx.font = "12px sans-serif";
+  // 3 Spacious Authority Signature Blocks (Form Teacher, Examination Cell, Principal)
+  ctx.save();
+  ctx.textAlign = "center";
+
+  // Class Form Teacher
+  ctx.strokeStyle = "#94A3B8";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(325, rowY + 78);
+  ctx.lineTo(505, rowY + 78);
+  ctx.stroke();
+  ctx.fillStyle = "#0F2942";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText("Class Form Teacher", 415, rowY + 99);
+  ctx.fillStyle = "#64748B";
+  ctx.font = "600 12px sans-serif";
+  ctx.fillText(`Class ${student.currentClass} • EMPHSS`, 415, rowY + 117);
+
+  // Examination Cell
+  ctx.beginPath();
+  ctx.moveTo(565, rowY + 78);
+  ctx.lineTo(745, rowY + 78);
+  ctx.stroke();
+  ctx.fillStyle = "#0F2942";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText("Examination Cell", 655, rowY + 99);
+  ctx.fillStyle = "#64748B";
+  ctx.font = "600 12px sans-serif";
+  ctx.fillText("EMPHSS Bawli", 655, rowY + 117);
+
+  // Principal Signature Block
+  ctx.beginPath();
+  ctx.moveTo(805, rowY + 78);
+  ctx.lineTo(1015, rowY + 78);
+  ctx.stroke();
+  ctx.fillStyle = "#0F2942";
+  ctx.font = "bold 14.5px sans-serif";
+  ctx.fillText("Mr. Kafayat Hussain", 910, rowY + 99);
+  ctx.fillStyle = "#B45309";
+  ctx.font = "bold 12px sans-serif";
+  ctx.fillText("Principal • EMPHSS Bawli", 910, rowY + 117);
+  ctx.restore();
+
+  // 10. Bottom Navy Verification Footer Bar
+  const botY = canvas.height - 62;
+  ctx.fillStyle = "#0F2942";
+  ctx.fillRect(32, botY, canvas.width - 64, 30);
+  ctx.fillStyle = "#FDE68A";
+  ctx.font = "bold 11.5px sans-serif";
   ctx.fillText(
-    `Generated from Official EMPHSS Bawli Digital Portal • Student ID: ${student.referenceId}`,
-    36,
-    canvas.height - 28
+    `★ OFFICIAL DIGITAL MARKS CERTIFICATE  •  EMPHSS BAWLI (SAAI)  •  STUDENT ID: ${student.referenceId}`,
+    48,
+    botY + 19
   );
+  ctx.save();
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillText(
+    `Issued: ${new Date().toLocaleDateString("en-GB").replace(/\//g, "-")}`,
+    canvas.width - 48,
+    botY + 19
+  );
+  ctx.restore();
 
   return canvas.toDataURL("image/png");
 }
@@ -374,6 +783,11 @@ export function StudentReportCard({
     };
   }, [exams, selectedExamCode, session, defaultSubjects]);
 
+  const qrSvgDataUrl = useMemo(() => {
+    if (!student || activeExam.enteredCount === 0) return "";
+    return generateQrSvgDataUrl(buildReportQrPayload(student, activeExam));
+  }, [student, activeExam]);
+
   async function handleDownloadPng() {
     if (!student) return;
     setDownloading(true);
@@ -384,7 +798,7 @@ export function StudentReportCard({
       a.download = `${student.referenceId}-${student.studentName.replace(
         /\s+/g,
         "_"
-      )}-${activeExam.examName}-Report-Card.png`;
+      )}-${activeExam.examName}-Marks-Certificate.png`;
       a.href = dataUrl;
       a.click();
     } finally {
@@ -407,11 +821,11 @@ export function StudentReportCard({
         win.document.write(`<!DOCTYPE html>
 <html>
 <head>
-  <title>${student.referenceId} — ${activeExam.examFullLabel} Report Card</title>
+  <title>${student.referenceId} — ${activeExam.examFullLabel} Marks Certificate</title>
   <style>
-    @page { size: A4 portrait; margin: 12mm; }
-    body { margin: 0; padding: 16px; display: flex; justify-content: center; background: #fff; font-family: sans-serif; }
-    img { width: 100%; max-width: 720px; height: auto; border-radius: 8px; }
+    @page { size: A4 portrait; margin: 10mm; }
+    body { margin: 0; padding: 12px; display: flex; justify-content: center; background: #fff; font-family: sans-serif; }
+    img { width: 100%; max-width: 760px; height: auto; border-radius: 6px; }
   </style>
 </head>
 <body>
@@ -440,9 +854,13 @@ export function StudentReportCard({
     return null;
   }
 
+  const isResultVisible =
+    (activeExam.isPublished || isStaffViewer) && activeExam.enteredCount > 0;
+  const passPerSub = Math.ceil((activeExam.maxMarksPerSubject || 50) * 0.33);
+
   return (
     <div className="space-y-4">
-      {/* Exam Selector Tabs (U1, U2, T1, U3, T2) */}
+      {/* Exam Selector Tabs (U3 & T2) */}
       <div className="no-print rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs">
         <div className="mb-2 flex items-center justify-between px-1">
           <span className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
@@ -487,13 +905,13 @@ export function StudentReportCard({
         </div>
       </div>
 
-      {/* Main Official Report Card Container */}
-      <div className="overflow-hidden rounded-3xl border-2 border-[#0F2942] bg-white shadow-xl">
-        {/* Royal Navy & Gold Header */}
-        <div className="relative border-b-4 border-amber-400 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-4 py-4 text-white sm:px-6 sm:py-5">
+      {/* Main Official Royal Certificate Report Card Container */}
+      <div className="relative overflow-hidden rounded-3xl border-2 border-[#0F2942] bg-white shadow-xl ring-4 ring-amber-400/20">
+        {/* Royal Navy & Gold Certificate Header */}
+        <div className="relative border-b-4 border-amber-400 bg-gradient-to-r from-[#061524] via-[#0F2942] to-[#163B5E] px-4 py-4 text-white sm:px-6 sm:py-5">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full drop-shadow-md sm:h-14 sm:w-14">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full drop-shadow-md sm:h-15 sm:w-15">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/emphss-crest-v3.png?v=5"
@@ -502,77 +920,106 @@ export function StudentReportCard({
                 />
               </div>
               <div className="min-w-0">
-                <p className="flex items-center gap-1 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-xs">
+                <p className="flex items-center gap-1 text-[9.5px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-[11px]">
                   <Award className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                  <span>Official Academic Report Card • {session}</span>
+                  <span>Recognised &amp; Affiliated with JKBOSE • {session}</span>
                 </p>
-                <h2 className="font-heading mt-0.5 truncate text-sm font-extrabold text-white sm:text-lg">
+                <h2 className="font-heading mt-0.5 text-sm leading-snug font-extrabold text-white sm:text-lg">
                   English Medium Public Higher Secondary School, Bawli
                 </h2>
-                <p className="mt-0.5 text-xs font-bold text-amber-200">
-                  {activeExam.examFullLabel}
-                </p>
+                <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#0F2942] shadow-2xs sm:text-xs">
+                  <Sparkles className="h-3 w-3" />
+                  <span>Statement of Marks — {activeExam.examFullLabel}</span>
+                </div>
               </div>
             </div>
 
-            <div className="hidden shrink-0 rounded-2xl border border-amber-400/50 bg-amber-400/15 px-3.5 py-2 text-right sm:block">
+            <div className="hidden shrink-0 rounded-2xl border border-amber-400/50 bg-white/10 px-3.5 py-2 text-right sm:block">
               <p className="text-[9.5px] font-extrabold tracking-widest text-amber-200 uppercase">
                 Student ID
               </p>
               <p className="font-heading text-sm font-extrabold text-white">
                 {student.referenceId}
               </p>
+              <span className="mt-0.5 inline-block rounded bg-emerald-400/20 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-300">
+                ✓ VERIFIED
+              </span>
             </div>
           </div>
         </div>
 
         {/* Student Profile Summary Strip + Score Highlights */}
-        <div className="border-b border-slate-200 bg-slate-50/80 p-4 sm:p-5">
+        <div className="border-b border-slate-200 bg-gradient-to-b from-slate-50/90 to-white p-4 sm:p-5">
           <div className="flex flex-col gap-3.5">
-            <div className="flex items-center gap-3.5">
-              <div className="h-16 w-14 shrink-0 overflow-hidden rounded-2xl border-2 border-[#0F2942] bg-white shadow-xs sm:h-18 sm:w-16">
-                {student.photoData ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={student.photoData}
-                    alt={student.studentName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-slate-400">
-                    <User className="h-6 w-6" />
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-bold text-amber-300">
-                    Class {student.currentClass}
-                    {student.rollNumber ? ` • Roll No. ${student.rollNumber}` : ""}
-                  </span>
-                  <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
-                    {student.referenceId}
-                  </span>
+            <div className="flex items-center justify-between gap-3.5">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <div className="h-17 w-15 shrink-0 overflow-hidden rounded-2xl border-2 border-[#0F2942] bg-white shadow-xs sm:h-20 sm:w-17">
+                  {student.photoData ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={student.photoData}
+                      alt={student.studentName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-slate-400">
+                      <User className="h-6 w-6" />
+                    </div>
+                  )}
                 </div>
-                <h3 className="font-heading mt-1 text-base font-extrabold text-[#0F2942] sm:text-xl">
-                  {student.studentName}
-                </h3>
-                <p className="text-xs text-slate-600">
-                  Father: <strong>{student.fatherName}</strong> • Mother:{" "}
-                  <strong>{student.motherName}</strong>
-                </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md bg-[#0F2942] px-2.5 py-0.5 text-[10.5px] font-bold text-amber-300 shadow-2xs">
+                      Class: {student.currentClass}
+                    </span>
+                    {student.rollNumber && (
+                      <span className="rounded-md border border-amber-400 bg-amber-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#0F2942] shadow-2xs">
+                        Roll No: {student.rollNumber}
+                      </span>
+                    )}
+                    <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
+                      {student.referenceId}
+                    </span>
+                  </div>
+                  <h3 className="font-heading mt-1 text-base font-extrabold text-[#0F2942] sm:text-xl">
+                    {student.studentName}
+                  </h3>
+                  <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600">
+                    <span>
+                      Father: <strong className="text-slate-900">{student.fatherName}</strong>
+                    </span>
+                    <span>
+                      Mother: <strong className="text-slate-900">{student.motherName}</strong>
+                    </span>
+                    <span>
+                      DOB: <strong className="text-slate-900">{student.dateOfBirth}</strong>
+                    </span>
+                  </div>
+                </div>
               </div>
+
+              {isResultVisible && (
+                <div className="hidden shrink-0 items-center gap-2 rounded-2xl border border-amber-300 bg-gradient-to-br from-[#071829] to-[#0F2942] px-4 py-2.5 text-center text-white shadow-sm md:flex">
+                  <div>
+                    <p className="text-[9.5px] font-extrabold tracking-wider text-amber-300 uppercase">
+                      Result Status
+                    </p>
+                    <p className="font-heading mt-0.5 text-sm font-extrabold text-emerald-300">
+                      ✓ {activeExam.resultStatus}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* 3 Full-Width Balanced Score Pills (Marks, Percentage, Grade) */}
-            <div className="grid grid-cols-3 gap-2.5">
+            {/* 4 Balanced Score Cards (Marks, Percentage, Grade, Status) */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
               <div className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-center shadow-2xs">
                 <p className="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
                   Total Marks
                 </p>
                 <p className="font-heading mt-0.5 text-sm font-extrabold text-[#0F2942] sm:text-lg">
-                  {activeExam.enteredCount > 0 &&
-                  (activeExam.isPublished || isStaffViewer)
+                  {isResultVisible
                     ? `${activeExam.totalObtained} / ${activeExam.totalMax}`
                     : "—"}
                 </p>
@@ -582,10 +1029,7 @@ export function StudentReportCard({
                   Percentage
                 </p>
                 <p className="font-heading mt-0.5 text-sm font-extrabold text-[#0F2942] sm:text-lg">
-                  {activeExam.enteredCount > 0 &&
-                  (activeExam.isPublished || isStaffViewer)
-                    ? `${activeExam.percentage}%`
-                    : "—"}
+                  {isResultVisible ? `${activeExam.percentage}%` : "—"}
                 </p>
               </div>
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3 py-2.5 text-center shadow-2xs">
@@ -593,10 +1037,15 @@ export function StudentReportCard({
                   Overall Grade
                 </p>
                 <p className="font-heading mt-0.5 text-sm font-extrabold text-emerald-800 sm:text-lg">
-                  {activeExam.enteredCount > 0 &&
-                  (activeExam.isPublished || isStaffViewer)
-                    ? activeExam.overallGrade
-                    : "—"}
+                  {isResultVisible ? activeExam.overallGrade : "—"}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#0F2942]/20 bg-[#0F2942] px-3 py-2.5 text-center text-white shadow-2xs">
+                <p className="text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
+                  Final Result
+                </p>
+                <p className="font-heading mt-0.5 text-xs font-extrabold text-white sm:text-base">
+                  {isResultVisible ? activeExam.resultStatus : "PENDING"}
                 </p>
               </div>
             </div>
@@ -604,7 +1053,22 @@ export function StudentReportCard({
         </div>
 
         {/* Marks Table or Pending / Not Declared State */}
-        <div className="p-4 sm:p-5">
+        <div className="relative p-4 sm:p-5">
+          {/* Subtle Center Royal Seal Watermark on Live Card */}
+          {isResultVisible && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.04]"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/emphss-crest-v3.png?v=5"
+                alt=""
+                className="h-64 w-64 object-contain sm:h-80 sm:w-80"
+              />
+            </div>
+          )}
+
           {!activeExam.isPublished && !isStaffViewer ? (
             <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/50 p-6 text-center sm:p-8">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 shadow-2xs">
@@ -668,113 +1132,185 @@ export function StudentReportCard({
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="relative z-10 space-y-4">
               {!activeExam.isPublished && isStaffViewer && (
                 <div className="no-print flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900">
                   <span>
                     🔒 Teacher Draft Preview — Students cannot see this Marks
-                    Card until the Form Teacher clicks &ldquo;Publish Result to
-                    Students&rdquo; in the Award Roll.
+                    Card until the Form Teacher clicks &ldquo;Publish Result&rdquo;
+                    in the Award Roll.
                   </span>
                 </div>
               )}
-            <div className="overflow-hidden rounded-2xl border border-slate-200">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs sm:text-sm">
-                  <thead className="bg-[#0F2942] text-[10.5px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-xs">
-                    <tr>
-                      <th className="px-3 py-3 sm:px-4">Subject</th>
-                      <th className="px-2.5 py-3 text-center">Max</th>
-                      <th className="px-2.5 py-3 text-center">Obtained</th>
-                      <th className="px-2.5 py-3 text-center">Grade</th>
-                      <th className="px-3 py-3 text-right sm:px-4">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {activeExam.subjects.map((sub) => (
-                      <tr
-                        key={sub.subject}
-                        className="transition-colors hover:bg-slate-50/80"
-                      >
-                        <td className="px-3 py-3 font-bold text-[#0F2942] sm:px-4">
-                          <div className="flex items-center gap-2">
-                            <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                            <span>{sub.subject}</span>
-                          </div>
+
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white/90 shadow-2xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs sm:text-sm">
+                    <thead className="border-b-2 border-amber-400 bg-[#0F2942] text-[10.5px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-xs">
+                      <tr>
+                        <th className="px-2.5 py-3 text-center sm:px-3.5">
+                          S.No
+                        </th>
+                        <th className="px-3 py-3 sm:px-4">Subject</th>
+                        <th className="px-2 py-3 text-center">Max</th>
+                        <th className="hidden px-2 py-3 text-center sm:table-cell">
+                          Pass
+                        </th>
+                        <th className="px-2.5 py-3 text-center">Obtained</th>
+                        <th className="px-2 py-3 text-center">Grade</th>
+                        <th className="px-3 py-3 text-right sm:px-4">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activeExam.subjects.map((sub, idx) => (
+                          <tr
+                            key={sub.subject}
+                            className="transition-colors hover:bg-slate-50/80"
+                          >
+                            <td className="px-2.5 py-3 text-center font-bold text-slate-400 sm:px-3.5">
+                              {String(idx + 1).padStart(2, "0")}
+                            </td>
+                            <td className="px-3 py-3 font-bold text-[#0F2942] sm:px-4">
+                              <div className="flex items-center gap-2">
+                                <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                                <span>{sub.subject}</span>
+                              </div>
+                            </td>
+                            <td className="px-2 py-3 text-center font-semibold text-slate-500">
+                              {sub.maxMarks}
+                            </td>
+                            <td className="hidden px-2 py-3 text-center font-medium text-slate-400 sm:table-cell">
+                              {String(Math.ceil(sub.maxMarks * 0.33)).padStart(
+                                2,
+                                "0"
+                              )}
+                            </td>
+                            <td className="px-2.5 py-3 text-center font-extrabold text-[#0F2942]">
+                              {sub.numericMark !== null
+                                ? `${sub.rawMark} / ${sub.maxMarks}`
+                                : sub.rawMark}
+                            </td>
+                            <td className="px-2 py-3 text-center">
+                              <span className="inline-flex min-w-7 items-center justify-center rounded-md border border-amber-300 bg-amber-100/80 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-950">
+                                {sub.grade}
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 text-right sm:px-4">
+                              {sub.passed === true ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-800">
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  Pass
+                                </span>
+                              ) : sub.passed === false ? (
+                                <span className="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
+                                  {sub.rawMark === "AB"
+                                    ? "Absent"
+                                    : "Needs Imp."}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-500">
+                                  Pending
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t-2 border-amber-400 bg-gradient-to-r from-amber-50 via-amber-100/70 to-amber-50 font-extrabold text-[#0F2942]">
+                        <td
+                          colSpan={2}
+                          className="px-3 py-3.5 text-xs uppercase sm:px-4 sm:text-sm"
+                        >
+                          Grand Total &amp; Result
                         </td>
-                        <td className="px-2.5 py-3 text-center font-semibold text-slate-500">
-                          {sub.maxMarks}
+                        <td className="px-2 py-3.5 text-center">
+                          {activeExam.totalMax}
                         </td>
-                        <td className="px-2.5 py-3 text-center font-extrabold text-[#0F2942]">
-                          {sub.rawMark}
+                        <td className="hidden px-2 py-3.5 text-center text-slate-500 sm:table-cell">
+                          {passPerSub * activeExam.subjects.length}
                         </td>
-                        <td className="px-2.5 py-3 text-center">
-                          <span className="inline-flex min-w-7 items-center justify-center rounded-md bg-amber-100/80 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-900">
-                            {sub.grade}
+                        <td className="px-2.5 py-3.5 text-center text-sm text-[#0F2942] sm:text-base">
+                          {activeExam.totalObtained} / {activeExam.totalMax}
+                        </td>
+                        <td className="px-2 py-3.5 text-center">
+                          <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-xs text-amber-300">
+                            {activeExam.overallGrade}
                           </span>
                         </td>
-                        <td className="px-3 py-3 text-right sm:px-4">
-                          {sub.passed === true ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-800">
-                              <CheckCircle2 className="h-3 w-3" />
-                              Pass
-                            </span>
-                          ) : sub.passed === false ? (
-                            <span className="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
-                              {sub.rawMark === "AB" ? "Absent" : "Needs Imp."}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-500">
-                              Pending
-                            </span>
-                          )}
+                        <td className="px-3 py-3.5 text-right sm:px-4">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#0F2942] px-2.5 py-1 text-[11px] font-extrabold text-amber-300 shadow-2xs">
+                            <Trophy className="h-3 w-3" />
+                            {activeExam.percentage}%
+                          </span>
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="border-t-2 border-amber-300 bg-amber-50/80 font-extrabold text-[#0F2942]">
-                      <td className="px-3 py-3 sm:px-4">Grand Total</td>
-                      <td className="px-2.5 py-3 text-center">
-                        {activeExam.totalMax}
-                      </td>
-                      <td className="px-2.5 py-3 text-center text-base text-[#0F2942]">
-                        {activeExam.totalObtained}
-                      </td>
-                      <td className="px-2.5 py-3 text-center">
-                        <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-xs text-amber-300">
-                          {activeExam.overallGrade}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 text-right sm:px-4">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#0F2942] px-2.5 py-1 text-[11px] font-extrabold text-amber-300">
-                          <Trophy className="h-3 w-3" />
-                          {activeExam.percentage}%
-                        </span>
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
+                    </tfoot>
+                  </table>
+                </div>
               </div>
-            </div>
+
+              {/* Principal's Remark & Verification Seal Strip */}
+              <div className="grid grid-cols-1 gap-3 rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50/60 via-white to-amber-50/40 p-3.5 sm:grid-cols-3 sm:items-center sm:p-4">
+                <div className="flex items-center gap-3 sm:col-span-2">
+                  {qrSvgDataUrl ? (
+                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={qrSvgDataUrl}
+                        alt="Verification QR Code"
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
+                      <QrCode className="h-7 w-7" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300 uppercase">
+                      <ShieldCheck className="h-3 w-3" />
+                      Principal&apos;s Performance Remark
+                    </span>
+                    <p className="font-heading mt-1 text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                      {getRemarksByPercentage(
+                        activeExam.percentage,
+                        activeExam.resultStatus === "PASSED"
+                      )}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Scan QR code to verify authentic EMPHSS examination marks.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-amber-200/60 pt-2.5 sm:flex-col sm:items-end sm:justify-center sm:border-t-0 sm:pt-0">
+                  <span className="rounded-full border border-amber-400 bg-amber-100 px-3 py-1 text-[10.5px] font-extrabold text-amber-950">
+                    ★ Official Seal Verified
+                  </span>
+                  <p className="mt-1 text-[11px] font-bold text-[#0F2942]">
+                    Mr. Kafayat Hussain (Principal)
+                  </p>
+                </div>
+              </div>
             </div>
           )}
         </div>
 
         {/* Bottom Verification Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 text-[11px] text-slate-600 sm:px-6">
-          <span className="flex items-center gap-1.5 font-bold text-[#0F2942]">
-            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            Official Digital Marks Sheet • EMPHSS Bawli
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-[#0F2942] px-4 py-3 text-[11px] text-white sm:px-6">
+          <span className="flex items-center gap-1.5 font-bold text-amber-300">
+            <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+            Official Digital Marks Certificate • EMPHSS Bawli
           </span>
-          <span className="font-semibold text-slate-500">
+          <span className="font-semibold text-slate-200">
             Synced with Class {student.currentClass} Award Roll
           </span>
         </div>
       </div>
 
       {/* Download PNG & Print PDF Action Buttons (Only when result is available) */}
-      {(activeExam.isPublished || isStaffViewer) && activeExam.enteredCount > 0 && (
+      {isResultVisible && (
         <div className="no-print grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <button
             type="button"
@@ -785,8 +1321,8 @@ export function StudentReportCard({
             <Download className="h-4 w-4 text-amber-400" />
             <span>
               {downloading
-                ? "Preparing Marks Card..."
-                : `Download ${activeExam.examName} Marks Card (PNG)`}
+                ? "Preparing Certificate..."
+                : `Download ${activeExam.examName} Marks Certificate (PNG)`}
             </span>
           </button>
           <button
@@ -796,7 +1332,7 @@ export function StudentReportCard({
             className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-[#0F2942] bg-white px-5 py-3.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all hover:bg-slate-50 disabled:opacity-60 sm:text-sm"
           >
             <Printer className="h-4 w-4 text-amber-600" />
-            <span>Print / Save Marks Card PDF</span>
+            <span>Print / Save Marks Certificate PDF</span>
           </button>
         </div>
       )}

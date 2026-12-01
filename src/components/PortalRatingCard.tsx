@@ -36,7 +36,7 @@ const STUDENT_CLASS_OPTIONS = [
   ...CLASS_ORDER.map((c) => ({
     value: c,
     label:
-      c === "Nursery" || c === "LKG" || c === "UKG"
+      c === "Nursery" || c === "LKG" || c.startsWith("UKG")
         ? `Student • ${c}`
         : `Student • Class ${c}`,
   })),

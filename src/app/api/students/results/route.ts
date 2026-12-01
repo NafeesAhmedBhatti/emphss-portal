@@ -5,6 +5,7 @@ import {
   sortSubjectsCanonically,
 } from "@/lib/constants";
 import { privateJson } from "@/lib/http";
+import { LOCAL_DEMO_EXAMS, LOCAL_DEMO_STUDENT } from "@/lib/local-demo";
 
 export interface SubjectMarkItem {
   subject: string;
@@ -64,6 +65,21 @@ export async function GET(request: Request) {
   const isStaffViewer = Boolean(
     staffSession && (staffSession.role === "admin" || staffSession.role === "teacher")
   );
+
+  if (
+    process.env.NODE_ENV !== "production" &&
+    (queryRefId === "EMPHSS-DEMO" ||
+      stuSession?.referenceId === "EMPHSS-DEMO" ||
+      stuSession?.studentId === LOCAL_DEMO_STUDENT.id)
+  ) {
+    return privateJson({
+      student: LOCAL_DEMO_STUDENT,
+      session: "2026-27",
+      defaultSubjects: getSubjectsForClass(LOCAL_DEMO_STUDENT.currentClass),
+      isStaffViewer,
+      exams: LOCAL_DEMO_EXAMS,
+    });
+  }
 
   let targetStudentId = "";
 

@@ -19,7 +19,8 @@ export const BASE_CLASS_ORDER = [
 export const CLASS_ORDER = [
   "Nursery",
   "LKG",
-  "UKG",
+  "UKG (Section A)",
+  "UKG (Section B)",
   "1st",
   "2nd (Section A)",
   "2nd (Section B)",
@@ -40,7 +41,7 @@ export const CLASS_ORDER = [
 
 export type SchoolClass = (typeof CLASS_ORDER)[number];
 
-export const SECTION_CLASSES = ["2nd", "3rd"] as const;
+export const SECTION_CLASSES = ["UKG", "2nd", "3rd"] as const;
 export const STREAM_CLASSES = ["11th", "12th"] as const;
 export const CLASS_SECTIONS = ["Section A", "Section B"] as const;
 export const HIGHER_SECONDARY_STREAMS = ["Arts", "Medical"] as const;
@@ -56,7 +57,7 @@ export function parseClassSelection(fullClass: string): {
   if (match) {
     return { baseClass: match[1], subOption: match[2] };
   }
-  if (fullClass === "2nd" || fullClass === "3rd") {
+  if (fullClass === "UKG" || fullClass === "2nd" || fullClass === "3rd") {
     return { baseClass: fullClass, subOption: "Section A" };
   }
   if (fullClass === "11th" || fullClass === "12th") {
@@ -70,7 +71,7 @@ export function formatFullClassName(
   subOption?: string
 ): string {
   if (!baseClass || baseClass === "None") return baseClass;
-  if (baseClass === "2nd" || baseClass === "3rd") {
+  if (baseClass === "UKG" || baseClass === "2nd" || baseClass === "3rd") {
     const sec =
       subOption === "Section B" ? "Section B" : subOption === "Section A" ? "Section A" : "";
     return sec ? `${baseClass} (${sec})` : "";
@@ -89,17 +90,17 @@ export const GENDER_OPTIONS = ["Male", "Female", "Other"] as const;
 
 export const TRANSPORT_OPTIONS = ["Local", "School Transport"] as const;
 
-// Official EMPHSS Bawli School Bus / Van Routes
+// Official EMPHSS Bawli School Bus / Van Routes (ALL CAPS)
 export const TRANSPORT_ROUTES = [
-  "Saj A",
-  "Saj B",
-  "Bhatian",
-  "Badakanna",
-  "Maharajpura",
-  "Lah",
-  "Dodasan",
-  "Hasyot",
-  "Nadyala",
+  "SAJ A",
+  "SAJ B",
+  "BHATIAN",
+  "BADAKANNA",
+  "MAHARAJPURA",
+  "LAH",
+  "DODASAN",
+  "HASYOTE",
+  "NADYALA",
 ] as const;
 
 export const NOTICE_CATEGORIES = [
@@ -150,7 +151,7 @@ export function sortSubjectsCanonically(subjects: string[]): string[] {
  * Standard subject list by class wing / stream for EMPHSS Bawli.
  */
 export function getSubjectsForClass(cls: string): string[] {
-  if (["Nursery", "LKG", "UKG"].includes(cls)) {
+  if (["Nursery", "LKG", "UKG", "UKG (Section A)", "UKG (Section B)"].includes(cls)) {
     return ["English", "Math", "Science", "Urdu", "Hindi"];
   }
   if (
@@ -231,8 +232,10 @@ export function getNextClass(currentClass: string): string {
     case "Nursery":
       return "LKG";
     case "LKG":
-      return "UKG";
+      return "UKG (Section A)";
     case "UKG":
+    case "UKG (Section A)":
+    case "UKG (Section B)":
       return "1st";
     case "1st":
       return "2nd (Section A)";

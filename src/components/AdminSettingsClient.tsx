@@ -616,7 +616,7 @@ export function AdminSettingsClient({
                     options={CLASS_ORDER.map((c) => ({
                       value: c,
                       label:
-                        c === "Nursery" || c === "LKG" || c === "UKG"
+                        c === "Nursery" || c === "LKG" || c.startsWith("UKG")
                           ? c
                           : `Class ${c}`,
                     }))}

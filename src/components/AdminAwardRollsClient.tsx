@@ -60,7 +60,7 @@ export function AdminAwardRollsClient({
               return {
                 value: cls,
                 label:
-                  cls === "Nursery" || cls === "LKG" || cls === "UKG"
+                  cls === "Nursery" || cls === "LKG" || cls.startsWith("UKG")
                     ? cls
                     : `Class ${cls}`,
                 badge: `${count} Stu`,

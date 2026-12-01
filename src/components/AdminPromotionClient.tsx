@@ -295,7 +295,7 @@ export function AdminPromotionClient({
       ...CLASS_ORDER.map((c) => ({
         value: c,
         label:
-          c === "Nursery" || c === "LKG" || c === "UKG" ? c : `Class ${c}`,
+          c === "Nursery" || c === "LKG" || c.startsWith("UKG") ? c : `Class ${c}`,
         badge: c === suggested ? "Next Class" : undefined,
       })),
       {
@@ -435,7 +435,7 @@ export function AdminPromotionClient({
                     options={CLASS_ORDER.map((c) => ({
                       value: c,
                       label:
-                        c === "Nursery" || c === "LKG" || c === "UKG"
+                        c === "Nursery" || c === "LKG" || c.startsWith("UKG")
                           ? c
                           : `Class ${c}`,
                       badge: `${classCounts[c] ?? 0} Students`,

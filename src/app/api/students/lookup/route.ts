@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, resetRateLimit } from "@/lib/rate-limit";
 import { signStudentToken, STUDENT_COOKIE_NAME } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { LOCAL_DEMO_STUDENT } from "@/lib/local-demo";
 
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
@@ -87,7 +88,18 @@ export async function POST(request: Request) {
     }
 
     let student = null;
-    if (lookupMode === "class_roll") {
+    if (
+      process.env.NODE_ENV !== "production" &&
+      ((lookupMode === "reference_id" && referenceId === "EMPHSS-DEMO") ||
+        (lookupMode === "class_roll" &&
+          currentClass === "7th" &&
+          rollNumber === 1 &&
+          mobileNumber === "9999999999"))
+    ) {
+      student = LOCAL_DEMO_STUDENT as unknown as Awaited<
+        ReturnType<typeof prisma.student.findUnique>
+      >;
+    } else if (lookupMode === "class_roll") {
       const candidates = await prisma.student.findMany({
         where: {
           currentClass,

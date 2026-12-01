@@ -5,11 +5,36 @@ import {
   STUDENT_COOKIE_NAME,
 } from "@/lib/auth";
 import { privateJson } from "@/lib/http";
+import { LOCAL_DEMO_STUDENT } from "@/lib/local-demo";
 
 export async function GET() {
   const stuSession = await getStudentSession();
   if (!stuSession) {
     return privateJson({ student: null, corrections: [] });
+  }
+
+  if (
+    process.env.NODE_ENV !== "production" &&
+    (stuSession.studentId === LOCAL_DEMO_STUDENT.id ||
+      stuSession.referenceId === LOCAL_DEMO_STUDENT.referenceId)
+  ) {
+    const refreshedToken = await signStudentToken({
+      studentId: LOCAL_DEMO_STUDENT.id,
+      referenceId: LOCAL_DEMO_STUDENT.referenceId,
+    });
+    const response = privateJson({
+      student: LOCAL_DEMO_STUDENT,
+      studentToken: refreshedToken,
+      corrections: [],
+    });
+    response.cookies.set(STUDENT_COOKIE_NAME, refreshedToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: false,
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+    return response;
   }
 
   const [student, corrections] = await Promise.all([
