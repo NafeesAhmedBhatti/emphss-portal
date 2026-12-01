@@ -781,7 +781,8 @@ export function StudentPortalClient({
                 </div>
               </div>
 
-              {(parseClassSelection(currentClass).baseClass === "2nd" ||
+              {(parseClassSelection(currentClass).baseClass === "UKG" ||
+                parseClassSelection(currentClass).baseClass === "2nd" ||
                 parseClassSelection(currentClass).baseClass === "3rd") && (
                 <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
                   <span className="pl-2 text-xs font-bold text-slate-500">

@@ -23,6 +23,7 @@ export interface ExamReportCard {
   isPublished: boolean;
   publishedAt: string | null;
   maxMarksPerSubject: number;
+  passMarksPerSubject: number;
   subjects: SubjectMarkItem[];
   enteredCount: number;
   totalObtained: number;
@@ -169,7 +170,8 @@ export async function GET(request: Request) {
 
     const stuMarks = marksMap[student.id] || {};
     const maxPerSub = roll.maxMarksPerSubject || 50;
-    const passMark = Math.ceil(maxPerSub * 0.33);
+    const passMark =
+      roll.passMarksPerSubject ?? Math.ceil(maxPerSub * 0.33);
 
     let enteredCount = 0;
     let totalObtained = 0;
@@ -237,6 +239,7 @@ export async function GET(request: Request) {
       isPublished: Boolean(roll.isPublished),
       publishedAt: roll.publishedAt ? roll.publishedAt.toISOString() : null,
       maxMarksPerSubject: maxPerSub,
+      passMarksPerSubject: passMark,
       subjects: subjectItems,
       enteredCount,
       totalObtained,

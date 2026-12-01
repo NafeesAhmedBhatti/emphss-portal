@@ -30,6 +30,7 @@ export const LOCAL_DEMO_EXAMS: ExamReportCard[] = [
     isPublished: true,
     publishedAt: new Date().toISOString(),
     maxMarksPerSubject: 20,
+    passMarksPerSubject: 7,
     subjects: [
       {
         subject: "English",

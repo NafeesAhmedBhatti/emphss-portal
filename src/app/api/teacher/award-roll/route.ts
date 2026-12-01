@@ -79,6 +79,7 @@ export async function GET(request: Request) {
   let marks: Record<string, Record<string, string>> = {};
   let section = "A";
   let maxMarksPerSubject = 50;
+  let passMarksPerSubject = Math.ceil(50 * 0.33);
   let isPublished = false;
   let publishedAt: string | null = null;
 
@@ -87,6 +88,9 @@ export async function GET(request: Request) {
       marks = JSON.parse(existingRoll.marksJson) || {};
       section = existingRoll.section;
       maxMarksPerSubject = existingRoll.maxMarksPerSubject;
+      passMarksPerSubject =
+        existingRoll.passMarksPerSubject ??
+        Math.ceil(existingRoll.maxMarksPerSubject * 0.33);
       isPublished = Boolean(existingRoll.isPublished);
       publishedAt = existingRoll.publishedAt
         ? existingRoll.publishedAt.toISOString()
@@ -110,6 +114,7 @@ export async function GET(request: Request) {
     examName,
     section,
     maxMarksPerSubject,
+    passMarksPerSubject,
     subjects,
     students,
     marks,
@@ -152,6 +157,11 @@ export async function POST(request: Request) {
       1,
       Math.min(1000, Number(body.maxMarksPerSubject) || 50)
     );
+    const rawPassMarks = Number(body.passMarksPerSubject);
+    const passMarksPerSubject =
+      !Number.isNaN(rawPassMarks) && rawPassMarks >= 1
+        ? Math.min(maxMarksPerSubject, Math.floor(rawPassMarks))
+        : Math.ceil(maxMarksPerSubject * 0.33);
 
     if (!CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
       return privateJson(
@@ -301,6 +311,7 @@ export async function POST(request: Request) {
       update: {
         section,
         maxMarksPerSubject,
+        passMarksPerSubject,
         subjectsJson: JSON.stringify(subjects),
         marksJson: JSON.stringify(sanitizedMarks),
         isPublished: nextIsPublished,
@@ -312,6 +323,7 @@ export async function POST(request: Request) {
         session: currentSession,
         section,
         maxMarksPerSubject,
+        passMarksPerSubject,
         subjectsJson: JSON.stringify(subjects),
         marksJson: JSON.stringify(sanitizedMarks),
         isPublished: nextIsPublished,

@@ -34,6 +34,8 @@ export function AwardRollClient({
   const [section, setSection] = useState("A");
   const [maxMarks, setMaxMarks] = useState(50);
   const [maxMarksInput, setMaxMarksInput] = useState("50");
+  const [passMarks, setPassMarks] = useState(17);
+  const [passMarksInput, setPassMarksInput] = useState("17");
   const [sessionName, setSessionName] = useState("2026-27");
   const [subjects, setSubjects] = useState<string[]>([]);
   const [students, setStudents] = useState<AwardRollStudent[]>([]);
@@ -69,10 +71,14 @@ export function AwardRollClient({
           return;
         }
         const loadedMax = Number(data.maxMarksPerSubject) || 50;
+        const loadedPass =
+          Number(data.passMarksPerSubject) || Math.ceil(loadedMax * 0.33);
         setSessionName(data.session || "2026-27");
         setSection(data.section || "A");
         setMaxMarks(loadedMax);
         setMaxMarksInput(String(loadedMax));
+        setPassMarks(loadedPass);
+        setPassMarksInput(String(loadedPass));
         setSubjects(data.subjects || []);
         setStudents(data.students || []);
         setMarks(data.marks || {});
@@ -129,6 +135,7 @@ export function AwardRollClient({
           examName,
           section,
           maxMarksPerSubject: maxMarks,
+          passMarksPerSubject: passMarks,
           subjects,
           marks,
           publishAction,
@@ -171,7 +178,7 @@ export function AwardRollClient({
 
   // Calculations for each student and class summary
   const summary = useMemo(() => {
-    const passThreshold = maxMarks * 0.33;
+    const passThreshold = passMarks;
     const subjectStats = subjects.map((sub) => {
       let sum = 0;
       let passed = 0;
@@ -245,7 +252,7 @@ export function AwardRollClient({
       bestSubject,
       lowestSubject,
     };
-  }, [students, subjects, marks, maxMarks]);
+  }, [students, subjects, marks, maxMarks, passMarks]);
 
   if (loading) {
     return (
@@ -261,9 +268,9 @@ export function AwardRollClient({
       {/* Controls Bar (Hidden on Print) */}
       <div className="no-print rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          {/* Compact 3-Column Row for Exam, Section, and Max Marks */}
-          <div className="grid grid-cols-3 gap-2 sm:flex sm:items-end sm:gap-2.5">
-            <div className="min-w-0 sm:w-36">
+          {/* Compact 4-Column Row for Exam, Section, Max Marks, and Pass Marks */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end sm:gap-2.5">
+            <div className="min-w-0 sm:w-32">
               <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
                 Examination
               </label>
@@ -279,7 +286,7 @@ export function AwardRollClient({
               />
             </div>
 
-            <div className="min-w-0 sm:w-20">
+            <div className="min-w-0 sm:w-18">
               <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
                 Section
               </label>
@@ -291,7 +298,7 @@ export function AwardRollClient({
               />
             </div>
 
-            <div className="min-w-0 sm:w-28">
+            <div className="min-w-0 sm:w-24">
               <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
                 Max Marks
               </label>
@@ -306,6 +313,11 @@ export function AwardRollClient({
                   const parsed = Number.parseInt(digits, 10);
                   if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 1000) {
                     setMaxMarks(parsed);
+                    if (passMarks > parsed) {
+                      const nextPass = Math.ceil(parsed * 0.33);
+                      setPassMarks(nextPass);
+                      setPassMarksInput(String(nextPass));
+                    }
                   }
                 }}
                 onBlur={() => {
@@ -317,8 +329,39 @@ export function AwardRollClient({
                   setMaxMarks(valid);
                   setMaxMarksInput(String(valid));
                 }}
-                placeholder="e.g. 20 or 50"
+                placeholder="e.g. 20"
                 className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-center text-xs font-bold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-amber-400/40"
+              />
+            </div>
+
+            <div className="min-w-0 sm:w-24">
+              <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
+                Pass Marks
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={passMarksInput}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+                  setPassMarksInput(digits);
+                  setSavedMsg("");
+                  const parsed = Number.parseInt(digits, 10);
+                  if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= maxMarks) {
+                    setPassMarks(parsed);
+                  }
+                }}
+                onBlur={() => {
+                  const parsed = Number.parseInt(passMarksInput, 10);
+                  const valid =
+                    !Number.isNaN(parsed) && parsed >= 1 && parsed <= maxMarks
+                      ? parsed
+                      : Math.min(passMarks, Math.ceil(maxMarks * 0.33));
+                  setPassMarks(valid);
+                  setPassMarksInput(String(valid));
+                }}
+                placeholder="e.g. 10"
+                className="w-full rounded-xl border border-emerald-300 bg-emerald-50/40 px-2.5 py-2 text-center text-xs font-bold text-emerald-900 shadow-2xs outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-400/30"
               />
             </div>
           </div>
@@ -428,6 +471,7 @@ export function AwardRollClient({
             <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-xs font-bold text-slate-700">
               <span>EXAMINATION: {examName}</span>
               <span>MAXIMUM MARKS: {maxMarks}</span>
+              <span>PASS MARKS: {passMarks}</span>
               <span>SESSION: {sessionName}</span>
               <span>
                 CLASS: {formTeacherClass} • SECTION: {section}

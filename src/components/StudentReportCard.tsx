@@ -312,34 +312,34 @@ async function renderReportCardCanvasDataUrl(
   ctx.fillStyle = "#0F2942";
   ctx.fillText(rollLabel, rollPillX + 12, 275);
 
-  // Parentage & DOB Grid (No Gender — standard official Marks Card format)
+  // Parentage & DOB Grid (Extra crisp & prominent names for parents)
   ctx.fillStyle = "#64748B";
   ctx.font = "bold 12px sans-serif";
   ctx.fillText("FATHER'S NAME:", infoX, 308);
+  ctx.fillStyle = "#0F2942";
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText(student.fatherName.slice(0, 26), infoX + 114, 308);
+
+  ctx.fillStyle = "#64748B";
+  ctx.font = "bold 12px sans-serif";
+  ctx.fillText("MOTHER'S NAME:", infoX, 336);
+  ctx.fillStyle = "#0F2942";
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText(student.motherName.slice(0, 26), infoX + 114, 336);
+
+  ctx.fillStyle = "#64748B";
+  ctx.font = "bold 12px sans-serif";
+  ctx.fillText("DATE OF BIRTH:", infoX + 332, 308);
   ctx.fillStyle = "#0F172A";
   ctx.font = "bold 14.5px sans-serif";
-  ctx.fillText(student.fatherName.slice(0, 26), infoX + 112, 308);
+  ctx.fillText(student.dateOfBirth, infoX + 440, 308);
 
   ctx.fillStyle = "#64748B";
   ctx.font = "bold 12px sans-serif";
-  ctx.fillText("MOTHER'S NAME:", infoX, 334);
+  ctx.fillText("EXAM SESSION:", infoX + 332, 336);
   ctx.fillStyle = "#0F172A";
   ctx.font = "bold 14.5px sans-serif";
-  ctx.fillText(student.motherName.slice(0, 26), infoX + 112, 334);
-
-  ctx.fillStyle = "#64748B";
-  ctx.font = "bold 12px sans-serif";
-  ctx.fillText("DATE OF BIRTH:", infoX + 320, 308);
-  ctx.fillStyle = "#0F172A";
-  ctx.font = "bold 14px sans-serif";
-  ctx.fillText(student.dateOfBirth, infoX + 428, 308);
-
-  ctx.fillStyle = "#64748B";
-  ctx.font = "bold 12px sans-serif";
-  ctx.fillText("EXAM SESSION:", infoX + 320, 334);
-  ctx.fillStyle = "#0F172A";
-  ctx.font = "bold 14px sans-serif";
-  ctx.fillText(`${exam.examName} • Session ${exam.session}`, infoX + 428, 334);
+  ctx.fillText(`${exam.examName} • Session ${exam.session}`, infoX + 440, 336);
 
   // Right Royal Executive Score Box inside Profile Strip
   roundRectPath(ctx, canvas.width - 256, 222, 196, 126, 12);
@@ -408,20 +408,20 @@ async function renderReportCardCanvasDataUrl(
 
   ctx.fillStyle = "#FBBF24";
   ctx.font = "bold 13px sans-serif";
-  ctx.fillText("S.NO", tableX + 20, tableTop + 28);
-  ctx.fillText("SUBJECT NAME", tableX + 86, tableTop + 28);
+  ctx.fillText("SUBJECT NAME", tableX + 26, tableTop + 28);
 
   ctx.save();
   ctx.textAlign = "center";
-  ctx.fillText("MAX MARKS", tableX + 410, tableTop + 28);
-  ctx.fillText("PASS MARKS", tableX + 530, tableTop + 28);
-  ctx.fillText("MARKS OBTAINED", tableX + 670, tableTop + 28);
+  ctx.fillText("MAX MARKS", tableX + 390, tableTop + 28);
+  ctx.fillText("PASS MARKS", tableX + 520, tableTop + 28);
+  ctx.fillText("MARKS OBTAINED", tableX + 665, tableTop + 28);
   ctx.fillText("GRADE", tableX + 805, tableTop + 28);
   ctx.fillText("RESULT", tableX + 918, tableTop + 28);
   ctx.restore();
 
   let rowY = tableTop + 46;
-  const passThreshold = Math.ceil((exam.maxMarksPerSubject || 50) * 0.33);
+  const passThreshold =
+    exam.passMarksPerSubject ?? Math.ceil((exam.maxMarksPerSubject || 50) * 0.33);
 
   exam.subjects.forEach((sub, idx) => {
     ctx.fillStyle =
@@ -431,21 +431,10 @@ async function renderReportCardCanvasDataUrl(
     ctx.lineWidth = 1;
     ctx.strokeRect(tableX, rowY, tableW, rowH);
 
-    // S.No Pill
-    roundRectPath(ctx, tableX + 18, rowY + 12, 34, 26, 6);
-    ctx.fillStyle = "#F1F5F9";
-    ctx.fill();
-    ctx.save();
-    ctx.textAlign = "center";
+    // Subject Name (Clean, directly starting from Subject without S.No)
     ctx.fillStyle = "#0F2942";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText(String(idx + 1).padStart(2, "0"), tableX + 35, rowY + 30);
-    ctx.restore();
-
-    // Subject Name (Clean, no progress bar)
-    ctx.fillStyle = "#0F2942";
-    ctx.font = "bold 16.5px sans-serif";
-    ctx.fillText(sub.subject, tableX + 86, rowY + 31);
+    ctx.font = "bold 17px sans-serif";
+    ctx.fillText(sub.subject, tableX + 26, rowY + 31);
 
     ctx.save();
     ctx.textAlign = "center";
@@ -453,14 +442,14 @@ async function renderReportCardCanvasDataUrl(
     // Max Marks
     ctx.fillStyle = "#475569";
     ctx.font = "bold 15px sans-serif";
-    ctx.fillText(String(sub.maxMarks), tableX + 410, rowY + 31);
+    ctx.fillText(String(sub.maxMarks), tableX + 390, rowY + 31);
 
     // Pass Marks
     ctx.fillStyle = "#64748B";
     ctx.font = "600 14.5px sans-serif";
     ctx.fillText(
-      String(Math.ceil(sub.maxMarks * 0.33)).padStart(2, "0"),
-      tableX + 530,
+      String(passThreshold).padStart(2, "0"),
+      tableX + 520,
       rowY + 31
     );
 
@@ -471,7 +460,7 @@ async function renderReportCardCanvasDataUrl(
       sub.numericMark !== null
         ? `${sub.rawMark} / ${sub.maxMarks}`
         : sub.rawMark,
-      tableX + 670,
+      tableX + 665,
       rowY + 31
     );
 
@@ -540,12 +529,12 @@ async function renderReportCardCanvasDataUrl(
 
   ctx.save();
   ctx.textAlign = "center";
-  ctx.fillText(String(exam.totalMax), tableX + 410, rowY + 32);
+  ctx.fillText(String(exam.totalMax), tableX + 390, rowY + 32);
   ctx.fillStyle = "#64748B";
   ctx.font = "bold 15px sans-serif";
   ctx.fillText(
     String(passThreshold * exam.subjects.length),
-    tableX + 530,
+    tableX + 520,
     rowY + 32
   );
 
@@ -553,7 +542,7 @@ async function renderReportCardCanvasDataUrl(
   ctx.font = "bold 19px sans-serif";
   ctx.fillText(
     `${exam.totalObtained} / ${exam.totalMax} (${exam.percentage}%)`,
-    tableX + 670,
+    tableX + 665,
     rowY + 32
   );
 
@@ -765,6 +754,7 @@ export function StudentReportCard({
       isPublished: false,
       publishedAt: null,
       maxMarksPerSubject: 50,
+      passMarksPerSubject: 17,
       subjects: defaultSubjects.map((sub) => ({
         subject: sub,
         rawMark: "—",
@@ -856,7 +846,9 @@ export function StudentReportCard({
 
   const isResultVisible =
     (activeExam.isPublished || isStaffViewer) && activeExam.enteredCount > 0;
-  const passPerSub = Math.ceil((activeExam.maxMarksPerSubject || 50) * 0.33);
+  const passPerSub =
+    activeExam.passMarksPerSubject ??
+    Math.ceil((activeExam.maxMarksPerSubject || 50) * 0.33);
 
   return (
     <div className="space-y-4">
@@ -984,15 +976,15 @@ export function StudentReportCard({
                   <h3 className="font-heading mt-1 text-base font-extrabold text-[#0F2942] sm:text-xl">
                     {student.studentName}
                   </h3>
-                  <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600">
+                  <div className="mt-1 flex flex-wrap gap-x-3.5 gap-y-0.5 text-xs text-slate-600 sm:text-sm">
                     <span>
-                      Father: <strong className="text-slate-900">{student.fatherName}</strong>
+                      Father: <strong className="font-extrabold text-[#0F2942]">{student.fatherName}</strong>
                     </span>
                     <span>
-                      Mother: <strong className="text-slate-900">{student.motherName}</strong>
+                      Mother: <strong className="font-extrabold text-[#0F2942]">{student.motherName}</strong>
                     </span>
                     <span>
-                      DOB: <strong className="text-slate-900">{student.dateOfBirth}</strong>
+                      DOB: <strong className="font-bold text-slate-800">{student.dateOfBirth}</strong>
                     </span>
                   </div>
                 </div>
@@ -1148,29 +1140,21 @@ export function StudentReportCard({
                   <table className="w-full text-left text-xs sm:text-sm">
                     <thead className="border-b-2 border-amber-400 bg-[#0F2942] text-[10.5px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-xs">
                       <tr>
-                        <th className="px-2.5 py-3 text-center sm:px-3.5">
-                          S.No
-                        </th>
-                        <th className="px-3 py-3 sm:px-4">Subject</th>
+                        <th className="px-3.5 py-3 sm:px-4">Subject</th>
                         <th className="px-2 py-3 text-center">Max</th>
-                        <th className="hidden px-2 py-3 text-center sm:table-cell">
-                          Pass
-                        </th>
+                        <th className="px-2 py-3 text-center">Pass</th>
                         <th className="px-2.5 py-3 text-center">Obtained</th>
                         <th className="px-2 py-3 text-center">Grade</th>
                         <th className="px-3 py-3 text-right sm:px-4">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {activeExam.subjects.map((sub, idx) => (
+                      {activeExam.subjects.map((sub) => (
                           <tr
                             key={sub.subject}
                             className="transition-colors hover:bg-slate-50/80"
                           >
-                            <td className="px-2.5 py-3 text-center font-bold text-slate-400 sm:px-3.5">
-                              {String(idx + 1).padStart(2, "0")}
-                            </td>
-                            <td className="px-3 py-3 font-bold text-[#0F2942] sm:px-4">
+                            <td className="px-3.5 py-3 font-bold text-[#0F2942] sm:px-4">
                               <div className="flex items-center gap-2">
                                 <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                                 <span>{sub.subject}</span>
@@ -1179,11 +1163,8 @@ export function StudentReportCard({
                             <td className="px-2 py-3 text-center font-semibold text-slate-500">
                               {sub.maxMarks}
                             </td>
-                            <td className="hidden px-2 py-3 text-center font-medium text-slate-400 sm:table-cell">
-                              {String(Math.ceil(sub.maxMarks * 0.33)).padStart(
-                                2,
-                                "0"
-                              )}
+                            <td className="px-2 py-3 text-center font-medium text-slate-500">
+                              {String(passPerSub).padStart(2, "0")}
                             </td>
                             <td className="px-2.5 py-3 text-center font-extrabold text-[#0F2942]">
                               {sub.numericMark !== null
@@ -1218,16 +1199,13 @@ export function StudentReportCard({
                     </tbody>
                     <tfoot>
                       <tr className="border-t-2 border-amber-400 bg-gradient-to-r from-amber-50 via-amber-100/70 to-amber-50 font-extrabold text-[#0F2942]">
-                        <td
-                          colSpan={2}
-                          className="px-3 py-3.5 text-xs uppercase sm:px-4 sm:text-sm"
-                        >
-                          Grand Total &amp; Result
+                        <td className="px-3.5 py-3.5 text-xs uppercase sm:px-4 sm:text-sm">
+                          Grand Total
                         </td>
                         <td className="px-2 py-3.5 text-center">
                           {activeExam.totalMax}
                         </td>
-                        <td className="hidden px-2 py-3.5 text-center text-slate-500 sm:table-cell">
+                        <td className="px-2 py-3.5 text-center text-slate-600">
                           {passPerSub * activeExam.subjects.length}
                         </td>
                         <td className="px-2.5 py-3.5 text-center text-sm text-[#0F2942] sm:text-base">
@@ -1309,16 +1287,16 @@ export function StudentReportCard({
         </div>
       </div>
 
-      {/* Download PNG & Print PDF Action Buttons (Only when result is available) */}
+      {/* Download PNG & Print PDF Action Buttons (Exact same colors as ID Card buttons) */}
       {isResultVisible && (
-        <div className="no-print grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="no-print flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             disabled={downloading}
             onClick={handleDownloadPng}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0F2942] px-5 py-3.5 text-xs font-extrabold text-white shadow-md transition-all hover:bg-[#163B5E] disabled:opacity-60 sm:text-sm"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-[#0F2942] shadow-md transition-colors hover:bg-amber-400 disabled:opacity-60"
           >
-            <Download className="h-4 w-4 text-amber-400" />
+            <Download className="h-4 w-4" />
             <span>
               {downloading
                 ? "Preparing Certificate..."
@@ -1329,10 +1307,10 @@ export function StudentReportCard({
             type="button"
             disabled={downloading}
             onClick={handlePrintPdf}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-[#0F2942] bg-white px-5 py-3.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all hover:bg-slate-50 disabled:opacity-60 sm:text-sm"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#163B5E] disabled:opacity-60"
           >
-            <Printer className="h-4 w-4 text-amber-600" />
-            <span>Print / Save Marks Certificate PDF</span>
+            <Printer className="h-4 w-4 text-amber-400" />
+            <span>Print / Save Marks Certificate (PDF)</span>
           </button>
         </div>
       )}

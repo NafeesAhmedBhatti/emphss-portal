@@ -128,7 +128,9 @@ export function StudentRegistrationForm({
     const parsedCls = parseClassSelection(form.currentClass);
     if (!parsedCls.baseClass) return "Please select the student's class.";
     if (
-      (parsedCls.baseClass === "2nd" || parsedCls.baseClass === "3rd") &&
+      (parsedCls.baseClass === "UKG" ||
+        parsedCls.baseClass === "2nd" ||
+        parsedCls.baseClass === "3rd") &&
       !form.currentClass.includes("Section")
     ) {
       return `Please select Section A or Section B for Class ${parsedCls.baseClass}.`;
@@ -499,8 +501,9 @@ export function StudentRegistrationForm({
                 }}
               />
 
-              {/* Compact Inline Section Selector directly under Class (2nd & 3rd only) */}
-              {(parseClassSelection(form.currentClass).baseClass === "2nd" ||
+              {/* Compact Inline Section Selector directly under Class (UKG, 2nd & 3rd) */}
+              {(parseClassSelection(form.currentClass).baseClass === "UKG" ||
+                parseClassSelection(form.currentClass).baseClass === "2nd" ||
                 parseClassSelection(form.currentClass).baseClass === "3rd") && (
                 <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
                   <span className="pl-2 text-xs font-bold text-slate-500">
