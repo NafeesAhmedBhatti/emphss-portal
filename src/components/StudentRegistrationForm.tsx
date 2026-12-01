@@ -22,6 +22,7 @@ import {
   GENDER_OPTIONS,
   HIGHER_SECONDARY_STREAMS,
   TRANSPORT_ROUTES,
+  formatDobDisplay,
   formatFullClassName,
   getSubjectsForClass,
   parseClassSelection,
@@ -952,7 +953,7 @@ export function StudentRegistrationForm({
                   {form.studentName}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {form.gender} • DOB: {form.dateOfBirth}
+                  {form.gender} • DOB: {formatDobDisplay(form.dateOfBirth)}
                 </p>
               </div>
             </div>

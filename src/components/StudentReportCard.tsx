@@ -16,6 +16,7 @@ import {
   User,
 } from "lucide-react";
 import { generateQrSvgDataUrl } from "@/lib/qr-code";
+import { formatDobDisplay } from "@/lib/constants";
 import type { ExamReportCard } from "@/app/api/students/results/route";
 
 interface ReportCardStudent {
@@ -332,7 +333,7 @@ async function renderReportCardCanvasDataUrl(
   ctx.fillText("DATE OF BIRTH:", infoX + 332, 308);
   ctx.fillStyle = "#0F172A";
   ctx.font = "bold 14.5px sans-serif";
-  ctx.fillText(student.dateOfBirth, infoX + 440, 308);
+  ctx.fillText(formatDobDisplay(student.dateOfBirth), infoX + 440, 308);
 
   ctx.fillStyle = "#64748B";
   ctx.font = "bold 12px sans-serif";
@@ -965,7 +966,7 @@ export function StudentReportCard({
                       Mother&apos;s Name: <strong className="font-extrabold text-[#0F2942]">{student.motherName}</strong>
                     </span>
                     <span>
-                      DOB: <strong className="font-bold text-slate-800">{student.dateOfBirth}</strong>
+                      DOB: <strong className="font-bold text-slate-800">{formatDobDisplay(student.dateOfBirth)}</strong>
                     </span>
                   </div>
                 </div>

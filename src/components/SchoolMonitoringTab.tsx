@@ -20,7 +20,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { CLASS_ORDER, TRANSPORT_ROUTES } from "@/lib/constants";
+import { CLASS_ORDER, formatDobDisplay, TRANSPORT_ROUTES } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 import type {
   PendingStudentItem,
@@ -389,7 +389,7 @@ export function SchoolMonitoringTab({
                           {s.dateOfBirth && (
                             <span className="inline-flex items-center gap-1 font-semibold">
                               <Calendar className="h-3 w-3 text-[#0F2942]" />
-                              DOB: {s.dateOfBirth}
+                              DOB: {formatDobDisplay(s.dateOfBirth)}
                             </span>
                           )}
                           <span className="inline-flex items-center gap-0.5 font-semibold">
@@ -1083,7 +1083,7 @@ export function SchoolMonitoringTab({
                           {s.dateOfBirth && (
                             <span className="inline-flex items-center gap-0.5">
                               <Calendar className="h-3 w-3 text-[#0F2942]" />
-                              {s.dateOfBirth}
+                              {formatDobDisplay(s.dateOfBirth)}
                             </span>
                           )}
                           <span className="inline-flex items-center gap-0.5">

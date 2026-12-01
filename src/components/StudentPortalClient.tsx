@@ -25,6 +25,7 @@ import {
   BASE_CLASS_ORDER,
   CLASS_SECTIONS,
   HIGHER_SECONDARY_STREAMS,
+  formatDobDisplay,
   formatFullClassName,
   parseClassSelection,
 } from "@/lib/constants";
@@ -602,7 +603,7 @@ export function StudentPortalClient({
                     { label: "Mother's Name", value: student.motherName },
                     {
                       label: "Date of Birth",
-                      value: `${student.dateOfBirth} (${student.gender})`,
+                      value: `${formatDobDisplay(student.dateOfBirth)} (${student.gender})`,
                     },
                     { label: "Mobile Number", value: student.mobileNumber },
                     { label: "Address", value: student.address },

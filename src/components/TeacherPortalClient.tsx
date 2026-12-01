@@ -33,6 +33,7 @@ import {
   CLASS_ORDER,
   CLASS_SECTIONS,
   HIGHER_SECONDARY_STREAMS,
+  formatDobDisplay,
   formatFullClassName,
   parseClassSelection,
 } from "@/lib/constants";
@@ -2169,7 +2170,7 @@ export function TeacherPortalClient({
                           DOB &amp; Gender
                         </p>
                         <p className="mt-0.5 truncate font-semibold text-slate-700">
-                          {stu.dateOfBirth} ({stu.gender})
+                          {formatDobDisplay(stu.dateOfBirth)} ({stu.gender})
                         </p>
                       </div>
                       <div className="rounded-xl bg-slate-50 px-2.5 py-2">

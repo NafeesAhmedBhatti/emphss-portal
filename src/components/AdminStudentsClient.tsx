@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import {
   CLASS_ORDER,
+  formatDobDisplay,
   GENDER_OPTIONS,
   PASSED_OUT_STATUS,
   TRANSPORT_ROUTES,
@@ -484,7 +485,7 @@ export function AdminStudentsClient({
                         <span>{s.mobileNumber}</span>
                       </a>
                       <span className="text-[11px] font-semibold text-slate-500">
-                        {s.gender} • DOB: {s.dateOfBirth}
+                        {s.gender} • DOB: {formatDobDisplay(s.dateOfBirth)}
                       </span>
                     </div>
                   </div>
@@ -638,7 +639,7 @@ export function AdminStudentsClient({
                     <td className="px-4 py-3.5 text-xs text-slate-700">
                       <p className="font-semibold">{s.mobileNumber}</p>
                       <p className="mt-0.5 whitespace-nowrap text-slate-500">
-                        DOB: {s.dateOfBirth}
+                        DOB: {formatDobDisplay(s.dateOfBirth)}
                       </p>
                     </td>
                     <td className="px-4 py-3.5 text-xs text-slate-700">
@@ -765,7 +766,7 @@ export function AdminStudentsClient({
                     { label: "Mother's Name", value: idCardStudent.motherName },
                     {
                       label: "Date of Birth",
-                      value: `${idCardStudent.dateOfBirth} (${idCardStudent.gender})`,
+                      value: `${formatDobDisplay(idCardStudent.dateOfBirth)} (${idCardStudent.gender})`,
                     },
                     { label: "Mobile Number", value: idCardStudent.mobileNumber },
                     { label: "Address", value: idCardStudent.address },

@@ -84,6 +84,20 @@ export function formatFullClassName(
   return baseClass;
 }
 
+/**
+ * Formats an ISO date string ("YYYY-MM-DD") into Indian standard "DD-MM-YYYY"
+ * for clean display across ID Cards, Marks Cards, Admin & Teacher portals.
+ */
+export function formatDobDisplay(dob: string | null | undefined): string {
+  if (!dob) return "—";
+  const trimmed = dob.trim();
+  const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    return `${match[3]}-${match[2]}-${match[1]}`;
+  }
+  return trimmed;
+}
+
 export const PASSED_OUT_STATUS = "Passed Out";
 
 export const GENDER_OPTIONS = ["Male", "Female", "Other"] as const;
