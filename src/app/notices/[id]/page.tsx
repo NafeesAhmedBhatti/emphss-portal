@@ -57,11 +57,32 @@ export default async function NoticeDetailPage({
 
             {/* Clean Notice Body */}
             <div className="p-4 sm:p-7">
-              {/u3|date\s*sheet/i.test(notice.title) ? (
+              {/u3|date\s*sheet/i.test(notice.title) && !notice.attachmentData ? (
                 <U3DateSheetNoticeView />
               ) : (
-                <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700 sm:text-base">
-                  {notice.content}
+                <div className="space-y-5">
+                  <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700 sm:text-base">
+                    {notice.content}
+                  </div>
+                  {notice.attachmentData && (
+                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2 sm:p-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={notice.attachmentData}
+                        alt={notice.title}
+                        className="mx-auto max-h-[780px] w-full rounded-xl object-contain"
+                      />
+                      <div className="mt-2.5 flex justify-end">
+                        <a
+                          href={notice.attachmentData}
+                          download={`${notice.title.replace(/[^a-z0-9]+/gi, "_")}.jpg`}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-extrabold text-[#0F2942] shadow-xs hover:bg-amber-400"
+                        >
+                          Download Attachment Image
+                        </a>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

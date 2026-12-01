@@ -118,6 +118,10 @@ export const TRANSPORT_ROUTES = [
 ] as const;
 
 export const NOTICE_CATEGORIES = [
+  "Date Sheet",
+  "Time Table",
+  "Examination",
+  "Holiday",
   "Admission",
   "Transport",
   "Timing",

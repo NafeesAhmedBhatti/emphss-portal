@@ -40,6 +40,12 @@ export async function POST(request: Request) {
         ? body.category
         : "General";
     const isPinned = Boolean(body.isPinned);
+    const attachmentData =
+      typeof body.attachmentData === "string" &&
+      body.attachmentData.startsWith("data:image/") &&
+      body.attachmentData.length <= 1_200_000
+        ? body.attachmentData
+        : null;
     const expireDays =
       typeof body.expireDays === "number" ? body.expireDays : 15;
     const expiresAt =
@@ -57,6 +63,7 @@ export async function POST(request: Request) {
         title,
         content,
         category,
+        attachmentData,
         isPinned,
         isActive: true,
         expiresAt,

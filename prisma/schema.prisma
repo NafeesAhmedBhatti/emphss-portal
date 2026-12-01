@@ -84,15 +84,16 @@ model AwardRoll {
 }
 
 model Notice {
-  id        String    @id @default(cuid())
-  title     String
-  content   String
-  category  String    @default("General") // "Admission" | "Transport" | "Timing" | "General"
-  isPinned  Boolean   @default(false)
-  isActive  Boolean   @default(true)
-  expiresAt DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  title          String
+  content        String
+  category       String    @default("General") // "Date Sheet" | "Time Table" | "Examination" | "Holiday" | "Admission" | "Transport" | "Timing" | "General"
+  attachmentData String?   // Optional compressed base64 image (Date Sheet, Time Table, Circular)
+  isPinned       Boolean   @default(false)
+  isActive       Boolean   @default(true)
+  expiresAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 }
 
 model SchoolSettings {

@@ -70,33 +70,43 @@ export async function PATCH(request: Request) {
       AUTO_UPDATABLE_FIELDS.has(existing.fieldToCorrect)
     ) {
       if (existing.fieldToCorrect === "rollNumber") {
-        const parsedRoll = Number.parseInt(String(validatedValue), 10);
-        if (Number.isNaN(parsedRoll) || parsedRoll < 1 || parsedRoll > 200) {
+        const digitsOnly = String(validatedValue).replace(/\D/g, "");
+        const parsedRoll = Number.parseInt(digitsOnly, 10);
+        if (Number.isNaN(parsedRoll) || parsedRoll < 1 || parsedRoll > 500) {
           return privateJson(
-            { error: "Invalid Roll Number (expected 1 to 200)." },
+            { error: "Invalid Roll Number (expected 1 to 500)." },
             { status: 400 }
           );
         }
         validatedValue = parsedRoll;
       } else if (existing.fieldToCorrect === "dateOfBirth") {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(validatedValue)) {
+        // Accept YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY, or DD.MM.YYYY and normalize to YYYY-MM-DD
+        const isoMatch = validatedValue.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+        const dmyMatch = validatedValue.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+        if (isoMatch) {
+          validatedValue = `${isoMatch[1]}-${isoMatch[2].padStart(2, "0")}-${isoMatch[3].padStart(2, "0")}`;
+        } else if (dmyMatch) {
+          validatedValue = `${dmyMatch[3]}-${dmyMatch[2].padStart(2, "0")}-${dmyMatch[1].padStart(2, "0")}`;
+        } else {
           return privateJson(
-            { error: "Invalid date of birth format (expected YYYY-MM-DD)." },
+            { error: "Invalid Date of Birth format. Expected DD-MM-YYYY or YYYY-MM-DD." },
             { status: 400 }
           );
         }
       } else if (existing.fieldToCorrect === "mobileNumber") {
-        validatedValue = validatedValue.replace(/\D/g, "");
-        if (!/^\d{10}$/.test(validatedValue)) {
+        const digits = validatedValue.replace(/\D/g, "");
+        const normalizedMobile = digits.length >= 10 ? digits.slice(-10) : digits;
+        if (!/^\d{10}$/.test(normalizedMobile)) {
           return privateJson(
             { error: "Invalid 10-digit mobile number in correction request." },
             { status: 400 }
           );
         }
+        validatedValue = normalizedMobile;
       } else {
-        if (validatedValue.length < 2 || validatedValue.length > 250) {
+        if (validatedValue.length < 1 || validatedValue.length > 250) {
           return privateJson(
-            { error: "Correction value must be between 2 and 250 characters." },
+            { error: "Correction value must be between 1 and 250 characters." },
             { status: 400 }
           );
         }
@@ -109,12 +119,18 @@ export async function PATCH(request: Request) {
         action === "Approved" &&
         AUTO_UPDATABLE_FIELDS.has(existing.fieldToCorrect)
       ) {
-        await tx.student.update({
+        const studentExists = await tx.student.findUnique({
           where: { id: existing.studentId },
-          data: {
-            [existing.fieldToCorrect]: validatedValue,
-          },
+          select: { id: true },
         });
+        if (studentExists) {
+          await tx.student.update({
+            where: { id: existing.studentId },
+            data: {
+              [existing.fieldToCorrect]: validatedValue,
+            },
+          });
+        }
       }
 
       return tx.correctionRequest.update({

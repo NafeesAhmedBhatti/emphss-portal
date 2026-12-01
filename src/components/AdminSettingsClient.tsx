@@ -123,6 +123,45 @@ export function AdminSettingsClient({
   const [corrections, setCorrections] =
     useState<CorrectionRecord[]>(initialCorrections);
   const [processingCorrId, setProcessingCorrId] = useState<string | null>(null);
+  const [corrError, setCorrError] = useState("");
+  const [attachmentData, setAttachmentData] = useState<string | null>(null);
+  const [attachmentName, setAttachmentName] = useState("");
+
+  async function handleNoticeAttachmentChange(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAttachmentName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1280;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, w, h);
+          setAttachmentData(canvas.toDataURL("image/jpeg", 0.82));
+        }
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  }
 
   function toggleDrawer(drawer: Exclude<CollapsibleDrawer, null>) {
     setOpenDrawer((prev) => (prev === drawer ? null : drawer));
@@ -172,6 +211,7 @@ export function AdminSettingsClient({
       prev.map((c) => (c.id === id ? { ...c, status: nextStatus } : c))
     );
     setProcessingCorrId(id);
+    setCorrError("");
     try {
       const res = await fetch("/api/admin/corrections", {
         method: "PATCH",
@@ -179,9 +219,12 @@ export function AdminSettingsClient({
         body: JSON.stringify({ id, action }),
       });
       if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setCorrError(errData.error || "Unable to process this correction request.");
         setCorrections(prevCorrections);
       }
     } catch {
+      setCorrError("Network error while processing correction request.");
       setCorrections(prevCorrections);
     } finally {
       setProcessingCorrId(null);
@@ -196,13 +239,22 @@ export function AdminSettingsClient({
       const res = await fetch("/api/admin/notices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, content, category, isPinned, expireDays }),
+        body: JSON.stringify({
+          title,
+          content,
+          category,
+          attachmentData,
+          isPinned,
+          expireDays,
+        }),
       });
       const data = await res.json();
       if (res.ok) {
         setNotices((prev) => [data.notice, ...prev]);
         setTitle("");
         setContent("");
+        setAttachmentData(null);
+        setAttachmentName("");
         setIsPinned(false);
         if (typeof window !== "undefined") {
           window.dispatchEvent(new Event("emphss-trigger-notif-refresh"));
@@ -489,6 +541,42 @@ export function AdminSettingsClient({
               />
             </div>
 
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Attach Date Sheet / Time Table / Circular Photo (Optional)
+              </label>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleNoticeAttachmentChange}
+                    className="hidden"
+                  />
+                  <span>
+                    {attachmentData ? "Change Photo" : "Upload Date Sheet / Time Table Photo"}
+                  </span>
+                </label>
+                {attachmentData && (
+                  <div className="flex items-center gap-2">
+                    <span className="max-w-[160px] truncate text-xs font-semibold text-emerald-700">
+                      ✓ {attachmentName || "Photo Attached"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttachmentData(null);
+                        setAttachmentName("");
+                      }}
+                      className="rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
             <div className="flex flex-col justify-between gap-3 pt-1 sm:flex-row sm:items-center">
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700">
                 <input
@@ -770,6 +858,11 @@ export function AdminSettingsClient({
 
           {openDrawer === "corrections" && (
             <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
+              {corrError && (
+                <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-800">
+                  ⚠️ {corrError}
+                </div>
+              )}
               {corrections.length === 0 ? (
                 <p className="text-center text-xs text-slate-500">
                   No correction requests submitted by students yet.
