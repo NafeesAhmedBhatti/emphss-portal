@@ -150,7 +150,14 @@ export async function GET(request: Request) {
     (r) => r.examName === activeExam
   );
 
-  if (rollsForExam.length === 0) {
+  // For U3 Examination (Classes 4th to 10th): Do NOT unlock Hall of Fame until ALL 7 classes (4th–10th) have published their U3 results!
+  const REQUIRED_U3_CLASSES = ["4th", "5th", "6th", "7th", "8th", "9th", "10th"];
+  const publishedClassSet = new Set(rollsForExam.map((r) => r.className));
+  const isU3Incomplete =
+    activeExam === "U3" &&
+    REQUIRED_U3_CLASSES.some((cls) => !publishedClassSet.has(cls));
+
+  if (rollsForExam.length === 0 || isU3Incomplete) {
     return privateJson({
       session: currentSession,
       examName: activeExam,
