@@ -729,7 +729,7 @@ export function StudentReportCard({
     return {
       examName: selectedExamCode,
       examFullLabel: tabMeta
-        ? `${tabMeta.label} (${tabMeta.code})`
+        ? tabMeta.label
         : `Examination (${selectedExamCode})`,
       session,
       isPublished: false,
@@ -959,10 +959,10 @@ export function StudentReportCard({
                   </h3>
                   <div className="mt-1 flex flex-wrap gap-x-3.5 gap-y-0.5 text-xs text-slate-600 sm:text-sm">
                     <span>
-                      Father: <strong className="font-extrabold text-[#0F2942]">{student.fatherName}</strong>
+                      Father&apos;s Name: <strong className="font-extrabold text-[#0F2942]">{student.fatherName}</strong>
                     </span>
                     <span>
-                      Mother: <strong className="font-extrabold text-[#0F2942]">{student.motherName}</strong>
+                      Mother&apos;s Name: <strong className="font-extrabold text-[#0F2942]">{student.motherName}</strong>
                     </span>
                     <span>
                       DOB: <strong className="font-bold text-slate-800">{student.dateOfBirth}</strong>
