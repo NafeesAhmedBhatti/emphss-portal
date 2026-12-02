@@ -16,28 +16,35 @@ const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour cache so Home Page stays ultra-fa
 
 function classifyJkboseNotice(title: string): string {
   const t = title.toLowerCase();
-  if (t.includes("date sheet") || t.includes("datesheet")) return "JKBOSE Date Sheet";
+  if (t.includes("holiday") || t.includes("vacation") || t.includes("closed"))
+    return "JKBOSE Holiday / Vacation";
+  if (t.includes("timing") || t.includes("schedule") || t.includes("calendar"))
+    return "JKBOSE School Order";
+  if (t.includes("date sheet") || t.includes("datesheet"))
+    return "JKBOSE Date Sheet";
   if (t.includes("result")) return "JKBOSE Result";
   if (t.includes("10th") || t.includes("11th") || t.includes("12th"))
     return "JKBOSE Board Exam";
   if (t.includes("admission") || t.includes("registration"))
     return "JKBOSE Registration";
+  if (t.includes("scholarship") || t.includes("award"))
+    return "JKBOSE Scholarship";
   return "JKBOSE Jammu Division";
 }
 
 function isRelevantForJammuSchool(title: string): boolean {
   const t = title.toLowerCase();
-  if (t.length < 18 || t.length > 220) return false;
+  if (t.length < 16 || t.length > 240) return false;
   // Exclude Kashmir-only, Leh, Kargil, tenders, and internal office transfers
   if (
-    /\b(kashmir\s+division|srinagar|leh|kargil|ladakh|tender|quotation|niq|transfer|posting|pension)\b/i.test(
+    /\b(kashmir\s+division|srinagar|leh|kargil|ladakh|tender|quotation|niq|transfer|posting|pension|seniority|promotion\s+of\s+staff)\b/i.test(
       t
     )
   ) {
     return false;
   }
-  // Keep notices relevant to Jammu Division or J&K-wide Class 10th/11th/12th students
-  return /\b(jammu|summer\s*zone|10th|11th|12th|class\s*x|date\s*sheet|datesheet|result|exam|annual|bi-annual|private|regular|syllabus|re-evaluation|rechecking)\b/i.test(
+  // Include ALL important Jammu Division / J&K school notices: holidays, vacations, timings, exams, results, scholarships, admissions, circulars
+  return /\b(jammu|summer\s*zone|holiday|vacation|winter\s*break|summer\s*break|closed|timing|calendar|scholarship|circular|notification|8th|9th|10th|11th|12th|class\s*x|date\s*sheet|datesheet|result|exam|annual|bi-annual|private|regular|syllabus|re-evaluation|rechecking|admission|registration|school)\b/i.test(
     t
   );
 }
