@@ -278,16 +278,25 @@ export function SchoolMonitoringTab({
         )}
       </div>
 
-      {/* 2. TOP UNIVERSAL SEARCH BAR FOR KHALID SIR & KAFAYAT SIR (Search Any Student or Teacher by Name, ID, DOB, Mobile, Father, Village) */}
-      <div className="rounded-2xl border-2 border-[#0F2942]/15 bg-white p-3 shadow-xs sm:p-3.5">
+      {/* 2. HIGHLIGHTED UNIVERSAL SEARCH BAR (Royal Navy & Gold Border — Instantly Visible) */}
+      <div className="rounded-2xl border-2 border-amber-400 bg-white p-3.5 shadow-md ring-4 ring-amber-400/15 sm:p-4">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
+            <Search className="h-3 w-3 text-amber-400" />
+            Universal School Search
+          </span>
+          <span className="text-[10.5px] font-semibold text-slate-500">
+            Search Student or Teacher
+          </span>
+        </div>
         <div className="relative flex items-center">
           <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#0F2942]" />
           <input
             type="text"
             value={universalQuery}
             onChange={(e) => setUniversalQuery(e.target.value)}
-            placeholder="Search any Student or Teacher by Name, ID, DOB, Mobile, Village..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2.5 pr-9 pl-10 text-xs font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:outline-none sm:text-sm"
+            placeholder="Type Name, Student ID, Roll No., DOB, Mobile, or Village..."
+            className="w-full rounded-xl border-2 border-[#0F2942]/25 bg-slate-50/70 py-2.5 pr-9 pl-10 text-xs font-bold text-[#0F2942] placeholder:font-medium placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:outline-none sm:text-sm"
           />
           {universalQuery && (
             <button
@@ -652,10 +661,11 @@ export function SchoolMonitoringTab({
         </button>
       </div>
 
-      {/* 4. Clean Collapsible Accordion Drawers — Full Readable Titles on Mobile (No Cut-Off Ellipsis!) */}
-      <div className="space-y-2.5">
+      {/* 4. Single Active Panel View — Only Shows the Exact Section Tapped Above (Zero Duplicate Clutter!) */}
+      <div className="space-y-3">
         {/* DRAWER 1: Faculty & Staff Login Roster */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+        {openSection === "faculty" && (
+        <div className="overflow-hidden rounded-2xl border-2 border-[#0F2942]/20 bg-white shadow-sm">
           <button
             type="button"
             onClick={() => toggleSection("faculty")}
@@ -769,9 +779,11 @@ export function SchoolMonitoringTab({
             </div>
           )}
         </div>
+        )}
 
         {/* DRAWER 2: Transport Route Summary */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+        {openSection === "transport" && (
+        <div className="overflow-hidden rounded-2xl border-2 border-[#0F2942]/20 bg-white shadow-sm">
           <button
             type="button"
             onClick={() => toggleSection("transport")}
@@ -845,9 +857,11 @@ export function SchoolMonitoringTab({
             </div>
           )}
         </div>
+        )}
 
         {/* DRAWER 3: Class-Wise Student Strength */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+        {openSection === "classes" && (
+        <div className="overflow-hidden rounded-2xl border-2 border-[#0F2942]/20 bg-white shadow-sm">
           <button
             type="button"
             onClick={() => toggleSection("classes")}
@@ -912,9 +926,11 @@ export function SchoolMonitoringTab({
             </div>
           )}
         </div>
+        )}
 
         {/* DRAWER 4: Browse Student Records by Class & Transport (No Redundant Search Bar Inside) */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+        {openSection === "students" && (
+        <div className="overflow-hidden rounded-2xl border-2 border-[#0F2942]/20 bg-white shadow-sm">
           <button
             type="button"
             onClick={() => toggleSection("students")}
@@ -1110,6 +1126,7 @@ export function SchoolMonitoringTab({
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

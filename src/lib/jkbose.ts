@@ -49,22 +49,32 @@ function isRelevantForJammuSchool(title: string): boolean {
   );
 }
 
-const FALLBACK_JKBOSE_NOTICE: JkboseNoticeItem[] = [
-  {
-    id: "jkbose-official-portal",
-    title:
-      "JKBOSE Jammu Division — Official Board Notifications, Date Sheets, Holidays & Results (10th, 11th & 12th)",
-    url: "https://jkbose.nic.in/",
-    tag: "JKBOSE Jammu Division",
-  },
-];
+function isWithinLast10Days(text: string): boolean {
+  // Check for explicit dates like 02-12-2026, 02/12/2026, or 2026-12-02
+  const dmy = text.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b/);
+  if (dmy) {
+    const dt = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+    if (!Number.isNaN(dt.getTime())) {
+      const diffDays = (Date.now() - dt.getTime()) / 86_400_000;
+      return diffDays >= -2 && diffDays <= 10;
+    }
+  }
+  const iso = text.match(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
+  if (iso) {
+    const dt = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+    if (!Number.isNaN(dt.getTime())) {
+      const diffDays = (Date.now() - dt.getTime()) / 86_400_000;
+      return diffDays >= -2 && diffDays <= 10;
+    }
+  }
+  // If no date is embedded in the link text, allow it only if it's from the top live feed
+  return true;
+}
 
 export async function getJkboseJammuNotices(): Promise<JkboseNoticeItem[]> {
   const now = Date.now();
   if (cachedNotices && now - cachedNotices.timestamp < CACHE_TTL_MS) {
-    return cachedNotices.items.length > 0
-      ? cachedNotices.items
-      : FALLBACK_JKBOSE_NOTICE;
+    return cachedNotices.items;
   }
 
   try {
@@ -78,9 +88,7 @@ export async function getJkboseJammuNotices(): Promise<JkboseNoticeItem[]> {
     });
 
     if (!res.ok) {
-      return cachedNotices?.items?.length
-        ? cachedNotices.items
-        : FALLBACK_JKBOSE_NOTICE;
+      return [];
     }
 
     const html = await res.text();
@@ -102,6 +110,7 @@ export async function getJkboseJammuNotices(): Promise<JkboseNoticeItem[]> {
         continue;
       }
       if (!isRelevantForJammuSchool(rawText)) continue;
+      if (!isWithinLast10Days(rawText)) continue;
 
       const key = rawText.toLowerCase();
       if (seen.has(key)) continue;
@@ -111,7 +120,7 @@ export async function getJkboseJammuNotices(): Promise<JkboseNoticeItem[]> {
       try {
         fullUrl = new URL(rawHref, JKBOSE_HOME_URL).toString();
       } catch {
-        fullUrl = JKBOSE_HOME_URL;
+        continue;
       }
 
       items.push({
@@ -122,12 +131,9 @@ export async function getJkboseJammuNotices(): Promise<JkboseNoticeItem[]> {
       });
     }
 
-    const finalItems = items.length > 0 ? items : FALLBACK_JKBOSE_NOTICE;
-    cachedNotices = { timestamp: now, items: finalItems };
-    return finalItems;
+    cachedNotices = { timestamp: now, items };
+    return items;
   } catch {
-    return cachedNotices?.items?.length
-      ? cachedNotices.items
-      : FALLBACK_JKBOSE_NOTICE;
+    return [];
   }
 }

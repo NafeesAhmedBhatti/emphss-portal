@@ -70,6 +70,7 @@ export function AdminStudentsClient({
   const [genderFilter, setGenderFilter] = useState("All");
 
   const [editing, setEditing] = useState<StudentRecord | null>(null);
+  const [editRollInput, setEditRollInput] = useState<string>("1");
   const [idCardStudent, setIdCardStudent] = useState<StudentRecord | null>(null);
   const [loadingPhotoId, setLoadingPhotoId] = useState<string | null>(null);
 
@@ -97,6 +98,7 @@ export function AdminStudentsClient({
 
   async function handleOpenEdit(student: StudentRecord) {
     setEditing(student);
+    setEditRollInput(String(student.rollNumber ?? 1));
     setError("");
     if (!student.photoData) {
       setLoadingPhotoId(student.id);
@@ -878,20 +880,28 @@ export function AdminStudentsClient({
                     Roll No.
                   </label>
                   <input
-                    type="number"
-                    min={1}
-                    max={200}
-                    value={editing.rollNumber ?? 1}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        rollNumber: Math.max(
-                          1,
-                          Number.parseInt(e.target.value, 10) || 1
-                        ),
-                      })
-                    }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-[#0F2942]"
+                    type="text"
+                    inputMode="numeric"
+                    value={editRollInput}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 3);
+                      setEditRollInput(digits);
+                      const parsed = Number.parseInt(digits, 10);
+                      if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 500) {
+                        setEditing({ ...editing, rollNumber: parsed });
+                      }
+                    }}
+                    onBlur={() => {
+                      const parsed = Number.parseInt(editRollInput, 10);
+                      const valid =
+                        !Number.isNaN(parsed) && parsed >= 1 && parsed <= 500
+                          ? parsed
+                          : editing.rollNumber || 1;
+                      setEditRollInput(String(valid));
+                      setEditing({ ...editing, rollNumber: valid });
+                    }}
+                    placeholder="e.g. 12"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 font-bold text-[#0F2942] outline-none focus:border-[#0F2942]"
                   />
                 </div>
                 <div>

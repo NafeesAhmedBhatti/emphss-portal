@@ -197,9 +197,8 @@ export default async function HomePage() {
                       {jb.title}
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                      Automatically fetched from the official Jammu &amp;
-                      Kashmir Board of School Education (JKBOSE • Jammu
-                      Division).
+                      Official circular issued by the Jammu &amp; Kashmir Board
+                      of School Education (JKBOSE • Jammu Division).
                     </p>
                   </div>
 
