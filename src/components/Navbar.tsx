@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Trophy,
   Award,
+  LogOut,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NotificationBellButton } from "@/components/NotificationCenter";
@@ -131,6 +132,22 @@ export function Navbar() {
   }, [open]);
 
   const isActive = (href: string) => pathname === href;
+
+  async function handleStudentSignOutFromNavbar() {
+    try {
+      await fetch("/api/students/lookup", { method: "DELETE" });
+    } catch {
+      // ignore
+    }
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("emphss_has_student");
+      window.localStorage.removeItem("emphss_student_profile");
+      window.localStorage.removeItem("emphss_student_token");
+      window.dispatchEvent(new Event("emphss-student-auth"));
+    }
+    setActiveStudent(null);
+    setOpen(false);
+  }
 
   return (
     <>
@@ -394,6 +411,19 @@ export function Navbar() {
                 <ShieldCheck className="h-4 w-4 text-amber-600" />
                 Faculty &amp; Staff Portal
               </Link>
+
+              {activeStudent && (
+                <button
+                  type="button"
+                  onClick={handleStudentSignOutFromNavbar}
+                  className="mt-1 inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2.5 text-left text-sm font-bold text-rose-700 hover:bg-rose-100"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" />
+                  <span>
+                    Sign Out Student ({activeStudent.referenceId})
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         )}

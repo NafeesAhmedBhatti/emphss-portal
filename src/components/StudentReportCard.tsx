@@ -535,12 +535,25 @@ async function renderReportCardCanvasDataUrl(
   ctx.font = "bold 15px sans-serif";
   ctx.fillText(exam.overallGrade, tableX + 785, rowY + 31);
 
-  roundRectPath(ctx, tableX + 858, rowY + 12, 112, 28, 14);
+  ctx.font = "bold 11px sans-serif";
+  const resultLabel = exam.resultStatus;
+  const resultPillW = Math.min(
+    Math.max(Math.ceil(ctx.measureText(resultLabel).width) + 22, 96),
+    154
+  );
+  const resultPillCenterX = Math.min(tableX + 914, tableX + tableW - resultPillW / 2 - 8);
+  roundRectPath(
+    ctx,
+    resultPillCenterX - resultPillW / 2,
+    rowY + 12,
+    resultPillW,
+    28,
+    14
+  );
   ctx.fillStyle = exam.resultStatus === "PASSED" ? "#065F46" : "#9F1239";
   ctx.fill();
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 12.5px sans-serif";
-  ctx.fillText(exam.resultStatus, tableX + 914, rowY + 31);
+  ctx.fillText(resultLabel, resultPillCenterX, rowY + 30, resultPillW - 12);
   ctx.restore();
 
   rowY += 68;

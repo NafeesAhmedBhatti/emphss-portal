@@ -173,12 +173,28 @@ export async function GET(request: Request) {
     const passMark =
       roll.passMarksPerSubject ?? Math.ceil(maxPerSub * 0.33);
 
+    // Filter subjects strictly to the ones this student selected (when available)
+    const studentSelectedList = (student.subjects || "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    let effectiveSubjects = rollSubjects;
+    if (studentSelectedList.length > 0) {
+      const selectedSet = new Set(studentSelectedList);
+      const matched = rollSubjects.filter((sub) =>
+        selectedSet.has(sub.trim().toLowerCase())
+      );
+      if (matched.length > 0) {
+        effectiveSubjects = matched;
+      }
+    }
+
     let enteredCount = 0;
     let totalObtained = 0;
     let totalMax = 0;
     let anyFailed = false;
 
-    const subjectItems: SubjectMarkItem[] = rollSubjects.map((sub) => {
+    const subjectItems: SubjectMarkItem[] = effectiveSubjects.map((sub) => {
       const raw = (stuMarks[sub] ?? "").trim().toUpperCase();
       if (raw === "AB" || raw === "A") {
         enteredCount += 1;

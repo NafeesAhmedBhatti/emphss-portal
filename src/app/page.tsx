@@ -22,13 +22,14 @@ import {
 } from "@/lib/holidays";
 import { getCurrentPrincipalMessage } from "@/lib/principal-messages";
 import { ensureMarch15AnnualPromotion } from "@/lib/promotion";
+import { getJkboseJammuNotices } from "@/lib/jkbose";
 
 export const revalidate = 60;
 
 export default async function HomePage() {
   void ensureMarch15AnnualPromotion();
   const now = new Date();
-  const [settings, notices] = await Promise.all([
+  const [settings, notices, jkboseNotices] = await Promise.all([
     withFastFallback(
       prisma.schoolSettings.findUnique({ where: { id: "main" } }),
       3000,
@@ -46,6 +47,7 @@ export default async function HomePage() {
       3000,
       []
     ),
+    withFastFallback(getJkboseJammuNotices(), 3500, []),
   ]);
 
   const autoHolidays = getUpcomingAutoHolidays();
@@ -175,6 +177,45 @@ export default async function HomePage() {
                   </article>
                 );
               })}
+
+              {/* Automatic Official JKBOSE Jammu Division Board Updates */}
+              {jkboseNotices.map((jb) => (
+                <article
+                  key={jb.id}
+                  className="flex flex-col justify-between rounded-2xl border border-sky-200 bg-sky-50/40 p-4 shadow-xs transition-all hover:shadow-md sm:p-5"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-sky-900">
+                        {jb.tag}
+                      </span>
+                      <span className="text-[11px] font-bold text-sky-700">
+                        Official JKBOSE Update
+                      </span>
+                    </div>
+                    <h3 className="font-heading mt-2.5 text-sm font-bold text-[#0F2942] sm:text-base">
+                      {jb.title}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                      Automatically fetched from the official Jammu &amp;
+                      Kashmir Board of School Education (JKBOSE • Jammu
+                      Division).
+                    </p>
+                  </div>
+
+                  <div className="mt-3.5 border-t border-sky-200/60 pt-3">
+                    <a
+                      href={jb.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-white px-3.5 py-2 text-xs font-bold text-[#0F2942] transition-colors hover:bg-sky-100/70"
+                    >
+                      Open Official JKBOSE Notice
+                      <ArrowRight className="h-3.5 w-3.5 text-sky-600" />
+                    </a>
+                  </div>
+                </article>
+              ))}
             </div>
           )}
         </section>
