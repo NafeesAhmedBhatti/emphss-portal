@@ -606,13 +606,18 @@ export function StudentRegistrationForm({
                 <p className="mb-2.5 text-xs text-slate-500">
                   {form.currentClass.startsWith("11th") ||
                   form.currentClass.startsWith("12th")
-                    ? "Tap to select or unselect subjects for your stream."
-                    : "All standard subjects for this class are pre-selected (tap to adjust if needed)."}
+                    ? "Tap to select your exact 5 subjects for your stream."
+                    : "All compulsory subjects for this class are automatically selected."}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {getSubjectsForClass(form.currentClass).map((sub) => {
-                    const checked = form.subjects.includes(sub);
-                    return (
+                    const isHigherSec =
+                      form.currentClass.startsWith("11th") ||
+                      form.currentClass.startsWith("12th");
+                    const checked = isHigherSec
+                      ? form.subjects.includes(sub)
+                      : true;
+                    return isHigherSec ? (
                       <button
                         key={sub}
                         type="button"
@@ -630,8 +635,17 @@ export function StudentRegistrationForm({
                             : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                         }`}
                       >
+                        {checked ? "✓ " : "+ "}
                         {sub}
                       </button>
+                    ) : (
+                      <span
+                        key={sub}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#0F2942] bg-[#0F2942] px-3 py-1.5 text-xs font-bold text-amber-300"
+                      >
+                        <span>✓</span>
+                        <span>{sub}</span>
+                      </span>
                     );
                   })}
                 </div>
