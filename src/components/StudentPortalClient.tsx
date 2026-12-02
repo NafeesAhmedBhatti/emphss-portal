@@ -27,6 +27,7 @@ import {
   HIGHER_SECONDARY_STREAMS,
   formatDobDisplay,
   formatFullClassName,
+  getSubjectsForClass,
   parseClassSelection,
 } from "@/lib/constants";
 
@@ -42,6 +43,7 @@ interface StudentProfile {
   mobileNumber: string;
   currentClass: string;
   academicYear: string;
+  subjects?: string;
   address: string;
   transportMode: string;
   vehicleRoute: string | null;
@@ -74,9 +76,10 @@ const CORRECTION_FIELDS = [
   { value: "rollNumber", label: "Class Roll Number" },
   { value: "fatherName", label: "Father's Name" },
   { value: "motherName", label: "Mother's Name" },
-  { value: "dateOfBirth", label: "Date of Birth (YYYY-MM-DD)" },
+  { value: "dateOfBirth", label: "Date of Birth (DD-MM-YYYY)" },
   { value: "mobileNumber", label: "Mobile Number" },
   { value: "address", label: "Village / Address" },
+  { value: "subjects", label: "Subjects (Update My Subjects)" },
   { value: "Other", label: "Other Detail" },
 ];
 
@@ -499,24 +502,92 @@ export function StudentPortalClient({
                 <CustomSelect
                   ariaLabel="Field to Correct"
                   value={fieldToCorrect}
-                  onChange={setFieldToCorrect}
+                  onChange={(val) => {
+                    setFieldToCorrect(val);
+                    if (val === "subjects" && student) {
+                      const existingSubs = (student.subjects || "")
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      const validList = getSubjectsForClass(student.currentClass);
+                      const preselected = validList.filter((s) =>
+                        existingSubs.some(
+                          (e) => e.toLowerCase() === s.toLowerCase()
+                        )
+                      );
+                      setRequestedValue(preselected.join(", "));
+                    } else {
+                      setRequestedValue("");
+                    }
+                  }}
                   options={CORRECTION_FIELDS}
                   size="sm"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Correct Detail *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={requestedValue}
-                  onChange={(e) => setRequestedValue(e.target.value)}
-                  placeholder="Enter the exact correct value"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-[#0F2942]"
-                />
-              </div>
+              {fieldToCorrect === "subjects" ? (
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Tap to Select Your Exact Subjects *
+                  </label>
+                  <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
+                    {getSubjectsForClass(student.currentClass).map((sub) => {
+                      const selectedArr = requestedValue
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      const isChecked = selectedArr.some(
+                        (s) => s.toLowerCase() === sub.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={sub}
+                          type="button"
+                          onClick={() => {
+                            const next = isChecked
+                              ? selectedArr.filter(
+                                  (s) => s.toLowerCase() !== sub.toLowerCase()
+                                )
+                              : [...selectedArr, sub];
+                            setRequestedValue(next.join(", "));
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
+                            isChecked
+                              ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
+                              : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          <span>{isChecked ? "✓" : "+"}</span>
+                          <span>{sub}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1 text-[11px] font-medium text-slate-500">
+                    Selected ({requestedValue ? requestedValue.split(",").filter((s) => s.trim()).length : 0}):{" "}
+                    <strong className="text-[#0F2942]">
+                      {requestedValue || "None selected yet"}
+                    </strong>
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Correct Detail *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={requestedValue}
+                    onChange={(e) => setRequestedValue(e.target.value)}
+                    placeholder={
+                      fieldToCorrect === "dateOfBirth"
+                        ? "e.g. 14-05-2012"
+                        : "Enter the exact correct value"
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-[#0F2942]"
+                  />
+                </div>
+              )}
             </div>
 
             <div>

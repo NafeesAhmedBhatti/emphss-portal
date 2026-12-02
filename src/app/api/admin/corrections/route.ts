@@ -10,6 +10,7 @@ const AUTO_UPDATABLE_FIELDS = new Set([
   "dateOfBirth",
   "mobileNumber",
   "address",
+  "subjects",
 ]);
 
 export async function GET() {
@@ -103,6 +104,14 @@ export async function PATCH(request: Request) {
           );
         }
         validatedValue = normalizedMobile;
+      } else if (existing.fieldToCorrect === "subjects") {
+        // Keep clean Title Case for subject names so they match Award Roll subjects exactly
+        if (validatedValue.length < 2 || validatedValue.length > 350) {
+          return privateJson(
+            { error: "Please select at least one valid subject." },
+            { status: 400 }
+          );
+        }
       } else {
         if (validatedValue.length < 1 || validatedValue.length > 250) {
           return privateJson(

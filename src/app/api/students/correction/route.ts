@@ -4,11 +4,13 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 
 const ALLOWED_FIELDS = new Set([
   "studentName",
+  "rollNumber",
   "fatherName",
   "motherName",
   "dateOfBirth",
   "mobileNumber",
   "address",
+  "subjects",
   "Other",
 ]);
 
@@ -50,8 +52,8 @@ export async function POST(request: Request) {
 
     if (
       !ALLOWED_FIELDS.has(fieldToCorrect) ||
-      requestedValue.length < 2 ||
-      requestedValue.length > 250 ||
+      requestedValue.length < 1 ||
+      requestedValue.length > 350 ||
       reason.length > 500
     ) {
       return privateJson(

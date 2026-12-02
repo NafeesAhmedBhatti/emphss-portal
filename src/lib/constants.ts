@@ -146,6 +146,7 @@ export const CANONICAL_SUBJECT_PRIORITY = [
   "Chemistry",
   "Botany",
   "Zoology",
+  "History",
   "Political Science",
   "Geography",
   "Physical Education",
@@ -204,11 +205,12 @@ export function getSubjectsForClass(cls: string): string[] {
   if (cls === "11th (Arts)" || cls === "12th (Arts)") {
     return [
       "English",
+      "History",
+      "Political Science",
+      "Geography",
       "Urdu",
       "Arabic",
       "Computer",
-      "Political Science",
-      "Geography",
       "Physical Education",
       "IP (Information Practice)",
     ];
@@ -233,6 +235,7 @@ export function getSubjectsForClass(cls: string): string[] {
     "Botany",
     "Zoology",
     "Physical Education",
+    "History",
     "Political Science",
     "Geography",
     "Computer",
