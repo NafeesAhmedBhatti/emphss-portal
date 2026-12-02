@@ -36,6 +36,7 @@ export default async function AdminStudentsPage({
         mobileNumber: true,
         currentClass: true,
         academicYear: true,
+        subjects: true,
         address: true,
         transportMode: true,
         vehicleRoute: true,

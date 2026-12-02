@@ -39,6 +39,7 @@ export interface StudentRecord {
   mobileNumber: string;
   currentClass: string;
   academicYear: string;
+  subjects?: string;
   address: string;
   transportMode: string;
   vehicleRoute: string | null;
@@ -565,6 +566,16 @@ export function AdminStudentsClient({
                         : "Local (Self)"}
                     </p>
                   </div>
+                  {s.subjects && (
+                    <div className="col-span-2 rounded-xl bg-amber-50/70 px-2.5 py-2 border border-amber-200/70">
+                      <p className="text-[10px] font-bold tracking-wider text-amber-800 uppercase">
+                        Selected Subjects
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-snug font-semibold text-[#0F2942]">
+                        {s.subjects}
+                      </p>
+                    </div>
+                  )}
                   <div className="rounded-xl bg-slate-50 px-2.5 py-2">
                     <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
                       Village / Address
@@ -627,6 +638,11 @@ export function AdminStudentsClient({
                         {s.rollNumber ? ` • Roll ${s.rollNumber}` : ""}
                       </span>
                       <p className="mt-1 text-xs text-slate-500">{s.gender}</p>
+                      {s.subjects && (
+                        <p className="mt-1 max-w-[200px] text-[10.5px] leading-snug font-semibold text-amber-800">
+                          {s.subjects}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 text-xs text-slate-700">
                       <p>

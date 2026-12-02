@@ -96,6 +96,7 @@ export interface PendingStudentItem {
   gender: string;
   dateOfBirth: string;
   mobileNumber: string;
+  subjects?: string;
   address: string;
   transportMode: string;
   vehicleRoute: string | null;
@@ -113,6 +114,7 @@ export interface TeacherStudentLookupItem {
   gender: string;
   dateOfBirth?: string;
   mobileNumber: string;
+  subjects?: string;
   address: string;
   transportMode: string;
   vehicleRoute: string | null;

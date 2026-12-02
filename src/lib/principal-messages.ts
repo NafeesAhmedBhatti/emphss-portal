@@ -100,8 +100,8 @@ function getIstDayNumber(): number {
   return Math.floor(istMs / 86_400_000);
 }
 
-/** Returns the Principal's message for the current 2-day window (IST). */
+/** Returns the Principal's message for the current day (IST — rotates daily). */
 export function getCurrentPrincipalMessage(): PrincipalMessage {
-  const windowIndex = Math.floor(getIstDayNumber() / 2);
-  return PRINCIPAL_MESSAGES[windowIndex % PRINCIPAL_MESSAGES.length];
+  const dayIndex = getIstDayNumber();
+  return PRINCIPAL_MESSAGES[dayIndex % PRINCIPAL_MESSAGES.length];
 }
