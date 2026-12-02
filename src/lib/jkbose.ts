@@ -49,10 +49,22 @@ function isRelevantForJammuSchool(title: string): boolean {
   );
 }
 
+const FALLBACK_JKBOSE_NOTICE: JkboseNoticeItem[] = [
+  {
+    id: "jkbose-official-portal",
+    title:
+      "JKBOSE Jammu Division — Official Board Notifications, Date Sheets, Holidays & Results (10th, 11th & 12th)",
+    url: "https://jkbose.nic.in/",
+    tag: "JKBOSE Jammu Division",
+  },
+];
+
 export async function getJkboseJammuNotices(): Promise<JkboseNoticeItem[]> {
   const now = Date.now();
   if (cachedNotices && now - cachedNotices.timestamp < CACHE_TTL_MS) {
-    return cachedNotices.items;
+    return cachedNotices.items.length > 0
+      ? cachedNotices.items
+      : FALLBACK_JKBOSE_NOTICE;
   }
 
   try {
@@ -61,12 +73,14 @@ export async function getJkboseJammuNotices(): Promise<JkboseNoticeItem[]> {
         "User-Agent":
           "Mozilla/5.0 (compatible; EMPHSS-Bawli-Portal/1.0; +https://emphss.vercel.app)",
       },
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(2500),
       next: { revalidate: 3600 },
     });
 
     if (!res.ok) {
-      return cachedNotices?.items || [];
+      return cachedNotices?.items?.length
+        ? cachedNotices.items
+        : FALLBACK_JKBOSE_NOTICE;
     }
 
     const html = await res.text();
@@ -108,9 +122,12 @@ export async function getJkboseJammuNotices(): Promise<JkboseNoticeItem[]> {
       });
     }
 
-    cachedNotices = { timestamp: now, items };
-    return items;
+    const finalItems = items.length > 0 ? items : FALLBACK_JKBOSE_NOTICE;
+    cachedNotices = { timestamp: now, items: finalItems };
+    return finalItems;
   } catch {
-    return cachedNotices?.items || [];
+    return cachedNotices?.items?.length
+      ? cachedNotices.items
+      : FALLBACK_JKBOSE_NOTICE;
   }
 }

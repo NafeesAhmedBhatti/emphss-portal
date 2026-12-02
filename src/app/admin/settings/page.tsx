@@ -18,7 +18,7 @@ export default async function AdminSettingsPage() {
         orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
       }),
       prisma.correctionRequest.findMany({
-        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+        orderBy: { createdAt: "desc" },
       }),
       prisma.student.findMany({
         where: { status: "Active" },
@@ -49,10 +49,18 @@ export default async function AdminSettingsPage() {
     createdAt: n.createdAt.toISOString(),
   }));
 
-  const serializedCorrections = corrections.map((c) => ({
-    ...c,
-    createdAt: c.createdAt.toISOString(),
-  }));
+  // Always show Pending (newest first) at the VERY TOP, followed by Approved/Rejected (newest first)
+  const serializedCorrections = [...corrections]
+    .sort((a, b) => {
+      const aPending = a.status === "Pending" ? 0 : 1;
+      const bPending = b.status === "Pending" ? 0 : 1;
+      if (aPending !== bPending) return aPending - bPending;
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    })
+    .map((c) => ({
+      ...c,
+      createdAt: c.createdAt.toISOString(),
+    }));
 
   const serializedAlerts = sentAlerts.map((a) => ({
     ...a,

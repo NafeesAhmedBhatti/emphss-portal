@@ -19,8 +19,14 @@ export async function GET() {
     return privateJson({ error: "Forbidden." }, { status: 403 });
   }
 
-  const requests = await prisma.correctionRequest.findMany({
-    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+  const rawRequests = await prisma.correctionRequest.findMany({
+    orderBy: { createdAt: "desc" },
+  });
+  const requests = [...rawRequests].sort((a, b) => {
+    const aPending = a.status === "Pending" ? 0 : 1;
+    const bPending = b.status === "Pending" ? 0 : 1;
+    if (aPending !== bPending) return aPending - bPending;
+    return b.createdAt.getTime() - a.createdAt.getTime();
   });
 
   return privateJson({ requests });
