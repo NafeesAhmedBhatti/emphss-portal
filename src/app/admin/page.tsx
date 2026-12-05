@@ -1,13 +1,20 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
+  AlertCircle,
   ArrowRight,
+  Bell,
   Bus,
+  ChevronRight,
+  ClipboardList,
   Download,
   Home,
+  Phone,
+  TrendingUp,
   User,
   UserCheck,
   Users,
+  Wallet,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -32,6 +39,9 @@ let overviewCache: {
     classCounts: { cls: string; count: number }[];
     routeSummary: { route: string; count: number }[];
     pendingCount: number;
+    pendingCorrectionsCount: number;
+    pendingLeavesCount: number;
+    activeNoticesCount: number;
     recentStudents: {
       id: string;
       referenceId: string;
@@ -67,6 +77,9 @@ export async function getAdminOverviewData() {
     transportGroupCounts,
     routeGroupCounts,
     pendingCount,
+    pendingCorrectionsCount,
+    pendingLeavesCount,
+    activeNoticesCount,
     recentStudents,
     teachersCount,
     ratingGrouped,
@@ -88,6 +101,9 @@ export async function getAdminOverviewData() {
       _count: { _all: true },
     }),
     prisma.student.count({ where: { status: "Pending" } }),
+    prisma.correctionRequest.count({ where: { status: "Pending" } }),
+    prisma.teacherLeave.count({ where: { status: "Pending" } }),
+    prisma.notice.count({ where: { isActive: true } }),
     prisma.student.findMany({
       orderBy: { createdAt: "desc" },
       take: 5,
@@ -195,6 +211,9 @@ export async function getAdminOverviewData() {
     classCounts,
     routeSummary,
     pendingCount,
+    pendingCorrectionsCount,
+    pendingLeavesCount,
+    activeNoticesCount,
     recentStudents,
     teachersCount,
     recentRatings,
@@ -224,136 +243,483 @@ export default async function AdminOverviewPage() {
     classCounts,
     routeSummary,
     pendingCount,
+    pendingCorrectionsCount,
+    pendingLeavesCount,
+    activeNoticesCount,
     recentStudents,
     teachersCount,
     recentRatings,
   } = await getAdminOverviewData();
 
+  const activeRoutesCount = routeSummary.filter((r) => r.count > 0).length;
+  const hasActionItems =
+    pendingCount > 0 || pendingCorrectionsCount > 0 || pendingLeavesCount > 0;
+
   return (
-    <>
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
-            School Administration Overview
-          </h1>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-            Live student, transport, and faculty summary for EMPHSS Bawli.
+    <div className="space-y-5 sm:space-y-6">
+      {/* Header Banner */}
+      <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-4 text-white shadow-sm sm:p-6">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-[11px] font-bold tracking-wider text-amber-300 uppercase">
+              Principal &amp; Admin Command Center
+            </p>
+            <h1 className="font-heading mt-0.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+              School Administration Overview
+            </h1>
+            <p className="mt-1 text-xs text-slate-300 sm:text-sm">
+              Live student strength, transport routes, faculty, and quick admin tools for EMPHSS Bawli.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:gap-2.5">
+            <a
+              href="/api/admin/students/export"
+              download="EMPHSS-Students-Export.csv"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-xs transition-colors hover:bg-white/20 sm:px-4"
+            >
+              <Download className="h-4 w-4 shrink-0 text-amber-300" />
+              Export CSV
+            </a>
+            <Link
+              href="/admin/students"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-colors hover:bg-amber-400 sm:px-4"
+            >
+              Manage Students
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Action Required Banner (Only shown when there are pending approvals or correction requests) */}
+      {hasActionItems && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 shadow-xs sm:p-4">
+          <div className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-amber-900 uppercase">
+            <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+            Action Required
+          </div>
+          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {pendingCount > 0 && (
+              <Link
+                href="/admin/students?status=Pending"
+                className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-xs font-bold text-[#0F2942] transition-colors hover:border-amber-400 hover:bg-amber-50/40"
+              >
+                <span>
+                  <span className="mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-extrabold text-white">
+                    {pendingCount}
+                  </span>
+                  Pending Student Registration{pendingCount > 1 ? "s" : ""}
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-amber-600" />
+              </Link>
+            )}
+            {pendingCorrectionsCount > 0 && (
+              <Link
+                href="/admin/settings"
+                className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2.5 text-xs font-bold text-[#0F2942] transition-colors hover:border-rose-400 hover:bg-rose-50/40"
+              >
+                <span>
+                  <span className="mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[11px] font-extrabold text-white">
+                    {pendingCorrectionsCount}
+                  </span>
+                  Pending ID / Subject Correction{pendingCorrectionsCount > 1 ? "s" : ""}
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-rose-600" />
+              </Link>
+            )}
+            {pendingLeavesCount > 0 && (
+              <Link
+                href="/admin/teachers"
+                className="flex items-center justify-between gap-2 rounded-xl border border-purple-200 bg-white px-3.5 py-2.5 text-xs font-bold text-[#0F2942] transition-colors hover:border-purple-400 hover:bg-purple-50/40"
+              >
+                <span>
+                  <span className="mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-purple-600 px-1.5 text-[11px] font-extrabold text-white">
+                    {pendingLeavesCount}
+                  </span>
+                  Pending Teacher Leave Request{pendingLeavesCount > 1 ? "s" : ""}
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-purple-600" />
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* KPI Summary Cards (All clickable for 1-tap filtering) */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Link
+          href="/admin/students"
+          className="group rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs transition-all hover:border-[#0F2942]/40 hover:shadow-sm sm:p-5"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
+              Active Students
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942] transition-colors group-hover:bg-[#0F2942] group-hover:text-white">
+              <Users className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-heading mt-2 text-2xl font-extrabold text-[#0F2942] sm:text-3xl">
+            {totalStudents}
           </p>
+          <p className="mt-1 truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+            Nursery to Class 12th
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/students?transport=Local"
+          className="group rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs transition-all hover:border-emerald-400 hover:shadow-sm sm:p-5"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
+              Local Students
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition-colors group-hover:bg-emerald-600 group-hover:text-white">
+              <Home className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-heading mt-2 text-2xl font-extrabold text-emerald-700 sm:text-3xl">
+            {localCount}
+          </p>
+          <p className="mt-1 truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+            Self / Walking / Cycle
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/students?transport=School%20Transport"
+          className="group rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs transition-all hover:border-amber-400 hover:shadow-sm sm:p-5"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
+              School Transport
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600 transition-colors group-hover:bg-amber-500 group-hover:text-white">
+              <Bus className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-heading mt-2 text-2xl font-extrabold text-amber-700 sm:text-3xl">
+            {transportCount}
+          </p>
+          <p className="mt-1 truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+            {activeRoutesCount} active route{activeRoutesCount === 1 ? "" : "s"}
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/teachers"
+          className="group rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs transition-all hover:border-purple-400 hover:shadow-sm sm:p-5"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
+              Active Faculty
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-50 text-purple-600 transition-colors group-hover:bg-purple-600 group-hover:text-white">
+              <UserCheck className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="font-heading mt-2 text-2xl font-extrabold text-[#0F2942] sm:text-3xl">
+            {teachersCount}
+          </p>
+          <p className="mt-1 truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+            Registered Teachers
+          </p>
+        </Link>
+      </div>
+
+      {/* Quick Admin Actions Hub */}
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+              Quick Admin Tools
+            </h2>
+            <p className="text-xs text-slate-500">
+              Tap any tool below to manage school records easily.
+            </p>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
+        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          <Link
+            href="/admin/students"
+            className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs"
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+              <Users className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-extrabold text-[#0F2942]">
+                Students Directory
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Search, edit roll no., view ID &amp; marks cards
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+          </Link>
+
+          <Link
+            href="/admin/teachers"
+            className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs"
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-600 text-white">
+              <UserCheck className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-extrabold text-[#0F2942]">
+                Teachers &amp; Staff
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Manage profiles, reset PINs &amp; teacher IDs
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+          </Link>
+
+          <Link
+            href="/admin/award-rolls"
+            className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs"
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+              <ClipboardList className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-extrabold text-[#0F2942]">
+                Award Rolls &amp; Results
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Monitor class marks, publish results &amp; Hall of Fame
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+          </Link>
+
+          <Link
+            href="/admin/settings"
+            className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs"
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-[#0F2942]">
+              <Bell className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-extrabold text-[#0F2942]">
+                  Notices &amp; Alerts
+                </p>
+                {pendingCorrectionsCount > 0 && (
+                  <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                    {pendingCorrectionsCount}
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                {activeNoticesCount} active notices • Push alerts &amp; corrections
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+          </Link>
+
+          <Link
+            href="/admin/finance"
+            className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs"
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white">
+              <Wallet className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-extrabold text-[#0F2942]">
+                Accounts &amp; Budget
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Daily fee collection, expenses &amp; monthly profit/loss
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+          </Link>
+
+          <Link
+            href="/admin/promotion"
+            className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs"
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white">
+              <TrendingUp className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-extrabold text-[#0F2942]">
+                Class Promotion
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Promote students to next class &amp; session
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+          </Link>
+
           <a
             href="/api/admin/students/export"
             download="EMPHSS-Students-Export.csv"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-[#0F2942] shadow-xs hover:bg-slate-50 sm:px-4"
+            className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs"
           >
-            <Download className="h-4 w-4 shrink-0 text-amber-600" />
-            Export All CSV
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-700 text-amber-300">
+              <Download className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-extrabold text-[#0F2942]">
+                Export Full Register
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Download all student records as Excel/CSV
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
           </a>
-          <Link
-            href="/admin/students"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] sm:px-4"
-          >
-            Manage Students
-            <ArrowRight className="h-4 w-4 shrink-0 text-amber-400" />
-          </Link>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
-              Active Students
-            </span>
-            <Users className="h-4 w-4 shrink-0 text-[#0F2942] sm:h-5 sm:w-5" />
-          </div>
-          <p className="font-heading mt-1.5 text-2xl font-extrabold text-[#0F2942] sm:mt-2 sm:text-3xl">
-            {totalStudents}
-          </p>
-          <p className="mt-1 truncate text-[11px] text-slate-400 sm:text-xs">
-            {pendingCount > 0 ? (
-              <Link
-                href="/admin/students?status=Pending"
-                className="font-semibold text-amber-700 underline"
-              >
-                {pendingCount} pending approval →
-              </Link>
-            ) : (
-              "Nursery to Class 12th"
-            )}
-          </p>
-        </div>
+      {/* Class-Wise Student Strength — Executive Wing & Progress Analytics */}
+      {(() => {
+        const maxClsCount = Math.max(1, ...classCounts.map((c) => c.count));
+        const prePrimaryCount = classCounts
+          .filter(
+            (c) =>
+              c.cls === "Nursery" || c.cls === "LKG" || c.cls.startsWith("UKG")
+          )
+          .reduce((acc, c) => acc + c.count, 0);
+        const primaryMiddleCount = classCounts
+          .filter((c) =>
+            ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"].some((p) =>
+              c.cls.startsWith(p)
+            )
+          )
+          .reduce((acc, c) => acc + c.count, 0);
+        const higherSecCount = classCounts
+          .filter((c) =>
+            ["9th", "10th", "11th", "12th"].some((p) => c.cls.startsWith(p))
+          )
+          .reduce((acc, c) => acc + c.count, 0);
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
-              Local Students
-            </span>
-            <Home className="h-4 w-4 shrink-0 text-emerald-600 sm:h-5 sm:w-5" />
-          </div>
-          <p className="font-heading mt-1.5 text-2xl font-extrabold text-emerald-700 sm:mt-2 sm:text-3xl">
-            {localCount}
-          </p>
-          <p className="mt-1 truncate text-[11px] text-slate-400 sm:text-xs">
-            Self / Walking / Cycle
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
-              School Transport
-            </span>
-            <Bus className="h-4 w-4 shrink-0 text-amber-600 sm:h-5 sm:w-5" />
-          </div>
-          <p className="font-heading mt-1.5 text-2xl font-extrabold text-amber-700 sm:mt-2 sm:text-3xl">
-            {transportCount}
-          </p>
-          <p className="mt-1 truncate text-[11px] text-slate-400 sm:text-xs">
-            {routeSummary.filter((r) => r.count > 0).length} active route(s)
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
-              Active Faculty
-            </span>
-            <UserCheck className="h-4 w-4 shrink-0 text-purple-600 sm:h-5 sm:w-5" />
-          </div>
-          <p className="font-heading mt-1.5 text-2xl font-extrabold text-[#0F2942] sm:mt-2 sm:text-3xl">
-            {teachersCount}
-          </p>
-          <p className="mt-1 truncate text-[11px] text-slate-400 sm:text-xs">
-            Registered Teachers
-          </p>
-        </div>
-      </div>
-
-      {/* Class-Wise Student Strength */}
-      <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:mt-8 sm:p-6">
-        <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-          Class-Wise Student Strength
-        </h2>
-        <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-2.5 md:grid-cols-6">
-          {classCounts.map((item) => (
-            <Link
-              key={item.cls}
-              href={`/admin/students?class=${encodeURIComponent(item.cls)}`}
-              className="flex flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-center transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs sm:p-3"
-            >
-              <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
-                {item.cls}
+        return (
+          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                  Class-Wise Student Strength
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Live enrollment distribution across all academic wings — tap any class to open its directory.
+                </p>
+              </div>
+              <span className="shrink-0 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold text-amber-300 shadow-2xs">
+                Total Enrolled: {totalStudents}
               </span>
-              <span className="font-heading mt-1 text-lg font-bold text-[#0F2942] sm:text-xl">
-                {item.count}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </div>
+            </div>
+
+            {/* 3 Academic Wing Summary Strips */}
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div className="flex items-center justify-between rounded-2xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5">
+                <div>
+                  <p className="text-[10.5px] font-extrabold tracking-wider text-amber-800 uppercase">
+                    Pre-Primary Wing
+                  </p>
+                  <p className="text-xs font-semibold text-slate-600">
+                    Nursery • LKG • UKG
+                  </p>
+                </div>
+                <span className="font-heading text-xl font-extrabold text-[#0F2942]">
+                  {prePrimaryCount}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between rounded-2xl border border-sky-200/80 bg-sky-50/50 px-3.5 py-2.5">
+                <div>
+                  <p className="text-[10.5px] font-extrabold tracking-wider text-sky-800 uppercase">
+                    Primary &amp; Middle Wing
+                  </p>
+                  <p className="text-xs font-semibold text-slate-600">
+                    Class 1st to 8th
+                  </p>
+                </div>
+                <span className="font-heading text-xl font-extrabold text-[#0F2942]">
+                  {primaryMiddleCount}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between rounded-2xl border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-2.5">
+                <div>
+                  <p className="text-[10.5px] font-extrabold tracking-wider text-emerald-800 uppercase">
+                    Higher Secondary Wing
+                  </p>
+                  <p className="text-xs font-semibold text-slate-600">
+                    Class 9th to 12th
+                  </p>
+                </div>
+                <span className="font-heading text-xl font-extrabold text-[#0F2942]">
+                  {higherSecCount}
+                </span>
+              </div>
+            </div>
+
+            {/* Executive Class Cards with Proportional Strength Bar */}
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+              {classCounts.map((item) => {
+                const barPct =
+                  item.count > 0
+                    ? Math.max(8, Math.round((item.count / maxClsCount) * 100))
+                    : 0;
+                const sharePct =
+                  totalStudents > 0
+                    ? ((item.count / totalStudents) * 100).toFixed(1)
+                    : "0.0";
+                return (
+                  <Link
+                    key={item.cls}
+                    href={`/admin/students?class=${encodeURIComponent(item.cls)}`}
+                    className={`group flex flex-col justify-between rounded-2xl border p-3 transition-all ${
+                      item.count > 0
+                        ? "border-slate-200/90 bg-white shadow-2xs hover:border-[#0F2942] hover:shadow-sm"
+                        : "border-slate-200/60 bg-slate-50/60 opacity-65 hover:opacity-100"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="block truncate text-xs font-extrabold text-[#0F2942] group-hover:text-amber-700 sm:text-[13px]">
+                          {item.cls === "Nursery" ||
+                          item.cls === "LKG" ||
+                          item.cls.startsWith("UKG")
+                            ? item.cls
+                            : `Class ${item.cls}`}
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-400">
+                          {item.count > 0 ? `${sharePct}% share` : "No entries"}
+                        </span>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-lg px-2 py-0.5 font-heading text-sm font-extrabold ${
+                          item.count > 0
+                            ? "bg-[#0F2942] text-amber-300"
+                            : "bg-slate-200/70 text-slate-500"
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    </div>
+
+                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#0F2942] to-amber-500 transition-all"
+                        style={{ width: `${barPct}%` }}
+                      />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Transport Route Summary (Collapsible Dropdown Drawer) */}
       <AdminTransportRoutesDrawer
@@ -373,16 +739,22 @@ export default async function AdminOverviewPage() {
       />
 
       {/* Recent Registrations */}
-      <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:mt-8 sm:p-6">
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
         <div className="flex items-center justify-between">
-          <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-            Recent Student Submissions
-          </h2>
+          <div>
+            <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+              Recent Student Submissions
+            </h2>
+            <p className="text-xs text-slate-500">
+              Latest 5 students added to the portal.
+            </p>
+          </div>
           <Link
             href="/admin/students"
-            className="text-xs font-bold text-[#0F2942] hover:underline"
+            className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-[#0F2942] transition-colors hover:bg-slate-200"
           >
-            View All →
+            View All
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
@@ -395,10 +767,10 @@ export default async function AdminOverviewPage() {
             {recentStudents.map((s) => (
               <div
                 key={s.id}
-                className="flex items-center justify-between gap-3 py-3"
+                className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-400">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
                     {s.photoData ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -411,25 +783,32 @@ export default async function AdminOverviewPage() {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-[#0F2942]">
+                    <p className="truncate text-sm font-extrabold text-[#0F2942]">
                       {s.studentName}
                     </p>
                     <p className="truncate text-xs text-slate-500">
-                      {s.referenceId} • Class {s.currentClass} •{" "}
+                      <span className="font-semibold text-slate-700">
+                        Class {s.currentClass}
+                      </span>{" "}
+                      • {s.referenceId} •{" "}
                       {s.transportMode === "School Transport"
                         ? s.vehicleRoute
                         : "Local"}
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 text-xs font-semibold text-slate-500">
+                <a
+                  href={`tel:${s.mobileNumber}`}
+                  className="inline-flex w-fit items-center gap-1.5 self-start rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-[#0F2942] transition-colors hover:border-[#0F2942]/40 hover:bg-white sm:self-auto"
+                >
+                  <Phone className="h-3.5 w-3.5 text-emerald-600" />
                   {s.mobileNumber}
-                </span>
+                </a>
               </div>
             ))}
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }

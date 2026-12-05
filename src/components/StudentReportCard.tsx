@@ -102,6 +102,36 @@ function roundRectPath(
   ctx.closePath();
 }
 
+function drawPortraitCover(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number
+) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  if (!iw || !ih) {
+    ctx.drawImage(img, dx, dy, dw, dh);
+    return;
+  }
+  const targetRatio = dw / dh;
+  const srcRatio = iw / ih;
+  let sx = 0;
+  let sy = 0;
+  let sw = iw;
+  let sh = ih;
+  if (srcRatio > targetRatio) {
+    sw = ih * targetRatio;
+    sx = (iw - sw) / 2;
+  } else {
+    sh = iw / targetRatio;
+    sy = (ih - sh) * 0.2;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
 async function renderReportCardCanvasDataUrl(
   student: ReportCardStudent,
   exam: ExamReportCard
@@ -114,6 +144,8 @@ async function renderReportCardCanvasDataUrl(
   canvas.height = 750 + rowsCount * rowH;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
   const qrDataUrl = generateQrSvgDataUrl(buildReportQrPayload(student, exam));
 
@@ -285,7 +317,7 @@ async function renderReportCardCanvasDataUrl(
     ctx.save();
     roundRectPath(ctx, 62, 225, 100, 120, 8);
     ctx.clip();
-    ctx.drawImage(photoImg, 62, 225, 100, 120);
+    drawPortraitCover(ctx, photoImg, 62, 225, 100, 120);
     ctx.restore();
   }
 
@@ -972,7 +1004,7 @@ export function StudentReportCard({
                     <img
                       src={student.photoData}
                       alt={student.studentName}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover object-top"
                     />
                   </div>
                 )}

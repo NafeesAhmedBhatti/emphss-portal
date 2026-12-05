@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { CLASS_ORDER, formatDobDisplay, TRANSPORT_ROUTES } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
+import { StudentReportCard } from "@/components/StudentReportCard";
 import type {
   PendingStudentItem,
   TeacherRecord,
@@ -56,6 +57,10 @@ export function SchoolMonitoringTab({
   const [universalQuery, setUniversalQuery] = useState<string>("");
 
   const [selectedClass, setSelectedClass] = useState<string>("All");
+  const [reportCardStudent, setReportCardStudent] = useState<{
+    referenceId: string;
+    studentName: string;
+  } | null>(null);
   const [selectedTransport, setSelectedTransport] = useState<string>("All");
   const [selectedRoute, setSelectedRoute] = useState<string>("All");
 
@@ -278,17 +283,8 @@ export function SchoolMonitoringTab({
         )}
       </div>
 
-      {/* 2. HIGHLIGHTED UNIVERSAL SEARCH BAR (Royal Navy & Gold Border — Instantly Visible) */}
-      <div className="rounded-2xl border-2 border-amber-400 bg-white p-3.5 shadow-md ring-4 ring-amber-400/15 sm:p-4">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
-            <Search className="h-3 w-3 text-amber-400" />
-            Universal School Search
-          </span>
-          <span className="text-[10.5px] font-semibold text-slate-500">
-            Search Student or Teacher
-          </span>
-        </div>
+      {/* 2. HIGHLIGHTED UNIVERSAL SEARCH BAR */}
+      <div className="rounded-2xl border-2 border-amber-400 bg-white p-2.5 shadow-sm ring-2 ring-amber-400/15 sm:p-3">
         <div className="relative flex items-center">
           <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#0F2942]" />
           <input
@@ -384,13 +380,29 @@ export function SchoolMonitoringTab({
                           </div>
                         </div>
 
-                        <a
-                          href={`tel:${s.mobileNumber}`}
-                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                          title={`Call ${s.mobileNumber}`}
-                        >
-                          <Phone className="h-3.5 w-3.5" />
-                        </a>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReportCardStudent({
+                                referenceId: s.referenceId,
+                                studentName: s.studentName,
+                              })
+                            }
+                            className="inline-flex h-8 items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100"
+                            title="View Student Marks Card"
+                          >
+                            <Award className="h-3.5 w-3.5 text-amber-600" />
+                            <span>Marks Card</span>
+                          </button>
+                          <a
+                            href={`tel:${s.mobileNumber}`}
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            title={`Call ${s.mobileNumber}`}
+                          >
+                            <Phone className="h-3.5 w-3.5" />
+                          </a>
+                        </div>
                       </div>
 
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-200/70 pt-2 text-[10.5px]">
@@ -899,30 +911,148 @@ export function SchoolMonitoringTab({
 
           {openSection === "classes" && (
             <div className="border-t border-slate-100 bg-slate-50/50 p-3.5 sm:p-4">
-              <p className="mb-2.5 text-[11px] font-semibold text-slate-500">
-                Tap any class below to view all students of that class:
-              </p>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                {classBreakdown.map((item) => (
-                  <button
-                    key={item.cls}
-                    type="button"
-                    onClick={() => jumpToFilteredStudents({ cls: item.cls })}
-                    className={`flex flex-col items-center justify-center rounded-xl border p-2.5 text-center transition-all ${
-                      item.count > 0
-                        ? "border-slate-200 bg-white shadow-2xs hover:border-[#0F2942]"
-                        : "border-slate-200/60 bg-slate-100/60 opacity-60"
-                    }`}
-                  >
-                    <span className="text-[10px] font-bold text-slate-500 uppercase">
-                      {item.cls}
-                    </span>
-                    <span className="font-heading mt-0.5 text-base font-extrabold text-[#0F2942]">
-                      {item.count}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              {(() => {
+                const maxClsCount = Math.max(
+                  1,
+                  ...classBreakdown.map((c) => c.count)
+                );
+                const prePrimaryCount = classBreakdown
+                  .filter(
+                    (c) =>
+                      c.cls === "Nursery" ||
+                      c.cls === "LKG" ||
+                      c.cls.startsWith("UKG")
+                  )
+                  .reduce((acc, c) => acc + c.count, 0);
+                const primaryMiddleCount = classBreakdown
+                  .filter((c) =>
+                    ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"].some(
+                      (p) => c.cls.startsWith(p)
+                    )
+                  )
+                  .reduce((acc, c) => acc + c.count, 0);
+                const higherSecCount = classBreakdown
+                  .filter((c) =>
+                    ["9th", "10th", "11th", "12th"].some((p) =>
+                      c.cls.startsWith(p)
+                    )
+                  )
+                  .reduce((acc, c) => acc + c.count, 0);
+
+                return (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-white px-3 py-2">
+                        <div>
+                          <p className="text-[10px] font-extrabold text-amber-800 uppercase">
+                            Pre-Primary
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Nursery – UKG
+                          </p>
+                        </div>
+                        <span className="font-heading text-lg font-extrabold text-[#0F2942]">
+                          {prePrimaryCount}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between rounded-xl border border-sky-200 bg-white px-3 py-2">
+                        <div>
+                          <p className="text-[10px] font-extrabold text-sky-800 uppercase">
+                            Primary &amp; Middle
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Class 1st – 8th
+                          </p>
+                        </div>
+                        <span className="font-heading text-lg font-extrabold text-[#0F2942]">
+                          {primaryMiddleCount}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-white px-3 py-2">
+                        <div>
+                          <p className="text-[10px] font-extrabold text-emerald-800 uppercase">
+                            Higher Secondary
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Class 9th – 12th
+                          </p>
+                        </div>
+                        <span className="font-heading text-lg font-extrabold text-[#0F2942]">
+                          {higherSecCount}
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Tap any class card below to inspect all students of that class:
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {classBreakdown.map((item) => {
+                        const barPct =
+                          item.count > 0
+                            ? Math.max(
+                                8,
+                                Math.round((item.count / maxClsCount) * 100)
+                              )
+                            : 0;
+                        const sharePct =
+                          totalActiveStudents > 0
+                            ? ((item.count / totalActiveStudents) * 100).toFixed(
+                                1
+                              )
+                            : "0.0";
+                        return (
+                          <button
+                            key={item.cls}
+                            type="button"
+                            onClick={() =>
+                              jumpToFilteredStudents({ cls: item.cls })
+                            }
+                            className={`flex flex-col justify-between rounded-2xl border p-3 text-left transition-all ${
+                              item.count > 0
+                                ? "border-slate-200 bg-white shadow-2xs hover:border-[#0F2942]"
+                                : "border-slate-200/60 bg-slate-100/60 opacity-60"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="block truncate text-xs font-extrabold text-[#0F2942]">
+                                  {item.cls === "Nursery" ||
+                                  item.cls === "LKG" ||
+                                  item.cls.startsWith("UKG")
+                                    ? item.cls
+                                    : `Class ${item.cls}`}
+                                </span>
+                                <span className="text-[10px] font-semibold text-slate-400">
+                                  {item.count > 0
+                                    ? `${sharePct}% share`
+                                    : "No entries"}
+                                </span>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-lg px-2 py-0.5 font-heading text-xs font-extrabold ${
+                                  item.count > 0
+                                    ? "bg-[#0F2942] text-amber-300"
+                                    : "bg-slate-200 text-slate-500"
+                                }`}
+                              >
+                                {item.count}
+                              </span>
+                            </div>
+                            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-[#0F2942] to-amber-500"
+                                style={{ width: `${barPct}%` }}
+                              />
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>
@@ -1050,47 +1180,66 @@ export function SchoolMonitoringTab({
                   {filteredDirectory.map((s) => (
                     <div
                       key={s.id}
-                      className="rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs"
+                      style={{ contentVisibility: "auto", containIntrinsicSize: "170px" }}
+                      className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs"
                     >
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
-                            {s.photoData ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={s.photoData}
-                                alt={s.studentName}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <User className="h-5 w-5" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-bold text-[#0F2942]">
-                                {s.referenceId}
-                              </span>
-                              <span className="rounded bg-[#0F2942] px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300">
-                                {s.currentClass}
-                                {s.rollNumber ? ` • Roll ${s.rollNumber}` : ""}
-                              </span>
-                            </div>
-                            <p className="font-heading mt-0.5 text-xs font-extrabold text-[#0F2942] sm:text-sm">
-                              {s.studentName}
-                            </p>
-                            <p className="text-[10.5px] text-slate-500">
-                              F: {s.fatherName}
-                            </p>
-                          </div>
+                      {/* Top Row: Photo + Full-Width Student Name & Parent Details (Never Squeezed) */}
+                      <div className="flex items-start gap-3">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
+                          {s.photoData ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={s.photoData}
+                              alt={s.studentName}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <User className="h-5 w-5" />
+                          )}
                         </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                              {s.currentClass}
+                              {s.rollNumber ? ` • Roll ${s.rollNumber}` : ""}
+                            </span>
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-[#0F2942]">
+                              {s.referenceId}
+                            </span>
+                          </div>
+                          <p className="font-heading mt-1.5 text-sm font-extrabold text-[#0F2942] sm:text-base">
+                            {s.studentName}
+                          </p>
+                          <p className="mt-0.5 text-xs font-medium text-slate-600">
+                            F: {s.fatherName}
+                          </p>
+                        </div>
+                      </div>
 
+                      {/* Clean 2-Button Action Bar */}
+                      <div className="mt-3 grid grid-cols-2 gap-2 border-y border-slate-100 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReportCardStudent({
+                              referenceId: s.referenceId,
+                              studentName: s.studentName,
+                            })
+                          }
+                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 active:scale-95"
+                          title="View Student Marks Card"
+                        >
+                          <Award className="h-4 w-4 text-amber-600" />
+                          <span>Marks Card</span>
+                        </button>
                         <a
                           href={`tel:${s.mobileNumber}`}
-                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 active:scale-95"
                           title={`Call ${s.mobileNumber}`}
                         >
-                          <Phone className="h-3.5 w-3.5" />
+                          <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                          <span className="truncate">{s.mobileNumber}</span>
                         </a>
                       </div>
 
@@ -1128,6 +1277,27 @@ export function SchoolMonitoringTab({
         </div>
         )}
       </div>
+
+      {/* Student Marks Card Modal */}
+      {reportCardStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-6">
+          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-4 shadow-2xl sm:p-6">
+            <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                Marks Card — {reportCardStudent.studentName} ({reportCardStudent.referenceId})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReportCardStudent(null)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <StudentReportCard referenceId={reportCardStudent.referenceId} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -666,9 +666,9 @@ export function AwardRollClient({
         )}
       </div>
 
-      {/* Printable Official Award Roll Sheet */}
+      {/* Printable Official Black & White Award Roll Sheet */}
       {students.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+        <div className="rounded-3xl border border-dashed border-neutral-400 bg-white p-8 text-center text-sm text-neutral-700">
           <p>
             No students listed in <strong>Class {formTeacherClass}</strong> yet.
           </p>
@@ -678,20 +678,20 @@ export function AwardRollClient({
               setManualRoll("1");
               setShowManualForm(true);
             }}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-xs hover:bg-[#163B5E]"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-black px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-neutral-800"
           >
             <UserPlus className="h-4 w-4" />
             <span>+ Add Student Manually to Start Award Roll</span>
           </button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white p-4 shadow-xs sm:p-6">
-          {/* Official Sheet Header */}
-          <div className="border-b-2 border-[#0F2942] pb-3 text-center">
-            <h2 className="font-heading text-base font-extrabold tracking-wide text-[#0F2942] uppercase sm:text-lg">
+        <div className="overflow-hidden rounded-2xl border-2 border-black bg-white p-4 text-black shadow-xs sm:p-6">
+          {/* Official Pure Black & White Sheet Header */}
+          <div className="border-b-2 border-black pb-3 text-center text-black">
+            <h2 className="font-heading text-base font-extrabold tracking-wide text-black uppercase sm:text-lg">
               ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI
             </h2>
-            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-xs font-bold text-slate-700">
+            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-xs font-bold text-black">
               <span>EXAMINATION: {examName}</span>
               <span>MAXIMUM MARKS: {maxMarks}</span>
               <span>PASS MARKS: {passMarks}</span>
@@ -699,44 +699,44 @@ export function AwardRollClient({
               <span>
                 CLASS: {formTeacherClass} • SECTION: {section}
               </span>
-              <span className="text-[#0F2942] underline">AWARD ROLL</span>
+              <span className="font-extrabold text-black underline">AWARD ROLL</span>
             </div>
           </div>
 
-          {/* Award Roll Table */}
+          {/* Pure Black & White Award Roll Table */}
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full border-collapse border border-slate-300 text-xs">
+            <table className="w-full border-collapse border border-black text-xs text-black">
               <thead>
-                <tr className="bg-slate-100 text-[#0F2942]">
-                  <th className="border border-slate-300 px-2 py-2 text-center">
+                <tr className="bg-white text-black">
+                  <th className="border border-black px-2 py-2 text-center font-extrabold text-black">
                     Roll No.
                   </th>
-                  <th className="sticky left-0 z-10 border border-slate-300 bg-slate-100 px-2.5 py-2 text-left">
+                  <th className="sticky left-0 z-10 border border-black bg-white px-2.5 py-2 text-left font-extrabold text-black">
                     Student Name
                   </th>
-                  <th className="border border-slate-300 px-2.5 py-2 text-left">
+                  <th className="border border-black px-2.5 py-2 text-left font-extrabold text-black">
                     Parentage
                   </th>
                   {subjects.map((sub) => (
                     <th
                       key={sub}
-                      className="min-w-[68px] border border-slate-300 px-2 py-2 text-center"
+                      className="min-w-[68px] border border-black px-2 py-2 text-center font-extrabold text-black"
                     >
                       <div>{sub}</div>
-                      <div className="text-[10px] font-semibold text-slate-500">
+                      <div className="text-[10px] font-bold text-black">
                         MM {maxMarks}
                       </div>
                     </th>
                   ))}
-                  <th className="min-w-[74px] border border-slate-300 bg-amber-50/70 px-2 py-2 text-center text-[#0F2942]">
+                  <th className="min-w-[74px] border border-black bg-white px-2 py-2 text-center font-extrabold text-black">
                     <div>Total Marks</div>
-                    <div className="text-[10px] font-semibold text-amber-800">
+                    <div className="text-[10px] font-bold text-black">
                       MM {totalMaxPerStudent}
                     </div>
                   </th>
-                  <th className="min-w-[74px] border border-slate-300 bg-emerald-50/70 px-2 py-2 text-center text-[#0F2942]">
+                  <th className="min-w-[74px] border border-black bg-white px-2 py-2 text-center font-extrabold text-black">
                     <div>Percentage</div>
-                    <div className="text-[10px] font-semibold text-emerald-800">
+                    <div className="text-[10px] font-bold text-black">
                       (%)
                     </div>
                   </th>
@@ -762,16 +762,16 @@ export function AwardRollClient({
                       : "";
 
                   return (
-                    <tr key={stu.id} className="hover:bg-slate-50/70">
-                      <td className="border border-slate-300 px-2 py-1.5 text-center font-bold text-[#0F2942]">
+                    <tr key={stu.id} className="bg-white hover:bg-neutral-50">
+                      <td className="border border-black px-2 py-1.5 text-center font-bold text-black">
                         {stu.rollNumber || idx + 1}
                       </td>
-                      <td className="sticky left-0 z-10 border border-slate-300 bg-white px-2.5 py-1.5 font-bold text-[#0F2942]">
+                      <td className="sticky left-0 z-10 border border-black bg-white px-2.5 py-1.5 font-bold text-black">
                         <div className="flex items-center justify-between gap-1.5">
                           <div className="min-w-0">
                             <span>{stu.studentName}</span>
                             {stu.isManual && (
-                              <span className="no-print ml-1.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-900">
+                              <span className="no-print ml-1.5 inline-block rounded border border-black bg-white px-1.5 py-0.5 text-[9.5px] font-bold text-black">
                                 Manual
                               </span>
                             )}
@@ -781,7 +781,7 @@ export function AwardRollClient({
                               type="button"
                               title="Open Marks Card"
                               onClick={() => setPreviewStudent(stu)}
-                              className="rounded-md border border-amber-300 bg-amber-50 p-1 text-amber-800 hover:bg-amber-100"
+                              className="rounded-md border border-neutral-400 bg-white p-1 text-black hover:bg-neutral-100"
                             >
                               <Award className="h-3 w-3" />
                             </button>
@@ -797,7 +797,7 @@ export function AwardRollClient({
                                     setManualFather(stu.fatherName);
                                     setShowManualForm(true);
                                   }}
-                                  className="rounded-md border border-slate-200 bg-slate-50 p-1 text-slate-600 hover:bg-slate-100"
+                                  className="rounded-md border border-neutral-400 bg-white p-1 text-black hover:bg-neutral-100"
                                 >
                                   <Pencil className="h-3 w-3" />
                                 </button>
@@ -805,7 +805,7 @@ export function AwardRollClient({
                                   type="button"
                                   title="Remove Manual Row"
                                   onClick={() => handleDeleteManualStudent(stu)}
-                                  className="rounded-md border border-rose-200 bg-rose-50 p-1 text-rose-600 hover:bg-rose-100"
+                                  className="rounded-md border border-neutral-400 bg-white p-1 text-black hover:bg-neutral-100"
                                 >
                                   <Trash2 className="h-3 w-3" />
                                 </button>
@@ -814,13 +814,13 @@ export function AwardRollClient({
                           </div>
                         </div>
                       </td>
-                      <td className="border border-slate-300 px-2.5 py-1.5 text-slate-700">
+                      <td className="border border-black px-2.5 py-1.5 font-medium text-black">
                         {stu.fatherName}
                       </td>
                       {subjects.map((sub) => (
                         <td
                           key={sub}
-                          className="border border-slate-300 p-1 text-center"
+                          className="border border-black p-1 text-center"
                         >
                           {blankPrintMode ? (
                             <div className="h-6 w-full" />
@@ -832,19 +832,19 @@ export function AwardRollClient({
                                 handleMarkChange(stu.id, sub, e.target.value)
                               }
                               placeholder="-"
-                              className="w-full rounded bg-transparent py-1 text-center font-semibold text-slate-900 outline-none focus:bg-amber-50"
+                              className="w-full rounded bg-transparent py-1 text-center font-bold text-black outline-none focus:bg-neutral-100"
                             />
                           )}
                         </td>
                       ))}
-                      <td className="border border-slate-300 bg-amber-50/35 px-2 py-1.5 text-center font-extrabold text-[#0F2942]">
+                      <td className="border border-black bg-white px-2 py-1.5 text-center font-extrabold text-black">
                         {blankPrintMode
                           ? ""
                           : hasAnyMark
                           ? `${rowSum} / ${totalMaxPerStudent}`
                           : ""}
                       </td>
-                      <td className="border border-slate-300 bg-emerald-50/35 px-2 py-1.5 text-center font-extrabold text-emerald-800">
+                      <td className="border border-black bg-white px-2 py-1.5 text-center font-extrabold text-black">
                         {blankPrintMode ? "" : rowPct ? `${rowPct}%` : ""}
                       </td>
                     </tr>
@@ -853,44 +853,44 @@ export function AwardRollClient({
 
                 {!blankPrintMode && (
                   <>
-                    <tr className="bg-slate-50 font-bold text-[#0F2942]">
+                    <tr className="bg-white font-bold text-black">
                       <td
                         colSpan={3}
-                        className="border border-slate-300 px-2.5 py-2 text-right"
+                        className="border border-black px-2.5 py-2 text-right"
                       >
                         Pass Percentage (%)
                       </td>
                       {summary.subjectStats.map((st) => (
                         <td
                           key={st.subject}
-                          className="border border-slate-300 px-2 py-2 text-center"
+                          className="border border-black px-2 py-2 text-center"
                         >
                           {st.entered > 0 ? `${st.passPct.toFixed(2)}%` : "-"}
                         </td>
                       ))}
                       <td
                         colSpan={2}
-                        className="border border-slate-300 px-2 py-2"
+                        className="border border-black px-2 py-2"
                       />
                     </tr>
-                    <tr className="bg-slate-50 font-bold text-slate-700">
+                    <tr className="bg-white font-bold text-black">
                       <td
                         colSpan={3}
-                        className="border border-slate-300 px-2.5 py-2 text-right"
+                        className="border border-black px-2.5 py-2 text-right"
                       >
                         Subject Average (%)
                       </td>
                       {summary.subjectStats.map((st) => (
                         <td
                           key={st.subject}
-                          className="border border-slate-300 px-2 py-2 text-center"
+                          className="border border-black px-2 py-2 text-center"
                         >
                           {st.entered > 0 ? `${st.avgPct.toFixed(2)}%` : "-"}
                         </td>
                       ))}
                       <td
                         colSpan={2}
-                        className="border border-slate-300 px-2 py-2"
+                        className="border border-black px-2 py-2"
                       />
                     </tr>
                   </>
@@ -899,32 +899,32 @@ export function AwardRollClient({
             </table>
           </div>
 
-          {/* Class Summary */}
+          {/* Pure Black & White Class Summary */}
           {!blankPrintMode && (
-            <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-5">
+            <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-black bg-white p-4 text-xs text-black sm:grid-cols-5">
               <div>
-                <p className="text-slate-500">Total Students</p>
-                <p className="font-bold text-[#0F2942]">{students.length}</p>
+                <p className="font-semibold text-neutral-700">Total Students</p>
+                <p className="font-extrabold text-black">{students.length}</p>
               </div>
               <div>
-                <p className="text-slate-500">Marks Obtained / Max</p>
-                <p className="font-bold text-[#0F2942]">
+                <p className="font-semibold text-neutral-700">Marks Obtained / Max</p>
+                <p className="font-extrabold text-black">
                   {summary.totalObtainedAll} / {summary.totalMaxAll}
                 </p>
               </div>
               <div>
-                <p className="text-slate-500">Overall Class %</p>
-                <p className="font-bold text-emerald-700">
+                <p className="font-semibold text-neutral-700">Overall Class %</p>
+                <p className="font-extrabold text-black">
                   {summary.overallPct}%
                 </p>
               </div>
               <div>
-                <p className="text-slate-500">Best Subject</p>
-                <p className="font-bold text-[#0F2942]">{summary.bestSubject}</p>
+                <p className="font-semibold text-neutral-700">Best Subject</p>
+                <p className="font-extrabold text-black">{summary.bestSubject}</p>
               </div>
               <div>
-                <p className="text-slate-500">Lowest Subject</p>
-                <p className="font-bold text-rose-700">
+                <p className="font-semibold text-neutral-700">Lowest Subject</p>
+                <p className="font-extrabold text-black">
                   {summary.lowestSubject}
                 </p>
               </div>
@@ -932,7 +932,7 @@ export function AwardRollClient({
           )}
 
           {/* Official Signature Footer */}
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-6 px-2 pt-4 text-xs font-bold text-slate-700">
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-6 px-2 pt-4 text-xs font-extrabold text-black">
             <span>PREPARED BY ____________________</span>
             <span>CHECKED BY ____________________</span>
             <span>PRINCIPAL ____________________</span>

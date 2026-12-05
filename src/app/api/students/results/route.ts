@@ -72,6 +72,34 @@ export async function GET(request: Request) {
 
   if (
     process.env.NODE_ENV !== "production" &&
+    manualDbId.toUpperCase() === "LOCAL-DEMO"
+  ) {
+    return privateJson({
+      student: {
+        id: "manual_local_demo",
+        referenceId: "",
+        isManualEntry: true,
+        rollNumber: 14,
+        studentName: "MOHD ARSLAN",
+        fatherName: "ABDUL RASHID",
+        motherName: "",
+        gender: "",
+        dateOfBirth: "",
+        currentClass: "8th",
+        academicYear: "2026-27",
+        subjects: "",
+        photoData: null,
+        status: "Manual",
+      },
+      session: "2026-27",
+      defaultSubjects: getSubjectsForClass("8th"),
+      isStaffViewer: true,
+      exams: LOCAL_DEMO_EXAMS,
+    });
+  }
+
+  if (
+    process.env.NODE_ENV !== "production" &&
     (queryRefId === "EMPHSS-DEMO" ||
       stuSession?.referenceId === "EMPHSS-DEMO" ||
       stuSession?.studentId === LOCAL_DEMO_STUDENT.id)
