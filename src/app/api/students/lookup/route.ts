@@ -3,6 +3,206 @@ import { checkRateLimit, getClientIp, resetRateLimit } from "@/lib/rate-limit";
 import { signStudentToken, STUDENT_COOKIE_NAME } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { LOCAL_DEMO_STUDENT } from "@/lib/local-demo";
+import { CLASS_ORDER, parseClassSelection } from "@/lib/constants";
+
+/**
+ * Normalizes any Date of Birth string ("YYYY-MM-DD", "DD-MM-YYYY", "D/M/YYYY")
+ * into canonical "YYYY-MM-DD" so format differences never cause false rejections.
+ */
+function normalizeDob(raw: string): string {
+  const s = raw.trim();
+  const iso = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (iso) {
+    return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
+  }
+  const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+  }
+  return s;
+}
+
+function normalizeMobile(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+}
+
+function normalizeReferenceId(raw: string): string {
+  const cleaned = raw.trim().toUpperCase().replace(/\s+/g, "");
+  if (!cleaned) return "";
+  if (cleaned === "EMPHSS-DEMO") return cleaned;
+  const digitsMatch = cleaned.match(/^(?:EMPHSS[-_]?)?(\d+)$/);
+  if (digitsMatch) {
+    const numStr = digitsMatch[1].replace(/^0+/, "") || "0";
+    const padded = numStr.length < 3 ? numStr.padStart(3, "0") : numStr;
+    return `EMPHSS-${padded}`;
+  }
+  return cleaned;
+}
+
+const HONORIFIC_PREFIXES = /^(mrs|mst|smt|miss|ms|mohtarma|late)\b\s*/i;
+const COMMON_SURNAME_SUFFIXES = new Set([
+  "kouser",
+  "kosser",
+  "koser",
+  "kousser",
+  "kauser",
+  "kausar",
+  "kousar",
+  "akhter",
+  "akther",
+  "akhtar",
+  "begum",
+  "bagum",
+  "beguem",
+  "bano",
+  "banoo",
+  "bibi",
+  "bi",
+  "jan",
+  "jhan",
+  "jhon",
+  "khatoon",
+  "khatun",
+  "ara",
+  "parveen",
+  "perveen",
+  "jabeen",
+  "nisa",
+  "unnisa",
+]);
+
+function cleanMotherTokens(raw: string): { full: string; core: string } {
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/0/g, "o")
+    .replace(/1/g, "i")
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(HONORIFIC_PREFIXES, "")
+    .trim();
+
+  if (!cleaned) return { full: "", core: "" };
+  const tokens = cleaned.split(" ").filter(Boolean);
+  // Strip trailing "un nisa" or common surname suffixes while keeping at least the first token
+  const coreTokens = [...tokens];
+  while (
+    coreTokens.length > 1 &&
+    COMMON_SURNAME_SUFFIXES.has(coreTokens[coreTokens.length - 1])
+  ) {
+    coreTokens.pop();
+  }
+  if (coreTokens.length > 1 && coreTokens[coreTokens.length - 1] === "un") {
+    coreTokens.pop();
+  }
+  return {
+    full: tokens.join(" "),
+    core: coreTokens.join(" "),
+  };
+}
+
+function phoneticKey(s: string): string {
+  return s
+    .replace(/ee/g, "i")
+    .replace(/oo/g, "u")
+    .replace(/aa/g, "a")
+    .replace(/ou/g, "o")
+    .replace(/au/g, "o")
+    .replace(/ph/g, "f")
+    .replace(/th/g, "t")
+    .replace(/kh/g, "k")
+    .replace(/sh/g, "s")
+    .replace(/q/g, "k")
+    .replace(/z/g, "j")
+    .replace(/y/g, "i")
+    .replace(/(.)\1+/g, "$1")
+    .replace(/\s+/g, "");
+}
+
+function damerauLevenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  const dp: number[][] = Array.from({ length: m + 1 }, () =>
+    new Array(n + 1).fill(0)
+  );
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+      if (
+        i > 1 &&
+        j > 1 &&
+        a[i - 1] === b[j - 2] &&
+        a[i - 2] === b[j - 1]
+      ) {
+        dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return dp[m][n];
+}
+
+function isMotherNameMatch(dbMotherName: string, inputMotherName: string): boolean {
+  const db = cleanMotherTokens(dbMotherName);
+  const inp = cleanMotherTokens(inputMotherName);
+  if (!db.full || !inp.full) return false;
+
+  if (db.full === inp.full || db.core === inp.core) return true;
+  if (
+    db.full.replace(/\s+/g, "") === inp.full.replace(/\s+/g, "") ||
+    db.core.replace(/\s+/g, "") === inp.core.replace(/\s+/g, "")
+  ) {
+    return true;
+  }
+
+  // Compare first given name if >= 3 chars
+  const dbFirst = db.core.split(" ")[0] || "";
+  const inpFirst = inp.core.split(" ")[0] || "";
+  if (dbFirst.length >= 3 && dbFirst === inpFirst) return true;
+
+  // Phonetic & small typo tolerance (e.g. SHAHDIA vs SHAHIDA, RAHEELA vs RAHILA, RUBINA vs RABINA)
+  const pDb = phoneticKey(db.core);
+  const pInp = phoneticKey(inp.core);
+  if (pDb.length >= 3 && pDb === pInp) return true;
+
+  const compactDb = db.core.replace(/\s+/g, "");
+  const compactInp = inp.core.replace(/\s+/g, "");
+  const minLen = Math.min(compactDb.length, compactInp.length);
+  if (minLen >= 5 && damerauLevenshtein(compactDb, compactInp) <= 2) {
+    return true;
+  }
+  if (minLen >= 4 && damerauLevenshtein(compactDb, compactInp) <= 1) {
+    return true;
+  }
+  if (
+    Math.min(pDb.length, pInp.length) >= 4 &&
+    damerauLevenshtein(pDb, pInp) <= 1
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function getCandidateClasses(selectedClass: string): string[] {
+  const trimmed = selectedClass.trim();
+  if (!trimmed) return [];
+  const { baseClass } = parseClassSelection(trimmed);
+  const siblings = CLASS_ORDER.filter(
+    (cls) => parseClassSelection(cls).baseClass === baseClass
+  );
+  return Array.from(new Set([trimmed, ...siblings]));
+}
 
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
@@ -16,7 +216,7 @@ export async function POST(request: Request) {
       body.lookupMode === "class_roll" ? "class_roll" : "reference_id";
     const referenceId =
       typeof body.referenceId === "string"
-        ? body.referenceId.trim().toUpperCase()
+        ? normalizeReferenceId(body.referenceId)
         : "";
     const currentClass =
       typeof body.currentClass === "string" ? body.currentClass.trim() : "";
@@ -28,15 +228,13 @@ export async function POST(request: Request) {
         : Number.NaN;
 
     const dateOfBirth =
-      typeof body.dateOfBirth === "string" ? body.dateOfBirth.trim() : "";
+      typeof body.dateOfBirth === "string" ? normalizeDob(body.dateOfBirth) : "";
     const mobileNumber =
       typeof body.mobileNumber === "string"
-        ? body.mobileNumber.replace(/\D/g, "")
+        ? normalizeMobile(body.mobileNumber)
         : "";
     const motherName =
-      typeof body.motherName === "string"
-        ? body.motherName.trim().toLowerCase()
-        : "";
+      typeof body.motherName === "string" ? body.motherName.trim() : "";
 
     if (!dateOfBirth || !/^\d{10}$/.test(mobileNumber) || !motherName) {
       return privateJson(
@@ -70,12 +268,13 @@ export async function POST(request: Request) {
       );
     }
 
+    const { baseClass } = parseClassSelection(currentClass);
     const identifierKey =
       lookupMode === "class_roll"
-        ? `${currentClass}#${rollNumber}`
+        ? `${baseClass || currentClass}#${rollNumber}`
         : referenceId;
     const rateKey = `stu-lookup:${ip}:${identifierKey}`;
-    const rl = await checkRateLimit(rateKey, 6, 15 * 60_000);
+    const rl = await checkRateLimit(rateKey, 10, 15 * 60_000);
     if (!rl.allowed) {
       return privateJson(
         {
@@ -88,6 +287,8 @@ export async function POST(request: Request) {
     }
 
     let student = null;
+    let partialHintError: string | null = null;
+
     if (
       process.env.NODE_ENV !== "production" &&
       ((lookupMode === "reference_id" && referenceId === "EMPHSS-DEMO") ||
@@ -100,55 +301,109 @@ export async function POST(request: Request) {
         ReturnType<typeof prisma.student.findUnique>
       >;
     } else if (lookupMode === "class_roll") {
-      const candidates = await prisma.student.findMany({
+      const candidateClasses = getCandidateClasses(currentClass);
+      const classPool = await prisma.student.findMany({
         where: {
-          currentClass,
-          rollNumber,
-          dateOfBirth,
-          mobileNumber,
+          currentClass: { in: candidateClasses },
         },
       });
+
+      // Sort so exact selected section/stream comes before sibling section/stream
+      const orderedPool = [...classPool].sort((a, b) => {
+        const aExact = a.currentClass === currentClass ? 0 : 1;
+        const bExact = b.currentClass === currentClass ? 0 : 1;
+        return aExact - bExact;
+      });
+
+      // 1. Primary match: Roll No + DOB + Mobile + Mother's Name (exact section first, then sibling section/stream)
       student =
-        candidates.find(
-          (c) => c.motherName.trim().toLowerCase() === motherName
+        orderedPool.find(
+          (c) =>
+            c.rollNumber === rollNumber &&
+            normalizeDob(c.dateOfBirth) === dateOfBirth &&
+            normalizeMobile(c.mobileNumber) === mobileNumber &&
+            isMotherNameMatch(c.motherName, motherName)
         ) ?? null;
+
+      // 2. Safe unique fallback: If parent entered wrong/updated Roll No in the right Class,
+      //    but DOB + 10-digit Mobile + Mother's Name uniquely identify 1 student in that Class
+      if (!student) {
+        const rollFallbackMatches = orderedPool.filter(
+          (c) =>
+            normalizeDob(c.dateOfBirth) === dateOfBirth &&
+            normalizeMobile(c.mobileNumber) === mobileNumber &&
+            isMotherNameMatch(c.motherName, motherName)
+        );
+        if (rollFallbackMatches.length === 1) {
+          student = rollFallbackMatches[0];
+        }
+      }
+
+      // 3. Diagnostic hint when Class + Roll + Mobile match, so parent knows WHICH single field didn't match
+      if (!student) {
+        const sameRollAndMobile = orderedPool.find(
+          (c) =>
+            c.rollNumber === rollNumber &&
+            normalizeMobile(c.mobileNumber) === mobileNumber
+        );
+        if (sameRollAndMobile) {
+          const dobOk = normalizeDob(sameRollAndMobile.dateOfBirth) === dateOfBirth;
+          const motherOk = isMotherNameMatch(sameRollAndMobile.motherName, motherName);
+          if (!dobOk && motherOk) {
+            partialHintError =
+              "Class, Roll No., Mobile Number & Mother's Name matched, but the Date of Birth did not match our school record. Please check the Date of Birth filled during registration (or ask your Class Teacher).";
+          } else if (dobOk && !motherOk) {
+            partialHintError =
+              "Class, Roll No., Date of Birth & Mobile Number matched, but Mother's Name did not match our school record. Please check the spelling entered during registration.";
+          }
+        }
+      }
     } else {
       const found = await prisma.student.findUnique({
         where: { referenceId },
       });
-      if (
-        found &&
-        found.dateOfBirth === dateOfBirth &&
-        found.mobileNumber === mobileNumber &&
-        found.motherName.trim().toLowerCase() === motherName
-      ) {
-        student = found;
+      if (found) {
+        const dobOk = normalizeDob(found.dateOfBirth) === dateOfBirth;
+        const mobOk = normalizeMobile(found.mobileNumber) === mobileNumber;
+        const motherOk = isMotherNameMatch(found.motherName, motherName);
+        if (dobOk && mobOk && motherOk) {
+          student = found;
+        } else if (mobOk && motherOk && !dobOk) {
+          partialHintError =
+            "Student ID, Mobile Number & Mother's Name matched, but the Date of Birth did not match our school record.";
+        } else if (mobOk && dobOk && !motherOk) {
+          partialHintError =
+            "Student ID, Date of Birth & Mobile Number matched, but Mother's Name did not match our school record.";
+        }
       }
     }
 
     if (!student) {
       // Check if this student's ID was deleted by Teacher or Admin and show the exact deletion reason
-      const deletedMatch = await prisma.deletedStudentNotice.findFirst({
+      const candidateClasses =
+        lookupMode === "class_roll" ? getCandidateClasses(currentClass) : [];
+      const deletedCandidates = await prisma.deletedStudentNotice.findMany({
         where:
           lookupMode === "class_roll"
             ? {
-                currentClass,
+                currentClass: { in: candidateClasses },
                 rollNumber,
-                dateOfBirth,
-                mobileNumber,
               }
             : {
                 referenceId,
-                dateOfBirth,
-                mobileNumber,
               },
         orderBy: { deletedAt: "desc" },
+        take: 10,
       });
 
-      if (
-        deletedMatch &&
-        deletedMatch.motherName.trim().toLowerCase() === motherName
-      ) {
+      const deletedMatch = deletedCandidates.find(
+        (d) =>
+          normalizeDob(d.dateOfBirth) === dateOfBirth &&
+          normalizeMobile(d.mobileNumber) === mobileNumber &&
+          isMotherNameMatch(d.motherName, motherName)
+      );
+
+      if (deletedMatch) {
         return privateJson(
           {
             deletedNotice: deletedMatch,
@@ -161,9 +416,10 @@ export async function POST(request: Request) {
       return privateJson(
         {
           error:
-            lookupMode === "class_roll"
-              ? "Details did not match. Please check your Class, Roll No., Date of Birth, Parent Mobile Number, and Mother's Name."
-              : "Details did not match. Please check your Student ID, Date of Birth, Parent Mobile Number, and Mother's Name.",
+            partialHintError ??
+            (lookupMode === "class_roll"
+              ? "Details did not match. Please check your Class (and Section/Stream), Roll No., Date of Birth, Parent Mobile Number, and Mother's Name."
+              : "Details did not match. Please check your Student ID, Date of Birth, Parent Mobile Number, and Mother's Name."),
         },
         { status: 401 }
       );

@@ -856,8 +856,8 @@ export function StudentPortalClient({
               {(parseClassSelection(currentClass).baseClass === "UKG" ||
                 parseClassSelection(currentClass).baseClass === "2nd" ||
                 parseClassSelection(currentClass).baseClass === "3rd") && (
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
-                  <span className="pl-2 text-xs font-bold text-slate-500">
+                <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-1.5">
+                  <span className="pl-2 text-xs font-extrabold text-amber-900">
                     Section:
                   </span>
                   <div className="grid flex-1 grid-cols-2 gap-1.5">
@@ -872,7 +872,7 @@ export function StudentPortalClient({
                           onClick={() => setCurrentClass(full)}
                           className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
                             active
-                              ? "bg-[#0F2942] text-white shadow-2xs"
+                              ? "bg-[#0F2942] text-amber-300 shadow-2xs"
                               : "bg-white text-slate-700 hover:bg-slate-100"
                           }`}
                         >
@@ -886,8 +886,8 @@ export function StudentPortalClient({
 
               {(parseClassSelection(currentClass).baseClass === "11th" ||
                 parseClassSelection(currentClass).baseClass === "12th") && (
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
-                  <span className="pl-2 text-xs font-bold text-slate-500">
+                <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-1.5">
+                  <span className="pl-2 text-xs font-extrabold text-amber-900">
                     Stream:
                   </span>
                   <div className="grid flex-1 grid-cols-2 gap-1.5">
@@ -902,7 +902,7 @@ export function StudentPortalClient({
                           onClick={() => setCurrentClass(full)}
                           className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
                             active
-                              ? "bg-[#0F2942] text-white shadow-2xs"
+                              ? "bg-[#0F2942] text-amber-300 shadow-2xs"
                               : "bg-white text-slate-700 hover:bg-slate-100"
                           }`}
                         >

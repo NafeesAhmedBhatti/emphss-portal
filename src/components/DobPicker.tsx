@@ -29,8 +29,8 @@ const MONTH_OPTIONS = [
 const CURRENT_YEAR = new Date().getFullYear();
 const YEAR_OPTIONS = [
   { value: "", label: "Year" },
-  ...Array.from({ length: 32 }, (_, i) => {
-    const yr = String(CURRENT_YEAR - 2 - i);
+  ...Array.from({ length: 34 }, (_, i) => {
+    const yr = String(CURRENT_YEAR - 1 - i);
     return { value: yr, label: yr };
   }),
 ];

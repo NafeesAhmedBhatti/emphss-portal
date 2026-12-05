@@ -1,19 +1,25 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  Award,
   Bell,
   Camera,
   CheckCircle2,
+  Clock,
+  CreditCard,
+  FileText,
   Phone,
   Pin,
   Quote,
   ShieldCheck,
   Sparkles,
+  Trophy,
 } from "lucide-react";
 import { prisma, withFastFallback } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { HeroSlider } from "@/components/HeroSlider";
+import { DailyLearningCorner } from "@/components/DailyLearningCorner";
 import { AcademicWingsShowcase } from "@/components/AcademicWingsShowcase";
 import { NoticeBoardAppInstallCard } from "@/components/NotificationCenter";
 import {
@@ -63,6 +69,59 @@ export default async function HomePage() {
         {/* 1. Executive School Hero Banner (Personalized Student Welcome + Animated Glow Border) */}
         <HeroSlider currentSession={currentSession} />
 
+        {/* 1B. Sleek Clickable Quick Action Buttons (2x2 on Mobile, 4-Col on Desktop) */}
+        <section className="mx-auto max-w-6xl px-4 pt-3 pb-2 sm:px-6">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+            <Link
+              href="/results"
+              prefetch={true}
+              className="group flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-[#0F2942] shadow-2xs transition-all hover:border-emerald-400 hover:bg-emerald-100/70 active:scale-[0.97] sm:px-4 sm:py-3"
+            >
+              <span className="flex items-center gap-2 text-xs font-extrabold sm:text-sm">
+                <Award className="h-4 w-4 shrink-0 text-emerald-700" />
+                Exam Results
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-emerald-700 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+
+            <Link
+              href="/hall-of-fame"
+              prefetch={true}
+              className="group flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[#0F2942] shadow-2xs transition-all hover:border-amber-400 hover:bg-amber-100/70 active:scale-[0.97] sm:px-4 sm:py-3"
+            >
+              <span className="flex items-center gap-2 text-xs font-extrabold sm:text-sm">
+                <Trophy className="h-4 w-4 shrink-0 text-amber-600" />
+                Hall of Fame
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-amber-600 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+
+            <Link
+              href="/student"
+              prefetch={true}
+              className="group flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2.5 text-[#0F2942] shadow-2xs transition-all hover:border-sky-400 hover:bg-sky-100/70 active:scale-[0.97] sm:px-4 sm:py-3"
+            >
+              <span className="flex items-center gap-2 text-xs font-extrabold sm:text-sm">
+                <CreditCard className="h-4 w-4 shrink-0 text-sky-700" />
+                My ID Card
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-sky-700 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+
+            <Link
+              href="/register"
+              prefetch={true}
+              className="group flex items-center justify-between gap-2 rounded-xl border border-purple-200 bg-purple-50/70 px-3 py-2.5 text-[#0F2942] shadow-2xs transition-all hover:border-purple-400 hover:bg-purple-100/70 active:scale-[0.97] sm:px-4 sm:py-3"
+            >
+              <span className="flex items-center gap-2 text-xs font-extrabold sm:text-sm">
+                <FileText className="h-4 w-4 shrink-0 text-purple-700" />
+                Student Form
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-purple-700 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          </div>
+        </section>
+
         {/* 2. Digital Notice Board (Placed High for Immediate Daily Student & Parent Access) */}
         <section
           id="notices"
@@ -105,7 +164,13 @@ export default async function HomePage() {
               </div>
             </div>
           ) : (
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div
+              className={`mt-4 grid gap-4 ${
+                autoHolidays.length + notices.length === 1
+                  ? "grid-cols-1"
+                  : "md:grid-cols-2"
+              }`}
+            >
               {autoHolidays.map((h) => {
                 const [y, m, d] = h.date.split("-");
                 const formattedDate = `${d}-${m}-${y}`;
@@ -275,7 +340,10 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* 4. Single-Card Animated Academic Wings & Campus Showcase (Space-Saving on Mobile) */}
+        {/* 4. Student Daily Learning Corner & Live Quiz Champions (High-Engagement Daily Position Below Principal's Desk) */}
+        <DailyLearningCorner />
+
+        {/* 5. Single-Card Animated Academic Wings & Campus Showcase (Space-Saving on Mobile) */}
         <AcademicWingsShowcase />
 
         {/* 5. Simple 3-Step Guide for Parents & Students */}
@@ -361,14 +429,20 @@ export default async function HomePage() {
         {/* 6. School Helpdesk & Official Contacts */}
         <section className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
-            <div className="mb-4">
-              <h2 className="font-heading text-xl font-bold text-[#0F2942] sm:text-2xl">
-                School Helpdesk &amp; Official Contacts
-              </h2>
-              <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                Parents &amp; students can directly tap to call for admissions,
-                fees, or record corrections.
-              </p>
+            <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+              <div>
+                <h2 className="font-heading text-xl font-bold text-[#0F2942] sm:text-2xl">
+                  School Helpdesk &amp; Official Contacts
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+                  Parents &amp; students can directly tap to call for admissions,
+                  fees, or record corrections.
+                </p>
+              </div>
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-900">
+                <Clock className="h-3.5 w-3.5 text-amber-600" />
+                Mon–Sat • 9:00 AM – 2:00 PM
+              </span>
             </div>
 
             <div className="grid gap-3.5 sm:grid-cols-3">
