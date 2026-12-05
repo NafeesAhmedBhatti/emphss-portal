@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Sparkles,
   Trophy,
-  User,
 } from "lucide-react";
 import { generateQrSvgDataUrl } from "@/lib/qr-code";
 import { formatDobDisplay } from "@/lib/constants";
@@ -22,6 +21,7 @@ import type { ExamReportCard } from "@/app/api/students/results/route";
 interface ReportCardStudent {
   id: string;
   referenceId: string;
+  isManualEntry?: boolean;
   rollNumber?: number;
   studentName: string;
   fatherName: string;
@@ -63,17 +63,22 @@ function buildReportQrPayload(
   student: ReportCardStudent,
   exam: ExamReportCard
 ): string {
+  const idPart = student.referenceId
+    ? `ID: ${student.referenceId} | Class: ${student.currentClass} | Roll: ${
+        student.rollNumber ?? "-"
+      }`
+    : `Class: ${student.currentClass} | Roll No: ${student.rollNumber ?? "-"}`;
   return [
     "EMPHSS BAWLI • VERIFIED MARKS CARD",
     `Exam: ${exam.examFullLabel} (${exam.session})`,
     `Student: ${student.studentName}`,
-    `ID: ${student.referenceId} | Class: ${student.currentClass} | Roll: ${
-      student.rollNumber ?? "-"
-    }`,
-    `Father: ${student.fatherName}`,
+    idPart,
+    student.fatherName ? `Father: ${student.fatherName}` : "",
     `Total: ${exam.totalObtained}/${exam.totalMax} (${exam.percentage}%)`,
     `Grade: ${exam.overallGrade} | Result: ${exam.resultStatus}`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function roundRectPath(
@@ -224,7 +229,7 @@ async function renderReportCardCanvasDataUrl(
     161
   );
 
-  // Top-Right Official Certificate ID Badge in Header
+  // Top-Right Official Certificate ID / Roll Number Badge in Header
   roundRectPath(ctx, canvas.width - 246, 54, 190, 104, 12);
   ctx.fillStyle = "rgba(255, 255, 255, 0.09)";
   ctx.fill();
@@ -236,11 +241,19 @@ async function renderReportCardCanvasDataUrl(
   ctx.textAlign = "center";
   ctx.fillStyle = "#FDE68A";
   ctx.font = "bold 11px sans-serif";
-  ctx.fillText("OFFICIAL STUDENT ID", canvas.width - 151, 78);
+  ctx.fillText(
+    student.referenceId ? "OFFICIAL STUDENT ID" : "CLASS ROLL NUMBER",
+    canvas.width - 151,
+    78
+  );
 
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "bold 22px sans-serif";
-  ctx.fillText(student.referenceId, canvas.width - 151, 108);
+  ctx.fillText(
+    student.referenceId || `Roll No. ${student.rollNumber ?? "-"}`,
+    canvas.width - 151,
+    108
+  );
 
   roundRectPath(ctx, canvas.width - 228, 120, 154, 26, 6);
   ctx.fillStyle = "rgba(16, 185, 129, 0.22)";
@@ -258,38 +271,29 @@ async function renderReportCardCanvasDataUrl(
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Student Photo Frame
-  roundRectPath(ctx, 60, 223, 104, 124, 10);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fill();
-  ctx.strokeStyle = "#0F2942";
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
+  // Only draw Student Photo Frame when an actual student photo exists!
+  // For manual unregistered Award Roll students (no ID / no photo), omit photo box cleanly.
+  const hasPhotoBox = Boolean(photoImg);
+  if (hasPhotoBox && photoImg) {
+    roundRectPath(ctx, 60, 223, 104, 124, 10);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.strokeStyle = "#0F2942";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
 
-  if (photoImg) {
     ctx.save();
     roundRectPath(ctx, 62, 225, 100, 120, 8);
     ctx.clip();
     ctx.drawImage(photoImg, 62, 225, 100, 120);
     ctx.restore();
-  } else {
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#0F2942";
-    ctx.font = "bold 28px sans-serif";
-    ctx.fillText(
-      student.studentName.slice(0, 2).toUpperCase(),
-      112,
-      295
-    );
-    ctx.restore();
   }
 
-  // Student Details (2 Clean Columns next to Photo)
-  const infoX = 184;
+  // Student Details (Aligned cleanly at x=64 when photo-less, or x=184 next to photo)
+  const infoX = hasPhotoBox ? 184 : 64;
   ctx.fillStyle = "#0F2942";
   ctx.font = "bold 25px sans-serif";
-  ctx.fillText(student.studentName.slice(0, 30), infoX, 246);
+  ctx.fillText(student.studentName.slice(0, 34), infoX, 246);
 
   // Class & Roll Number Pills (Auto-sized tightly to text width)
   const classLabel = `Class: ${student.currentClass}`;
@@ -313,34 +317,50 @@ async function renderReportCardCanvasDataUrl(
   ctx.fillStyle = "#0F2942";
   ctx.fillText(rollLabel, rollPillX + 12, 275);
 
-  // Parentage & DOB Grid (Extra crisp & prominent names for parents)
+  // Parentage & Available Details Grid (Only render available non-empty details!)
+  const hasMother = Boolean(student.motherName && student.motherName.trim());
+  const hasDob = Boolean(student.dateOfBirth && student.dateOfBirth.trim());
+
   ctx.fillStyle = "#64748B";
   ctx.font = "bold 12px sans-serif";
   ctx.fillText("FATHER'S NAME:", infoX, 308);
   ctx.fillStyle = "#0F2942";
   ctx.font = "bold 16px sans-serif";
-  ctx.fillText(student.fatherName.slice(0, 26), infoX + 114, 308);
+  ctx.fillText((student.fatherName || "—").slice(0, 28), infoX + 114, 308);
 
-  ctx.fillStyle = "#64748B";
-  ctx.font = "bold 12px sans-serif";
-  ctx.fillText("MOTHER'S NAME:", infoX, 336);
-  ctx.fillStyle = "#0F2942";
-  ctx.font = "bold 16px sans-serif";
-  ctx.fillText(student.motherName.slice(0, 26), infoX + 114, 336);
+  if (hasMother) {
+    ctx.fillStyle = "#64748B";
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText("MOTHER'S NAME:", infoX, 336);
+    ctx.fillStyle = "#0F2942";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText(student.motherName.slice(0, 28), infoX + 114, 336);
+  } else {
+    ctx.fillStyle = "#64748B";
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText("EXAM SESSION:", infoX, 336);
+    ctx.fillStyle = "#0F172A";
+    ctx.font = "bold 14.5px sans-serif";
+    ctx.fillText(`${exam.examName} • Session ${exam.session}`, infoX + 114, 336);
+  }
 
-  ctx.fillStyle = "#64748B";
-  ctx.font = "bold 12px sans-serif";
-  ctx.fillText("DATE OF BIRTH:", infoX + 332, 308);
-  ctx.fillStyle = "#0F172A";
-  ctx.font = "bold 14.5px sans-serif";
-  ctx.fillText(formatDobDisplay(student.dateOfBirth), infoX + 440, 308);
+  if (hasDob) {
+    ctx.fillStyle = "#64748B";
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText("DATE OF BIRTH:", infoX + 332, 308);
+    ctx.fillStyle = "#0F172A";
+    ctx.font = "bold 14.5px sans-serif";
+    ctx.fillText(formatDobDisplay(student.dateOfBirth), infoX + 440, 308);
+  }
 
-  ctx.fillStyle = "#64748B";
-  ctx.font = "bold 12px sans-serif";
-  ctx.fillText("EXAM SESSION:", infoX + 332, 336);
-  ctx.fillStyle = "#0F172A";
-  ctx.font = "bold 14.5px sans-serif";
-  ctx.fillText(`${exam.examName} • Session ${exam.session}`, infoX + 440, 336);
+  if (hasMother) {
+    ctx.fillStyle = "#64748B";
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText("EXAM SESSION:", infoX + 332, 336);
+    ctx.fillStyle = "#0F172A";
+    ctx.font = "bold 14.5px sans-serif";
+    ctx.fillText(`${exam.examName} • Session ${exam.session}`, infoX + 440, 336);
+  }
 
   // Right Royal Executive Score Box inside Profile Strip
   roundRectPath(ctx, canvas.width - 256, 222, 196, 126, 12);
@@ -779,8 +799,13 @@ export function StudentReportCard({
     try {
       const dataUrl = await renderReportCardCanvasDataUrl(student, activeExam);
       if (!dataUrl) return;
+      const filePrefix = student.referenceId
+        ? student.referenceId
+        : `Class-${student.currentClass.replace(/\s+/g, "")}-Roll-${
+            student.rollNumber ?? "X"
+          }`;
       const a = document.createElement("a");
-      a.download = `${student.referenceId}-${student.studentName.replace(
+      a.download = `${filePrefix}-${student.studentName.replace(
         /\s+/g,
         "_"
       )}-${activeExam.examName}-Marks-Certificate.png`;
@@ -806,7 +831,7 @@ export function StudentReportCard({
         win.document.write(`<!DOCTYPE html>
 <html>
 <head>
-  <title>${student.referenceId} — ${activeExam.examFullLabel} Marks Certificate</title>
+  <title>${student.referenceId || `Roll No. ${student.rollNumber ?? "-"} — ${student.studentName}`} — ${activeExam.examFullLabel} Marks Certificate</title>
   <style>
     @page { size: A4 portrait; margin: 10mm; }
     body { margin: 0; padding: 12px; display: flex; justify-content: center; background: #fff; font-family: sans-serif; }
@@ -923,10 +948,10 @@ export function StudentReportCard({
 
             <div className="hidden shrink-0 rounded-2xl border border-amber-400/50 bg-white/10 px-3.5 py-2 text-right sm:block">
               <p className="text-[9.5px] font-extrabold tracking-widest text-amber-200 uppercase">
-                Student ID
+                {student.referenceId ? "Student ID" : "Roll Number"}
               </p>
               <p className="font-heading text-sm font-extrabold text-white">
-                {student.referenceId}
+                {student.referenceId || `Roll No. ${student.rollNumber ?? "-"}`}
               </p>
               <span className="mt-0.5 inline-block rounded bg-emerald-400/20 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-300">
                 ✓ VERIFIED
@@ -940,20 +965,17 @@ export function StudentReportCard({
           <div className="flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-3.5">
               <div className="flex min-w-0 items-center gap-3.5">
-                <div className="h-17 w-15 shrink-0 overflow-hidden rounded-2xl border-2 border-[#0F2942] bg-white shadow-xs sm:h-20 sm:w-17">
-                  {student.photoData ? (
-                    // eslint-disable-next-line @next/next/no-img-element
+                {/* Strictly render photo box ONLY when student has a photo (no empty photo frame for manual unregistered entries!) */}
+                {student.photoData && (
+                  <div className="h-17 w-15 shrink-0 overflow-hidden rounded-2xl border-2 border-[#0F2942] bg-white shadow-xs sm:h-20 sm:w-17">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={student.photoData}
                       alt={student.studentName}
                       className="h-full w-full object-cover"
                     />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-slate-400">
-                      <User className="h-6 w-6" />
-                    </div>
-                  )}
-                </div>
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="rounded-md bg-[#0F2942] px-2.5 py-0.5 text-[10.5px] font-bold text-amber-300 shadow-2xs">
@@ -964,23 +986,40 @@ export function StudentReportCard({
                         Roll No: {student.rollNumber}
                       </span>
                     )}
-                    <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
-                      {student.referenceId}
-                    </span>
+                    {student.referenceId && (
+                      <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
+                        {student.referenceId}
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-heading mt-1 text-base font-extrabold text-[#0F2942] sm:text-xl">
                     {student.studentName}
                   </h3>
                   <div className="mt-1 flex flex-wrap gap-x-3.5 gap-y-0.5 text-xs text-slate-600 sm:text-sm">
-                    <span>
-                      Father&apos;s Name: <strong className="font-extrabold text-[#0F2942]">{student.fatherName}</strong>
-                    </span>
-                    <span>
-                      Mother&apos;s Name: <strong className="font-extrabold text-[#0F2942]">{student.motherName}</strong>
-                    </span>
-                    <span>
-                      DOB: <strong className="font-bold text-slate-800">{formatDobDisplay(student.dateOfBirth)}</strong>
-                    </span>
+                    {student.fatherName && (
+                      <span>
+                        Father&apos;s Name:{" "}
+                        <strong className="font-extrabold text-[#0F2942]">
+                          {student.fatherName}
+                        </strong>
+                      </span>
+                    )}
+                    {student.motherName && (
+                      <span>
+                        Mother&apos;s Name:{" "}
+                        <strong className="font-extrabold text-[#0F2942]">
+                          {student.motherName}
+                        </strong>
+                      </span>
+                    )}
+                    {student.dateOfBirth && (
+                      <span>
+                        DOB:{" "}
+                        <strong className="font-bold text-slate-800">
+                          {formatDobDisplay(student.dateOfBirth)}
+                        </strong>
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

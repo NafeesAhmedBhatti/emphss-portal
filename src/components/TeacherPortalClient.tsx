@@ -10,6 +10,7 @@ import {
   BadgeCheck,
   BarChart3,
   BellRing,
+  CalendarCheck2,
   Camera,
   Check,
   CheckCircle2,
@@ -26,6 +27,7 @@ import {
   Trash2,
   User,
   UserPlus,
+  Wallet,
   X,
 } from "lucide-react";
 import {
@@ -41,10 +43,13 @@ import { compressStudentPhoto } from "@/lib/image-utils";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { AwardRollClient } from "@/components/AwardRollClient";
+import { ClassMarksCardsPanel } from "@/components/ClassMarksCardsPanel";
 import { CustomSelect } from "@/components/CustomSelect";
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
 import { SchoolMonitoringTab } from "@/components/SchoolMonitoringTab";
 import { NotificationBellButton } from "@/components/NotificationCenter";
+import { TeacherLeavePanel } from "@/components/TeacherLeavePanel";
+import { SchoolFinancePanel } from "@/components/SchoolFinancePanel";
 
 const TEACHER_SUBJECT_SUGGESTIONS = [
   "English",
@@ -223,15 +228,25 @@ export function TeacherPortalClient({
     };
   }, [mobileMenuOpen]);
   const [activeTab, setActiveTab] = useState<
-    "profile" | "monitoring" | "approvals" | "students" | "award-roll" | "developer"
+    | "profile"
+    | "monitoring"
+    | "approvals"
+    | "students"
+    | "award-roll"
+    | "marks-cards"
+    | "leave"
+    | "finance"
+    | "developer"
   >(() =>
     initialTab === "monitoring" ||
     initialTab === "approvals" ||
     initialTab === "students" ||
-    initialTab === "award-roll"
+    initialTab === "award-roll" ||
+    initialTab === "marks-cards"
       ? initialTab
       : "profile"
   );
+  const [pendingLeavesCount, setPendingLeavesCount] = useState<number>(0);
   const [students, setStudents] = useState<TeacherStudentLookupItem[]>(
     initialActiveStudents
   );
@@ -379,6 +394,22 @@ export function TeacherPortalClient({
     if (!activeTeacher) return false;
     return /principal|office|admin/i.test(activeTeacher.roleSummary || "");
   }, [activeTeacher]);
+
+  const canManageFinance = useMemo(() => {
+    if (!activeTeacher) return false;
+    return /accountant|fee section/i.test(activeTeacher.roleSummary || "");
+  }, [activeTeacher]);
+
+  const canMonitorFinance = useMemo(() => {
+    if (!activeTeacher) return false;
+    const role = (activeTeacher.roleSummary || "").trim().toLowerCase();
+    return (
+      canManageFinance ||
+      role === "principal" ||
+      role.includes("office") ||
+      role.includes("administrative")
+    );
+  }, [activeTeacher, canManageFinance]);
 
   function selectActiveTeacher(id: string) {
     const target = teachers.find((t) => t.id === id);
@@ -948,9 +979,9 @@ export function TeacherPortalClient({
           </div>
         </div>
 
-        {/* Mobile & Desktop Quick Sub-Navigation Tabs */}
-        <div className="border-t border-white/10 bg-[#0B2034]">
-          <div className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-3 py-2 sm:px-6">
+        {/* Desktop Quick Sub-Navigation Tabs (Hidden on Mobile — replaced by Bottom Tab Bar) */}
+        <div className="hidden border-t border-white/10 bg-[#0B2034] md:block">
+          <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-6 py-2">
             <button
               type="button"
               onClick={() => setActiveTab("profile")}
@@ -1013,6 +1044,49 @@ export function TeacherPortalClient({
               <ClipboardList className="h-3.5 w-3.5" />
               Award Roll{activeTeacher?.formTeacherClass ? ` (${activeTeacher.formTeacherClass})` : ""}
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("marks-cards")}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                activeTab === "marks-cards"
+                  ? "bg-amber-500 text-[#0F2942]"
+                  : "text-amber-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <Award className="h-3.5 w-3.5" />
+              Marks Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("leave")}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                activeTab === "leave"
+                  ? "bg-amber-500 text-[#0F2942]"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <CalendarCheck2 className="h-3.5 w-3.5" />
+              Leave
+              {pendingLeavesCount > 0 && (
+                <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                  {pendingLeavesCount}
+                </span>
+              )}
+            </button>
+            {canMonitorFinance && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("finance")}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                  activeTab === "finance"
+                    ? "bg-amber-500 text-[#0F2942]"
+                    : "text-emerald-300 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <Wallet className="h-3.5 w-3.5" />
+                {canManageFinance ? "Accounts & Budget" : "Finance Monitor"}
+              </button>
+            )}
           </div>
         </div>
 
@@ -1100,6 +1174,58 @@ export function TeacherPortalClient({
                   ? ` (${activeTeacher.formTeacherClass})`
                   : ""}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("marks-cards");
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                  activeTab === "marks-cards"
+                    ? "bg-amber-500 text-[#0F2942]"
+                    : "text-amber-300 hover:bg-white/10"
+                }`}
+              >
+                <Award className="h-4 w-4" />
+                Marks Cards (Roll No. Wise)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("leave");
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                  activeTab === "leave"
+                    ? "bg-amber-500 text-[#0F2942]"
+                    : "text-slate-200 hover:bg-white/10"
+                }`}
+              >
+                <CalendarCheck2 className="h-4 w-4" />
+                Leave
+                {pendingLeavesCount > 0 && (
+                  <span className="ml-auto rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                    {pendingLeavesCount}
+                  </span>
+                )}
+              </button>
+              {canMonitorFinance && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("finance");
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                    activeTab === "finance"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-emerald-300 hover:bg-white/10"
+                  }`}
+                >
+                  <Wallet className="h-4 w-4" />
+                  {canManageFinance ? "Accounts & Budget" : "Finance Monitor"}
+                </button>
+              )}
               <Link
                 href="/"
                 onClick={() => setMobileMenuOpen(false)}
@@ -2022,6 +2148,21 @@ export function TeacherPortalClient({
         </>
       )}
 
+      {/* TAB: School Accounts, Fees & Daily Budget (Accountant + Principal/Office Monitoring) */}
+      {activeTab === "finance" && canMonitorFinance && (
+        <SchoolFinancePanel readOnly={!canManageFinance} />
+      )}
+
+      {/* TAB: Teacher Leave & Principal Approvals */}
+      {activeTab === "leave" && (
+        <div className="mb-20">
+          <TeacherLeavePanel
+            mode="teacher"
+            onPendingCountChange={setPendingLeavesCount}
+          />
+        </div>
+      )}
+
       {/* TAB: Executive & Office School Monitoring (Principal & Office/Administrative Staff Only) */}
       {activeTab === "monitoring" && canAccessSchoolMonitor && activeTeacher && (
         <SchoolMonitoringTab
@@ -2514,22 +2655,41 @@ export function TeacherPortalClient({
         </div>
       )}
 
-      {/* TAB 3: Award Roll (Strictly for Form Teacher's Class) */}
-      {activeTab === "award-roll" && (
+      {/* TAB 3 & 4: Award Roll & Roll-Number-Wise Marks Cards */}
+      {(activeTab === "award-roll" || activeTab === "marks-cards") && (
         <div className="space-y-4">
-          {role === "admin" && teachers.length > 0 && (
-            <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div>
-                <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                  Examination Award Roll
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Each Form Teacher can view, save, and print the Award Roll
-                  strictly for their own Form Teacher class.
-                </p>
-              </div>
+          {/* Quick 2-Tab Switcher between Award Roll Sheet & Roll-Number-Wise Marks Cards */}
+          <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xs">
+            <div className="grid flex-1 grid-cols-2 gap-1.5 sm:max-w-md">
+              <button
+                type="button"
+                onClick={() => setActiveTab("award-roll")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition-all ${
+                  activeTab === "award-roll"
+                    ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <ClipboardList className="h-3.5 w-3.5 shrink-0" />
+                <span>Award Roll Sheet</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("marks-cards")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition-all ${
+                  activeTab === "marks-cards"
+                    ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <Award className="h-3.5 w-3.5 shrink-0" />
+                <span>Marks Cards (Roll Wise)</span>
+              </button>
+            </div>
+
+            {role === "admin" && teachers.length > 0 && (
               <CustomSelect
-                ariaLabel="Select Teacher for Award Roll"
+                ariaLabel="Select Teacher for Results"
                 value={activeTeacher?.id ?? ""}
                 onChange={selectActiveTeacher}
                 size="sm"
@@ -2543,23 +2703,47 @@ export function TeacherPortalClient({
                     : "No Form Teacher Class",
                 }))}
               />
-            </div>
-          )}
+            )}
+          </div>
 
-          {!activeTeacher?.formTeacherClass ? (
-            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center">
-              <ClipboardList className="mx-auto h-10 w-10 text-slate-300" />
-              <p className="font-heading mt-3 text-base font-bold text-slate-700">
-                No Form Teacher Class Assigned
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Edit your profile in &ldquo;My Profile &amp; ID Card&rdquo; and
-                select your <strong>Form Teacher Of (1st Period Class)</strong>{" "}
-                to unlock your class&apos;s Award Roll.
-              </p>
-            </div>
+          {activeTab === "award-roll" ? (
+            !activeTeacher?.formTeacherClass ? (
+              <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center">
+                <ClipboardList className="mx-auto h-10 w-10 text-slate-300" />
+                <p className="font-heading mt-3 text-base font-bold text-slate-700">
+                  No Form Teacher Class Assigned
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Edit your profile in &ldquo;My Profile &amp; ID Card&rdquo; and
+                  select your <strong>Form Teacher Of (1st Period Class)</strong>{" "}
+                  to unlock your class&apos;s Award Roll.
+                </p>
+              </div>
+            ) : (
+              <AwardRollClient formTeacherClass={activeTeacher.formTeacherClass} />
+            )
           ) : (
-            <AwardRollClient formTeacherClass={activeTeacher.formTeacherClass} />
+            <ClassMarksCardsPanel
+              availableClasses={Array.from(
+                new Set([
+                  ...(activeTeacher?.formTeacherClass &&
+                  activeTeacher.formTeacherClass !== "None"
+                    ? [activeTeacher.formTeacherClass]
+                    : []),
+                  ...activeTeacherClasses,
+                  ...(role === "admin" ||
+                  /^principal$/i.test((activeTeacher?.roleSummary || "").trim())
+                    ? [...CLASS_ORDER]
+                    : []),
+                ])
+              )}
+              defaultClass={
+                activeTeacher?.formTeacherClass &&
+                activeTeacher.formTeacherClass !== "None"
+                  ? activeTeacher.formTeacherClass
+                  : activeTeacherClasses[0]
+              }
+            />
           )}
         </div>
       )}
@@ -2959,6 +3143,147 @@ export function TeacherPortalClient({
           </form>
         </div>
       )}
+      {/* Mobile Native-Style Bottom Navigation Bar */}
+      <nav
+        aria-label="Teacher Mobile Navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-1.5 pt-1.5 pb-2 shadow-[0_-4px_20px_rgba(15,41,66,0.08)] backdrop-blur-md md:hidden"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("profile");
+              setMobileMenuOpen(false);
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+              activeTab === "profile"
+                ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                : "text-slate-500 active:bg-slate-100"
+            }`}
+          >
+            <User className={`h-4 w-4 ${activeTab === "profile" ? "text-amber-400" : "text-slate-500"}`} />
+            <span className="truncate">Profile</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab(canAccessSchoolMonitor ? "monitoring" : "students");
+              setMobileMenuOpen(false);
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+              activeTab === "monitoring" || activeTab === "students"
+                ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                : "text-slate-500 active:bg-slate-100"
+            }`}
+          >
+            {canAccessSchoolMonitor ? (
+              <BarChart3
+                className={`h-4 w-4 ${
+                  activeTab === "monitoring" ? "text-amber-400" : "text-slate-500"
+                }`}
+              />
+            ) : (
+              <Search
+                className={`h-4 w-4 ${
+                  activeTab === "students" ? "text-amber-400" : "text-slate-500"
+                }`}
+              />
+            )}
+            <span className="truncate">
+              {canAccessSchoolMonitor ? "Monitor" : "Students"}
+            </span>
+          </button>
+
+          {canMonitorFinance ? (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("finance");
+                setMobileMenuOpen(false);
+              }}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+                activeTab === "finance"
+                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                  : "text-slate-500 active:bg-slate-100"
+              }`}
+            >
+              <Wallet
+                className={`h-4 w-4 ${activeTab === "finance" ? "text-amber-400" : "text-slate-500"}`}
+              />
+              <span className="truncate">Accounts</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("approvals");
+                setMobileMenuOpen(false);
+              }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+                activeTab === "approvals"
+                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                  : "text-slate-500 active:bg-slate-100"
+              }`}
+            >
+              <CheckCircle2
+                className={`h-4 w-4 ${activeTab === "approvals" ? "text-amber-400" : "text-slate-500"}`}
+              />
+              <span className="truncate">Approvals</span>
+              {pendingForMyClass.length > 0 && (
+                <span className="absolute top-0.5 right-2 rounded-full bg-amber-500 px-1 text-[9px] font-extrabold text-[#0F2942]">
+                  {pendingForMyClass.length}
+                </span>
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("award-roll");
+              setMobileMenuOpen(false);
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+              activeTab === "award-roll" || activeTab === "marks-cards"
+                ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                : "text-slate-500 active:bg-slate-100"
+            }`}
+          >
+            <ClipboardList
+              className={`h-4 w-4 ${
+                activeTab === "award-roll" || activeTab === "marks-cards"
+                  ? "text-amber-400"
+                  : "text-slate-500"
+              }`}
+            />
+            <span className="truncate">Results</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("leave");
+              setMobileMenuOpen(false);
+            }}
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+              activeTab === "leave"
+                ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                : "text-slate-500 active:bg-slate-100"
+            }`}
+          >
+            <CalendarCheck2
+              className={`h-4 w-4 ${activeTab === "leave" ? "text-amber-400" : "text-slate-500"}`}
+            />
+            <span className="truncate">Leave</span>
+            {pendingLeavesCount > 0 && (
+              <span className="absolute top-0.5 right-2 rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
+                {pendingLeavesCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

@@ -50,7 +50,7 @@ export async function GET(request: Request) {
   });
   const currentSession = settings?.currentSession ?? "2026-27";
 
-  const [students, existingRoll] = await Promise.all([
+  const [registeredStudents, manualStudents, existingRoll] = await Promise.all([
     prisma.student.findMany({
       where: { status: "Active", currentClass: className },
       orderBy: [{ rollNumber: "asc" }, { studentName: "asc" }],
@@ -62,6 +62,10 @@ export async function GET(request: Request) {
         fatherName: true,
         subjects: true,
       },
+    }),
+    prisma.manualAwardStudent.findMany({
+      where: { className, session: currentSession },
+      orderBy: [{ rollNumber: "asc" }, { studentName: "asc" }],
     }),
     prisma.awardRoll.findUnique({
       where: {
@@ -108,6 +112,65 @@ export async function GET(request: Request) {
     }
   }
 
+  // Merge registered ID students + manual unregistered students sorted by Roll Number.
+  // If a manually-entered student later registered an official ID Card with the same Roll No & Name,
+  // carry their manual marks over onto their registered ID and hide the duplicate manual row!
+  const normName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+  const mergedList: Array<{
+    id: string;
+    manualDbId?: string;
+    isManual?: boolean;
+    referenceId: string;
+    rollNumber: number;
+    studentName: string;
+    fatherName: string;
+    subjects: string;
+  }> = registeredStudents.map((s) => ({
+    ...s,
+    isManual: false,
+  }));
+
+  for (const m of manualStudents) {
+    const manualKey = `manual_${m.id}`;
+    const matchingRegistered = registeredStudents.find(
+      (r) =>
+        r.rollNumber === m.rollNumber &&
+        (normName(r.studentName) === normName(m.studentName) ||
+          normName(r.studentName).split(" ")[0] ===
+            normName(m.studentName).split(" ")[0])
+    );
+
+    if (matchingRegistered) {
+      if (
+        marks[manualKey] &&
+        (!marks[matchingRegistered.id] ||
+          Object.keys(marks[matchingRegistered.id]).length === 0)
+      ) {
+        marks[matchingRegistered.id] = { ...marks[manualKey] };
+      }
+      continue;
+    }
+
+    mergedList.push({
+      id: manualKey,
+      manualDbId: m.id,
+      isManual: true,
+      referenceId: `MANUAL:${m.id}`,
+      rollNumber: m.rollNumber,
+      studentName: m.studentName,
+      fatherName: m.fatherName,
+      subjects: "",
+    });
+  }
+
+  mergedList.sort((a, b) => {
+    if (a.rollNumber !== b.rollNumber) return a.rollNumber - b.rollNumber;
+    if (Boolean(a.isManual) !== Boolean(b.isManual)) {
+      return a.isManual ? 1 : -1;
+    }
+    return a.studentName.localeCompare(b.studentName);
+  });
+
   return privateJson({
     session: currentSession,
     className,
@@ -116,7 +179,7 @@ export async function GET(request: Request) {
     maxMarksPerSubject,
     passMarksPerSubject,
     subjects,
-    students,
+    students: mergedList,
     marks,
     isPublished,
     publishedAt,
@@ -200,23 +263,31 @@ export async function POST(request: Request) {
     });
     const currentSession = settings?.currentSession ?? "2026-27";
 
-    const [activeClassStudents, existingRoll] = await Promise.all([
-      prisma.student.findMany({
-        where: { status: "Active", currentClass: className },
-        select: { id: true },
-      }),
-      prisma.awardRoll.findUnique({
-        where: {
-          className_examName_session: {
-            className,
-            examName,
-            session: currentSession,
+    const [activeClassStudents, manualClassStudents, existingRoll] =
+      await Promise.all([
+        prisma.student.findMany({
+          where: { status: "Active", currentClass: className },
+          select: { id: true },
+        }),
+        prisma.manualAwardStudent.findMany({
+          where: { className, session: currentSession },
+          select: { id: true },
+        }),
+        prisma.awardRoll.findUnique({
+          where: {
+            className_examName_session: {
+              className,
+              examName,
+              session: currentSession,
+            },
           },
-        },
-      }),
-    ]);
+        }),
+      ]);
 
-    const validStudentIds = new Set(activeClassStudents.map((s) => s.id));
+    const validStudentIds = new Set([
+      ...activeClassStudents.map((s) => s.id),
+      ...manualClassStudents.map((m) => `manual_${m.id}`),
+    ]);
 
     let existingMarks: Record<string, Record<string, string>> = {};
     if (existingRoll) {
@@ -350,6 +421,165 @@ export async function POST(request: Request) {
     console.error("Save award roll error:", error);
     return privateJson(
       { error: "Unable to save Award Roll draft." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
+
+  const session = await getSession();
+  if (!session) {
+    return privateJson({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const authz = await getAuthorizedTeacher(session);
+  if (!authz) {
+    return privateJson(
+      { error: "Please verify your Teacher Profile PIN first." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = await request.json();
+    const className =
+      typeof body.className === "string" ? body.className.trim() : "";
+    const manualDbId =
+      typeof body.manualDbId === "string" ? body.manualDbId.trim() : "";
+    const rollNumber = Number.parseInt(String(body.rollNumber ?? ""), 10);
+    const studentName =
+      typeof body.studentName === "string"
+        ? body.studentName.trim().replace(/\s+/g, " ").toUpperCase()
+        : "";
+    const fatherName =
+      typeof body.fatherName === "string"
+        ? body.fatherName.trim().replace(/\s+/g, " ").toUpperCase()
+        : "";
+
+    if (!CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
+      return privateJson({ error: "Valid class name is required." }, { status: 400 });
+    }
+    if (!canAccessClass(authz, className)) {
+      return privateJson(
+        { error: "You are not assigned to edit this class Award Roll." },
+        { status: 403 }
+      );
+    }
+    if (Number.isNaN(rollNumber) || rollNumber < 1 || rollNumber > 500) {
+      return privateJson(
+        { error: "Please enter a valid Roll Number (1 to 500)." },
+        { status: 400 }
+      );
+    }
+    if (studentName.length < 2 || studentName.length > 100) {
+      return privateJson(
+        { error: "Please enter Student's Full Name." },
+        { status: 400 }
+      );
+    }
+    if (fatherName.length < 2 || fatherName.length > 100) {
+      return privateJson(
+        { error: "Please enter Father's Name." },
+        { status: 400 }
+      );
+    }
+
+    const settings = await prisma.schoolSettings.findUnique({
+      where: { id: "main" },
+      select: { currentSession: true },
+    });
+    const currentSession = settings?.currentSession ?? "2026-27";
+    const createdBy = authz.teacher?.fullName || "School Administration";
+
+    const record = manualDbId
+      ? await prisma.manualAwardStudent.update({
+          where: { id: manualDbId },
+          data: { rollNumber, studentName, fatherName },
+        })
+      : await prisma.manualAwardStudent.create({
+          data: {
+            className,
+            session: currentSession,
+            rollNumber,
+            studentName,
+            fatherName,
+            createdBy,
+          },
+        });
+
+    return privateJson({
+      success: true,
+      student: {
+        id: `manual_${record.id}`,
+        manualDbId: record.id,
+        isManual: true,
+        referenceId: `MANUAL:${record.id}`,
+        rollNumber: record.rollNumber,
+        studentName: record.studentName,
+        fatherName: record.fatherName,
+        subjects: "",
+      },
+    });
+  } catch (error) {
+    console.error("Add manual award student error:", error);
+    return privateJson(
+      { error: "Unable to save manual student entry." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
+
+  const session = await getSession();
+  if (!session) {
+    return privateJson({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const authz = await getAuthorizedTeacher(session);
+  if (!authz) {
+    return privateJson(
+      { error: "Please verify your Teacher Profile PIN first." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const manualDbId = (searchParams.get("manualDbId") || "").trim();
+    if (!manualDbId) {
+      return privateJson({ error: "Missing manual student ID." }, { status: 400 });
+    }
+
+    const existing = await prisma.manualAwardStudent.findUnique({
+      where: { id: manualDbId },
+    });
+    if (!existing) {
+      return privateJson({ error: "Manual student entry not found." }, { status: 404 });
+    }
+    if (!canAccessClass(authz, existing.className)) {
+      return privateJson(
+        { error: "You are not assigned to this class." },
+        { status: 403 }
+      );
+    }
+
+    await prisma.manualAwardStudent.delete({
+      where: { id: manualDbId },
+    });
+
+    return privateJson({ success: true });
+  } catch (error) {
+    console.error("Delete manual award student error:", error);
+    return privateJson(
+      { error: "Unable to remove manual student entry." },
       { status: 500 }
     );
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -333,7 +333,20 @@ export function DailyLearningCorner() {
   const [urduOffset, setUrduOffset] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isCorrect, setIsCorrect] = useState(false);
+  const [feedbackStage, setFeedbackStage] = useState<"idle" | "reveal" | "action">("idle");
+  const stageTimerRef = useRef<number | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+
+  function clearStageTimer() {
+    if (stageTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(stageTimerRef.current);
+      stageTimerRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    return () => clearStageTimer();
+  }, []);
   const [myScore, setMyScore] = useState<LeaderboardEntry | null>(null);
   const [isLoggedInStudent, setIsLoggedInStudent] = useState(false);
 
@@ -380,9 +393,17 @@ export function DailyLearningCorner() {
   async function handleSelectOption(idx: number) {
     // 1-Attempt Lock: Once answered (right or wrong), cannot click again on this question!
     if (selectedOption !== null) return;
+    clearStageTimer();
     setSelectedOption(idx);
     const right = idx === currentQuestion.correctIndex;
     setIsCorrect(right);
+    // Stage 1 (first 1.5s): clearly show right/wrong highlight right on the option itself
+    setFeedbackStage("reveal");
+    if (typeof window !== "undefined") {
+      stageTimerRef.current = window.setTimeout(() => {
+        setFeedbackStage("action");
+      }, 1500);
+    }
 
     try {
       const savedToken =
@@ -406,6 +427,7 @@ export function DailyLearningCorner() {
   }
 
   function handleNextQuestion() {
+    clearStageTimer();
     if (activeTab === "urdu") {
       setUrduOffset((prev) => prev + 1);
     } else {
@@ -424,6 +446,7 @@ export function DailyLearningCorner() {
     }
     setSelectedOption(null);
     setIsCorrect(false);
+    setFeedbackStage("idle");
   }
 
   return (
@@ -450,9 +473,11 @@ export function DailyLearningCorner() {
               <button
                 type="button"
                 onClick={() => {
+                  clearStageTimer();
                   setActiveTab("quiz");
                   setSelectedOption(null);
                   setIsCorrect(false);
+                  setFeedbackStage("idle");
                 }}
                 className={`inline-flex h-9 items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-extrabold transition-all sm:px-3 sm:text-xs ${
                   activeTab === "quiz"
@@ -466,9 +491,11 @@ export function DailyLearningCorner() {
               <button
                 type="button"
                 onClick={() => {
+                  clearStageTimer();
                   setActiveTab("urdu");
                   setSelectedOption(null);
                   setIsCorrect(false);
+                  setFeedbackStage("idle");
                 }}
                 className={`inline-flex h-9 items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-extrabold transition-all sm:px-3 sm:text-xs ${
                   activeTab === "urdu"
@@ -511,17 +538,36 @@ export function DailyLearningCorner() {
           {/* TAB 1 & 2: GK QUIZ & URDU QUIZ */}
           {(activeTab === "quiz" || activeTab === "urdu") && (
             <div dir={activeTab === "urdu" ? "rtl" : "ltr"}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-900 uppercase">
-                  Today&apos;s Challenge
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-900 uppercase">
+                    Today&apos;s Challenge
+                  </span>
+                  {selectedOption !== null && (
+                    <span
+                      dir="ltr"
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold transition-all ${
+                        isCorrect
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-rose-100 text-rose-800"
+                      }`}
+                    >
+                      {isCorrect ? "✓ Correct (+10 pts)" : "✗ Check Green Answer"}
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={handleNextQuestion}
-                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-[#0F2942] transition-colors hover:bg-slate-200"
+                  dir="ltr"
+                  className={`inline-flex items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-extrabold transition-all ${
+                    selectedOption !== null
+                      ? "bg-[#0F2942] text-amber-300 shadow-xs hover:bg-[#163B5E]"
+                      : "bg-slate-100 text-[#0F2942] hover:bg-slate-200"
+                  }`}
                 >
                   <RefreshCw className="h-3 w-3" />
-                  Next Quiz
+                  <span>{selectedOption !== null ? "Next Quiz →" : "Next Quiz"}</span>
                 </button>
               </div>
 
@@ -536,7 +582,6 @@ export function DailyLearningCorner() {
                   const isRight = idx === currentQuestion.correctIndex;
                   let btnStyle =
                     "border-slate-200 bg-slate-50/70 text-[#0F2942] hover:border-[#0F2942]/40 hover:bg-white";
-                  // Always highlight the correct answer in green once any option is chosen!
                   if (answered && isRight) {
                     btnStyle =
                       "border-emerald-500 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-200";
@@ -547,15 +592,65 @@ export function DailyLearningCorner() {
                     btnStyle =
                       "border-slate-200 bg-slate-50/50 text-slate-400 opacity-75";
                   }
+
+                  if (answered) {
+                    return (
+                      <div
+                        key={opt}
+                        role="status"
+                        className={`flex min-h-[46px] flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all sm:text-sm ${btnStyle}`}
+                      >
+                        <span className="min-w-0">
+                          <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-md bg-white text-[11px] font-extrabold text-[#0F2942] shadow-2xs">
+                            {String.fromCharCode(65 + idx)}
+                          </span>
+                          {opt}
+                        </span>
+
+                        {/* Stage 1 (first 1.5s): Clear Right / Wrong visual confirmation */}
+                        {isRight && (feedbackStage === "reveal" || !isCorrect) && (
+                          <span
+                            dir="ltr"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-600 px-2 py-0.5 text-[10.5px] font-extrabold text-white shadow-2xs"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>{isCorrect ? "Correct!" : "Right Answer"}</span>
+                          </span>
+                        )}
+
+                        {/* Stage 2 (after 1.5s on right answer): Animated in-place Leaderboard prompt without growing card height! */}
+                        {isRight && isCorrect && feedbackStage === "action" && (
+                          <Link
+                            href="/quiz-leaderboard"
+                            dir="ltr"
+                            className="emphss-rise inline-flex shrink-0 items-center gap-1 rounded-lg bg-gradient-to-r from-amber-400 to-amber-300 px-2.5 py-1 text-[10.5px] font-extrabold text-[#0F2942] shadow-xs transition-transform hover:scale-[1.02]"
+                          >
+                            <Trophy className="h-3.5 w-3.5 animate-bounce text-[#0F2942]" />
+                            <span>Check Rank →</span>
+                          </Link>
+                        )}
+
+                        {isSelected && !isRight && (
+                          <span
+                            dir="ltr"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-rose-600 px-2 py-0.5 text-[10.5px] font-extrabold text-white shadow-2xs"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            <span>
+                              {feedbackStage === "action" ? "Wrong • Try Next" : "Wrong"}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                    );
+                  }
+
                   return (
                     <button
                       key={opt}
                       type="button"
-                      disabled={answered}
                       onClick={() => handleSelectOption(idx)}
-                      className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition-all disabled:cursor-default sm:text-sm ${
-                        !answered ? "active:scale-[0.98]" : ""
-                      } ${btnStyle}`}
+                      className={`flex min-h-[46px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-bold transition-all active:scale-[0.98] sm:text-sm ${btnStyle}`}
                     >
                       <span>
                         <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-md bg-white text-[11px] font-extrabold text-[#0F2942] shadow-2xs">
@@ -563,69 +658,10 @@ export function DailyLearningCorner() {
                         </span>
                         {opt}
                       </span>
-                      {answered && isRight && (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                      )}
-                      {answered && isSelected && !isRight && (
-                        <XCircle className="h-4 w-4 shrink-0 text-rose-600" />
-                      )}
                     </button>
                   );
                 })}
               </div>
-
-              {/* Wrong Answer Explanation + Next Button */}
-              {selectedOption !== null && !isCorrect && (
-                <div className="mt-4 flex flex-col justify-between gap-2.5 rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5 sm:flex-row sm:items-center">
-                  <div>
-                    <p className="text-xs font-extrabold text-rose-800">
-                      Not quite! The correct answer is highlighted in green above.
-                    </p>
-                    <p className="mt-0.5 text-xs font-medium text-slate-600">
-                      {currentQuestion.explanation}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleNextQuestion}
-                    className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
-                  >
-                    Next Question →
-                  </button>
-                </div>
-              )}
-
-              {/* Animated Trophy Celebration on Correct Answer */}
-              {isCorrect && (
-                <div className="emphss-rise mt-4 flex flex-col items-center gap-3 rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-white to-emerald-50 p-4 text-center shadow-sm sm:flex-row sm:text-left">
-                  <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#0F2942] shadow-md">
-                    <Trophy className="h-8 w-8 animate-bounce" />
-                    <Sparkles className="absolute -top-1.5 -right-1.5 h-4 w-4 text-amber-500" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-heading text-sm font-extrabold text-emerald-800 sm:text-base">
-                      Brilliant! Correct Answer!
-                    </p>
-                    <p className="mt-0.5 text-xs font-medium text-slate-600">
-                      {currentQuestion.explanation}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleNextQuestion}
-                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 shadow-xs transition-colors hover:bg-[#163B5E]"
-                  >
-                    Play Another →
-                  </button>
-                </div>
-              )}
-
-              {/* Gentle Retry Message on Wrong Answer */}
-              {selectedOption !== null && !isCorrect && (
-                <p className="mt-3 text-xs font-bold text-rose-600">
-                  Almost! Give it another try — you&apos;ve got this!
-                </p>
-              )}
             </div>
           )}
 

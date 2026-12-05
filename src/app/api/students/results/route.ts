@@ -56,7 +56,10 @@ function computeGrade(pct: number): string {
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const queryRefId = (searchParams.get("referenceId") || "").trim().toUpperCase();
+  const rawRefParam = (searchParams.get("referenceId") || "").trim();
+  const isManualRef = /^manual:/i.test(rawRefParam);
+  const manualDbId = isManualRef ? rawRefParam.slice(7).trim() : "";
+  const queryRefId = isManualRef ? rawRefParam : rawRefParam.toUpperCase();
 
   const [staffSession, stuSession] = await Promise.all([
     getSession(),
@@ -82,56 +85,129 @@ export async function GET(request: Request) {
     });
   }
 
-  let targetStudentId = "";
+  let student: {
+    id: string;
+    referenceId: string;
+    isManualEntry?: boolean;
+    rollNumber: number;
+    studentName: string;
+    fatherName: string;
+    motherName: string;
+    gender: string;
+    dateOfBirth: string;
+    currentClass: string;
+    academicYear: string;
+    subjects: string;
+    photoData: string | null;
+    status: string;
+  } | null = null;
+  let currentSession = "2026-27";
 
-  if (queryRefId) {
-    if (isStaffViewer) {
-      const found = await prisma.student.findUnique({
-        where: { referenceId: queryRefId },
-        select: { id: true },
-      });
-      if (found) targetStudentId = found.id;
-    } else if (stuSession && stuSession.referenceId.toUpperCase() === queryRefId) {
+  if (isManualRef) {
+    // Manual unregistered Award Roll students have NO public Student ID — strictly accessible to Teachers & Admin!
+    if (!isStaffViewer || !manualDbId) {
+      return privateJson({ student: null, exams: [], isStaffViewer });
+    }
+    const [manualRow, settings] = await Promise.all([
+      prisma.manualAwardStudent.findUnique({
+        where: { id: manualDbId },
+      }),
+      prisma.schoolSettings.findUnique({
+        where: { id: "main" },
+        select: { currentSession: true },
+      }),
+    ]);
+    if (!manualRow) {
+      return privateJson({ student: null, exams: [], isStaffViewer });
+    }
+    currentSession = settings?.currentSession ?? manualRow.session ?? "2026-27";
+    student = {
+      id: `manual_${manualRow.id}`,
+      referenceId: "",
+      isManualEntry: true,
+      rollNumber: manualRow.rollNumber,
+      studentName: manualRow.studentName,
+      fatherName: manualRow.fatherName,
+      motherName: "",
+      gender: "",
+      dateOfBirth: "",
+      currentClass: manualRow.className,
+      academicYear: manualRow.session || currentSession,
+      subjects: "",
+      photoData: null,
+      status: "Manual",
+    };
+  } else {
+    let targetStudentId = "";
+
+    if (queryRefId) {
+      if (isStaffViewer) {
+        const found = await prisma.student.findUnique({
+          where: { referenceId: queryRefId },
+          select: { id: true },
+        });
+        if (found) targetStudentId = found.id;
+      } else if (stuSession && stuSession.referenceId.toUpperCase() === queryRefId) {
+        targetStudentId = stuSession.studentId;
+      }
+    } else if (stuSession) {
       targetStudentId = stuSession.studentId;
     }
-  } else if (stuSession) {
-    targetStudentId = stuSession.studentId;
+
+    if (!targetStudentId) {
+      return privateJson({ student: null, exams: [], isStaffViewer });
+    }
+
+    const [foundStu, settings] = await Promise.all([
+      prisma.student.findUnique({
+        where: { id: targetStudentId },
+        select: {
+          id: true,
+          referenceId: true,
+          rollNumber: true,
+          studentName: true,
+          fatherName: true,
+          motherName: true,
+          gender: true,
+          dateOfBirth: true,
+          currentClass: true,
+          academicYear: true,
+          subjects: true,
+          photoData: true,
+          status: true,
+        },
+      }),
+      prisma.schoolSettings.findUnique({
+        where: { id: "main" },
+        select: { currentSession: true },
+      }),
+    ]);
+
+    if (!foundStu) {
+      return privateJson({ student: null, exams: [], isStaffViewer });
+    }
+    student = foundStu;
+    currentSession = settings?.currentSession ?? foundStu.academicYear ?? "2026-27";
   }
 
-  if (!targetStudentId) {
-    return privateJson({ student: null, exams: [], isStaffViewer });
-  }
-
-  const [student, settings] = await Promise.all([
-    prisma.student.findUnique({
-      where: { id: targetStudentId },
-      select: {
-        id: true,
-        referenceId: true,
-        rollNumber: true,
-        studentName: true,
-        fatherName: true,
-        motherName: true,
-        gender: true,
-        dateOfBirth: true,
-        currentClass: true,
-        academicYear: true,
-        subjects: true,
-        photoData: true,
-        status: true,
+  // Also check if this registered student previously had marks entered manually under the same Roll No & Name
+  const matchingManualIds: string[] = [];
+  if (!student.isManualEntry) {
+    const manualPeers = await prisma.manualAwardStudent.findMany({
+      where: {
+        className: student.currentClass,
+        session: currentSession,
+        rollNumber: student.rollNumber,
       },
-    }),
-    prisma.schoolSettings.findUnique({
-      where: { id: "main" },
-      select: { currentSession: true },
-    }),
-  ]);
-
-  if (!student) {
-    return privateJson({ student: null, exams: [], isStaffViewer });
+    });
+    const stuFirst = student.studentName.trim().toLowerCase().split(/\s+/)[0] || "";
+    for (const mp of manualPeers) {
+      const mpFirst = mp.studentName.trim().toLowerCase().split(/\s+/)[0] || "";
+      if (stuFirst && stuFirst === mpFirst) {
+        matchingManualIds.push(`manual_${mp.id}`);
+      }
+    }
   }
-
-  const currentSession = settings?.currentSession ?? student.academicYear ?? "2026-27";
 
   const awardRolls = await prisma.awardRoll.findMany({
     where: {
@@ -168,26 +244,27 @@ export async function GET(request: Request) {
       // ignore JSON errors
     }
 
-    const stuMarks = marksMap[student.id] || {};
+    let stuMarks = marksMap[student.id] || {};
+    if (Object.keys(stuMarks).length === 0 && matchingManualIds.length > 0) {
+      for (const mKey of matchingManualIds) {
+        if (marksMap[mKey] && Object.keys(marksMap[mKey]).length > 0) {
+          stuMarks = marksMap[mKey];
+          break;
+        }
+      }
+    }
     const maxPerSub = roll.maxMarksPerSubject || 50;
     const passMark =
       roll.passMarksPerSubject ?? Math.ceil(maxPerSub * 0.33);
 
-    // Filter subjects strictly to the ones this student selected (when available)
-    const studentSelectedList = (student.subjects || "")
-      .split(",")
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
-    let effectiveSubjects = rollSubjects;
-    if (studentSelectedList.length > 0) {
-      const selectedSet = new Set(studentSelectedList);
-      const matched = rollSubjects.filter((sub) =>
-        selectedSet.has(sub.trim().toLowerCase())
-      );
-      if (matched.length > 0) {
-        effectiveSubjects = matched;
-      }
-    }
+    // STRICT RULE (All Classes): Only include subjects where marks (or AB) were actually entered in the Award Roll!
+    // Never show blank / ungraded subjects on any student's Marks Card.
+    const enteredSubjects = rollSubjects.filter((sub) => {
+      const val = (stuMarks[sub] ?? "").trim();
+      return val !== "" && val !== "-" && val !== "—";
+    });
+
+    const effectiveSubjects = enteredSubjects;
 
     let enteredCount = 0;
     let totalObtained = 0;

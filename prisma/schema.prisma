@@ -211,3 +211,108 @@ model DeletedStudentNotice {
   @@index([referenceId])
   @@index([mobileNumber, dateOfBirth])
 }
+
+model TeacherLeave {
+  id          String    @id @default(cuid())
+  teacherId   String
+  teacherCode String
+  teacherName String
+  teacherRole String    @default("Teaching Faculty")
+  leaveType   String    @default("Casual Leave")
+  fromDate    String
+  toDate      String
+  totalDays   Int       @default(1)
+  reason      String
+  status      String    @default("Pending") // "Pending" | "Approved" | "Rejected"
+  reviewedBy  String?
+  reviewNote  String?
+  reviewedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([teacherId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model FinanceEntry {
+  id            String   @id @default(cuid())
+  entryType     String   // "INCOME" | "EXPENSE"
+  category      String   // e.g. "Monthly Tuition Fee", "Previous Balance / Arrears", "Vehicle Fuel", "Tea & Refreshments"
+  amount        Float
+  paymentMode   String   @default("Offline (Cash)") // "Offline (Cash)" | "Online (UPI / Bank)"
+  entryDate     String   // "YYYY-MM-DD"
+  billingMonth  String   // "YYYY-MM"
+  sessionYear   String   @default("2026-27") // e.g. "2026-27", "2021-22", "2020-21"
+  studentId     String?
+  studentRefId  String?
+  studentName   String?
+  studentClass  String?
+  description   String   @default("")
+  recordedBy    String   @default("Fee Section")
+  recordedByRole String  @default("Accountant (Fee Section)")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([entryType])
+  @@index([entryDate])
+  @@index([billingMonth])
+  @@index([sessionYear])
+  @@index([studentClass])
+  @@index([createdAt])
+}
+
+model AiSettings {
+  id             String   @id @default("main")
+  enabled        Boolean  @default(true)
+  modelName      String   @default("gemini-2.5-flash-lite")
+  dailyUserLimit Int      @default(40)
+  voiceEnabled   Boolean  @default(true)
+  updatedAt      DateTime @updatedAt
+}
+
+model AiAuditLog {
+  id         String   @id @default(cuid())
+  userRole   String   // "public" | "student" | "teacher" | "principal" | "accountant" | "office" | "admin"
+  userRef    String   @default("")
+  language   String   @default("en") // "en" | "ur" | "roman"
+  intent     String   @default("general")
+  wasBlocked Boolean  @default(false)
+  usedLlm    Boolean  @default(false)
+  latencyMs  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([userRole])
+  @@index([wasBlocked])
+  @@index([createdAt])
+}
+
+model QuizScore {
+  id             String   @id @default(cuid())
+  studentId      String   @unique
+  referenceId    String
+  studentName    String
+  currentClass   String
+  correctCount   Int      @default(0)
+  attemptedCount Int      @default(0)
+  points         Int      @default(0)
+  updatedAt      DateTime @updatedAt
+  createdAt      DateTime @default(now())
+
+  @@index([points])
+  @@index([correctCount])
+}
+
+model ManualAwardStudent {
+  id          String   @id @default(cuid())
+  className   String
+  session     String   @default("2026-27")
+  rollNumber  Int
+  studentName String
+  fatherName  String
+  createdBy   String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([className, session, rollNumber])
+}

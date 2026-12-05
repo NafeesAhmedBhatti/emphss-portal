@@ -7,6 +7,7 @@ export interface AuthorizedTeacherContext {
     id: string;
     teacherCode: string;
     fullName: string;
+    roleSummary: string;
     classesTaught: string;
     formTeacherClass: string | null;
     subjects: string;
@@ -46,6 +47,7 @@ export async function getAuthorizedTeacher(
       id: true,
       teacherCode: true,
       fullName: true,
+      roleSummary: true,
       classesTaught: true,
       formTeacherClass: true,
       subjects: true,
@@ -72,6 +74,7 @@ export function canAccessClass(
 ): boolean {
   if (authz.isAdmin) return true;
   if (!authz.teacher) return false;
+  if (/^principal$/i.test((authz.teacher.roleSummary || "").trim())) return true;
   if (authz.teacher.formTeacherClass === className) return true;
   const baseTarget = className.split("(")[0].trim();
   return parseClassList(authz.teacher.classesTaught).some(

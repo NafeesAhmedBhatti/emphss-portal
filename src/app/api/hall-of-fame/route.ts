@@ -172,11 +172,16 @@ export async function GET(request: Request) {
 
   // Collect ONLY the candidate student IDs that actually have marks in the published rolls
   const candidateIdSet = new Set<string>();
+  const manualIdSet = new Set<string>();
   for (const roll of rollsForExam) {
     try {
       const marksMap = JSON.parse(roll.marksJson) || {};
       for (const stuId of Object.keys(marksMap)) {
-        candidateIdSet.add(stuId);
+        if (stuId.startsWith("manual_")) {
+          manualIdSet.add(stuId.slice("manual_".length));
+        } else {
+          candidateIdSet.add(stuId);
+        }
       }
     } catch {
       // ignore malformed JSON
@@ -184,9 +189,9 @@ export async function GET(request: Request) {
   }
 
   // First fetch lightweight student metadata WITHOUT base64 photoData for fast math & ranking
-  const activeStudents =
+  const [activeStudents, manualStudents] = await Promise.all([
     candidateIdSet.size > 0
-      ? await prisma.student.findMany({
+      ? prisma.student.findMany({
           where: {
             id: { in: [...candidateIdSet] },
             status: "Active",
@@ -200,13 +205,34 @@ export async function GET(request: Request) {
             currentClass: true,
           },
         })
-      : [];
+      : Promise.resolve([]),
+    manualIdSet.size > 0
+      ? prisma.manualAwardStudent.findMany({
+          where: {
+            id: { in: [...manualIdSet] },
+            session: currentSession,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
 
   const studentsByClass = new Map<string, typeof activeStudents>();
   for (const stu of activeStudents) {
     const arr = studentsByClass.get(stu.currentClass) || [];
     arr.push(stu);
     studentsByClass.set(stu.currentClass, arr);
+  }
+  for (const m of manualStudents) {
+    const arr = studentsByClass.get(m.className) || [];
+    arr.push({
+      id: `manual_${m.id}`,
+      referenceId: "",
+      rollNumber: m.rollNumber,
+      studentName: m.studentName,
+      fatherName: m.fatherName,
+      currentClass: m.className,
+    });
+    studentsByClass.set(m.className, arr);
   }
 
   const allSchoolQualifiedCandidates: Omit<TopperEntry, "rank">[] = [];
