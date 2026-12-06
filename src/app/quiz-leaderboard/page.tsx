@@ -3,7 +3,6 @@ import { ArrowLeft, Award, Crown, Medal, Sparkles, Trophy } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { QuizLeaderboardStatusBanner } from "@/components/QuizLeaderboardStatusBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -93,10 +92,7 @@ export default async function QuizLeaderboardPage() {
           </div>
         </div>
 
-        {/* Smart Student Identity Bar (Hides "Connect My ID Card" automatically if student is already logged in!) */}
-        <QuizLeaderboardStatusBanner />
-
-        {/* Clean 1-Line-Per-Student Ranked Standings List (Scales cleanly from 1 student to 50 students!) */}
+        {/* Clean 1-Line-Per-Student Ranked Standings List */}
         <div className="mt-4 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
           <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-3 sm:px-5">
             <span className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
@@ -161,21 +157,14 @@ export default async function QuizLeaderboardPage() {
                         </span>
                       )}
 
-                      {/* Student Name + Class + Accuracy on 1 Clean Compact Block */}
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-extrabold text-amber-700">
-                            #{rank}
-                          </span>
-                          <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-sm">
-                            {row.studentName}
-                          </p>
-                        </div>
-                        <p className="truncate text-[11px] font-medium text-slate-500">
-                          Class {row.currentClass} • {row.correctCount} right{" "}
-                          {row.correctCount === 1 ? "answer" : "answers"}
-                        </p>
-                      </div>
+                      {/* Student Name + Class on 1 Clean Line */}
+                      <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                        <span className="mr-1.5 text-amber-700">#{rank}</span>
+                        {row.studentName}
+                        <span className="ml-2 text-[11px] font-semibold text-slate-500">
+                          • Class {row.currentClass}
+                        </span>
+                      </p>
                     </div>
 
                     {/* Points Pill */}

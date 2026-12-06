@@ -13,7 +13,6 @@ import {
   RefreshCw,
   Sparkles,
   Trophy,
-  UserCheck,
   XCircle,
 } from "lucide-react";
 
@@ -507,8 +506,6 @@ export function DailyLearningCorner() {
   const fetchingMoreRef = useRef(false);
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
-  const [myScore, setMyScore] = useState<LeaderboardEntry | null>(null);
-  const [isLoggedInStudent, setIsLoggedInStudent] = useState(false);
 
   function clearStageTimer() {
     if (stageTimerRef.current !== null && typeof window !== "undefined") {
@@ -557,8 +554,6 @@ export function DailyLearningCorner() {
       if (!res.ok) return;
       const data = await res.json();
       setLeaderboard(data.leaderboard || []);
-      setMyScore(data.myScore || null);
-      setIsLoggedInStudent(Boolean(data.isLoggedInStudent));
     } catch {
       // ignore
     }
@@ -939,29 +934,22 @@ export function DailyLearningCorner() {
             </div>
           )}
 
-          {/* COMPACT LIVE QUIZ CHAMPIONS STRIP (Sleek 1-Line Rows, Mobile-First) */}
+          {/* CLEAN 1-LINE LIVE QUIZ LEADERBOARD STRIP */}
           <div className="mt-5 overflow-hidden rounded-2xl border border-amber-400/40 bg-gradient-to-br from-[#0F2942] via-[#15385A] to-[#0B2034] p-4 text-white shadow-md sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-1 text-[11px] font-extrabold tracking-wide text-amber-300 uppercase">
                 <Crown className="h-3.5 w-3.5 text-amber-300" />
-                <span>Live Quiz Top 3</span>
+                <span>Quiz Leaderboard</span>
               </div>
 
-              {isLoggedInStudent ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-3 py-1 text-[11px] font-extrabold text-emerald-200">
-                  <UserCheck className="h-3.5 w-3.5 text-emerald-300" />
-                  <span>
-                    Your Score: {myScore ? `${myScore.points} pts` : "0 pts"}
-                  </span>
-                </span>
-              ) : (
-                <Link
-                  href="/student"
-                  className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition-colors hover:bg-white/20"
-                >
-                  <span>Open ID Card to Compete →</span>
-                </Link>
-              )}
+              <Link
+                href="/quiz-leaderboard"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 px-3.5 py-1.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all hover:from-amber-300 hover:to-amber-200"
+              >
+                <Trophy className="h-3.5 w-3.5 shrink-0" />
+                <span>Full Leaderboard</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </Link>
             </div>
 
             {leaderboard.length > 0 ? (
@@ -972,7 +960,7 @@ export function DailyLearningCorner() {
                   return (
                     <div
                       key={leader.studentId}
-                      className={`flex items-center justify-between gap-2.5 px-3 py-2.5 ${
+                      className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 ${
                         isFirst ? "bg-amber-400/15" : ""
                       }`}
                     >
@@ -992,20 +980,18 @@ export function DailyLearningCorner() {
                             <Medal className="h-3.5 w-3.5" />
                           )}
                         </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-extrabold text-white sm:text-sm">
-                            <span className="mr-1.5 text-amber-300">
-                              #{idx + 1}
-                            </span>
-                            {leader.studentName}
-                            <span className="ml-2 text-[11px] font-medium text-slate-300">
-                              • Class {leader.currentClass}
-                            </span>
-                          </p>
-                        </div>
+                        <p className="truncate text-xs font-extrabold text-white sm:text-sm">
+                          <span className="mr-1.5 text-amber-300">
+                            #{idx + 1}
+                          </span>
+                          {leader.studentName}
+                          <span className="ml-2 text-[11px] font-semibold text-slate-300">
+                            • Class {leader.currentClass}
+                          </span>
+                        </p>
                       </div>
 
-                      <span className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942]">
+                      <span className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-extrabold text-[#0F2942]">
                         {leader.points} pts
                       </span>
                     </div>
@@ -1013,30 +999,10 @@ export function DailyLearningCorner() {
                 })}
               </div>
             ) : (
-              <div className="mt-3 flex items-center gap-3 rounded-xl border border-white/15 bg-white/8 p-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
-                  <Crown className="h-4.5 w-4.5" />
-                </div>
-                <p className="text-xs leading-relaxed text-slate-200">
-                  <strong className="text-amber-300">Rank #1 Is Open!</strong>{" "}
-                  Open your ID Card once and answer GK or Urdu quizzes (+10 pts each) to appear here.
-                </p>
-              </div>
-            )}
-
-            <div className="mt-3.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[11px] font-medium text-slate-300">
-                Only verified EMPHSS students appear on the school leaderboard.
+              <p className="mt-3 text-xs font-medium text-slate-200">
+                Top quiz scorers will appear here with Rank, Name, Class &amp; Points.
               </p>
-              <Link
-                href="/quiz-leaderboard"
-                className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 px-5 text-xs font-extrabold text-[#0F2942] shadow-md transition-all hover:from-amber-300 hover:to-amber-200 active:scale-[0.99] sm:w-auto"
-              >
-                <Trophy className="h-4 w-4 shrink-0" />
-                <span>View Full Leaderboard</span>
-                <ArrowRight className="h-4 w-4 shrink-0" />
-              </Link>
-            </div>
+            )}
           </div>
         </div>
       </div>
