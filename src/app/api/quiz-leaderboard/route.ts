@@ -24,25 +24,44 @@ export async function GET() {
   ]);
 
   let myScore = null;
+  let studentProfile: {
+    studentName: string;
+    currentClass: string;
+    referenceId: string;
+  } | null = null;
+
   if (stuSession?.studentId) {
-    myScore = await prisma.quizScore.findUnique({
-      where: { studentId: stuSession.studentId },
-      select: {
-        studentId: true,
-        referenceId: true,
-        studentName: true,
-        currentClass: true,
-        correctCount: true,
-        attemptedCount: true,
-        points: true,
-      },
-    });
+    const [scoreRow, stuRow] = await Promise.all([
+      prisma.quizScore.findUnique({
+        where: { studentId: stuSession.studentId },
+        select: {
+          studentId: true,
+          referenceId: true,
+          studentName: true,
+          currentClass: true,
+          correctCount: true,
+          attemptedCount: true,
+          points: true,
+        },
+      }),
+      prisma.student.findUnique({
+        where: { id: stuSession.studentId },
+        select: {
+          studentName: true,
+          currentClass: true,
+          referenceId: true,
+        },
+      }),
+    ]);
+    myScore = scoreRow;
+    studentProfile = stuRow;
   }
 
   return NextResponse.json({
     leaderboard: topPlayers,
     myScore,
-    isLoggedInStudent: Boolean(stuSession?.studentId),
+    studentProfile,
+    isLoggedInStudent: Boolean(studentProfile),
   });
 }
 

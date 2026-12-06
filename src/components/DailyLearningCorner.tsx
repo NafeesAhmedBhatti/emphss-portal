@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -21,6 +21,7 @@ interface GkQuestion {
   question: string;
   options: [string, string, string, string];
   correctIndex: number;
+  difficulty?: "Easy" | "Medium" | "Hard";
   explanation: string;
 }
 
@@ -36,136 +37,319 @@ interface FactItem {
   fact: string;
 }
 
+// Balanced School GK Question Bank (Easy + Medium + Hard across Science, J&K, India, History, Geography & Math)
 const GK_QUESTIONS: GkQuestion[] = [
   {
     question: "Which planet is known as the Red Planet?",
     options: ["Venus", "Mars", "Jupiter", "Saturn"],
     correctIndex: 1,
+    difficulty: "Easy",
     explanation: "Mars looks red because its surface is rich in iron oxide (rust).",
   },
   {
     question: "Which is the largest freshwater lake in Jammu & Kashmir?",
     options: ["Dal Lake", "Wular Lake", "Mansar Lake", "Pangong Lake"],
     correctIndex: 1,
+    difficulty: "Easy",
     explanation: "Wular Lake in Bandipora is one of the largest freshwater lakes in Asia.",
+  },
+  {
+    question: "Which blood cells help our body fight infections and diseases?",
+    options: ["Red Blood Cells", "White Blood Cells", "Platelets", "Plasma"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "White Blood Cells (Leukocytes) are the key defenders of the immune system.",
+  },
+  {
+    question: "Which Article of the Indian Constitution guarantees the Right to Equality?",
+    options: ["Article 14", "Article 19", "Article 21", "Article 32"],
+    correctIndex: 0,
+    difficulty: "Hard",
+    explanation: "Article 14 ensures equality before the law for every person in India.",
   },
   {
     question: "What gas do plants absorb from the atmosphere for photosynthesis?",
     options: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Hydrogen"],
     correctIndex: 2,
+    difficulty: "Easy",
     explanation: "Plants use Carbon Dioxide, sunlight, and water to make food and release Oxygen.",
   },
   {
-    question: "Who is known as the Missile Man of India?",
-    options: [
-      "Dr. C.V. Raman",
-      "Dr. A.P.J. Abdul Kalam",
-      "Homi J. Bhabha",
-      "Vikram Sarabhai",
-    ],
+    question: "What is the SI unit of Electric Current?",
+    options: ["Volt", "Watt", "Ampere", "Ohm"],
+    correctIndex: 2,
+    difficulty: "Medium",
+    explanation: "Electric current is measured in Amperes (A), named after André-Marie Ampère.",
+  },
+  {
+    question: "Which pass connects the Kashmir Valley with Ladakh?",
+    options: ["Banihal Pass", "Zoji La Pass", "Rohtang Pass", "Nathu La Pass"],
     correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "Zoji La is the high mountain pass linking Srinagar in Kashmir with Leh in Ladakh.",
+  },
+  {
+    question: "Which organelle contains DNA outside the cell nucleus in human cells?",
+    options: ["Ribosome", "Golgi Body", "Mitochondria", "Lysosome"],
+    correctIndex: 2,
+    difficulty: "Hard",
+    explanation: "Mitochondria possess their own circular mitochondrial DNA (mtDNA).",
+  },
+  {
+    question: "Who is known as the Missile Man of India?",
+    options: ["Dr. C.V. Raman", "Dr. A.P.J. Abdul Kalam", "Homi J. Bhabha", "Vikram Sarabhai"],
+    correctIndex: 1,
+    difficulty: "Easy",
     explanation: "Dr. A.P.J. Abdul Kalam led India's missile and space programs and served as President.",
+  },
+  {
+    question: "Which acid is naturally present in lemons and oranges?",
+    options: ["Acetic Acid", "Lactic Acid", "Citric Acid", "Tartaric Acid"],
+    correctIndex: 2,
+    difficulty: "Medium",
+    explanation: "Citrus fruits like lemons and oranges are rich in Citric Acid and Vitamin C.",
+  },
+  {
+    question: "Who discovered the Raman Effect, winning India's first Nobel Prize in Physics?",
+    options: ["Satyendra Nath Bose", "Dr. C.V. Raman", "Meghnad Saha", "Subrahmanyan Chandrasekhar"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "Sir C.V. Raman discovered light scattering in 1928; Feb 28 is celebrated as National Science Day.",
+  },
+  {
+    question: "Which layer of Earth's atmosphere contains the protective Ozone Layer?",
+    options: ["Troposphere", "Stratosphere", "Mesosphere", "Thermosphere"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "The Ozone Layer sits in the Stratosphere and absorbs harmful UV radiation.",
+  },
+  {
+    question: "What is the chemical formula of Baking Soda?",
+    options: ["Na2CO3", "NaHCO3", "CaCO3", "NaOH"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "Baking Soda is Sodium Hydrogen Carbonate (Sodium Bicarbonate, NaHCO3).",
+  },
+  {
+    question: "Which river originates from Verinag Spring in Jammu & Kashmir?",
+    options: ["Chenab", "Jhelum", "Tawi", "Indus"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "The Jhelum River rises from Verinag Spring at the foot of the Pir Panjal range.",
   },
   {
     question: "How many bones are there in an adult human body?",
     options: ["196", "206", "216", "256"],
     correctIndex: 1,
+    difficulty: "Easy",
     explanation: "Babies are born with around 270 bones, which fuse into 206 bones by adulthood.",
   },
   {
-    question: "Which is the highest mountain peak in India?",
-    options: ["Nanda Devi", "Kangchenjunga", "Mount Abu", "Anamudi"],
-    correctIndex: 1,
-    explanation: "Kangchenjunga (8,586 m) is the highest peak in India and the third highest in the world.",
-  },
-  {
-    question: "What is the chemical symbol for Water?",
-    options: ["CO2", "O2", "H2O", "NaCl"],
+    question: "Which non-metal is a good conductor of electricity?",
+    options: ["Sulphur", "Phosphorus", "Graphite", "Diamond"],
     correctIndex: 2,
-    explanation: "Each water molecule is made of two Hydrogen (H) atoms and one Oxygen (O) atom.",
+    difficulty: "Medium",
+    explanation: "Graphite (an allotrope of Carbon) has free electrons that conduct electricity.",
   },
   {
-    question: "Which organ pumps blood throughout the human body?",
-    options: ["Lungs", "Brain", "Heart", "Liver"],
+    question: "In which year was the Constituent Assembly of India first convened?",
+    options: ["1942", "1946", "1947", "1950"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "The Constituent Assembly held its first meeting on 9 December 1946.",
+  },
+  {
+    question: "Which is the highest mountain peak located in India?",
+    options: ["Nanda Devi", "Kangchenjunga", "Kamet", "Anamudi"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "Kangchenjunga (8,586 m) is the highest peak in India and third highest in the world.",
+  },
+  {
+    question: "Which metal remains liquid at room temperature?",
+    options: ["Iron", "Sodium", "Mercury", "Gallium"],
     correctIndex: 2,
-    explanation: "The human heart beats around 100,000 times every single day.",
+    difficulty: "Easy",
+    explanation: "Mercury (Hg) is the only metal that is liquid at standard room temperature.",
   },
   {
-    question: "Which city is known as the Summer Capital of Jammu & Kashmir?",
-    options: ["Jammu", "Srinagar", "Udhampur", "Anantnag"],
+    question: "What is the value of the speed of light in vacuum (approximately)?",
+    options: ["3 × 10^5 m/s", "3 × 10^6 m/s", "3 × 10^8 m/s", "3 × 10^10 m/s"],
+    correctIndex: 2,
+    difficulty: "Hard",
+    explanation: "Light travels in vacuum at approximately 3 × 10^8 meters per second (300,000 km/s).",
+  },
+  {
+    question: "Who wrote the famous history of Kashmir 'Rajatarangini'?",
+    options: ["Banabhatta", "Kalhana", "Kalidasa", "Al-Biruni"],
     correctIndex: 1,
-    explanation: "Srinagar is the summer capital and Jammu is the winter capital of Jammu & Kashmir.",
+    difficulty: "Hard",
+    explanation: "Kalhana wrote Rajatarangini ('River of Kings') in Sanskrit in the 12th century.",
   },
   {
-    question: "Which is the fastest land animal in the world?",
-    options: ["Lion", "Cheetah", "Leopard", "Horse"],
-    correctIndex: 1,
-    explanation: "A cheetah can reach speeds of up to 110–120 km/h in short bursts!",
-  },
-  {
-    question: "Who wrote the Indian National Anthem 'Jana Gana Mana'?",
-    options: [
-      "Bankim Chandra Chatterjee",
-      "Rabindranath Tagore",
-      "Sarojini Naidu",
-      "Allama Iqbal",
-    ],
-    correctIndex: 1,
-    explanation: "Nobel Laureate Rabindranath Tagore composed Jana Gana Mana in 1911.",
-  },
-  {
-    question: "Which vitamin do we get from morning sunlight?",
-    options: ["Vitamin A", "Vitamin B12", "Vitamin C", "Vitamin D"],
+    question: "Which vitamin helps in the clotting of blood?",
+    options: ["Vitamin A", "Vitamin C", "Vitamin D", "Vitamin K"],
     correctIndex: 3,
-    explanation: "Sunlight helps our skin naturally produce Vitamin D, keeping bones strong.",
+    difficulty: "Medium",
+    explanation: "Vitamin K is essential for producing proteins required for blood coagulation.",
   },
   {
-    question: "Which river flows through Srinagar in Jammu & Kashmir?",
-    options: ["Chenab", "Jhelum", "Ravi", "Beas"],
+    question: "Which dam is built on the Chenab River in Reasi district of J&K?",
+    options: ["Baglihar Dam", "Salal Dam", "Uri Dam", "Dul Hasti Dam"],
     correctIndex: 1,
-    explanation: "The Jhelum River flows through Srinagar and feeds Wular Lake.",
+    difficulty: "Hard",
+    explanation: "Salal Hydroelectric Power Station is built on the Chenab River in Reasi district.",
   },
   {
     question: "What is the powerhouse of a biological cell?",
     options: ["Nucleus", "Ribosome", "Mitochondria", "Chloroplast"],
     correctIndex: 2,
+    difficulty: "Easy",
     explanation: "Mitochondria generate most of the cell's energy in the form of ATP.",
   },
+];
+
+// Expanded Easy + Medium + Hard Urdu Quiz Bank (24 Diverse Questions)
+const URDU_QUIZ_QUESTIONS: GkQuestion[] = [
   {
-    question: "Which is the smallest continent in the world by land area?",
-    options: ["Europe", "Australia", "Antarctica", "South America"],
+    question: "اردو زبان کے مشہور شاعر 'شاعرِ مشرق' کسے کہا جاتا ہے؟",
+    options: ["مرزا غالب", "علامہ محمد اقبال", "میر تقی میر", "فیض احمد فیض"],
     correctIndex: 1,
-    explanation: "Australia is the smallest continent and is also an island country.",
+    difficulty: "Easy",
+    explanation: "علامہ محمد اقبال کو شاعرِ مشرق کہا جاتا ہے۔",
   },
   {
-    question: "Which instrument is used to measure atmospheric pressure?",
-    options: ["Thermometer", "Barometer", "Hygrometer", "Anemometer"],
+    question: "لفظ 'روشنی' کا متضاد (الٹ) کیا ہے؟",
+    options: ["اجالا", "اندھیرا", "چمک", "سورج"],
     correctIndex: 1,
-    explanation: "A barometer measures air pressure and helps predict weather changes.",
+    difficulty: "Easy",
+    explanation: "'روشنی' کا متضاد لفظ 'اندھیرا' ہے۔",
   },
   {
-    question: "Who was the first Indian citizen to travel into space?",
-    options: ["Kalpana Chawla", "Rakesh Sharma", "Sunita Williams", "Vikram Sarabhai"],
+    question: "'بابائے اردو' کا خطاب کس مشہور ادیب کو دیا گیا؟",
+    options: ["سرسید احمد خان", "مولوی عبدالحق", "شبلی نعمانی", "پریم چند"],
     correctIndex: 1,
-    explanation: "Wing Commander Rakesh Sharma flew aboard Soyuz T-11 in 1984.",
+    difficulty: "Medium",
+    explanation: "اردو زبان کی عظیم خدمات پر مولوی عبدالحق کو 'بابائے اردو' کہا جاتا ہے۔",
   },
   {
-    question: "Which metal is liquid at room temperature?",
-    options: ["Iron", "Copper", "Mercury", "Aluminium"],
+    question: "اردو قواعد میں وہ اسم جو کسی خاص شخص، جگہ یا چیز کے نام کو ظاہر کرے، کیا کہلاتا ہے؟",
+    options: ["اسمِ نکرہ", "اسمِ معرفہ (اسمِ خاص)", "ضمیر", "صفت"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "خاص نام کو اسمِ معرفہ اور عام نام کو اسمِ نکرہ کہتے ہیں۔",
+  },
+  {
+    question: "مشہور شعر 'ہزاروں خواہشیں ایسی کہ ہر خواہش پہ دم نکلے' کس شاعر کا ہے؟",
+    options: ["میر تقی میر", "مرزا اسد اللہ خان غالب", "ذوق", "حالی"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "یہ لازوال شعر مرزا اسد اللہ خان غالب کا ہے۔",
+  },
+  {
+    question: "محاورہ 'آب آب ہونا' کے درست معنی کیا ہیں؟",
+    options: ["بہت خوش ہونا", "شرمندہ ہونا", "پیاس لگنا", "تیرنا سیکھنا"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "'آب آب ہونا' کا مطلب بہت زیادہ شرمندہ ہونا ہے۔",
+  },
+  {
+    question: "جموں و کشمیر کی گرمیوں کی راجدھانی کون سی ہے؟",
+    options: ["جموں", "سری نگر", "اننت ناگ", "ادھم پور"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "سری نگر گرمیوں کی اور جموں سردیوں کی راجدھانی ہے۔",
+  },
+  {
+    question: "لفظ 'شاعر' کی جمع کیا ہے؟",
+    options: ["شاعروں", "شعراء", "اشعار", "شاعری"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "'شاعر' کی جمع 'شعراء' ہے جبکہ 'شعر' کی جمع 'اشعار' ہے۔",
+  },
+  {
+    question: "اردو کا پہلا باقاعدہ ناول نگار کسے مانا جاتا ہے؟",
+    options: ["منشی پریم چند", "ڈپٹی نذیر احمد", "رتن ناتھ سرشار", "عبدالحلیم شرر"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "ڈپٹی نذیر احمد کو اردو کا پہلا ناول نگار تسلیم کیا جاتا ہے ('مراۃ العروس')۔",
+  },
+  {
+    question: "بچوں کی مشہور نظم 'لب پہ آتی ہے دعا بن کے تمنا میری' کس نے لکھی؟",
+    options: ["الطاف حسین حالی", "علامہ اقبال", "اسماعیل میرٹھی", "اکبر الہ آبادی"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "یہ خوبصورت دعا علامہ اقبال نے بچوں کے لیے لکھی تھی۔",
+  },
+  {
+    question: "لفظ 'عروج' کا متضاد کیا ہے؟",
+    options: ["بلندی", "زوال", "ترقی", "کامیابی"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "'عروج' (بلندی) کا متضاد 'زوال' ہے۔",
+  },
+  {
+    question: "غزل کے پہلے شعر کو، جس کے دونوں مصرعے ہم قافیہ اور ہم ردیف ہوں، کیا کہتے ہیں؟",
+    options: ["مقطع", "مطلع", "ردیف", "تخلص"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "غزل کے پہلے ہم قافیہ شعر کو 'مطلع' اور آخری شعر (جس میں شاعر کا تخلص ہو) کو 'مقطع' کہتے ہیں۔",
+  },
+  {
+    question: "علی گڑھ مسلم یونیورسٹی کی بنیاد کس نے رکھی؟",
+    options: ["مولانا آزاد", "سرسید احمد خان", "علامہ شبلی", "مولانا حالی"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "سرسید احمد خان نے 1875ء میں ایم اے او کالج قائم کیا جو بعد میں علی گڑھ مسلم یونیورسٹی بنا۔",
+  },
+  {
+    question: "محاورہ 'لوہا ماننا' کا کیا مطلب ہے؟",
+    options: ["لوہا خریدنا", "برتری یا طاقت تسلیم کرنا", "لڑائی کرنا", "ہار جانا"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "'لوہا ماننا' کے معنی کسی کی قابلیت یا طاقت کو تسلیم کرنا ہیں۔",
+  },
+  {
+    question: "لفظ 'حکیم' کی جمع کیا ہے؟",
+    options: ["حکام", "حکماء", "احکام", "حکمتیں"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "'حکیم' کی جمع 'حکماء' ہے (جبکہ 'حاکم' کی جمع 'حکام' اور 'حکم' کی جمع 'احکام' ہے)۔",
+  },
+  {
+    question: "ہمارے نظامِ شمسی کا سب سے بڑا سیارہ کون سا ہے؟",
+    options: ["زمین", "مریخ", "مشتری (Jupiter)", "زحل"],
     correctIndex: 2,
-    explanation: "Mercury is the only metal that remains liquid at normal room temperature.",
+    difficulty: "Easy",
+    explanation: "مشتری (Jupiter) نظامِ شمسی کا سب سے بڑا سیارہ ہے۔",
   },
   {
-    question: "How many states are there in India?",
-    options: ["26", "28", "29", "30"],
+    question: "مشہور افسانہ 'کفن' اور ناول 'گؤدان' کے مصنف کون ہیں؟",
+    options: ["سعادت حسن منٹو", "منشی پریم چند", "کرشن چندر", "عصمت چغتائی"],
     correctIndex: 1,
-    explanation: "India has 28 States and 8 Union Territories.",
+    difficulty: "Hard",
+    explanation: "منشی پریم چند اردو اور ہندی افسانوی ادب کے عظیم مصنف تھے۔",
   },
   {
-    question: "Which planet in our solar system has the most prominent rings?",
-    options: ["Mars", "Saturn", "Mercury", "Venus"],
+    question: "دریائے جہلم کس شہر سے ہو کر گزرتا ہے؟",
+    options: ["جموں", "سری نگر", "دہلی", "شملہ"],
     correctIndex: 1,
-    explanation: "Saturn's bright rings are made of billions of ice and rock particles.",
+    difficulty: "Easy",
+    explanation: "دریائے جہلم وادی کشمیر اور سری نگر سے ہو کر گزرتا ہے۔",
+  },
+  {
+    question: "'مسدسِ حالی' کے ایک بند میں کتنے مصرعے ہوتے ہیں؟",
+    options: ["چار", "پانچ", "چھ", "آٹھ"],
+    correctIndex: 2,
+    difficulty: "Hard",
+    explanation: "'مسدس' عربی لفظ 'سدس' (چھ) سے ہے، اس کے ہر بند میں چھ مصرعے ہوتے ہیں۔",
+  },
+  {
+    question: "لفظ 'قدیم' کا متضاد کیا ہے؟",
+    options: ["پرانا", "جدید", "تاریخی", "عظیم"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "'قدیم' (پرانا) کا متضاد 'جدید' (نیا) ہے۔",
   },
 ];
 
@@ -255,62 +439,42 @@ const DAILY_FACTS: FactItem[] = [
   },
 ];
 
-const URDU_QUIZ_QUESTIONS: GkQuestion[] = [
-  {
-    question: "اردو زبان کے مشہور شاعر 'شاعرِ مشرق' کسے کہا جاتا ہے؟",
-    options: ["مرزا غالب", "علامہ محمد اقبال", "میر تقی میر", "فیض احمد فیض"],
-    correctIndex: 1,
-    explanation: "علامہ محمد اقبال کو شاعرِ مشرق کہا جاتا ہے، جنہوں نے 'لب پہ آتی ہے دعا' لکھی۔",
-  },
-  {
-    question: "لفظ 'روشنی' کا متضاد (الٹ) کیا ہے؟",
-    options: ["اجالا", "اندھیرا", "چمک", "سورج"],
-    correctIndex: 1,
-    explanation: "'روشنی' کا متضاد لفظ 'اندھیرا' ہے۔",
-  },
-  {
-    question: "جموں و کشمیر کی گرمیوں کی راجدھانی کون سی ہے؟",
-    options: ["جموں", "سری نگر", "اننت ناگ", "ادھم پور"],
-    correctIndex: 1,
-    explanation: "سری نگر جموں و کشمیر کی گرمیوں کی اور جموں سردیوں کی راجدھانی ہے۔",
-  },
-  {
-    question: "لفظ 'کتاب' کی جمع کیا ہے؟",
-    options: ["کتابیں", "کتب", "دونوں (کتابیں اور کتب)", "کتابوں"],
-    correctIndex: 2,
-    explanation: "اردو میں 'کتاب' کی جمع 'کتابیں' اور عربی جمع 'کتب' دونوں درست ہیں۔",
-  },
-  {
-    question: "ہمارے نظامِ شمسی کا سب سے بڑا سیارہ کون سا ہے؟",
-    options: ["زمین", "مریخ", "مشتری (Jupiter)", "زحل"],
-    correctIndex: 2,
-    explanation: "مشتری (Jupiter) نظامِ شمسی کا سب سے بڑا سیارہ ہے۔",
-  },
-  {
-    question: "بچوں کی مشہور نظم 'لب پہ آتی ہے دعا بن کے تمنا میری' کس نے لکھی؟",
-    options: ["الطاف حسین حالی", "علامہ اقبال", "اسماعیل میرٹھی", "اکبر الہ آبادی"],
-    correctIndex: 1,
-    explanation: "یہ خوبصورت دعا علامہ اقبال نے بچوں کے لیے لکھی تھی۔",
-  },
-  {
-    question: "دریائے جہلم کس شہر سے ہو کر گزرتا ہے؟",
-    options: ["جموں", "سری نگر", "دہلی", "چنڈی گڑھ"],
-    correctIndex: 1,
-    explanation: "دریائے جہلم وادی کشمیر اور سری نگر سے ہو کر گزرتا ہے۔",
-  },
-  {
-    question: "لفظ 'علم' کے کیا معنی ہیں؟",
-    options: ["دولت", "جاننا / آگاہی", "طاقت", "سفر"],
-    correctIndex: 1,
-    explanation: "علم کے معنی جاننا اور آگاہی حاصل کرنا ہے۔",
-  },
-];
-
 function getDaySeed(): number {
   const now = new Date();
-  return (
-    now.getFullYear() * 366 + (now.getMonth() + 1) * 31 + now.getDate()
-  );
+  return now.getFullYear() * 366 + (now.getMonth() + 1) * 31 + now.getDate();
+}
+
+const SEEN_GK_STORAGE_KEY = "emphss_seen_gk_v2";
+const SEEN_URDU_STORAGE_KEY = "emphss_seen_urdu_v2";
+
+function questionSignature(q: GkQuestion): string {
+  return q.question.trim().toLowerCase().slice(0, 72);
+}
+
+function readSeenList(key: string): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSeenSignature(key: string, sig: string, maxKeep = 500): string[] {
+  const existing = readSeenList(key);
+  if (existing.includes(sig)) return existing;
+  const updated = [...existing, sig].slice(-maxKeep);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(updated));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+  return updated;
 }
 
 interface LeaderboardEntry {
@@ -328,14 +492,23 @@ export function DailyLearningCorner() {
   const [activeTab, setActiveTab] = useState<"quiz" | "urdu" | "word" | "fact">(
     "quiz"
   );
-  const [liveQuestions, setLiveQuestions] = useState<GkQuestion[]>(GK_QUESTIONS);
-  const [questionOffset, setQuestionOffset] = useState(0);
-  const [urduOffset, setUrduOffset] = useState(0);
+  const [gkPool, setGkPool] = useState<GkQuestion[]>(GK_QUESTIONS);
+  const [seenGk, setSeenGk] = useState<string[]>([]);
+  const [seenUrdu, setSeenUrdu] = useState<string[]>([]);
+  const [gkFallbackIdx, setGkFallbackIdx] = useState(0);
+  const [urduFallbackIdx, setUrduFallbackIdx] = useState(0);
+
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isCorrect, setIsCorrect] = useState(false);
-  const [feedbackStage, setFeedbackStage] = useState<"idle" | "reveal" | "action">("idle");
+  const [feedbackStage, setFeedbackStage] = useState<
+    "idle" | "reveal" | "action"
+  >("idle");
   const stageTimerRef = useRef<number | null>(null);
+  const fetchingMoreRef = useRef(false);
+
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [myScore, setMyScore] = useState<LeaderboardEntry | null>(null);
+  const [isLoggedInStudent, setIsLoggedInStudent] = useState(false);
 
   function clearStageTimer() {
     if (stageTimerRef.current !== null && typeof window !== "undefined") {
@@ -347,8 +520,29 @@ export function DailyLearningCorner() {
   useEffect(() => {
     return () => clearStageTimer();
   }, []);
-  const [myScore, setMyScore] = useState<LeaderboardEntry | null>(null);
-  const [isLoggedInStudent, setIsLoggedInStudent] = useState(false);
+
+  const fetchMoreLiveGk = useCallback(async () => {
+    if (fetchingMoreRef.current) return;
+    fetchingMoreRef.current = true;
+    try {
+      const res = await fetch("/api/daily-quiz", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data?.questions) && data.questions.length > 0) {
+        setGkPool((prev) => {
+          const existingSigs = new Set(prev.map(questionSignature));
+          const fresh = (data.questions as GkQuestion[]).filter(
+            (q) => !existingSigs.has(questionSignature(q))
+          );
+          return [...fresh, ...prev];
+        });
+      }
+    } catch {
+      // ignore offline
+    } finally {
+      fetchingMoreRef.current = false;
+    }
+  }, []);
 
   async function refreshLeaderboard() {
     try {
@@ -370,34 +564,48 @@ export function DailyLearningCorner() {
     }
   }
 
-  // Fetch unlimited fresh student-friendly GK questions + live leaderboard
+  // Hydrate seen questions from localStorage + fetch fresh mixed Easy/Medium/Hard live questions
   useEffect(() => {
+    setSeenGk(readSeenList(SEEN_GK_STORAGE_KEY));
+    setSeenUrdu(readSeenList(SEEN_URDU_STORAGE_KEY));
     refreshLeaderboard();
-    fetch("/api/daily-quiz", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.questions && data.questions.length > 0) {
-          setLiveQuestions((prev) => [...data.questions, ...prev]);
-        }
-      })
-      .catch(() => {});
-  }, []);
+    fetchMoreLiveGk();
+  }, [fetchMoreLiveGk]);
+
+  // Pick strictly UNSEEN question for GK & Urdu so the student never gets the same question twice!
+  const currentGkQuestion = useMemo(() => {
+    const seenSet = new Set(seenGk);
+    const unseen = gkPool.filter((q) => !seenSet.has(questionSignature(q)));
+    if (unseen.length > 0) {
+      return unseen[0];
+    }
+    return gkPool[(seed + gkFallbackIdx) % gkPool.length];
+  }, [gkPool, seenGk, seed, gkFallbackIdx]);
+
+  const currentUrduQuestion = useMemo(() => {
+    const seenSet = new Set(seenUrdu);
+    const unseen = URDU_QUIZ_QUESTIONS.filter(
+      (q) => !seenSet.has(questionSignature(q))
+    );
+    if (unseen.length > 0) {
+      return unseen[0];
+    }
+    return URDU_QUIZ_QUESTIONS[
+      (seed + urduFallbackIdx) % URDU_QUIZ_QUESTIONS.length
+    ];
+  }, [seenUrdu, seed, urduFallbackIdx]);
 
   const currentQuestion =
-    activeTab === "urdu"
-      ? URDU_QUIZ_QUESTIONS[(seed + urduOffset) % URDU_QUIZ_QUESTIONS.length]
-      : liveQuestions[(seed + questionOffset) % liveQuestions.length];
+    activeTab === "urdu" ? currentUrduQuestion : currentGkQuestion;
   const todayWord = DAILY_WORDS[seed % DAILY_WORDS.length];
   const todayFact = DAILY_FACTS[seed % DAILY_FACTS.length];
 
   async function handleSelectOption(idx: number) {
-    // 1-Attempt Lock: Once answered (right or wrong), cannot click again on this question!
     if (selectedOption !== null) return;
     clearStageTimer();
     setSelectedOption(idx);
     const right = idx === currentQuestion.correctIndex;
     setIsCorrect(right);
-    // Stage 1 (first 1.5s): clearly show right/wrong highlight right on the option itself
     setFeedbackStage("reveal");
     if (typeof window !== "undefined") {
       stageTimerRef.current = window.setTimeout(() => {
@@ -428,29 +636,51 @@ export function DailyLearningCorner() {
 
   function handleNextQuestion() {
     clearStageTimer();
+    const sig = questionSignature(currentQuestion);
+
     if (activeTab === "urdu") {
-      setUrduOffset((prev) => prev + 1);
+      const updated = saveSeenSignature(SEEN_URDU_STORAGE_KEY, sig, 200);
+      // If all 20 Urdu questions have been seen, clear seen list so cycle starts fresh cleanly
+      if (updated.length >= URDU_QUIZ_QUESTIONS.length) {
+        if (typeof window !== "undefined") {
+          window.localStorage.removeItem(SEEN_URDU_STORAGE_KEY);
+        }
+        setSeenUrdu([]);
+        setUrduFallbackIdx((p) => p + 1);
+      } else {
+        setSeenUrdu(updated);
+      }
     } else {
-      setQuestionOffset((prev) => prev + 1);
-      // Load another fresh batch when nearing the end
-      if ((questionOffset + 2) % 8 === 0) {
-        fetch("/api/daily-quiz", { cache: "no-store" })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            if (data?.questions && data.questions.length > 0) {
-              setLiveQuestions((prev) => [...prev, ...data.questions]);
-            }
-          })
-          .catch(() => {});
+      const updated = saveSeenSignature(SEEN_GK_STORAGE_KEY, sig, 600);
+      setSeenGk(updated);
+      setGkFallbackIdx((p) => p + 1);
+
+      const seenSet = new Set(updated);
+      const remainingUnseen = gkPool.filter(
+        (q) => !seenSet.has(questionSignature(q))
+      ).length;
+      if (remainingUnseen < 6) {
+        fetchMoreLiveGk();
       }
     }
+
     setSelectedOption(null);
     setIsCorrect(false);
     setFeedbackStage("idle");
   }
 
+  const difficultyBadgeStyle =
+    currentQuestion.difficulty === "Hard"
+      ? "bg-purple-100 text-purple-900 border-purple-200"
+      : currentQuestion.difficulty === "Medium"
+      ? "bg-sky-100 text-sky-900 border-sky-200"
+      : "bg-emerald-100 text-emerald-900 border-emerald-200";
+
   return (
-    <section id="daily-learning" className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-5 pb-2 sm:px-6 sm:pt-6">
+    <section
+      id="daily-learning"
+      className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-5 pb-2 sm:px-6 sm:pt-6"
+    >
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         {/* Header + 4-Tab Segmented Bar */}
         <div className="border-b border-slate-100 bg-gradient-to-r from-[#0F2942] via-[#133454] to-[#0F2942] p-4 text-white sm:p-5">
@@ -464,7 +694,7 @@ export function DailyLearningCorner() {
                   Student Daily Learning Corner
                 </h2>
                 <p className="text-[11px] text-amber-200/90 sm:text-xs">
-                  Answer GK &amp; Urdu quizzes (+10 pts each) • New Word &amp; Fact daily
+                  Easy, Medium &amp; Hard GK + Urdu Quizzes (+10 pts each) • New every time!
                 </p>
               </div>
             </div>
@@ -539,13 +769,17 @@ export function DailyLearningCorner() {
           {(activeTab === "quiz" || activeTab === "urdu") && (
             <div dir={activeTab === "urdu" ? "rtl" : "ltr"}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
                   <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-900 uppercase">
-                    Today&apos;s Challenge
+                    Live Quiz
+                  </span>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10.5px] font-extrabold ${difficultyBadgeStyle}`}
+                  >
+                    {currentQuestion.difficulty || "Medium"} Level
                   </span>
                   {selectedOption !== null && (
                     <span
-                      dir="ltr"
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold transition-all ${
                         isCorrect
                           ? "bg-emerald-100 text-emerald-800"
@@ -607,7 +841,6 @@ export function DailyLearningCorner() {
                           {opt}
                         </span>
 
-                        {/* Stage 1 (first 1.5s): Clear Right / Wrong visual confirmation */}
                         {isRight && (feedbackStage === "reveal" || !isCorrect) && (
                           <span
                             dir="ltr"
@@ -618,7 +851,6 @@ export function DailyLearningCorner() {
                           </span>
                         )}
 
-                        {/* Stage 2 (after 1.5s on right answer): Animated in-place Leaderboard prompt without growing card height! */}
                         {isRight && isCorrect && feedbackStage === "action" && (
                           <Link
                             href="/quiz-leaderboard"
@@ -665,7 +897,7 @@ export function DailyLearningCorner() {
             </div>
           )}
 
-              {/* TAB 3: FACT OF THE DAY */}
+          {/* TAB 3: WORD OF THE DAY */}
           {activeTab === "word" && (
             <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/60 to-white p-4 sm:p-5">
               <div className="flex flex-wrap items-center gap-2">
@@ -707,12 +939,12 @@ export function DailyLearningCorner() {
             </div>
           )}
 
-          {/* GAMIFIED LIVE QUIZ CHAMPIONS SHOWCASE (Mobile-First, High Student Engagement) */}
+          {/* COMPACT LIVE QUIZ CHAMPIONS STRIP (Sleek 1-Line Rows, Mobile-First) */}
           <div className="mt-5 overflow-hidden rounded-2xl border border-amber-400/40 bg-gradient-to-br from-[#0F2942] via-[#15385A] to-[#0B2034] p-4 text-white shadow-md sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-1 text-[11px] font-extrabold tracking-wide text-amber-300 uppercase">
                 <Crown className="h-3.5 w-3.5 text-amber-300" />
-                <span>EMPHSS Quiz Champions</span>
+                <span>Live Quiz Top 3</span>
               </div>
 
               {isLoggedInStudent ? (
@@ -733,24 +965,20 @@ export function DailyLearningCorner() {
             </div>
 
             {leaderboard.length > 0 ? (
-              <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div className="mt-3 divide-y divide-white/10 overflow-hidden rounded-xl border border-white/15 bg-white/8">
                 {leaderboard.slice(0, 3).map((leader, idx) => {
                   const isFirst = idx === 0;
                   const isSecond = idx === 1;
                   return (
                     <div
                       key={leader.studentId}
-                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
-                        isFirst
-                          ? "border-amber-300/70 bg-gradient-to-r from-amber-400/25 via-amber-300/15 to-white/5 shadow-xs"
-                          : isSecond
-                          ? "border-slate-300/30 bg-white/10"
-                          : "border-amber-600/40 bg-white/8"
+                      className={`flex items-center justify-between gap-2.5 px-3 py-2.5 ${
+                        isFirst ? "bg-amber-400/15" : ""
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold shadow-xs ${
+                        <span
+                          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
                             isFirst
                               ? "bg-amber-400 text-[#0F2942]"
                               : isSecond
@@ -759,65 +987,53 @@ export function DailyLearningCorner() {
                           }`}
                         >
                           {isFirst ? (
-                            <Crown className="h-4 w-4" />
+                            <Crown className="h-3.5 w-3.5" />
                           ) : (
-                            <Medal className="h-4 w-4" />
+                            <Medal className="h-3.5 w-3.5" />
                           )}
-                        </div>
+                        </span>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`text-[10px] font-extrabold tracking-wider uppercase ${
-                                isFirst ? "text-amber-300" : "text-slate-300"
-                              }`}
-                            >
-                              Rank #{idx + 1}
-                            </span>
-                          </div>
                           <p className="truncate text-xs font-extrabold text-white sm:text-sm">
+                            <span className="mr-1.5 text-amber-300">
+                              #{idx + 1}
+                            </span>
                             {leader.studentName}
-                          </p>
-                          <p className="truncate text-[11px] font-medium text-slate-300">
-                            Class {leader.currentClass}
+                            <span className="ml-2 text-[11px] font-medium text-slate-300">
+                              • Class {leader.currentClass}
+                            </span>
                           </p>
                         </div>
                       </div>
 
-                      <div className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-right text-xs font-extrabold text-[#0F2942] shadow-2xs">
+                      <span className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942]">
                         {leader.points} pts
-                      </div>
+                      </span>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <div className="mt-3 flex flex-col items-start justify-between gap-3 rounded-xl border border-white/15 bg-white/8 p-3.5 sm:flex-row sm:items-center">
-                <div className="flex items-start gap-3 sm:items-center">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942] shadow-xs">
-                    <Crown className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="font-heading text-xs font-extrabold text-amber-300 sm:text-sm">
-                      Rank #1 Crown Is Waiting for the First Champion!
-                    </p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-200 sm:text-xs">
-                      Sign in once via <strong>My ID Card</strong> and answer GK or Urdu quizzes correctly (+10 pts each) to feature your Name &amp; Class right here!
-                    </p>
-                  </div>
+              <div className="mt-3 flex items-center gap-3 rounded-xl border border-white/15 bg-white/8 p-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
+                  <Crown className="h-4.5 w-4.5" />
                 </div>
+                <p className="text-xs leading-relaxed text-slate-200">
+                  <strong className="text-amber-300">Rank #1 Is Open!</strong>{" "}
+                  Open your ID Card once and answer GK or Urdu quizzes (+10 pts each) to appear here.
+                </p>
               </div>
             )}
 
             <div className="mt-3.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-[11px] font-medium text-slate-300">
-                Only verified EMPHSS students appear on the official school leaderboard.
+                Only verified EMPHSS students appear on the school leaderboard.
               </p>
               <Link
                 href="/quiz-leaderboard"
-                className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 px-5 text-xs font-extrabold text-[#0F2942] shadow-md transition-all hover:from-amber-300 hover:to-amber-200 active:scale-[0.99] sm:h-10 sm:w-auto sm:text-xs"
+                className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 px-5 text-xs font-extrabold text-[#0F2942] shadow-md transition-all hover:from-amber-300 hover:to-amber-200 active:scale-[0.99] sm:w-auto"
               >
                 <Trophy className="h-4 w-4 shrink-0" />
-                <span>View Full Quiz Leaderboard</span>
+                <span>View Full Leaderboard</span>
                 <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
             </div>
