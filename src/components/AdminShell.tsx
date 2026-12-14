@@ -6,25 +6,41 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Bell,
+  Bot,
+  CalendarCheck2,
   ClipboardList,
   LayoutDashboard,
   LogOut,
   Menu,
   TrendingUp,
   UserCheck,
+  UserPlus,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
 import { NotificationBellButton } from "@/components/NotificationCenter";
 
 const NAV_ITEMS = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/students", label: "Students", icon: Users },
-  { href: "/admin/teachers", label: "Teachers", icon: UserCheck },
-  { href: "/admin/award-rolls", label: "Award Rolls", icon: ClipboardList },
-  { href: "/admin/settings", label: "Notices & Alerts", icon: Bell },
-  { href: "/admin/promotion", label: "Class Promotion", icon: TrendingUp },
+  { href: "/admin", label: "Overview", shortLabel: "Home", icon: LayoutDashboard },
+  { href: "/admin/students", label: "Students", shortLabel: "Students", icon: Users },
+  { href: "/admin/admissions", label: "Admissions", shortLabel: "Admit", icon: UserPlus },
+  { href: "/admin/teachers", label: "Teachers", shortLabel: "Teachers", icon: UserCheck },
+  { href: "/admin/leaves", label: "Teacher Leaves", shortLabel: "Leaves", icon: CalendarCheck2 },
+  { href: "/admin/award-rolls", label: "Award Rolls", shortLabel: "Results", icon: ClipboardList },
+  { href: "/admin/finance", label: "Fees & Budget", shortLabel: "Fees", icon: Wallet },
+  { href: "/admin/settings", label: "Notices & Alerts", shortLabel: "Notices", icon: Bell },
+  { href: "/admin/promotion", label: "Class Promotion", shortLabel: "Promote", icon: TrendingUp },
+  { href: "/admin/ai-control", label: "AI Control", shortLabel: "AI", icon: Bot },
+];
+
+// Bottom bar: the 4 most-used pages + a "More" button that opens the full menu
+const MOBILE_BOTTOM_TABS = [
+  NAV_ITEMS[0], // Overview
+  NAV_ITEMS[1], // Students
+  NAV_ITEMS[6], // Fees & Budget
+  NAV_ITEMS[2], // Admissions
 ];
 
 export function AdminShell({
@@ -38,7 +54,13 @@ export function AdminShell({
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showDeveloperProfile, setShowDeveloperProfile] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
+
+  // Clear pending navigation highlight as soon as the new route renders
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
 
   // Automatically close mobile burger menu when tapping anywhere outside the header
   useEffect(() => {
@@ -82,7 +104,7 @@ export function AdminShell({
         ref={headerRef}
         className="sticky top-0 z-40 border-b border-slate-200 bg-[#0F2942] text-white shadow-sm"
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+        <div className="flex w-full items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full drop-shadow-xs sm:h-10 sm:w-10">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -137,38 +159,9 @@ export function AdminShell({
           </div>
         </div>
 
-        {/* Desktop & Mobile Quick Sub-Navigation */}
-        <div className="border-t border-white/10 bg-[#0B2034]">
-          <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-3 py-2 sm:px-6">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = !showDeveloperProfile && pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  prefetch={true}
-                  onClick={() => {
-                    setShowDeveloperProfile(false);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 sm:text-sm ${
-                    active
-                      ? "bg-amber-500 text-[#0F2942]"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-
         {/* Mobile Clean Drawer Menu */}
         {mobileMenuOpen && (
-          <div className="border-t border-white/10 bg-[#0B2034] px-4 py-3 shadow-xl md:hidden">
+          <div className="max-h-[calc(100vh-70px)] overflow-y-auto border-t border-white/10 bg-[#0B2034] px-4 py-3 shadow-xl md:hidden">
             <div className="flex flex-col gap-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -218,18 +211,70 @@ export function AdminShell({
         )}
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-        {showDeveloperProfile ? (
-          <DeveloperProfileContent
-            portalMode="admin"
-            defaultName="PRINCIPAL / ADMIN"
-          />
-        ) : (
-          children
-        )}
-      </main>
+      {/* Full-Width Edge-to-Edge Admin Layout (Left Sidebar Flush Left + Full Content) */}
+      <div className="flex w-full items-start">
+        <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 md:flex">
+          <nav className="space-y-1">
+            <p className="mb-2 px-3 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+              Admin Menu
+            </p>
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active =
+                !showDeveloperProfile &&
+                (pendingHref ? pendingHref === item.href : pathname === item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  prefetch={true}
+                  onClick={() => {
+                    if (pathname !== item.href) setPendingHref(item.href);
+                    setShowDeveloperProfile(false);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold transition-all active:scale-[0.98] ${
+                    active
+                      ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active ? "text-amber-400" : "text-slate-400"
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
 
-      <footer className="border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-500">
+          <div className="mt-6 border-t border-slate-100 pt-3">
+            <Link
+              href="/"
+              target="_blank"
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#0F2942]"
+            >
+              <ArrowUpRight className="h-4 w-4 text-amber-600" />
+              <span>Open Public Site</span>
+            </Link>
+          </div>
+        </aside>
+
+        <main className="min-w-0 flex-1 px-3.5 py-5 pb-24 sm:px-6 sm:py-7 md:pb-10">
+          {showDeveloperProfile ? (
+            <DeveloperProfileContent
+              portalMode="admin"
+              defaultName="PRINCIPAL / ADMIN"
+            />
+          ) : (
+            children
+          )}
+        </main>
+      </div>
+
+      <footer className="mb-16 border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-500 md:mb-0">
         <button
           type="button"
           onClick={() => {
@@ -251,6 +296,59 @@ export function AdminShell({
           <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-amber-600" />
         </button>
       </footer>
+
+      {/* Mobile Native-Style Bottom Navigation Bar */}
+      <nav
+        aria-label="Admin Mobile Navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-1.5 pt-1.5 pb-2 shadow-[0_-4px_20px_rgba(15,41,66,0.08)] backdrop-blur-md md:hidden"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+          {MOBILE_BOTTOM_TABS.map((item) => {
+            const Icon = item.icon;
+            const active =
+              !showDeveloperProfile &&
+              (pendingHref ? pendingHref === item.href : pathname === item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch={true}
+                onClick={() => {
+                  if (pathname !== item.href) setPendingHref(item.href);
+                  setShowDeveloperProfile(false);
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+                  active
+                    ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                    : "text-slate-500 active:bg-slate-100"
+                }`}
+              >
+                <Icon
+                  className={`h-4 w-4 ${active ? "text-amber-400" : "text-slate-500"}`}
+                />
+                <span className="truncate">{item.shortLabel}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            aria-label="Open full admin menu"
+            onClick={() => {
+              setMobileMenuOpen((prev) => !prev);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+              mobileMenuOpen
+                ? "bg-amber-500 text-[#0F2942]"
+                : "text-slate-500 active:bg-slate-100"
+            }`}
+          >
+            <Menu className="h-4 w-4" />
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

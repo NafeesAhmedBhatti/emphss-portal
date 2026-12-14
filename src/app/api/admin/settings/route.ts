@@ -26,6 +26,14 @@ export async function PATCH(request: Request) {
       data.teacherRegistrationOpen = body.teacherRegistrationOpen;
     }
 
+    if (typeof body.admissionsOpen === "boolean") {
+      data.admissionsOpen = body.admissionsOpen;
+    }
+
+    if (typeof body.feeCardOpen === "boolean") {
+      data.feeCardOpen = body.feeCardOpen;
+    }
+
     if (typeof body.teacherPasscode === "string") {
       const newTeacherPasscode = body.teacherPasscode.trim();
       if (newTeacherPasscode.length < 6 || newTeacherPasscode.length > 128) {
@@ -46,12 +54,16 @@ export async function PATCH(request: Request) {
         currentSession: true,
         registrationOpen: true,
         teacherRegistrationOpen: true,
+        admissionsOpen: true,
+        feeCardOpen: true,
       },
     });
 
     invalidateSessionVersionCache();
     revalidatePath("/");
     revalidatePath("/register");
+    revalidatePath("/admissions");
+    revalidatePath("/student");
     revalidatePath("/login");
     revalidatePath("/admin/teachers");
     revalidatePath("/admin/settings");

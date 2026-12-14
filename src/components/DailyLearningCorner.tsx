@@ -935,38 +935,40 @@ export function DailyLearningCorner() {
           )}
 
           {/* CLEAN 1-LINE LIVE QUIZ LEADERBOARD STRIP */}
-          <div className="mt-5 overflow-hidden rounded-2xl border border-amber-400/40 bg-gradient-to-br from-[#0F2942] via-[#15385A] to-[#0B2034] p-4 text-white shadow-md sm:p-5">
+          <div className="mt-5 overflow-hidden rounded-2xl border border-amber-400/40 bg-gradient-to-br from-[#0F2942] via-[#15385A] to-[#0B2034] p-3 text-white shadow-md sm:p-5">
             <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-1 text-[11px] font-extrabold tracking-wide text-amber-300 uppercase">
-                <Crown className="h-3.5 w-3.5 text-amber-300" />
+              <div className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap text-amber-300 sm:text-xs">
+                <Crown className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                 <span>Quiz Leaderboard</span>
               </div>
 
               <Link
                 href="/quiz-leaderboard"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 px-3.5 py-1.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all hover:from-amber-300 hover:to-amber-200"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-gradient-to-r from-amber-400 to-amber-300 px-2.5 py-1 text-[10.5px] font-extrabold whitespace-nowrap text-[#0F2942] shadow-xs transition-all hover:from-amber-300 hover:to-amber-200 sm:rounded-xl sm:px-3.5 sm:py-1.5 sm:text-xs"
               >
-                <Trophy className="h-3.5 w-3.5 shrink-0" />
                 <span>Full Leaderboard</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                <ArrowRight className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
               </Link>
             </div>
 
             {leaderboard.length > 0 ? (
-              <div className="mt-3 divide-y divide-white/10 overflow-hidden rounded-xl border border-white/15 bg-white/8">
+              <div className="mt-2.5 divide-y divide-white/10 overflow-hidden rounded-xl border border-white/15 bg-white/8">
                 {leaderboard.slice(0, 3).map((leader, idx) => {
                   const isFirst = idx === 0;
                   const isSecond = idx === 1;
+                  const firstName =
+                    (leader.studentName || "").trim().split(/\s+/)[0] ||
+                    leader.studentName;
                   return (
                     <div
                       key={leader.studentId}
-                      className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 ${
+                      className={`flex items-center justify-between gap-2 px-3 py-2.5 sm:px-3.5 ${
                         isFirst ? "bg-amber-400/15" : ""
                       }`}
                     >
-                      <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
+                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold sm:h-7 sm:w-7 sm:text-xs ${
                             isFirst
                               ? "bg-amber-400 text-[#0F2942]"
                               : isSecond
@@ -980,15 +982,17 @@ export function DailyLearningCorner() {
                             <Medal className="h-3.5 w-3.5" />
                           )}
                         </span>
-                        <p className="truncate text-xs font-extrabold text-white sm:text-sm">
-                          <span className="mr-1.5 text-amber-300">
+                        <div className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm">
+                          <span className="shrink-0 font-extrabold text-amber-300">
                             #{idx + 1}
                           </span>
-                          {leader.studentName}
-                          <span className="ml-2 text-[11px] font-semibold text-slate-300">
+                          <span className="truncate font-extrabold text-white">
+                            {firstName}
+                          </span>
+                          <span className="shrink-0 text-[11px] font-semibold text-slate-300">
                             • Class {leader.currentClass}
                           </span>
-                        </p>
+                        </div>
                       </div>
 
                       <span className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-extrabold text-[#0F2942]">

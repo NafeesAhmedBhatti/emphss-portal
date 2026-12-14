@@ -11,6 +11,7 @@ const AUTO_UPDATABLE_FIELDS = new Set([
   "mobileNumber",
   "address",
   "subjects",
+  "photoData",
 ]);
 
 export async function GET() {
@@ -69,14 +70,25 @@ export async function PATCH(request: Request) {
       );
     }
 
-    let validatedValue: string | number = existing.requestedValue
-      .trim()
-      .replace(/\s+/g, " ");
+    let validatedValue: string | number =
+      existing.fieldToCorrect === "photoData"
+        ? existing.requestedValue.trim()
+        : existing.requestedValue.trim().replace(/\s+/g, " ");
     if (
       action === "Approved" &&
       AUTO_UPDATABLE_FIELDS.has(existing.fieldToCorrect)
     ) {
-      if (existing.fieldToCorrect === "rollNumber") {
+      if (existing.fieldToCorrect === "photoData") {
+        if (
+          typeof validatedValue !== "string" ||
+          !validatedValue.startsWith("data:image/")
+        ) {
+          return privateJson(
+            { error: "Invalid student photo data." },
+            { status: 400 }
+          );
+        }
+      } else if (existing.fieldToCorrect === "rollNumber") {
         const digitsOnly = String(validatedValue).replace(/\D/g, "");
         const parsedRoll = Number.parseInt(digitsOnly, 10);
         if (Number.isNaN(parsedRoll) || parsedRoll < 1 || parsedRoll > 500) {

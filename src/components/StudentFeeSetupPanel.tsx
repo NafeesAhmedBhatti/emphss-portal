@@ -1,0 +1,585 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  IndianRupee,
+  Loader2,
+  Search,
+} from "lucide-react";
+import { CLASS_ORDER } from "@/lib/constants";
+import { CustomSelect } from "@/components/CustomSelect";
+import type { EffectiveFeeSummary } from "@/lib/fee-setup";
+
+interface FeeHistoryItem {
+  id: string;
+  studentId: string;
+  effectiveMonth: string;
+  tuitionFee: number;
+  transportFee: number | null;
+  totalFee: number;
+  note: string;
+  createdBy: string;
+  createdByRole: string;
+  createdAt: string;
+}
+
+interface StudentFeeRow {
+  id: string;
+  referenceId: string;
+  studentName: string;
+  fatherName: string;
+  currentClass: string;
+  rollNumber: number;
+  transportMode: string;
+  vehicleRoute: string | null;
+  effectiveRate: EffectiveFeeSummary;
+  history: FeeHistoryItem[];
+}
+
+const FEE_SESSION_OPTIONS = [
+  { value: "2027-28", label: "Session 2027–28" },
+  { value: "2028-29", label: "Session 2028–29" },
+  { value: "2029-30", label: "Session 2029–30" },
+];
+
+function sessionToEffectiveMonth(sessionYear: string): string {
+  const startYear = sessionYear.slice(0, 4);
+  return /^\d{4}$/.test(startYear) ? `${startYear}-03` : "2027-03";
+}
+
+function formatRupees(amount: number): string {
+  return `₹${amount.toLocaleString("en-IN")}`;
+}
+
+export function StudentFeeSetupPanel() {
+  const [selectedClass, setSelectedClass] = useState<string>(CLASS_ORDER[0]);
+  const [selectedSession, setSelectedSession] = useState<string>("2027-28");
+  const targetMonth = sessionToEffectiveMonth(selectedSession);
+  const effectiveMonth = targetMonth;
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [canWrite, setCanWrite] = useState(false);
+  const [students, setStudents] = useState<StudentFeeRow[]>([]);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>("");
+
+  // Form state for setting a session fee rate
+  const [tuitionInput, setTuitionInput] = useState<string>("");
+  const [hasTransport, setHasTransport] = useState<boolean>(false);
+  const [transportInput, setTransportInput] = useState<string>("");
+  const [noteInput, setNoteInput] = useState<string>("");
+  const [prevBalanceInput, setPrevBalanceInput] = useState<string>("0");
+  const [admFeeInput, setAdmFeeInput] = useState<string>("0");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+
+  const loadSetup = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({
+        className: selectedClass,
+        month: targetMonth,
+      });
+      const res = await fetch(`/api/fees/setup?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to load fee setup.");
+        setStudents([]);
+        return;
+      }
+      setCanWrite(Boolean(data.self?.canWrite));
+      setStudents(Array.isArray(data.students) ? data.students : []);
+    } catch {
+      setError("Network error while loading fee setup.");
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedClass, targetMonth]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void loadSetup();
+    });
+  }, [loadSetup]);
+
+  const filteredStudents = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return students;
+    return students.filter(
+      (s) =>
+        s.studentName.toLowerCase().includes(q) ||
+        s.referenceId.toLowerCase().includes(q) ||
+        String(s.rollNumber).includes(q)
+    );
+  }, [students, search]);
+
+  const selectedStudent = useMemo(
+    () => students.find((s) => s.id === selectedStudentId) || null,
+    [students, selectedStudentId]
+  );
+
+  function selectStudent(stu: StudentFeeRow) {
+    setSelectedStudentId(stu.id);
+    setError("");
+    setSuccessMsg("");
+    if (stu.effectiveRate.status === "SET") {
+      setTuitionInput(String(stu.effectiveRate.tuitionFee ?? 0));
+      const usesTransport = stu.effectiveRate.transportFee !== null;
+      setHasTransport(usesTransport);
+      setTransportInput(
+        usesTransport ? String(stu.effectiveRate.transportFee ?? 0) : ""
+      );
+    } else {
+      setTuitionInput("");
+      const defaultTransport = stu.transportMode === "School Transport";
+      setHasTransport(defaultTransport);
+      setTransportInput("");
+    }
+    setNoteInput("");
+    setPrevBalanceInput(
+      String((stu as { previousBalance?: number }).previousBalance ?? 0)
+    );
+    setAdmFeeInput(
+      String((stu as { admissionFee?: number }).admissionFee ?? 0)
+    );
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  const parsedTuition =
+    /^\d+$/.test(tuitionInput.trim())
+      ? Number.parseInt(tuitionInput.trim(), 10)
+      : null;
+  const parsedTransport = !hasTransport
+    ? 0
+    : /^\d+$/.test(transportInput.trim())
+    ? Number.parseInt(transportInput.trim(), 10)
+    : null;
+  const previewTotal =
+    parsedTuition !== null && parsedTransport !== null
+      ? parsedTuition + parsedTransport
+      : null;
+
+  async function handleSaveRate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedStudent || !canWrite) return;
+    if (parsedTuition === null) {
+      setError("Enter a valid monthly tuition fee (0 or more).");
+      return;
+    }
+    if (hasTransport && parsedTransport === null) {
+      setError("Enter a valid monthly transport fee, or uncheck transport.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSuccessMsg("");
+    try {
+      const res = await fetch("/api/fees/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: selectedStudent.id,
+          effectiveMonth,
+          tuitionFee: parsedTuition,
+          transportFee: hasTransport ? parsedTransport : null,
+          previousBalance: /^\d+$/.test(prevBalanceInput.trim())
+            ? Number.parseInt(prevBalanceInput.trim(), 10)
+            : 0,
+          admissionFee: /^\d+$/.test(admFeeInput.trim())
+            ? Number.parseInt(admFeeInput.trim(), 10)
+            : 0,
+          note: noteInput,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to save fee rate.");
+        return;
+      }
+      setSuccessMsg(
+        `Saved ${formatRupees(data.rate.totalFee)}/month for ${selectedStudent.studentName} (${selectedStudent.referenceId}) effective ${effectiveMonth}.`
+      );
+      await loadSetup();
+    } catch {
+      setError("Network error while saving fee rate.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-0.5 text-[11px] font-bold text-amber-800">
+              <IndianRupee className="h-3 w-3" />
+              Student-Wise Monthly Fee Setup
+            </span>
+            <h1 className="font-heading mt-1 text-xl font-extrabold text-[#0F2942] sm:text-2xl">
+              Student Fee Setup
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {canWrite
+                ? "Pick a class, tap a student, then set their monthly fee."
+                : "View-only list of student fees."}
+            </p>
+          </div>
+
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+            <div className="w-full sm:w-auto sm:min-w-[150px]">
+              <CustomSelect
+                ariaLabel="Filter by Class"
+                value={selectedClass}
+                onChange={(val) => {
+                  setSelectedClass(val);
+                  setSelectedStudentId("");
+                }}
+                size="sm"
+                options={CLASS_ORDER.map((c) => ({
+                  value: c,
+                  label: `Class ${c}`,
+                }))}
+              />
+            </div>
+            <div className="w-full sm:w-auto sm:min-w-[165px]">
+              <CustomSelect
+                ariaLabel="Fee Session"
+                value={selectedSession}
+                onChange={setSelectedSession}
+                size="sm"
+                options={FEE_SESSION_OPTIONS}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="relative mt-4">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, ID or roll no."
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pr-3 pl-9 text-base font-medium text-[#0F2942] outline-none focus:border-[#0F2942] focus:bg-white sm:text-sm"
+          />
+        </div>
+
+        {error && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+        {successMsg && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Selected Student Setup Form (Admin & Fee Record Only) */}
+      {selectedStudent && canWrite && (
+        <form
+          onSubmit={handleSaveRate}
+          className="rounded-3xl border-2 border-[#0F2942]/20 bg-white p-4 shadow-xs sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <p className="text-[11px] font-bold tracking-wide text-amber-700 uppercase">
+                Selected Student
+              </p>
+              <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                {selectedStudent.studentName}
+              </h2>
+              <p className="text-xs font-semibold text-slate-600">
+                Student ID:{" "}
+                <strong className="text-[#0F2942]">
+                  {selectedStudent.referenceId}
+                </strong>{" "}
+                • Class{" "}
+                <strong className="text-[#0F2942]">
+                  {selectedStudent.currentClass}
+                </strong>
+              </p>
+            </div>
+
+            {previewTotal !== null && (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2 text-right">
+                <p className="text-[10px] font-extrabold tracking-wide text-amber-800 uppercase">
+                  Monthly Total
+                </p>
+                <p className="font-heading text-lg font-extrabold text-[#0F2942]">
+                  {formatRupees(previewTotal)}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Monthly Tuition (₹) *
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                value={tuitionInput}
+                onChange={(e) =>
+                  setTuitionInput(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                placeholder="e.g. 1200 (or 0)"
+                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-base font-bold text-[#0F2942] sm:text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 flex items-center gap-2 text-xs font-bold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={hasTransport}
+                  onChange={(e) => {
+                    setHasTransport(e.target.checked);
+                    if (!e.target.checked) setTransportInput("");
+                  }}
+                />
+                <span>Transport Charge (Optional)</span>
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                disabled={!hasTransport}
+                value={transportInput}
+                onChange={(e) =>
+                  setTransportInput(
+                    e.target.value.replace(/\D/g, "").slice(0, 6)
+                  )
+                }
+                placeholder={hasTransport ? "e.g. 600" : "No transport"}
+                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-base font-bold text-[#0F2942] disabled:bg-slate-100 disabled:text-slate-400 sm:text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Previous / Old Balance (Arrears ₹)
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={prevBalanceInput}
+                onChange={(e) =>
+                  setPrevBalanceInput(
+                    e.target.value.replace(/\D/g, "").slice(0, 7)
+                  )
+                }
+                placeholder="0 (if no old balance)"
+                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-base font-bold text-[#0F2942] sm:text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Admission Fee (₹)
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={admFeeInput}
+                onChange={(e) =>
+                  setAdmFeeInput(
+                    e.target.value.replace(/\D/g, "").slice(0, 6)
+                  )
+                }
+                placeholder="0 (if no admission fee)"
+                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-base font-bold text-[#0F2942] sm:text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <input
+              type="text"
+              value={noteInput}
+              onChange={(e) => setNoteInput(e.target.value)}
+              placeholder="Optional note (e.g. Sibling concession / New session revision)"
+              className="h-11 flex-1 rounded-xl border border-slate-200 px-3 text-base text-slate-700 sm:text-sm"
+            />
+            <button
+              type="submit"
+              disabled={saving || previewTotal === null}
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-50 sm:w-auto"
+            >
+              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>
+                Save Fee Rate
+                {previewTotal !== null ? ` (${formatRupees(previewTotal)})` : ""}
+              </span>
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Student List Split into Pending vs Completed Sections */}
+      {loading ? (
+        <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white p-10 text-xs font-semibold text-slate-500 shadow-xs">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
+          Loading Class {selectedClass} students...
+        </div>
+      ) : filteredStudents.length === 0 ? (
+        <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 shadow-xs">
+          No active students found in Class {selectedClass}.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {(() => {
+            const pendingList = filteredStudents.filter(
+              (s) => s.effectiveRate.status === "NOT_SET"
+            );
+            const completedList = filteredStudents.filter(
+              (s) => s.effectiveRate.status !== "NOT_SET"
+            );
+            return (
+              <>
+                <div className="overflow-hidden rounded-3xl border border-amber-200 bg-white shadow-xs">
+                  <div className="flex items-center justify-between border-b border-amber-100 bg-amber-50/70 px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-amber-700" />
+                      <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                        Pending Fee Setup — Class {selectedClass}
+                      </h2>
+                    </div>
+                    <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950">
+                      {pendingList.length} Left
+                    </span>
+                  </div>
+                  {pendingList.length === 0 ? (
+                    <div className="flex items-center gap-2 p-5 text-xs font-semibold text-emerald-700">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      All students in Class {selectedClass} have their fees set for Session {selectedSession}!
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {pendingList.map((stu) => {
+                        const isSelected = stu.id === selectedStudentId;
+                        return (
+                          <div
+                            key={stu.id}
+                            className={`p-4 transition-colors ${
+                              isSelected ? "bg-amber-50/60" : "bg-white"
+                            }`}
+                          >
+                            <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
+                              <div className="min-w-0">
+                                <p className="font-heading text-sm font-extrabold text-[#0F2942]">
+                                  {stu.studentName}
+                                </p>
+                                <p className="text-xs font-medium text-slate-500">
+                                  {stu.referenceId} • Roll #{stu.rollNumber}
+                                </p>
+                              </div>
+                              {canWrite && (
+                                <button
+                                  type="button"
+                                  onClick={() => selectStudent(stu)}
+                                  className="h-11 w-full rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] active:scale-[0.98] sm:h-9 sm:w-auto"
+                                >
+                                  Set Fee
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-xs">
+                  <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50/70 px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                      <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                        Fee Set (Completed) — Class {selectedClass}
+                      </h2>
+                    </div>
+                    <span className="rounded-full bg-emerald-200/80 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-950">
+                      {completedList.length} Done
+                    </span>
+                  </div>
+                  {completedList.length === 0 ? (
+                    <p className="p-5 text-xs text-slate-500">
+                      No student fees set yet in Class {selectedClass}.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {completedList.map((stu) => {
+                        const eff = stu.effectiveRate;
+                        const isSelected = stu.id === selectedStudentId;
+                        return (
+                          <div
+                            key={stu.id}
+                            className={`p-4 transition-colors ${
+                              isSelected ? "bg-amber-50/40" : "bg-white"
+                            }`}
+                          >
+                            <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
+                              <div className="min-w-0">
+                                <p className="font-heading text-sm font-extrabold text-[#0F2942]">
+                                  {stu.studentName}
+                                </p>
+                                <p className="text-xs font-medium text-slate-500">
+                                  {stu.referenceId} • Roll #{stu.rollNumber}
+                                </p>
+                              </div>
+                              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                  <span className="rounded-lg bg-slate-100 px-2 py-1 font-semibold text-slate-700">
+                                    Tuition: {formatRupees(eff.tuitionFee ?? 0)}
+                                  </span>
+                                  <span className="rounded-lg bg-slate-100 px-2 py-1 font-semibold text-slate-700">
+                                    Bus:{" "}
+                                    {eff.transportFee === null
+                                      ? "None"
+                                      : formatRupees(eff.transportFee)}
+                                  </span>
+                                  <span className="rounded-lg bg-emerald-700 px-2.5 py-1 font-extrabold text-white">
+                                    Total: {formatRupees(eff.totalFee ?? 0)}/mo
+                                  </span>
+                                </div>
+                                {canWrite && (
+                                  <button
+                                    type="button"
+                                    onClick={() => selectStudent(stu)}
+                                    className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50 sm:h-9 sm:w-auto"
+                                  >
+                                    Edit Fee
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      )}
+    </div>
+  );
+}

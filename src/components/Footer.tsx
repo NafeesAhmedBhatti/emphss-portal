@@ -5,9 +5,9 @@ export function Footer() {
   return (
     <footer className="no-print mt-auto border-t border-slate-200 bg-white">
       <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-8">
-        <div className="flex flex-col justify-between gap-5 md:flex-row md:items-start">
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           {/* School Identity */}
-          <div className="flex flex-col items-center gap-2.5 text-center md:flex-row md:items-start md:gap-3 md:text-left">
+          <div className="flex flex-col items-center gap-2.5 text-center lg:flex-row lg:items-start lg:gap-3 lg:text-left">
             <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full drop-shadow-xs">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -20,66 +20,102 @@ export function Footer() {
               <p className="font-heading text-sm font-bold leading-snug text-[#0F2942] sm:text-base">
                 English Medium Public Higher Secondary School
               </p>
-              <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-500 md:justify-start">
+              <Link
+                href="/contact"
+                prefetch={true}
+                className="mt-1 inline-flex items-center justify-center gap-1 text-xs font-semibold text-slate-600 transition-colors hover:text-[#0F2942] lg:justify-start"
+              >
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                Bawli • Nursery / LKG to Class 12th
-              </p>
+                <span>Bawli, Thana Mandi • View Location &amp; Contact →</span>
+              </Link>
             </div>
           </div>
 
-          {/* Clean Student & Parent Navigation Links Only (No Staff/Admin Link) */}
-          <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-slate-700 md:flex md:flex-wrap md:items-center md:gap-5 md:text-sm md:text-slate-600">
+          {/* Clean Student & Parent Navigation Links (Balanced Grid on Mobile & Tablet, Single Row on Desktop) */}
+          <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-slate-700 sm:grid-cols-3 md:grid-cols-4 lg:flex lg:items-center lg:gap-4 lg:text-sm lg:text-slate-600">
             <Link
               href="/"
               prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center transition-colors hover:border-slate-300 hover:text-[#0F2942] md:rounded-none md:border-0 md:bg-transparent md:p-0"
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
             >
               Home
             </Link>
             <Link
               href="/principal"
               prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center transition-colors hover:border-slate-300 hover:text-[#0F2942] md:rounded-none md:border-0 md:bg-transparent md:p-0"
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
             >
               Principal&apos;s Desk
             </Link>
             <Link
+              href="/record-office"
+              prefetch={true}
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
+            >
+              Record Office
+            </Link>
+            <Link
               href="/student"
               prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center transition-colors hover:border-slate-300 hover:text-[#0F2942] md:rounded-none md:border-0 md:bg-transparent md:p-0"
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
             >
               My ID Card
             </Link>
             <Link
               href="/results"
               prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center transition-colors hover:border-slate-300 hover:text-[#0F2942] md:rounded-none md:border-0 md:bg-transparent md:p-0"
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
             >
               Exam Results
             </Link>
             <Link
+              href="/hall-of-fame"
+              prefetch={true}
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
+            >
+              Hall of Fame
+            </Link>
+            <Link
               href="/register"
               prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center transition-colors hover:border-slate-300 hover:text-[#0F2942] md:rounded-none md:border-0 md:bg-transparent md:p-0"
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
             >
               Student Form
             </Link>
             <Link
               href="/login"
               prefetch={true}
-              className="col-span-2 rounded-xl border border-amber-300/80 bg-amber-50/80 px-3 py-2 text-center font-bold text-[#0F2942] transition-colors hover:border-amber-400 hover:bg-amber-100/70 md:col-span-1 md:rounded-lg md:px-3 md:py-1.5"
+              className="col-span-2 rounded-xl border border-amber-300/80 bg-amber-50/80 px-3 py-2 text-center font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:border-amber-400 hover:bg-amber-100/70 sm:col-span-3 md:col-span-2 lg:col-span-1 lg:rounded-lg lg:px-3 lg:py-1.5"
             >
-              Staff &amp; Admin Portal
+              Staff &amp; Admin
             </Link>
           </div>
         </div>
 
         {/* Prominent Creator Banner */}
         <div className="mt-6 flex flex-col items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 px-4 py-3 sm:flex-row">
-          <p className="text-[11px] text-slate-500 sm:text-xs">
-            © {new Date().getFullYear()} EMPHSS Bawli. Official Digital School
-            Portal.
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-500 sm:justify-start sm:text-xs">
+            <span>
+              © {new Date().getFullYear()} EMPHSS Bawli. Official Digital School
+              Portal.
+            </span>
+            <span className="hidden text-slate-300 sm:inline">•</span>
+            <Link
+              href="/privacy-policy"
+              prefetch={true}
+              className="font-semibold text-[#0F2942] underline-offset-2 hover:underline"
+            >
+              Privacy Policy
+            </Link>
+            <span className="hidden text-slate-300 sm:inline">•</span>
+            <Link
+              href="/contact"
+              prefetch={true}
+              className="font-semibold text-[#0F2942] underline-offset-2 hover:underline"
+            >
+              Contact Us
+            </Link>
+          </div>
 
           <Link
             href="/developer"

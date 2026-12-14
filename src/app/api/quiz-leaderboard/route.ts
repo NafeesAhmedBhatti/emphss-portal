@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getStudentSession } from "@/lib/auth";
+import { ensureCurrentQuizWeek } from "@/lib/quiz-weekly";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const weekly = await ensureCurrentQuizWeek();
   const [stuSession, topPlayers] = await Promise.all([
     getStudentSession(),
     prisma.quizScore.findMany({
@@ -59,6 +61,8 @@ export async function GET() {
 
   return NextResponse.json({
     leaderboard: topPlayers,
+    lastWeekWinners: weekly.lastWeekWinners,
+    weekKey: weekly.weekKey,
     myScore,
     studentProfile,
     isLoggedInStudent: Boolean(studentProfile),
@@ -66,6 +70,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  await ensureCurrentQuizWeek();
   const stuSession = await getStudentSession();
   if (!stuSession?.studentId) {
     return NextResponse.json({ saved: false, reason: "guest" });

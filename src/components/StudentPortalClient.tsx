@@ -16,11 +16,14 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Wallet,
 } from "lucide-react";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
+import { StudentDigitalFeeCard } from "@/components/StudentDigitalFeeCard";
 import { DobPicker } from "@/components/DobPicker";
 import { CustomSelect } from "@/components/CustomSelect";
+import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import {
   BASE_CLASS_ORDER,
   CLASS_SECTIONS,
@@ -80,21 +83,28 @@ const CORRECTION_FIELDS = [
   { value: "mobileNumber", label: "Mobile Number" },
   { value: "address", label: "Village / Address" },
   { value: "subjects", label: "Subjects (Update My Subjects)" },
+  { value: "photoData", label: "Student Photo (Upload New Photo)" },
   { value: "Other", label: "Other Detail" },
 ];
 
 export function StudentPortalClient({
   fixedMode,
+  feeCardOpen = false,
 }: {
-  fixedMode?: "idcard" | "result";
+  fixedMode?: "idcard" | "result" | "fees";
+  feeCardOpen?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeStudentTab, setActiveStudentTab] = useState<"idcard" | "result">(
-    () =>
-      fixedMode ||
-      (searchParams.get("tab") === "result" ? "result" : "idcard")
-  );
+  const [activeStudentTab, setActiveStudentTab] = useState<
+    "idcard" | "result" | "fees"
+  >(() => {
+    if (fixedMode) return fixedMode;
+    const t = searchParams.get("tab");
+    if (t === "result") return "result";
+    if (t === "fees") return "fees";
+    return "idcard";
+  });
   const [initializing, setInitializing] = useState(true);
   const [lookupMode, setLookupMode] = useState<"class_roll" | "reference_id">(
     "class_roll"
@@ -103,7 +113,6 @@ export function StudentPortalClient({
   const [currentClass, setCurrentClass] = useState("");
   const [rollNumber, setRollNumber] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
-  const [mobileNumber, setMobileNumber] = useState("");
   const [motherName, setMotherName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -198,6 +207,8 @@ export function StudentPortalClient({
     const tabParam = searchParams.get("tab");
     if (tabParam === "result") {
       setActiveStudentTab("result");
+    } else if (tabParam === "fees") {
+      setActiveStudentTab("fees");
     } else if (tabParam === "idcard") {
       setActiveStudentTab("idcard");
     }
@@ -264,7 +275,6 @@ export function StudentPortalClient({
           currentClass,
           rollNumber,
           dateOfBirth,
-          mobileNumber,
           motherName,
         }),
       });
@@ -309,7 +319,6 @@ export function StudentPortalClient({
     setCorrections([]);
     setReferenceId("");
     setDateOfBirth("");
-    setMobileNumber("");
     setMotherName("");
     router.refresh();
   }
@@ -474,6 +483,47 @@ export function StudentPortalClient({
           </div>
         </div>
 
+        {!fixedMode && (
+          <div className="no-print grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setActiveStudentTab("idcard")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-colors ${
+                activeStudentTab === "idcard"
+                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              <CreditCard className="h-3.5 w-3.5 shrink-0" />
+              <span>ID Card</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveStudentTab("result")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-colors ${
+                activeStudentTab === "result"
+                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              <Award className="h-3.5 w-3.5 shrink-0" />
+              <span>Results</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveStudentTab("fees")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-colors ${
+                activeStudentTab === "fees"
+                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              <Wallet className="h-3.5 w-3.5 shrink-0" />
+              <span>Fee Card</span>
+            </button>
+          </div>
+        )}
+
         {corrMsg && (
           <div className="no-print flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-900">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
@@ -524,7 +574,61 @@ export function StudentPortalClient({
                   size="sm"
                 />
               </div>
-              {fieldToCorrect === "subjects" ? (
+              {fieldToCorrect === "photoData" ? (
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Upload Your New Passport Photo *
+                  </label>
+                  <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
+                    <div className="h-16 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-300 bg-white">
+                      {requestedValue && requestedValue.startsWith("data:image/") ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={requestedValue}
+                          alt="New photo preview"
+                          className="h-full w-full object-cover object-top"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-slate-400">
+                          Preview
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            try {
+                              const dataUrl = await compressStudentPhotoFile(file);
+                              setRequestedValue(dataUrl);
+                              setCorrMsg("");
+                            } catch (err) {
+                              setCorrMsg(
+                                err instanceof Error
+                                  ? err.message
+                                  : "Unable to process photo."
+                              );
+                            }
+                          }}
+                        />
+                        <span>
+                          {requestedValue.startsWith("data:image/")
+                            ? "Change Selected Photo"
+                            : "Choose New Photo"}
+                        </span>
+                      </label>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Admin will review and approve your new photo for your ID Card.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : fieldToCorrect === "subjects" ? (
                 <div className="sm:col-span-2">
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                     Tap to Select Your Exact Subjects *
@@ -624,42 +728,68 @@ export function StudentPortalClient({
         )}
 
         {student.status === "Pending" ? (
-          <div className="rounded-3xl border border-amber-200 bg-white p-6 text-center shadow-sm sm:p-8">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-              <Clock className="h-6 w-6" />
+          <div className="rounded-3xl border border-amber-200 bg-white p-5 shadow-xs sm:p-7">
+            <div className="flex flex-col items-center text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                <Clock className="h-6 w-6" />
+              </div>
+              <span className="mt-3 inline-flex items-center rounded-full bg-amber-100 px-3 py-0.5 text-[10.5px] font-extrabold tracking-wide text-amber-900 uppercase">
+                Pending Approval
+              </span>
+              <h2 className="font-heading mt-2 text-lg font-extrabold text-[#0F2942] sm:text-xl">
+                Waiting for class teacher approval
+              </h2>
+              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-600 sm:text-sm">
+                Your registration (<strong>{student.referenceId}</strong>) has
+                been received. Once your Class {student.currentClass} teacher
+                approves your registration, your ID card will be ready to
+                download here.
+              </p>
+              <button
+                type="button"
+                disabled={checkingApproval}
+                onClick={() => refreshStudentStatus(false)}
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 text-amber-400 ${
+                    checkingApproval ? "animate-spin" : ""
+                  }`}
+                />
+                {checkingApproval
+                  ? "Checking Status..."
+                  : "Check Approval Status (Auto-updates every 15s)"}
+              </button>
             </div>
-            <h2 className="font-heading mt-3 text-lg font-bold text-[#0F2942]">
-              Pending Verification by Class {student.currentClass} Form Teacher
-            </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-              Your registration (<strong>{student.referenceId}</strong>) has
-              been received. Once your Class Form Teacher verifies and approves
-              your details, your official downloadable{" "}
-              <strong>EMPHSS Student ID Card</strong> &amp;{" "}
-              <strong>Report Card</strong> will appear right here.
-            </p>
-            <button
-              type="button"
-              disabled={checkingApproval}
-              onClick={() => refreshStudentStatus(false)}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 text-amber-400 ${
-                  checkingApproval ? "animate-spin" : ""
-                }`}
-              />
-              {checkingApproval
-                ? "Checking Status..."
-                : "Check Approval Status (Auto-updates every 15s)"}
-            </button>
           </div>
         ) : (
           <>
             {activeStudentTab === "result" ? (
               <StudentReportCard referenceId={student.referenceId} />
+            ) : activeStudentTab === "fees" ? (
+              feeCardOpen ? (
+                <StudentDigitalFeeCard />
+              ) : (
+                <div className="rounded-3xl border border-amber-200 bg-white p-6 text-center shadow-xs sm:p-8">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                    <Wallet className="h-6 w-6" />
+                  </div>
+                  <span className="mt-3 inline-flex rounded-full bg-amber-100 px-3 py-0.5 text-[10.5px] font-extrabold text-amber-900 uppercase">
+                    Currently Closed
+                  </span>
+                  <h2 className="font-heading mt-2 text-lg font-extrabold text-[#0F2942]">
+                    Digital Fee Card is Currently Closed
+                  </h2>
+                  <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    The school administration has not opened online Digital Fee
+                    Cards yet. Once enabled, your monthly fee status and
+                    receipts will appear right here automatically.
+                  </p>
+                </div>
+              )
             ) : (
               <IdCardPreview
+                showReadyStatusPanel={true}
                 card={{
                   type: "student",
                   idNumber: student.referenceId,
@@ -748,7 +878,7 @@ export function StudentPortalClient({
           <p className="mt-1 text-xs text-slate-300">
             {activeStudentTab === "result"
               ? "Enter your Class & Roll No. (or Student ID) and verify your details to view & download your official EMPHSS Marks Card."
-              : "Verify your identity using 4 details to view and download your official EMPHSS ID Card."}
+              : "Verify your identity using Class & Roll No., Date of Birth, and Mother's Name to view your official EMPHSS ID Card."}
           </p>
         </div>
 
@@ -762,7 +892,7 @@ export function StudentPortalClient({
 
           <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-600">
             <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
-            Protected by 4-Factor Student Privacy Verification
+            Protected by 3-Factor Student Privacy Verification
           </div>
 
           {/* Toggle: Login by Class & Roll No. OR by Student ID */}
@@ -938,24 +1068,6 @@ export function StudentPortalClient({
               value={dateOfBirth}
               onChange={(val) => setDateOfBirth(val)}
               compact
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Parent&apos;s 10-Digit Mobile Number *
-            </label>
-            <input
-              type="tel"
-              inputMode="numeric"
-              maxLength={10}
-              required
-              value={mobileNumber}
-              onChange={(e) =>
-                setMobileNumber(e.target.value.replace(/\D/g, "").slice(0, 10))
-              }
-              placeholder="Registered 10-digit mobile"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#0F2942]"
             />
           </div>
 

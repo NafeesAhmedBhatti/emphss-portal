@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { AdminTeachersClient } from "@/components/AdminTeachersClient";
+import { TeacherLeavePanel } from "@/components/TeacherLeavePanel";
 
 export const dynamic = "force-dynamic";
 
@@ -28,11 +29,14 @@ export default async function AdminTeachersPage() {
   }));
 
   return (
-    <AdminTeachersClient
-      initialTeachers={serialized}
-      initialTeacherRegistrationOpen={
-        settings?.teacherRegistrationOpen ?? true
-      }
-    />
+    <div className="space-y-6">
+      <TeacherLeavePanel mode="admin" />
+      <AdminTeachersClient
+        initialTeachers={serialized}
+        initialTeacherRegistrationOpen={
+          settings?.teacherRegistrationOpen ?? true
+        }
+      />
+    </div>
   );
 }

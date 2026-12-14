@@ -15,7 +15,15 @@ import {
   X,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
-import { StudentReportCard } from "@/components/StudentReportCard";
+
+function escapeHtml(val: string | number | null | undefined): string {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 interface AwardRollStudent {
   id: string;
@@ -28,8 +36,12 @@ interface AwardRollStudent {
   subjects: string;
 }
 
-// Remaining exams for Session 2026-27 (U3 & T2 first)
-const EXAM_OPTIONS = ["U3", "T2"];
+// Session 2026-27 has U3 & T2 remaining; from 2027-28 (starting 1 March 2027) all 5 exams appear automatically.
+function getExamOptionsForSession(session: string): string[] {
+  const match = session.match(/^(\d{4})-/);
+  const startYear = match ? Number.parseInt(match[1], 10) : 2026;
+  return startYear >= 2027 ? ["U1", "U2", "T1", "U3", "T2"] : ["U3", "T2"];
+}
 
 export function AwardRollClient({
   formTeacherClass,
@@ -65,11 +77,6 @@ export function AwardRollClient({
   const [manualFather, setManualFather] = useState("");
   const [manualBusy, setManualBusy] = useState(false);
 
-  // Quick Marks Card Preview Modal inside Award Roll
-  const [previewStudent, setPreviewStudent] = useState<AwardRollStudent | null>(
-    null
-  );
-
   function suggestNextRollNumber(list: AwardRollStudent[]): string {
     const used = new Set(list.map((s) => s.rollNumber));
     let r = 1;
@@ -103,7 +110,9 @@ export function AwardRollClient({
       setStudents((prev) => {
         const filtered = prev.filter((p) => p.id !== savedStu.id);
         const next = [...filtered, savedStu].sort((a, b) => {
-          if (a.rollNumber !== b.rollNumber) return a.rollNumber - b.rollNumber;
+          const rA = Number(a.rollNumber) || 0;
+          const rB = Number(b.rollNumber) || 0;
+          if (rA !== rB) return rA - rB;
           return a.studentName.localeCompare(b.studentName);
         });
         setManualRoll(suggestNextRollNumber(next));
@@ -357,6 +366,278 @@ export function AwardRollClient({
     };
   }, [students, subjects, marks, maxMarks, passMarks]);
 
+  function handlePrintAwardRoll() {
+    if (typeof window === "undefined" || students.length === 0) return;
+
+    const subjectHeadersHtml = subjects
+      .map(
+        (sub) =>
+          `<th class="num-col"><div>${escapeHtml(sub)}</div><div class="sub-mm">MM ${escapeHtml(maxMarks)}</div></th>`
+      )
+      .join("");
+
+    const rowsHtml = students
+      .map((stu, idx) => {
+        let rowSum = 0;
+        let hasAnyMark = false;
+        for (const sub of subjects) {
+          const raw = (marks[stu.id]?.[sub] || "").trim();
+          if (raw !== "" && raw !== "AB") {
+            const n = Number(raw);
+            if (!Number.isNaN(n)) {
+              rowSum += n;
+              hasAnyMark = true;
+            }
+          }
+        }
+        const rowPct =
+          hasAnyMark && totalMaxPerStudent > 0
+            ? `${((rowSum / totalMaxPerStudent) * 100).toFixed(2)}%`
+            : "";
+
+        const marksCells = subjects
+          .map((sub) => {
+            const val = blankPrintMode ? "" : (marks[stu.id]?.[sub] ?? "").trim();
+            return `<td class="num-col mark-cell">${escapeHtml(val)}</td>`;
+          })
+          .join("");
+
+        return `<tr>
+          <td class="roll-col">${escapeHtml(stu.rollNumber || idx + 1)}</td>
+          <td class="name-col">${escapeHtml(stu.studentName)}</td>
+          <td class="parent-col">${escapeHtml(stu.fatherName)}</td>
+          ${marksCells}
+          <td class="num-col bold">${blankPrintMode ? "" : hasAnyMark ? `${rowSum} / ${totalMaxPerStudent}` : ""}</td>
+          <td class="num-col bold">${blankPrintMode ? "" : escapeHtml(rowPct)}</td>
+        </tr>`;
+      })
+      .join("");
+
+    const statsRowsHtml = blankPrintMode
+      ? ""
+      : `<tr class="stat-row">
+          <td colspan="3" class="stat-label">Pass Percentage (%)</td>
+          ${summary.subjectStats
+            .map(
+              (st) =>
+                `<td class="num-col">${st.entered > 0 ? `${st.passPct.toFixed(2)}%` : "-"}</td>`
+            )
+            .join("")}
+          <td colspan="2"></td>
+        </tr>
+        <tr class="stat-row">
+          <td colspan="3" class="stat-label">Subject Average (%)</td>
+          ${summary.subjectStats
+            .map(
+              (st) =>
+                `<td class="num-col">${st.entered > 0 ? `${st.avgPct.toFixed(2)}%` : "-"}</td>`
+            )
+            .join("")}
+          <td colspan="2"></td>
+        </tr>`;
+
+    const summaryBoxHtml = blankPrintMode
+      ? ""
+      : `<div class="summary-grid">
+          <div><span class="s-lbl">Total Students</span><span class="s-val">${students.length}</span></div>
+          <div><span class="s-lbl">Marks Obtained / Max</span><span class="s-val">${summary.totalObtainedAll} / ${summary.totalMaxAll}</span></div>
+          <div><span class="s-lbl">Overall Class %</span><span class="s-val">${escapeHtml(summary.overallPct)}%</span></div>
+          <div><span class="s-lbl">Best Subject</span><span class="s-val">${escapeHtml(summary.bestSubject)}</span></div>
+          <div><span class="s-lbl">Lowest Subject</span><span class="s-val">${escapeHtml(summary.lowestSubject)}</span></div>
+        </div>`;
+
+    const title = `EMPHSS Award Roll — Class ${formTeacherClass} (${examName} • ${sessionName})`;
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 8mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; color: #000000 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body {
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      background: #ffffff;
+      color: #000000;
+      font-size: 11px;
+      line-height: 1.3;
+    }
+    .sheet-header {
+      text-align: center;
+      border-bottom: 2px solid #000000;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+    .sheet-header h1 {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .meta-row {
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 18px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .meta-row .award-tag {
+      text-decoration: underline;
+      font-weight: 800;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1.5px solid #000000;
+      table-layout: auto;
+    }
+    thead {
+      display: table-header-group;
+    }
+    tr {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #000000;
+      padding: 4px 6px;
+      background: #ffffff;
+      vertical-align: middle;
+    }
+    th {
+      font-weight: 800;
+      font-size: 10px;
+      text-align: center;
+    }
+    .sub-mm {
+      font-size: 9px;
+      font-weight: 700;
+      margin-top: 1px;
+    }
+    .roll-col {
+      width: 44px;
+      text-align: center;
+      font-weight: 700;
+    }
+    .name-col {
+      text-align: left;
+      font-weight: 700;
+      min-width: 125px;
+    }
+    .parent-col {
+      text-align: left;
+      font-weight: 500;
+      min-width: 120px;
+    }
+    .num-col {
+      text-align: center;
+      min-width: 46px;
+    }
+    .mark-cell {
+      font-weight: 700;
+      height: 22px;
+    }
+    .bold {
+      font-weight: 800;
+    }
+    .stat-row td {
+      font-weight: 800;
+      padding: 5px 6px;
+    }
+    .stat-label {
+      text-align: right;
+    }
+    .summary-grid {
+      margin-top: 12px;
+      border: 1.5px solid #000000;
+      padding: 8px 12px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .s-lbl {
+      display: block;
+      font-size: 9.5px;
+      font-weight: 600;
+    }
+    .s-val {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+    .signatures {
+      margin-top: 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 8px;
+      font-size: 11px;
+      font-weight: 800;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet-header">
+    <h1>ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI</h1>
+    <div class="meta-row">
+      <span>EXAMINATION: ${escapeHtml(examName)}</span>
+      <span>MAXIMUM MARKS: ${escapeHtml(maxMarks)}</span>
+      <span>PASS MARKS: ${escapeHtml(passMarks)}</span>
+      <span>SESSION: ${escapeHtml(sessionName)}</span>
+      <span>CLASS: ${escapeHtml(formTeacherClass)} &bull; SECTION: ${escapeHtml(section)}</span>
+      <span class="award-tag">AWARD ROLL</span>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="roll-col">Roll No.</th>
+        <th class="name-col">Student Name</th>
+        <th class="parent-col">Parentage</th>
+        ${subjectHeadersHtml}
+        <th class="num-col"><div>Total Marks</div><div class="sub-mm">MM ${escapeHtml(totalMaxPerStudent)}</div></th>
+        <th class="num-col"><div>Percentage</div><div class="sub-mm">(%)</div></th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+      ${statsRowsHtml}
+    </tbody>
+  </table>
+  ${summaryBoxHtml}
+  <div class="signatures">
+    <span>PREPARED BY ____________________</span>
+    <span>CHECKED BY ____________________</span>
+    <span>PRINCIPAL ____________________</span>
+  </div>
+  <script>
+    window.onload = function() {
+      setTimeout(function() {
+        window.focus();
+        window.print();
+      }, 150);
+    };
+  </script>
+</body>
+</html>`;
+
+    const printWin = window.open("", "_blank");
+    if (printWin) {
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+    } else {
+      window.print();
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white p-12 text-sm text-slate-500">
@@ -382,7 +663,7 @@ export function AwardRollClient({
                 value={examName}
                 onChange={setExamName}
                 size="sm"
-                options={EXAM_OPTIONS.map((ex) => ({
+                options={getExamOptionsForSession(sessionName).map((ex) => ({
                   value: ex,
                   label: ex,
                 }))}
@@ -552,7 +833,7 @@ export function AwardRollClient({
               <button
                 type="button"
                 disabled={students.length === 0}
-                onClick={() => window.print()}
+                onClick={handlePrintAwardRoll}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#163B5E] disabled:opacity-50 sm:px-3.5"
               >
                 <Printer className="h-3.5 w-3.5 shrink-0 text-amber-400" />
@@ -776,42 +1057,32 @@ export function AwardRollClient({
                               </span>
                             )}
                           </div>
-                          <div className="no-print flex shrink-0 items-center gap-1">
-                            <button
-                              type="button"
-                              title="Open Marks Card"
-                              onClick={() => setPreviewStudent(stu)}
-                              className="rounded-md border border-neutral-400 bg-white p-1 text-black hover:bg-neutral-100"
-                            >
-                              <Award className="h-3 w-3" />
-                            </button>
-                            {stu.isManual && (
-                              <>
-                                <button
-                                  type="button"
-                                  title="Edit Name / Roll No."
-                                  onClick={() => {
-                                    setEditingManualId(stu.manualDbId || "");
-                                    setManualRoll(String(stu.rollNumber));
-                                    setManualName(stu.studentName);
-                                    setManualFather(stu.fatherName);
-                                    setShowManualForm(true);
-                                  }}
-                                  className="rounded-md border border-neutral-400 bg-white p-1 text-black hover:bg-neutral-100"
-                                >
-                                  <Pencil className="h-3 w-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Remove Manual Row"
-                                  onClick={() => handleDeleteManualStudent(stu)}
-                                  className="rounded-md border border-neutral-400 bg-white p-1 text-black hover:bg-neutral-100"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
-                              </>
-                            )}
-                          </div>
+                          {stu.isManual && (
+                            <div className="no-print flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                title="Edit Name / Roll No."
+                                onClick={() => {
+                                  setEditingManualId(stu.manualDbId || "");
+                                  setManualRoll(String(stu.rollNumber));
+                                  setManualName(stu.studentName);
+                                  setManualFather(stu.fatherName);
+                                  setShowManualForm(true);
+                                }}
+                                className="rounded-md border border-neutral-400 bg-white p-1 text-black hover:bg-neutral-100"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Remove Manual Row"
+                                onClick={() => handleDeleteManualStudent(stu)}
+                                className="rounded-md border border-neutral-400 bg-white p-1 text-black hover:bg-neutral-100"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </td>
                       <td className="border border-black px-2.5 py-1.5 font-medium text-black">
@@ -936,28 +1207,6 @@ export function AwardRollClient({
             <span>PREPARED BY ____________________</span>
             <span>CHECKED BY ____________________</span>
             <span>PRINCIPAL ____________________</span>
-          </div>
-        </div>
-      )}
-
-      {/* Marks Card Preview Modal from Award Roll */}
-      {previewStudent && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs">
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-[#F8FAFC] p-4 shadow-2xl sm:p-6">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                Marks Card — Roll No. {previewStudent.rollNumber} •{" "}
-                {previewStudent.studentName}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPreviewStudent(null)}
-                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:text-slate-800"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <StudentReportCard referenceId={previewStudent.referenceId} />
           </div>
         </div>
       )}

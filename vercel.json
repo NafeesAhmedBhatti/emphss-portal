@@ -3,7 +3,7 @@
   "crons": [
     {
       "path": "/api/cron/annual-promotion",
-      "schedule": "30 18 14 3 *"
+      "schedule": "5 0 1 3 *"
     }
   ]
 }

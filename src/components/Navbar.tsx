@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Menu,
-  X,
-  UserPlus,
+  Bell,
   CreditCard,
+  LogOut,
+  Menu,
   ShieldCheck,
   Trophy,
-  Award,
-  LogOut,
+  UserPlus,
+  X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NotificationBellButton } from "@/components/NotificationCenter";
@@ -31,23 +31,28 @@ export function Navbar() {
 
   useEffect(() => {
     let mounted = true;
-    // Instant 0ms hydration from cached localStorage profile
+    // Hydrate cached student badge on client mount without synchronous effect setState
     if (typeof window !== "undefined") {
-      try {
-        const cachedRaw = window.localStorage.getItem("emphss_student_profile");
-        if (cachedRaw) {
-          const cached = JSON.parse(cachedRaw);
-          if (cached && cached.referenceId && cached.studentName) {
-            setActiveStudent({
-              referenceId: cached.referenceId,
-              studentName: cached.studentName,
-              photoData: cached.photoData || null,
-            });
+      queueMicrotask(() => {
+        if (!mounted) return;
+        try {
+          const cachedRaw = window.localStorage.getItem(
+            "emphss_student_profile"
+          );
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (cached && cached.referenceId && cached.studentName) {
+              setActiveStudent({
+                referenceId: cached.referenceId,
+                studentName: cached.studentName,
+                photoData: cached.photoData || null,
+              });
+            }
           }
+        } catch {
+          // Ignore parse errors
         }
-      } catch {
-        // Ignore parse errors
-      }
+      });
     }
 
     function loadStudentBadge() {
@@ -151,7 +156,6 @@ export function Navbar() {
 
   return (
     <>
-      {/* Transparent outside-click backdrop so tapping anywhere below the navbar closes the mobile menu immediately */}
       {open && (
         <div
           aria-hidden="true"
@@ -162,14 +166,14 @@ export function Navbar() {
 
       <header
         ref={headerRef}
-        className="no-print sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md"
+        className="no-print relative z-40 w-full border-b border-slate-200/90 bg-white/95 backdrop-blur-md"
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3.5 py-2.5 sm:px-6 sm:py-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 sm:py-3">
           <Link
             href="/"
-            className="group flex shrink-0 items-center gap-2.5"
+            className="group flex min-w-0 shrink-0 items-center gap-2.5"
           >
-            <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full drop-shadow-xs transition-transform group-hover:scale-105 sm:h-10 sm:w-10">
+            <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full sm:h-10 sm:w-10">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/emphss-crest-v3.png?v=5"
@@ -179,88 +183,35 @@ export function Navbar() {
             </div>
             <div className="leading-tight">
               <span className="font-heading block text-base font-extrabold tracking-tight whitespace-nowrap text-[#0F2942] sm:text-lg">
-                EMPHSS
+                EMPHSS Bawli
               </span>
               <p className="text-[11px] font-medium whitespace-nowrap text-slate-500 sm:text-xs">
-                <span className="xl:hidden">Bawli • Nursery – 12th</span>
+                <span className="xl:hidden">Nursery – Class 12th</span>
                 <span className="hidden xl:inline">
-                  English Medium Public H.S. School, Bawli
+                  English Medium Public H.S. School
                 </span>
               </p>
             </div>
           </Link>
 
-          {/* Desktop Nav — Strictly Single-Line (`whitespace-nowrap`) across 90%, 100%, 110% zoom & all laptop screens */}
+          {/* Simplified Single-Row Desktop Navigation */}
           <nav className="hidden shrink-0 items-center gap-1 lg:flex xl:gap-1.5">
-            <Link
-              href="/"
-              prefetch={true}
-              className={`shrink-0 rounded-lg px-2.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors xl:px-3.5 xl:text-sm ${
-                isActive("/")
-                  ? "bg-slate-100 text-[#0F2942]"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-              }`}
-            >
-              Home
-            </Link>
-            <Link
-              href="/#notices"
-              className="shrink-0 rounded-lg px-2.5 py-2 text-[13px] font-semibold whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-50 hover:text-[#0F2942] xl:px-3.5 xl:text-sm"
-            >
-              Notice Board
-            </Link>
-            <Link
-              href="/principal"
-              prefetch={true}
-              className={`shrink-0 rounded-lg px-2.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors xl:px-3.5 xl:text-sm ${
-                isActive("/principal")
-                  ? "bg-slate-100 text-[#0F2942]"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-              }`}
-            >
-              Principal
-            </Link>
-            <Link
-              href="/hall-of-fame"
-              prefetch={true}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors xl:px-3.5 xl:text-sm ${
-                isActive("/hall-of-fame")
-                  ? "bg-slate-100 text-[#0F2942]"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-              }`}
-            >
-              <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-600 xl:h-4 xl:w-4" />
-              <span>Hall of Fame</span>
-            </Link>
-            <Link
-              href="/results"
-              prefetch={true}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors xl:px-3.5 xl:text-sm ${
-                isActive("/results")
-                  ? "bg-slate-100 text-[#0F2942]"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-              }`}
-            >
-              <Award className="h-3.5 w-3.5 shrink-0 text-amber-600 xl:h-4 xl:w-4" />
-              <span>Exam Results</span>
-            </Link>
-
             {activeStudent ? (
               <Link
                 href="/student"
                 prefetch={true}
-                className="ml-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1 text-xs font-bold whitespace-nowrap text-[#0F2942] shadow-2xs transition-all hover:border-[#0F2942]/30 hover:bg-white"
-                title="Open My Student ID Card"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1 text-xs font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:border-[#0F2942]/30 hover:bg-white"
+                title="Open Student Corner (ID Card, Results & Fee Card)"
               >
                 {activeStudent.photoData ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={activeStudent.photoData}
                     alt={activeStudent.studentName}
-                    className="h-6 w-6 shrink-0 rounded-full object-cover xl:h-7 xl:w-7"
+                    className="h-6 w-6 shrink-0 rounded-full object-cover"
                   />
                 ) : (
-                  <CreditCard className="ml-1.5 h-3.5 w-3.5 shrink-0 text-amber-600 xl:h-4 xl:w-4" />
+                  <CreditCard className="ml-1.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
                 )}
                 <span>{activeStudent.referenceId}</span>
               </Link>
@@ -268,51 +219,96 @@ export function Navbar() {
               <Link
                 href="/student"
                 prefetch={true}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors xl:px-3.5 xl:text-sm ${
-                  isActive("/student")
+                className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${
+                  isActive("/student") || isActive("/results")
                     ? "bg-slate-100 text-[#0F2942]"
                     : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
                 }`}
               >
-                <CreditCard className="h-3.5 w-3.5 shrink-0 text-amber-600 xl:h-4 xl:w-4" />
-                <span>My ID Card</span>
+                Student Corner
               </Link>
             )}
 
             <Link
-              href="/login"
+              href="/admissions"
               prefetch={true}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors xl:px-3.5 xl:text-sm ${
-                isActive("/login") || pathname.startsWith("/teacher")
+              className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${
+                isActive("/admissions")
                   ? "bg-slate-100 text-[#0F2942]"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
               }`}
             >
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-amber-600 xl:h-4 xl:w-4" />
+              Admissions
+            </Link>
+
+            <Link
+              href="/record-office"
+              prefetch={true}
+              className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${
+                isActive("/record-office")
+                  ? "bg-slate-100 text-[#0F2942]"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              Record Office
+            </Link>
+
+            <Link
+              href="/#notices"
+              className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-50 hover:text-[#0F2942]"
+            >
+              Notices
+            </Link>
+
+            <Link
+              href="/hall-of-fame"
+              prefetch={true}
+              className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${
+                isActive("/hall-of-fame")
+                  ? "bg-slate-100 text-[#0F2942]"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              Hall of Fame
+            </Link>
+
+            <Link
+              href="/login"
+              prefetch={true}
+              className={`ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:text-sm ${
+                isActive("/login") || pathname.startsWith("/teacher")
+                  ? "border-[#0F2942] bg-[#0F2942] text-white"
+                  : "border-slate-200 bg-slate-50 text-[#0F2942] hover:border-[#0F2942]/30 hover:bg-slate-100"
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-amber-600" />
               <span>Faculty Portal</span>
             </Link>
 
-            <div className="ml-1 shrink-0">
-              <NotificationBellButton variant="light" />
-            </div>
+            {activeStudent && (
+              <div className="ml-1 shrink-0">
+                <NotificationBellButton variant="light" />
+              </div>
+            )}
           </nav>
 
           {/* Mobile & Tablet Actions */}
-          <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
-            <NotificationBellButton variant="light" />
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
+            {activeStudent && <NotificationBellButton variant="light" />}
 
             <button
               type="button"
               onClick={() => setOpen((prev) => !prev)}
               aria-label="Toggle Menu"
-              className={`flex items-center gap-1.5 border border-slate-200 transition-colors hover:bg-slate-50 ${
+              aria-expanded={open}
+              className={`flex min-h-10 min-w-10 items-center justify-center gap-1.5 border border-slate-200 transition-colors hover:bg-slate-50 ${
                 activeStudent
-                  ? "rounded-full bg-slate-50 p-1 text-[#0F2942] shadow-2xs"
-                  : "rounded-xl p-2 text-slate-700"
+                  ? "rounded-full bg-slate-50 px-1.5 py-1 text-[#0F2942]"
+                  : "rounded-xl p-2 text-[#0F2942]"
               }`}
             >
               {open ? (
-                <X className="m-1 h-5 w-5" />
+                <X className="h-5 w-5" />
               ) : activeStudent?.photoData ? (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -321,12 +317,12 @@ export function Navbar() {
                     alt={activeStudent.studentName}
                     className="h-7 w-7 rounded-full border border-amber-400 object-cover"
                   />
-                  <Menu className="mr-1 h-4 w-4 text-[#0F2942]" />
+                  <Menu className="mr-0.5 h-4 w-4 text-[#0F2942]" />
                 </>
               ) : activeStudent ? (
                 <>
-                  <CreditCard className="ml-1.5 h-4 w-4 text-amber-600" />
-                  <Menu className="mr-1 h-4 w-4 text-[#0F2942]" />
+                  <CreditCard className="ml-1 h-4 w-4 text-amber-600" />
+                  <Menu className="mr-0.5 h-4 w-4 text-[#0F2942]" />
                 </>
               ) : (
                 <Menu className="h-5 w-5" />
@@ -335,7 +331,7 @@ export function Navbar() {
           </div>
         </div>
 
-        {/* Mobile & Tablet Dropdown */}
+        {/* Mobile & Tablet Drawer — Preserves Every Existing Route */}
         {open && (
           <div className="border-t border-slate-100 bg-white px-4 py-3 shadow-lg lg:hidden">
             <div className="flex flex-col gap-1">
@@ -343,22 +339,63 @@ export function Navbar() {
                 href="/"
                 prefetch={true}
                 onClick={() => setOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Home
               </Link>
               <Link
+                href="/student"
+                prefetch={true}
+                onClick={() => setOpen(false)}
+                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
+              >
+                <CreditCard className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>
+                  {activeStudent
+                    ? `Student Corner (${activeStudent.referenceId})`
+                    : "Student Corner (ID, Results & Fee Card)"}
+                </span>
+              </Link>
+              <Link
+                href="/admissions"
+                prefetch={true}
+                onClick={() => setOpen(false)}
+                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
+              >
+                <UserPlus className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>New Admissions</span>
+              </Link>
+              <Link
+                href="/record-office"
+                prefetch={true}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <ShieldCheck className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>Record Office &amp; Forms</span>
+              </Link>
+              <Link
+                href="/register"
+                prefetch={true}
+                onClick={() => setOpen(false)}
+                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
+              >
+                <UserPlus className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>Student Registration</span>
+              </Link>
+              <Link
                 href="/#notices"
                 onClick={() => setOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
               >
-                Notice Board
+                <Bell className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>Notices</span>
               </Link>
               <Link
                 href="/principal"
                 prefetch={true}
                 onClick={() => setOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Principal&apos;s Desk
               </Link>
@@ -366,63 +403,40 @@ export function Navbar() {
                 href="/hall-of-fame"
                 prefetch={true}
                 onClick={() => setOpen(false)}
-                className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
+                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
               >
-                <Trophy className="h-4 w-4 text-amber-600" />
-                Hall of Fame (School Toppers)
-              </Link>
-              <Link
-                href="/results"
-                prefetch={true}
-                onClick={() => setOpen(false)}
-                className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
-              >
-                <Award className="h-4 w-4 text-amber-600" />
-                {activeStudent
-                  ? `My Exam Result (${activeStudent.referenceId})`
-                  : "Exam Result & Marks Card"}
-              </Link>
-              <Link
-                href="/student"
-                prefetch={true}
-                onClick={() => setOpen(false)}
-                className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
-              >
-                <CreditCard className="h-4 w-4 text-amber-600" />
-                {activeStudent
-                  ? `My ID Card (${activeStudent.referenceId})`
-                  : "My ID Card (Student Login)"}
-              </Link>
-              <Link
-                href="/register"
-                prefetch={true}
-                onClick={() => setOpen(false)}
-                className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
-              >
-                <UserPlus className="h-4 w-4 text-amber-600" />
-                Student Profile Form
+                <Trophy className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>Hall of Fame</span>
               </Link>
               <Link
                 href="/login"
                 prefetch={true}
                 onClick={() => setOpen(false)}
-                className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#0F2942] hover:bg-slate-50"
+                className="mt-1 flex min-h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm font-bold text-[#0F2942] hover:bg-slate-100"
               >
-                <ShieldCheck className="h-4 w-4 text-amber-600" />
-                Faculty &amp; Staff Portal
+                <ShieldCheck className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>Faculty &amp; Staff Portal</span>
               </Link>
 
               {activeStudent && (
-                <button
-                  type="button"
-                  onClick={handleStudentSignOutFromNavbar}
-                  className="mt-1 inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2.5 text-left text-sm font-bold text-rose-700 hover:bg-rose-100"
-                >
-                  <LogOut className="h-4 w-4 shrink-0" />
-                  <span>
-                    Sign Out Student ({activeStudent.referenceId})
-                  </span>
-                </button>
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                      {activeStudent.studentName}
+                    </p>
+                    <p className="text-[10px] font-semibold text-slate-500">
+                      Signed in • {activeStudent.referenceId}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleStudentSignOutFromNavbar}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0F2942] px-3 py-1.5 text-xs font-bold text-amber-300 transition-colors hover:bg-rose-600 hover:text-white active:scale-95"
+                  >
+                    <LogOut className="h-3.5 w-3.5 shrink-0" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>

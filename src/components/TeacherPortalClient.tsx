@@ -44,11 +44,13 @@ import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { ClassMarksCardsPanel } from "@/components/ClassMarksCardsPanel";
+import { TeacherStaffNoticesBoard } from "@/components/TeacherStaffNoticesBoard";
 import { CustomSelect } from "@/components/CustomSelect";
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
 import { SchoolMonitoringTab } from "@/components/SchoolMonitoringTab";
 import { NotificationBellButton } from "@/components/NotificationCenter";
 import { TeacherLeavePanel } from "@/components/TeacherLeavePanel";
+import { AdmissionsManagerClient } from "@/components/AdmissionsManagerClient";
 import { SchoolFinancePanel } from "@/components/SchoolFinancePanel";
 
 const TEACHER_SUBJECT_SUGGESTIONS = [
@@ -235,6 +237,7 @@ export function TeacherPortalClient({
     | "award-roll"
     | "marks-cards"
     | "leave"
+    | "admissions"
     | "finance"
     | "developer"
   >(() =>
@@ -242,7 +245,10 @@ export function TeacherPortalClient({
     initialTab === "approvals" ||
     initialTab === "students" ||
     initialTab === "award-roll" ||
-    initialTab === "marks-cards"
+    initialTab === "marks-cards" ||
+    initialTab === "leave" ||
+    initialTab === "admissions" ||
+    initialTab === "finance"
       ? initialTab
       : "profile"
   );
@@ -392,22 +398,20 @@ export function TeacherPortalClient({
 
   const canAccessSchoolMonitor = useMemo(() => {
     if (!activeTeacher) return false;
-    return /principal|office|admin/i.test(activeTeacher.roleSummary || "");
+    return /principal|office|admin|record|fee/i.test(activeTeacher.roleSummary || "");
   }, [activeTeacher]);
 
   const canManageFinance = useMemo(() => {
     if (!activeTeacher) return false;
-    return /accountant|fee section/i.test(activeTeacher.roleSummary || "");
+    return /accountant|fee/i.test(activeTeacher.roleSummary || "");
   }, [activeTeacher]);
 
   const canMonitorFinance = useMemo(() => {
     if (!activeTeacher) return false;
-    const role = (activeTeacher.roleSummary || "").trim().toLowerCase();
+    const r = (activeTeacher.roleSummary || "").trim().toLowerCase();
     return (
       canManageFinance ||
-      role === "principal" ||
-      role.includes("office") ||
-      role.includes("administrative")
+      /principal|office|admin|record/i.test(r)
     );
   }, [activeTeacher, canManageFinance]);
 
@@ -903,7 +907,7 @@ export function TeacherPortalClient({
         ref={headerRef}
         className="no-print sticky top-0 z-40 border-b border-slate-200 bg-[#0F2942] text-white shadow-sm"
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
+        <div className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full drop-shadow-xs sm:h-10 sm:w-10">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -981,7 +985,7 @@ export function TeacherPortalClient({
 
         {/* Desktop Quick Sub-Navigation Tabs (Hidden on Mobile — replaced by Bottom Tab Bar) */}
         <div className="hidden border-t border-white/10 bg-[#0B2034] md:block">
-          <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-6 py-2">
+          <div className="flex w-full flex-wrap items-center gap-1.5 px-6 py-2">
             <button
               type="button"
               onClick={() => setActiveTab("profile")}
@@ -1073,6 +1077,20 @@ export function TeacherPortalClient({
                 </span>
               )}
             </button>
+            {(canAccessSchoolMonitor || canMonitorFinance) && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("admissions")}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                  activeTab === "admissions"
+                    ? "bg-amber-500 text-[#0F2942]"
+                    : "text-amber-200 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Admissions
+              </button>
+            )}
             {canMonitorFinance && (
               <button
                 type="button"
@@ -1209,7 +1227,21 @@ export function TeacherPortalClient({
                   </span>
                 )}
               </button>
-              {canMonitorFinance && (
+              {(canAccessSchoolMonitor || canMonitorFinance) && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("admissions")}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                  activeTab === "admissions"
+                    ? "bg-amber-500 text-[#0F2942]"
+                    : "text-amber-200 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Admissions
+              </button>
+            )}
+            {canMonitorFinance && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1250,7 +1282,7 @@ export function TeacherPortalClient({
         )}
       </header>
 
-      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
+      <div className="w-full px-4 py-5 sm:px-6">
         {/* Personalized Animated Faculty / Principal Welcome Hero Banner — Strictly on Teacher Main Page (Profile Tab) Only */}
         {activeTab === "profile" && activeTeacher && !editingId && !creatingNew && (
           <div className="no-print relative mx-auto mb-5 max-w-2xl overflow-hidden rounded-[26px] p-[2.5px] shadow-xl">
@@ -1410,6 +1442,11 @@ export function TeacherPortalClient({
       {/* TAB 1: My Profile & Official Teacher ID Card */}
       {activeTab === "profile" && (
         <>
+          {activeTeacher && (
+            <div className="no-print mx-auto mb-5 max-w-2xl">
+              <TeacherStaffNoticesBoard />
+            </div>
+          )}
           {activeTeacher && !editingId && !creatingNew ? (
             <div className="mx-auto max-w-2xl space-y-5">
               {success && (
@@ -2149,6 +2186,11 @@ export function TeacherPortalClient({
       )}
 
       {/* TAB: School Accounts, Fees & Daily Budget (Accountant + Principal/Office Monitoring) */}
+      {activeTab === "admissions" &&
+        (canAccessSchoolMonitor || canMonitorFinance) && (
+          <AdmissionsManagerClient />
+        )}
+
       {activeTab === "finance" && canMonitorFinance && (
         <SchoolFinancePanel readOnly={!canManageFinance} />
       )}

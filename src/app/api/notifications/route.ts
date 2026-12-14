@@ -18,9 +18,12 @@ export async function GET() {
   ]);
 
   const isGuest = !staffSession && !stuSession?.studentId;
-  const now = Date.now();
-  if (isGuest && guestNotificationsCache && now - guestNotificationsCache.timestamp < 30_000) {
-    return privateJson(guestNotificationsCache.data);
+  if (isGuest) {
+    return privateJson({
+      notifications: [],
+      vapidPublicKey: VAPID_PUBLIC_KEY || "",
+      guest: true,
+    });
   }
 
   let studentInfo: {

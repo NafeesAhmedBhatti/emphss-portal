@@ -35,8 +35,8 @@ function getIstDateStr(): string {
 let lastAutoCheckAt = 0;
 
 /**
- * Automatically promotes all active students on or after 15th March of the
- * current academic session's ending year (e.g., 2027-03-15 for session 2026-27).
+ * Automatically promotes all active students on or after 1st March of the
+ * current academic session's ending year (e.g., 2027-03-01 for session 2026-27).
  */
 export async function ensureMarch15AnnualPromotion(): Promise<void> {
   const now = Date.now();
@@ -53,10 +53,10 @@ export async function ensureMarch15AnnualPromotion(): Promise<void> {
     if (!match) return;
 
     const startYear = Number.parseInt(match[1], 10);
-    const march15Threshold = `${startYear + 1}-03-15`;
+    const march1Threshold = `${startYear + 1}-03-01`;
     const todayIst = getIstDateStr();
 
-    if (todayIst >= march15Threshold) {
+    if (todayIst >= march1Threshold) {
       const nextSession = sessionForStartYear(startYear + 1);
       await runAutoPromotion(nextSession);
     }

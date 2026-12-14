@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { CLASS_ORDER, NOTICE_CATEGORIES } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
+import { parseDateSheetContent } from "@/lib/datesheet-parser";
 
 interface NoticeRecord {
   id: string;
@@ -38,12 +39,27 @@ interface CorrectionRecord {
   studentId: string;
   referenceId: string;
   studentName: string;
+  studentClass?: string;
+  studentRoll?: number | null;
   fieldToCorrect: string;
+  currentValue?: string;
   requestedValue: string;
   reason: string;
   status: string;
   createdAt: string;
 }
+
+const CORRECTION_FIELD_LABELS: Record<string, string> = {
+  studentName: "Student Name",
+  fatherName: "Father's Name",
+  motherName: "Mother's Name",
+  dateOfBirth: "Date of Birth",
+  mobileNumber: "Mobile Number",
+  address: "Village / Address",
+  subjects: "Subjects",
+  photoData: "Student Photo",
+  Other: "Other Detail",
+};
 
 interface SentAlertRecord {
   id: string;
@@ -56,13 +72,22 @@ interface SentAlertRecord {
   createdAt: string;
 }
 
-type CollapsibleDrawer = "corrections" | "notices" | "alerts" | "password" | null;
+type CollapsibleDrawer =
+  | "publish_notice"
+  | "send_alert"
+  | "corrections"
+  | "notices"
+  | "alerts"
+  | "password"
+  | null;
 
 export function AdminSettingsClient({
   initialNotices,
   hasTeacherPasscode,
   initialRegistrationOpen,
   initialTeacherRegistrationOpen = true,
+  initialAdmissionsOpen = false,
+  initialFeeCardOpen = false,
   initialCorrections,
   studentOptions = [],
   teacherOptions = [],
@@ -72,6 +97,8 @@ export function AdminSettingsClient({
   hasTeacherPasscode?: boolean;
   initialRegistrationOpen: boolean;
   initialTeacherRegistrationOpen?: boolean;
+  initialAdmissionsOpen?: boolean;
+  initialFeeCardOpen?: boolean;
   initialCorrections: CorrectionRecord[];
   studentOptions?: {
     referenceId: string;
@@ -119,6 +146,42 @@ export function AdminSettingsClient({
     initialTeacherRegistrationOpen
   );
   const [togglingTeacherReg, setTogglingTeacherReg] = useState(false);
+
+  const [admissionsOpen, setAdmissionsOpen] = useState(initialAdmissionsOpen);
+  const [togglingAdmissions, setTogglingAdmissions] = useState(false);
+
+  const [feeCardOpen, setFeeCardOpen] = useState(initialFeeCardOpen);
+  const [togglingFeeCard, setTogglingFeeCard] = useState(false);
+
+  async function handleToggleAdmissions() {
+    setTogglingAdmissions(true);
+    try {
+      const next = !admissionsOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ admissionsOpen: next }),
+      });
+      if (res.ok) setAdmissionsOpen(next);
+    } finally {
+      setTogglingAdmissions(false);
+    }
+  }
+
+  async function handleToggleFeeCard() {
+    setTogglingFeeCard(true);
+    try {
+      const next = !feeCardOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ feeCardOpen: next }),
+      });
+      if (res.ok) setFeeCardOpen(next);
+    } finally {
+      setTogglingFeeCard(false);
+    }
+  }
 
   const [corrections, setCorrections] =
     useState<CorrectionRecord[]>(initialCorrections);
@@ -359,22 +422,22 @@ export function AdminSettingsClient({
 
   return (
     <div className="space-y-6">
-      {/* Page Title & Quick Registration Status Bar */}
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:p-5">
+      {/* Page Title & Quick Portal Controls Bar */}
+      <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
         <div>
           <h1 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
             Notices, Live Alerts &amp; Portal Controls
           </h1>
           <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
             Publish Notice Board updates, dispatch live popup/push alerts to
-            students or teachers, and review correction requests.
+            students or teachers, and control public forms.
           </p>
         </div>
 
-        {/* Compact Student & Teacher Registration Open/Close Toggles */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        {/* Balanced 4-Column Portal Open/Close Toggles (Mobile 1-col, Tablet 2-col, Laptop 4-col) */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {/* Student Registration Toggle */}
-          <div className="flex flex-1 items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3 py-2 sm:flex-initial">
+          <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
             <div className="flex items-center gap-2">
               {registrationOpen ? (
                 <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
@@ -406,12 +469,90 @@ export function AdminSettingsClient({
               }`}
             >
               {togglingReg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {registrationOpen ? "Close" : "Re-Open"}
+              {registrationOpen ? "Close" : "Open"}
+            </button>
+          </div>
+
+          {/* New Admissions Toggle */}
+          <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
+            <div className="flex items-center gap-2">
+              {admissionsOpen ? (
+                <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <Lock className="h-4 w-4 shrink-0 text-rose-600" />
+              )}
+              <div>
+                <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
+                  Admissions
+                </p>
+                <p
+                  className={`text-[11px] font-extrabold ${
+                    admissionsOpen ? "text-emerald-700" : "text-rose-700"
+                  }`}
+                >
+                  {admissionsOpen ? "OPEN" : "CLOSED"}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={togglingAdmissions}
+              onClick={handleToggleAdmissions}
+              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                admissionsOpen
+                  ? "bg-rose-600 hover:bg-rose-700"
+                  : "bg-emerald-600 hover:bg-emerald-700"
+              }`}
+            >
+              {togglingAdmissions && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              )}
+              {admissionsOpen ? "Close" : "Open"}
+            </button>
+          </div>
+
+          {/* Digital Fee Card Toggle */}
+          <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
+            <div className="flex items-center gap-2">
+              {feeCardOpen ? (
+                <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <Lock className="h-4 w-4 shrink-0 text-rose-600" />
+              )}
+              <div>
+                <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
+                  Fee Card
+                </p>
+                <p
+                  className={`text-[11px] font-extrabold ${
+                    feeCardOpen ? "text-emerald-700" : "text-rose-700"
+                  }`}
+                >
+                  {feeCardOpen ? "OPEN" : "CLOSED"}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={togglingFeeCard}
+              onClick={handleToggleFeeCard}
+              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                feeCardOpen
+                  ? "bg-rose-600 hover:bg-rose-700"
+                  : "bg-emerald-600 hover:bg-emerald-700"
+              }`}
+            >
+              {togglingFeeCard && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              )}
+              {feeCardOpen ? "Close" : "Open"}
             </button>
           </div>
 
           {/* Teacher Registration Toggle */}
-          <div className="flex flex-1 items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3 py-2 sm:flex-initial">
+          <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
             <div className="flex items-center gap-2">
               {teacherRegistrationOpen ? (
                 <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
@@ -447,7 +588,7 @@ export function AdminSettingsClient({
               {togglingTeacherReg && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               )}
-              {teacherRegistrationOpen ? "Close" : "Re-Open"}
+              {teacherRegistrationOpen ? "Close" : "Open"}
             </button>
           </div>
         </div>
@@ -455,24 +596,41 @@ export function AdminSettingsClient({
 
       {/* Main 2-Column Equal-Height Compose Cards: Left = Notice Board | Right = Live Push & Popup Alert */}
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-        {/* LEFT CARD: Publish Notice to Home Page Notice Board */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-              <Bell className="h-5 w-5" />
+        {/* LEFT CARD: Publish Notice to Home Page Notice Board (Collapsible Dropdown) */}
+        <div className="rounded-3xl border border-slate-200 bg-white shadow-xs">
+          <button
+            type="button"
+            onClick={() =>
+              setOpenDrawer((prev) =>
+                prev === "publish_notice" ? null : "publish_notice"
+              )
+            }
+            className="flex w-full items-center justify-between gap-3 p-5 text-left sm:p-6"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                <Bell className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                  Publish Notice to Home Page
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Tap to open form &amp; post on the public Digital Notice Board.
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-                Publish Notice to Home Page
-              </h2>
-              <p className="text-xs text-slate-500">
-                Appears on the public Digital Notice Board &amp; sends a
-                school-wide alert.
-              </p>
-            </div>
-          </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
+              <ChevronDown
+                className={`h-5 w-5 transition-transform duration-200 ${
+                  openDrawer === "publish_notice" ? "rotate-180" : ""
+                }`}
+              />
+            </span>
+          </button>
 
-          <form onSubmit={handlePublishNotice} className="mt-4 space-y-3.5">
+          {openDrawer === "publish_notice" && (
+          <form onSubmit={handlePublishNotice} className="space-y-3.5 border-t border-slate-100 p-5 pt-4 sm:p-6 sm:pt-4">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 Notice Title *
@@ -528,17 +686,49 @@ export function AdminSettingsClient({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Notice Details *
-              </label>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Notice Details *
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategory("Exam");
+                    if (!title.trim()) {
+                      setTitle("Date Sheet for Examination");
+                    }
+                    setContent(
+                      `Timing: 09:00 AM\n\nCLASS LKG\n10-12-2026 (Thursday) – Math\n11-12-2026 (Friday) – Science\n\nCLASS UKG\n10-12-2026 (Thursday) – Science\n11-12-2026 (Friday) – English`
+                    );
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100"
+                >
+                  + Insert Colorful Date Sheet Format
+                </button>
+              </div>
               <textarea
-                rows={3}
+                rows={parseDateSheetContent(content) ? 8 : 3}
                 required
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder="Write clear announcement details for parents and students..."
+                placeholder="Write notice details — or click '+ Insert Colorful Date Sheet Format' to publish a neat class-wise Date Sheet table automatically..."
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
               />
+              {(() => {
+                const parsed = parseDateSheetContent(content);
+                if (!parsed) return null;
+                return (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-900">
+                    <span>
+                      ✓ Colorful Date Sheet Detected ({parsed.classes.length} Classes •{" "}
+                      {parsed.dates.length} Exam Dates • Timing: {parsed.timing})
+                    </span>
+                    <span className="text-emerald-700">
+                      Will publish as colorful interactive table!
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
 
             <div>
@@ -602,26 +792,44 @@ export function AdminSettingsClient({
               </button>
             </div>
           </form>
+          )}
         </div>
 
-        {/* RIGHT CARD: Send Targeted Live Popup & Phone Push Alert */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
-              <BellRing className="h-5 w-5" />
+        {/* RIGHT CARD: Send Targeted Live Popup & Phone Push Alert (Collapsible Dropdown) */}
+        <div className="rounded-3xl border border-slate-200 bg-white shadow-xs">
+          <button
+            type="button"
+            onClick={() =>
+              setOpenDrawer((prev) =>
+                prev === "send_alert" ? null : "send_alert"
+              )
+            }
+            className="flex w-full items-center justify-between gap-3 p-5 text-left sm:p-6"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
+                <BellRing className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                  Send Targeted Popup &amp; Push Alert
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Tap to open form &amp; send a live popup or phone push alert.
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-                Send Targeted Popup &amp; Push Alert
-              </h2>
-              <p className="text-xs text-slate-500">
-                Send a top slide-down popup &amp; lock-screen push to a student,
-                teacher, class, or everyone.
-              </p>
-            </div>
-          </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
+              <ChevronDown
+                className={`h-5 w-5 transition-transform duration-200 ${
+                  openDrawer === "send_alert" ? "rotate-180" : ""
+                }`}
+              />
+            </span>
+          </button>
 
-          <form onSubmit={handleSendAlert} className="mt-4 space-y-3.5">
+          {openDrawer === "send_alert" && (
+          <form onSubmit={handleSendAlert} className="space-y-3.5 border-t border-slate-100 p-5 pt-4 sm:p-6 sm:pt-4">
             <div
               className={
                 alertTargetType === "CLASS" ||
@@ -805,6 +1013,7 @@ export function AdminSettingsClient({
               </button>
             </div>
           </form>
+          )}
         </div>
       </div>
 
@@ -880,7 +1089,13 @@ export function AdminSettingsClient({
                             <span className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
                               {c.studentName}
                             </span>
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
+                            {c.studentClass && (
+                              <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">
+                                Class {c.studentClass}
+                                {c.studentRoll ? ` • Roll #${c.studentRoll}` : ""}
+                              </span>
+                            )}
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-600">
                               {c.referenceId}
                             </span>
                           </div>
@@ -897,22 +1112,55 @@ export function AdminSettingsClient({
                           </span>
                         </div>
 
-                        <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5">
-                          <div>
-                            <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                              Field to Update
+                        <p className="mt-2 text-[11px] font-extrabold text-amber-800">
+                          Field:{" "}
+                          <span className="text-[#0F2942]">
+                            {CORRECTION_FIELD_LABELS[c.fieldToCorrect] || c.fieldToCorrect}
+                          </span>
+                        </p>
+
+                        <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <div className="rounded-xl border border-rose-200/70 bg-rose-50/50 p-2.5">
+                            <p className="text-[10px] font-bold tracking-wider text-rose-700 uppercase">
+                              Old / Current Detail
                             </p>
-                            <p className="mt-0.5 font-bold text-slate-700">
-                              {c.fieldToCorrect}
-                            </p>
+                            {c.fieldToCorrect === "photoData" ? (
+                              c.currentValue &&
+                              c.currentValue.startsWith("data:image/") ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={c.currentValue}
+                                  alt="Old student photo"
+                                  className="mt-1.5 h-24 w-20 rounded-xl border border-rose-200 object-cover object-top"
+                                />
+                              ) : (
+                                <p className="mt-1 text-xs font-semibold text-slate-500">
+                                  No previous photo
+                                </p>
+                              )
+                            ) : (
+                              <p className="mt-0.5 font-bold text-slate-700">
+                                {c.currentValue || "—"}
+                              </p>
+                            )}
                           </div>
-                          <div>
-                            <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                              New Correct Value
+                          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-2.5">
+                            <p className="text-[10px] font-bold tracking-wider text-emerald-700 uppercase">
+                              New Requested Detail
                             </p>
-                            <p className="mt-0.5 font-bold text-[#0F2942]">
-                              {c.requestedValue}
-                            </p>
+                            {c.fieldToCorrect === "photoData" &&
+                            c.requestedValue.startsWith("data:image/") ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={c.requestedValue}
+                                alt="New requested student photo"
+                                className="mt-1.5 h-24 w-20 rounded-xl border border-emerald-300 object-cover object-top"
+                              />
+                            ) : (
+                              <p className="mt-0.5 font-extrabold text-[#0F2942]">
+                                {c.requestedValue}
+                              </p>
+                            )}
                           </div>
                         </div>
 

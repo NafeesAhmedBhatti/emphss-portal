@@ -21,12 +21,20 @@ export default async function AdminSettingsPage() {
         orderBy: { createdAt: "desc" },
       }),
       prisma.student.findMany({
-        where: { status: "Active" },
         orderBy: [{ currentClass: "asc" }, { studentName: "asc" }],
         select: {
           referenceId: true,
           studentName: true,
+          fatherName: true,
+          motherName: true,
+          dateOfBirth: true,
+          mobileNumber: true,
+          address: true,
+          subjects: true,
+          photoData: true,
           currentClass: true,
+          rollNumber: true,
+          status: true,
         },
       }),
       prisma.teacher.findMany({
@@ -49,6 +57,8 @@ export default async function AdminSettingsPage() {
     createdAt: n.createdAt.toISOString(),
   }));
 
+  const studentByRef = new Map(students.map((s) => [s.referenceId, s]));
+
   // Always show Pending (newest first) at the VERY TOP, followed by Approved/Rejected (newest first)
   const serializedCorrections = [...corrections]
     .sort((a, b) => {
@@ -57,9 +67,28 @@ export default async function AdminSettingsPage() {
       if (aPending !== bPending) return aPending - bPending;
       return b.createdAt.getTime() - a.createdAt.getTime();
     })
-    .map((c) => ({
-      ...c,
-      createdAt: c.createdAt.toISOString(),
+    .map((c) => {
+      const stu = studentByRef.get(c.referenceId);
+      const fieldKey = c.fieldToCorrect as keyof typeof stu;
+      const rawCurrent = stu && fieldKey in stu ? stu[fieldKey] : null;
+      return {
+        ...c,
+        studentClass: stu?.currentClass || "",
+        studentRoll: stu?.rollNumber ?? null,
+        currentValue:
+          rawCurrent !== null && rawCurrent !== undefined && String(rawCurrent).trim()
+            ? String(rawCurrent)
+            : "—",
+        createdAt: c.createdAt.toISOString(),
+      };
+    });
+
+  const activeStudents = students
+    .filter((s) => s.status === "Active")
+    .map((s) => ({
+      referenceId: s.referenceId,
+      studentName: s.studentName,
+      currentClass: s.currentClass,
     }));
 
   const serializedAlerts = sentAlerts.map((a) => ({
@@ -73,8 +102,10 @@ export default async function AdminSettingsPage() {
       hasTeacherPasscode={Boolean(settings?.teacherAccessHash)}
       initialRegistrationOpen={settings?.registrationOpen ?? true}
       initialTeacherRegistrationOpen={settings?.teacherRegistrationOpen ?? true}
+      initialAdmissionsOpen={settings?.admissionsOpen ?? false}
+      initialFeeCardOpen={settings?.feeCardOpen ?? false}
       initialCorrections={serializedCorrections}
-      studentOptions={students}
+      studentOptions={activeStudents}
       teacherOptions={teachers}
       initialSentAlerts={serializedAlerts}
     />

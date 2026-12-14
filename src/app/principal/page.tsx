@@ -17,12 +17,12 @@ export default function PrincipalPage() {
           {/* Header Banner */}
           <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#153A5B] to-[#0B1E30] p-5 text-white shadow-lg sm:p-8">
             <div className="flex items-center gap-4 sm:gap-6">
-              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full drop-shadow-md sm:h-20 sm:w-20">
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400/90 bg-slate-900 shadow-md sm:h-24 sm:w-24">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/emphss-crest-v3.png?v=5"
-                  alt="EMPHSS Bawli Royal Crest"
-                  className="h-full w-full object-contain"
+                  src="/principal-kafayat.jpg"
+                  alt="Mr. Kafayat Hussain — Principal, EMPHSS Bawli"
+                  className="h-full w-full object-cover object-top"
                 />
               </div>
               <div className="min-w-0">

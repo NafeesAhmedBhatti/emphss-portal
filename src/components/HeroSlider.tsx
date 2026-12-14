@@ -1,391 +1,198 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Award,
-  Bus,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  GraduationCap,
-  ShieldCheck,
-  Sparkles,
-  Trophy,
-  UserCheck,
-  UserPlus,
-} from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 
 interface HeroSliderProps {
   currentSession: string;
 }
 
-interface LoggedInStudentHero {
-  referenceId: string;
-  studentName: string;
-  currentClass: string;
-  rollNumber?: number;
-  photoData: string | null;
-  status: string;
-}
-
-const DEFAULT_SLIDES = [
+const CAMPUS_SLIDES = [
   {
-    badge: "Nursery / LKG to Class 12th",
-    title: "English Medium Public Higher Secondary School, Bawli",
-    subtitle:
-      "Empowering students with strong academics, discipline, and modern values. Complete your digital student profile in 2 minutes from any mobile phone.",
-    accent: "from-[#0F2942] via-[#153A5B] to-[#0B1E30]",
-    highlightLabel: "Digital Admission & Record Portal",
-    icon: GraduationCap,
-    isPersonalized: false,
+    src: "/school-exterior.jpg",
+    alt: "English Medium Public Higher Secondary School, Bawli main building and entrance gate",
+    label: "01 • Campus Exterior",
+    kbClass: "emphss-kb-0",
   },
   {
-    badge: "Safe & Organized Transport",
-    title: "Local & School Transport Covering Bawli & Surrounding Areas",
-    subtitle:
-      "Whether your child commutes locally or by school van/bus, keep your transport route and parent contact details up to date in our official school register.",
-    accent: "from-[#122D48] via-[#1C476D] to-[#0F2942]",
-    highlightLabel: "Village & Route Tracking Ready",
-    icon: Bus,
-    isPersonalized: false,
+    src: "/campus-library.jpg",
+    alt: "EMPHSS Bawli School Library with books and study area",
+    label: "02 • School Library",
+    kbClass: "emphss-kb-1",
   },
   {
-    badge: "Instant Digital Profile Card",
-    title: "One-Time Student Form with Automatic Class Progression",
-    subtitle:
-      "Upload a student photo, verify all details in the preview pop-up, and receive your official EMPHSS Student ID Card immediately.",
-    accent: "from-[#0D2338] via-[#183E61] to-[#112A42]",
-    highlightLabel: "Smart Session Promotion System",
-    icon: ShieldCheck,
-    isPersonalized: false,
+    src: "/campus-view.jpg",
+    alt: "Scenic mountain view from EMPHSS Bawli campus",
+    label: "03 • Scenic Bawli Campus",
+    kbClass: "emphss-kb-3",
   },
 ];
 
 export function HeroSlider({ currentSession }: HeroSliderProps) {
-  const [active, setActive] = useState(0);
-  const [student, setStudent] = useState<LoggedInStudentHero | null>(null);
+  const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
-    let mounted = true;
-    // Instant 0ms hydration from cached localStorage profile before network finishes
-    if (typeof window !== "undefined") {
-      try {
-        const cachedRaw = window.localStorage.getItem("emphss_student_profile");
-        if (cachedRaw) {
-          const cached = JSON.parse(cachedRaw);
-          if (cached && cached.referenceId && cached.studentName) {
-            setStudent({
-              referenceId: cached.referenceId,
-              studentName: cached.studentName,
-              currentClass: cached.currentClass || "—",
-              rollNumber: cached.rollNumber,
-              photoData: cached.photoData || null,
-              status: cached.status || "Active",
-            });
-          }
-        }
-      } catch {
-        // Ignore parse errors
-      }
-    }
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) return;
 
-    function loadLoggedStudent() {
-      const savedToken =
-        typeof window !== "undefined"
-          ? window.localStorage.getItem("emphss_student_token")
-          : null;
-      fetch("/api/students/me", {
-        cache: "no-store",
-        headers: savedToken ? { "x-emphss-student-token": savedToken } : {},
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (!mounted) return;
-          if (data.student) {
-            if (typeof window !== "undefined") {
-              window.localStorage.setItem("emphss_has_student", "1");
-              try {
-                window.localStorage.setItem(
-                  "emphss_student_profile",
-                  JSON.stringify(data.student)
-                );
-              } catch {
-                // Ignore quota exceeded
-              }
-              if (data.studentToken) {
-                window.localStorage.setItem(
-                  "emphss_student_token",
-                  data.studentToken
-                );
-              }
-            }
-            setStudent({
-              referenceId: data.student.referenceId,
-              studentName: data.student.studentName,
-              currentClass: data.student.currentClass,
-              rollNumber: data.student.rollNumber,
-              photoData: data.student.photoData,
-              status: data.student.status,
-            });
-            setActive(0);
-          } else {
-            setStudent(null);
-          }
-        })
-        .catch(() => {});
-    }
-
-    loadLoggedStudent();
-    window.addEventListener("emphss-student-auth", loadLoggedStudent);
-    return () => {
-      mounted = false;
-      window.removeEventListener("emphss-student-auth", loadLoggedStudent);
-    };
+    const timer = setInterval(() => {
+      setActiveIdx((prev) => (prev + 1) % CAMPUS_SLIDES.length);
+    }, 5500);
+    return () => clearInterval(timer);
   }, []);
 
-  const slides = useMemo(() => {
-    if (!student) return DEFAULT_SLIDES;
-    const welcomeSlide = {
-      badge: `Class ${student.currentClass}${
-        student.rollNumber ? ` • Roll No. ${student.rollNumber}` : ""
-      } • ${student.referenceId}`,
-      title: student.studentName,
-      subtitle:
-        "Welcome back to your official EMPHSS Bawli Digital Portal! Your student profile and official Digital ID Card are ready anytime.",
-      accent: "from-[#0B1E30] via-[#0F2942] to-[#183E61]",
-      highlightLabel: `Verified Student • ${student.referenceId}`,
-      icon: UserCheck,
-      isPersonalized: true,
-    };
-    return [welcomeSlide, ...DEFAULT_SLIDES];
-  }, [student]);
-
-  const safeIndex = active % slides.length;
-  const slide = slides[safeIndex];
-  const SlideIcon = slide.icon;
-
-  useEffect(() => {
-    // Give the first card (especially the personalized student welcome card) 1.5s extra display time
-    const delayMs = safeIndex === 0 ? 7200 : 5500;
-    const timer = setTimeout(() => {
-      setActive((prev) => (prev + 1) % slides.length);
-    }, delayMs);
-    return () => clearTimeout(timer);
-  }, [safeIndex, slides.length]);
+  const currentSlide = CAMPUS_SLIDES[activeIdx];
 
   return (
-    <section className="relative overflow-hidden">
-      <div className="relative mx-auto max-w-6xl px-4 pt-6 pb-8 sm:px-6 sm:pt-8">
-        {/* Outer Animated Colorful Conic-Gradient Glowing Ring around the Hero Card */}
-        <div className="relative overflow-hidden rounded-[28px] p-[3px] shadow-2xl">
-          {/* Continuous 360-degree colorful rotating border aura */}
-          <div
-            aria-hidden="true"
-            className="emphss-ring-spin-slow pointer-events-none absolute -inset-[120%] bg-[conic-gradient(from_0deg,#f59e0b_0deg,#10b981_75deg,#38bdf8_155deg,#a855f7_235deg,#ec4899_295deg,#fbbf24_360deg)] opacity-90"
-          />
-
-          <div
-            className={`relative overflow-hidden rounded-[25px] bg-gradient-to-br ${slide.accent} p-6 text-white transition-colors duration-500 sm:p-10 lg:p-12`}
-          >
-            {/* Floating animated colorful ambient orbs inside hero */}
-            <div className="emphss-float pointer-events-none absolute -top-20 -right-16 h-64 w-64 rounded-full bg-amber-400/20 blur-3xl" />
-            <div className="emphss-float-delayed pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl" />
-            <div className="emphss-twinkle pointer-events-none absolute top-8 right-1/3 h-2.5 w-2.5 rounded-full bg-amber-300/70 shadow-[0_0_12px_#fbbf24]" />
-            <div className="emphss-twinkle pointer-events-none absolute bottom-12 left-1/3 h-2 w-2 rounded-full bg-emerald-300/70 shadow-[0_0_12px_#34d399]" />
-
-            <div className="relative z-10 grid items-center gap-8 lg:grid-cols-12">
-              <div
-                key={safeIndex}
-                className="emphss-rise flex flex-col items-center text-center lg:col-span-8 lg:items-start lg:text-left"
-              >
-                <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-amber-300/30 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-amber-300 backdrop-blur-sm sm:gap-2 sm:px-3.5 sm:text-xs">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                  <span className="whitespace-nowrap">
-                    Session {currentSession}
-                  </span>
-                  <span className="text-white/40">•</span>
-                  <span className="text-white">{slide.badge}</span>
-                </div>
-
-                {slide.isPersonalized && student ? (
-                  <h1 className="font-heading mt-3.5 text-2xl leading-snug font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">
-                    <span className="emphss-wave mr-2">👋</span>
-                    Welcome to EMPHSS,{" "}
-                    <span className="emphss-shimmer-text block sm:inline">
-                      {student.studentName}!
-                    </span>
-                  </h1>
-                ) : (
-                  <h1 className="font-heading mt-3.5 text-xl leading-snug font-bold tracking-tight text-white sm:text-3xl lg:text-[34px]">
-                    {slide.title}
-                  </h1>
-                )}
-
-                <p className="mt-2.5 max-w-2xl text-xs leading-relaxed text-slate-200 sm:text-base">
-                  {slide.subtitle}
-                </p>
-
-                <div className="mt-5 flex w-full flex-col gap-2.5 sm:mt-6 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-                  {slide.isPersonalized ? (
-                    <>
-                      <Link
-                        href="/student"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-[#0F2942] shadow-lg shadow-amber-500/25 transition-all hover:bg-amber-400 active:scale-[0.98]"
-                      >
-                        <CreditCard className="h-4 w-4" />
-                        Open My Digital ID Card
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                      <Link
-                        href="/#notices"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-                      >
-                        View Notice Board
-                      </Link>
-                    </>
-                  ) : (
-                    <>
-                      <Link
-                        href="/register"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-[#0F2942] shadow-lg shadow-amber-500/20 transition-all hover:bg-amber-400 active:scale-[0.98]"
-                      >
-                        Fill Student Profile Form
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                      <Link
-                        href="/student"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-                      >
-                        <CreditCard className="h-4 w-4 text-amber-300" />
-                        Download My ID Card
-                      </Link>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Right visual card */}
-              <div className="hidden lg:col-span-4 lg:flex lg:justify-end">
-                <div className="w-full max-w-xs rounded-2xl border border-white/15 bg-white/10 p-6 backdrop-blur-md">
-                  <div className="flex items-center gap-3.5">
-                    {slide.isPersonalized && student?.photoData ? (
-                      <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400 shadow-md">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={student.photoData}
-                          alt={student.studentName}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-[#0F2942] shadow-md">
-                        <SlideIcon className="h-8 w-8" />
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold tracking-wider text-amber-300 uppercase">
-                        EMPHSS Bawli
-                      </p>
-                      <p className="font-heading mt-0.5 truncate text-base font-bold text-white">
-                        {slide.highlightLabel}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 space-y-2 border-t border-white/15 pt-4 text-xs text-slate-200">
-                    {slide.isPersonalized && student ? (
-                      <>
-                        <div className="flex items-center justify-between">
-                          <span>Student Name</span>
-                          <span className="max-w-[140px] truncate font-bold text-amber-300">
-                            {student.studentName}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>Class &amp; Roll</span>
-                          <span className="font-semibold text-white">
-                            {student.currentClass}
-                            {student.rollNumber
-                              ? ` (Roll #${student.rollNumber})`
-                              : ""}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>Status</span>
-                          <span className="font-semibold text-emerald-300">
-                            {student.status}
-                          </span>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="flex items-center justify-between">
-                          <span>Classes</span>
-                          <span className="font-semibold text-white">
-                            Nursery – 12th
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>Medium</span>
-                          <span className="font-semibold text-white">
-                            English Medium
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>Location</span>
-                          <span className="font-semibold text-white">
-                            Bawli
-                          </span>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
+    <section className="mx-auto max-w-6xl px-4 pt-4 pb-2 sm:px-6 sm:pt-6">
+      <div className="relative min-h-[450px] w-full overflow-hidden rounded-[28px] border border-white/15 bg-[#0A1E33] shadow-[0_20px_50px_-20px_rgba(15,41,66,0.45)] sm:min-h-[500px] lg:min-h-[560px]">
+        {/* Full-bleed velvety cinema lens dissolve + smooth Ken Burns motion */}
+        {CAMPUS_SLIDES.map((slide, idx) => {
+          const isActive = idx === activeIdx;
+          return (
+            <div
+              key={slide.src}
+              style={{
+                transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+              }}
+              className={`absolute inset-0 transition-[opacity,filter,transform] duration-[1200ms] ${
+                isActive
+                  ? "z-0 scale-100 opacity-100 blur-0"
+                  : "pointer-events-none z-0 scale-[1.03] opacity-0 blur-[3px]"
+              }`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={slide.src}
+                alt={slide.alt}
+                loading={idx === 0 ? "eager" : "lazy"}
+                fetchPriority={idx === 0 ? "high" : "low"}
+                decoding="async"
+                className={`block h-full w-full object-cover object-center ${
+                  isActive ? slide.kbClass : ""
+                }`}
+              />
             </div>
+          );
+        })}
 
-            {/* Slider Controls */}
-            <div className="relative z-10 mt-7 flex items-center justify-between border-t border-white/10 pt-4">
-              <div className="flex items-center gap-2">
-                {slides.map((_, idx) => (
+        {/* Multi-layer editorial cinema vignette for 100% text readability */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-[#08192B]/92 via-[#0F2942]/45 to-[#08192B]/35"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#08192B]/60 via-transparent to-transparent lg:from-[#08192B]/70"
+        />
+
+        {/* Top Floating Glass Bar: Session Badge + Live Slide Chapter */}
+        <div className="emphss-mask-reveal relative z-20 flex items-center justify-between gap-2 px-4 pt-4 sm:px-7 sm:pt-6 lg:px-10 lg:pt-8">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#0A1E33]/55 px-3 py-1 text-[10.5px] font-bold tracking-wide text-amber-200 backdrop-blur-md sm:text-xs">
+            <Sparkles className="h-3 w-3 shrink-0 text-amber-400" />
+            <span>Session {currentSession}</span>
+            <span aria-hidden="true" className="text-white/40">
+              •
+            </span>
+            <span className="text-white">Nursery – Class 12th</span>
+          </div>
+
+          <span
+            key={currentSlide.label}
+            className="emphss-scene-swap hidden rounded-full border border-white/25 bg-[#0A1E33]/55 px-3 py-1 text-[11px] font-semibold tracking-wide text-white backdrop-blur-md sm:inline-flex"
+          >
+            {currentSlide.label}
+          </span>
+        </div>
+
+        {/* Bottom Editorial Content + Frosted Glass Campus Dock */}
+        <div className="relative z-10 flex min-h-[390px] flex-col justify-end p-5 sm:min-h-[430px] sm:p-7 lg:min-h-[480px] lg:p-10">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            {/* Left: Crisp Pure-White School Title, Gold Accent & Primary Actions */}
+            <div className="max-w-2xl text-center lg:text-left">
+              <div className="overflow-hidden">
+                <h1 className="emphss-mask-reveal-d1 font-heading text-[24px] leading-[1.15] font-extrabold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)] sm:text-4xl lg:text-[44px] lg:leading-[1.12]">
+                  English Medium Public Higher Secondary School, Bawli
+                </h1>
+              </div>
+
+              <div className="mt-3 flex justify-center lg:justify-start">
+                <span
+                  aria-hidden="true"
+                  className="block h-[2.5px] w-28 rounded-full bg-gradient-to-r from-amber-400 via-amber-300 to-transparent"
+                />
+              </div>
+
+              <p className="emphss-mask-reveal-d2 mt-3 text-sm leading-relaxed text-white/95 drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)] sm:text-base">
+                Empowering students with strong academics, discipline, and
+                modern values from Nursery to Class 12th.
+              </p>
+
+              <div className="emphss-mask-reveal-d3 mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3 lg:justify-start">
+                <Link
+                  href="/student"
+                  prefetch={true}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/25 bg-[#0F2942] px-6 py-2.5 text-sm font-extrabold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#163B5E] hover:shadow-lg active:scale-[0.98]"
+                >
+                  <span>Open Student Corner</span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-amber-400" />
+                </Link>
+
+                <Link
+                  href="/school-life"
+                  prefetch={true}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-2.5 text-sm font-extrabold text-[#0F2942] shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-300 hover:shadow-lg active:scale-[0.98]"
+                >
+                  <span>Explore School Life</span>
+                </Link>
+              </div>
+
+              {/* Clean Slide Indicator Dots */}
+              <div className="mt-5 flex items-center justify-center gap-2 lg:justify-start">
+                {CAMPUS_SLIDES.map((s, idx) => (
                   <button
-                    key={idx}
+                    key={s.src}
                     type="button"
-                    aria-label={`Slide ${idx + 1}`}
-                    onClick={() => setActive(idx)}
-                    className={`h-2 rounded-full transition-all ${
-                      safeIndex === idx
-                        ? "w-8 bg-amber-400"
-                        : "w-2 bg-white/35 hover:bg-white/60"
+                    onClick={() => setActiveIdx(idx)}
+                    aria-label={`Show ${s.label}`}
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      idx === activeIdx
+                        ? "w-7 bg-amber-400"
+                        : "w-2 bg-white/40 hover:bg-white/70"
                     }`}
                   />
                 ))}
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-label="Previous slide"
-                  onClick={() =>
-                    setActive(
-                      (prev) => (prev - 1 + slides.length) % slides.length
-                    )
-                  }
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/20"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next slide"
-                  onClick={() =>
-                    setActive((prev) => (prev + 1) % slides.length)
-                  }
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/20"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+            </div>
+
+            {/* Right: Minimal Frosted Glass Highlights Dock (Desktop) */}
+            <div className="emphss-mask-reveal-d3 hidden shrink-0 grid-cols-1 gap-2 rounded-2xl border border-white/20 bg-[#0A1E33]/55 p-3.5 text-left backdrop-blur-md lg:grid">
+              <div className="border-b border-white/15 pb-2">
+                <p className="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+                  Academics
+                </p>
+                <p className="text-xs font-semibold text-white">
+                  Nursery to Class 12th (JKBOSE)
+                </p>
+              </div>
+              <div className="border-b border-white/15 pb-2">
+                <p className="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+                  Campus &amp; Care
+                </p>
+                <p className="text-xs font-semibold text-white">
+                  Library • Scenic Campus • Vans
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+                  Digital Portal
+                </p>
+                <p className="text-xs font-semibold text-white">
+                  ID Card • Results • Fee Card
+                </p>
               </div>
             </div>
           </div>

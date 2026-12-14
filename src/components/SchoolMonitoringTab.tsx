@@ -989,19 +989,12 @@ export function SchoolMonitoringTab({
 
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                       {classBreakdown.map((item) => {
-                        const barPct =
-                          item.count > 0
-                            ? Math.max(
-                                8,
-                                Math.round((item.count / maxClsCount) * 100)
-                              )
-                            : 0;
-                        const sharePct =
-                          totalActiveStudents > 0
-                            ? ((item.count / totalActiveStudents) * 100).toFixed(
-                                1
-                              )
-                            : "0.0";
+                        const label =
+                          item.cls === "Nursery" ||
+                          item.cls === "LKG" ||
+                          item.cls.startsWith("UKG")
+                            ? item.cls
+                            : `Class ${item.cls}`;
                         return (
                           <button
                             key={item.cls}
@@ -1009,43 +1002,31 @@ export function SchoolMonitoringTab({
                             onClick={() =>
                               jumpToFilteredStudents({ cls: item.cls })
                             }
-                            className={`flex flex-col justify-between rounded-2xl border p-3 text-left transition-all ${
+                            className={`flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left transition-all ${
                               item.count > 0
-                                ? "border-slate-200 bg-white shadow-2xs hover:border-[#0F2942]"
+                                ? "border-slate-200 bg-white shadow-2xs hover:border-[#0F2942] hover:bg-amber-50/30"
                                 : "border-slate-200/60 bg-slate-100/60 opacity-60"
                             }`}
                           >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <span className="block truncate text-xs font-extrabold text-[#0F2942]">
-                                  {item.cls === "Nursery" ||
-                                  item.cls === "LKG" ||
-                                  item.cls.startsWith("UKG")
-                                    ? item.cls
-                                    : `Class ${item.cls}`}
-                                </span>
-                                <span className="text-[10px] font-semibold text-slate-400">
-                                  {item.count > 0
-                                    ? `${sharePct}% share`
-                                    : "No entries"}
-                                </span>
-                              </div>
-                              <span
-                                className={`shrink-0 rounded-lg px-2 py-0.5 font-heading text-xs font-extrabold ${
-                                  item.count > 0
-                                    ? "bg-[#0F2942] text-amber-300"
-                                    : "bg-slate-200 text-slate-500"
-                                }`}
-                              >
-                                {item.count}
+                            <div className="min-w-0">
+                              <span className="block truncate text-xs font-extrabold text-[#0F2942]">
+                                {label}
+                              </span>
+                              <span className="text-[10.5px] font-semibold text-slate-500">
+                                {item.count === 1
+                                  ? "1 Student"
+                                  : `${item.count} Students`}
                               </span>
                             </div>
-                            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                              <div
-                                className="h-full rounded-full bg-gradient-to-r from-[#0F2942] to-amber-500"
-                                style={{ width: `${barPct}%` }}
-                              />
-                            </div>
+                            <span
+                              className={`shrink-0 rounded-xl px-2.5 py-1 font-heading text-sm font-extrabold ${
+                                item.count > 0
+                                  ? "bg-[#0F2942] text-amber-300"
+                                  : "bg-slate-200 text-slate-500"
+                              }`}
+                            >
+                              {item.count}
+                            </span>
                           </button>
                         );
                       })}

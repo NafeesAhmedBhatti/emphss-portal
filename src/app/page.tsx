@@ -7,26 +7,28 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
-  FileText,
   Phone,
   Pin,
   Quote,
   ShieldCheck,
   Sparkles,
-  Trophy,
+  UserPlus,
 } from "lucide-react";
 import { prisma, withFastFallback } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { HeroSlider } from "@/components/HeroSlider";
+import { ApprovedIdBanner } from "@/components/ApprovedIdBanner";
+import { ScrollReveal } from "@/components/ScrollReveal";
+import { ScrollProgressBar } from "@/components/ScrollProgressBar";
 import { DailyLearningCorner } from "@/components/DailyLearningCorner";
 import { AcademicWingsShowcase } from "@/components/AcademicWingsShowcase";
-import { NoticeBoardAppInstallCard } from "@/components/NotificationCenter";
 import {
   getDailyMotivationalQuote,
   getUpcomingAutoHolidays,
 } from "@/lib/holidays";
 import { getCurrentPrincipalMessage } from "@/lib/principal-messages";
+import { parseDateSheetContent } from "@/lib/datesheet-parser";
 import { ensureMarch15AnnualPromotion } from "@/lib/promotion";
 import { getJkboseJammuNotices } from "@/lib/jkbose";
 
@@ -45,6 +47,7 @@ export default async function HomePage() {
       prisma.notice.findMany({
         where: {
           isActive: true,
+          category: { not: "Staff Only" },
           OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
         },
         orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
@@ -63,73 +66,113 @@ export default async function HomePage() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <ScrollProgressBar />
       <Navbar />
 
       <main className="flex-1">
-        {/* 1. Executive School Hero Banner (Personalized Student Welcome + Animated Glow Border) */}
+        {/* 1. Static School Introduction Hero */}
         <HeroSlider currentSession={currentSession} />
+        <ApprovedIdBanner />
 
-        {/* 1B. Sleek Clickable Quick Action Buttons (2x2 on Mobile, 4-Col on Desktop) */}
-        <section className="mx-auto max-w-6xl px-4 pt-3 pb-2 sm:px-6">
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        {/* 1B. Four Quick Actions (2x2 on Mobile, 1x4 Row on Desktop) */}
+        <section
+          aria-label="Quick Actions"
+          className="mx-auto max-w-6xl px-4 pt-3 pb-4 sm:px-6"
+        >
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
             <Link
               href="/results"
               prefetch={true}
-              className="group flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-[#0F2942] shadow-2xs transition-all hover:border-emerald-400 hover:bg-emerald-100/70 active:scale-[0.97] sm:px-4 sm:py-3"
+              className="group flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs active:scale-[0.99] sm:p-4"
             >
-              <span className="flex items-center gap-2 text-xs font-extrabold sm:text-sm">
-                <Award className="h-4 w-4 shrink-0 text-emerald-700" />
-                Exam Results
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-emerald-700 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-
-            <Link
-              href="/hall-of-fame"
-              prefetch={true}
-              className="group flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[#0F2942] shadow-2xs transition-all hover:border-amber-400 hover:bg-amber-100/70 active:scale-[0.97] sm:px-4 sm:py-3"
-            >
-              <span className="flex items-center gap-2 text-xs font-extrabold sm:text-sm">
-                <Trophy className="h-4 w-4 shrink-0 text-amber-600" />
-                Hall of Fame
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-amber-600 transition-transform group-hover:translate-x-0.5" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                  <Award className="h-4 w-4" />
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+              </div>
+              <div className="mt-2.5">
+                <span className="font-heading block text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-sm">
+                  Exam Results
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-tight font-medium text-slate-500 sm:text-xs">
+                  Marks cards &amp; lookup
+                </span>
+              </div>
             </Link>
 
             <Link
               href="/student"
               prefetch={true}
-              className="group flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2.5 text-[#0F2942] shadow-2xs transition-all hover:border-sky-400 hover:bg-sky-100/70 active:scale-[0.97] sm:px-4 sm:py-3"
+              className="group flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs active:scale-[0.99] sm:p-4"
             >
-              <span className="flex items-center gap-2 text-xs font-extrabold sm:text-sm">
-                <CreditCard className="h-4 w-4 shrink-0 text-sky-700" />
-                My ID Card
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-sky-700 transition-transform group-hover:translate-x-0.5" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                  <CreditCard className="h-4 w-4" />
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+              </div>
+              <div className="mt-2.5">
+                <span className="font-heading block text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-sm">
+                  My ID Card
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-tight font-medium text-slate-500 sm:text-xs">
+                  Digital student card
+                </span>
+              </div>
             </Link>
 
             <Link
               href="/register"
               prefetch={true}
-              className="group flex items-center justify-between gap-2 rounded-xl border border-purple-200 bg-purple-50/70 px-3 py-2.5 text-[#0F2942] shadow-2xs transition-all hover:border-purple-400 hover:bg-purple-100/70 active:scale-[0.97] sm:px-4 sm:py-3"
+              className="group flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs active:scale-[0.99] sm:p-4"
             >
-              <span className="flex items-center gap-2 text-xs font-extrabold sm:text-sm">
-                <FileText className="h-4 w-4 shrink-0 text-purple-700" />
-                Student Form
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-purple-700 transition-transform group-hover:translate-x-0.5" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                  <UserPlus className="h-4 w-4" />
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+              </div>
+              <div className="mt-2.5">
+                <span className="font-heading block text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-sm">
+                  Student Registration
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-tight font-semibold text-amber-800 sm:text-xs">
+                  For current students
+                </span>
+              </div>
+            </Link>
+
+            <Link
+              href="/#notices"
+              className="group flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs active:scale-[0.99] sm:p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                  <Bell className="h-4 w-4" />
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+              </div>
+              <div className="mt-2.5">
+                <span className="font-heading block text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-sm">
+                  Notices
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-tight font-medium text-slate-500 sm:text-xs">
+                  Official announcements
+                </span>
+              </div>
             </Link>
           </div>
         </section>
 
-        {/* 2. Digital Notice Board (Placed High for Immediate Daily Student & Parent Access) */}
+        {/* 2. Digital Notice Board (Actual Notices Only) */}
         <section
           id="notices"
           className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-2 pb-4 sm:px-6"
         >
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
                 <Bell className="h-5 w-5" />
               </div>
               <div>
@@ -143,10 +186,9 @@ export default async function HomePage() {
             </div>
           </div>
 
-          {/* Official EMPHSS App Download Banner inside Digital Notice Board (Auto-hides once installed) */}
-          <NoticeBoardAppInstallCard />
-
-          {autoHolidays.length === 0 && notices.length === 0 ? (
+          {autoHolidays.length === 0 &&
+          notices.length === 0 &&
+          jkboseNotices.length === 0 ? (
             <div className="mt-4 rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-white p-5 shadow-xs sm:p-7">
               <div className="flex items-start gap-3">
                 <Quote className="mt-1 h-7 w-7 shrink-0 text-amber-500" />
@@ -166,7 +208,7 @@ export default async function HomePage() {
           ) : (
             <div
               className={`mt-4 grid gap-4 ${
-                autoHolidays.length + notices.length === 1
+                autoHolidays.length + notices.length + jkboseNotices.length === 1
                   ? "grid-cols-1"
                   : "md:grid-cols-2"
               }`}
@@ -226,17 +268,25 @@ export default async function HomePage() {
                         {notice.title}
                       </h3>
                       <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                        {notice.content}
+                        {(() => {
+                          const ds = parseDateSheetContent(notice.content);
+                          if (ds) {
+                            const firstCls = ds.classes[0]?.className;
+                            const lastCls = ds.classes[ds.classes.length - 1]?.className;
+                            return `Official Date Sheet (Classes ${firstCls} to ${lastCls}) • Timing: ${ds.timing} • Tap "Read Full Notice" to view the complete schedule.`;
+                          }
+                          return notice.content;
+                        })()}
                       </p>
                     </div>
 
                     <div className="mt-3.5 border-t border-slate-100 pt-3">
                       <Link
                         href={`/notices/${notice.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0F2942] transition-colors hover:bg-slate-100"
+                        className="group relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl border-2 border-[#0F2942] bg-white px-4 py-2 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F2942] hover:text-amber-300 hover:shadow-md active:scale-95"
                       >
-                        Read Full Notice
-                        <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
+                        <span>Read Full Notice</span>
+                        <ArrowRight className="h-3.5 w-3.5 text-amber-600 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-amber-300" />
                       </Link>
                     </div>
                   </article>
@@ -285,7 +335,8 @@ export default async function HomePage() {
         </section>
 
         {/* 3. From the Principal's Desk (Auto-Rotates Every 2 Days) */}
-        <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
+        <ScrollReveal variant="left">
+          <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
             <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
               <div className="max-w-3xl">
@@ -311,11 +362,18 @@ export default async function HomePage() {
                     )}
                   </div>
                 </div>
-                <div className="mt-5 flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5 sm:inline-flex">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] font-heading text-xs font-bold text-amber-400">
-                    KH
+                <div className="mt-5 flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 sm:inline-flex sm:p-3.5">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-[#0F2942]/15 bg-slate-100 shadow-2xs sm:h-20 sm:w-20">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/principal-kafayat.jpg"
+                      alt="Mr. Kafayat Hussain, Principal, EMPHSS Bawli"
+                      width={1024}
+                      height={1024}
+                      className="h-full w-full object-cover object-top"
+                    />
                   </div>
-                  <div className="border-l-2 border-amber-400 pl-3">
+                  <div className="min-w-0 border-l-2 border-amber-400 pl-3">
                     <p className="font-heading text-sm font-bold text-[#0F2942] sm:text-base">
                       Mr. Kafayat Hussain
                     </p>
@@ -331,23 +389,33 @@ export default async function HomePage() {
 
               <Link
                 href="/principal"
-                className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-bold text-[#0F2942] hover:bg-slate-100 md:self-center"
+                prefetch={true}
+                className="group relative inline-flex shrink-0 items-center gap-2 self-start overflow-hidden rounded-xl border-2 border-[#0F2942] bg-white px-5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F2942] hover:text-amber-300 hover:shadow-md active:scale-95 md:self-center"
               >
-                Read Full Message
-                <ArrowRight className="h-4 w-4 text-amber-600" />
+                <span className="relative z-10">Read Full Message</span>
+                <ArrowRight className="relative z-10 h-4 w-4 text-amber-600 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-amber-300" />
               </Link>
             </div>
           </div>
         </section>
 
+        </ScrollReveal>
+
         {/* 4. Student Daily Learning Corner & Live Quiz Champions (High-Engagement Daily Position Below Principal's Desk) */}
-        <DailyLearningCorner />
+        <ScrollReveal variant="right" delayMs={50}>
+          <DailyLearningCorner />
+        </ScrollReveal>
 
         {/* 5. Single-Card Animated Academic Wings & Campus Showcase (Space-Saving on Mobile) */}
-        <AcademicWingsShowcase />
+        <ScrollReveal variant="scale" delayMs={50}>
+          <div id="school-life" className="scroll-mt-20">
+            <AcademicWingsShowcase />
+          </div>
+        </ScrollReveal>
 
         {/* 5. Simple 3-Step Guide for Parents & Students */}
-        <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-7">
+        <ScrollReveal variant="up" delayMs={50}>
+          <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-7">
           <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-7">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
@@ -358,10 +426,15 @@ export default async function HomePage() {
                 <h2 className="font-heading mt-1.5 text-lg font-bold text-[#0F2942] sm:text-2xl">
                   3 Simple Steps to Register
                 </h2>
+                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+                  You&apos;ll receive your Student ID as soon as you submit the
+                  form. Your ID card will be available after your class teacher
+                  approves your registration.
+                </p>
               </div>
               <Link
                 href="/register"
-                className="hidden items-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] sm:inline-flex sm:text-sm"
+                className="hidden shrink-0 items-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] sm:inline-flex sm:text-sm"
               >
                 Start Registration
                 <ArrowRight className="h-4 w-4 text-amber-400" />
@@ -372,20 +445,20 @@ export default async function HomePage() {
               {[
                 {
                   step: "01",
-                  title: "Enter Details & Photo",
-                  desc: "Fill student & parent info and upload a clear photo.",
+                  title: "Submit Form & Get Student ID",
+                  desc: "Fill student & parent details, upload a clear photo, and receive your Student ID immediately upon submitting.",
                   icon: Camera,
                 },
                 {
                   step: "02",
-                  title: "Review & Confirm",
-                  desc: "Check all spellings carefully before final submit.",
+                  title: "Class Teacher Approval",
+                  desc: "Your class teacher reviews and approves your submitted registration details.",
                   icon: ShieldCheck,
                 },
                 {
                   step: "03",
                   title: "Download Your ID Card",
-                  desc: "Get your Student ID and download your digital card.",
+                  desc: "Your digital ID card becomes available to view and download after class teacher approval.",
                   icon: CheckCircle2,
                 },
               ].map((s) => {
@@ -424,10 +497,12 @@ export default async function HomePage() {
               <ArrowRight className="h-4 w-4 text-amber-400" />
             </Link>
           </div>
-        </section>
+          </section>
+        </ScrollReveal>
 
         {/* 6. School Helpdesk & Official Contacts */}
-        <section className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
+        <ScrollReveal variant="left" delayMs={50}>
+          <section className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
             <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
               <div>
@@ -489,10 +564,12 @@ export default async function HomePage() {
               ))}
             </div>
           </div>
-        </section>
+          </section>
+        </ScrollReveal>
 
         {/* 7. Bottom CTA */}
-        <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+        <ScrollReveal variant="scale" delayMs={50}>
+          <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
           <div className="flex flex-col items-start justify-between gap-5 rounded-3xl bg-[#0F2942] p-6 text-white shadow-lg sm:flex-row sm:items-center sm:p-8">
             <div>
               <h2 className="font-heading text-xl font-extrabold sm:text-2xl">
@@ -511,7 +588,8 @@ export default async function HomePage() {
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-        </section>
+          </section>
+        </ScrollReveal>
       </main>
 
       <Footer />

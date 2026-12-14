@@ -765,7 +765,43 @@ export function AdminPromotionClient({
             No promotions have been executed yet.
           </p>
         ) : (
-          <div className="mt-4 overflow-x-auto">
+          <>
+          <ul className="mt-4 space-y-2.5 md:hidden">
+            {logs.map((log) => (
+              <li
+                key={log.id}
+                className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-extrabold text-[#0F2942]">
+                    {log.fromSession} → {log.toSession}
+                  </p>
+                  <span className="shrink-0 text-[11px] font-semibold text-slate-500">
+                    {new Date(log.createdAt).toLocaleDateString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                </div>
+                <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-white p-2">
+                    <p className="text-[10px] font-bold text-emerald-700">Promoted</p>
+                    <p className="text-base font-extrabold text-emerald-700">{log.promotedCount}</p>
+                  </div>
+                  <div className="rounded-xl bg-white p-2">
+                    <p className="text-[10px] font-bold text-blue-700">Passed Out</p>
+                    <p className="text-base font-extrabold text-blue-700">{log.passedOutCount}</p>
+                  </div>
+                  <div className="rounded-xl bg-white p-2">
+                    <p className="text-[10px] font-bold text-amber-700">Held Back</p>
+                    <p className="text-base font-extrabold text-amber-700">{log.heldBackCount}</p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs sm:text-sm">
               <thead className="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
                 <tr>
@@ -803,6 +839,7 @@ export function AdminPromotionClient({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
     </div>

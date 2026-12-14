@@ -25,6 +25,7 @@ import {
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { CustomSelect } from "@/components/CustomSelect";
+import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import { DobPicker } from "@/components/DobPicker";
 
 export interface StudentRecord {
@@ -330,7 +331,7 @@ export function AdminStudentsClient({
       </div>
 
       {/* Filters Bar */}
-      <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:grid-cols-3 sm:gap-3 sm:p-4 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:grid-cols-3 sm:gap-3 sm:p-4 lg:grid-cols-7">
         <div className="relative col-span-2 sm:col-span-3 lg:col-span-2">
           <Search className="absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
           <input
@@ -376,7 +377,7 @@ export function AdminStudentsClient({
         />
 
         <CustomSelect
-          ariaLabel="Filter by Van Route"
+          ariaLabel="Filter by Bus"
           value={routeFilter}
           onChange={(val) => {
             setRouteFilter(val);
@@ -386,26 +387,27 @@ export function AdminStudentsClient({
           }}
           size="sm"
           options={[
-            { value: "All", label: "All Van Routes" },
+            { value: "All", label: "Buses" },
             ...TRANSPORT_ROUTES.map((r) => ({
               value: r,
-              label: `Route: ${r}`,
+              label: `Bus: ${r}`,
             })),
           ]}
         />
 
-        <div className="col-span-2 grid grid-cols-2 gap-2 sm:col-span-1 lg:col-span-1">
-          <CustomSelect
-            ariaLabel="Filter by Status"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            size="sm"
-            options={[
-              { value: "All", label: "All Status" },
-              { value: "Active", label: "Active" },
-              { value: "Pending", label: "Pending" },
-            ]}
-          />
+        <CustomSelect
+          ariaLabel="Filter by Status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          size="sm"
+          options={[
+            { value: "All", label: "All Status" },
+            { value: "Active", label: "Active" },
+            { value: "Pending", label: "Pending" },
+          ]}
+        />
+
+        <div className="col-span-2 sm:col-span-1">
           <CustomSelect
             ariaLabel="Filter by Gender"
             value={genderFilter}
@@ -494,11 +496,11 @@ export function AdminStudentsClient({
                   </div>
                 </div>
 
-                {/* Single-Row Aligned Action Bar */}
+                {/* Touch-Friendly Action Bar */}
                 <div
-                  className={`mt-3.5 grid items-center gap-1.5 border-y border-slate-100 py-2.5 ${
+                  className={`mt-3.5 grid items-center gap-2 border-y border-slate-100 py-2.5 ${
                     s.status === "Pending"
-                      ? "grid-cols-[1.15fr_1fr_0.9fr_auto]"
+                      ? "grid-cols-2"
                       : "grid-cols-[1fr_1fr_auto]"
                   }`}
                 >
@@ -507,26 +509,26 @@ export function AdminStudentsClient({
                       type="button"
                       disabled={approvingId === s.id}
                       onClick={() => handleQuickApprove(s)}
-                      className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-2.5 text-[11px] font-bold whitespace-nowrap text-white shadow-2xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
                     >
-                      <Check className="h-3.5 w-3.5 shrink-0" />
+                      <Check className="h-4 w-4 shrink-0" />
                       <span>Approve</span>
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => handleOpenIdCard(s)}
-                    className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 text-[11px] font-bold whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-100"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 text-xs font-bold whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-100"
                   >
-                    <CreditCard className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                    <CreditCard className="h-4 w-4 shrink-0 text-amber-700" />
                     <span>ID Card</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleOpenEdit(s)}
-                    className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:bg-slate-100"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:bg-slate-100"
                   >
-                    <Pencil className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                    <Pencil className="h-4 w-4 shrink-0 text-amber-600" />
                     <span>Edit</span>
                   </button>
                   <button
@@ -534,9 +536,12 @@ export function AdminStudentsClient({
                     onClick={() => handleDelete(s)}
                     aria-label="Delete Student"
                     title="Delete Student"
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 text-rose-600 transition-colors hover:bg-rose-100"
+                    className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/80 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-100 ${
+                      s.status === "Pending" ? "px-3" : "w-10 shrink-0"
+                    }`}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4 shrink-0" />
+                    {s.status === "Pending" && <span>Delete</span>}
                   </button>
                 </div>
 
@@ -564,7 +569,7 @@ export function AdminStudentsClient({
                     </p>
                     <p className="mt-0.5 truncate font-semibold text-[#0F2942]">
                       {s.transportMode === "School Transport"
-                        ? `Van: ${s.vehicleRoute || "School Transport"}`
+                        ? `Bus: ${s.vehicleRoute || "School Transport"}`
                         : "Local (Self)"}
                     </p>
                   </div>
@@ -833,6 +838,57 @@ export function AdminStudentsClient({
             )}
 
             <form onSubmit={handleSaveEdit} className="mt-4 space-y-3.5 text-sm">
+              {/* Student Photo Upload / Update */}
+              <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
+                <div className="h-16 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-300 bg-white">
+                  {editing.photoData ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={editing.photoData}
+                      alt={editing.studentName}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-slate-400">
+                      No Photo
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-extrabold text-[#0F2942]">
+                    Student Photo
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Upload a new passport photo to update ID card immediately.
+                  </p>
+                  <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#0F2942] px-3 py-1.5 text-[11px] font-extrabold text-amber-300 hover:bg-[#163B5E]">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const dataUrl = await compressStudentPhotoFile(file);
+                          setEditing((prev) =>
+                            prev ? { ...prev, photoData: dataUrl } : prev
+                          );
+                          setError("");
+                        } catch (err) {
+                          setError(
+                            err instanceof Error
+                              ? err.message
+                              : "Unable to process photo."
+                          );
+                        }
+                      }}
+                    />
+                    <span>Upload / Change Photo</span>
+                  </label>
+                </div>
+              </div>
+
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Student Name

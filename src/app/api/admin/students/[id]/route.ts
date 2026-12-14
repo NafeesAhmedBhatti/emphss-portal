@@ -128,6 +128,13 @@ export async function PATCH(
       );
     }
 
+    const incomingPhoto =
+      typeof body.photoData === "string" &&
+      body.photoData.startsWith("data:image/") &&
+      body.photoData.length <= 300_000
+        ? body.photoData
+        : undefined;
+
     const updated = await prisma.student.update({
       where: { id },
       data: {
@@ -144,6 +151,7 @@ export async function PATCH(
         vehicleRoute:
           transportMode === "School Transport" ? vehicleRoute : null,
         status: currentClass === PASSED_OUT_STATUS ? "Passed Out" : "Active",
+        ...(incomingPhoto ? { photoData: incomingPhoto } : {}),
       },
     });
 

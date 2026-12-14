@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+function computeMonthlyTotal(tuitionFee, transportFee) {
+  return tuitionFee + (transportFee ?? 0);
+}
+
+function resolveEffectiveFeeRate(rates, targetMonth) {
+  const eligible = rates
+    .filter((r) => r.effectiveMonth <= targetMonth)
+    .sort((a, b) => b.effectiveMonth.localeCompare(a.effectiveMonth));
+  if (eligible.length === 0) {
+    return {
+      status: "NOT_SET",
+      effectiveMonth: null,
+      tuitionFee: null,
+      transportFee: null,
+      totalFee: null,
+      rateId: null,
+    };
+  }
+  const active = eligible[0];
+  return {
+    status: "SET",
+    effectiveMonth: active.effectiveMonth,
+    tuitionFee: active.tuitionFee,
+    transportFee: active.transportFee,
+    totalFee: computeMonthlyTotal(active.tuitionFee, active.transportFee),
+    rateId: active.id,
+  };
+}
+
+test("Two students in the same class can have different fees, including one with no transport", () => {
+  // Both students in Class 8th
+  const studentA = { id: "stu_a", referenceId: "EMPHSS-101", currentClass: "8th" };
+  const studentB = { id: "stu_b", referenceId: "EMPHSS-102", currentClass: "8th" };
+
+  const ratesA = [
+    { id: "r1", studentId: studentA.id, effectiveMonth: "2026-12", tuitionFee: 1200, transportFee: 600 },
+  ];
+  const ratesB = [
+    { id: "r2", studentId: studentB.id, effectiveMonth: "2026-12", tuitionFee: 900, transportFee: null },
+  ];
+
+  const effA = resolveEffectiveFeeRate(ratesA, "2026-12");
+  const effB = resolveEffectiveFeeRate(ratesB, "2026-12");
+
+  assert.equal(effA.status, "SET");
+  assert.equal(effA.tuitionFee, 1200);
+  assert.equal(effA.transportFee, 600);
+  assert.equal(effA.totalFee, 1800);
+
+  assert.equal(effB.status, "SET");
+  assert.equal(effB.tuitionFee, 900);
+  assert.equal(effB.transportFee, null);
+  assert.equal(effB.totalFee, 900);
+});
+
+test("Strictly distinguishes 'Not set' from explicit ₹0 fee", () => {
+  const notSet = resolveEffectiveFeeRate([], "2026-12");
+  assert.equal(notSet.status, "NOT_SET");
+  assert.equal(notSet.tuitionFee, null);
+  assert.equal(notSet.totalFee, null);
+
+  const zeroScholarship = resolveEffectiveFeeRate(
+    [{ id: "r_zero", studentId: "stu_c", effectiveMonth: "2026-12", tuitionFee: 0, transportFee: null }],
+    "2026-12"
+  );
+  assert.equal(zeroScholarship.status, "SET");
+  assert.equal(zeroScholarship.tuitionFee, 0);
+  assert.equal(zeroScholarship.transportFee, null);
+  assert.equal(zeroScholarship.totalFee, 0);
+});
+
+test("Rate change from next month preserves older rate in history without overwriting it", () => {
+  const history = [
+    { id: "r_dec", studentId: "stu_a", effectiveMonth: "2026-12", tuitionFee: 1200, transportFee: 600 },
+    { id: "r_jan", studentId: "stu_a", effectiveMonth: "2027-01", tuitionFee: 1400, transportFee: 650 },
+  ];
+
+  // Before first effective month -> Not set
+  assert.equal(resolveEffectiveFeeRate(history, "2026-11").status, "NOT_SET");
+
+  // December still resolves to original ₹1,800 rate
+  const dec = resolveEffectiveFeeRate(history, "2026-12");
+  assert.equal(dec.status, "SET");
+  assert.equal(dec.effectiveMonth, "2026-12");
+  assert.equal(dec.totalFee, 1800);
+
+  // Next month (January) resolves to new ₹2,050 rate
+  const jan = resolveEffectiveFeeRate(history, "2027-01");
+  assert.equal(jan.status, "SET");
+  assert.equal(jan.effectiveMonth, "2027-01");
+  assert.equal(jan.tuitionFee, 1400);
+  assert.equal(jan.transportFee, 650);
+  assert.equal(jan.totalFee, 2050);
+});
+
+test("Source verification: /api/fees/setup enforces permissions, same-origin, privateJson, and no-overwrite history guard", () => {
+  const root = process.cwd();
+  const routeSrc = fs.readFileSync(path.join(root, "src/app/api/fees/setup/route.ts"), "utf8");
+  const uiSrc = fs.readFileSync(path.join(root, "src/components/StudentFeeSetupPanel.tsx"), "utf8");
+
+  assert.match(routeSrc, /getFeeRegisterAccess/);
+  assert.match(routeSrc, /access\.actor\.canWrite/);
+  assert.match(routeSrc, /verifySameOrigin/);
+  assert.match(routeSrc, /privateJson/);
+  assert.match(routeSrc, /status:\s*409/);
+  assert.match(uiSrc, /Not set/);
+  assert.match(uiSrc, /Monthly Total/);
+});

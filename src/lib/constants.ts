@@ -126,6 +126,7 @@ export const NOTICE_CATEGORIES = [
   "Transport",
   "Timing",
   "General",
+  "Staff Only",
 ] as const;
 
 /**

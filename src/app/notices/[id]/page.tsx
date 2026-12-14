@@ -5,6 +5,7 @@ import { prisma, withFastFallback } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { U3DateSheetNoticeView } from "@/components/U3DateSheetNoticeView";
+import { parseDateSheetContent } from "@/lib/datesheet-parser";
 
 export const revalidate = 60;
 
@@ -16,7 +17,7 @@ export default async function NoticeDetailPage({
   const { id } = await params;
   const notice = await withFastFallback(
     prisma.notice.findUnique({ where: { id } }),
-    3000,
+    8000,
     null
   );
 
@@ -57,8 +58,13 @@ export default async function NoticeDetailPage({
 
             {/* Clean Notice Body */}
             <div className="p-4 sm:p-7">
-              {/u3|date\s*sheet/i.test(notice.title) && !notice.attachmentData ? (
-                <U3DateSheetNoticeView />
+              {(!notice.attachmentData &&
+                (parseDateSheetContent(notice.content) !== null ||
+                  /u3|date\s*sheet/i.test(notice.title))) ? (
+                <U3DateSheetNoticeView
+                  title={notice.title}
+                  content={notice.content}
+                />
               ) : (
                 <div className="space-y-5">
                   <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700 sm:text-base">

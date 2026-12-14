@@ -313,9 +313,13 @@ export function AdminTeachersClient({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-bold text-amber-300">
+                        <Link
+                          href={`/teacher/dashboard?teacherId=${t.id}`}
+                          className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-bold text-amber-300 transition-colors hover:bg-[#163B5E]"
+                          title={`Open ${t.fullName}'s Portal Profile`}
+                        >
                           {t.teacherCode}
-                        </span>
+                        </Link>
                         <span
                           className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
                             t.isActive
@@ -340,7 +344,13 @@ export function AdminTeachersClient({
                       </div>
 
                       <h2 className="font-heading mt-1.5 truncate text-base font-extrabold text-[#0F2942] sm:text-lg">
-                        {t.fullName}
+                        <Link
+                          href={`/teacher/dashboard?teacherId=${t.id}`}
+                          className="transition-colors hover:text-amber-700 hover:underline"
+                          title={`Open ${t.fullName}'s Portal Profile`}
+                        >
+                          {t.fullName}
+                        </Link>
                       </h2>
 
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">

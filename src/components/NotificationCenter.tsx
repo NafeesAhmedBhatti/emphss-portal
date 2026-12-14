@@ -70,6 +70,16 @@ function saveStoredIdSet(key: string, set: Set<string>) {
   }
 }
 
+function isAppInstallPromoNotification(
+  item: Pick<PortalNotificationItem, "title" | "linkUrl"> | null | undefined
+): boolean {
+  if (!item) return false;
+  return (
+    Boolean(item.linkUrl?.includes("install=app")) ||
+    /download|install.*app|emphss app/i.test(item.title || "")
+  );
+}
+
 export function isEmphssAppInstalled(): boolean {
   if (typeof window === "undefined") return false;
   const nav = window.navigator as Navigator & { standalone?: boolean };
@@ -229,31 +239,32 @@ export function GlobalNotificationWatcher() {
       nav.standalone === true ||
       window.location.search.includes("source=pwa");
 
-    if (isCurrentlyInStandalone) {
-      markInstalledEverywhere();
-    } else {
-      // Running in regular browser tab (NOT inside the installed app)
-      setIsAppInstalled(false);
-      if (window.sessionStorage.getItem("emphss_app_bar_dismissed") !== "1") {
-        setShowInstallBar(true);
+    queueMicrotask(() => {
+      if (isCurrentlyInStandalone) {
+        markInstalledEverywhere();
+      } else {
+        setIsAppInstalled(false);
+        if (window.sessionStorage.getItem("emphss_app_bar_dismissed") !== "1") {
+          setShowInstallBar(true);
+        }
       }
+    });
 
-      if (
-        !isCurrentlyInStandalone &&
-        typeof nav.getInstalledRelatedApps === "function"
-      ) {
-        nav
-          .getInstalledRelatedApps()
-          .then((apps) => {
-            if (Array.isArray(apps) && apps.length > 0) {
-              setIsAppInstalled(true);
-              setShowInstallBar(false);
-            } else {
-              markUninstalledEverywhere();
-            }
-          })
-          .catch(() => {});
-      }
+    if (
+      !isCurrentlyInStandalone &&
+      typeof nav.getInstalledRelatedApps === "function"
+    ) {
+      nav
+        .getInstalledRelatedApps()
+        .then((apps) => {
+          if (Array.isArray(apps) && apps.length > 0) {
+            setIsAppInstalled(true);
+            setShowInstallBar(false);
+          } else {
+            markUninstalledEverywhere();
+          }
+        })
+        .catch(() => {});
     }
 
     function handleBeforeInstallPrompt(e: Event) {
@@ -422,32 +433,15 @@ export function GlobalNotificationWatcher() {
       if (list.length === 0) return;
 
       const popupShown = getStoredIdSet(POPUP_SHOWN_STORAGE_KEY);
-      const currentlyInstalled = isEmphssAppInstalled();
 
-      const newestUnshown = list.find((item) => {
-        if (!popupShown.has(item.id)) return true;
-        // If user has NOT installed the app (or uninstalled it), re-show the App Download popup once per session!
-        const isAppNotif =
-          item.linkUrl?.includes("install=app") ||
-          /download|install.*app|emphss app/i.test(item.title || "");
-        if (
-          isAppNotif &&
-          !currentlyInstalled &&
-          window.sessionStorage.getItem("emphss_app_popup_shown_session") !== "1"
-        ) {
-          return true;
-        }
-        return false;
-      });
+      // Show slide-down & OS alerts only for actual school notices and personal alerts (never automatic app-install promos)
+      const newestUnshown = list.find(
+        (item) =>
+          !isAppInstallPromoNotification(item) && !popupShown.has(item.id)
+      );
       if (newestUnshown) {
         popupShown.add(newestUnshown.id);
         saveStoredIdSet(POPUP_SHOWN_STORAGE_KEY, popupShown);
-        if (
-          newestUnshown.linkUrl?.includes("install=app") ||
-          /download|install.*app|emphss app/i.test(newestUnshown.title || "")
-        ) {
-          window.sessionStorage.setItem("emphss_app_popup_shown_session", "1");
-        }
         setActivePopup(newestUnshown);
         // Also fire a real Chrome OS system notification so it appears in the phone's top status bar
         void dispatchChromeSystemNotification(newestUnshown);
@@ -660,8 +654,8 @@ export function GlobalNotificationWatcher() {
 
   return (
     <>
-      {/* 1. Floating Bottom Bar: Install Official EMPHSS App + Enable Alerts (For All Logged-In & Returning Students/Teachers) */}
-      {!isAppInstalled && (showInstallBar || showPushOptInBanner) && !activePopup && (
+      {/* 1. Floating Bottom Bar disabled on public pages to prevent overlapping in-page App Banner & Footer */}
+      {false && !isAppInstalled && (showInstallBar || showPushOptInBanner) && !activePopup && (
         <div className="no-print pointer-events-none fixed right-0 bottom-3.5 left-0 z-[95] flex justify-center px-3 sm:bottom-5 sm:px-4">
           <div className="emphss-rise pointer-events-auto flex w-full max-w-md items-center justify-between gap-2.5 rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-[#061526] via-[#0F2942] to-[#163B5E] px-3.5 py-2.5 text-white shadow-[0_20px_50px_-10px_rgba(10,22,40,0.75)] sm:px-4 sm:py-3">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
@@ -938,7 +932,9 @@ export function NoticeBoardAppInstallCard() {
   const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
-    setInstalled(isEmphssAppInstalled());
+    queueMicrotask(() => {
+      setInstalled(isEmphssAppInstalled());
+    });
     const nav = window.navigator as Navigator & {
       getInstalledRelatedApps?: () => Promise<unknown[]>;
     };
@@ -1090,7 +1086,9 @@ export function NotificationBellButton({
   }, []);
 
   useEffect(() => {
-    setIsStandaloneApp(isEmphssAppInstalled());
+    queueMicrotask(() => {
+      setIsStandaloneApp(isEmphssAppInstalled());
+    });
     function handleDataEvent(e: Event) {
       const custom = e as CustomEvent;
       if (custom.detail?.notifications) {
@@ -1255,7 +1253,7 @@ export function NotificationBellButton({
             markAllAsRead();
           }
         }}
-        className={`relative flex h-9 w-9 items-center justify-center rounded-xl border transition-all ${
+        className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition-all ${
           variant === "dark"
             ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
             : "border-slate-200 bg-slate-50 text-[#0F2942] hover:bg-slate-100"

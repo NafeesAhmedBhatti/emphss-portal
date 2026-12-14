@@ -11,6 +11,7 @@ const ALLOWED_FIELDS = new Set([
   "mobileNumber",
   "address",
   "subjects",
+  "photoData",
   "Other",
 ]);
 
@@ -50,16 +51,21 @@ export async function POST(request: Request) {
     const reason =
       typeof body.reason === "string" ? body.reason.trim() : "";
 
+    const isPhoto = fieldToCorrect === "photoData";
     if (
       !ALLOWED_FIELDS.has(fieldToCorrect) ||
       requestedValue.length < 1 ||
-      requestedValue.length > 350 ||
+      (!isPhoto && requestedValue.length > 350) ||
+      (isPhoto &&
+        (!requestedValue.startsWith("data:image/") ||
+          requestedValue.length > 250_000)) ||
       reason.length > 500
     ) {
       return privateJson(
         {
-          error:
-            "Please select a valid field and enter a concise correction value (max 250 chars).",
+          error: isPhoto
+            ? "Please upload a valid student photo (JPG/PNG)."
+            : "Please select a valid field and enter a concise correction value (max 250 chars).",
         },
         { status: 400 }
       );

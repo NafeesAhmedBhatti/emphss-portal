@@ -26,6 +26,8 @@ model Student {
   subjects      String   @default("") // Comma-separated subjects
   photoData            String?
   status               String    @default("Active") // "Active" or "Passed Out"
+  previousBalance      Int       @default(0) // Opening arrears / purana balance in INR
+  admissionFee         Int       @default(0) // One-time admission fee in INR
   consentAcceptedAt    DateTime?
   privacyNoticeVersion String?
   createdAt            DateTime  @default(now())
@@ -108,6 +110,10 @@ model SchoolSettings {
   sessionVersion          Int      @default(1)
   registrationOpen        Boolean  @default(true)
   teacherRegistrationOpen Boolean  @default(true)
+  admissionsOpen          Boolean  @default(false)
+  feeCardOpen             Boolean  @default(false)
+  quizWeekKey             String   @default("")
+  lastWeekQuizWinners     String   @default("[]")
   updatedAt               DateTime @updatedAt
 }
 
@@ -248,8 +254,10 @@ model FinanceEntry {
   studentRefId  String?
   studentName   String?
   studentClass  String?
-  description   String   @default("")
-  recordedBy    String   @default("Fee Section")
+  description    String   @default("")
+  source         String   @default("MANUAL") // "MANUAL" | "FEE_PAYMENT" | "FEE_REVERSAL"
+  feePaymentId   String?  @unique
+  recordedBy     String   @default("Fee Section")
   recordedByRole String  @default("Accountant (Fee Section)")
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -315,4 +323,98 @@ model ManualAwardStudent {
   updatedAt   DateTime @updatedAt
 
   @@index([className, session, rollNumber])
+}
+
+model FeeRegisterGrant {
+  id            String   @id @default(cuid())
+  teacherId     String   @unique
+  permission    String   // "FEE_RECORD" | "PRINCIPAL_READ" | "RECORD_SECTION_READ"
+  grantedBy     String
+  grantedByRole String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([permission])
+}
+
+model StudentFeeRate {
+  id             String   @id @default(cuid())
+  studentId      String
+  effectiveMonth String   // "YYYY-MM"
+  tuitionFee     Int      // Whole INR rupees (>= 0); absence of row = "Not set"
+  transportFee   Int?     // null = No transport; >= 0 = explicit transport fee
+  note           String   @default("")
+  createdBy      String
+  createdByRole  String
+  createdAt      DateTime @default(now())
+
+  @@unique([studentId, effectiveMonth])
+  @@index([studentId, effectiveMonth])
+}
+
+model FeeBill {
+  id                  String   @id @default(cuid())
+  studentId           String
+  billingMonth        String   // "YYYY-MM"
+  sessionYear         String   @default("2026-27")
+  tuitionAmount       Int
+  transportAmount     Int?
+  totalAmount         Int
+  status              String   @default("UNPAID") // "UNPAID" | "PARTIAL" | "PAID"
+  studentNameSnapshot String
+  referenceIdSnapshot String
+  classSnapshot       String
+  createdBy           String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([studentId, billingMonth])
+  @@index([billingMonth])
+  @@index([studentId])
+}
+
+model FeePayment {
+  id             String    @id @default(cuid())
+  billId         String
+  studentId      String
+  billingMonth   String    // "YYYY-MM"
+  sessionYear    String    @default("2026-27")
+  amount         Int
+  paymentMode    String    @default("Offline (Cash)")
+  paymentDate    String    // "YYYY-MM-DD"
+  receiptNo      String    @unique
+  idempotencyKey String    @unique
+  status         String    @default("CONFIRMED") // "CONFIRMED" | "REVERSED"
+  reversalReason String?
+  reversedBy     String?
+  reversedAt     DateTime?
+  recordedBy     String
+  recordedByRole String
+  createdAt      DateTime  @default(now())
+
+  @@index([billId])
+  @@index([studentId])
+  @@index([paymentDate])
+}
+
+model AdmissionEnquiry {
+  id              String    @id @default(cuid())
+  enquiryNo       String    @unique
+  sessionYear     String    @default("2027-28")
+  studentName     String
+  fatherName      String
+  applyingClass   String
+  dateOfBirth     String    @default("")
+  mobileNumber    String
+  address         String    @default("")
+  transportNeeded Boolean   @default(false)
+  status          String    @default("New") // "New" | "Contacted" | "Approved" | "Rejected"
+  approvedBy      String?
+  approvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([sessionYear])
+  @@index([status])
+  @@index([createdAt])
 }

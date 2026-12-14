@@ -229,18 +229,14 @@ export async function POST(request: Request) {
 
     const dateOfBirth =
       typeof body.dateOfBirth === "string" ? normalizeDob(body.dateOfBirth) : "";
-    const mobileNumber =
-      typeof body.mobileNumber === "string"
-        ? normalizeMobile(body.mobileNumber)
-        : "";
     const motherName =
       typeof body.motherName === "string" ? body.motherName.trim() : "";
 
-    if (!dateOfBirth || !/^\d{10}$/.test(mobileNumber) || !motherName) {
+    if (!dateOfBirth || !motherName) {
       return privateJson(
         {
           error:
-            "Please enter Date of Birth, 10-digit Mobile Number, and Mother's Name.",
+            "Please enter Date of Birth and Mother's Name.",
         },
         { status: 400 }
       );
@@ -294,8 +290,7 @@ export async function POST(request: Request) {
       ((lookupMode === "reference_id" && referenceId === "EMPHSS-DEMO") ||
         (lookupMode === "class_roll" &&
           currentClass === "7th" &&
-          rollNumber === 1 &&
-          mobileNumber === "9999999999"))
+          rollNumber === 1))
     ) {
       student = LOCAL_DEMO_STUDENT as unknown as Awaited<
         ReturnType<typeof prisma.student.findUnique>
@@ -315,23 +310,21 @@ export async function POST(request: Request) {
         return aExact - bExact;
       });
 
-      // 1. Primary match: Roll No + DOB + Mobile + Mother's Name (exact section first, then sibling section/stream)
+      // 1. Primary match: Roll No + DOB + Mother's Name (exact section first, then sibling section/stream)
       student =
         orderedPool.find(
           (c) =>
             c.rollNumber === rollNumber &&
             normalizeDob(c.dateOfBirth) === dateOfBirth &&
-            normalizeMobile(c.mobileNumber) === mobileNumber &&
             isMotherNameMatch(c.motherName, motherName)
         ) ?? null;
 
       // 2. Safe unique fallback: If parent entered wrong/updated Roll No in the right Class,
-      //    but DOB + 10-digit Mobile + Mother's Name uniquely identify 1 student in that Class
+      //    but DOB + Mother's Name uniquely identify 1 student in that Class
       if (!student) {
         const rollFallbackMatches = orderedPool.filter(
           (c) =>
             normalizeDob(c.dateOfBirth) === dateOfBirth &&
-            normalizeMobile(c.mobileNumber) === mobileNumber &&
             isMotherNameMatch(c.motherName, motherName)
         );
         if (rollFallbackMatches.length === 1) {
@@ -339,22 +332,18 @@ export async function POST(request: Request) {
         }
       }
 
-      // 3. Diagnostic hint when Class + Roll + Mobile match, so parent knows WHICH single field didn't match
+      // 3. Diagnostic hint when Class + Roll match, so parent knows WHICH single field didn't match
       if (!student) {
-        const sameRollAndMobile = orderedPool.find(
-          (c) =>
-            c.rollNumber === rollNumber &&
-            normalizeMobile(c.mobileNumber) === mobileNumber
-        );
-        if (sameRollAndMobile) {
-          const dobOk = normalizeDob(sameRollAndMobile.dateOfBirth) === dateOfBirth;
-          const motherOk = isMotherNameMatch(sameRollAndMobile.motherName, motherName);
+        const sameRoll = orderedPool.find((c) => c.rollNumber === rollNumber);
+        if (sameRoll) {
+          const dobOk = normalizeDob(sameRoll.dateOfBirth) === dateOfBirth;
+          const motherOk = isMotherNameMatch(sameRoll.motherName, motherName);
           if (!dobOk && motherOk) {
             partialHintError =
-              "Class, Roll No., Mobile Number & Mother's Name matched, but the Date of Birth did not match our school record. Please check the Date of Birth filled during registration (or ask your Class Teacher).";
+              "Class, Roll No. & Mother's Name matched, but the Date of Birth did not match our school record. Please check the Date of Birth filled during registration (or ask your Class Teacher).";
           } else if (dobOk && !motherOk) {
             partialHintError =
-              "Class, Roll No., Date of Birth & Mobile Number matched, but Mother's Name did not match our school record. Please check the spelling entered during registration.";
+              "Class, Roll No. & Date of Birth matched, but Mother's Name did not match our school record. Please check the spelling entered during registration.";
           }
         }
       }
@@ -364,16 +353,15 @@ export async function POST(request: Request) {
       });
       if (found) {
         const dobOk = normalizeDob(found.dateOfBirth) === dateOfBirth;
-        const mobOk = normalizeMobile(found.mobileNumber) === mobileNumber;
         const motherOk = isMotherNameMatch(found.motherName, motherName);
-        if (dobOk && mobOk && motherOk) {
+        if (dobOk && motherOk) {
           student = found;
-        } else if (mobOk && motherOk && !dobOk) {
+        } else if (motherOk && !dobOk) {
           partialHintError =
-            "Student ID, Mobile Number & Mother's Name matched, but the Date of Birth did not match our school record.";
-        } else if (mobOk && dobOk && !motherOk) {
+            "Student ID & Mother's Name matched, but the Date of Birth did not match our school record.";
+        } else if (dobOk && !motherOk) {
           partialHintError =
-            "Student ID, Date of Birth & Mobile Number matched, but Mother's Name did not match our school record.";
+            "Student ID & Date of Birth matched, but Mother's Name did not match our school record.";
         }
       }
     }
@@ -399,7 +387,6 @@ export async function POST(request: Request) {
       const deletedMatch = deletedCandidates.find(
         (d) =>
           normalizeDob(d.dateOfBirth) === dateOfBirth &&
-          normalizeMobile(d.mobileNumber) === mobileNumber &&
           isMotherNameMatch(d.motherName, motherName)
       );
 
@@ -418,8 +405,8 @@ export async function POST(request: Request) {
           error:
             partialHintError ??
             (lookupMode === "class_roll"
-              ? "Details did not match. Please check your Class (and Section/Stream), Roll No., Date of Birth, Parent Mobile Number, and Mother's Name."
-              : "Details did not match. Please check your Student ID, Date of Birth, Parent Mobile Number, and Mother's Name."),
+              ? "Details did not match. Please check your Class (and Section/Stream), Roll No., Date of Birth, and Mother's Name."
+              : "Details did not match. Please check your Student ID, Date of Birth, and Mother's Name."),
         },
         { status: 401 }
       );

@@ -330,7 +330,7 @@ export default async function AdminOverviewPage() {
             )}
             {pendingLeavesCount > 0 && (
               <Link
-                href="/admin/teachers"
+                href="/admin/leaves"
                 className="flex items-center justify-between gap-2 rounded-xl border border-purple-200 bg-white px-3.5 py-2.5 text-xs font-bold text-[#0F2942] transition-colors hover:border-purple-400 hover:bg-purple-50/40"
               >
                 <span>
@@ -662,57 +662,42 @@ export default async function AdminOverviewPage() {
               </div>
             </div>
 
-            {/* Executive Class Cards with Proportional Strength Bar */}
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+            {/* Clean Class-Wise Student Count Tiles (No confusing % share or bars) */}
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {classCounts.map((item) => {
-                const barPct =
-                  item.count > 0
-                    ? Math.max(8, Math.round((item.count / maxClsCount) * 100))
-                    : 0;
-                const sharePct =
-                  totalStudents > 0
-                    ? ((item.count / totalStudents) * 100).toFixed(1)
-                    : "0.0";
+                const label =
+                  item.cls === "Nursery" ||
+                  item.cls === "LKG" ||
+                  item.cls.startsWith("UKG")
+                    ? item.cls
+                    : `Class ${item.cls}`;
                 return (
                   <Link
                     key={item.cls}
                     href={`/admin/students?class=${encodeURIComponent(item.cls)}`}
-                    className={`group flex flex-col justify-between rounded-2xl border p-3 transition-all ${
+                    className={`group flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 transition-all ${
                       item.count > 0
-                        ? "border-slate-200/90 bg-white shadow-2xs hover:border-[#0F2942] hover:shadow-sm"
-                        : "border-slate-200/60 bg-slate-50/60 opacity-65 hover:opacity-100"
+                        ? "border-slate-200/90 bg-white shadow-2xs hover:border-[#0F2942] hover:bg-amber-50/30 hover:shadow-sm"
+                        : "border-slate-200/60 bg-slate-50/70 opacity-65 hover:opacity-100"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="block truncate text-xs font-extrabold text-[#0F2942] group-hover:text-amber-700 sm:text-[13px]">
-                          {item.cls === "Nursery" ||
-                          item.cls === "LKG" ||
-                          item.cls.startsWith("UKG")
-                            ? item.cls
-                            : `Class ${item.cls}`}
-                        </span>
-                        <span className="text-[10px] font-semibold text-slate-400">
-                          {item.count > 0 ? `${sharePct}% share` : "No entries"}
-                        </span>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-lg px-2 py-0.5 font-heading text-sm font-extrabold ${
-                          item.count > 0
-                            ? "bg-[#0F2942] text-amber-300"
-                            : "bg-slate-200/70 text-slate-500"
-                        }`}
-                      >
-                        {item.count}
+                    <div className="min-w-0">
+                      <span className="block truncate text-xs font-extrabold text-[#0F2942] group-hover:text-amber-700 sm:text-[13px]">
+                        {label}
+                      </span>
+                      <span className="text-[10.5px] font-semibold text-slate-500">
+                        {item.count === 1 ? "1 Student" : `${item.count} Students`}
                       </span>
                     </div>
-
-                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#0F2942] to-amber-500 transition-all"
-                        style={{ width: `${barPct}%` }}
-                      />
-                    </div>
+                    <span
+                      className={`shrink-0 rounded-xl px-2.5 py-1 font-heading text-sm font-extrabold ${
+                        item.count > 0
+                          ? "bg-[#0F2942] text-amber-300"
+                          : "bg-slate-200/70 text-slate-500"
+                      }`}
+                    >
+                      {item.count}
+                    </span>
                   </Link>
                 );
               })}
@@ -740,8 +725,8 @@ export default async function AdminOverviewPage() {
 
       {/* Recent Registrations */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex items-start justify-between gap-3 sm:items-center">
+          <div className="min-w-0 flex-1">
             <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
               Recent Student Submissions
             </h2>
@@ -751,10 +736,10 @@ export default async function AdminOverviewPage() {
           </div>
           <Link
             href="/admin/students"
-            className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-[#0F2942] transition-colors hover:bg-slate-200"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-[#0F2942] transition-colors hover:bg-slate-200"
           >
             View All
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
           </Link>
         </div>
 
