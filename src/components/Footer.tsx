@@ -1,110 +1,111 @@
 import Link from "next/link";
-import { ArrowUpRight, MapPin } from "lucide-react";
+import { ArrowUpRight, Clock, MapPin, ShieldCheck } from "lucide-react";
 
 export function Footer() {
   return (
-    <footer className="no-print mt-auto border-t border-slate-200 bg-white">
-      <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-8">
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-          {/* School Identity */}
-          <div className="flex flex-col items-center gap-2.5 text-center lg:flex-row lg:items-start lg:gap-3 lg:text-left">
-            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full drop-shadow-xs">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/emphss-crest-v3.png?v=5"
-                alt="EMPHSS Bawli Royal Crest"
-                className="h-full w-full object-contain"
-              />
+    <footer className="no-print border-t border-slate-200 bg-white">
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+        {/* Clean 3-Column Executive Layout on Laptop, Stacked on Mobile */}
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+          {/* Column 1: School Identity */}
+          <div className="lg:col-span-5">
+            <div className="flex items-start gap-3">
+              <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-white p-0.5 shadow-2xs">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/emphss-crest-v3.png?v=5"
+                  alt="EMPHSS Bawli Royal Crest"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="font-heading text-sm font-extrabold leading-snug text-[#0F2942] sm:text-base">
+                  English Medium Public Higher Secondary School
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-amber-700">
+                  JKBOSE Affiliated • Nursery to Class 12th
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="font-heading text-sm font-bold leading-snug text-[#0F2942] sm:text-base">
-                English Medium Public Higher Secondary School
-              </p>
+
+            <div className="mt-4 space-y-1.5 text-xs text-slate-600">
               <Link
                 href="/contact"
                 prefetch={true}
-                className="mt-1 inline-flex items-center justify-center gap-1 text-xs font-semibold text-slate-600 transition-colors hover:text-[#0F2942] lg:justify-start"
+                className="inline-flex items-center gap-1.5 font-semibold text-slate-600 transition-colors hover:text-[#0F2942]"
               >
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                <span>Bawli, Thana Mandi • View Location &amp; Contact →</span>
+                <span>Bawli, Saaj, Tehsil Thana Mandi, District Rajouri (J&amp;K)</span>
+              </Link>
+              <p className="flex items-center gap-1.5 text-slate-500">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span>Office Hours: Mon – Sat, 09:00 AM – 02:00 PM</span>
+              </p>
+            </div>
+          </div>
+
+          {/* Column 2: School & Info */}
+          <div className="lg:col-span-4">
+            <p className="mb-3 text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
+              School &amp; Information
+            </p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs font-semibold text-slate-600 sm:text-sm">
+              <Link href="/" prefetch={true} className="hover:text-[#0F2942] transition-colors">
+                Home
+              </Link>
+              <Link href="/about" prefetch={true} className="hover:text-[#0F2942] transition-colors">
+                About School
+              </Link>
+              <Link href="/principal" prefetch={true} className="hover:text-[#0F2942] transition-colors">
+                Principal&apos;s Desk
+              </Link>
+              <Link href="/record-office" prefetch={true} className="hover:text-[#0F2942] transition-colors">
+                Record Office
+              </Link>
+              <Link href="/school-life" prefetch={true} className="hover:text-[#0F2942] transition-colors">
+                Explore School
+              </Link>
+              <Link href="/contact" prefetch={true} className="hover:text-[#0F2942] transition-colors">
+                Contact &amp; Map
               </Link>
             </div>
           </div>
 
-          {/* Clean Student & Parent Navigation Links (Balanced Grid on Mobile & Tablet, Single Row on Desktop) */}
-          <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-slate-700 sm:grid-cols-3 md:grid-cols-4 lg:flex lg:items-center lg:gap-4 lg:text-sm lg:text-slate-600">
-            <Link
-              href="/"
-              prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
-            >
-              Home
-            </Link>
-            <Link
-              href="/about"
-              prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
-            >
-              About School
-            </Link>
-            <Link
-              href="/principal"
-              prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
-            >
-              Principal&apos;s Desk
-            </Link>
-            <Link
-              href="/record-office"
-              prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
-            >
-              Record Office
-            </Link>
-            <Link
-              href="/student"
-              prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
-            >
-              My ID Card
-            </Link>
-            <Link
-              href="/results"
-              prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
-            >
-              Exam Results
-            </Link>
-            <Link
-              href="/hall-of-fame"
-              prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
-            >
-              Hall of Fame
-            </Link>
-            <Link
-              href="/register"
-              prefetch={true}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
-            >
-              Student Form
-            </Link>
+          {/* Column 3: Student & Portal */}
+          <div className="lg:col-span-3">
+            <p className="mb-3 text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
+              Student &amp; Staff Portal
+            </p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs font-semibold text-slate-600 sm:text-sm">
+              <Link href="/student" prefetch={true} className="hover:text-[#0F2942] transition-colors">
+                Student Corner
+              </Link>
+              <Link href="/results" prefetch={true} className="hover:text-[#0F2942] transition-colors">
+                Exam Results
+              </Link>
+              <Link href="/hall-of-fame" prefetch={true} className="hover:text-[#0F2942] transition-colors">
+                Hall of Fame
+              </Link>
+              <Link href="/register" prefetch={true} className="hover:text-[#0F2942] transition-colors">
+                Student Form
+              </Link>
+            </div>
             <Link
               href="/login"
               prefetch={true}
-              className="col-span-2 rounded-xl border border-amber-300/80 bg-amber-50/80 px-3 py-2 text-center font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:border-amber-400 hover:bg-amber-100/70 sm:col-span-3 md:col-span-2 lg:col-span-1 lg:rounded-lg lg:px-3 lg:py-1.5"
+              className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] transition-colors hover:border-amber-400 hover:bg-amber-100 sm:w-auto"
             >
-              Staff &amp; Admin
+              <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
+              <span>Staff &amp; Admin Portal</span>
             </Link>
           </div>
         </div>
 
-        {/* Prominent Creator Banner */}
-        <div className="mt-6 flex flex-col items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 px-4 py-3 sm:flex-row">
+        {/* Bottom Copyright & Developer Bar */}
+        <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-5 sm:flex-row">
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-500 sm:justify-start sm:text-xs">
             <span>
-              © {new Date().getFullYear()} EMPHSS Bawli. Official Digital School
-              Portal.
+              © {new Date().getFullYear()} EMPHSS Bawli. Official Digital School Portal.
             </span>
             <span className="hidden text-slate-300 sm:inline">•</span>
             <Link
@@ -114,19 +115,11 @@ export function Footer() {
             >
               Privacy Policy
             </Link>
-            <span className="hidden text-slate-300 sm:inline">•</span>
-            <Link
-              href="/contact"
-              prefetch={true}
-              className="font-semibold text-[#0F2942] underline-offset-2 hover:underline"
-            >
-              Contact Us
-            </Link>
           </div>
 
           <Link
             href="/developer"
-            className="group inline-flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1 pr-3 pl-1 shadow-2xs transition-all hover:border-[#0F2942]/30 hover:shadow-sm"
+            className="group inline-flex items-center gap-2.5 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1 shadow-2xs transition-all hover:border-[#0F2942]/30 hover:bg-white hover:shadow-sm"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -140,7 +133,7 @@ export function Footer() {
                 Nafees Ahmed Bhatti
               </strong>
             </span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-amber-600 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#0F2942]" />
           </Link>
         </div>
       </div>

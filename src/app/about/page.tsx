@@ -239,17 +239,21 @@ export default function AboutSchoolPage() {
 
             <div className="p-4 sm:p-6 space-y-5">
               <div>
-                <p className="mb-2.5 text-xs font-extrabold tracking-wide text-slate-500 uppercase">
-                  Active School Bus Routes ({TRANSPORT_ROUTES.length} Areas)
+                <p className="mb-3 text-xs font-extrabold tracking-wide text-slate-500 uppercase">
+                  Active School Bus Routes ({TRANSPORT_ROUTES.length} Designated Areas)
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  {TRANSPORT_ROUTES.map((route) => (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {TRANSPORT_ROUTES.map((route, idx) => (
                     <div
                       key={route}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-extrabold whitespace-nowrap text-[#0F2942]"
+                      className="flex items-center gap-2 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-3 py-2.5 shadow-2xs"
                     >
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                      <span>{route}</span>
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#0F2942] text-[10px] font-extrabold text-amber-300">
+                        {idx + 1}
+                      </span>
+                      <span className="text-[11px] sm:text-xs font-extrabold tracking-wide text-[#0F2942] break-words">
+                        {route}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -281,6 +285,40 @@ export default function AboutSchoolPage() {
                   <span>+91 91496 36385</span>
                 </a>
               </div>
+            </div>
+          </section>
+
+          {/* Campus Location & Google Map */}
+          <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 sm:px-6">
+              <div className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-amber-600 shrink-0" />
+                <div>
+                  <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                    Campus Location (Bawli, Saaj — Thana Mandi)
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    District Rajouri, Jammu &amp; Kashmir
+                  </p>
+                </div>
+              </div>
+              <a
+                href="https://maps.google.com/?q=English+Medium+Public+Higher+Secondary+School+Bawli+Thana+Mandi+Rajouri"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-[#0F2942] hover:bg-amber-300"
+              >
+                <span>Open in Google Maps ↗</span>
+              </a>
+            </div>
+            <div className="h-60 w-full bg-slate-100 sm:h-72">
+              <iframe
+                title="EMPHSS Bawli Campus Location"
+                src="https://www.google.com/maps?q=English+Medium+Public+Higher+Secondary+School+Bawli+Thana+Mandi+Rajouri&output=embed"
+                className="h-full w-full border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
             </div>
           </section>
 
