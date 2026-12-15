@@ -30,6 +30,10 @@ export function StudentCertificateModal({
 }) {
   const [certType, setCertType] = useState<CertType>("bonafide");
   const [purpose, setPurpose] = useState("NSP Scholarship / Official Purpose");
+  const [refNumber, setRefNumber] = useState(
+    () =>
+      `EMPHSS/BF/${student.academicYear || "2026-27"}/${student.referenceId.replace("EMPHSS-", "")}`
+  );
   const [issueDate, setIssueDate] = useState(() =>
     new Date().toISOString().slice(0, 10)
   );
@@ -40,7 +44,7 @@ export function StudentCertificateModal({
       ? { sonDaughter: "D/o", heShe: "She", hisHer: "Her" }
       : { sonDaughter: "S/o", heShe: "He", hisHer: "His" };
 
-  const refCode = `EMPHSS/${certType === "bonafide" ? "BF" : "CC"}/${student.academicYear || "2026-27"}/${student.referenceId.replace("EMPHSS-", "")}`;
+  const refCode = refNumber.trim();
 
   function formatPrettyDate(iso: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
@@ -106,7 +110,9 @@ export function StudentCertificateModal({
       ctx.fillStyle = "#334155";
       ctx.font = "bold 20px Arial, sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(`Ref. No.: ${refCode}`, 96, 326);
+      if (refCode) {
+        ctx.fillText(`Ref. No.: ${refCode}`, 96, 326);
+      }
       ctx.textAlign = "right";
       ctx.fillText(`Date: ${formatPrettyDate(issueDate)}`, 1144, 326);
 
@@ -292,7 +298,19 @@ export function StudentCertificateModal({
             </button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
+                Ref. No. (Record Office)
+              </label>
+              <input
+                type="text"
+                value={refNumber}
+                onChange={(e) => setRefNumber(e.target.value)}
+                placeholder="Leave blank to omit"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+              />
+            </div>
             {certType === "bonafide" && (
               <div>
                 <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
@@ -331,7 +349,7 @@ export function StudentCertificateModal({
             </div>
 
             <div className="mt-3 flex items-center justify-between text-[10.5px] font-bold text-slate-500">
-              <span>Ref: {refCode}</span>
+              <span>{refCode ? `Ref: ${refCode}` : ""}</span>
               <span>Date: {formatPrettyDate(issueDate)}</span>
             </div>
 

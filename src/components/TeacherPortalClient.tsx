@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardList,
+  FileCheck2,
   Loader2,
   LogOut,
   Menu,
@@ -45,6 +46,10 @@ import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { StudentProgressModal } from "@/components/StudentProgressGraph";
 import TeacherHomeworkPanel from "@/components/TeacherHomeworkPanel";
+import {
+  StudentCertificateModal,
+  type CertificateStudent,
+} from "@/components/StudentCertificateModal";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { ClassMarksCardsPanel } from "@/components/ClassMarksCardsPanel";
 import { TeacherStaffNoticesBoard } from "@/components/TeacherStaffNoticesBoard";
@@ -290,6 +295,7 @@ export function TeacherPortalClient({
     currentClass: string;
     rollNumber?: number;
   } | null>(null);
+  const [certStudent, setCertStudent] = useState<CertificateStudent | null>(null);
   const [deleteStudentModal, setDeleteStudentModal] = useState<{
     id: string;
     referenceId: string;
@@ -2724,6 +2730,35 @@ export function TeacherPortalClient({
                         <span>Progress</span>
                       </button>
 
+                      {(role === "admin" ||
+                        (activeTeacher?.roleSummary || "")
+                          .toLowerCase()
+                          .includes("record")) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCertStudent({
+                              id: s.id,
+                              referenceId: s.referenceId,
+                              studentName: s.studentName,
+                              fatherName: s.fatherName || "",
+                              motherName: s.motherName || "",
+                              gender: s.gender || "",
+                              dateOfBirth: s.dateOfBirth || "",
+                              currentClass: s.currentClass,
+                              rollNumber: s.rollNumber,
+                              academicYear: "2026-27",
+                              address: s.address || "",
+                              photoData: s.photoData ?? null,
+                            })
+                          }
+                          className="inline-flex h-8 items-center gap-1 rounded-xl border border-indigo-300 bg-indigo-50 px-2.5 text-[11px] font-bold whitespace-nowrap text-indigo-900 transition-colors hover:bg-indigo-100"
+                        >
+                          <FileCheck2 className="h-3.5 w-3.5 text-indigo-600" />
+                          <span>Cert.</span>
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() =>
@@ -3413,6 +3448,12 @@ export function TeacherPortalClient({
         <StudentProgressModal
           student={progressStudent}
           onClose={() => setProgressStudent(null)}
+        />
+      )}
+      {certStudent && (
+        <StudentCertificateModal
+          student={certStudent}
+          onClose={() => setCertStudent(null)}
         />
       )}
     </div>
