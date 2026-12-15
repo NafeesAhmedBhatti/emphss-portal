@@ -5,7 +5,11 @@ import { IndianRupee, Wallet } from "lucide-react";
 import { FeeManagementWorkspace } from "@/components/FeeManagementWorkspace";
 import { SchoolFinancePanel } from "@/components/SchoolFinancePanel";
 
-export function AdminFeesBudgetHub() {
+export function AdminFeesBudgetHub({
+  readOnly = false,
+}: {
+  readOnly?: boolean;
+} = {}) {
   const [section, setSection] = useState<"fees" | "budget">("fees");
 
   const tabs = [
@@ -67,7 +71,7 @@ export function AdminFeesBudgetHub() {
       {section === "fees" ? (
         <FeeManagementWorkspace showDemoSwitcher={false} embedded />
       ) : (
-        <SchoolFinancePanel />
+        <SchoolFinancePanel readOnly={readOnly} />
       )}
     </div>
   );
