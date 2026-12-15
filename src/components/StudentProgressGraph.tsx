@@ -7,7 +7,6 @@ import {
   BookOpen,
   Loader2,
   Minus,
-  Sparkles,
   TrendingDown,
   TrendingUp,
   X,
@@ -39,12 +38,10 @@ export interface ProgressExamItem {
 }
 
 interface StudentProgressGraphProps {
-  /** If provided, component fetches /api/students/results?referenceId=... automatically. If omitted (student self-view), fetches /api/students/results */
   referenceId?: string;
   studentName?: string;
   studentClass?: string;
   rollNumber?: number;
-  /** Optional preloaded exams to skip fetching */
   initialExams?: ProgressExamItem[];
   compact?: boolean;
 }
@@ -53,39 +50,39 @@ const ALL_EXAM_SLOTS = ["U1", "U2", "T1", "U3", "T2"] as const;
 
 function getBarColor(pct: number): {
   bar: string;
+  stroke: string;
   badge: string;
   text: string;
-  label: string;
 } {
   if (pct >= 80) {
     return {
-      bar: "from-emerald-500 to-teal-500",
+      bar: "from-emerald-500 to-teal-400",
+      stroke: "#10b981",
       badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
       text: "text-emerald-700",
-      label: "Excellent",
     };
   }
   if (pct >= 60) {
     return {
-      bar: "from-blue-500 to-indigo-500",
+      bar: "from-blue-600 to-indigo-400",
+      stroke: "#3b82f6",
       badge: "bg-blue-50 text-blue-700 border-blue-200",
       text: "text-blue-700",
-      label: "Good",
     };
   }
   if (pct >= 40) {
     return {
-      bar: "from-amber-400 to-orange-500",
+      bar: "from-amber-500 to-orange-400",
+      stroke: "#f59e0b",
       badge: "bg-amber-50 text-amber-700 border-amber-200",
       text: "text-amber-700",
-      label: "Average",
     };
   }
   return {
-    bar: "from-rose-500 to-red-500",
+    bar: "from-rose-500 to-red-400",
+    stroke: "#f43f5e",
     badge: "bg-rose-50 text-rose-700 border-rose-200",
     text: "text-rose-700",
-    label: "Needs Focus",
   };
 }
 
@@ -99,18 +96,53 @@ function getGrade(pct: number): string {
   return "E";
 }
 
+function shortSubjectLabel(name: string): string {
+  const clean = name.trim();
+  const map: Record<string, string> = {
+    english: "Eng",
+    mathematics: "Math",
+    math: "Math",
+    maths: "Math",
+    science: "Sci",
+    "general science": "Sci",
+    "social science": "S.St",
+    "social studies": "S.St",
+    "s.st": "S.St",
+    sst: "S.St",
+    urdu: "Urdu",
+    hindi: "Hin",
+    arabic: "Arab",
+    kashmiri: "Kash",
+    computer: "Comp",
+    "computer science": "CS",
+    physics: "Phy",
+    chemistry: "Chem",
+    biology: "Bio",
+    history: "Hist",
+    geography: "Geo",
+    economics: "Eco",
+    "political science": "Pol",
+    islamiat: "Isl",
+    ev: "EVS",
+    evs: "EVS",
+  };
+  const key = clean.toLowerCase();
+  if (map[key]) return map[key];
+  return clean.length <= 5 ? clean : clean.slice(0, 4) + ".";
+}
+
 export default function StudentProgressGraph({
   referenceId,
   studentName,
   studentClass,
   rollNumber,
   initialExams,
-  compact = false,
 }: StudentProgressGraphProps) {
   const [exams, setExams] = useState<ProgressExamItem[]>(initialExams ?? []);
   const [loading, setLoading] = useState(!initialExams);
   const [error, setError] = useState("");
   const [selectedExam, setSelectedExam] = useState<string>("ALL");
+  const [activeSubject, setActiveSubject] = useState<string | null>(null);
   const [meta, setMeta] = useState<{
     name?: string;
     cls?: string;
@@ -167,31 +199,34 @@ export default function StudentProgressGraph({
     };
   }, [referenceId, initialExams, studentName, studentClass, rollNumber]);
 
-  // Exams that actually have at least 1 mark entered
   const scoredExams = useMemo(
     () => exams.filter((e) => e.enteredCount > 0 && e.totalMax > 0),
     [exams]
   );
 
-  // Overall average across all scored exams
   const overallStats = useMemo(() => {
     if (scoredExams.length === 0) {
       return { avgPct: 0, totalObt: 0, totalMax: 0, delta: null as number | null };
     }
-    const totalObt = scoredExams.reduce((acc, e) => acc + e.totalObtained, 0);
-    const totalMax = scoredExams.reduce((acc, e) => acc + e.totalMax, 0);
+    const targetExams =
+      selectedExam === "ALL"
+        ? scoredExams
+        : scoredExams.filter((e) => e.examName === selectedExam);
+
+    const totalObt = targetExams.reduce((acc, e) => acc + e.totalObtained, 0);
+    const totalMax = targetExams.reduce((acc, e) => acc + e.totalMax, 0);
     const avgPct = totalMax > 0 ? Math.round((totalObt / totalMax) * 1000) / 10 : 0;
 
     let delta: number | null = null;
     if (scoredExams.length >= 2) {
-      const first = scoredExams[0].percentage;
-      const last = scoredExams[scoredExams.length - 1].percentage;
-      delta = Math.round((last - first) * 10) / 10;
+      delta =
+        Math.round(
+          (scoredExams[scoredExams.length - 1].percentage - scoredExams[0].percentage) * 10
+        ) / 10;
     }
     return { avgPct, totalObt, totalMax, delta };
-  }, [scoredExams]);
+  }, [scoredExams, selectedExam]);
 
-  // Subject-wise bars for either "ALL" (average across all exams) or a specific exam
   const subjectBars = useMemo(() => {
     if (scoredExams.length === 0) return [];
 
@@ -204,6 +239,7 @@ export default function StudentProgressGraph({
           const pct = Math.round(((s.numericMark ?? 0) / s.maxMarks) * 1000) / 10;
           return {
             subject: s.subject,
+            short: shortSubjectLabel(s.subject),
             obtained: s.numericMark ?? 0,
             max: s.maxMarks,
             pct,
@@ -212,7 +248,6 @@ export default function StudentProgressGraph({
         });
     }
 
-    // Aggregate across all scored exams
     const map = new Map<string, { obtained: number; max: number }>();
     for (const exam of scoredExams) {
       for (const s of exam.subjects) {
@@ -228,6 +263,7 @@ export default function StudentProgressGraph({
       const pct = vals.max > 0 ? Math.round((vals.obtained / vals.max) * 1000) / 10 : 0;
       return {
         subject,
+        short: shortSubjectLabel(subject),
         obtained: vals.obtained,
         max: vals.max,
         pct,
@@ -246,6 +282,11 @@ export default function StudentProgressGraph({
     const min = subjectBars.reduce((low, cur) => (cur.pct < low.pct ? cur : low));
     return min.pct < 60 ? min : null;
   }, [subjectBars]);
+
+  const focusedItem = useMemo(
+    () => subjectBars.find((s) => s.subject === activeSubject) ?? null,
+    [subjectBars, activeSubject]
+  );
 
   if (loading) {
     return (
@@ -267,32 +308,34 @@ export default function StudentProgressGraph({
   }
 
   const overallColor = getBarColor(overallStats.avgPct);
+  const ringRadius = 30;
+  const ringCirc = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCirc - (Math.min(100, Math.max(0, overallStats.avgPct)) / 100) * ringCirc;
 
   return (
     <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-[#0f2544] via-[#15345e] to-[#0f2544] px-4 py-4 sm:px-6 text-white">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 border border-amber-300/30 text-amber-300">
-              <BarChart3 className="h-5 w-5" />
+      {/* Compact Navy Header */}
+      <div className="bg-gradient-to-r from-[#0f2544] via-[#15345e] to-[#0f2544] px-4 py-3 text-white">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 border border-amber-300/30 text-amber-300">
+              <BarChart3 className="h-4 w-4" />
             </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold leading-tight">
-                Academic Progress Graph (U1 → T2)
+            <div className="min-w-0">
+              <h3 className="text-xs sm:text-sm font-bold leading-tight truncate">
+                Academic Progress (U1 → T2)
               </h3>
-              <p className="text-[11px] sm:text-xs text-blue-100/80">
-                {meta.name ? `${meta.name}` : "Student Performance"}
-                {meta.cls ? ` • Class ${meta.cls}` : ""}
-                {meta.roll ? ` • Roll #${meta.roll}` : ""}
-                {meta.session ? ` • ${meta.session}` : ""}
+              <p className="text-[10.5px] text-blue-100/80 truncate">
+                {meta.name || "Student"}
+                {meta.cls ? ` • ${meta.cls}` : ""}
+                {meta.roll ? ` • #${meta.roll}` : ""}
               </p>
             </div>
           </div>
 
           {scoredExams.length > 0 && overallStats.delta !== null && (
-            <div
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold border ${
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border shrink-0 ${
                 overallStats.delta > 0
                   ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/30"
                   : overallStats.delta < 0
@@ -301,224 +344,193 @@ export default function StudentProgressGraph({
               }`}
             >
               {overallStats.delta > 0 ? (
-                <TrendingUp className="h-3.5 w-3.5" />
+                <TrendingUp className="h-3 w-3" />
               ) : overallStats.delta < 0 ? (
-                <TrendingDown className="h-3.5 w-3.5" />
+                <TrendingDown className="h-3 w-3" />
               ) : (
-                <Minus className="h-3.5 w-3.5" />
+                <Minus className="h-3 w-3" />
               )}
-              {overallStats.delta > 0
-                ? `+${overallStats.delta}% Improving`
-                : overallStats.delta < 0
-                  ? `${overallStats.delta}% Dip`
-                  : "Steady"}
-            </div>
+              {overallStats.delta > 0 ? `+${overallStats.delta}%` : `${overallStats.delta}%`}
+            </span>
           )}
         </div>
       </div>
 
       {scoredExams.length === 0 ? (
-        <div className="p-6 sm:p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-            <BookOpen className="h-6 w-6" />
-          </div>
-          <p className="mt-3 text-sm font-bold text-slate-800">
-            No Exam Marks Recorded Yet
+        <div className="p-6 text-center">
+          <BookOpen className="mx-auto h-7 w-7 text-slate-300" />
+          <p className="mt-2 text-xs font-bold text-slate-700">
+            No Exam Marks Published Yet
           </p>
-          <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
-            As soon as U1, U2, T1, U3, or T2 exam marks are published, the overall progress bar and subject-wise bar graph will appear here automatically.
+          <p className="mt-1 text-[11px] text-slate-500">
+            U1–T2 progress bars will appear here automatically once marks are published.
           </p>
         </div>
       ) : (
-        <div className={`space-y-3.5 ${compact ? "p-3.5" : "p-3.5 sm:p-5"}`}>
-          {/* 1. Compact Overall Progress + Exam-by-Exam Journey (U1 -> T2) */}
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-              <div>
-                <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
-                  Overall Progress ({scoredExams.length}/5 Exams • {overallStats.totalObt}/{overallStats.totalMax})
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span
-                  className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-extrabold ${overallColor.badge}`}
-                >
-                  Grade {getGrade(overallStats.avgPct)}
-                </span>
-                <span className="text-lg font-black text-[#0f2544]">
+        <div className="p-3.5 sm:p-4 space-y-3">
+          {/* Top Compact Row: Circular Donut Score + Exam Selector Pills */}
+          <div className="flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/80 p-3">
+            {/* SVG Circular Progress Ring */}
+            <div className="relative h-[72px] w-[72px] shrink-0">
+              <svg className="h-full w-full -rotate-90" viewBox="0 0 72 72">
+                <circle
+                  cx="36"
+                  cy="36"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="#e2e8f0"
+                  strokeWidth="6.5"
+                />
+                <circle
+                  cx="36"
+                  cy="36"
+                  r={ringRadius}
+                  fill="none"
+                  stroke={overallColor.stroke}
+                  strokeWidth="6.5"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCirc}
+                  strokeDashoffset={ringOffset}
+                  className="transition-all duration-700"
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-sm font-black text-[#0f2544] leading-none">
                   {overallStats.avgPct}%
                 </span>
+                <span className={`mt-0.5 text-[9.5px] font-extrabold ${overallColor.text}`}>
+                  {getGrade(overallStats.avgPct)}
+                </span>
               </div>
             </div>
 
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/90">
-              <div
-                className={`h-full rounded-full bg-gradient-to-r ${overallColor.bar} transition-all duration-700`}
-                style={{ width: `${Math.min(100, Math.max(4, overallStats.avgPct))}%` }}
-              />
-            </div>
+            {/* Right: Marks + Exam Switcher (All + U1..T2) */}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-bold text-slate-700">
+                  {selectedExam === "ALL" ? "Overall Average" : `${selectedExam} Exam`}
+                </p>
+                <span className="text-[11px] font-bold text-slate-500">
+                  {overallStats.totalObt}/{overallStats.totalMax}
+                </span>
+              </div>
 
-            {/* Compact U1 -> U2 -> T1 -> U3 -> T2 Vertical Bars */}
-            <div className="mt-3.5 grid grid-cols-5 gap-2 items-end h-24 pt-2 px-0.5">
-              {ALL_EXAM_SLOTS.map((slot) => {
-                const found = scoredExams.find((e) => e.examName === slot);
-                const pct = found ? found.percentage : 0;
-                const c = getBarColor(pct);
-                const isSelected = selectedExam === slot;
-
-                return (
-                  <button
-                    key={slot}
-                    type="button"
-                    disabled={!found}
-                    onClick={() =>
-                      setSelectedExam((prev) => (prev === slot ? "ALL" : slot))
-                    }
-                    className={`group flex flex-col items-center justify-end h-full focus:outline-none ${
-                      found ? "cursor-pointer" : "cursor-default opacity-45"
-                    }`}
-                  >
-                    <span
-                      className={`mb-0.5 text-[10px] sm:text-[11px] font-extrabold ${
-                        found ? c.text : "text-slate-400"
-                      }`}
-                    >
-                      {found ? `${pct}%` : "—"}
-                    </span>
-                    <div className="relative flex w-full max-w-[36px] flex-1 items-end rounded-lg bg-slate-200/70 p-0.5 overflow-hidden">
-                      <div
-                        className={`w-full rounded-md bg-gradient-to-t ${
-                          found ? c.bar : "from-slate-300 to-slate-300"
-                        } transition-all duration-700 ${
-                          isSelected ? "ring-2 ring-[#0f2544] ring-offset-1" : ""
-                        }`}
-                        style={{
-                          height: found ? `${Math.max(12, Math.min(100, pct))}%` : "6%",
-                        }}
-                      />
-                    </div>
-                    <span
-                      className={`mt-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                        isSelected
-                          ? "bg-[#0f2544] text-white"
-                          : "text-slate-700 group-hover:text-[#0f2544]"
-                      }`}
-                    >
-                      {slot}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 2. Ultra-Compact Subject-Wise Bar Graph (Fits on 1 screen!) */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-              <h4 className="text-xs sm:text-sm font-bold text-[#0f2544]">
-                Subject-Wise ({selectedExam === "ALL" ? "Overall" : selectedExam})
-              </h4>
-
-              {/* Exam Filter Pills (Overall + U1, U2, T1, U3, T2) */}
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="mt-2 flex flex-wrap gap-1">
                 <button
                   type="button"
-                  onClick={() => setSelectedExam("ALL")}
-                  className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold transition ${
+                  onClick={() => {
+                    setSelectedExam("ALL");
+                    setActiveSubject(null);
+                  }}
+                  className={`rounded-lg px-2 py-1 text-[10.5px] font-bold transition ${
                     selectedExam === "ALL"
                       ? "bg-[#0f2544] text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
                   }`}
                 >
                   All
                 </button>
                 {ALL_EXAM_SLOTS.map((slot) => {
-                  const hasMarks = scoredExams.some((e) => e.examName === slot);
+                  const found = scoredExams.find((e) => e.examName === slot);
                   return (
                     <button
                       key={slot}
                       type="button"
-                      disabled={!hasMarks}
-                      onClick={() => setSelectedExam(slot)}
-                      title={
-                        hasMarks
-                          ? `View ${slot} subject performance`
-                          : `${slot} marks not published yet`
-                      }
-                      className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold transition ${
+                      disabled={!found}
+                      onClick={() => {
+                        setSelectedExam(slot);
+                        setActiveSubject(null);
+                      }}
+                      className={`rounded-lg px-2 py-1 text-[10.5px] font-bold transition ${
                         selectedExam === slot
                           ? "bg-[#0f2544] text-white shadow-xs"
-                          : hasMarks
-                            ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                            : "bg-slate-50 text-slate-300 border border-slate-100 cursor-not-allowed"
+                          : found
+                            ? "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+                            : "bg-slate-100/70 text-slate-300 cursor-not-allowed"
                       }`}
                     >
                       {slot}
+                      {found && (
+                        <span className="ml-0.5 text-[9px] opacity-75">
+                          ·{Math.round(found.percentage)}%
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Side-by-Side Vertical Subject Column Bar Chart (Zero Tall Scrolling!) */}
+          <div className="rounded-2xl border border-slate-100 bg-white px-2.5 pt-2.5 pb-2">
+            <div className="flex items-center justify-between gap-2 px-1 mb-2">
+              <span className="text-[11px] font-bold text-slate-600">
+                Subject-Wise Bars (Tap any bar)
+              </span>
+              {focusedItem ? (
+                <span className="text-[11px] font-extrabold text-[#0f2544]">
+                  {focusedItem.subject}: {focusedItem.obtained}/{focusedItem.max} ({focusedItem.pct}%)
+                </span>
+              ) : topSubject ? (
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-emerald-700">
+                  <Award className="h-3 w-3" />
+                  Top: {topSubject.short} ({topSubject.pct}%)
+                </span>
+              ) : null}
+            </div>
+
+            <div className="overflow-x-auto pb-1">
+              <div
+                className="grid items-end gap-1.5 sm:gap-2.5 h-36 pt-3 px-1"
+                style={{
+                  gridTemplateColumns: `repeat(${Math.max(1, subjectBars.length)}, minmax(38px, 1fr))`,
+                }}
+              >
+                {subjectBars.map((item) => {
+                  const c = getBarColor(item.pct);
+                  const isFocused = activeSubject === item.subject;
+                  return (
+                    <button
+                      key={item.subject}
+                      type="button"
+                      onClick={() =>
+                        setActiveSubject((prev) =>
+                          prev === item.subject ? null : item.subject
+                        )
+                      }
+                      title={`${item.subject}: ${item.obtained}/${item.max} (${item.pct}%)`}
+                      className="group flex flex-col items-center justify-end h-full focus:outline-none"
+                    >
+                      <span className={`mb-1 text-[10px] font-extrabold ${c.text}`}>
+                        {Math.round(item.pct)}%
+                      </span>
+                      <div className="relative flex w-full max-w-[30px] flex-1 items-end rounded-t-lg rounded-b-md bg-slate-100 p-0.5 overflow-hidden">
+                        <div
+                          className={`w-full rounded-t-md rounded-b-sm bg-gradient-to-t ${c.bar} transition-all duration-500 ${
+                            isFocused ? "ring-2 ring-[#0f2544] ring-offset-1" : ""
+                          }`}
+                          style={{
+                            height: `${Math.max(10, Math.min(100, item.pct))}%`,
+                          }}
+                        />
+                      </div>
+                      <span
+                        className={`mt-1.5 text-[10px] font-bold truncate max-w-full ${
+                          isFocused ? "text-[#0f2544]" : "text-slate-600"
+                        }`}
+                      >
+                        {item.short}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Compact 2-Column Subject Grid (half the height, super crisp on mobile) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
-              {subjectBars.map((item) => {
-                const c = getBarColor(item.pct);
-                const isTop = topSubject && topSubject.subject === item.subject;
-                const isWeak = weakestSubject && weakestSubject.subject === item.subject;
-
-                return (
-                  <div key={item.subject} className="py-0.5">
-                    <div className="flex items-center justify-between gap-1.5 mb-1">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span className="text-xs font-bold text-slate-800 truncate">
-                          {item.subject}
-                        </span>
-                        {isTop && (
-                          <Sparkles className="h-3 w-3 text-emerald-600 shrink-0" />
-                        )}
-                        {isWeak && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[10.5px] font-medium text-slate-400">
-                          {item.obtained}/{item.max}
-                        </span>
-                        <span className={`text-[11px] font-extrabold ${c.text}`}>
-                          {item.pct}%
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className={`h-full rounded-full bg-gradient-to-r ${c.bar} transition-all duration-700`}
-                        style={{ width: `${Math.min(100, Math.max(3, item.pct))}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Compact Summary Strip */}
-            {(topSubject || weakestSubject) && (
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-[11px]">
-                {topSubject && (
-                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                    <Award className="h-3.5 w-3.5" />
-                    Top: <strong>{topSubject.subject}</strong> ({topSubject.pct}%)
-                  </span>
-                )}
-                {topSubject && weakestSubject && (
-                  <span className="text-slate-300">•</span>
-                )}
-                {weakestSubject && (
-                  <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
-                    Focus: <strong>{weakestSubject.subject}</strong> ({weakestSubject.pct}%)
-                  </span>
-                )}
+            {weakestSubject && (
+              <div className="mt-1.5 border-t border-slate-100 pt-1.5 px-1 text-[10.5px] font-semibold text-rose-600">
+                Needs Focus: <strong>{weakestSubject.subject}</strong> ({weakestSubject.obtained}/{weakestSubject.max} • {weakestSubject.pct}%)
               </div>
             )}
           </div>
@@ -546,14 +558,14 @@ export function StudentProgressModal({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl"
+        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close progress graph"
-          className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30 transition"
+          className="absolute right-3 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30 transition"
         >
           <X className="h-4 w-4" />
         </button>
