@@ -107,38 +107,35 @@ export default function AboutSchoolPage() {
       <Navbar />
 
       <main className="flex-1">
-        {/* Compact Hero */}
-        <section className="bg-gradient-to-br from-[#0F2942] via-[#15385A] to-[#0B1E33] px-4 py-10 text-white sm:px-6 sm:py-14">
-          <div className="mx-auto max-w-5xl">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/15 px-3 py-1 text-[11px] font-extrabold text-amber-300 uppercase tracking-wider">
+        <div className="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
+          {/* Sleek Compact Hero Card (Matches Record Office & Admissions) */}
+          <section className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#15385A] to-[#0B1E33] p-5 text-white shadow-md sm:p-6">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-white/10 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
               <GraduationCap className="h-3.5 w-3.5" />
               <span>JKBOSE Affiliated • Nursery to Class 12th</span>
             </div>
-            <h1 className="font-heading mt-3 text-2xl font-extrabold tracking-tight sm:text-4xl">
+            <h1 className="font-heading mt-2 text-xl font-extrabold tracking-tight sm:text-2xl">
               About EMPHSS Bawli
             </h1>
-            <p className="mt-2.5 max-w-2xl text-xs leading-relaxed text-blue-100/90 sm:text-base">
+            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-200 sm:text-sm">
               English Medium Public Higher Secondary School — serving families across Bawli, Saaj, Thana Mandi, and surrounding villages in District Rajouri (J&amp;K) with disciplined academics, strong moral values, and a modern digital portal.
             </p>
-            <div className="mt-5 flex flex-wrap gap-2.5">
+            <div className="mt-4 flex flex-wrap gap-2">
               <a
                 href="#transport"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition hover:bg-amber-300 sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] shadow-xs transition hover:bg-amber-300"
               >
-                <Bus className="h-4 w-4 shrink-0" />
+                <Bus className="h-3.5 w-3.5 shrink-0" />
                 <span>Bus Routes &amp; Timing</span>
               </a>
               <a
                 href="#faq"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20 sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-white/20"
               >
                 <span>Parent FAQs</span>
               </a>
             </div>
-          </div>
-        </section>
-
-        <div className="mx-auto max-w-5xl space-y-10 px-4 py-8 sm:px-6 sm:py-12">
+          </section>
           {/* Vision, Mission & Why EMPHSS */}
           <section className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-2xs">
