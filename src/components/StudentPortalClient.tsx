@@ -13,7 +13,6 @@ import {
   Clock,
   CreditCard,
   Edit3,
-  Home,
   Loader2,
   LogOut,
   RefreshCw,
@@ -467,21 +466,14 @@ export function StudentPortalClient({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 sm:flex sm:shrink-0 sm:gap-2">
-            <Link
-              href="/"
-              className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#0F2942]/20 bg-[#0F2942] px-2.5 py-2 text-xs font-bold text-amber-300 hover:bg-[#163B5E]"
-            >
-              <Home className="h-3.5 w-3.5 shrink-0" />
-              <span>Home</span>
-            </Link>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
             <button
               type="button"
               onClick={() => {
                 setShowCorrection((prev) => !prev);
                 setCorrMsg("");
               }}
-              className="inline-flex items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
             >
               <Edit3 className="h-3.5 w-3.5 shrink-0" />
               <span>Correction</span>
@@ -489,7 +481,7 @@ export function StudentPortalClient({
             <button
               type="button"
               onClick={handleLogoutStudent}
-              className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
             >
               <LogOut className="h-3.5 w-3.5 shrink-0" />
               <span>Switch ID</span>

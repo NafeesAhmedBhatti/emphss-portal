@@ -196,6 +196,17 @@ export function Navbar() {
 
           {/* Simplified Single-Row Desktop Navigation */}
           <nav className="hidden shrink-0 items-center gap-1 lg:flex xl:gap-1.5">
+            <Link
+              href="/"
+              prefetch={true}
+              className={`rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:text-sm ${
+                pathname === "/"
+                  ? "bg-slate-100 text-[#0F2942]"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              Home
+            </Link>
             {activeStudent ? (
               <Link
                 href="/student"
