@@ -418,3 +418,38 @@ model AdmissionEnquiry {
   @@index([status])
   @@index([createdAt])
 }
+
+model Homework {
+  id           String               @id @default(cuid())
+  className    String
+  subject      String
+  topic        String
+  instructions String               @default("")
+  photoData    String?
+  assignedDate String               // YYYY-MM-DD
+  dueDate      String?              // Optional YYYY-MM-DD
+  teacherId    String?
+  teacherName  String
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  completions  HomeworkCompletion[]
+
+  @@index([className])
+  @@index([assignedDate])
+  @@index([createdAt])
+}
+
+model HomeworkCompletion {
+  id          String   @id @default(cuid())
+  homeworkId  String
+  homework    Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  studentId   String
+  referenceId String
+  studentName String
+  rollNumber  Int      @default(0)
+  completedAt DateTime @default(now())
+
+  @@unique([homeworkId, studentId])
+  @@index([homeworkId])
+  @@index([studentId])
+}

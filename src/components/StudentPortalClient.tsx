@@ -8,10 +8,12 @@ import {
   ArrowRight,
   Award,
   BarChart3,
+  BookOpen,
   CheckCircle2,
   Clock,
   CreditCard,
   Edit3,
+  Home,
   Loader2,
   LogOut,
   RefreshCw,
@@ -23,6 +25,7 @@ import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { StudentDigitalFeeCard } from "@/components/StudentDigitalFeeCard";
 import StudentProgressGraph from "@/components/StudentProgressGraph";
+import StudentHomeworkPanel from "@/components/StudentHomeworkPanel";
 import { DobPicker } from "@/components/DobPicker";
 import { CustomSelect } from "@/components/CustomSelect";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
@@ -99,10 +102,11 @@ export function StudentPortalClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeStudentTab, setActiveStudentTab] = useState<
-    "idcard" | "result" | "fees"
+    "idcard" | "homework" | "result" | "fees"
   >(() => {
     if (fixedMode) return fixedMode;
     const t = searchParams.get("tab");
+    if (t === "homework") return "homework";
     if (t === "result") return "result";
     if (t === "fees") return "fees";
     return "idcard";
@@ -463,14 +467,21 @@ export function StudentPortalClient({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+          <div className="grid grid-cols-3 gap-1.5 sm:flex sm:shrink-0 sm:gap-2">
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#0F2942]/20 bg-[#0F2942] px-2.5 py-2 text-xs font-bold text-amber-300 hover:bg-[#163B5E]"
+            >
+              <Home className="h-3.5 w-3.5 shrink-0" />
+              <span>Home</span>
+            </Link>
             <button
               type="button"
               onClick={() => {
                 setShowCorrection((prev) => !prev);
                 setCorrMsg("");
               }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+              className="inline-flex items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
             >
               <Edit3 className="h-3.5 w-3.5 shrink-0" />
               <span>Correction</span>
@@ -478,7 +489,7 @@ export function StudentPortalClient({
             <button
               type="button"
               onClick={handleLogoutStudent}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
             >
               <LogOut className="h-3.5 w-3.5 shrink-0" />
               <span>Switch ID</span>
@@ -487,42 +498,54 @@ export function StudentPortalClient({
         </div>
 
         {!fixedMode && (
-          <div className="no-print grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
+          <div className="no-print grid grid-cols-4 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
             <button
               type="button"
               onClick={() => setActiveStudentTab("idcard")}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-colors ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1.5 py-2 sm:py-2.5 text-[10.5px] sm:text-xs font-extrabold transition-colors ${
                 activeStudentTab === "idcard"
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
               }`}
             >
-              <CreditCard className="h-3.5 w-3.5 shrink-0" />
+              <CreditCard className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
               <span>ID Card</span>
             </button>
             <button
               type="button"
+              onClick={() => setActiveStudentTab("homework")}
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1.5 py-2 sm:py-2.5 text-[10.5px] sm:text-xs font-extrabold transition-colors ${
+                activeStudentTab === "homework"
+                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              <BookOpen className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span>Homework</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveStudentTab("result")}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-colors ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1.5 py-2 sm:py-2.5 text-[10.5px] sm:text-xs font-extrabold transition-colors ${
                 activeStudentTab === "result"
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
               }`}
             >
-              <Award className="h-3.5 w-3.5 shrink-0" />
+              <Award className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
               <span>Results</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveStudentTab("fees")}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-colors ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1.5 py-2 sm:py-2.5 text-[10.5px] sm:text-xs font-extrabold transition-colors ${
                 activeStudentTab === "fees"
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
               }`}
             >
-              <Wallet className="h-3.5 w-3.5 shrink-0" />
-              <span>Fee Card</span>
+              <Wallet className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span>Fees</span>
             </button>
           </div>
         )}
@@ -767,7 +790,9 @@ export function StudentPortalClient({
           </div>
         ) : (
           <>
-            {activeStudentTab === "result" ? (
+            {activeStudentTab === "homework" ? (
+              <StudentHomeworkPanel />
+            ) : activeStudentTab === "result" ? (
               <div className="space-y-4">
                 {/* Clean 2-Option Toggle: Marks Card vs Academic Progress Graph */}
                 <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
@@ -914,7 +939,9 @@ export function StudentPortalClient({
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
         <div className="bg-gradient-to-r from-[#0F2942] to-[#173E63] px-6 py-6 text-center text-white">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400 text-[#0F2942] shadow-md">
-            {activeStudentTab === "result" ? (
+            {activeStudentTab === "homework" ? (
+              <StudentHomeworkPanel />
+            ) : activeStudentTab === "result" ? (
               <Award className="h-7 w-7" />
             ) : (
               <CreditCard className="h-7 w-7" />

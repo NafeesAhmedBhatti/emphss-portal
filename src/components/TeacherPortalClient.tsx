@@ -10,6 +10,7 @@ import {
   BadgeCheck,
   BarChart3,
   BellRing,
+  BookOpen,
   CalendarCheck2,
   Camera,
   Check,
@@ -43,6 +44,7 @@ import { compressStudentPhoto } from "@/lib/image-utils";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { StudentProgressModal } from "@/components/StudentProgressGraph";
+import TeacherHomeworkPanel from "@/components/TeacherHomeworkPanel";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { ClassMarksCardsPanel } from "@/components/ClassMarksCardsPanel";
 import { TeacherStaffNoticesBoard } from "@/components/TeacherStaffNoticesBoard";
@@ -237,6 +239,7 @@ export function TeacherPortalClient({
     | "students"
     | "award-roll"
     | "marks-cards"
+    | "homework"
     | "leave"
     | "admissions"
     | "finance"
@@ -1069,6 +1072,18 @@ export function TeacherPortalClient({
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab("homework")}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                activeTab === "homework"
+                  ? "bg-amber-500 text-[#0F2942]"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              Homework
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab("leave")}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
                 activeTab === "leave"
@@ -1213,6 +1228,21 @@ export function TeacherPortalClient({
               >
                 <Award className="h-4 w-4" />
                 Marks Cards (Roll No. Wise)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("homework");
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                  activeTab === "homework"
+                    ? "bg-amber-500 text-[#0F2942]"
+                    : "text-slate-200 hover:bg-white/10"
+                }`}
+              >
+                <BookOpen className="h-4 w-4" />
+                Homework
               </button>
               <button
                 type="button"
@@ -2200,6 +2230,27 @@ export function TeacherPortalClient({
 
       {activeTab === "finance" && canMonitorFinance && (
         <SchoolFinancePanel readOnly={!canManageFinance} />
+      )}
+
+      {/* TAB: Class Homework Diary */}
+      {activeTab === "homework" && (
+        <div className="mb-20">
+          <TeacherHomeworkPanel
+            allowedClasses={Array.from(
+              new Set(
+                [
+                  activeTeacher?.formTeacherClass || "",
+                  ...(activeTeacher?.classesTaught || "")
+                    .split(",")
+                    .map((c) => c.trim()),
+                ].filter(Boolean)
+              )
+            )}
+            schoolWide={
+              role === "admin" || canAccessSchoolMonitor || canMonitorFinance
+            }
+          />
+        </div>
       )}
 
       {/* TAB: Teacher Leave & Principal Approvals */}
