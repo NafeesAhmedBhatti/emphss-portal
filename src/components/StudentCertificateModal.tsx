@@ -19,23 +19,37 @@ export interface CertificateStudent {
   photoData?: string | null;
 }
 
-type CertType = "bonafide" | "character";
+type CertType = "bonafide" | "character" | "tc";
 
 export function StudentCertificateModal({
   student,
   onClose,
+  initialCertType = "bonafide",
+  initialRefNumber,
+  initialPurpose,
+  initialIssueDate,
+  readOnlyMode = false,
 }: {
   student: CertificateStudent;
   onClose: () => void;
+  initialCertType?: CertType;
+  initialRefNumber?: string;
+  initialPurpose?: string;
+  initialIssueDate?: string;
+  readOnlyMode?: boolean;
 }) {
-  const [certType, setCertType] = useState<CertType>("bonafide");
-  const [purpose, setPurpose] = useState("NSP Scholarship / Official Purpose");
+  const [certType, setCertType] = useState<CertType>(initialCertType);
+  const [purpose, setPurpose] = useState(
+    initialPurpose ?? "NSP Scholarship / Official Purpose"
+  );
   const [refNumber, setRefNumber] = useState(
     () =>
-      `EMPHSS/BF/${student.academicYear || "2026-27"}/${student.referenceId.replace("EMPHSS-", "")}`
+      initialRefNumber !== undefined
+        ? initialRefNumber
+        : `EMPHSS/BF/${student.academicYear || "2026-27"}/${student.referenceId.replace("EMPHSS-", "")}`
   );
-  const [issueDate, setIssueDate] = useState(() =>
-    new Date().toISOString().slice(0, 10)
+  const [issueDate, setIssueDate] = useState(
+    () => initialIssueDate || new Date().toISOString().slice(0, 10)
   );
   const [downloading, setDownloading] = useState(false);
 
@@ -79,31 +93,45 @@ export function StudentCertificateModal({
 
       // Header Band
       ctx.fillStyle = "#0F2942";
-      ctx.fillRect(58, 58, 1124, 210);
+      ctx.fillRect(58, 58, 1124, 218);
+
+      // Official School Royal Crest Logo
+      try {
+        const logo = new Image();
+        logo.crossOrigin = "anonymous";
+        await new Promise<void>((resolve, reject) => {
+          logo.onload = () => resolve();
+          logo.onerror = () => reject();
+          logo.src = "/emphss-crest-v3.png?v=5";
+        });
+        ctx.drawImage(logo, 92, 92, 146, 146);
+      } catch {
+        // ignore logo error
+      }
 
       // School Name
       ctx.fillStyle = "#FCD34D";
-      ctx.font = "bold 40px Georgia, serif";
+      ctx.font = "bold 36px Georgia, serif";
       ctx.textAlign = "center";
       ctx.fillText(
         "ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL",
-        620,
-        132
+        680,
+        134
       );
 
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "600 22px Arial, sans-serif";
+      ctx.font = "600 21px Arial, sans-serif";
       ctx.fillText(
         "Bawli, Saaj, Tehsil Thana Mandi, District Rajouri (J&K) • Affiliated with JKBOSE",
-        620,
-        178
+        680,
+        180
       );
       ctx.fillStyle = "#CBD5E1";
-      ctx.font = "500 18px Arial, sans-serif";
+      ctx.font = "500 17px Arial, sans-serif";
       ctx.fillText(
         "Official Digital Portal: https://emphss.vercel.app  |  Office: 09:00 AM – 02:00 PM",
-        620,
-        214
+        680,
+        216
       );
 
       // Ref No & Date
@@ -120,7 +148,9 @@ export function StudentCertificateModal({
       const titleText =
         certType === "bonafide"
           ? "BONAFIDE STUDENT CERTIFICATE"
-          : "CHARACTER CERTIFICATE";
+          : certType === "tc"
+            ? "TRANSFER CERTIFICATE (TC)"
+            : "CHARACTER CERTIFICATE";
       ctx.fillStyle = "#FEF3C7";
       ctx.fillRect(280, 372, 680, 72);
       ctx.strokeStyle = "#D97706";
@@ -272,80 +302,103 @@ export function StudentCertificateModal({
         </div>
 
         <div className="p-4 sm:p-5 space-y-4">
-          {/* Type Switcher + Purpose & Date */}
-          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
-            <button
-              type="button"
-              onClick={() => setCertType("bonafide")}
-              className={`rounded-xl py-2 text-xs font-extrabold transition ${
-                certType === "bonafide"
-                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "text-slate-600 hover:bg-white"
-              }`}
-            >
-              Bonafide Certificate
-            </button>
-            <button
-              type="button"
-              onClick={() => setCertType("character")}
-              className={`rounded-xl py-2 text-xs font-extrabold transition ${
-                certType === "character"
-                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "text-slate-600 hover:bg-white"
-              }`}
-            >
-              Character Certificate
-            </button>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
-                Ref. No. (Record Office)
-              </label>
-              <input
-                type="text"
-                value={refNumber}
-                onChange={(e) => setRefNumber(e.target.value)}
-                placeholder="Leave blank to omit"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
-              />
-            </div>
-            {certType === "bonafide" && (
-              <div>
-                <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
-                  Purpose (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={purpose}
-                  onChange={(e) => setPurpose(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
-                />
+          {!readOnlyMode && (
+            <>
+              {/* Type Switcher + Purpose & Date */}
+              <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCertType("bonafide")}
+                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                    certType === "bonafide"
+                      ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                      : "text-slate-600 hover:bg-white"
+                  }`}
+                >
+                  Bonafide
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCertType("character")}
+                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                    certType === "character"
+                      ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                      : "text-slate-600 hover:bg-white"
+                  }`}
+                >
+                  Character
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCertType("tc")}
+                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                    certType === "tc"
+                      ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                      : "text-slate-600 hover:bg-white"
+                  }`}
+                >
+                  Transfer (TC)
+                </button>
               </div>
-            )}
-            <div>
-              <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
-                Issue Date
-              </label>
-              <input
-                type="date"
-                value={issueDate}
-                onChange={(e) => setIssueDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
-              />
-            </div>
-          </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
+                    Ref. No. (Record Office)
+                  </label>
+                  <input
+                    type="text"
+                    value={refNumber}
+                    onChange={(e) => setRefNumber(e.target.value)}
+                    placeholder="Leave blank to omit"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                {certType === "bonafide" && (
+                  <div>
+                    <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
+                      Purpose (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={purpose}
+                      onChange={(e) => setPurpose(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
+                    Issue Date
+                  </label>
+                  <input
+                    type="date"
+                    value={issueDate}
+                    onChange={(e) => setIssueDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+            </>
+          )}
 
           {/* Live Certificate Preview Card */}
           <div className="rounded-2xl border-2 border-[#0F2942] bg-white p-4 sm:p-6 shadow-xs">
-            <div className="rounded-xl bg-[#0F2942] px-3 py-3 text-center text-white">
-              <p className="font-heading text-xs sm:text-sm font-extrabold text-amber-300 tracking-wide">
-                ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL
-              </p>
-              <p className="mt-0.5 text-[10px] text-blue-100/90">
-                Bawli, Saaj, Thana Mandi, Rajouri (J&amp;K) • JKBOSE Affiliated
-              </p>
+            <div className="flex items-center gap-3 rounded-xl bg-[#0F2942] px-3 py-3 text-white">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/emphss-crest-v3.png?v=5"
+                alt="EMPHSS Crest"
+                className="h-11 w-11 shrink-0 rounded-full bg-white/10 p-0.5 object-contain"
+              />
+              <div className="min-w-0 flex-1 text-center sm:text-left">
+                <p className="font-heading text-xs sm:text-sm font-extrabold text-amber-300 tracking-wide">
+                  ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL
+                </p>
+                <p className="mt-0.5 text-[10px] text-blue-100/90">
+                  Bawli, Saaj, Thana Mandi, Rajouri (J&amp;K) • JKBOSE Affiliated
+                </p>
+              </div>
             </div>
 
             <div className="mt-3 flex items-center justify-between text-[10.5px] font-bold text-slate-500">

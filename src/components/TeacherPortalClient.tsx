@@ -50,6 +50,7 @@ import {
   StudentCertificateModal,
   type CertificateStudent,
 } from "@/components/StudentCertificateModal";
+import RecordCertificateQueuePanel from "@/components/RecordCertificateQueuePanel";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { ClassMarksCardsPanel } from "@/components/ClassMarksCardsPanel";
 import { TeacherStaffNoticesBoard } from "@/components/TeacherStaffNoticesBoard";
@@ -60,6 +61,7 @@ import { NotificationBellButton } from "@/components/NotificationCenter";
 import { TeacherLeavePanel } from "@/components/TeacherLeavePanel";
 import { AdmissionsManagerClient } from "@/components/AdmissionsManagerClient";
 import { SchoolFinancePanel } from "@/components/SchoolFinancePanel";
+import { AdminFeesBudgetHub } from "@/components/AdminFeesBudgetHub";
 
 const TEACHER_SUBJECT_SUGGESTIONS = [
   "English",
@@ -245,6 +247,7 @@ export function TeacherPortalClient({
     | "award-roll"
     | "marks-cards"
     | "homework"
+    | "certificates"
     | "leave"
     | "admissions"
     | "finance"
@@ -1088,6 +1091,23 @@ export function TeacherPortalClient({
               <BookOpen className="h-3.5 w-3.5" />
               Homework
             </button>
+            {(role === "admin" ||
+              (activeTeacher?.roleSummary || "")
+                .toLowerCase()
+                .includes("record")) && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("certificates")}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                  activeTab === "certificates"
+                    ? "bg-amber-500 text-[#0F2942]"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <FileCheck2 className="h-3.5 w-3.5" />
+                Certificates
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setActiveTab("leave")}
@@ -1250,6 +1270,26 @@ export function TeacherPortalClient({
                 <BookOpen className="h-4 w-4" />
                 Homework
               </button>
+              {(role === "admin" ||
+                (activeTeacher?.roleSummary || "")
+                  .toLowerCase()
+                  .includes("record")) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("certificates");
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                    activeTab === "certificates"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-slate-200 hover:bg-white/10"
+                  }`}
+                >
+                  <FileCheck2 className="h-4 w-4" />
+                  Certificates
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -2235,28 +2275,7 @@ export function TeacherPortalClient({
         )}
 
       {activeTab === "finance" && canMonitorFinance && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 shadow-2xs">
-            <div>
-              <p className="text-xs font-extrabold text-[#0F2942] sm:text-sm">
-                Student Fee Desk (Monthly Fees, Admission Fees &amp; Receipts)
-              </p>
-              <p className="text-[11px] text-slate-600">
-                {canManageFinance
-                  ? "Full Read & Write access enabled for Fee Setup, Admission Fee & Collection."
-                  : "Read-Only monitoring access enabled for Fee Register."}
-              </p>
-            </div>
-            <Link
-              href="/fees"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 shadow-xs hover:bg-[#163B5E]"
-            >
-              <Wallet className="h-3.5 w-3.5" />
-              <span>Open Fee Desk →</span>
-            </Link>
-          </div>
-          <SchoolFinancePanel readOnly={!canManageFinance} />
-        </div>
+        <AdminFeesBudgetHub readOnly={!canManageFinance} />
       )}
 
       {/* TAB: Class Homework Diary */}
@@ -2279,6 +2298,17 @@ export function TeacherPortalClient({
           />
         </div>
       )}
+
+      {/* TAB: Record Office Certificate Requests (Mr. Khalid & Admin ONLY) */}
+      {activeTab === "certificates" &&
+        (role === "admin" ||
+          (activeTeacher?.roleSummary || "")
+            .toLowerCase()
+            .includes("record")) && (
+          <div className="mb-20">
+            <RecordCertificateQueuePanel />
+          </div>
+        )}
 
       {/* TAB: Teacher Leave & Principal Approvals */}
       {activeTab === "leave" && (

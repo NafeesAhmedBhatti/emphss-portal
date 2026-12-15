@@ -14,6 +14,7 @@ import {
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { PrintableAdmissionFormCard } from "@/components/PrintableAdmissionFormCard";
+import StudentCertificatesSection from "@/components/StudentCertificatesSection";
 
 export const metadata = {
   title: "Record Section",
@@ -74,6 +75,9 @@ export default function RecordOfficePage() {
 
           {/* Printable / Downloadable Official Admission Form — Right at Top! */}
           <PrintableAdmissionFormCard />
+
+          {/* Official Certificate Request (Bonafide / Character / TC) */}
+          <StudentCertificatesSection showRequestForm={true} />
 
           {/* About the Record Section — Clear Explanation for Parents & Students */}
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">

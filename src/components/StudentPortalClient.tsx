@@ -25,6 +25,7 @@ import { StudentReportCard } from "@/components/StudentReportCard";
 import { StudentDigitalFeeCard } from "@/components/StudentDigitalFeeCard";
 import StudentProgressGraph from "@/components/StudentProgressGraph";
 import StudentHomeworkPanel from "@/components/StudentHomeworkPanel";
+import StudentCertificatesSection from "@/components/StudentCertificatesSection";
 import { DobPicker } from "@/components/DobPicker";
 import { CustomSelect } from "@/components/CustomSelect";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
@@ -855,36 +856,39 @@ export function StudentPortalClient({
                 </div>
               )
             ) : (
-              <IdCardPreview
-                showReadyStatusPanel={true}
-                card={{
-                  type: "student",
-                  idNumber: student.referenceId,
-                  name: student.studentName,
-                  photoData: student.photoData,
-                  primaryBadge: `Class: ${student.currentClass}${
-                    student.rollNumber ? ` • Roll No: ${student.rollNumber}` : ""
-                  }`,
-                  sessionOrRole: `Session ${student.academicYear}`,
-                  fields: [
-                    { label: "Father's Name", value: student.fatherName },
-                    { label: "Mother's Name", value: student.motherName },
-                    {
-                      label: "Date of Birth",
-                      value: `${formatDobDisplay(student.dateOfBirth)} (${student.gender})`,
-                    },
-                    { label: "Mobile Number", value: student.mobileNumber },
-                    { label: "Address", value: student.address },
-                    {
-                      label: "Transport",
-                      value:
-                        student.transportMode === "School Transport"
-                          ? `${student.vehicleRoute}`
-                          : "Local",
-                    },
-                  ],
-                }}
-              />
+              <div className="space-y-5">
+                <IdCardPreview
+                  showReadyStatusPanel={true}
+                  card={{
+                    type: "student",
+                    idNumber: student.referenceId,
+                    name: student.studentName,
+                    photoData: student.photoData,
+                    primaryBadge: `Class: ${student.currentClass}${
+                      student.rollNumber ? ` • Roll No: ${student.rollNumber}` : ""
+                    }`,
+                    sessionOrRole: `Session ${student.academicYear}`,
+                    fields: [
+                      { label: "Father's Name", value: student.fatherName },
+                      { label: "Mother's Name", value: student.motherName },
+                      {
+                        label: "Date of Birth",
+                        value: `${formatDobDisplay(student.dateOfBirth)} (${student.gender})`,
+                      },
+                      { label: "Mobile Number", value: student.mobileNumber },
+                      { label: "Address", value: student.address },
+                      {
+                        label: "Transport",
+                        value:
+                          student.transportMode === "School Transport"
+                            ? `${student.vehicleRoute}`
+                            : "Local",
+                      },
+                    ],
+                  }}
+                />
+                <StudentCertificatesSection showRequestForm={true} />
+              </div>
             )}
           </>
         )}

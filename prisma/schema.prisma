@@ -453,3 +453,33 @@ model HomeworkCompletion {
   @@index([homeworkId])
   @@index([studentId])
 }
+
+model CertificateRequest {
+  id           String    @id @default(cuid())
+  studentId    String
+  referenceId  String
+  studentName  String
+  fatherName   String
+  motherName   String
+  gender       String    @default("")
+  dateOfBirth  String    @default("")
+  currentClass String
+  rollNumber   Int       @default(0)
+  academicYear String    @default("2026-27")
+  address      String    @default("")
+  photoData    String?
+  certType     String    // "bonafide" | "character" | "tc"
+  purpose      String    @default("")
+  status       String    @default("Pending") // "Pending" | "Issued" | "Rejected"
+  refNumber    String    @default("")
+  issueDate    String    @default("")
+  remarks      String    @default("")
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([studentId])
+  @@index([status])
+  @@index([createdAt])
+}

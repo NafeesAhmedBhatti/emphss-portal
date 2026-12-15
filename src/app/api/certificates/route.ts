@@ -1,0 +1,261 @@
+import { prisma } from "@/lib/prisma";
+import { getSession, getStudentSession } from "@/lib/auth";
+import { privateJson, verifySameOrigin } from "@/lib/http";
+import { getAuthorizedTeacher } from "@/lib/teacher-authz";
+import { createNotificationAndDispatchPush } from "@/lib/web-push";
+
+function isRecordOfficeOrAdmin(
+  authz: Awaited<ReturnType<typeof getAuthorizedTeacher>>
+): boolean {
+  if (!authz) return false;
+  if (authz.isAdmin) return true;
+  const role = (authz.teacher?.roleSummary || "").toLowerCase();
+  return role.includes("record");
+}
+
+function certLabel(type: string): string {
+  if (type === "character") return "Character Certificate";
+  if (type === "tc") return "Transfer Certificate (TC)";
+  return "Bonafide Certificate";
+}
+
+export async function GET() {
+  const [staffSession, stuSession] = await Promise.all([
+    getSession(),
+    getStudentSession(),
+  ]);
+
+  // 1. Record Section (Mr. Khalid) or Admin -> Full queue
+  if (staffSession && (staffSession.role === "admin" || staffSession.role === "teacher")) {
+    const authz = await getAuthorizedTeacher(staffSession);
+    if (!isRecordOfficeOrAdmin(authz)) {
+      return privateJson(
+        { error: "Only Record Section (Mr. Khalid) and Admin can access certificate requests." },
+        { status: 403 }
+      );
+    }
+
+    const items = await prisma.certificateRequest.findMany({
+      orderBy: [{ createdAt: "desc" }],
+      take: 100,
+    });
+
+    return privateJson({
+      role: staffSession.role,
+      items: items.map((r) => ({
+        ...r,
+        createdAt: r.createdAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
+        reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
+      })),
+    });
+  }
+
+  // 2. Logged-in Student -> ONLY their own requests & issued certificates
+  if (stuSession) {
+    const items = await prisma.certificateRequest.findMany({
+      where: { studentId: stuSession.studentId },
+      orderBy: { createdAt: "desc" },
+      take: 25,
+    });
+
+    return privateJson({
+      role: "student",
+      items: items.map((r) => ({
+        ...r,
+        createdAt: r.createdAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
+        reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
+      })),
+    });
+  }
+
+  return privateJson(
+    { error: "Please log in with your Student ID first." },
+    { status: 401 }
+  );
+}
+
+export async function POST(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
+
+  const stuSession = await getStudentSession();
+  if (!stuSession) {
+    return privateJson(
+      { error: "Please log in with your Student ID to request a certificate." },
+      { status: 401 }
+    );
+  }
+
+  try {
+    const body = await request.json();
+    const rawType = typeof body.certType === "string" ? body.certType.trim().toLowerCase() : "bonafide";
+    const certType =
+      rawType === "character" || rawType === "tc" ? rawType : "bonafide";
+    const purpose =
+      typeof body.purpose === "string" ? body.purpose.trim().slice(0, 200) : "";
+
+    const student = await prisma.student.findUnique({
+      where: { id: stuSession.studentId },
+    });
+
+    if (!student || student.status !== "Active") {
+      return privateJson(
+        { error: "Only active verified students can request official certificates." },
+        { status: 403 }
+      );
+    }
+
+    // Prevent duplicate pending request of same type
+    const existingPending = await prisma.certificateRequest.findFirst({
+      where: {
+        studentId: student.id,
+        certType,
+        status: "Pending",
+      },
+    });
+
+    if (existingPending) {
+      return privateJson(
+        {
+          error: `Your ${certLabel(certType)} request is already pending at the Record Office.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    const created = await prisma.certificateRequest.create({
+      data: {
+        studentId: student.id,
+        referenceId: student.referenceId,
+        studentName: student.studentName,
+        fatherName: student.fatherName,
+        motherName: student.motherName,
+        gender: student.gender,
+        dateOfBirth: student.dateOfBirth,
+        currentClass: student.currentClass,
+        rollNumber: student.rollNumber,
+        academicYear: student.academicYear,
+        address: student.address,
+        photoData: student.photoData,
+        certType,
+        purpose: purpose || "Official Use",
+        status: "Pending",
+      },
+    });
+
+    return privateJson(
+      {
+        request: {
+          ...created,
+          createdAt: created.createdAt.toISOString(),
+          updatedAt: created.updatedAt.toISOString(),
+          reviewedAt: null,
+        },
+      },
+      { status: 201 }
+    );
+  } catch (err) {
+    console.error("POST /api/certificates error:", err);
+    return privateJson(
+      { error: "Failed to submit certificate request." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
+
+  const session = await getSession();
+  if (!session || (session.role !== "admin" && session.role !== "teacher")) {
+    return privateJson({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const authz = await getAuthorizedTeacher(session);
+  if (!isRecordOfficeOrAdmin(authz)) {
+    return privateJson(
+      { error: "Only Record Section (Mr. Khalid) and Admin can issue certificates." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = await request.json();
+    const id = typeof body.id === "string" ? body.id.trim() : "";
+    const action = body.action === "reject" ? "reject" : "issue";
+    const refNumber =
+      typeof body.refNumber === "string" ? body.refNumber.trim().slice(0, 80) : "";
+    const issueDate =
+      typeof body.issueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.issueDate)
+        ? body.issueDate
+        : new Date().toISOString().slice(0, 10);
+    const remarks =
+      typeof body.remarks === "string" ? body.remarks.trim().slice(0, 300) : "";
+
+    if (!id) {
+      return privateJson({ error: "Request ID is required." }, { status: 400 });
+    }
+
+    const existing = await prisma.certificateRequest.findUnique({ where: { id } });
+    if (!existing) {
+      return privateJson({ error: "Certificate request not found." }, { status: 404 });
+    }
+
+    const reviewerName = authz?.isAdmin
+      ? "School Administration"
+      : authz?.teacher?.fullName || "Record Section";
+
+    const updated = await prisma.certificateRequest.update({
+      where: { id },
+      data: {
+        status: action === "issue" ? "Issued" : "Rejected",
+        refNumber: action === "issue" ? refNumber : existing.refNumber,
+        issueDate: action === "issue" ? issueDate : existing.issueDate,
+        remarks,
+        reviewedBy: reviewerName,
+        reviewedAt: new Date(),
+      },
+    });
+
+    // Notify student
+    try {
+      await createNotificationAndDispatchPush({
+        targetType: "STUDENT",
+        targetValue: existing.referenceId,
+        title:
+          action === "issue"
+            ? `${certLabel(existing.certType)} Issued!`
+            : `${certLabel(existing.certType)} Request Update`,
+        message:
+          action === "issue"
+            ? `Record Office has issued your ${certLabel(existing.certType)}${refNumber ? ` (Ref: ${refNumber})` : ""}. Open Student Corner → ID Card to download.`
+            : `Record Office note: ${remarks || "Please visit the Record Office for verification."}`,
+        category: "GENERAL",
+        senderName: reviewerName,
+        linkUrl: "/student?tab=idcard#certificates",
+      });
+    } catch {
+      // ignore push errors
+    }
+
+    return privateJson({
+      request: {
+        ...updated,
+        createdAt: updated.createdAt.toISOString(),
+        updatedAt: updated.updatedAt.toISOString(),
+        reviewedAt: updated.reviewedAt ? updated.reviewedAt.toISOString() : null,
+      },
+    });
+  } catch (err) {
+    console.error("PATCH /api/certificates error:", err);
+    return privateJson(
+      { error: "Failed to update certificate request." },
+      { status: 500 }
+    );
+  }
+}
