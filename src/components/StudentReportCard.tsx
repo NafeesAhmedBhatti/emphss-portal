@@ -1203,14 +1203,14 @@ export function StudentReportCard({
 
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white/90 shadow-2xs">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs sm:text-sm">
-                    <thead className="border-b-2 border-amber-400 bg-[#0F2942] text-[10.5px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-xs">
+                  <table className="w-full text-left text-[11px] sm:text-sm">
+                    <thead className="border-b-2 border-amber-400 bg-[#0F2942] text-[9.5px] font-extrabold tracking-wide text-amber-300 uppercase sm:text-xs sm:tracking-wider">
                       <tr>
-                        <th className="px-3.5 py-3 sm:px-4">Subject</th>
-                        <th className="px-2 py-3 text-center">Max</th>
-                        <th className="px-2.5 py-3 text-center">Obtained</th>
-                        <th className="px-2 py-3 text-center">Grade</th>
-                        <th className="px-3 py-3 text-right sm:px-4">Status</th>
+                        <th className="px-2 py-2.5 sm:px-4 sm:py-3">Subject</th>
+                        <th className="px-1 py-2.5 text-center sm:px-2 sm:py-3">Max</th>
+                        <th className="px-1.5 py-2.5 text-center sm:px-2.5 sm:py-3">Obt.</th>
+                        <th className="px-1 py-2.5 text-center sm:px-2 sm:py-3">Grade</th>
+                        <th className="px-2 py-2.5 text-right sm:px-4 sm:py-3">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1219,39 +1219,39 @@ export function StudentReportCard({
                             key={sub.subject}
                             className="transition-colors hover:bg-slate-50/80"
                           >
-                            <td className="px-3.5 py-3 font-bold text-[#0F2942] sm:px-4">
-                              <div className="flex items-center gap-2">
-                                <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                            <td className="px-2 py-2.5 font-bold text-[#0F2942] sm:px-4 sm:py-3">
+                              <div className="flex items-center gap-1.5 sm:gap-2">
+                                <BookOpen className="hidden h-3.5 w-3.5 shrink-0 text-amber-600 sm:inline-block" />
                                 <span>{sub.subject}</span>
                               </div>
                             </td>
-                            <td className="px-2 py-3 text-center font-semibold text-slate-500">
+                            <td className="px-1 py-2.5 text-center font-semibold text-slate-500 sm:px-2 sm:py-3">
                               {sub.maxMarks}
                             </td>
-                            <td className="px-2.5 py-3 text-center font-extrabold text-[#0F2942]">
+                            <td className="whitespace-nowrap px-1.5 py-2.5 text-center font-extrabold text-[#0F2942] sm:px-2.5 sm:py-3">
                               {sub.numericMark !== null
-                                ? `${sub.rawMark} / ${sub.maxMarks}`
+                                ? `${sub.rawMark}/${sub.maxMarks}`
                                 : sub.rawMark}
                             </td>
-                            <td className="px-2 py-3 text-center">
-                              <span className="inline-flex min-w-7 items-center justify-center rounded-md border border-amber-300 bg-amber-100/80 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-950">
+                            <td className="px-1 py-2.5 text-center sm:px-2 sm:py-3">
+                              <span className="inline-flex min-w-6 items-center justify-center rounded-md border border-amber-300 bg-amber-100/80 px-1 py-0.5 text-[10px] font-extrabold text-amber-950 sm:min-w-7 sm:px-1.5 sm:text-[11px]">
                                 {sub.grade}
                               </span>
                             </td>
-                            <td className="px-3 py-3 text-right sm:px-4">
+                            <td className="whitespace-nowrap px-2 py-2.5 text-right sm:px-4 sm:py-3">
                               {sub.passed === true ? (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-800">
-                                  <CheckCircle2 className="h-3 w-3" />
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9.5px] font-extrabold text-emerald-800 sm:gap-1 sm:px-2.5 sm:text-[10.5px]">
+                                  <CheckCircle2 className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
                                   Pass
                                 </span>
                               ) : sub.passed === false ? (
-                                <span className="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
+                                <span className="inline-flex items-center rounded-full bg-rose-100 px-1.5 py-0.5 text-[9.5px] font-extrabold text-rose-800 sm:px-2.5 sm:text-[10.5px]">
                                   {sub.rawMark === "AB"
                                     ? "Absent"
                                     : "Needs Imp."}
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-500">
+                                <span className="inline-flex items-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-slate-500 sm:px-2.5 sm:text-[10.5px]">
                                   Pending
                                 </span>
                               )}
@@ -1261,23 +1261,23 @@ export function StudentReportCard({
                     </tbody>
                     <tfoot>
                       <tr className="border-t-2 border-amber-400 bg-gradient-to-r from-amber-50 via-amber-100/70 to-amber-50 font-extrabold text-[#0F2942]">
-                        <td className="px-3.5 py-3.5 text-xs uppercase sm:px-4 sm:text-sm">
+                        <td className="whitespace-nowrap px-2 py-3 text-[10.5px] uppercase sm:px-4 sm:py-3.5 sm:text-sm">
                           Grand Total
                         </td>
-                        <td className="px-2 py-3.5 text-center">
+                        <td className="px-1 py-3 text-center sm:px-2 sm:py-3.5">
                           {activeExam.totalMax}
                         </td>
-                        <td className="px-2.5 py-3.5 text-center text-sm text-[#0F2942] sm:text-base">
-                          {activeExam.totalObtained} / {activeExam.totalMax}
+                        <td className="whitespace-nowrap px-1.5 py-3 text-center text-xs text-[#0F2942] sm:px-2.5 sm:py-3.5 sm:text-base">
+                          {activeExam.totalObtained}/{activeExam.totalMax}
                         </td>
-                        <td className="px-2 py-3.5 text-center">
-                          <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-xs text-amber-300">
+                        <td className="px-1 py-3 text-center sm:px-2 sm:py-3.5">
+                          <span className="rounded-md bg-[#0F2942] px-1.5 py-0.5 text-[10px] text-amber-300 sm:px-2 sm:text-xs">
                             {activeExam.overallGrade}
                           </span>
                         </td>
-                        <td className="px-3 py-3.5 text-right sm:px-4">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#0F2942] px-2.5 py-1 text-[11px] font-extrabold text-amber-300 shadow-2xs">
-                            <Trophy className="h-3 w-3" />
+                        <td className="whitespace-nowrap px-2 py-3 text-right sm:px-4 sm:py-3.5">
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[#0F2942] px-2 py-0.5 text-[10px] font-extrabold text-amber-300 shadow-2xs sm:gap-1 sm:px-2.5 sm:py-1 sm:text-[11px]">
+                            <Trophy className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
                             {activeExam.percentage}%
                           </span>
                         </td>

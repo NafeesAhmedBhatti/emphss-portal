@@ -790,7 +790,7 @@ export function StudentPortalClient({
                   <button
                     type="button"
                     onClick={() => setResultSubTab("progress")}
-                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+                    className={`flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2.5 sm:px-3 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${
                       resultSubTab === "progress"
                         ? "bg-[#0F2942] text-white shadow-sm"
                         : "text-slate-600 hover:bg-slate-50"
