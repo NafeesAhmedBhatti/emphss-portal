@@ -2235,7 +2235,28 @@ export function TeacherPortalClient({
         )}
 
       {activeTab === "finance" && canMonitorFinance && (
-        <SchoolFinancePanel readOnly={!canManageFinance} />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 shadow-2xs">
+            <div>
+              <p className="text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                Student Fee Desk (Monthly Fees, Admission Fees &amp; Receipts)
+              </p>
+              <p className="text-[11px] text-slate-600">
+                {canManageFinance
+                  ? "Full Read & Write access enabled for Fee Setup, Admission Fee & Collection."
+                  : "Read-Only monitoring access enabled for Fee Register."}
+              </p>
+            </div>
+            <Link
+              href="/fees"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 shadow-xs hover:bg-[#163B5E]"
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              <span>Open Fee Desk →</span>
+            </Link>
+          </div>
+          <SchoolFinancePanel readOnly={!canManageFinance} />
+        </div>
       )}
 
       {/* TAB: Class Homework Diary */}

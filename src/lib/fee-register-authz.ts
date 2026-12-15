@@ -43,6 +43,7 @@ export interface FeeRegisterResolutionInput {
   teacher: {
     id: string;
     fullName: string;
+    roleSummary?: string;
     pinVersion: number;
     isActive: boolean;
   } | null;
@@ -97,7 +98,19 @@ export function resolveFeeRegisterAccess({
     };
   }
 
-  if (!grant || !isValidFeeRegisterPermission(grant.permission)) {
+  const roleLower = (teacher.roleSummary || "").trim().toLowerCase();
+  const effectivePermission: FeeRegisterPermission | null =
+    grant && isValidFeeRegisterPermission(grant.permission)
+      ? grant.permission
+      : roleLower.includes("fee") || roleLower.includes("accountant")
+        ? "FEE_RECORD"
+        : roleLower.includes("principal")
+          ? "PRINCIPAL_READ"
+          : roleLower.includes("record")
+            ? "RECORD_SECTION_READ"
+            : null;
+
+  if (!effectivePermission) {
     return {
       ok: false,
       status: 403,
@@ -105,7 +118,7 @@ export function resolveFeeRegisterAccess({
     };
   }
 
-  if (grant.permission === "FEE_RECORD") {
+  if (effectivePermission === "FEE_RECORD") {
     return {
       ok: true,
       actor: {
@@ -121,7 +134,7 @@ export function resolveFeeRegisterAccess({
     };
   }
 
-  if (grant.permission === "PRINCIPAL_READ") {
+  if (effectivePermission === "PRINCIPAL_READ") {
     return {
       ok: true,
       actor: {
@@ -195,6 +208,7 @@ export async function getFeeRegisterAccess(
     teacher: {
       id: authz.teacher.id,
       fullName: authz.teacher.fullName,
+      roleSummary: authz.teacher.roleSummary,
       pinVersion: authz.teacher.pinVersion,
       isActive: authz.teacher.isActive,
     },
