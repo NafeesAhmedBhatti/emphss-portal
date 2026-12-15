@@ -41,6 +41,13 @@ export function Footer() {
               Home
             </Link>
             <Link
+              href="/about"
+              prefetch={true}
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
+            >
+              About School
+            </Link>
+            <Link
               href="/principal"
               prefetch={true}
               className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap transition-colors hover:border-slate-300 hover:text-[#0F2942] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"

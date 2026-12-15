@@ -207,6 +207,17 @@ export function Navbar() {
             >
               Home
             </Link>
+            <Link
+              href="/about"
+              prefetch={true}
+              className={`rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:text-sm ${
+                pathname === "/about"
+                  ? "bg-slate-100 text-[#0F2942]"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              About School
+            </Link>
             {activeStudent ? (
               <Link
                 href="/student"
@@ -353,6 +364,14 @@ export function Navbar() {
                 className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Home
+              </Link>
+              <Link
+                href="/about"
+                prefetch={true}
+                onClick={() => setOpen(false)}
+                className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                About School &amp; Bus Routes
               </Link>
               <Link
                 href="/student"
