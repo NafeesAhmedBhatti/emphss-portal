@@ -7,6 +7,7 @@ import {
   AlertCircle,
   ArrowRight,
   Award,
+  BarChart3,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -106,6 +107,7 @@ export function StudentPortalClient({
     if (t === "fees") return "fees";
     return "idcard";
   });
+  const [resultSubTab, setResultSubTab] = useState<"marks" | "progress">("marks");
   const [initializing, setInitializing] = useState(true);
   const [lookupMode, setLookupMode] = useState<"class_roll" | "reference_id">(
     "class_roll"
@@ -766,14 +768,53 @@ export function StudentPortalClient({
         ) : (
           <>
             {activeStudentTab === "result" ? (
-              <div className="space-y-5">
-                <StudentProgressGraph
-                  referenceId={student.referenceId}
-                  studentName={student.studentName}
-                  studentClass={student.currentClass}
-                  rollNumber={student.rollNumber}
-                />
-                <StudentReportCard referenceId={student.referenceId} />
+              <div className="space-y-4">
+                {/* Clean 2-Option Toggle: Marks Card vs Academic Progress Graph */}
+                <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setResultSubTab("marks")}
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+                      resultSubTab === "marks"
+                        ? "bg-[#0F2942] text-white shadow-sm"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    <Award
+                      className={`h-4 w-4 shrink-0 ${
+                        resultSubTab === "marks" ? "text-amber-400" : "text-slate-400"
+                      }`}
+                    />
+                    <span>Marks Card</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResultSubTab("progress")}
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+                      resultSubTab === "progress"
+                        ? "bg-[#0F2942] text-white shadow-sm"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    <BarChart3
+                      className={`h-4 w-4 shrink-0 ${
+                        resultSubTab === "progress" ? "text-emerald-400" : "text-slate-400"
+                      }`}
+                    />
+                    <span>Progress Graph</span>
+                  </button>
+                </div>
+
+                {resultSubTab === "marks" ? (
+                  <StudentReportCard referenceId={student.referenceId} />
+                ) : (
+                  <StudentProgressGraph
+                    referenceId={student.referenceId}
+                    studentName={student.studentName}
+                    studentClass={student.currentClass}
+                    rollNumber={student.rollNumber}
+                  />
+                )}
               </div>
             ) : activeStudentTab === "fees" ? (
               feeCardOpen ? (

@@ -434,7 +434,7 @@ export default function StudentProgressGraph({
                 </p>
               </div>
 
-              {/* Exam Filter Pills */}
+              {/* Exam Filter Pills (Overall + U1, U2, T1, U3, T2) */}
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -445,22 +445,33 @@ export default function StudentProgressGraph({
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
-                  All Exams
+                  Overall (All)
                 </button>
-                {scoredExams.map((e) => (
-                  <button
-                    key={e.examName}
-                    type="button"
-                    onClick={() => setSelectedExam(e.examName)}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-                      selectedExam === e.examName
-                        ? "bg-[#0f2544] text-white shadow-sm"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                    }`}
-                  >
-                    {e.examName}
-                  </button>
-                ))}
+                {ALL_EXAM_SLOTS.map((slot) => {
+                  const hasMarks = scoredExams.some((e) => e.examName === slot);
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      disabled={!hasMarks}
+                      onClick={() => setSelectedExam(slot)}
+                      title={
+                        hasMarks
+                          ? `View ${slot} subject performance`
+                          : `${slot} marks not published yet`
+                      }
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                        selectedExam === slot
+                          ? "bg-[#0f2544] text-white shadow-sm"
+                          : hasMarks
+                            ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            : "bg-slate-50 text-slate-300 border border-slate-100 cursor-not-allowed"
+                      }`}
+                    >
+                      {slot}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
