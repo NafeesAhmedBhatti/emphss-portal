@@ -23,6 +23,49 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const filterClass = cleanText(searchParams.get("className"), 40);
 
+  // Localhost-only demo homework preview (zero DB pollution)
+  if (
+    process.env.NODE_ENV !== "production" &&
+    (searchParams.get("demo") === "1" || stuSession?.referenceId === "EMPHSS-DEMO")
+  ) {
+    return privateJson({
+      role: "student",
+      className: "Class 8th",
+      items: [
+        {
+          id: "demo-hw-1",
+          className: "Class 8th",
+          subject: "Mathematics",
+          topic: "Chapter 5: Fractions & Decimals — Exercise 5.2",
+          instructions:
+            "Write Question 1 to Question 6 neatly in your Maths fair notebook.\nShow complete step-by-step calculation and revise tables 2 to 20 for tomorrow's oral check.",
+          photoData: null,
+          assignedDate: "2026-12-15",
+          dueDate: "2026-12-18",
+          teacherName: "Mr. Nafees Ahmed",
+          createdAt: new Date().toISOString(),
+          completedByMe: false,
+          completedAt: null,
+        },
+        {
+          id: "demo-hw-2",
+          className: "Class 8th",
+          subject: "Science",
+          topic: "Winter Vacation Project: Cell Structure Diagram",
+          instructions:
+            "Draw a neat, labelled diagram of a Plant Cell and Animal Cell on your Science practical notebook. Prepare short notes on Mitochondria and Nucleus.",
+          photoData: "/campus-classroom.jpg",
+          assignedDate: "2026-12-14",
+          dueDate: "2026-12-22",
+          teacherName: "Ms. Shabnam Ara",
+          createdAt: new Date().toISOString(),
+          completedByMe: true,
+          completedAt: new Date().toISOString(),
+        },
+      ],
+    });
+  }
+
   // 1. Staff / Teacher / Admin view
   if (staffSession && (staffSession.role === "admin" || staffSession.role === "teacher")) {
     const authz = await getAuthorizedTeacher(staffSession);

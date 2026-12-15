@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { CLASS_ORDER, getSubjectsForClass } from "@/lib/constants";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
+import { CustomSelect } from "@/components/CustomSelect";
 
 interface CompletionRow {
   studentId: string;
@@ -186,61 +187,57 @@ export default function TeacherHomeworkPanel({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+            <label className="mb-1.5 block text-[11px] font-extrabold tracking-wide text-slate-600 uppercase">
               Class
             </label>
-            <select
+            <CustomSelect
+              ariaLabel="Select Class"
               value={className}
-              onChange={(e) => setClassName(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
-            >
-              {classOptions.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setClassName(val)}
+              options={classOptions.map((c) => ({ value: c, label: c }))}
+            />
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+            <label className="mb-1.5 block text-[11px] font-extrabold tracking-wide text-slate-600 uppercase">
               Subject
             </label>
-            <select
+            <CustomSelect
+              ariaLabel="Select Subject"
               value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
-            >
-              {subjectList.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
-              Date
-            </label>
-            <input
-              type="date"
-              value={assignedDate}
-              onChange={(e) => setAssignedDate(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+              onChange={(val) => setSubject(val)}
+              options={subjectList.map((s) => ({ value: s, label: s }))}
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
-              Submit / Due Date (Optional)
+            <label className="mb-1.5 block text-[11px] font-extrabold tracking-wide text-slate-600 uppercase">
+              Homework Date
             </label>
-            <input
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
-            />
+            <div className="relative">
+              <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
+              <input
+                type="date"
+                value={assignedDate}
+                onChange={(e) => setAssignedDate(e.target.value)}
+                className="h-10.5 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs font-bold text-[#0F2942] shadow-2xs transition-colors focus:border-[#0F2942] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-[11px] font-extrabold tracking-wide text-slate-600 uppercase">
+              Submission Date (Optional)
+            </label>
+            <div className="relative">
+              <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="h-10.5 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs font-bold text-[#0F2942] shadow-2xs transition-colors focus:border-[#0F2942] focus:outline-none"
+              />
+            </div>
           </div>
         </div>
 
