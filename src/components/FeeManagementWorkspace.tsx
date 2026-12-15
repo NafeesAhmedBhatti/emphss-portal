@@ -227,10 +227,13 @@ function getMonthsForSession(sessionYear: string): { value: string; label: strin
 export function FeeManagementWorkspace({
   showDemoSwitcher = false,
   embedded = false,
+  forceReadOnly = false,
 }: {
   showDemoSwitcher?: boolean;
   /** When true, renders without its own page padding (used inside Admin shell). */
   embedded?: boolean;
+  /** When true, forces View Only mode (e.g. Record Section / Principal monitoring preview). */
+  forceReadOnly?: boolean;
 }) {
   const [viewMode, setViewMode] = useState<"staff" | "parent">("staff");
   const [activeTab, setActiveTab] = useState<"setup" | "payments">("setup");
@@ -303,7 +306,10 @@ export function FeeManagementWorkspace({
         setLoading(false);
         return;
       }
-      setActor(permData.self || null);
+      const rawSelf = permData.self || null;
+      setActor(
+        forceReadOnly && rawSelf ? { ...rawSelf, canWrite: false } : rawSelf
+      );
       setLoading(false);
 
       // 2. Load bills, payments & students in background without blocking the UI

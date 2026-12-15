@@ -69,7 +69,11 @@ export function AdminFeesBudgetHub({
       </div>
 
       {section === "fees" ? (
-        <FeeManagementWorkspace showDemoSwitcher={false} embedded />
+        <FeeManagementWorkspace
+          showDemoSwitcher={false}
+          embedded
+          forceReadOnly={readOnly}
+        />
       ) : (
         <SchoolFinancePanel readOnly={readOnly} />
       )}

@@ -60,9 +60,11 @@ function getTodayISO(): string {
 export function TeacherLeavePanel({
   mode = "teacher",
   onPendingCountChange,
+  forceHideApprovals = false,
 }: {
   mode?: "teacher" | "admin";
   onPendingCountChange?: (count: number) => void;
+  forceHideApprovals?: boolean;
 }) {
   const [loading, setLoading] = useState(true);
   const [canApprove, setCanApprove] = useState(mode === "admin");
@@ -103,7 +105,7 @@ export function TeacherLeavePanel({
       const res = await fetch("/api/teacher-leaves", { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
-      setCanApprove(Boolean(data.canApprove));
+      setCanApprove(forceHideApprovals ? false : Boolean(data.canApprove));
       setMyLeaves(data.myLeaves || []);
       setAllLeaves(data.allLeaves || []);
       const pendingApprovals = (data.allLeaves || []).filter(

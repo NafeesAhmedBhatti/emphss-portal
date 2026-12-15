@@ -2315,6 +2315,10 @@ export function TeacherPortalClient({
         <div className="mb-20">
           <TeacherLeavePanel
             mode="teacher"
+            forceHideApprovals={
+              (activeTeacher?.roleSummary || "").trim().toLowerCase() !==
+              "principal"
+            }
             onPendingCountChange={setPendingLeavesCount}
           />
         </div>
