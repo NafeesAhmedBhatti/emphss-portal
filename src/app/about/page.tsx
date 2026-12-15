@@ -10,7 +10,6 @@ import {
   MapPin,
   Phone,
   ShieldCheck,
-  Sparkles,
   Users,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
@@ -116,24 +115,17 @@ export default function AboutSchoolPage() {
               <span>JKBOSE Affiliated • Nursery to Class 12th</span>
             </div>
             <h1 className="font-heading mt-3 text-2xl font-extrabold tracking-tight sm:text-4xl">
-              About English Medium Public Higher Secondary School, Bawli
+              About EMPHSS Bawli
             </h1>
-            <p className="mt-3 max-w-2xl text-xs leading-relaxed text-blue-100/90 sm:text-base">
-              Serving families across Bawli, Saaj, Thana Mandi, and surrounding villages in District Rajouri (J&amp;K) with disciplined academics, strong moral values, and a modern digital portal for complete parent transparency.
+            <p className="mt-2.5 max-w-2xl text-xs leading-relaxed text-blue-100/90 sm:text-base">
+              English Medium Public Higher Secondary School — serving families across Bawli, Saaj, Thana Mandi, and surrounding villages in District Rajouri (J&amp;K) with disciplined academics, strong moral values, and a modern digital portal.
             </p>
             <div className="mt-5 flex flex-wrap gap-2.5">
-              <Link
-                href="/admissions"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition hover:bg-amber-300 sm:text-sm"
-              >
-                <Sparkles className="h-4 w-4" />
-                <span>Admissions Open</span>
-              </Link>
               <a
                 href="#transport"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20 sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition hover:bg-amber-300 sm:text-sm"
               >
-                <Bus className="h-4 w-4 text-amber-300" />
+                <Bus className="h-4 w-4 shrink-0" />
                 <span>Bus Routes &amp; Timing</span>
               </a>
               <a
@@ -223,41 +215,41 @@ export default function AboutSchoolPage() {
             id="transport"
             className="scroll-mt-20 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs"
           >
-            <div className="bg-gradient-to-r from-[#0F2942] to-[#173B5E] px-5 py-4 text-white sm:px-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-400/20 border border-amber-300/30 text-amber-300">
-                    <Bus className="h-5 w-5" />
+            <div className="bg-gradient-to-r from-[#0F2942] to-[#173B5E] px-4 py-4 text-white sm:px-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-400/20 border border-amber-300/30 text-amber-300">
+                    <Bus className="h-5 w-5 shrink-0" />
                   </div>
-                  <div>
-                    <h2 className="font-heading text-base font-extrabold sm:text-lg">
+                  <div className="min-w-0">
+                    <h2 className="font-heading text-base font-extrabold leading-tight sm:text-lg">
                       School Bus Routes &amp; Transport Guide
                     </h2>
-                    <p className="text-[11px] text-blue-100/80 sm:text-xs">
+                    <p className="mt-0.5 text-[11px] text-blue-100/80 sm:text-xs">
                       Safe daily pick-up &amp; drop across 9 designated village routes
                     </p>
                   </div>
                 </div>
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1 text-xs font-extrabold text-[#0F2942]">
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>Winter Bus Timing: 08:00 AM – 09:00 AM</span>
+                <div className="inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full bg-amber-400 px-3 py-1.5 text-[11px] font-extrabold text-[#0F2942] sm:text-xs">
+                  <Clock className="h-3.5 w-3.5 shrink-0" />
+                  <span>Winter Timing: 08:00 AM – 09:00 AM</span>
                 </div>
               </div>
             </div>
 
-            <div className="p-5 sm:p-6 space-y-5">
+            <div className="p-4 sm:p-6 space-y-5">
               <div>
                 <p className="mb-2.5 text-xs font-extrabold tracking-wide text-slate-500 uppercase">
                   Active School Bus Routes ({TRANSPORT_ROUTES.length} Areas)
                 </p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
+                <div className="flex flex-wrap gap-2">
                   {TRANSPORT_ROUTES.map((route) => (
                     <div
                       key={route}
-                      className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-extrabold text-[#0F2942]"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-extrabold whitespace-nowrap text-[#0F2942]"
                     >
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                      <span className="truncate">{route}</span>
+                      <span>{route}</span>
                     </div>
                   ))}
                 </div>
