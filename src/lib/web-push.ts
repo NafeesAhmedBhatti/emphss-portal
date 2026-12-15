@@ -2,17 +2,17 @@ import * as webpush from "web-push";
 import { prisma } from "@/lib/prisma";
 
 export const VAPID_PUBLIC_KEY =
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
-  "BA7vQzwSNzdIPXbbYCdIydHpb0p7R8dIynZNiiwGjxzJ4ozY1cfXIlcr0SEnuHK80hgwfb73mSUlfvL2CMYors0";
+  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
 
-const VAPID_PRIVATE_KEY =
-  process.env.VAPID_PRIVATE_KEY ||
-  "xJnH3_P2EDlNf7ghLRcrv3XHcIIjuf9kQMA3mniYklg";
+const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || "";
 
 let vapidInitialized = false;
 
-function ensureVapid() {
-  if (vapidInitialized) return;
+function ensureVapid(): boolean {
+  if (vapidInitialized) return true;
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+    return false;
+  }
   try {
     webpush.setVapidDetails(
       "mailto:admin@emphss.edu.in",
@@ -20,8 +20,10 @@ function ensureVapid() {
       VAPID_PRIVATE_KEY
     );
     vapidInitialized = true;
+    return true;
   } catch (err) {
     console.error("VAPID init warning:", err);
+    return false;
   }
 }
 
@@ -85,7 +87,7 @@ async function dispatchWebPushForNotification(item: {
   targetValue: string;
   linkUrl: string;
 }) {
-  ensureVapid();
+  if (!ensureVapid()) return;
 
   let whereClause: Record<string, unknown> = {};
   if (item.targetType === "STUDENTS_ALL") {
