@@ -8,6 +8,7 @@ import {
   Check,
   CreditCard,
   Download,
+  FileCheck2,
   Loader2,
   Pencil,
   Phone,
@@ -26,6 +27,7 @@ import {
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { StudentProgressModal } from "@/components/StudentProgressGraph";
+import { StudentCertificateModal } from "@/components/StudentCertificateModal";
 import { CustomSelect } from "@/components/CustomSelect";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import { DobPicker } from "@/components/DobPicker";
@@ -79,6 +81,7 @@ export function AdminStudentsClient({
     currentClass: string;
     rollNumber?: number;
   } | null>(null);
+  const [certStudent, setCertStudent] = useState<StudentRecord | null>(null);
   const [editRollInput, setEditRollInput] = useState<string>("1");
   const [idCardStudent, setIdCardStudent] = useState<StudentRecord | null>(null);
   const [loadingPhotoId, setLoadingPhotoId] = useState<string | null>(null);
@@ -548,6 +551,14 @@ export function AdminStudentsClient({
                   </button>
                   <button
                     type="button"
+                    onClick={() => setCertStudent(s)}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 text-xs font-bold whitespace-nowrap text-indigo-900 transition-colors hover:bg-indigo-100"
+                  >
+                    <FileCheck2 className="h-4 w-4 shrink-0 text-indigo-700" />
+                    <span>Cert.</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleOpenEdit(s)}
                     className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:bg-slate-100"
                   >
@@ -732,6 +743,14 @@ export function AdminStudentsClient({
                           title="View U1–T2 Academic Progress Graph"
                         >
                           <BarChart3 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCertStudent(s)}
+                          className="rounded-lg border border-indigo-200 bg-indigo-50 p-2 text-indigo-800 hover:bg-indigo-100"
+                          title="Generate Bonafide / Character Certificate"
+                        >
+                          <FileCheck2 className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
@@ -1285,6 +1304,12 @@ export function AdminStudentsClient({
         <StudentProgressModal
           student={progressStudent}
           onClose={() => setProgressStudent(null)}
+        />
+      )}
+      {certStudent && (
+        <StudentCertificateModal
+          student={certStudent}
+          onClose={() => setCertStudent(null)}
         />
       )}
     </div>
