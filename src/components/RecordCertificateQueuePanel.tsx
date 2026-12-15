@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   FileCheck2,
@@ -34,6 +35,8 @@ interface QueueItem {
   remarks: string;
   reviewedBy: string | null;
   createdAt: string;
+  feePendingAmount?: number;
+  feeCleared?: boolean;
 }
 
 function certLabel(type: string): string {
@@ -140,6 +143,17 @@ export default function RecordCertificateQueuePanel() {
                       <Clock className="h-3 w-3" />
                       Pending
                     </span>
+                    {(item.feePendingAmount ?? 0) > 0 ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 border border-rose-300 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
+                        <AlertTriangle className="h-3 w-3" />
+                        Fee Pending: ₹{(item.feePendingAmount ?? 0).toLocaleString("en-IN")}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-800">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Fee Cleared (₹0 Due)
+                      </span>
+                    )}
                   </div>
                   <h3 className="mt-1.5 text-sm font-extrabold text-[#0F2942]">
                     {item.studentName} ({item.referenceId})
@@ -150,6 +164,11 @@ export default function RecordCertificateQueuePanel() {
                   <p className="mt-0.5 text-xs font-semibold text-amber-800">
                     Purpose: {item.purpose}
                   </p>
+                  {(item.feePendingAmount ?? 0) > 0 && (
+                    <div className="mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-bold text-rose-800">
+                      ⚠ Caution: This student has ₹{(item.feePendingAmount ?? 0).toLocaleString("en-IN")} pending fee balance. Ask parent to clear dues at Fee Section before issuing documents.
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -197,6 +216,34 @@ export default function RecordCertificateQueuePanel() {
                   <XCircle className="h-3.5 w-3.5" />
                   <span>Reject</span>
                 </button>
+                {(item.feePendingAmount ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    disabled={busyId === item.id}
+                    onClick={() => {
+                      const amt = (item.feePendingAmount ?? 0).toLocaleString("en-IN");
+                      setRemarkMap((prev) => ({
+                        ...prev,
+                        [item.id]: `School fee balance of ₹${amt} is pending. Please clear dues at the Fee Section first.`,
+                      }));
+                      setTimeout(() => {
+                        fetch("/api/certificates", {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            id: item.id,
+                            action: "reject",
+                            remarks: `School fee balance of ₹${amt} is pending. Please clear dues at the Fee Section first.`,
+                          }),
+                        }).then(() => load());
+                      }, 50);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-rose-700 disabled:opacity-60"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    <span>Hold (Fee Pending)</span>
+                  </button>
+                )}
               </div>
             </div>
           ))}

@@ -40,14 +40,64 @@ export async function GET() {
       take: 100,
     });
 
+    // Compute live Fee Pending Balance per student (all FeeBills minus Confirmed FeePayments)
+    // so Record Section (Mr. Khalid) immediately sees if fees are cleared before issuing documents!
+    const studentIds = Array.from(new Set(items.map((r) => r.studentId)));
+    const [bills, payments] =
+      studentIds.length > 0
+        ? await Promise.all([
+            prisma.feeBill.findMany({
+              where: { studentId: { in: studentIds } },
+              select: { studentId: true, totalAmount: true },
+            }),
+            prisma.feePayment.findMany({
+              where: {
+                studentId: { in: studentIds },
+                status: "CONFIRMED",
+              },
+              select: { studentId: true, amount: true },
+            }),
+          ])
+        : [[], []];
+
+    const billedByStu = new Map<string, number>();
+    for (const b of bills) {
+      billedByStu.set(
+        b.studentId,
+        (billedByStu.get(b.studentId) || 0) + (b.totalAmount || 0)
+      );
+    }
+
+    const paidByStu = new Map<string, number>();
+    for (const p of payments) {
+      paidByStu.set(
+        p.studentId,
+        (paidByStu.get(p.studentId) || 0) + (p.amount || 0)
+      );
+    }
+
+    const pendingByStudent = new Map<string, number>();
+    for (const sid of studentIds) {
+      const pending = Math.max(
+        0,
+        (billedByStu.get(sid) || 0) - (paidByStu.get(sid) || 0)
+      );
+      pendingByStudent.set(sid, pending);
+    }
+
     return privateJson({
       role: staffSession.role,
-      items: items.map((r) => ({
-        ...r,
-        createdAt: r.createdAt.toISOString(),
-        updatedAt: r.updatedAt.toISOString(),
-        reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
-      })),
+      items: items.map((r) => {
+        const feePendingAmount = pendingByStudent.get(r.studentId) || 0;
+        return {
+          ...r,
+          feePendingAmount,
+          feeCleared: feePendingAmount === 0,
+          createdAt: r.createdAt.toISOString(),
+          updatedAt: r.updatedAt.toISOString(),
+          reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
+        };
+      }),
     });
   }
 
