@@ -40,6 +40,70 @@ export async function GET() {
       take: 100,
     });
 
+    // Localhost-only demo preview when no real certificate requests exist yet
+    if (process.env.NODE_ENV !== "production" && items.length === 0) {
+      const nowIso = new Date().toISOString();
+      return privateJson({
+        role: staffSession.role,
+        items: [
+          {
+            id: "demo-cert-pending-fee",
+            studentId: "demo-stu-1",
+            referenceId: "EMPHSS-014",
+            studentName: "MOHD ARSLAN (DEMO)",
+            fatherName: "ABDUL RASHID",
+            motherName: "SHAMEEMA BEGUM",
+            gender: "Male",
+            dateOfBirth: "2012-05-14",
+            currentClass: "Class 8th",
+            rollNumber: 14,
+            academicYear: "2026-27",
+            address: "BAWLI, THANA MANDI, RAJOURI",
+            photoData: null,
+            certType: "bonafide",
+            purpose: "NSP Scholarship Verification",
+            status: "Pending",
+            refNumber: "",
+            issueDate: "",
+            remarks: "",
+            reviewedBy: null,
+            reviewedAt: null,
+            feePendingAmount: 2000,
+            feeCleared: false,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          },
+          {
+            id: "demo-cert-cleared",
+            studentId: "demo-stu-2",
+            referenceId: "EMPHSS-007",
+            studentName: "AAYAT FATIMA (DEMO)",
+            fatherName: "TARIQ MEHMOOD",
+            motherName: "NAZIA KOUSER",
+            gender: "Female",
+            dateOfBirth: "2013-08-22",
+            currentClass: "Class 7th",
+            rollNumber: 7,
+            academicYear: "2026-27",
+            address: "SAAJ, THANA MANDI, RAJOURI",
+            photoData: null,
+            certType: "character",
+            purpose: "Official Record / Admission",
+            status: "Pending",
+            refNumber: "",
+            issueDate: "",
+            remarks: "",
+            reviewedBy: null,
+            reviewedAt: null,
+            feePendingAmount: 0,
+            feeCleared: true,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          },
+        ],
+      });
+    }
+
     // Compute live Fee Pending Balance per student (all FeeBills minus Confirmed FeePayments)
     // so Record Section (Mr. Khalid) immediately sees if fees are cleared before issuing documents!
     const studentIds = Array.from(new Set(items.map((r) => r.studentId)));

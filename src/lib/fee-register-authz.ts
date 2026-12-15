@@ -99,16 +99,21 @@ export function resolveFeeRegisterAccess({
   }
 
   const roleLower = (teacher.roleSummary || "").trim().toLowerCase();
-  const effectivePermission: FeeRegisterPermission | null =
-    grant && isValidFeeRegisterPermission(grant.permission)
+  const isPureRecordSection =
+    roleLower.includes("record") &&
+    !roleLower.includes("fee") &&
+    !roleLower.includes("accountant");
+
+  // Record Section (Mr. Khalid) is ALWAYS strictly Read-Only on Fees & Budget
+  const effectivePermission: FeeRegisterPermission | null = isPureRecordSection
+    ? "RECORD_SECTION_READ"
+    : grant && isValidFeeRegisterPermission(grant.permission)
       ? grant.permission
       : roleLower.includes("fee") || roleLower.includes("accountant")
         ? "FEE_RECORD"
         : roleLower.includes("principal")
           ? "PRINCIPAL_READ"
-          : roleLower.includes("record")
-            ? "RECORD_SECTION_READ"
-            : null;
+          : null;
 
   if (!effectivePermission) {
     return {
