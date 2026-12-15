@@ -21,6 +21,7 @@ import {
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { StudentDigitalFeeCard } from "@/components/StudentDigitalFeeCard";
+import StudentProgressGraph from "@/components/StudentProgressGraph";
 import { DobPicker } from "@/components/DobPicker";
 import { CustomSelect } from "@/components/CustomSelect";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
@@ -765,7 +766,15 @@ export function StudentPortalClient({
         ) : (
           <>
             {activeStudentTab === "result" ? (
-              <StudentReportCard referenceId={student.referenceId} />
+              <div className="space-y-5">
+                <StudentProgressGraph
+                  referenceId={student.referenceId}
+                  studentName={student.studentName}
+                  studentClass={student.currentClass}
+                  rollNumber={student.rollNumber}
+                />
+                <StudentReportCard referenceId={student.referenceId} />
+              </div>
             ) : activeStudentTab === "fees" ? (
               feeCardOpen ? (
                 <StudentDigitalFeeCard />

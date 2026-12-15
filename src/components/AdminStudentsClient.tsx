@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   AlertCircle,
   Award,
+  BarChart3,
   Check,
   CreditCard,
   Download,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/constants";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
+import { StudentProgressModal } from "@/components/StudentProgressGraph";
 import { CustomSelect } from "@/components/CustomSelect";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import { DobPicker } from "@/components/DobPicker";
@@ -71,6 +73,12 @@ export function AdminStudentsClient({
   const [genderFilter, setGenderFilter] = useState("All");
 
   const [editing, setEditing] = useState<StudentRecord | null>(null);
+  const [progressStudent, setProgressStudent] = useState<{
+    referenceId: string;
+    studentName: string;
+    currentClass: string;
+    rollNumber?: number;
+  } | null>(null);
   const [editRollInput, setEditRollInput] = useState<string>("1");
   const [idCardStudent, setIdCardStudent] = useState<StudentRecord | null>(null);
   const [loadingPhotoId, setLoadingPhotoId] = useState<string | null>(null);
@@ -525,6 +533,21 @@ export function AdminStudentsClient({
                   </button>
                   <button
                     type="button"
+                    onClick={() =>
+                      setProgressStudent({
+                        referenceId: s.referenceId,
+                        studentName: s.studentName,
+                        currentClass: s.currentClass,
+                        rollNumber: s.rollNumber,
+                      })
+                    }
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 text-xs font-bold whitespace-nowrap text-emerald-900 transition-colors hover:bg-emerald-100"
+                  >
+                    <BarChart3 className="h-4 w-4 shrink-0 text-emerald-700" />
+                    <span>Progress</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleOpenEdit(s)}
                     className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:bg-slate-100"
                   >
@@ -694,6 +717,21 @@ export function AdminStudentsClient({
                           title="View / Download Student ID Card"
                         >
                           <CreditCard className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProgressStudent({
+                              referenceId: s.referenceId,
+                              studentName: s.studentName,
+                              currentClass: s.currentClass,
+                              rollNumber: s.rollNumber,
+                            })
+                          }
+                          className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-emerald-800 hover:bg-emerald-100"
+                          title="View U1–T2 Academic Progress Graph"
+                        >
+                          <BarChart3 className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
@@ -1242,6 +1280,12 @@ export function AdminStudentsClient({
             </form>
           </div>
         </div>
+      )}
+      {progressStudent && (
+        <StudentProgressModal
+          student={progressStudent}
+          onClose={() => setProgressStudent(null)}
+        />
       )}
     </div>
   );

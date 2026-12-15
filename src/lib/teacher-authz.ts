@@ -68,6 +68,20 @@ export async function getAuthorizedTeacher(
   return { isAdmin: false, teacher };
 }
 
+export function hasSchoolWideMonitoringAccess(
+  authz: AuthorizedTeacherContext
+): boolean {
+  if (authz.isAdmin) return true;
+  if (!authz.teacher) return false;
+  const role = (authz.teacher.roleSummary || "").trim().toLowerCase();
+  return (
+    role === "principal" ||
+    role.includes("principal") ||
+    role.includes("record") ||
+    role.includes("fee")
+  );
+}
+
 export function canAccessClass(
   authz: AuthorizedTeacherContext,
   className: string

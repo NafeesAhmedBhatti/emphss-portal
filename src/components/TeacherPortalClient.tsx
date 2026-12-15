@@ -42,6 +42,7 @@ import {
 import { compressStudentPhoto } from "@/lib/image-utils";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
+import { StudentProgressModal } from "@/components/StudentProgressGraph";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { ClassMarksCardsPanel } from "@/components/ClassMarksCardsPanel";
 import { TeacherStaffNoticesBoard } from "@/components/TeacherStaffNoticesBoard";
@@ -279,6 +280,12 @@ export function TeacherPortalClient({
   const [reportCardStudent, setReportCardStudent] = useState<{
     referenceId: string;
     studentName: string;
+  } | null>(null);
+  const [progressStudent, setProgressStudent] = useState<{
+    referenceId: string;
+    studentName: string;
+    currentClass: string;
+    rollNumber?: number;
   } | null>(null);
   const [deleteStudentModal, setDeleteStudentModal] = useState<{
     id: string;
@@ -2653,6 +2660,22 @@ export function TeacherPortalClient({
                       <button
                         type="button"
                         onClick={() =>
+                          setProgressStudent({
+                            referenceId: s.referenceId,
+                            studentName: s.studentName,
+                            currentClass: s.currentClass,
+                            rollNumber: s.rollNumber,
+                          })
+                        }
+                        className="inline-flex h-8 items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-bold whitespace-nowrap text-emerald-900 transition-colors hover:bg-emerald-100"
+                      >
+                        <BarChart3 className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>Progress</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
                           setNotifyModal({
                             targetType: "STUDENT",
                             targetValue: s.referenceId,
@@ -3326,6 +3349,12 @@ export function TeacherPortalClient({
           </button>
         </div>
       </nav>
+      {progressStudent && (
+        <StudentProgressModal
+          student={progressStudent}
+          onClose={() => setProgressStudent(null)}
+        />
+      )}
     </div>
   );
 }

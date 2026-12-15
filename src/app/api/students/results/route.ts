@@ -6,6 +6,11 @@ import {
 } from "@/lib/constants";
 import { privateJson } from "@/lib/http";
 import { LOCAL_DEMO_EXAMS, LOCAL_DEMO_STUDENT } from "@/lib/local-demo";
+import {
+  canAccessClass,
+  getAuthorizedTeacher,
+  hasSchoolWideMonitoringAccess,
+} from "@/lib/teacher-authz";
 
 export interface SubjectMarkItem {
   subject: string;
@@ -216,6 +221,23 @@ export async function GET(request: Request) {
     }
     student = foundStu;
     currentSession = settings?.currentSession ?? foundStu.academicYear ?? "2026-27";
+  }
+
+  // Enforce strict class-level authorization for teacher viewers:
+  // Regular teachers can ONLY view students in their assigned classes;
+  // Admin, Principal, Record Section, and Fee Section have school-wide access.
+  if (staffSession && staffSession.role === "teacher") {
+    const authz = await getAuthorizedTeacher(staffSession);
+    if (
+      !authz ||
+      (!hasSchoolWideMonitoringAccess(authz) &&
+        !canAccessClass(authz, student.currentClass))
+    ) {
+      return privateJson(
+        { error: "You can only view progress for students in your assigned class." },
+        { status: 403 }
+      );
+    }
   }
 
   // Also check if this registered student previously had marks entered manually under the same Roll No & Name
