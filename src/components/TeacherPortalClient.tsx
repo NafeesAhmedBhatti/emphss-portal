@@ -3378,20 +3378,29 @@ export function TeacherPortalClient({
 
           <button
             type="button"
-            onClick={() => {
-              setActiveTab("leave");
-              setMobileMenuOpen(false);
-            }}
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
             className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
-              activeTab === "leave"
+              mobileMenuOpen ||
+              activeTab === "homework" ||
+              activeTab === "leave" ||
+              activeTab === "admissions" ||
+              activeTab === "monitoring"
                 ? "bg-[#0F2942] text-amber-300 shadow-xs"
                 : "text-slate-500 active:bg-slate-100"
             }`}
           >
-            <CalendarCheck2
-              className={`h-4 w-4 ${activeTab === "leave" ? "text-amber-400" : "text-slate-500"}`}
+            <Menu
+              className={`h-4 w-4 ${
+                mobileMenuOpen ||
+                activeTab === "homework" ||
+                activeTab === "leave" ||
+                activeTab === "admissions" ||
+                activeTab === "monitoring"
+                  ? "text-amber-400"
+                  : "text-slate-500"
+              }`}
             />
-            <span className="truncate">Leave</span>
+            <span className="truncate">More</span>
             {pendingLeavesCount > 0 && (
               <span className="absolute top-0.5 right-2 rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
                 {pendingLeavesCount}
