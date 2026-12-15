@@ -56,8 +56,8 @@ function formatMonthLabel(ym: string): string {
   return `${MONTH_NAMES[monthIdx]} ${year}`;
 }
 
-function fmt(n: number): string {
-  return `₹${n.toLocaleString("en-IN")}`;
+function fmt(n: number | null | undefined): string {
+  return `₹${Number(n || 0).toLocaleString("en-IN")}`;
 }
 
 export function ReadOnlyFeeOverview({ bills }: { bills: ReadOnlyBillRow[] }) {
@@ -106,7 +106,9 @@ export function ReadOnlyFeeOverview({ bills }: { bills: ReadOnlyBillRow[] }) {
       map.set(b.studentId, list);
     }
     for (const list of map.values()) {
-      list.sort((a, b) => a.billingMonth.localeCompare(b.billingMonth));
+      list.sort((a, b) =>
+        (a.billingMonth || "").localeCompare(b.billingMonth || "")
+      );
     }
     return map;
   }, [bills]);
@@ -118,13 +120,13 @@ export function ReadOnlyFeeOverview({ bills }: { bills: ReadOnlyBillRow[] }) {
       const partialMonths = sBills.filter((b) => b.status === "PARTIAL");
       const unpaidMonths = sBills.filter((b) => b.status === "UNPAID");
 
-      const totalBilled = sBills.reduce((sum, b) => sum + b.totalAmount, 0);
-      const totalPaid = sBills.reduce((sum, b) => sum + b.paidAmount, 0);
-      const totalPending = sBills.reduce((sum, b) => sum + b.dueAmount, 0);
+      const totalBilled = sBills.reduce((sum, b) => sum + (b.totalAmount || 0), 0);
+      const totalPaid = sBills.reduce((sum, b) => sum + (b.paidAmount || 0), 0);
+      const totalPending = sBills.reduce((sum, b) => sum + (b.dueAmount || 0), 0);
 
       const usesTransport =
-        s.currentRate !== null &&
-        s.currentRate.transportAmount !== null &&
+        Boolean(s.currentRate) &&
+        s.currentRate?.transportAmount != null &&
         s.currentRate.transportAmount > 0;
 
       return {
