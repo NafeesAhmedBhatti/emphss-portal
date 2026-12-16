@@ -396,26 +396,13 @@ export async function POST(request: Request) {
         )._sum.amount || 0;
       const existingConc = bill.concessionAmount || 0;
       const billDueBefore = Math.max(0, bill.totalAmount - existingConc - alreadyPaid);
-      const isLast = i === billingMonthsArr.length - 1;
-      const alloc =
-        remaining > 0
-          ? isLast
-            ? remaining
-            : Math.min(
-                remaining,
-                billDueBefore > 0
-                  ? billDueBefore
-                  : Math.ceil(remaining / (billingMonthsArr.length - i))
-              )
-          : 0;
+      const alloc = remaining > 0 ? Math.min(remaining, billDueBefore) : 0;
       remaining -= alloc;
 
       const dueAfterPay = Math.max(0, billDueBefore - alloc);
       const allocConc =
         remainingConcession > 0
-          ? isLast
-            ? remainingConcession
-            : Math.min(remainingConcession, dueAfterPay)
+          ? Math.min(remainingConcession, dueAfterPay)
           : 0;
       remainingConcession -= allocConc;
 
@@ -541,13 +528,17 @@ export async function POST(request: Request) {
         return privateJson({ error: "Student not found." }, { status: 404 });
       }
       if (isPreviousBalance || isAdmissionFee) {
-        const opening = isAdmissionFee
-          ? stu.admissionFee > 0
-            ? stu.admissionFee
-            : amount
-          : stu.previousBalance > 0
-          ? stu.previousBalance
-          : amount;
+        const opening = isAdmissionFee ? stu.admissionFee : stu.previousBalance;
+        if (!opening || opening <= 0) {
+          return privateJson(
+            {
+              error: isAdmissionFee
+                ? "Admission Fee is ₹0 (Cleared / Not Set). No payment can be collected."
+                : "Previous Session Balance is ₹0 (Cleared). No payment can be collected.",
+            },
+            { status: 400 }
+          );
+        }
         targetBill = await prisma.feeBill.create({
           data: {
             studentId: stu.id,
@@ -624,6 +615,32 @@ export async function POST(request: Request) {
   if (!targetBill) {
     return privateJson(
       { error: "Please select a student and billing month." },
+      { status: 400 }
+    );
+  }
+
+  const alreadyPaidOnBill =
+    (
+      await prisma.feePayment.aggregate({
+        where: { billId: targetBill.id, status: "CONFIRMED" },
+        _sum: { amount: true },
+      })
+    )._sum.amount || 0;
+  const remainingBillDue = Math.max(
+    0,
+    targetBill.totalAmount - (targetBill.concessionAmount || 0) - alreadyPaidOnBill
+  );
+  if (remainingBillDue <= 0) {
+    return privateJson(
+      { error: "This fee is already ₹0 (Paid / Cleared). No extra payment allowed." },
+      { status: 400 }
+    );
+  }
+  if (amount + concessionAmount > remainingBillDue) {
+    return privateJson(
+      {
+        error: `Entered amount + concession (₹${amount + concessionAmount}) exceeds remaining due (₹${remainingBillDue}).`,
+      },
       { status: 400 }
     );
   }

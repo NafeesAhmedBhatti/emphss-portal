@@ -1,0 +1,456 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { CheckCircle2, User, Wallet } from "lucide-react";
+import {
+  StudentDigitalFeeCard,
+  type ParentCardData,
+} from "@/components/StudentDigitalFeeCard";
+import { CustomSelect } from "@/components/CustomSelect";
+
+function fmt(n: number): string {
+  return `₹${n.toLocaleString("en-IN")}`;
+}
+
+const MONTHS = [
+  { ym: "2026-03", label: "March 2026" },
+  { ym: "2026-04", label: "April 2026" },
+  { ym: "2026-05", label: "May 2026" },
+  { ym: "2026-06", label: "June 2026" },
+  { ym: "2026-07", label: "July 2026" },
+  { ym: "2026-08", label: "August 2026" },
+  { ym: "2026-09", label: "September 2026" },
+  { ym: "2026-10", label: "October 2026" },
+  { ym: "2026-11", label: "November 2026" },
+  { ym: "2026-12", label: "December 2026" },
+  { ym: "2027-01", label: "January 2027" },
+  { ym: "2027-02", label: "February 2027" },
+];
+
+export default function ConcessionDemoClient() {
+  const [view, setView] = useState<"aaqib" | "parent">("aaqib");
+
+  // Real Fee State (mirrors FeeBill + FeePayment)
+  const [febPaid, setFebPaid] = useState(0);
+  const [febConcession, setFebConcession] = useState(0);
+  const [febReason, setFebReason] = useState("");
+
+  // Exact FeeManagementWorkspace Form State
+  const [feeKind, setFeeKind] = useState<"current" | "admission" | "previous">("current");
+  const [selectedMonth, setSelectedMonth] = useState("2027-02");
+  const [payAmount, setPayAmount] = useState("");
+  const [concessionAmount, setConcessionAmount] = useState("");
+  const [concessionNote, setConcessionNote] = useState("");
+  const [payDate, setPayDate] = useState("2026-12-16");
+  const [payMode, setPayMode] = useState("Offline (Cash)");
+  const [errorBanner, setErrorBanner] = useState("");
+
+  const febNet = Math.max(0, 2000 - febConcession);
+  const febDue = Math.max(0, febNet - febPaid);
+  const febStatus: "PAID" | "PARTIAL" | "UNPAID" =
+    febDue === 0 && (febNet > 0 || febConcession > 0)
+      ? "PAID"
+      : febPaid > 0
+        ? "PARTIAL"
+        : "UNPAID";
+
+  const demoParentData: ParentCardData = useMemo(() => {
+    const bills = MONTHS.map((m, idx) => {
+      const isFeb = m.ym === "2027-02";
+      if (!isFeb) {
+        return {
+          id: `demo-bill-${idx}`,
+          billingMonth: m.ym,
+          tuitionAmount: 1500,
+          transportAmount: 500,
+          totalAmount: 2000,
+          concessionAmount: 0,
+          concessionNote: null,
+          paidAmount: 2000,
+          dueAmount: 0,
+          status: "PAID" as const,
+          isFuture: false,
+        };
+      }
+      return {
+        id: "demo-bill-feb",
+        billingMonth: m.ym,
+        tuitionAmount: 1500,
+        transportAmount: 500,
+        totalAmount: 2000,
+        concessionAmount: febConcession,
+        concessionNote: febReason || null,
+        paidAmount: febPaid,
+        dueAmount: febDue,
+        status: febStatus,
+        isFuture: false,
+      };
+    });
+
+    const receipts = [
+      {
+        id: "rcpt-adm",
+        billingMonth: "ADMISSION-FEE",
+        amount: 3000,
+        paymentMode: "Offline (Cash)",
+        paymentDate: "2026-03-02",
+        receiptNo: "RCPT-2026-00001",
+        status: "CONFIRMED" as const,
+        reversalReason: null,
+        recordedBy: "Mr. Aaqib Abbas Bhatti",
+      },
+      {
+        id: "rcpt-prev",
+        billingMonth: "PREVIOUS-BALANCE",
+        amount: 1000,
+        paymentMode: "Offline (Cash)",
+        paymentDate: "2026-03-02",
+        receiptNo: "RCPT-2026-00002",
+        status: "CONFIRMED" as const,
+        reversalReason: null,
+        recordedBy: "Mr. Aaqib Abbas Bhatti",
+      },
+      {
+        id: "rcpt-11mo",
+        billingMonth: "2026-03",
+        amount: 22000,
+        paymentMode: "Offline (Cash)",
+        paymentDate: "2026-12-10",
+        receiptNo: "RCPT-2026-00118",
+        status: "CONFIRMED" as const,
+        reversalReason: null,
+        recordedBy: "Mr. Aaqib Abbas Bhatti",
+      },
+      ...(febPaid > 0
+        ? [
+            {
+              id: "rcpt-feb",
+              billingMonth: "2027-02",
+              amount: febPaid,
+              paymentMode: payMode,
+              paymentDate: payDate,
+              receiptNo: "RCPT-2026-00199",
+              status: "CONFIRMED" as const,
+              reversalReason: null,
+              recordedBy: "Mr. Aaqib Abbas Bhatti",
+            },
+          ]
+        : []),
+    ];
+
+    const paidTotal = 3000 + 1000 + 22000 + febPaid;
+    return {
+      student: {
+        referenceId: "EMPHSS-042",
+        studentName: "Aayat Fatima",
+        fatherName: "Mohd Tariq",
+        currentClass: "Class 6th",
+        rollNumber: 4,
+        academicYear: "2026-27",
+      },
+      asOfMonth: "2027-02",
+      currentRate: {
+        tuitionAmount: 1500,
+        transportAmount: 500,
+        totalAmount: 2000,
+        effectiveFromMonth: "2026-03",
+      },
+      admissionFee: {
+        setAmount: 3000,
+        paid: 3000,
+        remaining: 0,
+        status: "CONFIRMED",
+      },
+      previousBalance: {
+        opening: 1000,
+        paid: 1000,
+        remaining: 0,
+      },
+      summary: {
+        paidTotal,
+        dueNow: febDue,
+        futureCharges: 0,
+        sessionBalance: febDue,
+      },
+      bills,
+      receipts,
+    };
+  }, [febPaid, febConcession, febReason, febDue, febStatus, payMode, payDate]);
+
+  const [statusBanner, setStatusBanner] = useState("");
+
+  function handleConfirm(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorBanner("");
+    setStatusBanner("");
+    const amt = Math.max(0, Math.round(Number(payAmount) || 0));
+    const conc = Math.max(0, Math.round(Number(concessionAmount) || 0));
+    if (amt <= 0 && conc <= 0) {
+      setErrorBanner("Please enter a positive payment or concession amount.");
+      return;
+    }
+
+    if (feeKind === "previous") {
+      setErrorBanner(
+        "Previous Session Balance is already ₹0 (Cleared). You cannot collect any payment here."
+      );
+      return;
+    }
+    if (feeKind === "admission") {
+      setErrorBanner(
+        "Admission Fee is already ₹0 (Paid ✓). You cannot collect any payment here."
+      );
+      return;
+    }
+    if (febDue <= 0) {
+      setErrorBanner(
+        "February 2027 fee is already ₹0 (Paid ✓). Cannot collect extra payment."
+      );
+      return;
+    }
+    if (amt + conc > febDue) {
+      setErrorBanner(
+        `Error: Entered amount + concession (${fmt(amt + conc)}) exceeds remaining due (${fmt(febDue)}). Please enter ${fmt(febDue)} or less.`
+      );
+      return;
+    }
+
+    setFebPaid((prev) => prev + amt);
+    setFebConcession((prev) => prev + conc);
+    if (concessionNote.trim()) setFebReason(concessionNote.trim());
+
+    setStatusBanner(
+      conc > 0 && amt === 0
+        ? `School Concession of ${fmt(conc)} applied — pending balance cleared!`
+        : `Payment confirmed! Receipt RCPT-2026-00199 (${fmt(amt)}${
+            conc > 0 ? ` + ${fmt(conc)} Concession` : ""
+          }) synced to Budget.`
+    );
+    setPayAmount("");
+    setConcessionAmount("");
+    setConcessionNote("");
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F4] pb-20">
+      <header className="sticky top-0 z-30 border-b border-amber-200/60 bg-[#0F2942] px-4 py-3 text-white shadow-sm">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2">
+          <span className="font-heading text-sm font-extrabold">
+            EMPHSS • Fee Desk &amp; Parent Card
+          </span>
+          <div className="flex items-center gap-1.5 rounded-xl bg-white/10 p-1">
+            <button
+              type="button"
+              onClick={() => setView("aaqib")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                view === "aaqib"
+                  ? "bg-amber-400 text-[#0F2942]"
+                  : "text-white/80 hover:bg-white/10"
+              }`}
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              Aaqib Sir (Fee Desk)
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("parent")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                view === "parent"
+                  ? "bg-amber-400 text-[#0F2942]"
+                  : "text-white/80 hover:bg-white/10"
+              }`}
+            >
+              <User className="h-3.5 w-3.5" />
+              Parent (Fee Card)
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-4xl px-4 pt-5 space-y-4">
+        {errorBanner && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-extrabold text-rose-900">
+            {errorBanner}
+          </div>
+        )}
+        {statusBanner && (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-extrabold text-emerald-900">
+            {statusBanner}
+          </div>
+        )}
+
+        {view === "aaqib" ? (
+          /* EXACT FeeManagementWorkspace Collect Fee Card */
+          <form
+            onSubmit={handleConfirm}
+            className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-4"
+          >
+            <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+              Record Fee Payment
+            </h2>
+
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Select Student *
+                </label>
+                <CustomSelect
+                  ariaLabel="Select Student"
+                  value="demo-stu"
+                  onChange={() => {}}
+                  options={[
+                    {
+                      value: "demo-stu",
+                      label: "Aayat Fatima • Class 6th (EMPHSS-042)",
+                    },
+                  ]}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                  Fee Type
+                </label>
+                <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                  {[
+                    { id: "current" as const, label: "Monthly Fee" },
+                    { id: "admission" as const, label: "Admission Fee" },
+                    { id: "previous" as const, label: "Previous Balance" },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setFeeKind(t.id)}
+                      className={`rounded-lg py-2 text-[11px] sm:text-xs font-extrabold transition ${
+                        feeKind === t.id
+                          ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                          : "text-slate-600 hover:bg-white"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {feeKind === "current" && (
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Billing Month *
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Billing Month"
+                    value={selectedMonth}
+                    onChange={setSelectedMonth}
+                    options={MONTHS.map((m) => ({
+                      value: m.ym,
+                      label:
+                        m.ym === "2027-02"
+                          ? `${m.label} (${febDue > 0 ? `Due ${fmt(febDue)}` : "Paid ✓"})`
+                          : `${m.label} (Paid ✓)`,
+                    }))}
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3 border-t border-slate-100 pt-4">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Amount to collect (₹) *
+                </label>
+                <p className="mb-1 text-[11px] text-slate-500">
+                  {feeKind === "admission"
+                    ? "Admission fee due: ₹0 (Paid ✓)"
+                    : feeKind === "previous"
+                      ? "Old balance due: ₹0 (Cleared ✓)"
+                      : `Total for selected month: ${fmt(febDue)}`}
+                </p>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  placeholder="e.g. 1800 (or 0 if full waiver)"
+                  className="h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-lg font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    School Concession / Discount (₹)
+                  </label>
+                  <p className="mb-1 text-[10.5px] text-slate-500">
+                    Waived amount will NOT show as pending
+                  </p>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    value={concessionAmount}
+                    onChange={(e) => setConcessionAmount(e.target.value)}
+                    placeholder="e.g. 2000 (optional)"
+                    className="h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-[#0F2942]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Concession Reason (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={concessionNote}
+                    onChange={(e) => setConcessionNote(e.target.value)}
+                    placeholder="e.g. 1 Month Waived / Sibling"
+                    className="mt-5 h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-medium text-[#0F2942]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Payment Date
+                  </label>
+                  <input
+                    type="date"
+                    value={payDate}
+                    onChange={(e) => setPayDate(e.target.value)}
+                    className="h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-[#0F2942]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Paid By
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Payment Mode"
+                    value={payMode}
+                    onChange={setPayMode}
+                    options={[
+                      { value: "Offline (Cash)", label: "Cash" },
+                      { value: "Online (UPI / Bank)", label: "Online (UPI / Bank)" },
+                    ]}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 shadow-sm transition-all hover:bg-[#163B5E]"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              Confirm Payment{payAmount ? ` • ${fmt(Number(payAmount) || 0)}` : ""}
+            </button>
+          </form>
+        ) : (
+          /* EXACT Parent Digital Fee Card */
+          <StudentDigitalFeeCard demoData={demoParentData} />
+        )}
+      </main>
+    </div>
+  );
+}

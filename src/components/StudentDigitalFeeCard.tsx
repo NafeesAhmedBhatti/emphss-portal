@@ -29,7 +29,7 @@ interface PaymentRow {
   recordedBy: string;
 }
 
-interface ParentCardData {
+export interface ParentCardData {
   student: {
     referenceId: string;
     studentName: string;
@@ -127,12 +127,21 @@ function downloadReceiptHtml(
   URL.revokeObjectURL(url);
 }
 
-export function StudentDigitalFeeCard() {
-  const [data, setData] = useState<ParentCardData | null>(null);
-  const [loading, setLoading] = useState(true);
+export function StudentDigitalFeeCard({
+  demoData,
+}: {
+  demoData?: ParentCardData;
+} = {}) {
+  const [fetchedData, setFetchedData] = useState<ParentCardData | null>(null);
+  const [loading, setLoading] = useState(!demoData);
   const [error, setError] = useState("");
+  const data = demoData ?? fetchedData;
 
   useEffect(() => {
+    if (demoData) {
+      setLoading(false);
+      return;
+    }
     let active = true;
     async function load() {
       setLoading(true);
@@ -147,7 +156,7 @@ export function StudentDigitalFeeCard() {
           setError(json.error || "Fee record is not available yet.");
           return;
         }
-        setData(json);
+        setFetchedData(json);
       } catch {
         if (active) setError("Unable to load Digital Fee Card right now.");
       } finally {
@@ -158,7 +167,7 @@ export function StudentDigitalFeeCard() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [demoData]);
 
   if (loading) {
     return (
@@ -257,7 +266,7 @@ export function StudentDigitalFeeCard() {
         <div className="rounded-3xl border border-amber-200 bg-amber-50/70 p-4 text-xs sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-              Previous Balance (Purana Balance)
+              Previous Session Balance
             </h3>
             <span
               className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${

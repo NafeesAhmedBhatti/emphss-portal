@@ -395,6 +395,48 @@ export function FeeManagementWorkspace({
       setAccessError("Please select at least one month.");
       return;
     }
+    const amtNum = Math.max(0, Math.round(Number(payAmount) || 0));
+    const concNum = Math.max(0, Math.round(Number(concessionAmount) || 0));
+    if (amtNum <= 0 && concNum <= 0) {
+      setAccessError("Please enter a positive payment or concession amount.");
+      return;
+    }
+    if (payEntryMode === "bill") {
+      const maxDue =
+        feeKind === "previous"
+          ? previousDue
+          : feeKind === "admission"
+            ? admissionDue
+            : dueForSelectedMonths;
+      if (maxDue <= 0) {
+        setAccessError(
+          feeKind === "previous"
+            ? "Previous Session Balance is already ₹0 (Cleared). Cannot collect here."
+            : feeKind === "admission"
+              ? "Admission Fee is already ₹0 (Paid / Not Set). Cannot collect here."
+              : "Selected month(s) already have ₹0 due (Paid / Cleared)."
+        );
+        return;
+      }
+      if (amtNum + concNum > maxDue) {
+        setAccessError(
+          `Entered amount + concession (${fmt(amtNum + concNum)}) exceeds remaining due (${fmt(maxDue)}). Please enter ${fmt(maxDue)} or less.`
+        );
+        return;
+      }
+      if (
+        (feeKind === "previous" || feeKind === "admission") &&
+        !confirm(
+          `Are you sure you want to collect ${fmt(amtNum)}${
+            concNum > 0 ? ` (+ ${fmt(concNum)} Concession)` : ""
+          } towards ${
+            feeKind === "previous" ? "PREVIOUS SESSION BALANCE" : "ADMISSION FEE"
+          } (NOT Monthly Fee) for ${selectedSetupStudent?.studentName || "this student"}?`
+        )
+      ) {
+        return;
+      }
+    }
     const payload =
       payEntryMode === "manual"
         ? {
