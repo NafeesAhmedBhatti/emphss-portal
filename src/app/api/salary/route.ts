@@ -6,6 +6,7 @@ import {
   calculateHalfDayMetrics,
   computeMonthlySalaryBreakdown,
   countApprovedLeaveDaysInMonth,
+  formatTime12h,
   getDaysInMonth,
   hasSalaryManagementAccess,
   parseTimeToMinutes,
@@ -294,6 +295,27 @@ export async function POST(request: Request) {
           recordedBy: actorName,
         },
       });
+
+      // Immediately notify the teacher so their My Salary & notifications update right away
+      try {
+        await createNotificationAndDispatchPush({
+          targetType: "TEACHER",
+          targetValue: teacherId,
+          title:
+            kind === "HALF_DAY"
+              ? `Half-Day Recorded (${entryDate})`
+              : `Extra Leave Recorded (${entryDate})`,
+          message:
+            kind === "HALF_DAY"
+              ? `Left early at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
+              : `Full-day absence recorded for ${entryDate}. Updated in My Salary.`,
+          category: "GENERAL",
+          senderName: actorName,
+          linkUrl: "/teacher/dashboard",
+        });
+      } catch {
+        // ignore push errors
+      }
 
       return privateJson(
         { adjustment: { ...created, createdAt: created.createdAt.toISOString() } },
