@@ -32,7 +32,7 @@ interface TeacherBasic {
   teacherCode: string;
   fullName: string;
   roleSummary: string;
-  staffCategory?: "Teaching" | "Driver" | "Peon";
+  staffCategory?: "Teaching" | "Driver" | "Peon" | "Other";
   monthlySalary: number;
 }
 
@@ -466,8 +466,10 @@ function SalaryInvoiceModal({
 
 export default function TeacherSalaryPanel({
   mode = "my-salary",
+  previewRoleSummary,
 }: {
   mode?: "my-salary" | "manage";
+  previewRoleSummary?: string;
 }) {
   const [billingMonth, setBillingMonth] = useState(() => {
     const now = new Date();
@@ -513,7 +515,7 @@ export default function TeacherSalaryPanel({
   const [adjPayMode, setAdjPayMode] = useState("Offline (Cash)");
   const [adjNote, setAdjNote] = useState("");
   const [newSupportName, setNewSupportName] = useState("");
-  const [newSupportType, setNewSupportType] = useState<"Driver" | "Peon">("Driver");
+  const [newSupportType, setNewSupportType] = useState<"Driver" | "Peon" | "Other">("Driver");
   const [newSupportSalary, setNewSupportSalary] = useState("");
   const [payAllMode, setPayAllMode] = useState<"Offline (Cash)" | "Online (UPI / Bank)">(
     "Offline (Cash)"
@@ -532,12 +534,24 @@ export default function TeacherSalaryPanel({
         const rows: StaffRow[] = Array.isArray(data.staff) ? data.staff : [];
         setStaff(rows);
         if (data.capabilities) {
-          setCaps({
+          let nextCaps = {
             canSetSalary: Boolean(data.capabilities.canSetSalary),
             canRecordHalfDay: Boolean(data.capabilities.canRecordHalfDay),
             canPayPayroll: Boolean(data.capabilities.canPayPayroll),
-          });
-          if (!data.capabilities.canSetSalary) {
+          };
+          if (previewRoleSummary) {
+            const isFeePreview = /accountant|fee/i.test(previewRoleSummary);
+            const isPrincipalOrRecordPreview = /principal|record/i.test(
+              previewRoleSummary
+            );
+            nextCaps = {
+              canSetSalary: isFeePreview,
+              canRecordHalfDay: isFeePreview || isPrincipalOrRecordPreview,
+              canPayPayroll: isFeePreview,
+            };
+          }
+          setCaps(nextCaps);
+          if (!nextCaps.canSetSalary) {
             setSubTab((prev) => (prev === "setup" ? "halfday" : prev));
           }
         }
@@ -557,7 +571,7 @@ export default function TeacherSalaryPanel({
     } finally {
       setLoading(false);
     }
-  }, [billingMonth, adjTeacherId]);
+  }, [billingMonth, adjTeacherId, previewRoleSummary]);
 
   useEffect(() => {
     void loadData();
@@ -1124,10 +1138,10 @@ export default function TeacherSalaryPanel({
               </div>
             ))}
           </div>
-          {/* Add New Driver / Peon Quick Card */}
+          {/* Add New Driver / Peon / Other Quick Card */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">
             <p className="text-xs font-extrabold text-[#0F2942]">
-              Add New Driver or Peon (No Login ID Needed)
+              Add New Driver, Peon, or Other Staff (No Login ID Needed)
             </p>
             <div className="grid gap-2 sm:grid-cols-4">
               <input
@@ -1139,11 +1153,16 @@ export default function TeacherSalaryPanel({
               />
               <select
                 value={newSupportType}
-                onChange={(e) => setNewSupportType(e.target.value as "Driver" | "Peon")}
+                onChange={(e) =>
+                  setNewSupportType(
+                    e.target.value as "Driver" | "Peon" | "Other"
+                  )
+                }
                 className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942]"
               >
                 <option value="Driver">Driver</option>
                 <option value="Peon">Peon</option>
+                <option value="Other">Other</option>
               </select>
               <div className="flex gap-1.5">
                 <input

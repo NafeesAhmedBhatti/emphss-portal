@@ -1095,10 +1095,9 @@ export function TeacherPortalClient({
               <BookOpen className="h-3.5 w-3.5" />
               Homework
             </button>
-            {(role === "admin" ||
-              (activeTeacher?.roleSummary || "")
-                .toLowerCase()
-                .includes("record")) && (
+            {(activeTeacher?.roleSummary || "")
+              .toLowerCase()
+              .includes("record") && (
               <button
                 type="button"
                 onClick={() => setActiveTab("certificates")}
@@ -1169,7 +1168,7 @@ export function TeacherPortalClient({
               <Banknote className="h-3.5 w-3.5" />
               My Salary
             </button>
-            {(role === "admin" || canAccessSchoolMonitor || canMonitorFinance) && (
+            {(canAccessSchoolMonitor || canMonitorFinance) && (
               <button
                 type="button"
                 onClick={() => setActiveTab("payroll")}
@@ -1300,10 +1299,9 @@ export function TeacherPortalClient({
                 <BookOpen className="h-4 w-4" />
                 Homework
               </button>
-              {(role === "admin" ||
-                (activeTeacher?.roleSummary || "")
-                  .toLowerCase()
-                  .includes("record")) && (
+              {(activeTeacher?.roleSummary || "")
+                .toLowerCase()
+                .includes("record") && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1386,7 +1384,7 @@ export function TeacherPortalClient({
               <Banknote className="h-4 w-4" />
               My Salary
             </button>
-            {(role === "admin" || canAccessSchoolMonitor || canMonitorFinance) && (
+            {(canAccessSchoolMonitor || canMonitorFinance) && (
               <button
                 type="button"
                 onClick={() => {
@@ -2347,9 +2345,14 @@ export function TeacherPortalClient({
       )}
 
       {activeTab === "payroll" &&
-        (role === "admin" || canAccessSchoolMonitor || canMonitorFinance) && (
+        (canAccessSchoolMonitor || canMonitorFinance) && (
           <div className="mb-20">
-            <TeacherSalaryPanel mode="manage" />
+            <TeacherSalaryPanel
+              mode="manage"
+              previewRoleSummary={
+                role === "admin" ? activeTeacher?.roleSummary : undefined
+              }
+            />
           </div>
         )}
 
@@ -2367,19 +2370,16 @@ export function TeacherPortalClient({
                 ].filter(Boolean)
               )
             )}
-            schoolWide={
-              role === "admin" || canAccessSchoolMonitor || canMonitorFinance
-            }
+            schoolWide={canAccessSchoolMonitor || canMonitorFinance}
           />
         </div>
       )}
 
-      {/* TAB: Record Office Certificate Requests (Mr. Khalid & Admin ONLY) */}
+      {/* TAB: Record Office Certificate Requests (Mr. Khalid ONLY) */}
       {activeTab === "certificates" &&
-        (role === "admin" ||
-          (activeTeacher?.roleSummary || "")
-            .toLowerCase()
-            .includes("record")) && (
+        (activeTeacher?.roleSummary || "")
+          .toLowerCase()
+          .includes("record") && (
           <div className="mb-20">
             <RecordCertificateQueuePanel />
           </div>
@@ -2860,10 +2860,9 @@ export function TeacherPortalClient({
                         <span>Progress</span>
                       </button>
 
-                      {(role === "admin" ||
-                        (activeTeacher?.roleSummary || "")
-                          .toLowerCase()
-                          .includes("record")) && (
+                      {(activeTeacher?.roleSummary || "")
+                        .toLowerCase()
+                        .includes("record") && (
                         <button
                           type="button"
                           onClick={() =>
@@ -2911,9 +2910,8 @@ export function TeacherPortalClient({
                       </button>
                     </div>
 
-                    {(role === "admin" ||
-                      (activeTeacher?.formTeacherClass &&
-                        activeTeacher.formTeacherClass === s.currentClass)) && (
+                    {activeTeacher?.formTeacherClass &&
+                      activeTeacher.formTeacherClass === s.currentClass && (
                       <button
                         type="button"
                         disabled={approvalBusyId === s.id}
@@ -3012,8 +3010,7 @@ export function TeacherPortalClient({
                     ? [activeTeacher.formTeacherClass]
                     : []),
                   ...activeTeacherClasses,
-                  ...(role === "admin" ||
-                  /^principal$/i.test((activeTeacher?.roleSummary || "").trim())
+                  ...(/^principal$/i.test((activeTeacher?.roleSummary || "").trim())
                     ? [...CLASS_ORDER]
                     : []),
                 ])

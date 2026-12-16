@@ -157,7 +157,7 @@ export async function GET(request: Request) {
       teacherCode: s.staffCode,
       fullName: s.fullName,
       roleSummary: s.staffType,
-      staffCategory: s.staffType as "Driver" | "Peon",
+      staffCategory: s.staffType as "Driver" | "Peon" | "Other",
       monthlySalary: s.monthlySalary || 0,
     })),
   ];
@@ -270,7 +270,11 @@ export async function POST(request: Request) {
       if (!teacherId) {
         return privateJson({ error: "Staff ID required." }, { status: 400 });
       }
-      if (staffCategory === "Driver" || staffCategory === "Peon") {
+      if (
+        staffCategory === "Driver" ||
+        staffCategory === "Peon" ||
+        staffCategory === "Other"
+      ) {
         const updated = await prisma.supportStaff.update({
           where: { id: teacherId },
           data: { monthlySalary },
@@ -286,7 +290,7 @@ export async function POST(request: Request) {
       return privateJson({ teacher: updated });
     }
 
-    // 2. Add New Driver or Peon — ONLY Aaqib Sir & Admin
+    // 2. Add New Driver, Peon, or Other Staff — ONLY Aaqib Sir & Admin
     if (action === "add_support_staff") {
       if (!caps.canSetSalary) {
         return privateJson(
@@ -295,7 +299,12 @@ export async function POST(request: Request) {
         );
       }
       const fullName = String(body.fullName || "").trim().slice(0, 80);
-      const staffType = body.staffType === "Peon" ? "Peon" : "Driver";
+      const staffType =
+        body.staffType === "Peon"
+          ? "Peon"
+          : body.staffType === "Other"
+            ? "Other"
+            : "Driver";
       const monthlySalary = Math.max(
         0,
         Math.min(500_000, Math.round(Number(body.monthlySalary) || 0))
@@ -304,7 +313,8 @@ export async function POST(request: Request) {
         return privateJson({ error: "Please enter staff full name." }, { status: 400 });
       }
       const count = await prisma.supportStaff.count({ where: { staffType } });
-      const prefix = staffType === "Peon" ? "EMP-P" : "EMP-D";
+      const prefix =
+        staffType === "Peon" ? "EMP-P" : staffType === "Other" ? "EMP-O" : "EMP-D";
       const staffCode = `${prefix}${String(count + 1).padStart(2, "0")}`;
       const created = await prisma.supportStaff.create({
         data: { staffCode, fullName, staffType, monthlySalary },
