@@ -438,6 +438,11 @@ export function TeacherPortalClient({
     );
   }, [activeTeacher, canManageFinance]);
 
+  const canAccessCertificates = useMemo(() => {
+    if (!activeTeacher) return false;
+    return /record|office|administrative/i.test(activeTeacher.roleSummary || "");
+  }, [activeTeacher]);
+
   function selectActiveTeacher(id: string) {
     const target = teachers.find((t) => t.id === id);
     if (!target) return;
@@ -446,7 +451,8 @@ export function TeacherPortalClient({
       setSelectedTeacherId(id);
       const nextSummary = (target.roleSummary || "").toLowerCase();
       if (
-        (activeTab === "certificates" && !nextSummary.includes("record")) ||
+        (activeTab === "certificates" &&
+          !/record|office|administrative/.test(nextSummary)) ||
         (activeTab === "monitoring" &&
           !/principal|office|admin|record|fee/i.test(nextSummary)) ||
         (activeTab === "finance" &&
@@ -1107,9 +1113,7 @@ export function TeacherPortalClient({
               <BookOpen className="h-3.5 w-3.5" />
               Homework
             </button>
-            {(activeTeacher?.roleSummary || "")
-              .toLowerCase()
-              .includes("record") && (
+            {canAccessCertificates && (
               <button
                 type="button"
                 onClick={() => setActiveTab("certificates")}
@@ -1311,9 +1315,7 @@ export function TeacherPortalClient({
                 <BookOpen className="h-4 w-4" />
                 Homework
               </button>
-              {(activeTeacher?.roleSummary || "")
-                .toLowerCase()
-                .includes("record") && (
+              {canAccessCertificates && (
                 <button
                   type="button"
                   onClick={() => {
@@ -2388,10 +2390,7 @@ export function TeacherPortalClient({
       )}
 
       {/* TAB: Record Office Certificate Requests (Mr. Khalid ONLY) */}
-      {activeTab === "certificates" &&
-        (activeTeacher?.roleSummary || "")
-          .toLowerCase()
-          .includes("record") && (
+      {activeTab === "certificates" && canAccessCertificates && (
           <div className="mb-20">
             <RecordCertificateQueuePanel />
           </div>
@@ -2872,9 +2871,7 @@ export function TeacherPortalClient({
                         <span>Progress</span>
                       </button>
 
-                      {(activeTeacher?.roleSummary || "")
-                        .toLowerCase()
-                        .includes("record") && (
+                      {canAccessCertificates && (
                         <button
                           type="button"
                           onClick={() =>

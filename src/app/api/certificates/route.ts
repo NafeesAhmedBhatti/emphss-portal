@@ -10,7 +10,7 @@ function isRecordOfficeOrAdmin(
   if (!authz) return false;
   if (authz.isAdmin) return true;
   const role = (authz.teacher?.roleSummary || "").toLowerCase();
-  return role.includes("record");
+  return /record|office|administrative/.test(role);
 }
 
 function certLabel(type: string): string {
