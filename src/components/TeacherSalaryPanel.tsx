@@ -716,23 +716,35 @@ export default function TeacherSalaryPanel({
       ctx.strokeRect(40, 40, 1160, 1674);
 
       ctx.fillStyle = "#0F2942";
-      ctx.fillRect(40, 40, 1160, 185);
+      ctx.fillRect(40, 40, 1160, 195);
+      try {
+        const logo = new Image();
+        logo.crossOrigin = "anonymous";
+        await new Promise<void>((res, rej) => {
+          logo.onload = () => res();
+          logo.onerror = () => rej();
+          logo.src = "/emphss-crest-v3.png?v=5";
+        });
+        ctx.drawImage(logo, 76, 68, 134, 134);
+      } catch {
+        // ignore logo error
+      }
       ctx.fillStyle = "#FCD34D";
-      ctx.font = "bold 32px Georgia, serif";
+      ctx.font = "bold 31px Georgia, serif";
       ctx.textAlign = "center";
-      ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 620, 110);
+      ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 680, 112);
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "bold 22px Arial, sans-serif";
+      ctx.font = "bold 21px Arial, sans-serif";
       ctx.fillText(
-        `CONSOLIDATED STAFF SALARY INVOICE SHEET — ${formatMonthTitle(billingMonth).toUpperCase()}`,
-        620,
+        `CONSOLIDATED STAFF SALARY SHEET — ${formatMonthTitle(billingMonth).toUpperCase()}`,
+        680,
         156
       );
       ctx.fillStyle = "#CBD5E1";
       ctx.font = "500 17px Arial, sans-serif";
       ctx.fillText(
-        `Prepared for Fee & Accounts Section (Mr. Aaqib Abbas Bhatti)  •  ${salariedStaff.length} Staff Member(s)`,
-        620,
+        `Fee & Accounts Section (Mr. Aaqib Abbas Bhatti)  •  ${salariedStaff.length} Staff Member(s)`,
+        680,
         192
       );
 
@@ -1245,6 +1257,13 @@ export default function TeacherSalaryPanel({
                       type="button"
                       disabled={busyId === "pay-all"}
                       onClick={async () => {
+                        if (
+                          !confirm(
+                            `Pay ${fmt(unpaidTotal)} to ${unpaidStaff.length} teacher(s) via ${payAllMode} for ${formatMonthTitle(billingMonth)}?\n\nThis will sync to School Daily Budget and send Salary Slips to all teachers.`
+                          )
+                        ) {
+                          return;
+                        }
                         const res = await postAction(
                           {
                             action: "pay_all",

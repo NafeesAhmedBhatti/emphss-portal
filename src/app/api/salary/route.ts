@@ -226,7 +226,7 @@ export async function POST(request: Request) {
       }
 
       const billingMonth = entryDate.slice(0, 7);
-      const [teacher, settings] = await Promise.all([
+      const [teacher, settings, existingPaid] = await Promise.all([
         prisma.teacher.findUnique({
           where: { id: teacherId },
           select: { id: true, monthlySalary: true },
@@ -235,10 +235,20 @@ export async function POST(request: Request) {
           where: { id: "main" },
           select: { salarySchoolStart: true, salarySchoolEnd: true },
         }),
+        prisma.teacherSalaryInvoice.findUnique({
+          where: { teacherId_billingMonth: { teacherId, billingMonth } },
+          select: { status: true },
+        }),
       ]);
 
       if (!teacher) {
         return privateJson({ error: "Teacher not found." }, { status: 404 });
+      }
+      if (existingPaid?.status === "PAID") {
+        return privateJson(
+          { error: "Cannot add deductions because this teacher's salary for this month is already Paid." },
+          { status: 409 }
+        );
       }
 
       const schoolStart = settings?.salarySchoolStart || "08:20";
@@ -291,11 +301,33 @@ export async function POST(request: Request) {
       );
     }
 
-    // 4. Delete an Adjustment
+    // 4. Delete an Adjustment (blocked if month's salary is already Paid)
     if (action === "delete_adjustment") {
       const id = String(body.id || "").trim();
       if (!id) {
         return privateJson({ error: "Adjustment ID required." }, { status: 400 });
+      }
+      const existingAdj = await prisma.teacherSalaryAdjustment.findUnique({
+        where: { id },
+        select: { teacherId: true, billingMonth: true },
+      });
+      if (!existingAdj) {
+        return privateJson({ error: "Adjustment not found." }, { status: 404 });
+      }
+      const paidInv = await prisma.teacherSalaryInvoice.findUnique({
+        where: {
+          teacherId_billingMonth: {
+            teacherId: existingAdj.teacherId,
+            billingMonth: existingAdj.billingMonth,
+          },
+        },
+        select: { status: true },
+      });
+      if (paidInv?.status === "PAID") {
+        return privateJson(
+          { error: "Cannot delete deduction after this month's salary is already Paid." },
+          { status: 409 }
+        );
       }
       await prisma.teacherSalaryAdjustment.delete({ where: { id } });
       return privateJson({ deleted: true });
