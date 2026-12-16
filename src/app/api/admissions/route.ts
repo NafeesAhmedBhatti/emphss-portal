@@ -65,17 +65,23 @@ async function getAdmissionsAccess(session: Awaited<ReturnType<typeof getSession
       where: { id: session.teacherId },
       select: { fullName: true, roleSummary: true, isActive: true },
     });
-    if (teacher?.isActive && /principal/i.test(teacher.roleSummary || "")) {
+    if (
+      teacher?.isActive &&
+      /principal|record|office|administrative|accountant|fee/i.test(
+        teacher.roleSummary || ""
+      )
+    ) {
+      const isPrincipal = /principal/i.test(teacher.roleSummary || "");
       return {
         ok: true as const,
         actor: {
           isAdmin: false,
-          isPrincipal: true,
+          isPrincipal,
           canApprove: true,
           canEdit: true,
-          canDelete: true,
+          canDelete: isPrincipal,
           actorName: teacher.fullName,
-          actorRole: "Principal",
+          actorRole: teacher.roleSummary || "Staff",
         },
       };
     }

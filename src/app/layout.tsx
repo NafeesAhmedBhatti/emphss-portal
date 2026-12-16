@@ -129,7 +129,7 @@ export default function RootLayout({
         </Suspense>
         <GlobalNotificationWatcher />
         {children}
-        <EmphssAiWidget />
+        {/* EMPHSS AI Assistant temporarily hidden from portal (files preserved) */}
       </body>
     </html>
   );

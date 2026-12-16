@@ -34,7 +34,6 @@ const NAV_ITEMS = [
   { href: "/admin/salary", label: "School Payroll", shortLabel: "Payroll", icon: Banknote },
   { href: "/admin/settings", label: "Notices & Alerts", shortLabel: "Notices", icon: Bell },
   { href: "/admin/promotion", label: "Class Promotion", shortLabel: "Promote", icon: TrendingUp },
-  { href: "/admin/ai-control", label: "AI Control", shortLabel: "AI", icon: Bot },
 ];
 
 // Bottom bar: the 4 most-used pages + a "More" button that opens the full menu

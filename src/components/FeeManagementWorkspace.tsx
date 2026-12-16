@@ -37,6 +37,8 @@ interface BillRow {
   tuitionAmount: number;
   transportAmount: number | null;
   totalAmount: number;
+  concessionAmount?: number;
+  concessionNote?: string | null;
   paidAmount: number;
   dueAmount: number;
   status: "UNPAID" | "PARTIAL" | "PAID";
@@ -288,6 +290,8 @@ export function FeeManagementWorkspace({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [monthDropdownOpen]);
   const [payAmount, setPayAmount] = useState("");
+  const [concessionAmount, setConcessionAmount] = useState("");
+  const [concessionNote, setConcessionNote] = useState("");
   const [payDate, setPayDate] = useState(getTodayDate);
   const [payMode, setPayMode] = useState("Offline (Cash)");
   const [revReason, setRevReason] = useState("");
@@ -422,7 +426,9 @@ export function FeeManagementWorkspace({
                 ? ["ADMISSION-FEE"]
                 : selectedMonths,
             billId: payBillId || undefined,
-            amount: Number(payAmount),
+            amount: Number(payAmount) || 0,
+            concessionAmount: Number(concessionAmount) || 0,
+            concessionNote: concessionNote.trim(),
             paymentMode: payMode,
             paymentDate: payDate,
             idempotencyKey: `ui_${selectedStudentId || payBillId}_${
@@ -444,12 +450,17 @@ export function FeeManagementWorkspace({
       return;
     }
     const count = typeof data.count === "number" ? data.count : 1;
+    const concVal = Number(concessionAmount) || 0;
     setStatusBanner(
-      count > 1
-        ? `Payment confirmed for ${count} months (${fmt(Number(payAmount))}) — receipts & Budget updated!`
-        : `Payment confirmed! Receipt ${data.payment.receiptNo} (${fmt(data.payment.amount)}) synced to Budget.`
+      concVal > 0 && (Number(payAmount) || 0) === 0
+        ? `School Concession of ${fmt(concVal)} applied — pending balance cleared!`
+        : count > 1
+          ? `Payment confirmed for ${count} months (${fmt(Number(payAmount) || 0)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) — receipts & Budget updated!`
+          : `Payment confirmed! Receipt ${data.payment.receiptNo} (${fmt(data.payment.amount)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
     );
     setPayAmount("");
+    setConcessionAmount("");
+    setConcessionNote("");
     if (payEntryMode === "manual") {
       setManualName("");
       setManualFather("");
@@ -721,7 +732,12 @@ export function FeeManagementWorkspace({
 
                         <div className="mt-2.5">
                           <div className="flex items-center justify-between text-[10.5px] font-semibold text-slate-500">
-                            <span>Total Bill: {fmt(b.totalAmount)}</span>
+                            <span>
+                              Total Bill: {fmt(b.totalAmount)}
+                              {(b.concessionAmount || 0) > 0
+                                ? ` • Concession: -${fmt(b.concessionAmount || 0)}`
+                                : ""}
+                            </span>
                             <span>{pct}% Paid</span>
                           </div>
                           <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
@@ -1183,14 +1199,41 @@ export function FeeManagementWorkspace({
                         <input
                           type="number"
                           inputMode="numeric"
-                          required
-                          min={1}
+                          min={0}
                           value={payAmount}
                           onChange={(e) => setPayAmount(e.target.value)}
-                          placeholder="e.g. 1800"
+                          placeholder="e.g. 1800 (or 0 if full waiver)"
                           className="h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-lg font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942]"
                         />
                       </Field>
+
+                      {payEntryMode === "bill" && (
+                        <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 sm:grid-cols-2">
+                          <Field
+                            label="School Concession / Discount (₹)"
+                            hint="Waived amount will NOT show as pending"
+                          >
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              value={concessionAmount}
+                              onChange={(e) => setConcessionAmount(e.target.value)}
+                              placeholder="e.g. 2000 (optional)"
+                              className={INPUT_CLS}
+                            />
+                          </Field>
+                          <Field label="Concession Reason (Optional)">
+                            <input
+                              type="text"
+                              value={concessionNote}
+                              onChange={(e) => setConcessionNote(e.target.value)}
+                              placeholder="e.g. 1 Month Waived / Sibling"
+                              className={INPUT_CLS}
+                            />
+                          </Field>
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <Field label="Payment Date">

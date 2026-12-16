@@ -363,6 +363,8 @@ model FeeBill {
   tuitionAmount       Int
   transportAmount     Int?
   totalAmount         Int
+  concessionAmount    Int      @default(0)
+  concessionNote      String?
   status              String   @default("UNPAID") // "UNPAID" | "PARTIAL" | "PAID"
   studentNameSnapshot String
   referenceIdSnapshot String

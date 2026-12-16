@@ -19,7 +19,13 @@ export interface CertificateStudent {
   photoData?: string | null;
 }
 
-type CertType = "bonafide" | "character" | "tc";
+type CertType =
+  | "bonafide"
+  | "character"
+  | "tc"
+  | "provisional"
+  | "dob"
+  | "nodues";
 
 export function StudentCertificateModal({
   student,
@@ -150,7 +156,13 @@ export function StudentCertificateModal({
           ? "BONAFIDE STUDENT CERTIFICATE"
           : certType === "tc"
             ? "TRANSFER CERTIFICATE (TC)"
-            : "CHARACTER CERTIFICATE";
+            : certType === "provisional"
+              ? "PROVISIONAL / PASS CERTIFICATE"
+              : certType === "dob"
+                ? "DATE OF BIRTH CERTIFICATE"
+                : certType === "nodues"
+                  ? "FEE CLEARANCE / NO-DUES CERTIFICATE"
+                  : "CHARACTER CERTIFICATE";
       ctx.fillStyle = "#FEF3C7";
       ctx.fillRect(280, 372, 680, 72);
       ctx.strokeStyle = "#D97706";
@@ -306,39 +318,27 @@ export function StudentCertificateModal({
             <>
               {/* Type Switcher + Purpose & Date */}
               <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
-                <button
-                  type="button"
-                  onClick={() => setCertType("bonafide")}
-                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
-                    certType === "bonafide"
-                      ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                      : "text-slate-600 hover:bg-white"
-                  }`}
-                >
-                  Bonafide
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCertType("character")}
-                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
-                    certType === "character"
-                      ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                      : "text-slate-600 hover:bg-white"
-                  }`}
-                >
-                  Character
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCertType("tc")}
-                  className={`rounded-xl py-2 text-xs font-extrabold transition ${
-                    certType === "tc"
-                      ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                      : "text-slate-600 hover:bg-white"
-                  }`}
-                >
-                  Transfer (TC)
-                </button>
+                {[
+                  { id: "bonafide" as const, label: "Bonafide" },
+                  { id: "character" as const, label: "Character" },
+                  { id: "tc" as const, label: "TC" },
+                  { id: "provisional" as const, label: "Provisional" },
+                  { id: "dob" as const, label: "DOB" },
+                  { id: "nodues" as const, label: "No-Dues" },
+                ].map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCertType(c.id)}
+                    className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                      certType === c.id
+                        ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                        : "text-slate-600 hover:bg-white"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
@@ -411,7 +411,15 @@ export function StudentCertificateModal({
                 <Award className="h-3.5 w-3.5 text-amber-600" />
                 {certType === "bonafide"
                   ? "BONAFIDE STUDENT CERTIFICATE"
-                  : "CHARACTER CERTIFICATE"}
+                  : certType === "tc"
+                    ? "TRANSFER CERTIFICATE (TC)"
+                    : certType === "provisional"
+                      ? "PROVISIONAL / PASS CERTIFICATE"
+                      : certType === "dob"
+                        ? "DATE OF BIRTH CERTIFICATE"
+                        : certType === "nodues"
+                          ? "FEE CLEARANCE / NO-DUES CERTIFICATE"
+                          : "CHARACTER CERTIFICATE"}
               </span>
             </div>
 

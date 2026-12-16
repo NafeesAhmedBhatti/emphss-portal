@@ -9,6 +9,8 @@ interface BillRow {
   tuitionAmount: number;
   transportAmount: number | null;
   totalAmount: number;
+  concessionAmount?: number;
+  concessionNote?: string | null;
   paidAmount: number;
   dueAmount: number;
   status: "UNPAID" | "PARTIAL" | "PAID";
@@ -347,7 +349,12 @@ export function StudentDigitalFeeCard() {
                       {transport ? fmt(transport) : "—"}
                     </td>
                     <td className="px-3 py-2.5 text-right font-bold text-[#0F2942]">
-                      {total !== null ? fmt(total) : "—"}
+                      <div>{total !== null ? fmt(total) : "—"}</div>
+                      {(bill?.concessionAmount || 0) > 0 && (
+                        <div className="text-[10px] font-bold text-amber-700">
+                          Concession -{fmt(bill?.concessionAmount || 0)}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2.5 text-right font-extrabold text-emerald-700">
                       {paid > 0 ? fmt(paid) : "—"}

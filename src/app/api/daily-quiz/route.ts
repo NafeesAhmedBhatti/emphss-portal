@@ -38,9 +38,20 @@ function formatDifficulty(raw?: string): "Easy" | "Medium" | "Hard" {
   return "Easy";
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    // Pick 2 distinct academic categories per fetch and pull mixed difficulties (Easy + Medium + Hard)
+    const { searchParams } = new URL(request.url);
+    const level = (searchParams.get("level") || "").toLowerCase();
+    const diffParam =
+      level === "junior"
+        ? "&difficulty=easy"
+        : level === "middle"
+          ? "&difficulty=medium"
+          : level === "senior"
+            ? "&difficulty=hard"
+            : "";
+
+    // Pick 2 distinct academic categories per fetch and pull class-appropriate (or mixed) difficulties
     const shuffledCats = shuffle(SCHOOL_CATEGORIES);
     const catA = shuffledCats[0];
     const catB = shuffledCats[1];
@@ -48,16 +59,21 @@ export async function GET() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5500);
 
-    // Omitting &difficulty=... returns a natural mix of Easy, Medium, and Hard questions!
     const [resA, resB] = await Promise.allSettled([
-      fetch(`https://opentdb.com/api.php?amount=10&category=${catA}&type=multiple`, {
-        cache: "no-store",
-        signal: controller.signal,
-      }),
-      fetch(`https://opentdb.com/api.php?amount=10&category=${catB}&type=multiple`, {
-        cache: "no-store",
-        signal: controller.signal,
-      }),
+      fetch(
+        `https://opentdb.com/api.php?amount=10&category=${catA}&type=multiple${diffParam}`,
+        {
+          cache: "no-store",
+          signal: controller.signal,
+        }
+      ),
+      fetch(
+        `https://opentdb.com/api.php?amount=10&category=${catB}&type=multiple${diffParam}`,
+        {
+          cache: "no-store",
+          signal: controller.signal,
+        }
+      ),
     ]);
     clearTimeout(timer);
 

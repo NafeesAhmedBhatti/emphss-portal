@@ -40,6 +40,9 @@ interface CertRequestRow {
 function certLabel(type: string): string {
   if (type === "character") return "Character Certificate";
   if (type === "tc") return "Transfer Certificate (TC)";
+  if (type === "provisional") return "Provisional / Pass Certificate";
+  if (type === "dob") return "Date of Birth (DOB) Certificate";
+  if (type === "nodues") return "Fee Clearance / No-Dues Certificate";
   return "Bonafide Certificate";
 }
 
@@ -52,7 +55,9 @@ export default function StudentCertificatesSection({
   const [loading, setLoading] = useState(true);
   const [loggedIn, setLoggedIn] = useState(true);
 
-  const [certType, setCertType] = useState<"bonafide" | "character" | "tc">("bonafide");
+  const [certType, setCertType] = useState<
+    "bonafide" | "character" | "tc" | "provisional" | "dob" | "nodues"
+  >("bonafide");
   const [purpose, setPurpose] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -121,7 +126,7 @@ export default function StudentCertificatesSection({
             Official Certificates (Record Office)
           </h2>
           <p className="text-[11px] text-slate-500">
-            Request Bonafide, Character, or Transfer Certificate from Mr. Khalid Latief (Record Section)
+            Request Bonafide, Character, TC, Provisional, DOB, or No-Dues Certificate from Mr. Khalid Latief (Record Section)
           </p>
         </div>
       </div>
@@ -158,12 +163,23 @@ export default function StudentCertificatesSection({
                     ariaLabel="Certificate Type"
                     value={certType}
                     onChange={(v) =>
-                      setCertType(v as "bonafide" | "character" | "tc")
+                      setCertType(
+                        v as
+                          | "bonafide"
+                          | "character"
+                          | "tc"
+                          | "provisional"
+                          | "dob"
+                          | "nodues"
+                      )
                     }
                     options={[
                       { value: "bonafide", label: "Bonafide Student Certificate" },
                       { value: "character", label: "Character Certificate" },
                       { value: "tc", label: "Transfer Certificate (TC)" },
+                      { value: "provisional", label: "Provisional / Pass Certificate" },
+                      { value: "dob", label: "Date of Birth (DOB) Certificate" },
+                      { value: "nodues", label: "Fee Clearance / No-Dues Certificate" },
                     ]}
                   />
                 </div>

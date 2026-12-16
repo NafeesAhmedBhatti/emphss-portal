@@ -76,9 +76,11 @@ export async function GET(request: Request) {
 
   const bills = rows.map((b) => {
     const paidAmount = paidByBill.get(b.id) || 0;
-    const dueAmount = Math.max(0, b.totalAmount - paidAmount);
+    const concession = b.concessionAmount || 0;
+    const netTotal = Math.max(0, b.totalAmount - concession);
+    const dueAmount = Math.max(0, netTotal - paidAmount);
     const status: "PAID" | "PARTIAL" | "UNPAID" =
-      dueAmount === 0 && b.totalAmount > 0
+      dueAmount === 0 && (netTotal > 0 || concession > 0)
         ? "PAID"
         : paidAmount > 0
         ? "PARTIAL"

@@ -16,6 +16,9 @@ function isRecordOfficeOrAdmin(
 function certLabel(type: string): string {
   if (type === "character") return "Character Certificate";
   if (type === "tc") return "Transfer Certificate (TC)";
+  if (type === "provisional") return "Provisional / Pass Certificate";
+  if (type === "dob") return "Date of Birth (DOB) Certificate";
+  if (type === "nodues") return "Fee Clearance / No-Dues Certificate";
   return "Bonafide Certificate";
 }
 
@@ -112,7 +115,7 @@ export async function GET() {
         ? await Promise.all([
             prisma.feeBill.findMany({
               where: { studentId: { in: studentIds } },
-              select: { studentId: true, totalAmount: true },
+              select: { studentId: true, totalAmount: true, concessionAmount: true },
             }),
             prisma.feePayment.findMany({
               where: {
@@ -126,9 +129,10 @@ export async function GET() {
 
     const billedByStu = new Map<string, number>();
     for (const b of bills) {
+      const net = Math.max(0, (b.totalAmount || 0) - (b.concessionAmount || 0));
       billedByStu.set(
         b.studentId,
-        (billedByStu.get(b.studentId) || 0) + (b.totalAmount || 0)
+        (billedByStu.get(b.studentId) || 0) + net
       );
     }
 
@@ -206,8 +210,15 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const rawType = typeof body.certType === "string" ? body.certType.trim().toLowerCase() : "bonafide";
-    const certType =
-      rawType === "character" || rawType === "tc" ? rawType : "bonafide";
+    const allowedCertTypes = new Set([
+      "bonafide",
+      "character",
+      "tc",
+      "provisional",
+      "dob",
+      "nodues",
+    ]);
+    const certType = allowedCertTypes.has(rawType) ? rawType : "bonafide";
     const purpose =
       typeof body.purpose === "string" ? body.purpose.trim().slice(0, 200) : "";
 

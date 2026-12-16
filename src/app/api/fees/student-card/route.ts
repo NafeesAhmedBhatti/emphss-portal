@@ -158,9 +158,11 @@ export async function GET(request: Request) {
       const confirmedPaid = payments
         .filter((p) => p.billId === b.id && p.status === "CONFIRMED")
         .reduce((sum, p) => sum + p.amount, 0);
-      const dueAmount = Math.max(0, b.totalAmount - confirmedPaid);
+      const concession = b.concessionAmount || 0;
+      const netTotal = Math.max(0, b.totalAmount - concession);
+      const dueAmount = Math.max(0, netTotal - confirmedPaid);
       const status: "PAID" | "PARTIAL" | "UNPAID" =
-        dueAmount === 0 && b.totalAmount > 0
+        dueAmount === 0 && (netTotal > 0 || concession > 0)
           ? "PAID"
           : confirmedPaid > 0
           ? "PARTIAL"

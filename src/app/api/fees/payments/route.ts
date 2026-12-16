@@ -98,7 +98,12 @@ export async function POST(request: Request) {
           billingMonth: String(body.manualStudent.billingMonth || "").trim(),
         }
       : null;
-  const amount = parseNonNegativeRupees(body?.amount);
+  const amount = parseNonNegativeRupees(body?.amount) ?? 0;
+  const concessionAmount = parseNonNegativeRupees(body?.concessionAmount) ?? 0;
+  const concessionNote =
+    typeof body?.concessionNote === "string"
+      ? body.concessionNote.trim().slice(0, 140)
+      : "";
   const paymentMode =
     typeof body?.paymentMode === "string" && body.paymentMode.trim()
       ? body.paymentMode.trim()
@@ -114,9 +119,12 @@ export async function POST(request: Request) {
 
   const hasDirectStudent =
     typeof body?.studentId === "string" && body.studentId.trim().length > 0;
-  if ((!billId && !hasDirectStudent && !manualStudent?.studentName) || amount === null || amount <= 0) {
+  if (
+    (!billId && !hasDirectStudent && !manualStudent?.studentName) ||
+    (amount <= 0 && concessionAmount <= 0)
+  ) {
     return privateJson(
-      { error: "Select a student (or enter unregistered student details) and a positive amount." },
+      { error: "Select a student and enter a positive payment or concession amount." },
       { status: 400 }
     );
   }
@@ -344,18 +352,21 @@ export async function POST(request: Request) {
     });
 
     let remaining = amount;
+    let remainingConcession = concessionAmount;
     const createdPayments = [];
     const baseSeq = await prisma.feePayment.count();
 
     for (let i = 0; i < billingMonthsArr.length; i++) {
-      if (remaining <= 0) break;
+      if (remaining <= 0 && remainingConcession <= 0) break;
       const m = billingMonthsArr[i];
       let bill = await prisma.feeBill.findUnique({
         where: { studentId_billingMonth: { studentId: stu.id, billingMonth: m } },
       });
       if (!bill) {
         const eff = resolveEffectiveFeeRate(rates, m);
-        const perMonthFallback = Math.round(amount / billingMonthsArr.length);
+        const perMonthFallback = Math.round(
+          (amount + concessionAmount) / billingMonthsArr.length
+        );
         const tuition = eff?.tuitionFee ?? perMonthFallback;
         const transport = eff?.transportFee ?? null;
         const total = eff?.totalFee ?? perMonthFallback;
@@ -383,74 +394,112 @@ export async function POST(request: Request) {
             _sum: { amount: true },
           })
         )._sum.amount || 0;
-      const billDue = Math.max(0, bill.totalAmount - alreadyPaid);
+      const existingConc = bill.concessionAmount || 0;
+      const billDueBefore = Math.max(0, bill.totalAmount - existingConc - alreadyPaid);
       const isLast = i === billingMonthsArr.length - 1;
-      const alloc = isLast
-        ? remaining
-        : Math.min(remaining, billDue > 0 ? billDue : Math.ceil(remaining / (billingMonthsArr.length - i)));
-      if (alloc <= 0) continue;
+      const alloc =
+        remaining > 0
+          ? isLast
+            ? remaining
+            : Math.min(
+                remaining,
+                billDueBefore > 0
+                  ? billDueBefore
+                  : Math.ceil(remaining / (billingMonthsArr.length - i))
+              )
+          : 0;
       remaining -= alloc;
 
-      const receiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(baseSeq + i + 1).padStart(5, "0")}`;
-      const finalKey = idempotencyKey
-        ? `${idempotencyKey}_${m}`
-        : `pay_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+      const dueAfterPay = Math.max(0, billDueBefore - alloc);
+      const allocConc =
+        remainingConcession > 0
+          ? isLast
+            ? remainingConcession
+            : Math.min(remainingConcession, dueAfterPay)
+          : 0;
+      remainingConcession -= allocConc;
 
-      const pay = await prisma.feePayment.create({
-        data: {
-          billId: bill.id,
-          studentId: bill.studentId,
-          billingMonth: bill.billingMonth,
-          sessionYear: reqSessionYear,
-          amount: alloc,
-          paymentMode,
-          paymentDate,
-          receiptNo,
-          idempotencyKey: finalKey,
-          status: "CONFIRMED",
-          recordedBy: access.actor.actorName,
-          recordedByRole: access.actor.actorRole,
-        },
-      });
+      if (alloc <= 0 && allocConc <= 0) continue;
 
+      const updatedConc = existingConc + allocConc;
       const newPaid = alreadyPaid + alloc;
+      const netTotal = Math.max(0, bill.totalAmount - updatedConc);
       const newStatus =
-        newPaid >= bill.totalAmount ? "PAID" : newPaid > 0 ? "PARTIAL" : "UNPAID";
+        newPaid >= netTotal && (netTotal > 0 || updatedConc > 0)
+          ? "PAID"
+          : newPaid > 0
+            ? "PARTIAL"
+            : "UNPAID";
+
       await prisma.feeBill.update({
         where: { id: bill.id },
-        data: { status: newStatus, sessionYear: reqSessionYear },
-      });
-
-      await prisma.financeEntry.create({
         data: {
-          entryType: "INCOME",
-          category: "Student Fee",
-          billingMonth: paymentDate.slice(0, 7),
-          amount: alloc,
-          entryDate: paymentDate,
-          paymentMode,
-          description: `Fee Receipt ${receiptNo} — ${bill.studentNameSnapshot} (${bill.classSnapshot}, ${m}, ${reqSessionYear}) [${bill.referenceIdSnapshot}]`,
-          recordedBy: access.actor.actorName,
-          source: "FEE_REGISTER",
-          feePaymentId: pay.id,
-          studentId: bill.studentId.startsWith("manual_") ? null : bill.studentId,
-          studentName: bill.studentNameSnapshot,
-          studentClass: bill.classSnapshot,
+          status: newStatus,
           sessionYear: reqSessionYear,
+          ...(allocConc > 0
+            ? {
+                concessionAmount: updatedConc,
+                concessionNote: concessionNote || bill.concessionNote || "School Concession",
+              }
+            : {}),
         },
       });
 
-      createdPayments.push({
-        ...pay,
-        reversedAt: null,
-        createdAt: pay.createdAt.toISOString(),
-      });
+      if (alloc > 0) {
+        const receiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(baseSeq + i + 1).padStart(5, "0")}`;
+        const finalKey = idempotencyKey
+          ? `${idempotencyKey}_${m}`
+          : `pay_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+
+        const pay = await prisma.feePayment.create({
+          data: {
+            billId: bill.id,
+            studentId: bill.studentId,
+            billingMonth: bill.billingMonth,
+            sessionYear: reqSessionYear,
+            amount: alloc,
+            paymentMode,
+            paymentDate,
+            receiptNo,
+            idempotencyKey: finalKey,
+            status: "CONFIRMED",
+            recordedBy: access.actor.actorName,
+            recordedByRole: access.actor.actorRole,
+          },
+        });
+
+        await prisma.financeEntry.create({
+          data: {
+            entryType: "INCOME",
+            category: "Student Fee",
+            billingMonth: paymentDate.slice(0, 7),
+            amount: alloc,
+            entryDate: paymentDate,
+            paymentMode,
+            description: `Fee Receipt ${receiptNo} — ${bill.studentNameSnapshot} (${bill.classSnapshot}, ${m}, ${reqSessionYear}) [${bill.referenceIdSnapshot}]`,
+            recordedBy: access.actor.actorName,
+            source: "FEE_REGISTER",
+            feePaymentId: pay.id,
+            studentId: bill.studentId.startsWith("manual_") ? null : bill.studentId,
+            studentName: bill.studentNameSnapshot,
+            studentClass: bill.classSnapshot,
+            sessionYear: reqSessionYear,
+          },
+        });
+
+        createdPayments.push({
+          ...pay,
+          reversedAt: null,
+          createdAt: pay.createdAt.toISOString(),
+        });
+      }
     }
 
     return privateJson({
-      payment: createdPayments[0],
+      payment: createdPayments[0] || { receiptNo: "WAIVER", amount: 0 },
       payments: createdPayments,
       count: createdPayments.length,
+      concessionApplied: concessionAmount,
     });
   }
 
@@ -579,26 +628,47 @@ export async function POST(request: Request) {
     );
   }
 
-  const receiptSeq = (await prisma.feePayment.count()) + 1;
-  const receiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(receiptSeq).padStart(5, "0")}`;
-  const finalKey = idempotencyKey || `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const updatedConcession = (targetBill.concessionAmount || 0) + concessionAmount;
+  const netTargetTotal = Math.max(0, targetBill.totalAmount - updatedConcession);
 
-  const payment = await prisma.feePayment.create({
-    data: {
-      billId: targetBill.id,
-      studentId: targetBill.studentId,
-      billingMonth: targetBill.billingMonth,
-      sessionYear: targetBill.sessionYear,
-      amount,
-      paymentMode,
-      paymentDate,
-      receiptNo,
-      idempotencyKey: finalKey,
-      status: "CONFIRMED",
-      recordedBy: access.actor.actorName,
-      recordedByRole: access.actor.actorRole,
-    },
-  });
+  let payment = null;
+  if (amount > 0) {
+    const receiptSeq = (await prisma.feePayment.count()) + 1;
+    const receiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(receiptSeq).padStart(5, "0")}`;
+    const finalKey = idempotencyKey || `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+    payment = await prisma.feePayment.create({
+      data: {
+        billId: targetBill.id,
+        studentId: targetBill.studentId,
+        billingMonth: targetBill.billingMonth,
+        sessionYear: targetBill.sessionYear,
+        amount,
+        paymentMode,
+        paymentDate,
+        receiptNo,
+        idempotencyKey: finalKey,
+        status: "CONFIRMED",
+        recordedBy: access.actor.actorName,
+        recordedByRole: access.actor.actorRole,
+      },
+    });
+
+    await prisma.financeEntry.create({
+      data: {
+        entryType: "INCOME",
+        category: "Student Fee",
+        billingMonth: paymentDate.slice(0, 7),
+        amount,
+        entryDate: paymentDate,
+        paymentMode,
+        description: `Fee Receipt ${receiptNo} — ${targetBill.studentNameSnapshot} (${targetBill.classSnapshot}, ${targetBill.billingMonth}) [${targetBill.referenceIdSnapshot}]`,
+        recordedBy: access.actor.actorName,
+        source: "FEE_REGISTER",
+        feePaymentId: payment.id,
+      },
+    });
+  }
 
   const confirmedTotal =
     (
@@ -609,7 +679,7 @@ export async function POST(request: Request) {
     )._sum.amount || 0;
 
   const newStatus =
-    confirmedTotal >= targetBill.totalAmount
+    confirmedTotal >= netTargetTotal && (netTargetTotal > 0 || updatedConcession > 0)
       ? "PAID"
       : confirmedTotal > 0
       ? "PARTIAL"
@@ -617,35 +687,36 @@ export async function POST(request: Request) {
 
   await prisma.feeBill.update({
     where: { id: targetBill.id },
-    data: { status: newStatus },
-  });
-
-  await prisma.financeEntry.create({
     data: {
-      entryType: "INCOME",
-      category: "Student Fee",
-      billingMonth: paymentDate.slice(0, 7),
-      amount,
-      entryDate: paymentDate,
-      paymentMode,
-      description: `Fee Receipt ${receiptNo} — ${targetBill.studentNameSnapshot} (${targetBill.classSnapshot}, ${targetBill.billingMonth}) [${targetBill.referenceIdSnapshot}]`,
-      recordedBy: access.actor.actorName,
-      source: "FEE_REGISTER",
-      feePaymentId: payment.id,
+      status: newStatus,
+      ...(concessionAmount > 0
+        ? {
+            concessionAmount: updatedConcession,
+            concessionNote:
+              concessionNote || targetBill.concessionNote || "School Concession",
+          }
+        : {}),
     },
   });
 
   return privateJson(
     {
       deduplicated: false,
-      payment: {
-        ...payment,
-        reversedAt: null,
-        createdAt: payment.createdAt.toISOString(),
-        studentName: targetBill.studentNameSnapshot,
-        referenceId: targetBill.referenceIdSnapshot,
-        currentClass: targetBill.classSnapshot,
-      },
+      concessionApplied: concessionAmount,
+      payment: payment
+        ? {
+            ...payment,
+            reversedAt: null,
+            createdAt: payment.createdAt.toISOString(),
+            studentName: targetBill.studentNameSnapshot,
+            referenceId: targetBill.referenceIdSnapshot,
+            currentClass: targetBill.classSnapshot,
+          }
+        : {
+            receiptNo: "CONCESSION",
+            amount: 0,
+            studentName: targetBill.studentNameSnapshot,
+          },
     },
     { status: 201 }
   );

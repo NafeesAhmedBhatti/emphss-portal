@@ -88,6 +88,41 @@ const GK_QUESTIONS: GkQuestion[] = [
     explanation: "Zoji La is the high mountain pass linking Srinagar in Kashmir with Leh in Ladakh.",
   },
   {
+    question: "Which is the longest river in India?",
+    options: ["Yamuna", "Ganga", "Godavari", "Brahmaputra"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "The Ganga (2,525 km) is the longest river flowing through India.",
+  },
+  {
+    question: "Which layer of Earth lies directly beneath the crust?",
+    options: ["Inner Core", "Outer Core", "Mantle", "Atmosphere"],
+    correctIndex: 2,
+    difficulty: "Medium",
+    explanation: "Earth's structure from outside to inside is Crust, Mantle, Outer Core, and Inner Core.",
+  },
+  {
+    question: "Which Indian space mission successfully landed near the Moon's South Pole in 2023?",
+    options: ["Chandrayaan-1", "Chandrayaan-2", "Chandrayaan-3", "Mangalyaan"],
+    correctIndex: 2,
+    difficulty: "Easy",
+    explanation: "ISRO's Chandrayaan-3 Vikram lander made India the first country to land near the lunar south pole.",
+  },
+  {
+    question: "Which is the largest continent on Earth by land area?",
+    options: ["Africa", "North America", "Asia", "Europe"],
+    correctIndex: 2,
+    difficulty: "Easy",
+    explanation: "Asia is the largest continent, covering about 30% of Earth's total land area.",
+  },
+  {
+    question: "What is the chemical formula of Ozone, which protects Earth from UV rays?",
+    options: ["O2", "O3", "CO2", "H2O"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "Ozone (O3) in the stratosphere absorbs harmful ultraviolet radiation from the Sun.",
+  },
+  {
     question: "Which organelle contains DNA outside the cell nucleus in human cells?",
     options: ["Ribosome", "Golgi Body", "Mitochondria", "Lysosome"],
     correctIndex: 2,
@@ -272,6 +307,48 @@ const URDU_QUIZ_QUESTIONS: GkQuestion[] = [
     correctIndex: 1,
     difficulty: "Hard",
     explanation: "ڈپٹی نذیر احمد کو اردو کا پہلا ناول نگار تسلیم کیا جاتا ہے ('مراۃ العروس')۔",
+  },
+  {
+    question: "بھارت کا قومی جانور کون سا ہے؟",
+    options: ["شیر", "بنگال ٹائیگر (باغ)", "ہاتھی", "چیتا"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "بنگال ٹائیگر بھارت کا قومی جانور ہے۔",
+  },
+  {
+    question: "زمین کس ستارے کے گرد گھومتی ہے؟",
+    options: ["چاند", "سورج", "مریخ", "زہرہ"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "زمین اور نظامِ شمسی کے تمام سیارے سورج کے گرد گھومتے ہیں۔",
+  },
+  {
+    question: "بھارت کی سب سے لمبی ندی کون سی ہے؟",
+    options: ["یمنا", "گنگا", "گوداوری", "نرمدا"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "گنگا بھارت کی سب سے لمبی ندی ہے۔",
+  },
+  {
+    question: "سائنس کی رو سے پودے ہوا سے کون سی گیس جذب کرتے ہیں؟",
+    options: ["آکسیجن", "کاربن ڈائی آکسائیڈ", "نائٹروجن", "ہائیڈروجن"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "پودے ضیائی تالیف (Photosynthesis) کے لیے کاربن ڈائی آکسائیڈ جذب کرتے ہیں۔",
+  },
+  {
+    question: "دنیا کا سب سے بڑا سمندر (Ocean) کون سا ہے؟",
+    options: ["بحرِ ہند", "بحرِ اوقیانوس", "بحرِ الکاہل (Pacific Ocean)", "بحرِ منجمد شمالی"],
+    correctIndex: 2,
+    difficulty: "Medium",
+    explanation: "بحرِ الکاہل دنیا کا سب سے بڑا اور گہرا سمندر ہے۔",
+  },
+  {
+    question: "بھارتی آئین (Constitution) کے معمار کسے کہا جاتا ہے؟",
+    options: ["مہاتما گاندھی", "ڈاکٹر بھیم راؤ امبیڈکر", "جواہر لال نہرو", "سردار پٹیل"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "ڈاکٹر بی آر امبیڈکر بھارتی آئین کی ڈرافٹنگ کمیٹی کے چیئرمین تھے۔",
   },
   {
     question: "بچوں کی مشہور نظم 'لب پہ آتی ہے دعا بن کے تمنا میری' کس نے لکھی؟",
@@ -486,11 +563,38 @@ interface LeaderboardEntry {
   points: number;
 }
 
+function getClassLevel(className?: string | null): "junior" | "middle" | "senior" | "all" {
+  const c = (className || "").toLowerCase();
+  if (!c) return "all";
+  if (/nursery|lkg|ukg|\b1st\b|\b2nd\b|\b3rd\b|class\s*[123]\b/.test(c)) {
+    return "junior";
+  }
+  if (/\b4th\b|\b5th\b|\b6th\b|\b7th\b|class\s*[4567]\b/.test(c)) {
+    return "middle";
+  }
+  if (/\b8th\b|\b9th\b|\b10th\b|\b11th\b|\b12th\b|class\s*(8|9|10|11|12)\b/.test(c)) {
+    return "senior";
+  }
+  return "all";
+}
+
+function matchesClassLevel(
+  difficulty: "Easy" | "Medium" | "Hard" | undefined,
+  level: "junior" | "middle" | "senior" | "all"
+): boolean {
+  if (level === "all" || !difficulty) return true;
+  if (level === "junior") return difficulty === "Easy";
+  if (level === "middle") return difficulty === "Medium" || difficulty === "Easy";
+  return difficulty === "Hard" || difficulty === "Medium";
+}
+
 export function DailyLearningCorner() {
   const seed = useMemo(() => getDaySeed(), []);
   const [activeTab, setActiveTab] = useState<"quiz" | "urdu" | "word" | "fact">(
     "quiz"
   );
+  const [studentClass, setStudentClass] = useState<string | null>(null);
+  const classLevel = useMemo(() => getClassLevel(studentClass), [studentClass]);
   const [gkPool, setGkPool] = useState<GkQuestion[]>(GK_QUESTIONS);
   const [seenGk, setSeenGk] = useState<string[]>([]);
   const [seenUrdu, setSeenUrdu] = useState<string[]>([]);
@@ -516,13 +620,15 @@ export function DailyLearningCorner() {
 
   useEffect(() => {
     return () => clearStageTimer();
-  }, []);
+  }, [classLevel]);
 
   const fetchMoreLiveGk = useCallback(async () => {
     if (fetchingMoreRef.current) return;
     fetchingMoreRef.current = true;
     try {
-      const res = await fetch("/api/daily-quiz", { cache: "no-store" });
+      const levelParam =
+        classLevel !== "all" ? `?level=${encodeURIComponent(classLevel)}` : "";
+      const res = await fetch(`/api/daily-quiz${levelParam}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data?.questions) && data.questions.length > 0) {
@@ -539,7 +645,7 @@ export function DailyLearningCorner() {
     } finally {
       fetchingMoreRef.current = false;
     }
-  }, []);
+  }, [classLevel]);
 
   async function refreshLeaderboard() {
     try {
@@ -559,36 +665,59 @@ export function DailyLearningCorner() {
     }
   }
 
-  // Hydrate seen questions from localStorage + fetch fresh mixed Easy/Medium/Hard live questions
+  // Hydrate seen questions from localStorage + detect logged-in student's class level + fetch live questions
   useEffect(() => {
     setSeenGk(readSeenList(SEEN_GK_STORAGE_KEY));
     setSeenUrdu(readSeenList(SEEN_URDU_STORAGE_KEY));
     refreshLeaderboard();
     fetchMoreLiveGk();
+
+    const savedToken =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("emphss_student_token")
+        : null;
+    if (savedToken) {
+      fetch("/api/students/me", {
+        cache: "no-store",
+        headers: { "x-emphss-student-token": savedToken },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.student?.currentClass) {
+            setStudentClass(String(d.student.currentClass));
+          }
+        })
+        .catch(() => {});
+    }
   }, [fetchMoreLiveGk]);
 
-  // Pick strictly UNSEEN question for GK & Urdu so the student never gets the same question twice!
+  // Pick strictly UNSEEN question matching student's class level (or mixed for public)
   const currentGkQuestion = useMemo(() => {
+    const levelFiltered = gkPool.filter((q) =>
+      matchesClassLevel(q.difficulty, classLevel)
+    );
+    const pool = levelFiltered.length > 0 ? levelFiltered : gkPool;
     const seenSet = new Set(seenGk);
-    const unseen = gkPool.filter((q) => !seenSet.has(questionSignature(q)));
+    const unseen = pool.filter((q) => !seenSet.has(questionSignature(q)));
     if (unseen.length > 0) {
       return unseen[0];
     }
-    return gkPool[(seed + gkFallbackIdx) % gkPool.length];
-  }, [gkPool, seenGk, seed, gkFallbackIdx]);
+    return pool[(seed + gkFallbackIdx) % pool.length];
+  }, [gkPool, seenGk, seed, gkFallbackIdx, classLevel]);
 
   const currentUrduQuestion = useMemo(() => {
-    const seenSet = new Set(seenUrdu);
-    const unseen = URDU_QUIZ_QUESTIONS.filter(
-      (q) => !seenSet.has(questionSignature(q))
+    const levelFiltered = URDU_QUIZ_QUESTIONS.filter((q) =>
+      matchesClassLevel(q.difficulty, classLevel)
     );
+    const pool =
+      levelFiltered.length > 0 ? levelFiltered : URDU_QUIZ_QUESTIONS;
+    const seenSet = new Set(seenUrdu);
+    const unseen = pool.filter((q) => !seenSet.has(questionSignature(q)));
     if (unseen.length > 0) {
       return unseen[0];
     }
-    return URDU_QUIZ_QUESTIONS[
-      (seed + urduFallbackIdx) % URDU_QUIZ_QUESTIONS.length
-    ];
-  }, [seenUrdu, seed, urduFallbackIdx]);
+    return pool[(seed + urduFallbackIdx) % pool.length];
+  }, [seenUrdu, seed, urduFallbackIdx, classLevel]);
 
   const currentQuestion =
     activeTab === "urdu" ? currentUrduQuestion : currentGkQuestion;

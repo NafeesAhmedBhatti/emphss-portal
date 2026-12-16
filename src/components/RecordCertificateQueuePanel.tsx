@@ -42,6 +42,9 @@ interface QueueItem {
 function certLabel(type: string): string {
   if (type === "character") return "Character Certificate";
   if (type === "tc") return "Transfer Certificate (TC)";
+  if (type === "provisional") return "Provisional / Pass Certificate";
+  if (type === "dob") return "Date of Birth (DOB) Certificate";
+  if (type === "nodues") return "Fee Clearance / No-Dues Certificate";
   return "Bonafide Certificate";
 }
 

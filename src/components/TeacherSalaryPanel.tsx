@@ -479,7 +479,7 @@ export default function TeacherSalaryPanel({
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [schoolStart, setSchoolStart] = useState("08:20");
   const [schoolEnd, setSchoolEnd] = useState("14:00");
-  const [subTab, setSubTab] = useState<"setup" | "halfday" | "invoices">("setup");
+  const [subTab, setSubTab] = useState<"setup" | "halfday" | "cash" | "invoices">("setup");
   const [caps, setCaps] = useState({
     canSetSalary: true,
     canRecordHalfDay: true,
@@ -946,10 +946,10 @@ export default function TeacherSalaryPanel({
           </div>
         </div>
 
-        {/* Clean Role-Scoped Single-Line Mobile-Friendly Tabs */}
+        {/* Clean Role-Scoped Mobile-Friendly Tabs */}
         <div
           className={`grid gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1 ${
-            caps.canSetSalary ? "grid-cols-3" : "grid-cols-2"
+            caps.canSetSalary ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2"
           }`}
         >
           {caps.canSetSalary && (
@@ -967,7 +967,10 @@ export default function TeacherSalaryPanel({
           )}
           <button
             type="button"
-            onClick={() => setSubTab("halfday")}
+            onClick={() => {
+              setSubTab("halfday");
+              if (adjKind === "ADVANCE") setAdjKind("HALF_DAY");
+            }}
             className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition text-center ${
               subTab === "halfday"
                 ? "bg-[#0F2942] text-amber-300 shadow-xs"
@@ -976,6 +979,22 @@ export default function TeacherSalaryPanel({
           >
             Half-Day / Late
           </button>
+          {caps.canPayPayroll && (
+            <button
+              type="button"
+              onClick={() => {
+                setSubTab("cash");
+                setAdjKind("ADVANCE");
+              }}
+              className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition text-center ${
+                subTab === "cash"
+                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                  : "text-slate-600 hover:bg-white"
+              }`}
+            >
+              By-Hand Cash
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSubTab("invoices")}
@@ -1235,18 +1254,15 @@ export default function TeacherSalaryPanel({
             className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3"
           >
             <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-              Record Early Leave, Late Arrival, Full Leave{caps.canPayPayroll ? ", or Cash" : ""}
+              Record Early Leave, Late Arrival, or Full-Day Leave
             </h3>
 
-            {/* Directly visible Entry Type pills so Late Arrival is always easy to spot */}
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {/* Directly visible Entry Type pills */}
+            <div className="grid grid-cols-3 gap-1.5">
               {[
                 { value: "HALF_DAY" as const, label: "Early Leave" },
                 { value: "LATE_ENTRY" as const, label: "Late Arrival" },
-                { value: "FULL_DAY" as const, label: "Full-Day Leave" },
-                ...(caps.canPayPayroll
-                  ? [{ value: "ADVANCE" as const, label: "By-Hand Cash (₹)" }]
-                  : []),
+                { value: "FULL_DAY" as const, label: "Full Leave" },
               ].map((opt) => (
                 <button
                   key={opt.value}
@@ -1519,6 +1535,207 @@ export default function TeacherSalaryPanel({
                   </div>
                 </div>
               ))
+            )}
+          </div>
+        </div>
+      ) : subTab === "cash" && caps.canPayPayroll ? (
+        /* TAB: DEDICATED BY-HAND CASH / ADVANCE DESK (Mr. Aaqib Sir) */
+        <div className="space-y-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!adjTeacherId) return;
+              const res = await postAction(
+                {
+                  action: "add_adjustment",
+                  teacherId: adjTeacherId,
+                  entryDate: adjDate,
+                  kind: "ADVANCE",
+                  amount: Number(adjAmount || 0),
+                  paymentMode: adjPayMode,
+                  note: adjNote,
+                },
+                "add-cash"
+              );
+              if (res) {
+                setAdjNote("");
+                setFeedback({
+                  type: "ok",
+                  text: "By-Hand Cash recorded, synced to Daily Budget & updated on staff salary!",
+                });
+              }
+            }}
+            className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3"
+          >
+            <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+              Give By-Hand Cash / Advance Salary (Mr. Aaqib Desk)
+            </h3>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="min-w-0 sm:col-span-2">
+                <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+                  Select Staff Member (Teacher / Driver / Peon / Other)
+                </label>
+                <CustomSelect
+                  ariaLabel="Select Staff Member for Cash"
+                  value={adjTeacherId}
+                  onChange={(v) => setAdjTeacherId(v)}
+                  options={staff.map((r) => ({
+                    value: r.teacher.id,
+                    label: `${r.teacher.fullName} (${r.teacher.roleSummary} • Net ${fmt(r.breakdown.netPayable)})`,
+                  }))}
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+                  Date (Day / Month)
+                </label>
+                <div className="grid grid-cols-2 gap-1.5 min-w-0">
+                  <div className="min-w-0">
+                    <CustomSelect
+                      size="sm"
+                      ariaLabel="Select Cash Day"
+                      value={adjDate.slice(8, 10) || "01"}
+                      onChange={(d) =>
+                        setAdjDate(`${adjDate.slice(0, 7) || billingMonth}-${d}`)
+                      }
+                      options={Array.from(
+                        { length: getDaysInMonth(adjDate.slice(0, 7) || billingMonth) },
+                        (_, i) => {
+                          const dd = String(i + 1).padStart(2, "0");
+                          return { value: dd, label: `${dd}` };
+                        }
+                      )}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <CustomSelect
+                      size="sm"
+                      ariaLabel="Select Cash Month"
+                      value={adjDate.slice(0, 7) || billingMonth}
+                      onChange={(ym) => {
+                        const maxD = getDaysInMonth(ym);
+                        const curD = Math.min(maxD, Number(adjDate.slice(8, 10) || 1));
+                        setAdjDate(`${ym}-${String(curD).padStart(2, "0")}`);
+                      }}
+                      options={monthOptions}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {(() => {
+              const selectedAdjRow =
+                staff.find((r) => r.teacher.id === adjTeacherId) || null;
+              if (!selectedAdjRow) return null;
+              const cashTaken = selectedAdjRow.adjustments
+                .filter((a) => a.kind === "ADVANCE")
+                .reduce((sum, a) => sum + a.deductionAmount, 0);
+              return (
+                <div className="grid grid-cols-3 gap-2 rounded-2xl border border-amber-200 bg-amber-50/80 p-3 text-center">
+                  <div>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Base Salary</p>
+                    <p className="text-xs sm:text-sm font-extrabold text-[#0F2942]">
+                      {fmt(selectedAdjRow.breakdown.baseSalary)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-amber-700 uppercase">Cash Taken</p>
+                    <p className="text-xs sm:text-sm font-extrabold text-amber-800">
+                      {fmt(cashTaken)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold text-emerald-700 uppercase">Remaining Net</p>
+                    <p className="text-xs sm:text-sm font-extrabold text-emerald-800">
+                      {fmt(selectedAdjRow.breakdown.netPayable)}
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div className="flex gap-1.5 min-w-0">
+                <input
+                  type="number"
+                  min={1}
+                  step={100}
+                  value={adjAmount}
+                  onChange={(e) => setAdjAmount(e.target.value)}
+                  placeholder="Amount ₹"
+                  className="h-10.5 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-[#0F2942]"
+                />
+                <div className="w-28 shrink-0">
+                  <CustomSelect
+                    size="sm"
+                    ariaLabel="Cash Payment Mode"
+                    value={adjPayMode}
+                    onChange={(v) => setAdjPayMode(v)}
+                    options={[
+                      { value: "Offline (Cash)", label: "Cash" },
+                      { value: "Online (UPI / Bank)", label: "UPI" },
+                    ]}
+                  />
+                </div>
+              </div>
+              <input
+                type="text"
+                value={adjNote}
+                onChange={(e) => setAdjNote(e.target.value)}
+                placeholder="Note (e.g. By-hand advance)"
+                className="min-w-0 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
+              />
+              <button
+                type="submit"
+                disabled={busyId === "add-cash"}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Give By-Hand Cash</span>
+              </button>
+            </div>
+          </form>
+
+          {/* By-Hand Cash Ledger for This Month */}
+          <div className="space-y-2">
+            <h4 className="px-1 text-xs font-extrabold uppercase tracking-wider text-slate-500">
+              By-Hand Cash History ({formatMonthTitle(billingMonth)})
+            </h4>
+            {staff.flatMap((r) =>
+              r.adjustments
+                .filter((a) => a.kind === "ADVANCE")
+                .map((a) => (
+                  <div
+                    key={a.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-white px-4 py-2.5 text-xs"
+                  >
+                    <div>
+                      <span className="font-extrabold text-[#0F2942]">{r.teacher.fullName}</span>
+                      <span className="mx-1.5 text-slate-300">•</span>
+                      <span className="font-bold text-amber-800">By-Hand Cash</span>
+                      <span className="mx-1.5 text-slate-300">•</span>
+                      <span className="text-slate-600">{a.entryDate}</span>
+                      {a.note && <span className="ml-2 text-slate-500">({a.note})</span>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-extrabold text-amber-700">
+                        - {fmt(a.deductionAmount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void postAction({ action: "delete_adjustment", id: a.id }, `del-${a.id}`)
+                        }
+                        className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
             )}
           </div>
         </div>
