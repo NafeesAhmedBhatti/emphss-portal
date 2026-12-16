@@ -70,28 +70,20 @@ export async function GET(request: Request) {
   const caps = getSalaryCapabilities(authz);
   const canManage = caps.canViewPayroll;
 
-  if (canManage) {
-    await ensureDefaultSupportStaff();
-  }
-
-  const settings = await prisma.schoolSettings.findUnique({
-    where: { id: "main" },
-    select: {
-      currentSession: true,
-      salarySchoolStart: true,
-      salarySchoolEnd: true,
-    },
-  });
-
-  const schoolStart = settings?.salarySchoolStart || "08:20";
-  const schoolEnd = settings?.salarySchoolEnd || "14:00";
-
   const teacherWhere = canManage
     ? { isActive: true }
     : { id: authz.teacher?.id || "__none__", isActive: true };
 
-  const [teachers, supportStaffList, leaves, adjustments, invoices] =
+  const [settings, teachers, initialSupportStaffList, leaves, adjustments, invoices] =
     await Promise.all([
+      prisma.schoolSettings.findUnique({
+        where: { id: "main" },
+        select: {
+          currentSession: true,
+          salarySchoolStart: true,
+          salarySchoolEnd: true,
+        },
+      }),
       prisma.teacher.findMany({
         where: teacherWhere,
         orderBy: [{ fullName: "asc" }],
@@ -140,6 +132,25 @@ export async function GET(request: Request) {
         orderBy: [{ teacherName: "asc" }],
       }),
     ]);
+
+  let supportStaffList = initialSupportStaffList;
+  if (canManage && supportStaffList.length === 0) {
+    await ensureDefaultSupportStaff();
+    supportStaffList = await prisma.supportStaff.findMany({
+      where: { isActive: true },
+      orderBy: [{ staffType: "asc" }, { fullName: "asc" }],
+      select: {
+        id: true,
+        staffCode: true,
+        fullName: true,
+        staffType: true,
+        monthlySalary: true,
+      },
+    });
+  }
+
+  const schoolStart = settings?.salarySchoolStart || "08:20";
+  const schoolEnd = settings?.salarySchoolEnd || "14:00";
 
   const invoiceMap = new Map(invoices.map((inv) => [inv.teacherId, inv]));
 
