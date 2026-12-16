@@ -31,7 +31,7 @@ const NAV_ITEMS = [
   { href: "/admin/leaves", label: "Teacher Leaves", shortLabel: "Leaves", icon: CalendarCheck2 },
   { href: "/admin/award-rolls", label: "Award Rolls", shortLabel: "Results", icon: ClipboardList },
   { href: "/admin/finance", label: "Fees & Budget", shortLabel: "Fees", icon: Wallet },
-  { href: "/admin/salary", label: "Staff Salary", shortLabel: "Salary", icon: Banknote },
+  { href: "/admin/salary", label: "School Payroll", shortLabel: "Payroll", icon: Banknote },
   { href: "/admin/settings", label: "Notices & Alerts", shortLabel: "Notices", icon: Bell },
   { href: "/admin/promotion", label: "Class Promotion", shortLabel: "Promote", icon: TrendingUp },
   { href: "/admin/ai-control", label: "AI Control", shortLabel: "AI", icon: Bot },

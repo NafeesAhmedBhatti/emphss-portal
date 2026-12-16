@@ -1180,7 +1180,7 @@ export function TeacherPortalClient({
                 }`}
               >
                 <Banknote className="h-3.5 w-3.5" />
-                Staff Payroll
+                School Payroll
               </button>
             )}
           </div>
@@ -1400,7 +1400,7 @@ export function TeacherPortalClient({
                 }`}
               >
                 <Banknote className="h-4 w-4" />
-                Staff Payroll
+                School Payroll
               </button>
             )}
               <Link

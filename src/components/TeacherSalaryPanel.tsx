@@ -819,14 +819,14 @@ export default function TeacherSalaryPanel({
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "bold 21px Arial, sans-serif";
       ctx.fillText(
-        `CONSOLIDATED STAFF SALARY SHEET — ${formatMonthTitle(billingMonth).toUpperCase()}`,
+        `CONSOLIDATED SCHOOL PAYROLL (STAFF, DRIVERS & PEONS) — ${formatMonthTitle(billingMonth).toUpperCase()}`,
         680,
         156
       );
       ctx.fillStyle = "#CBD5E1";
       ctx.font = "500 17px Arial, sans-serif";
       ctx.fillText(
-        `Fee & Accounts Section (Mr. Aaqib Abbas Bhatti)  •  ${salariedStaff.length} Staff Member(s)`,
+        `Fee & Accounts Section (Mr. Aaqib Abbas Bhatti)  •  ${salariedStaff.length} Member(s) (Teachers, Drivers & Peons)`,
         680,
         192
       );
@@ -838,7 +838,7 @@ export default function TeacherSalaryPanel({
       ctx.fillStyle = "#FCD34D";
       ctx.font = "bold 18px Arial, sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText("Teacher / Staff Name", 92, y + 34);
+      ctx.fillText("Name (Staff / Driver / Peon)", 92, y + 34);
       ctx.textAlign = "right";
       ctx.fillText("Base Salary", 640, y + 34);
       ctx.fillText("Leave/Half Cut", 820, y + 34);
@@ -883,7 +883,7 @@ export default function TeacherSalaryPanel({
       ctx.textAlign = "left";
       ctx.fillStyle = "#0F2942";
       ctx.font = "bold 22px Arial, sans-serif";
-      ctx.fillText(`GRAND TOTAL PAYROLL (${salariedStaff.length} STAFF)`, 92, y + 41);
+      ctx.fillText(`GRAND TOTAL PAYROLL (${salariedStaff.length} MEMBERS)`, 92, y + 41);
       ctx.textAlign = "right";
       ctx.font = "bold 26px Arial, sans-serif";
       ctx.fillText(fmt(totalNetPayroll), 1146, y + 42);
@@ -909,10 +909,10 @@ export default function TeacherSalaryPanel({
             </div>
             <div>
               <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                Staff Salary &amp; Monthly Invoices
+                Staff, Drivers &amp; Peons Salary
               </h2>
               <p className="text-[11px] text-slate-500">
-                1 Free Leave/Month • {formatTime12h(schoolStart)} – {formatTime12h(schoolEnd)}
+                All School Payroll • 1 Free Leave/Month • {formatTime12h(schoolStart)} – {formatTime12h(schoolEnd)}
               </p>
             </div>
           </div>
