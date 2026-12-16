@@ -241,6 +241,16 @@ export function FeeManagementWorkspace({
   const [activeTab, setActiveTab] = useState<"setup" | "payments">("setup");
   const [actor, setActor] = useState<ActorInfo | null>(null);
   const [accessError, setAccessError] = useState("");
+  const errorBannerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (accessError && errorBannerRef.current) {
+      errorBannerRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [accessError]);
   const [statusBanner, setStatusBanner] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -658,7 +668,10 @@ export function FeeManagementWorkspace({
       )}
 
       {accessError && (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800">
+        <div
+          ref={errorBannerRef}
+          className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800 shadow-xs"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{accessError}</span>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, User, Wallet } from "lucide-react";
 import {
   StudentDigitalFeeCard,
@@ -44,6 +44,16 @@ export default function ConcessionDemoClient() {
   const [payDate, setPayDate] = useState("2026-12-16");
   const [payMode, setPayMode] = useState("Offline (Cash)");
   const [errorBanner, setErrorBanner] = useState("");
+  const errorBannerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (errorBanner && errorBannerRef.current) {
+      errorBannerRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [errorBanner]);
 
   const febNet = Math.max(0, 2000 - febConcession);
   const febDue = Math.max(0, febNet - febPaid);
@@ -269,7 +279,10 @@ export default function ConcessionDemoClient() {
 
       <main className="mx-auto max-w-4xl px-4 pt-5 space-y-4">
         {errorBanner && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-extrabold text-rose-900">
+          <div
+            ref={errorBannerRef}
+            className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-extrabold text-rose-900 shadow-xs"
+          >
             {errorBanner}
           </div>
         )}

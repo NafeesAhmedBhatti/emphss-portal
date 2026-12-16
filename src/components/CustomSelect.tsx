@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 
 export interface CustomSelectOption {
@@ -39,7 +40,16 @@ export function CustomSelect({
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const selectedItemRef = useRef<HTMLButtonElement | null>(null);
+  const [menuStyle, setMenuStyle] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    minWidth: number;
+    maxWidth: number;
+    maxHeight: number;
+  } | null>(null);
 
   const selectedOption =
     options.find((opt) => opt.value === value) ??
@@ -54,9 +64,11 @@ export function CustomSelect({
     if (!open) return;
 
     function handleOutside(e: MouseEvent | TouchEvent) {
+      const target = e.target as Node;
       if (
         containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
+        !containerRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
       ) {
         setOpen(false);
       }
@@ -78,11 +90,53 @@ export function CustomSelect({
     };
   }, [open]);
 
+  useLayoutEffect(() => {
+    if (!open || !containerRef.current) {
+      setMenuStyle(null);
+      return;
+    }
+
+    function updatePosition() {
+      if (!containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const spaceBelow = vh - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      const openUp =
+        direction === "up" || (spaceBelow < 220 && spaceAbove > spaceBelow);
+
+      const maxWidth = Math.max(180, vw - 24);
+      const minWidth = Math.min(maxWidth, Math.max(rect.width, 130));
+      let left = align === "right" ? rect.right - minWidth : rect.left;
+      left = Math.max(12, Math.min(left, vw - minWidth - 12));
+
+      const avail = openUp ? spaceAbove : spaceBelow;
+      const maxHeight = Math.min(256, Math.max(130, avail - 14));
+
+      setMenuStyle({
+        ...(openUp ? { bottom: vh - rect.top + 6 } : { top: rect.bottom + 6 }),
+        left,
+        minWidth,
+        maxWidth,
+        maxHeight,
+      });
+    }
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open, align, direction]);
+
   useEffect(() => {
-    if (open && selectedItemRef.current) {
+    if (open && menuStyle && selectedItemRef.current) {
       selectedItemRef.current.scrollIntoView({ block: "nearest" });
     }
-  }, [open]);
+  }, [open, menuStyle]);
 
   const triggerPadding =
     size === "sm"
@@ -135,14 +189,28 @@ export function CustomSelect({
         </span>
       </button>
 
-      {open && (
-        <div
-          role="listbox"
-          className={`absolute z-50 max-w-[calc(100vw-2rem)] min-w-full overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-[0_16px_38px_-10px_rgba(15,41,66,0.26)] ring-1 ring-[#0F2942]/10 ${
-            direction === "up" ? "bottom-full mb-1.5" : "top-full mt-1.5"
-          } ${align === "right" ? "right-0" : "left-0"} ${menuClassName}`}
-        >
-          <div className="max-h-60 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
+      {open &&
+        menuStyle &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="listbox"
+            style={{
+              position: "fixed",
+              top: menuStyle.top,
+              bottom: menuStyle.bottom,
+              left: menuStyle.left,
+              minWidth: menuStyle.minWidth,
+              maxWidth: menuStyle.maxWidth,
+              zIndex: 9999,
+            }}
+            className={`overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-[0_16px_38px_-10px_rgba(15,41,66,0.28)] ring-1 ring-[#0F2942]/10 ${menuClassName}`}
+          >
+            <div
+              style={{ maxHeight: menuStyle.maxHeight }}
+              className="space-y-0.5 overflow-y-auto overscroll-contain pr-0.5"
+            >
             {options.map((opt) => {
               const isSelected = selectedOption?.value === opt.value;
               return (
@@ -203,8 +271,9 @@ export function CustomSelect({
               );
             })}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }
