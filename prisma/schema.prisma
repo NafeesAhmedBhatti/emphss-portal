@@ -487,18 +487,33 @@ model CertificateRequest {
   @@index([createdAt])
 }
 
+model SupportStaff {
+  id            String   @id @default(cuid())
+  staffCode     String   @unique // e.g. "EMP-D01", "EMP-P01"
+  fullName      String
+  staffType     String   // "Driver" | "Peon"
+  monthlySalary Int      @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([staffType])
+  @@index([isActive])
+}
+
 model TeacherSalaryAdjustment {
   id              String   @id @default(cuid())
   teacherId       String
   billingMonth    String   // "YYYY-MM"
   entryDate       String   // "YYYY-MM-DD"
-  kind            String   // "FULL_DAY" | "HALF_DAY"
+  kind            String   // "FULL_DAY" | "HALF_DAY" | "ADVANCE"
   departureTime   String   @default("") // e.g. "11:20" for HALF_DAY
   schoolStartTime String   @default("08:20")
   schoolEndTime   String   @default("14:00")
   missedMinutes   Int      @default(0)
   totalMinutes    Int      @default(340)
   deductionAmount Int      @default(0)
+  financeEntryId  String?  // Linked Daily Budget expense for ADVANCE payments
   note            String   @default("")
   recordedBy      String   @default("")
   createdAt       DateTime @default(now())
@@ -515,6 +530,7 @@ model TeacherSalaryInvoice {
   teacherCode        String
   teacherName        String
   roleSummary        String    @default("")
+  staffCategory      String    @default("Teaching") // "Teaching" | "Driver" | "Peon"
   billingMonth       String    // "YYYY-MM"
   baseSalary         Int
   daysInMonth        Int
@@ -527,6 +543,7 @@ model TeacherSalaryInvoice {
   fullDayDeduction   Int       @default(0)
   halfDayCount       Int       @default(0)
   halfDayDeduction   Int       @default(0)
+  advanceDeduction   Int       @default(0)
   totalDeduction     Int       @default(0)
   netPayable         Int
   schoolStartTime    String    @default("08:20")

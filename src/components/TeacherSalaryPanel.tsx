@@ -31,6 +31,7 @@ interface TeacherBasic {
   teacherCode: string;
   fullName: string;
   roleSummary: string;
+  staffCategory?: "Teaching" | "Driver" | "Peon";
   monthlySalary: number;
 }
 
@@ -39,7 +40,7 @@ interface AdjustmentRow {
   teacherId: string;
   billingMonth: string;
   entryDate: string;
-  kind: "FULL_DAY" | "HALF_DAY";
+  kind: "FULL_DAY" | "HALF_DAY" | "ADVANCE";
   departureTime: string;
   schoolStartTime: string;
   schoolEndTime: string;
@@ -69,6 +70,7 @@ interface InvoiceRow {
   fullDayDeduction: number;
   halfDayCount: number;
   halfDayDeduction: number;
+  advanceDeduction?: number;
   totalDeduction: number;
   netPayable: number;
   schoolStartTime: string;
@@ -215,6 +217,15 @@ function SalaryInvoiceModal({
           `${invoice.halfDayCount} half-day(s)`,
           `- ${fmt(invoice.halfDayDeduction)}`,
         ],
+        ...(invoice.advanceDeduction && invoice.advanceDeduction > 0
+          ? ([
+              [
+                "By-Hand Cash / Advance Taken",
+                "Already received in advance",
+                `- ${fmt(invoice.advanceDeduction)}`,
+              ],
+            ] as Array<[string, string, string]>)
+          : []),
         ["Total Deductions", "", `- ${fmt(invoice.totalDeduction)}`],
       ];
 
@@ -389,6 +400,12 @@ function SalaryInvoiceModal({
                 </span>
                 <strong className="text-rose-600">- {fmt(invoice.halfDayDeduction)}</strong>
               </div>
+              {(invoice.advanceDeduction ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-slate-600">By-Hand Cash / Advance Taken</span>
+                  <strong className="text-amber-700">- {fmt(invoice.advanceDeduction)}</strong>
+                </div>
+              )}
               <div className="flex justify-between border-t border-slate-200 pt-2 text-sm">
                 <strong className="text-[#0F2942]">Net Payable Salary</strong>
                 <strong className="text-emerald-700">{fmt(invoice.netPayable)}</strong>
@@ -401,9 +418,11 @@ function SalaryInvoiceModal({
                 {halfDays.map((h, idx) => (
                   <p key={idx} className="text-slate-600">
                     • {h.entryDate}:{" "}
-                    {h.kind === "HALF_DAY"
-                      ? `Left at ${formatTime12h(h.departureTime)} (${h.missedMinutes}m missed) → -${fmt(h.deductionAmount)}`
-                      : "Extra Full-Day Leave"}
+                    {h.kind === "ADVANCE"
+                      ? `By-Hand Cash Taken → -${fmt(h.deductionAmount)}`
+                      : h.kind === "HALF_DAY"
+                        ? `Left at ${formatTime12h(h.departureTime)} (${h.missedMinutes}m missed) → -${fmt(h.deductionAmount)}`
+                        : "Extra Full-Day Leave"}
                     {h.note ? ` (${h.note})` : ""}
                   </p>
                 ))}
@@ -480,12 +499,17 @@ export default function TeacherSalaryPanel({
   );
   const [previewInvoice, setPreviewInvoice] = useState<InvoiceRow | null>(null);
 
-  // Half-Day / Extra Leave Form State
+  // Half-Day / Extra Leave / By-Hand Cash Advance Form State
   const [adjTeacherId, setAdjTeacherId] = useState("");
   const [adjDate, setAdjDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [adjKind, setAdjKind] = useState<"HALF_DAY" | "FULL_DAY">("HALF_DAY");
+  const [adjKind, setAdjKind] = useState<"HALF_DAY" | "FULL_DAY" | "ADVANCE">("HALF_DAY");
   const [adjTime, setAdjTime] = useState("11:20");
+  const [adjAmount, setAdjAmount] = useState("1000");
+  const [adjPayMode, setAdjPayMode] = useState("Offline (Cash)");
   const [adjNote, setAdjNote] = useState("");
+  const [newSupportName, setNewSupportName] = useState("");
+  const [newSupportType, setNewSupportType] = useState<"Driver" | "Peon">("Driver");
+  const [newSupportSalary, setNewSupportSalary] = useState("");
   const [payAllMode, setPayAllMode] = useState<"Offline (Cash)" | "Online (UPI / Bank)">(
     "Offline (Cash)"
   );
@@ -670,14 +694,19 @@ export default function TeacherSalaryPanel({
                 Deduction Details ({formatMonthTitle(billingMonth)})
               </h3>
               <p className="text-xs text-slate-600">
-                Approved Full-Day Leaves: <strong>{myRow.breakdown.approvedLeaveDays}</strong> •
-                Free Monthly Leave Used: <strong>{myRow.breakdown.freeLeaveDays}</strong> •
+                Approved Leaves: <strong>{myRow.breakdown.approvedLeaveDays}</strong> •
+                Free Leave Used: <strong>{myRow.breakdown.freeLeaveDays}</strong> •
                 Half-Days: <strong>{myRow.breakdown.halfDayCount}</strong>
+                {myRow.breakdown.advanceDeduction > 0 && (
+                  <>
+                    {" "}• By-Hand Cash: <strong className="text-amber-700">-{fmt(myRow.breakdown.advanceDeduction)}</strong>
+                  </>
+                )}
               </p>
 
               {myRow.adjustments.length === 0 ? (
                 <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-                  No half-day or extra absence deductions recorded this month.
+                  No half-day, leave, or by-hand cash deductions recorded this month.
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -689,14 +718,20 @@ export default function TeacherSalaryPanel({
                       <div>
                         <span className="font-bold text-[#0F2942]">{a.entryDate}</span>{" "}
                         <span className="text-slate-600">
-                          {a.kind === "HALF_DAY"
-                            ? `• Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
-                            : "• Extra Full-Day Leave"}
+                          {a.kind === "ADVANCE"
+                            ? `• By-Hand Cash Taken (${a.recordedBy || "Aaqib Sir"})`
+                            : a.kind === "HALF_DAY"
+                              ? `• Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
+                              : "• Extra Full-Day Leave"}
                         </span>
                         {a.note && <p className="text-[11px] text-slate-500">{a.note}</p>}
                       </div>
-                      {a.kind === "HALF_DAY" && (
-                        <span className="font-extrabold text-rose-600">
+                      {(a.kind === "HALF_DAY" || a.kind === "ADVANCE") && (
+                        <span
+                          className={`font-extrabold ${
+                            a.kind === "ADVANCE" ? "text-amber-700" : "text-rose-600"
+                          }`}
+                        >
                           - {fmt(a.deductionAmount)}
                         </span>
                       )}
@@ -1033,6 +1068,7 @@ export default function TeacherSalaryPanel({
                         {
                           action: "set_salary",
                           teacherId: row.teacher.id,
+                          staffCategory: row.teacher.staffCategory || "Teaching",
                           monthlySalary: Number(salaryInputs[row.teacher.id] || 0),
                         },
                         `sal-${row.teacher.id}`
@@ -1068,10 +1104,66 @@ export default function TeacherSalaryPanel({
               </div>
             ))}
           </div>
+          {/* Add New Driver / Peon Quick Card */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">
+            <p className="text-xs font-extrabold text-[#0F2942]">
+              Add New Driver or Peon (No Login ID Needed)
+            </p>
+            <div className="grid gap-2 sm:grid-cols-4">
+              <input
+                type="text"
+                value={newSupportName}
+                onChange={(e) => setNewSupportName(e.target.value)}
+                placeholder="Full Name (e.g. Mohd Arif)"
+                className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942]"
+              />
+              <select
+                value={newSupportType}
+                onChange={(e) => setNewSupportType(e.target.value as "Driver" | "Peon")}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942]"
+              >
+                <option value="Driver">Driver</option>
+                <option value="Peon">Peon</option>
+              </select>
+              <div className="flex gap-1.5">
+                <input
+                  type="number"
+                  min={0}
+                  value={newSupportSalary}
+                  onChange={(e) => setNewSupportSalary(e.target.value)}
+                  placeholder="Salary ₹"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-[#0F2942]"
+                />
+                <button
+                  type="button"
+                  disabled={busyId === "add-sup" || !newSupportName.trim()}
+                  onClick={async () => {
+                    const ok = await postAction(
+                      {
+                        action: "add_support_staff",
+                        fullName: newSupportName,
+                        staffType: newSupportType,
+                        monthlySalary: Number(newSupportSalary || 0),
+                      },
+                      "add-sup"
+                    );
+                    if (ok) {
+                      setNewSupportName("");
+                      setNewSupportSalary("");
+                      setFeedback({ type: "ok", text: "Added support staff member!" });
+                    }
+                  }}
+                  className="shrink-0 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-extrabold text-amber-300 disabled:opacity-50"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       ) : subTab === "halfday" ? (
         <div className="space-y-4">
-          {/* Add Half-Day / Extra Leave Form */}
+          {/* Add Half-Day / Extra Leave / By-Hand Cash Form */}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -1082,6 +1174,8 @@ export default function TeacherSalaryPanel({
                   entryDate: adjDate,
                   kind: adjKind,
                   departureTime: adjTime,
+                  amount: Number(adjAmount || 0),
+                  paymentMode: adjPayMode,
                   note: adjNote,
                 },
                 "add-adj"
@@ -1090,43 +1184,51 @@ export default function TeacherSalaryPanel({
                 setAdjNote("");
                 setFeedback({
                   type: "ok",
-                  text: "Attendance adjustment saved & salary updated!",
+                  text:
+                    adjKind === "ADVANCE"
+                      ? "By-Hand Cash recorded, synced to Daily Budget & updated on staff salary!"
+                      : "Attendance adjustment saved & salary updated!",
                 });
               }
             }}
             className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3"
           >
             <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-              Record Half-Day Early Departure or Extra Leave
+              Record Half-Day, Extra Leave{caps.canPayPayroll ? ", or By-Hand Cash" : ""}
             </h3>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
-                  Teacher
+                  Staff Member
                 </label>
                 <CustomSelect
-                  ariaLabel="Select Teacher"
+                  ariaLabel="Select Staff Member"
                   value={adjTeacherId}
                   onChange={(v) => setAdjTeacherId(v)}
                   options={staff.map((r) => ({
                     value: r.teacher.id,
-                    label: `${r.teacher.fullName} (${fmt(r.teacher.monthlySalary)})`,
+                    label: `${r.teacher.fullName} (${r.teacher.roleSummary} • ${fmt(r.teacher.monthlySalary)})`,
                   }))}
                 />
               </div>
 
               <div>
                 <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
-                  Type
+                  Entry Type
                 </label>
                 <CustomSelect
                   ariaLabel="Adjustment Type"
                   value={adjKind}
-                  onChange={(v) => setAdjKind(v as "HALF_DAY" | "FULL_DAY")}
+                  onChange={(v) =>
+                    setAdjKind(v as "HALF_DAY" | "FULL_DAY" | "ADVANCE")
+                  }
                   options={[
                     { value: "HALF_DAY", label: "Half-Day (Time Based Cut)" },
                     { value: "FULL_DAY", label: "Extra Full-Day Leave" },
+                    ...(caps.canPayPayroll
+                      ? [{ value: "ADVANCE", label: "By-Hand Cash / Advance (₹)" }]
+                      : []),
                   ]}
                 />
               </div>
@@ -1145,6 +1247,32 @@ export default function TeacherSalaryPanel({
                   />
                 </div>
               </div>
+
+              {adjKind === "ADVANCE" && (
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+                    By-Hand Cash Amount (₹)
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      step={100}
+                      value={adjAmount}
+                      onChange={(e) => setAdjAmount(e.target.value)}
+                      className="h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-[#0F2942]"
+                    />
+                    <select
+                      value={adjPayMode}
+                      onChange={(e) => setAdjPayMode(e.target.value)}
+                      className="h-10.5 rounded-xl border border-slate-300 bg-slate-50 px-2 text-[11px] font-bold text-[#0F2942]"
+                    >
+                      <option value="Offline (Cash)">Cash</option>
+                      <option value="Online (UPI / Bank)">UPI</option>
+                    </select>
+                  </div>
+                </div>
+              )}
 
               {adjKind === "HALF_DAY" && (
                 <div>
@@ -1227,30 +1355,38 @@ export default function TeacherSalaryPanel({
                       {r.teacher.fullName} • {a.entryDate}
                     </p>
                     <p className="text-slate-600">
-                      {a.kind === "HALF_DAY"
-                        ? `Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
-                        : "Extra Full-Day Leave"}
+                      {a.kind === "ADVANCE"
+                        ? `By-Hand Cash Taken (Deducted from month-end net)`
+                        : a.kind === "HALF_DAY"
+                          ? `Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
+                          : "Extra Full-Day Leave"}
                       {a.note ? ` — ${a.note}` : ""}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {a.kind === "HALF_DAY" && (
-                      <span className="font-extrabold text-rose-600">
+                    {(a.kind === "HALF_DAY" || a.kind === "ADVANCE") && (
+                      <span
+                        className={`font-extrabold ${
+                          a.kind === "ADVANCE" ? "text-amber-700" : "text-rose-600"
+                        }`}
+                      >
                         - {fmt(a.deductionAmount)}
                       </span>
                     )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void postAction(
-                          { action: "delete_adjustment", id: a.id },
-                          `del-${a.id}`
-                        )
-                      }
-                      className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {(a.kind !== "ADVANCE" || caps.canPayPayroll) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void postAction(
+                            { action: "delete_adjustment", id: a.id },
+                            `del-${a.id}`
+                          )
+                        }
+                        className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))

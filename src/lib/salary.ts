@@ -170,6 +170,7 @@ export interface SalaryBreakdownResult {
   fullDayDeduction: number;
   halfDayCount: number;
   halfDayDeduction: number;
+  advanceDeduction: number;
   totalDeduction: number;
   netPayable: number;
 }
@@ -180,6 +181,7 @@ export function computeMonthlySalaryBreakdown(params: {
   approvedLeaveDays: number;
   manualFullDays: number;
   halfDayDeductions: number[];
+  advanceDeductions?: number[];
 }): SalaryBreakdownResult {
   const daysInMonth = getDaysInMonth(params.billingMonth);
   const baseSalary = Math.max(0, Math.round(params.baseSalary || 0));
@@ -196,7 +198,14 @@ export function computeMonthlySalaryBreakdown(params: {
     params.halfDayDeductions.reduce((acc, v) => acc + Math.max(0, v), 0)
   );
 
-  const totalDeduction = Math.min(baseSalary, fullDayDeduction + halfDayDeduction);
+  const advanceDeduction = Math.round(
+    (params.advanceDeductions || []).reduce((acc, v) => acc + Math.max(0, v), 0)
+  );
+
+  const totalDeduction = Math.min(
+    baseSalary,
+    fullDayDeduction + halfDayDeduction + advanceDeduction
+  );
   const netPayable = Math.max(0, baseSalary - totalDeduction);
 
   return {
@@ -212,6 +221,7 @@ export function computeMonthlySalaryBreakdown(params: {
     fullDayDeduction,
     halfDayCount,
     halfDayDeduction,
+    advanceDeduction,
     totalDeduction,
     netPayable,
   };
