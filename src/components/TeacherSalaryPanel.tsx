@@ -445,7 +445,10 @@ export default function TeacherSalaryPanel({
   const [adjKind, setAdjKind] = useState<"HALF_DAY" | "FULL_DAY">("HALF_DAY");
   const [adjTime, setAdjTime] = useState("11:20");
   const [adjNote, setAdjNote] = useState("");
-  const [payModeMap, setPayModeMap] = useState<Record<string, string>>({});
+  const [payAllMode, setPayAllMode] = useState<"Offline (Cash)" | "Online (UPI / Bank)">(
+    "Offline (Cash)"
+  );
+  const [downloadingSheet, setDownloadingSheet] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -666,7 +669,114 @@ export default function TeacherSalaryPanel({
   // VIEW 2: MANAGEMENT PAYROLL DESK (Admin + Principal + Aaqib + Khalid)
   // =========================================================================
   const allInvoices = staff.filter((s) => s.invoice !== null).map((s) => s.invoice!);
-  const totalNetPayroll = staff.reduce((acc, s) => acc + s.breakdown.netPayable, 0);
+  const salariedStaff = staff.filter((s) => (s.teacher.monthlySalary || 0) > 0);
+  const unpaidStaff = salariedStaff.filter((s) => s.invoice?.status !== "PAID");
+  const unpaidTotal = unpaidStaff.reduce((acc, s) => acc + s.breakdown.netPayable, 0);
+  const totalNetPayroll = salariedStaff.reduce((acc, s) => acc + s.breakdown.netPayable, 0);
+  const allPaid = salariedStaff.length > 0 && unpaidStaff.length === 0;
+
+  async function handleDownloadConsolidatedSheet() {
+    setDownloadingSheet(true);
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1240;
+      canvas.height = 1754;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, 1240, 1754);
+      ctx.strokeStyle = "#0F2942";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(40, 40, 1160, 1674);
+
+      ctx.fillStyle = "#0F2942";
+      ctx.fillRect(40, 40, 1160, 185);
+      ctx.fillStyle = "#FCD34D";
+      ctx.font = "bold 32px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 620, 110);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 22px Arial, sans-serif";
+      ctx.fillText(
+        `CONSOLIDATED STAFF SALARY INVOICE SHEET — ${formatMonthTitle(billingMonth).toUpperCase()}`,
+        620,
+        156
+      );
+      ctx.fillStyle = "#CBD5E1";
+      ctx.font = "500 17px Arial, sans-serif";
+      ctx.fillText(
+        `Prepared for Fee & Accounts Section (Mr. Aaqib Abbas Bhatti)  •  ${salariedStaff.length} Staff Member(s)`,
+        620,
+        192
+      );
+
+      // Table Header
+      let y = 260;
+      ctx.fillStyle = "#0F2942";
+      ctx.fillRect(72, y, 1096, 54);
+      ctx.fillStyle = "#FCD34D";
+      ctx.font = "bold 18px Arial, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("Teacher / Staff Name", 92, y + 34);
+      ctx.textAlign = "right";
+      ctx.fillText("Base Salary", 640, y + 34);
+      ctx.fillText("Leave/Half Cut", 820, y + 34);
+      ctx.fillText("Net Payable", 1010, y + 34);
+      ctx.fillText("Status", 1146, y + 34);
+      y += 54;
+
+      for (const row of salariedStaff.slice(0, 20)) {
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(72, y, 1096, 54);
+        ctx.strokeStyle = "#E2E8F0";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(72, y, 1096, 54);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#0F2942";
+        ctx.font = "bold 18px Arial, sans-serif";
+        ctx.fillText(row.teacher.fullName, 92, y + 34);
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#334155";
+        ctx.font = "600 18px Arial, sans-serif";
+        ctx.fillText(fmt(row.breakdown.baseSalary), 640, y + 34);
+        ctx.fillStyle = row.breakdown.totalDeduction > 0 ? "#BE123C" : "#64748B";
+        ctx.fillText(`- ${fmt(row.breakdown.totalDeduction)}`, 820, y + 34);
+        ctx.fillStyle = "#047857";
+        ctx.font = "bold 19px Arial, sans-serif";
+        ctx.fillText(fmt(row.breakdown.netPayable), 1010, y + 34);
+        ctx.fillStyle = row.invoice?.status === "PAID" ? "#047857" : "#B45309";
+        ctx.font = "bold 16px Arial, sans-serif";
+        ctx.fillText(row.invoice?.status === "PAID" ? "PAID" : "PENDING", 1146, y + 34);
+        y += 54;
+      }
+
+      // Grand Total
+      y += 14;
+      ctx.fillStyle = "#FEF3C7";
+      ctx.fillRect(72, y, 1096, 66);
+      ctx.strokeStyle = "#D97706";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(72, y, 1096, 66);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#0F2942";
+      ctx.font = "bold 22px Arial, sans-serif";
+      ctx.fillText(`GRAND TOTAL PAYROLL (${salariedStaff.length} STAFF)`, 92, y + 41);
+      ctx.textAlign = "right";
+      ctx.font = "bold 26px Arial, sans-serif";
+      ctx.fillText(fmt(totalNetPayroll), 1146, y + 42);
+
+      const url = canvas.toDataURL("image/jpeg", 0.93);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `EMPHSS-Monthly-Salary-Sheet-${billingMonth}.jpg`;
+      a.click();
+    } finally {
+      setDownloadingSheet(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -1049,137 +1159,164 @@ export default function TeacherSalaryPanel({
           </div>
         </div>
       ) : (
-        /* TAB 3: MONTHLY SALARY INVOICES (Sent to Mr. Aaqib Sir) */
+        /* TAB 3: CONSOLIDATED MONTHLY SALARY INVOICE SHEET + 1-CLICK PAY ALL (Mr. Aaqib Sir Desk) */
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-            <div className="flex items-center gap-2.5">
-              <Users className="h-5 w-5 text-[#0F2942]" />
-              <div>
-                <p className="text-xs sm:text-sm font-extrabold text-[#0F2942]">
-                  Month-End Salary Invoices ({formatMonthTitle(billingMonth)})
-                </p>
-                <p className="text-[11px] text-slate-600">
-                  Generate invoices for all staff &amp; send directly to Mr. Aaqib Sir &amp; Teachers
-                </p>
+          {/* Top Master Action Bar: 1 Button to Pay All Staff & Dispatch Personal Slips */}
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Users className="h-5 w-5 text-[#0F2942] shrink-0" />
+                <div>
+                  <p className="text-xs sm:text-sm font-extrabold text-[#0F2942]">
+                    Consolidated Salary Sheet — {formatMonthTitle(billingMonth)}
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    One click pays all staff, syncs Daily Budget, &amp; sends personal Salary Slips to every teacher&apos;s ID
+                  </p>
+                </div>
               </div>
-            </div>
-            <button
-              type="button"
-              disabled={busyId === "gen-inv"}
-              onClick={async () => {
-                const res = await postAction(
-                  { action: "generate_invoices", billingMonth },
-                  "gen-inv"
-                );
-                if (res) {
-                  setFeedback({
-                    type: "ok",
-                    text: `Generated ${res.generatedCount} salary invoice(s) for ${formatMonthTitle(billingMonth)}!`,
-                  });
-                }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 shadow-xs hover:bg-[#163B5E] disabled:opacity-60"
-            >
-              {busyId === "gen-inv" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <FileText className="h-4 w-4" />
-              )}
-              <span>Generate Month-End Invoices</span>
-            </button>
-          </div>
 
-          {allInvoices.length === 0 ? (
-            <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-              No salary invoices generated for {formatMonthTitle(billingMonth)} yet. Set teacher salaries first, then click &quot;Generate Month-End Invoices&quot;.
+              <button
+                type="button"
+                disabled={downloadingSheet || salariedStaff.length === 0}
+                onClick={handleDownloadConsolidatedSheet}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>{downloadingSheet ? "Saving..." : "Download Full Sheet (JPG)"}</span>
+              </button>
             </div>
-          ) : (
-            <div className="space-y-2.5">
-              {allInvoices.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-extrabold text-[#0F2942]">
-                        {inv.teacherName}
-                      </span>
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        ({inv.invoiceNo})
-                      </span>
-                      {inv.status === "PAID" ? (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Paid ({inv.paymentMode})
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
-                          Pending Payment
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-slate-600">
-                      Base: {fmt(inv.baseSalary)} • Deductions:{" "}
-                      <span className="text-rose-600 font-bold">- {fmt(inv.totalDeduction)}</span> •{" "}
-                      <strong className="text-emerald-700">Net Payable: {fmt(inv.netPayable)}</strong>
-                    </p>
-                  </div>
 
+            {salariedStaff.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-amber-200/80 pt-3">
+                <div className="text-xs">
+                  <span className="font-semibold text-slate-600">Total Monthly Payroll: </span>
+                  <strong className="text-sm text-[#0F2942]">{fmt(totalNetPayroll)}</strong>
+                  <span className="ml-2 text-[11px] font-bold text-slate-500">
+                    ({salariedStaff.length - unpaidStaff.length}/{salariedStaff.length} Paid)
+                  </span>
+                </div>
+
+                {allPaid ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>All Staff Paid for {formatMonthTitle(billingMonth)} ✓</span>
+                  </span>
+                ) : (
                   <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={payAllMode}
+                      onChange={(e) =>
+                        setPayAllMode(
+                          e.target.value as "Offline (Cash)" | "Online (UPI / Bank)"
+                        )
+                      }
+                      className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-[#0F2942]"
+                    >
+                      <option value="Offline (Cash)">Cash</option>
+                      <option value="Online (UPI / Bank)">Online / UPI</option>
+                    </select>
                     <button
                       type="button"
-                      onClick={() => setPreviewInvoice(inv)}
-                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100"
+                      disabled={busyId === "pay-all"}
+                      onClick={async () => {
+                        const res = await postAction(
+                          {
+                            action: "pay_all",
+                            billingMonth,
+                            paymentMode: payAllMode,
+                          },
+                          "pay-all"
+                        );
+                        if (res) {
+                          setFeedback({
+                            type: "ok",
+                            text: `Paid ${res.paidCount} teacher(s) (${fmt(res.totalPaid)}), synced Daily Budget, & sent personal Salary Slips to all teachers!`,
+                          });
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
                     >
-                      <FileText className="h-3.5 w-3.5" />
-                      <span>Invoice</span>
+                      {busyId === "pay-all" ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-4 w-4" />
+                      )}
+                      <span>Pay All Staff Salaries ({fmt(unpaidTotal)})</span>
                     </button>
-
-                    {inv.status !== "PAID" && (
-                      <>
-                        <select
-                          value={payModeMap[inv.id] || "Offline (Cash)"}
-                          onChange={(e) =>
-                            setPayModeMap((prev) => ({
-                              ...prev,
-                              [inv.id]: e.target.value,
-                            }))
-                          }
-                          className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-bold text-[#0F2942]"
-                        >
-                          <option value="Offline (Cash)">Cash</option>
-                          <option value="Online (UPI / Bank)">Online / UPI</option>
-                        </select>
-                        <button
-                          type="button"
-                          disabled={busyId === `pay-${inv.id}`}
-                          onClick={async () => {
-                            const res = await postAction(
-                              {
-                                action: "mark_paid",
-                                invoiceId: inv.id,
-                                paymentMode: payModeMap[inv.id] || "Offline (Cash)",
-                              },
-                              `pay-${inv.id}`
-                            );
-                            if (res) {
-                              setFeedback({
-                                type: "ok",
-                                text: `Paid ${fmt(inv.netPayable)} to ${inv.teacherName} & synced to Daily Budget!`,
-                              });
-                            }
-                          }}
-                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>Mark Paid</span>
-                        </button>
-                      </>
-                    )}
                   </div>
-                </div>
-              ))}
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Consolidated List of ALL Salaried Teachers (Visible in One Place for Aaqib Sir) */}
+          {salariedStaff.length === 0 ? (
+            <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+              No teacher salaries configured yet. Go to <strong>1. Staff Salaries</strong> and set each teacher&apos;s monthly salary first.
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+              <div className="divide-y divide-slate-100">
+                {salariedStaff.map((row) => {
+                  const inv = row.invoice;
+                  const isPaid = inv?.status === "PAID";
+                  return (
+                    <div
+                      key={row.teacher.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-extrabold text-[#0F2942]">
+                            {row.teacher.fullName}
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            • {row.teacher.roleSummary}
+                          </span>
+                          {isPaid ? (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Paid
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                              Pending
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          Base: {fmt(row.breakdown.baseSalary)} • Deduction:{" "}
+                          <span className="font-bold text-rose-600">
+                            - {fmt(row.breakdown.totalDeduction)}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span className="text-sm font-black text-emerald-700">
+                          {fmt(row.breakdown.netPayable)}
+                        </span>
+                        {inv && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewInvoice(inv)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-[#0F2942] hover:bg-slate-100"
+                          >
+                            <FileText className="h-3 w-3" />
+                            <span>Slip</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between border-t-2 border-amber-400 bg-amber-50/70 px-4 py-3 text-xs sm:text-sm font-extrabold text-[#0F2942]">
+                <span>GRAND TOTAL ({salariedStaff.length} TEACHERS)</span>
+                <span>{fmt(totalNetPayroll)}</span>
+              </div>
             </div>
           )}
         </div>
