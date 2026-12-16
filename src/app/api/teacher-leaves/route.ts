@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { verifySameOrigin } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  }
   const session = await getSession();
   if (!session || session.role !== "teacher" || !session.teacherId) {
     return NextResponse.json(

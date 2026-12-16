@@ -20,7 +20,7 @@ import { AboutFaqAccordion, type FaqItem } from "@/components/AboutFaqAccordion"
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "About School | EMPHSS Bawli",
+  title: "About School",
   description:
     "Learn about English Medium Public Higher Secondary School (EMPHSS), Bawli (Saaj, Thana Mandi, Rajouri, J&K) — JKBOSE Affiliated, Nursery to Class 12th, Academic Wings, School Bus Routes, and Parent FAQs.",
 };
