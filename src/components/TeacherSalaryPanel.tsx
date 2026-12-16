@@ -332,26 +332,45 @@ function SalaryInvoiceModal({
         </div>
 
         <div className="p-4 sm:p-5 space-y-4">
-          <div className="rounded-2xl border-2 border-[#0F2942] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-              <div>
-                <p className="text-sm font-extrabold text-[#0F2942]">
-                  {invoice.teacherName}
+          <div className="rounded-2xl border-2 border-[#0F2942] bg-white overflow-hidden">
+            {/* Official School Header with Royal Crest Logo */}
+            <div className="flex items-center gap-3 bg-[#0F2942] px-4 py-3 text-white">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/emphss-crest-v3.png?v=5"
+                alt="EMPHSS Crest"
+                className="h-11 w-11 shrink-0 rounded-full bg-white/10 p-0.5 object-contain"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-heading text-xs sm:text-sm font-extrabold text-amber-300 tracking-wide leading-tight">
+                  ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL
                 </p>
-                <p className="text-[11px] text-slate-500">
-                  {invoice.teacherCode} • {invoice.roleSummary}
+                <p className="mt-0.5 text-[10px] text-blue-100/90">
+                  Bawli, Saaj, Thana Mandi, Rajouri (J&amp;K) • Official Staff Salary Slip
                 </p>
               </div>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                  invoice.status === "PAID"
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-amber-100 text-amber-900"
-                }`}
-              >
-                {invoice.status === "PAID" ? "PAID ✓" : "PENDING PAYMENT"}
-              </span>
             </div>
+
+            <div className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div>
+                  <p className="text-sm font-extrabold text-[#0F2942]">
+                    {invoice.teacherName}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {invoice.teacherCode} • {invoice.roleSummary} • {formatMonthTitle(invoice.billingMonth)}
+                  </p>
+                </div>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold shrink-0 ${
+                    invoice.status === "PAID"
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-amber-100 text-amber-900"
+                  }`}
+                >
+                  {invoice.status === "PAID" ? "PAID ✓" : "PENDING"}
+                </span>
+              </div>
 
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between">
@@ -390,6 +409,12 @@ function SalaryInvoiceModal({
                 ))}
               </div>
             )}
+
+            <div className="flex items-center justify-between border-t border-slate-200 pt-2.5 text-[10.5px] font-bold text-[#0F2942]">
+              <span>Accountant (Mr. Aaqib Abbas)</span>
+              <span>Principal (Mr. Kafayat Hussain)</span>
+            </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
