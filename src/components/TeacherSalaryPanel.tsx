@@ -834,15 +834,15 @@ export default function TeacherSalaryPanel({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <input
               type="month"
               value={billingMonth}
               onChange={(e) => setBillingMonth(e.target.value)}
               className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942]"
             />
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-extrabold text-emerald-800">
-              Total Net: {fmt(totalNetPayroll)}
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-extrabold text-emerald-800 whitespace-nowrap">
+              Payroll: {fmt(totalNetPayroll)}
             </div>
           </div>
         </div>
@@ -852,35 +852,35 @@ export default function TeacherSalaryPanel({
           <button
             type="button"
             onClick={() => setSubTab("setup")}
-            className={`rounded-xl px-2 py-2 text-[11px] sm:text-xs font-extrabold transition ${
+            className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition text-center ${
               subTab === "setup"
                 ? "bg-[#0F2942] text-amber-300 shadow-xs"
                 : "text-slate-600 hover:bg-white"
             }`}
           >
-            1. Staff Salaries
+            Set Salaries
           </button>
           <button
             type="button"
             onClick={() => setSubTab("halfday")}
-            className={`rounded-xl px-2 py-2 text-[11px] sm:text-xs font-extrabold transition ${
+            className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition text-center ${
               subTab === "halfday"
                 ? "bg-[#0F2942] text-amber-300 shadow-xs"
                 : "text-slate-600 hover:bg-white"
             }`}
           >
-            2. Half-Day / Leave
+            Half-Day
           </button>
           <button
             type="button"
             onClick={() => setSubTab("invoices")}
-            className={`rounded-xl px-2 py-2 text-[11px] sm:text-xs font-extrabold transition ${
+            className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition text-center ${
               subTab === "invoices"
                 ? "bg-[#0F2942] text-amber-300 shadow-xs"
                 : "text-slate-600 hover:bg-white"
             }`}
           >
-            3. Invoices ({allInvoices.length})
+            Pay Sheet ({salariedStaff.length})
           </button>
         </div>
 
@@ -1019,11 +1019,15 @@ export default function TeacherSalaryPanel({
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-slate-100 pt-2">
-                  <span>Per Day: ₹{row.breakdown.perDayRate}</span>
-                  <span>
-                    Leaves: {row.breakdown.totalFullDays}d (Cut: {row.breakdown.chargeableFullDays}d) • Half-Days: {row.breakdown.halfDayCount}
-                  </span>
+                <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5 text-[11px]">
+                  <div className="rounded-xl bg-slate-50 px-2.5 py-1.5">
+                    <span className="text-slate-500">Per Day:</span>{" "}
+                    <strong className="text-[#0F2942]">₹{row.breakdown.perDayRate}</strong>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-2.5 py-1.5 text-right">
+                    <span className="text-slate-500">Cut:</span>{" "}
+                    <strong className="text-rose-600">-{fmt(row.breakdown.totalDeduction)}</strong>
+                  </div>
                 </div>
               </div>
             ))}
