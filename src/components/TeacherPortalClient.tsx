@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Award,
   BadgeCheck,
+  Banknote,
   BarChart3,
   BellRing,
   BookOpen,
@@ -51,6 +52,7 @@ import {
   type CertificateStudent,
 } from "@/components/StudentCertificateModal";
 import RecordCertificateQueuePanel from "@/components/RecordCertificateQueuePanel";
+import TeacherSalaryPanel from "@/components/TeacherSalaryPanel";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { ClassMarksCardsPanel } from "@/components/ClassMarksCardsPanel";
 import { TeacherStaffNoticesBoard } from "@/components/TeacherStaffNoticesBoard";
@@ -248,6 +250,8 @@ export function TeacherPortalClient({
     | "marks-cards"
     | "homework"
     | "certificates"
+    | "salary"
+    | "payroll"
     | "leave"
     | "admissions"
     | "finance"
@@ -1153,6 +1157,32 @@ export function TeacherPortalClient({
                 {canManageFinance ? "Accounts & Budget" : "Finance Monitor"}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setActiveTab("salary")}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                activeTab === "salary"
+                  ? "bg-amber-500 text-[#0F2942]"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <Banknote className="h-3.5 w-3.5" />
+              My Salary
+            </button>
+            {(role === "admin" || canAccessSchoolMonitor || canMonitorFinance) && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("payroll")}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                  activeTab === "payroll"
+                    ? "bg-amber-500 text-[#0F2942]"
+                    : "text-amber-200 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <Banknote className="h-3.5 w-3.5" />
+                Staff Payroll
+              </button>
+            )}
           </div>
         </div>
 
@@ -1340,7 +1370,39 @@ export function TeacherPortalClient({
                   <Wallet className="h-4 w-4" />
                   {canManageFinance ? "Accounts & Budget" : "Finance Monitor"}
                 </button>
-              )}
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("salary");
+                setMobileMenuOpen(false);
+              }}
+              className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                activeTab === "salary"
+                  ? "bg-amber-500 text-[#0F2942]"
+                  : "text-slate-200 hover:bg-white/10"
+              }`}
+            >
+              <Banknote className="h-4 w-4" />
+              My Salary
+            </button>
+            {(role === "admin" || canAccessSchoolMonitor || canMonitorFinance) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("payroll");
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                  activeTab === "payroll"
+                    ? "bg-amber-500 text-[#0F2942]"
+                    : "text-amber-200 hover:bg-white/10"
+                }`}
+              >
+                <Banknote className="h-4 w-4" />
+                Staff Payroll
+              </button>
+            )}
               <Link
                 href="/"
                 onClick={() => setMobileMenuOpen(false)}
@@ -2277,6 +2339,19 @@ export function TeacherPortalClient({
       {activeTab === "finance" && canMonitorFinance && (
         <AdminFeesBudgetHub readOnly={!canManageFinance} />
       )}
+
+      {activeTab === "salary" && (
+        <div className="mb-20">
+          <TeacherSalaryPanel mode="my-salary" />
+        </div>
+      )}
+
+      {activeTab === "payroll" &&
+        (role === "admin" || canAccessSchoolMonitor || canMonitorFinance) && (
+          <div className="mb-20">
+            <TeacherSalaryPanel mode="manage" />
+          </div>
+        )}
 
       {/* TAB: Class Homework Diary */}
       {activeTab === "homework" && (

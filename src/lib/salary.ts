@@ -1,0 +1,165 @@
+import type { AuthorizedTeacherContext } from "@/lib/teacher-authz";
+
+export function hasSalaryManagementAccess(
+  authz: AuthorizedTeacherContext | null
+): boolean {
+  if (!authz) return false;
+  if (authz.isAdmin) return true;
+  if (!authz.teacher) return false;
+  const role = (authz.teacher.roleSummary || "").trim().toLowerCase();
+  return (
+    role.includes("principal") ||
+    role.includes("fee") ||
+    role.includes("accountant") ||
+    role.includes("record")
+  );
+}
+
+export function getDaysInMonth(billingMonth: string): number {
+  const m = billingMonth.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return 30;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  if (month < 1 || month > 12) return 30;
+  return new Date(year, month, 0).getDate();
+}
+
+export function parseTimeToMinutes(hhmm: string): number | null {
+  const m = (hhmm || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+  return h * 60 + min;
+}
+
+export function formatTime12h(hhmm: string): string {
+  const mins = parseTimeToMinutes(hhmm);
+  if (mins === null) return hhmm;
+  const h24 = Math.floor(mins / 60);
+  const m = mins % 60;
+  const suffix = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
+export function calculateHalfDayMetrics(params: {
+  baseSalary: number;
+  daysInMonth: number;
+  departureTime: string;
+  schoolStartTime: string;
+  schoolEndTime: string;
+}): {
+  missedMinutes: number;
+  totalMinutes: number;
+  deductionAmount: number;
+} {
+  const startM = parseTimeToMinutes(params.schoolStartTime) ?? 8 * 60 + 20;
+  const endM = parseTimeToMinutes(params.schoolEndTime) ?? 14 * 60;
+  const totalMinutes = Math.max(60, endM - startM);
+  const depM = parseTimeToMinutes(params.departureTime);
+  if (depM === null) {
+    return { missedMinutes: 0, totalMinutes, deductionAmount: 0 };
+  }
+  const clampedDep = Math.max(startM, Math.min(endM, depM));
+  const missedMinutes = Math.max(0, endM - clampedDep);
+  const perDay = params.baseSalary > 0 ? params.baseSalary / params.daysInMonth : 0;
+  const deductionAmount = Math.round(perDay * (missedMinutes / totalMinutes));
+  return { missedMinutes, totalMinutes, deductionAmount };
+}
+
+export function countApprovedLeaveDaysInMonth(
+  leaves: Array<{ fromDate: string; toDate: string; status: string }>,
+  billingMonth: string
+): number {
+  const m = billingMonth.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return 0;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const monthStart = `${year}-${String(month).padStart(2, "0")}-01`;
+  const lastDay = getDaysInMonth(billingMonth);
+  const monthEnd = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+
+  const uniqueDates = new Set<string>();
+  for (const lv of leaves) {
+    if (lv.status !== "Approved") continue;
+    const s = (lv.fromDate || "").slice(0, 10);
+    const e = (lv.toDate || lv.fromDate || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e)) {
+      continue;
+    }
+    const startCur = s < monthStart ? monthStart : s;
+    const endCur = e > monthEnd ? monthEnd : e;
+    if (startCur > endCur) continue;
+
+    const cur = new Date(`${startCur}T00:00:00Z`);
+    const endDt = new Date(`${endCur}T00:00:00Z`);
+    let guard = 0;
+    while (cur <= endDt && guard < 35) {
+      uniqueDates.add(cur.toISOString().slice(0, 10));
+      cur.setUTCDate(cur.getUTCDate() + 1);
+      guard += 1;
+    }
+  }
+  return uniqueDates.size;
+}
+
+export interface SalaryBreakdownResult {
+  billingMonth: string;
+  baseSalary: number;
+  daysInMonth: number;
+  perDayRate: number;
+  approvedLeaveDays: number;
+  manualFullDays: number;
+  totalFullDays: number;
+  freeLeaveDays: number;
+  chargeableFullDays: number;
+  fullDayDeduction: number;
+  halfDayCount: number;
+  halfDayDeduction: number;
+  totalDeduction: number;
+  netPayable: number;
+}
+
+export function computeMonthlySalaryBreakdown(params: {
+  billingMonth: string;
+  baseSalary: number;
+  approvedLeaveDays: number;
+  manualFullDays: number;
+  halfDayDeductions: number[];
+}): SalaryBreakdownResult {
+  const daysInMonth = getDaysInMonth(params.billingMonth);
+  const baseSalary = Math.max(0, Math.round(params.baseSalary || 0));
+  const perDayRate = baseSalary > 0 ? Math.round((baseSalary / daysInMonth) * 100) / 100 : 0;
+
+  const totalFullDays = Math.max(0, params.approvedLeaveDays + params.manualFullDays);
+  // Rule: 1 paid leave per month is ALWAYS forgiven (free)!
+  const freeLeaveDays = Math.min(1, totalFullDays);
+  const chargeableFullDays = Math.max(0, totalFullDays - 1);
+  const fullDayDeduction = Math.round(chargeableFullDays * (baseSalary / daysInMonth));
+
+  const halfDayCount = params.halfDayDeductions.length;
+  const halfDayDeduction = Math.round(
+    params.halfDayDeductions.reduce((acc, v) => acc + Math.max(0, v), 0)
+  );
+
+  const totalDeduction = Math.min(baseSalary, fullDayDeduction + halfDayDeduction);
+  const netPayable = Math.max(0, baseSalary - totalDeduction);
+
+  return {
+    billingMonth: params.billingMonth,
+    baseSalary,
+    daysInMonth,
+    perDayRate,
+    approvedLeaveDays: params.approvedLeaveDays,
+    manualFullDays: params.manualFullDays,
+    totalFullDays,
+    freeLeaveDays,
+    chargeableFullDays,
+    fullDayDeduction,
+    halfDayCount,
+    halfDayDeduction,
+    totalDeduction,
+    netPayable,
+  };
+}

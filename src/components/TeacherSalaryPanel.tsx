@@ -1,0 +1,1196 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Banknote,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Download,
+  FileText,
+  IndianRupee,
+  Loader2,
+  Plus,
+  Printer,
+  Save,
+  Settings2,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
+import { CustomSelect } from "@/components/CustomSelect";
+import {
+  calculateHalfDayMetrics,
+  formatTime12h,
+  getDaysInMonth,
+  type SalaryBreakdownResult,
+} from "@/lib/salary";
+
+interface TeacherBasic {
+  id: string;
+  teacherCode: string;
+  fullName: string;
+  roleSummary: string;
+  monthlySalary: number;
+}
+
+interface AdjustmentRow {
+  id: string;
+  teacherId: string;
+  billingMonth: string;
+  entryDate: string;
+  kind: "FULL_DAY" | "HALF_DAY";
+  departureTime: string;
+  schoolStartTime: string;
+  schoolEndTime: string;
+  missedMinutes: number;
+  totalMinutes: number;
+  deductionAmount: number;
+  note: string;
+  recordedBy: string;
+}
+
+interface InvoiceRow {
+  id: string;
+  invoiceNo: string;
+  teacherId: string;
+  teacherCode: string;
+  teacherName: string;
+  roleSummary: string;
+  billingMonth: string;
+  baseSalary: number;
+  daysInMonth: number;
+  perDayRate: number;
+  approvedLeaveDays: number;
+  manualFullDays: number;
+  totalFullDays: number;
+  freeLeaveDays: number;
+  chargeableFullDays: number;
+  fullDayDeduction: number;
+  halfDayCount: number;
+  halfDayDeduction: number;
+  totalDeduction: number;
+  netPayable: number;
+  schoolStartTime: string;
+  schoolEndTime: string;
+  status: "GENERATED" | "PAID";
+  paymentMode: string;
+  paidBy: string | null;
+  paidAt: string | null;
+  breakdownJson: string;
+}
+
+interface StaffRow {
+  teacher: TeacherBasic;
+  breakdown: SalaryBreakdownResult;
+  adjustments: AdjustmentRow[];
+  invoice: InvoiceRow | null;
+}
+
+function fmt(n: number | null | undefined): string {
+  return `₹${Math.round(Number(n || 0)).toLocaleString("en-IN")}`;
+}
+
+function formatMonthTitle(ym: string): string {
+  const m = ym.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return ym;
+  const names = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+  return `${names[Number(m[2]) - 1] || m[2]} ${m[1]}`;
+}
+
+function SalaryInvoiceModal({
+  invoice,
+  onClose,
+}: {
+  invoice: InvoiceRow;
+  onClose: () => void;
+}) {
+  const [downloading, setDownloading] = useState(false);
+
+  const halfDays: Array<{
+    entryDate: string;
+    kind: string;
+    departureTime: string;
+    missedMinutes: number;
+    deductionAmount: number;
+    note: string;
+  }> = useMemo(() => {
+    try {
+      const parsed = JSON.parse(invoice.breakdownJson || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [invoice.breakdownJson]);
+
+  async function handleDownloadJpg() {
+    setDownloading(true);
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1240;
+      canvas.height = 1754;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, 1240, 1754);
+
+      ctx.strokeStyle = "#0F2942";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(42, 42, 1156, 1670);
+
+      // Header
+      ctx.fillStyle = "#0F2942";
+      ctx.fillRect(42, 42, 1156, 200);
+      try {
+        const logo = new Image();
+        logo.crossOrigin = "anonymous";
+        await new Promise<void>((res, rej) => {
+          logo.onload = () => res();
+          logo.onerror = () => rej();
+          logo.src = "/emphss-crest-v3.png?v=5";
+        });
+        ctx.drawImage(logo, 80, 72, 136, 136);
+      } catch {
+        // ignore
+      }
+
+      ctx.fillStyle = "#FCD34D";
+      ctx.font = "bold 34px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 680, 118);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "600 21px Arial, sans-serif";
+      ctx.fillText("Bawli, Saaj, Thana Mandi, Rajouri (J&K) • Staff Salary Invoice", 680, 162);
+      ctx.fillStyle = "#CBD5E1";
+      ctx.font = "500 18px Arial, sans-serif";
+      ctx.fillText(
+        `Invoice No: ${invoice.invoiceNo}  |  Month: ${formatMonthTitle(invoice.billingMonth)}`,
+        680,
+        200
+      );
+
+      // Employee Info Box
+      ctx.fillStyle = "#F8FAFC";
+      ctx.fillRect(82, 280, 1076, 150);
+      ctx.strokeStyle = "#CBD5E1";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(82, 280, 1076, 150);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#0F2942";
+      ctx.font = "bold 26px Arial, sans-serif";
+      ctx.fillText(invoice.teacherName, 110, 330);
+      ctx.font = "600 20px Arial, sans-serif";
+      ctx.fillStyle = "#475569";
+      ctx.fillText(
+        `Staff ID: ${invoice.teacherCode}  •  Role: ${invoice.roleSummary}`,
+        110,
+        368
+      );
+      ctx.fillText(
+        `School Timing: ${formatTime12h(invoice.schoolStartTime)} – ${formatTime12h(invoice.schoolEndTime)}  •  Per-Day Rate: ₹${invoice.perDayRate.toFixed(2)} (${invoice.daysInMonth} days)`,
+        110,
+        404
+      );
+
+      // Summary Table
+      const rows: Array<[string, string, string]> = [
+        ["Monthly Base Salary", `${invoice.daysInMonth} days`, fmt(invoice.baseSalary)],
+        [
+          "Full-Day Leaves Taken",
+          `${invoice.totalFullDays} day(s) (1 Free Leave Maaf)`,
+          `${invoice.chargeableFullDays} chargeable`,
+        ],
+        [
+          "Extra Leave Deduction",
+          `${invoice.chargeableFullDays} × ₹${invoice.perDayRate.toFixed(2)}`,
+          `- ${fmt(invoice.fullDayDeduction)}`,
+        ],
+        [
+          "Half-Day / Early Departure Deduction",
+          `${invoice.halfDayCount} half-day(s)`,
+          `- ${fmt(invoice.halfDayDeduction)}`,
+        ],
+        ["Total Deductions", "", `- ${fmt(invoice.totalDeduction)}`],
+      ];
+
+      let y = 480;
+      for (const [label, sub, val] of rows) {
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(82, y, 1076, 68);
+        ctx.strokeStyle = "#E2E8F0";
+        ctx.strokeRect(82, y, 1076, 68);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#0F2942";
+        ctx.font = "bold 21px Arial, sans-serif";
+        ctx.fillText(label, 106, y + 40);
+
+        if (sub) {
+          ctx.fillStyle = "#64748B";
+          ctx.font = "500 18px Arial, sans-serif";
+          ctx.fillText(sub, 520, y + 40);
+        }
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = val.startsWith("-") ? "#BE123C" : "#0F2942";
+        ctx.font = "bold 22px Arial, sans-serif";
+        ctx.fillText(val, 1134, y + 40);
+        y += 68;
+      }
+
+      // Net Payable Highlight Box
+      y += 18;
+      ctx.fillStyle = "#0F2942";
+      ctx.fillRect(82, y, 1076, 86);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#FCD34D";
+      ctx.font = "bold 26px Arial, sans-serif";
+      ctx.fillText("NET PAYABLE SALARY", 106, y + 52);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 34px Arial, sans-serif";
+      ctx.fillText(fmt(invoice.netPayable), 1134, y + 54);
+
+      // Half-Day / Leave Log if any
+      y += 120;
+      if (halfDays.length > 0) {
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#0F2942";
+        ctx.font = "bold 20px Arial, sans-serif";
+        ctx.fillText("Attendance & Half-Day Deduction Log:", 82, y);
+        y += 34;
+        ctx.font = "500 18px Arial, sans-serif";
+        ctx.fillStyle = "#334155";
+        for (const h of halfDays.slice(0, 8)) {
+          const line =
+            h.kind === "HALF_DAY"
+              ? `• ${h.entryDate}: Half-Day left at ${formatTime12h(h.departureTime)} (${h.missedMinutes} mins missed) → -${fmt(h.deductionAmount)}${h.note ? ` (${h.note})` : ""}`
+              : `• ${h.entryDate}: Extra Full-Day Leave${h.note ? ` (${h.note})` : ""}`;
+          ctx.fillText(line, 94, y);
+          y += 32;
+        }
+      }
+
+      // Status & Signatures
+      ctx.fillStyle = invoice.status === "PAID" ? "#047857" : "#B45309";
+      ctx.font = "bold 22px Arial, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(
+        invoice.status === "PAID"
+          ? `STATUS: PAID (${invoice.paymentMode || "Cash"})`
+          : "STATUS: GENERATED — PENDING PAYMENT AT FEE SECTION (MR. AAQIB)",
+        82,
+        1470
+      );
+
+      ctx.fillStyle = "#0F2942";
+      ctx.font = "bold 20px Arial, sans-serif";
+      ctx.fillText("Accountant (Mr. Aaqib Abbas)", 82, 1590);
+      ctx.textAlign = "right";
+      ctx.fillText("Principal (Mr. Kafayat Hussain)", 1158, 1590);
+
+      const url = canvas.toDataURL("image/jpeg", 0.94);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${invoice.invoiceNo}.jpg`;
+      a.click();
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-3 sm:p-5 backdrop-blur-xs overflow-y-auto"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between bg-[#0F2942] px-4 py-3 text-white">
+          <div className="min-w-0">
+            <h3 className="text-xs sm:text-sm font-extrabold truncate">
+              Salary Invoice • {invoice.invoiceNo}
+            </h3>
+            <p className="text-[10.5px] text-blue-100/80">
+              {formatMonthTitle(invoice.billingMonth)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="p-4 sm:p-5 space-y-4">
+          <div className="rounded-2xl border-2 border-[#0F2942] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div>
+                <p className="text-sm font-extrabold text-[#0F2942]">
+                  {invoice.teacherName}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {invoice.teacherCode} • {invoice.roleSummary}
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                  invoice.status === "PAID"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-amber-100 text-amber-900"
+                }`}
+              >
+                {invoice.status === "PAID" ? "PAID ✓" : "PENDING PAYMENT"}
+              </span>
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-600">Base Monthly Salary ({invoice.daysInMonth} days)</span>
+                <strong className="text-[#0F2942]">{fmt(invoice.baseSalary)}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">
+                  Full-Day Leaves ({invoice.totalFullDays} total • 1 Free Maaf)
+                </span>
+                <strong className="text-rose-600">- {fmt(invoice.fullDayDeduction)}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">
+                  Half-Days ({invoice.halfDayCount} entries)
+                </span>
+                <strong className="text-rose-600">- {fmt(invoice.halfDayDeduction)}</strong>
+              </div>
+              <div className="flex justify-between border-t border-slate-200 pt-2 text-sm">
+                <strong className="text-[#0F2942]">Net Payable Salary</strong>
+                <strong className="text-emerald-700">{fmt(invoice.netPayable)}</strong>
+              </div>
+            </div>
+
+            {halfDays.length > 0 && (
+              <div className="rounded-xl bg-slate-50 p-2.5 text-[11px] space-y-1">
+                <p className="font-bold text-slate-600">Deduction Log:</p>
+                {halfDays.map((h, idx) => (
+                  <p key={idx} className="text-slate-600">
+                    • {h.entryDate}:{" "}
+                    {h.kind === "HALF_DAY"
+                      ? `Left at ${formatTime12h(h.departureTime)} (${h.missedMinutes}m missed) → -${fmt(h.deductionAmount)}`
+                      : "Extra Full-Day Leave"}
+                    {h.note ? ` (${h.note})` : ""}
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={downloading}
+              onClick={handleDownloadJpg}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
+            >
+              <Download className="h-4 w-4" />
+              <span>{downloading ? "Saving..." : "Download A4 JPG"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-100"
+            >
+              <Printer className="h-4 w-4" />
+              <span>Print / PDF</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function TeacherSalaryPanel({
+  mode = "my-salary",
+}: {
+  mode?: "my-salary" | "manage";
+}) {
+  const [billingMonth, setBillingMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [loading, setLoading] = useState(true);
+  const [staff, setStaff] = useState<StaffRow[]>([]);
+  const [schoolStart, setSchoolStart] = useState("08:20");
+  const [schoolEnd, setSchoolEnd] = useState("14:00");
+  const [subTab, setSubTab] = useState<"setup" | "halfday" | "invoices">("setup");
+
+  const [salaryInputs, setSalaryInputs] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
+    null
+  );
+  const [previewInvoice, setPreviewInvoice] = useState<InvoiceRow | null>(null);
+
+  // Half-Day / Extra Leave Form State
+  const [adjTeacherId, setAdjTeacherId] = useState("");
+  const [adjDate, setAdjDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [adjKind, setAdjKind] = useState<"HALF_DAY" | "FULL_DAY">("HALF_DAY");
+  const [adjTime, setAdjTime] = useState("11:20");
+  const [adjNote, setAdjNote] = useState("");
+  const [payModeMap, setPayModeMap] = useState<Record<string, string>>({});
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(
+        `/api/salary?month=${encodeURIComponent(billingMonth)}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const rows: StaffRow[] = Array.isArray(data.staff) ? data.staff : [];
+        setStaff(rows);
+        if (data.timing) {
+          setSchoolStart(data.timing.schoolStart || "08:20");
+          setSchoolEnd(data.timing.schoolEnd || "14:00");
+        }
+        const inputs: Record<string, string> = {};
+        for (const r of rows) {
+          inputs[r.teacher.id] = String(r.teacher.monthlySalary || 0);
+        }
+        setSalaryInputs(inputs);
+        if (!adjTeacherId && rows.length > 0) {
+          setAdjTeacherId(rows[0].teacher.id);
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [billingMonth, adjTeacherId]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  // Live Half-Day Preview before saving
+  const liveHalfDayPreview = useMemo(() => {
+    const target = staff.find((r) => r.teacher.id === adjTeacherId);
+    if (!target || adjKind !== "HALF_DAY") return null;
+    const days = getDaysInMonth(adjDate.slice(0, 7) || billingMonth);
+    return calculateHalfDayMetrics({
+      baseSalary: target.teacher.monthlySalary || 0,
+      daysInMonth: days,
+      departureTime: adjTime,
+      schoolStartTime: schoolStart,
+      schoolEndTime: schoolEnd,
+    });
+  }, [staff, adjTeacherId, adjKind, adjDate, billingMonth, adjTime, schoolStart, schoolEnd]);
+
+  async function postAction(payload: Record<string, unknown>, busyKey: string) {
+    setBusyId(busyKey);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/salary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({ type: "err", text: data.error || "Action failed." });
+        return null;
+      }
+      await loadData();
+      return data;
+    } catch {
+      setFeedback({ type: "err", text: "Network error. Please try again." });
+      return null;
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  // =========================================================================
+  // VIEW 1: TEACHER PERSONAL "MY SALARY" VIEW
+  // =========================================================================
+  if (mode === "my-salary") {
+    const myRow = staff[0];
+    return (
+      <div className="space-y-4">
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400">
+                <Banknote className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+                  My Monthly Salary
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  1 free leave every month • Auto half-day &amp; leave calculation
+                </p>
+              </div>
+            </div>
+            <input
+              type="month"
+              value={billingMonth}
+              onChange={(e) => setBillingMonth(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942]"
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center">
+            <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#0F2942]" />
+          </div>
+        ) : !myRow ? (
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+            Salary details not available yet.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {/* Net Payable Hero Card */}
+            <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] to-[#173B5E] p-5 text-white shadow-md">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-bold tracking-wider text-amber-300 uppercase">
+                    {formatMonthTitle(billingMonth)} • Net Payable Salary
+                  </p>
+                  <p className="mt-1 text-3xl font-black tracking-tight">
+                    {myRow.teacher.monthlySalary > 0
+                      ? fmt(myRow.breakdown.netPayable)
+                      : "Not Set Yet"}
+                  </p>
+                </div>
+                {myRow.invoice && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewInvoice(myRow.invoice!)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] shadow-xs hover:bg-amber-300"
+                  >
+                    <FileText className="h-4 w-4" />
+                    <span>View Invoice</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <p className="text-[10px] text-blue-100/80">Base Salary</p>
+                  <p className="mt-0.5 font-extrabold">{fmt(myRow.breakdown.baseSalary)}</p>
+                </div>
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <p className="text-[10px] text-blue-100/80">Per-Day Rate</p>
+                  <p className="mt-0.5 font-extrabold">₹{myRow.breakdown.perDayRate}</p>
+                </div>
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <p className="text-[10px] text-blue-100/80">Leaves (1 Free)</p>
+                  <p className="mt-0.5 font-extrabold">
+                    {myRow.breakdown.totalFullDays}d ({myRow.breakdown.chargeableFullDays} cut)
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <p className="text-[10px] text-blue-100/80">Total Deduction</p>
+                  <p className="mt-0.5 font-extrabold text-rose-300">
+                    - {fmt(myRow.breakdown.totalDeduction)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Half-Day & Leave Breakdown */}
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-2.5">
+              <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                Deduction Details ({formatMonthTitle(billingMonth)})
+              </h3>
+              <p className="text-xs text-slate-600">
+                Approved Full-Day Leaves: <strong>{myRow.breakdown.approvedLeaveDays}</strong> •
+                Free Monthly Leave Used: <strong>{myRow.breakdown.freeLeaveDays}</strong> •
+                Half-Days: <strong>{myRow.breakdown.halfDayCount}</strong>
+              </p>
+
+              {myRow.adjustments.length === 0 ? (
+                <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                  No half-day or extra absence deductions recorded this month.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {myRow.adjustments.map((a) => (
+                    <div
+                      key={a.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <span className="font-bold text-[#0F2942]">{a.entryDate}</span>{" "}
+                        <span className="text-slate-600">
+                          {a.kind === "HALF_DAY"
+                            ? `• Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
+                            : "• Extra Full-Day Leave"}
+                        </span>
+                        {a.note && <p className="text-[11px] text-slate-500">{a.note}</p>}
+                      </div>
+                      {a.kind === "HALF_DAY" && (
+                        <span className="font-extrabold text-rose-600">
+                          - {fmt(a.deductionAmount)}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {previewInvoice && (
+          <SalaryInvoiceModal
+            invoice={previewInvoice}
+            onClose={() => setPreviewInvoice(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // VIEW 2: MANAGEMENT PAYROLL DESK (Admin + Principal + Aaqib + Khalid)
+  // =========================================================================
+  const allInvoices = staff.filter((s) => s.invoice !== null).map((s) => s.invoice!);
+  const totalNetPayroll = staff.reduce((acc, s) => acc + s.breakdown.netPayable, 0);
+
+  return (
+    <div className="space-y-4">
+      {/* Top Bar */}
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400">
+              <IndianRupee className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+                Staff Salary &amp; Monthly Invoices
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                1 Free Leave/Month • School Timing: {formatTime12h(schoolStart)} – {formatTime12h(schoolEnd)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="month"
+              value={billingMonth}
+              onChange={(e) => setBillingMonth(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942]"
+            />
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-extrabold text-emerald-800">
+              Total Net: {fmt(totalNetPayroll)}
+            </div>
+          </div>
+        </div>
+
+        {/* 3 Clean Mobile-Friendly Tabs */}
+        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1">
+          <button
+            type="button"
+            onClick={() => setSubTab("setup")}
+            className={`rounded-xl px-2 py-2 text-[11px] sm:text-xs font-extrabold transition ${
+              subTab === "setup"
+                ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                : "text-slate-600 hover:bg-white"
+            }`}
+          >
+            1. Staff Salaries
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab("halfday")}
+            className={`rounded-xl px-2 py-2 text-[11px] sm:text-xs font-extrabold transition ${
+              subTab === "halfday"
+                ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                : "text-slate-600 hover:bg-white"
+            }`}
+          >
+            2. Half-Day / Leave
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab("invoices")}
+            className={`rounded-xl px-2 py-2 text-[11px] sm:text-xs font-extrabold transition ${
+              subTab === "invoices"
+                ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                : "text-slate-600 hover:bg-white"
+            }`}
+          >
+            3. Invoices ({allInvoices.length})
+          </button>
+        </div>
+
+        {feedback && (
+          <div
+            className={`rounded-xl px-3.5 py-2.5 text-xs font-bold ${
+              feedback.type === "ok"
+                ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                : "bg-rose-50 text-rose-700 border border-rose-200"
+            }`}
+          >
+            {feedback.text}
+          </div>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center">
+          <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#0F2942]" />
+        </div>
+      ) : subTab === "setup" ? (
+        <div className="space-y-4">
+          {/* School Timing Switcher */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <Settings2 className="h-4 w-4 text-amber-600" />
+                <span className="text-xs font-extrabold text-[#0F2942]">
+                  School Timing for Half-Day Calculation
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSchoolStart("08:20");
+                    setSchoolEnd("14:00");
+                    void postAction(
+                      { action: "set_timing", schoolStart: "08:20", schoolEnd: "14:00" },
+                      "timing"
+                    );
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border ${
+                    schoolStart === "08:20" && schoolEnd === "14:00"
+                      ? "bg-[#0F2942] text-amber-300 border-[#0F2942]"
+                      : "bg-slate-50 text-slate-700 border-slate-200"
+                  }`}
+                >
+                  Winter (8:20 AM – 2:00 PM)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSchoolStart("08:00");
+                    setSchoolEnd("14:00");
+                    void postAction(
+                      { action: "set_timing", schoolStart: "08:00", schoolEnd: "14:00" },
+                      "timing"
+                    );
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border ${
+                    schoolStart === "08:00" && schoolEnd === "14:00"
+                      ? "bg-[#0F2942] text-amber-300 border-[#0F2942]"
+                      : "bg-slate-50 text-slate-700 border-slate-200"
+                  }`}
+                >
+                  Summer (8:00 AM – 2:00 PM)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Staff Monthly Salary List */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {staff.map((row) => (
+              <div
+                key={row.teacher.id}
+                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-[#0F2942] truncate">
+                      {row.teacher.fullName}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {row.teacher.teacherCode} • {row.teacher.roleSummary}
+                    </p>
+                  </div>
+                  <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-extrabold text-emerald-800 shrink-0">
+                    Net: {fmt(row.breakdown.netPayable)}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    step={500}
+                    value={salaryInputs[row.teacher.id] ?? "0"}
+                    onChange={(e) =>
+                      setSalaryInputs((prev) => ({
+                        ...prev,
+                        [row.teacher.id]: e.target.value,
+                      }))
+                    }
+                    placeholder="Monthly Salary ₹"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-extrabold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={busyId === `sal-${row.teacher.id}`}
+                    onClick={async () => {
+                      const ok = await postAction(
+                        {
+                          action: "set_salary",
+                          teacherId: row.teacher.id,
+                          monthlySalary: Number(salaryInputs[row.teacher.id] || 0),
+                        },
+                        `sal-${row.teacher.id}`
+                      );
+                      if (ok) {
+                        setFeedback({
+                          type: "ok",
+                          text: `Updated monthly salary for ${row.teacher.fullName}.`,
+                        });
+                      }
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
+                  >
+                    {busyId === `sal-${row.teacher.id}` ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" />
+                    )}
+                    <span>Save</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-slate-100 pt-2">
+                  <span>Per Day: ₹{row.breakdown.perDayRate}</span>
+                  <span>
+                    Leaves: {row.breakdown.totalFullDays}d (Cut: {row.breakdown.chargeableFullDays}d) • Half-Days: {row.breakdown.halfDayCount}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : subTab === "halfday" ? (
+        <div className="space-y-4">
+          {/* Add Half-Day / Extra Leave Form */}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const res = await postAction(
+                {
+                  action: "add_adjustment",
+                  teacherId: adjTeacherId,
+                  entryDate: adjDate,
+                  kind: adjKind,
+                  departureTime: adjTime,
+                  note: adjNote,
+                },
+                "add-adj"
+              );
+              if (res) {
+                setAdjNote("");
+                setFeedback({
+                  type: "ok",
+                  text: "Attendance adjustment saved & salary updated!",
+                });
+              }
+            }}
+            className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3"
+          >
+            <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+              Record Half-Day Early Departure or Extra Leave
+            </h3>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+                  Teacher
+                </label>
+                <CustomSelect
+                  ariaLabel="Select Teacher"
+                  value={adjTeacherId}
+                  onChange={(v) => setAdjTeacherId(v)}
+                  options={staff.map((r) => ({
+                    value: r.teacher.id,
+                    label: `${r.teacher.fullName} (${fmt(r.teacher.monthlySalary)})`,
+                  }))}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+                  Type
+                </label>
+                <CustomSelect
+                  ariaLabel="Adjustment Type"
+                  value={adjKind}
+                  onChange={(v) => setAdjKind(v as "HALF_DAY" | "FULL_DAY")}
+                  options={[
+                    { value: "HALF_DAY", label: "Half-Day (Time Based Cut)" },
+                    { value: "FULL_DAY", label: "Extra Full-Day Leave" },
+                  ]}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+                  Date
+                </label>
+                <div className="relative">
+                  <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
+                  <input
+                    type="date"
+                    value={adjDate}
+                    onChange={(e) => setAdjDate(e.target.value)}
+                    className="h-10.5 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs font-bold text-[#0F2942]"
+                  />
+                </div>
+              </div>
+
+              {adjKind === "HALF_DAY" && (
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+                    Time Left School
+                  </label>
+                  <div className="relative">
+                    <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
+                    <input
+                      type="time"
+                      value={adjTime}
+                      onChange={(e) => setAdjTime(e.target.value)}
+                      className="h-10.5 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs font-bold text-[#0F2942]"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {liveHalfDayPreview && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+                School Timing {formatTime12h(schoolStart)}–{formatTime12h(schoolEnd)} → Missed{" "}
+                <strong>{liveHalfDayPreview.missedMinutes} mins</strong> out of{" "}
+                {liveHalfDayPreview.totalMinutes} mins → Auto Deduction:{" "}
+                <strong className="text-rose-700">{fmt(liveHalfDayPreview.deductionAmount)}</strong>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={adjNote}
+                onChange={(e) => setAdjNote(e.target.value)}
+                placeholder="Reason / Note (optional)"
+                className="flex-1 min-w-[200px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
+              />
+              <button
+                type="submit"
+                disabled={busyId === "add-adj"}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Save Entry</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Recorded Adjustments List */}
+          <div className="space-y-2">
+            {staff.flatMap((r) =>
+              r.adjustments.map((a) => (
+                <div
+                  key={a.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
+                >
+                  <div>
+                    <p className="font-extrabold text-[#0F2942]">
+                      {r.teacher.fullName} • {a.entryDate}
+                    </p>
+                    <p className="text-slate-600">
+                      {a.kind === "HALF_DAY"
+                        ? `Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
+                        : "Extra Full-Day Leave"}
+                      {a.note ? ` — ${a.note}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {a.kind === "HALF_DAY" && (
+                      <span className="font-extrabold text-rose-600">
+                        - {fmt(a.deductionAmount)}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void postAction(
+                          { action: "delete_adjustment", id: a.id },
+                          `del-${a.id}`
+                        )
+                      }
+                      className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      ) : (
+        /* TAB 3: MONTHLY SALARY INVOICES (Sent to Mr. Aaqib Sir) */
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+            <div className="flex items-center gap-2.5">
+              <Users className="h-5 w-5 text-[#0F2942]" />
+              <div>
+                <p className="text-xs sm:text-sm font-extrabold text-[#0F2942]">
+                  Month-End Salary Invoices ({formatMonthTitle(billingMonth)})
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  Generate invoices for all staff &amp; send directly to Mr. Aaqib Sir &amp; Teachers
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={busyId === "gen-inv"}
+              onClick={async () => {
+                const res = await postAction(
+                  { action: "generate_invoices", billingMonth },
+                  "gen-inv"
+                );
+                if (res) {
+                  setFeedback({
+                    type: "ok",
+                    text: `Generated ${res.generatedCount} salary invoice(s) for ${formatMonthTitle(billingMonth)}!`,
+                  });
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 shadow-xs hover:bg-[#163B5E] disabled:opacity-60"
+            >
+              {busyId === "gen-inv" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileText className="h-4 w-4" />
+              )}
+              <span>Generate Month-End Invoices</span>
+            </button>
+          </div>
+
+          {allInvoices.length === 0 ? (
+            <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+              No salary invoices generated for {formatMonthTitle(billingMonth)} yet. Set teacher salaries first, then click &quot;Generate Month-End Invoices&quot;.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {allInvoices.map((inv) => (
+                <div
+                  key={inv.id}
+                  className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-extrabold text-[#0F2942]">
+                        {inv.teacherName}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        ({inv.invoiceNo})
+                      </span>
+                      {inv.status === "PAID" ? (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Paid ({inv.paymentMode})
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                          Pending Payment
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      Base: {fmt(inv.baseSalary)} • Deductions:{" "}
+                      <span className="text-rose-600 font-bold">- {fmt(inv.totalDeduction)}</span> •{" "}
+                      <strong className="text-emerald-700">Net Payable: {fmt(inv.netPayable)}</strong>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewInvoice(inv)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      <span>Invoice</span>
+                    </button>
+
+                    {inv.status !== "PAID" && (
+                      <>
+                        <select
+                          value={payModeMap[inv.id] || "Offline (Cash)"}
+                          onChange={(e) =>
+                            setPayModeMap((prev) => ({
+                              ...prev,
+                              [inv.id]: e.target.value,
+                            }))
+                          }
+                          className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-bold text-[#0F2942]"
+                        >
+                          <option value="Offline (Cash)">Cash</option>
+                          <option value="Online (UPI / Bank)">Online / UPI</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={busyId === `pay-${inv.id}`}
+                          onClick={async () => {
+                            const res = await postAction(
+                              {
+                                action: "mark_paid",
+                                invoiceId: inv.id,
+                                paymentMode: payModeMap[inv.id] || "Offline (Cash)",
+                              },
+                              `pay-${inv.id}`
+                            );
+                            if (res) {
+                              setFeedback({
+                                type: "ok",
+                                text: `Paid ${fmt(inv.netPayable)} to ${inv.teacherName} & synced to Daily Budget!`,
+                              });
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Mark Paid</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {previewInvoice && (
+        <SalaryInvoiceModal
+          invoice={previewInvoice}
+          onClose={() => setPreviewInvoice(null)}
+        />
+      )}
+    </div>
+  );
+}

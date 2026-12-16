@@ -54,6 +54,7 @@ model Teacher {
   formTeacherClass String?
   subjects         String
   roleSummary      String
+  monthlySalary    Int      @default(0)
   photoData               String?
   pinHash                 String?
   pinVersion              Int       @default(1)
@@ -103,6 +104,8 @@ model SchoolSettings {
   schoolName         String   @default("English Medium Public Higher Secondary School, Bawli")
   shortName          String   @default("EMPHSS")
   currentSession     String   @default("2026-27")
+  salarySchoolStart  String   @default("08:20")
+  salarySchoolEnd    String   @default("14:00")
   adminEmail         String   @default("admin@emphss.edu.in")
   adminPasswordHash  String
   teacherAccessHash  String
@@ -482,4 +485,63 @@ model CertificateRequest {
   @@index([studentId])
   @@index([status])
   @@index([createdAt])
+}
+
+model TeacherSalaryAdjustment {
+  id              String   @id @default(cuid())
+  teacherId       String
+  billingMonth    String   // "YYYY-MM"
+  entryDate       String   // "YYYY-MM-DD"
+  kind            String   // "FULL_DAY" | "HALF_DAY"
+  departureTime   String   @default("") // e.g. "11:20" for HALF_DAY
+  schoolStartTime String   @default("08:20")
+  schoolEndTime   String   @default("14:00")
+  missedMinutes   Int      @default(0)
+  totalMinutes    Int      @default(340)
+  deductionAmount Int      @default(0)
+  note            String   @default("")
+  recordedBy      String   @default("")
+  createdAt       DateTime @default(now())
+
+  @@index([teacherId])
+  @@index([billingMonth])
+  @@index([createdAt])
+}
+
+model TeacherSalaryInvoice {
+  id                 String    @id @default(cuid())
+  invoiceNo          String    @unique
+  teacherId          String
+  teacherCode        String
+  teacherName        String
+  roleSummary        String    @default("")
+  billingMonth       String    // "YYYY-MM"
+  baseSalary         Int
+  daysInMonth        Int
+  perDayRate         Float
+  approvedLeaveDays  Int       @default(0)
+  manualFullDays     Int       @default(0)
+  totalFullDays      Int       @default(0)
+  freeLeaveDays      Int       @default(0)
+  chargeableFullDays Int       @default(0)
+  fullDayDeduction   Int       @default(0)
+  halfDayCount       Int       @default(0)
+  halfDayDeduction   Int       @default(0)
+  totalDeduction     Int       @default(0)
+  netPayable         Int
+  schoolStartTime    String    @default("08:20")
+  schoolEndTime      String    @default("14:00")
+  status             String    @default("GENERATED") // "GENERATED" | "PAID"
+  paymentMode        String    @default("")
+  paidBy             String?
+  paidAt             DateTime?
+  financeEntryId     String?
+  breakdownJson      String    @default("[]")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([teacherId, billingMonth])
+  @@index([billingMonth])
+  @@index([status])
+  @@index([teacherId])
 }
