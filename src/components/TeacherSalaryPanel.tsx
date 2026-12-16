@@ -456,6 +456,22 @@ export default function TeacherSalaryPanel({
   const [schoolStart, setSchoolStart] = useState("08:20");
   const [schoolEnd, setSchoolEnd] = useState("14:00");
   const [subTab, setSubTab] = useState<"setup" | "halfday" | "invoices">("setup");
+  const [caps, setCaps] = useState({
+    canSetSalary: true,
+    canRecordHalfDay: true,
+    canPayPayroll: true,
+  });
+
+  const monthOptions = useMemo(() => {
+    const opts: Array<{ value: string; label: string }> = [];
+    const now = new Date();
+    for (let offset = -6; offset <= 3; offset++) {
+      const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+      const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      opts.push({ value: val, label: formatMonthTitle(val) });
+    }
+    return opts;
+  }, []);
 
   const [salaryInputs, setSalaryInputs] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -475,8 +491,8 @@ export default function TeacherSalaryPanel({
   );
   const [downloadingSheet, setDownloadingSheet] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch(
         `/api/salary?month=${encodeURIComponent(billingMonth)}`,
@@ -486,6 +502,16 @@ export default function TeacherSalaryPanel({
         const data = await res.json();
         const rows: StaffRow[] = Array.isArray(data.staff) ? data.staff : [];
         setStaff(rows);
+        if (data.capabilities) {
+          setCaps({
+            canSetSalary: Boolean(data.capabilities.canSetSalary),
+            canRecordHalfDay: Boolean(data.capabilities.canRecordHalfDay),
+            canPayPayroll: Boolean(data.capabilities.canPayPayroll),
+          });
+          if (!data.capabilities.canSetSalary) {
+            setSubTab((prev) => (prev === "setup" ? "halfday" : prev));
+          }
+        }
         if (data.timing) {
           setSchoolStart(data.timing.schoolStart || "08:20");
           setSchoolEnd(data.timing.schoolEnd || "14:00");
@@ -536,7 +562,7 @@ export default function TeacherSalaryPanel({
         setFeedback({ type: "err", text: data.error || "Action failed." });
         return null;
       }
-      await loadData();
+      await loadData(true);
       return data;
     } catch {
       setFeedback({ type: "err", text: "Network error. Please try again." });
@@ -568,12 +594,14 @@ export default function TeacherSalaryPanel({
                 </p>
               </div>
             </div>
-            <input
-              type="month"
-              value={billingMonth}
-              onChange={(e) => setBillingMonth(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942]"
-            />
+            <div className="w-44">
+              <CustomSelect
+                ariaLabel="Select Month"
+                value={billingMonth}
+                onChange={(v) => setBillingMonth(v)}
+                options={monthOptions}
+              />
+            </div>
           </div>
         </div>
 
@@ -835,31 +863,39 @@ export default function TeacherSalaryPanel({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <input
-              type="month"
-              value={billingMonth}
-              onChange={(e) => setBillingMonth(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942]"
-            />
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-extrabold text-emerald-800 whitespace-nowrap">
+            <div className="w-44">
+              <CustomSelect
+                ariaLabel="Select Month"
+                value={billingMonth}
+                onChange={(v) => setBillingMonth(v)}
+                options={monthOptions}
+              />
+            </div>
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-xs font-extrabold text-emerald-800 whitespace-nowrap">
               Payroll: {fmt(totalNetPayroll)}
             </div>
           </div>
         </div>
 
-        {/* 3 Clean Mobile-Friendly Tabs */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1">
-          <button
-            type="button"
-            onClick={() => setSubTab("setup")}
-            className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition text-center ${
-              subTab === "setup"
-                ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                : "text-slate-600 hover:bg-white"
-            }`}
-          >
-            Set Salaries
-          </button>
+        {/* Clean Role-Scoped Mobile-Friendly Tabs */}
+        <div
+          className={`grid gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1 ${
+            caps.canSetSalary ? "grid-cols-3" : "grid-cols-2"
+          }`}
+        >
+          {caps.canSetSalary && (
+            <button
+              type="button"
+              onClick={() => setSubTab("setup")}
+              className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition text-center ${
+                subTab === "setup"
+                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                  : "text-slate-600 hover:bg-white"
+              }`}
+            >
+              Set Salaries
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSubTab("halfday")}
@@ -1124,6 +1160,28 @@ export default function TeacherSalaryPanel({
                       className="h-10.5 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs font-bold text-[#0F2942]"
                     />
                   </div>
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {[
+                      { val: "11:00", lbl: "11:00 AM" },
+                      { val: "11:30", lbl: "11:30 AM" },
+                      { val: "12:00", lbl: "12:00 PM" },
+                      { val: "12:30", lbl: "12:30 PM" },
+                      { val: "13:00", lbl: "01:00 PM" },
+                    ].map((preset) => (
+                      <button
+                        key={preset.val}
+                        type="button"
+                        onClick={() => setAdjTime(preset.val)}
+                        className={`rounded-lg px-2 py-0.5 text-[10px] font-bold border transition ${
+                          adjTime === preset.val
+                            ? "bg-[#0F2942] text-amber-300 border-[#0F2942]"
+                            : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        {preset.lbl}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -1242,6 +1300,10 @@ export default function TeacherSalaryPanel({
                   <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>All Staff Paid for {formatMonthTitle(billingMonth)} ✓</span>
+                  </span>
+                ) : !caps.canPayPayroll ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 border border-slate-200 px-3 py-1.5 text-[11px] font-bold text-slate-600">
+                    View Only • Payment handled by Fee Section (Mr. Aaqib)
                   </span>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2">

@@ -8,6 +8,7 @@ import {
   countApprovedLeaveDaysInMonth,
   formatTime12h,
   getDaysInMonth,
+  getSalaryCapabilities,
   hasSalaryManagementAccess,
   parseTimeToMinutes,
 } from "@/lib/salary";
@@ -35,7 +36,8 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const billingMonth = normalizeMonth(searchParams.get("month"));
-  const canManage = hasSalaryManagementAccess(authz);
+  const caps = getSalaryCapabilities(authz);
+  const canManage = caps.canViewPayroll;
 
   const settings = await prisma.schoolSettings.findUnique({
     where: { id: "main" },
@@ -133,6 +135,7 @@ export async function GET(request: Request) {
   return privateJson({
     billingMonth,
     canManage,
+    capabilities: caps,
     timing: {
       schoolStart,
       schoolEnd,
@@ -153,11 +156,12 @@ export async function POST(request: Request) {
   }
 
   const authz = await getAuthorizedTeacher(session);
-  if (!hasSalaryManagementAccess(authz)) {
+  const caps = getSalaryCapabilities(authz);
+  if (!caps.canViewPayroll) {
     return privateJson(
       {
         error:
-          "Only Admin, Principal (Mr. Kafayat), Fee Section (Mr. Aaqib), and Record Section (Mr. Khalid) can manage staff salaries.",
+          "Only Admin, Fee Section (Mr. Aaqib), Principal (Mr. Kafayat), and Record Section (Mr. Khalid) can access payroll.",
       },
       { status: 403 }
     );
@@ -174,8 +178,14 @@ export async function POST(request: Request) {
     const body = await request.json();
     const action = typeof body.action === "string" ? body.action.trim() : "";
 
-    // 1. Set Teacher Monthly Base Salary
+    // 1. Set Teacher Monthly Base Salary (ONLY Aaqib Sir / Fee Section & Admin)
     if (action === "set_salary") {
+      if (!caps.canSetSalary) {
+        return privateJson(
+          { error: "Only Fee Section (Mr. Aaqib Sir) and Admin can set teacher salaries." },
+          { status: 403 }
+        );
+      }
       const teacherId = String(body.teacherId || "").trim();
       const monthlySalary = Math.max(
         0,
@@ -192,8 +202,14 @@ export async function POST(request: Request) {
       return privateJson({ teacher: updated });
     }
 
-    // 2. Update School Timing (Winter 08:20-14:00 or Summer 08:00-14:00)
+    // 2. Update School Timing (ONLY Aaqib Sir / Fee Section & Admin)
     if (action === "set_timing") {
+      if (!caps.canSetSalary) {
+        return privateJson(
+          { error: "Only Fee Section (Mr. Aaqib Sir) and Admin can change school timing." },
+          { status: 403 }
+        );
+      }
       const schoolStart = String(body.schoolStart || "08:20").trim();
       const schoolEnd = String(body.schoolEnd || "14:00").trim();
       const sM = parseTimeToMinutes(schoolStart);
@@ -355,8 +371,14 @@ export async function POST(request: Request) {
       return privateJson({ deleted: true });
     }
 
-    // 5. Generate Monthly Salary Invoices for all staff (sent straight to Mr. Aaqib Sir & Teacher profiles)
+    // 5. Generate Monthly Salary Invoices (ONLY Aaqib Sir / Fee Section & Admin)
     if (action === "generate_invoices") {
+      if (!caps.canPayPayroll) {
+        return privateJson(
+          { error: "Only Fee Section (Mr. Aaqib Sir) and Admin can generate or pay invoices." },
+          { status: 403 }
+        );
+      }
       const billingMonth = normalizeMonth(body.billingMonth);
       const [teachers, leaves, adjustments, settings] = await Promise.all([
         prisma.teacher.findMany({
@@ -492,8 +514,14 @@ export async function POST(request: Request) {
       return privateJson({ generatedCount, billingMonth });
     }
 
-    // 6. Mark Invoice Paid -> Auto-sync Expense to School Daily Budget!
+    // 6. Mark Invoice Paid (ONLY Aaqib Sir / Fee Section & Admin)
     if (action === "mark_paid") {
+      if (!caps.canPayPayroll) {
+        return privateJson(
+          { error: "Only Fee Section (Mr. Aaqib Sir) and Admin can mark salaries Paid." },
+          { status: 403 }
+        );
+      }
       const invoiceId = String(body.invoiceId || "").trim();
       const paymentMode =
         body.paymentMode === "Online (UPI / Bank)"
@@ -571,8 +599,14 @@ export async function POST(request: Request) {
       });
     }
 
-    // 7. 1-Click Pay ALL Staff Salaries for the Month -> Generates every teacher's Salary Slip & syncs Budget!
+    // 7. 1-Click Pay ALL Staff Salaries (ONLY Aaqib Sir / Fee Section & Admin)
     if (action === "pay_all") {
+      if (!caps.canPayPayroll) {
+        return privateJson(
+          { error: "Only Fee Section (Mr. Aaqib Sir) and Admin can pay staff salaries." },
+          { status: 403 }
+        );
+      }
       const billingMonth = normalizeMonth(body.billingMonth);
       const paymentMode =
         body.paymentMode === "Online (UPI / Bank)"

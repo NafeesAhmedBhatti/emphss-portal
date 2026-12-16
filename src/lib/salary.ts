@@ -1,18 +1,71 @@
 import type { AuthorizedTeacherContext } from "@/lib/teacher-authz";
 
+export interface SalaryCapabilities {
+  canViewPayroll: boolean;
+  canSetSalary: boolean;
+  canRecordHalfDay: boolean;
+  canPayPayroll: boolean;
+}
+
+export function getSalaryCapabilities(
+  authz: AuthorizedTeacherContext | null
+): SalaryCapabilities {
+  if (!authz) {
+    return {
+      canViewPayroll: false,
+      canSetSalary: false,
+      canRecordHalfDay: false,
+      canPayPayroll: false,
+    };
+  }
+  if (authz.isAdmin) {
+    return {
+      canViewPayroll: true,
+      canSetSalary: true,
+      canRecordHalfDay: true,
+      canPayPayroll: true,
+    };
+  }
+  if (!authz.teacher) {
+    return {
+      canViewPayroll: false,
+      canSetSalary: false,
+      canRecordHalfDay: false,
+      canPayPayroll: false,
+    };
+  }
+  const role = (authz.teacher.roleSummary || "").trim().toLowerCase();
+  const isFeeAccountant = role.includes("fee") || role.includes("accountant");
+  const isPrincipalOrRecord = role.includes("principal") || role.includes("record");
+
+  if (isFeeAccountant) {
+    return {
+      canViewPayroll: true,
+      canSetSalary: true,
+      canRecordHalfDay: true,
+      canPayPayroll: true,
+    };
+  }
+  if (isPrincipalOrRecord) {
+    return {
+      canViewPayroll: true,
+      canSetSalary: false,
+      canRecordHalfDay: true,
+      canPayPayroll: false,
+    };
+  }
+  return {
+    canViewPayroll: false,
+    canSetSalary: false,
+    canRecordHalfDay: false,
+    canPayPayroll: false,
+  };
+}
+
 export function hasSalaryManagementAccess(
   authz: AuthorizedTeacherContext | null
 ): boolean {
-  if (!authz) return false;
-  if (authz.isAdmin) return true;
-  if (!authz.teacher) return false;
-  const role = (authz.teacher.roleSummary || "").trim().toLowerCase();
-  return (
-    role.includes("principal") ||
-    role.includes("fee") ||
-    role.includes("accountant") ||
-    role.includes("record")
-  );
+  return getSalaryCapabilities(authz).canViewPayroll;
 }
 
 export function getDaysInMonth(billingMonth: string): number {
