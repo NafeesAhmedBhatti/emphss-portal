@@ -444,6 +444,18 @@ export function TeacherPortalClient({
 
     if (role === "admin" || id === verifiedTeacherId) {
       setSelectedTeacherId(id);
+      const nextSummary = (target.roleSummary || "").toLowerCase();
+      if (
+        (activeTab === "certificates" && !nextSummary.includes("record")) ||
+        (activeTab === "monitoring" &&
+          !/principal|office|admin|record|fee/i.test(nextSummary)) ||
+        (activeTab === "finance" &&
+          !/accountant|fee|principal|office|admin|record/i.test(nextSummary)) ||
+        (activeTab === "payroll" &&
+          !/principal|office|admin|record|fee|accountant/i.test(nextSummary))
+      ) {
+        setActiveTab("profile");
+      }
       if (typeof window !== "undefined") {
         window.localStorage.setItem("emphss_active_teacher_id", id);
       }
