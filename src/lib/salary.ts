@@ -121,6 +121,31 @@ export function calculateHalfDayMetrics(params: {
   return { missedMinutes, totalMinutes, deductionAmount };
 }
 
+export function calculateLateEntryMetrics(params: {
+  baseSalary: number;
+  daysInMonth: number;
+  arrivalTime: string;
+  schoolStartTime: string;
+  schoolEndTime: string;
+}): {
+  missedMinutes: number;
+  totalMinutes: number;
+  deductionAmount: number;
+} {
+  const startM = parseTimeToMinutes(params.schoolStartTime) ?? 8 * 60 + 20;
+  const endM = parseTimeToMinutes(params.schoolEndTime) ?? 14 * 60;
+  const totalMinutes = Math.max(60, endM - startM);
+  const arrM = parseTimeToMinutes(params.arrivalTime);
+  if (arrM === null) {
+    return { missedMinutes: 0, totalMinutes, deductionAmount: 0 };
+  }
+  const clampedArr = Math.max(startM, Math.min(endM, arrM));
+  const missedMinutes = Math.max(0, clampedArr - startM);
+  const perDay = params.baseSalary > 0 ? params.baseSalary / params.daysInMonth : 0;
+  const deductionAmount = Math.round(perDay * (missedMinutes / totalMinutes));
+  return { missedMinutes, totalMinutes, deductionAmount };
+}
+
 export function countApprovedLeaveDaysInMonth(
   leaves: Array<{ fromDate: string; toDate: string; status: string }>,
   billingMonth: string

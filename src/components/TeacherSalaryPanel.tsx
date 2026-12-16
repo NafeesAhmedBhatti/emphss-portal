@@ -21,6 +21,7 @@ import {
 import { CustomSelect } from "@/components/CustomSelect";
 import {
   calculateHalfDayMetrics,
+  calculateLateEntryMetrics,
   formatTime12h,
   getDaysInMonth,
   type SalaryBreakdownResult,
@@ -40,7 +41,7 @@ interface AdjustmentRow {
   teacherId: string;
   billingMonth: string;
   entryDate: string;
-  kind: "FULL_DAY" | "HALF_DAY" | "ADVANCE";
+  kind: "FULL_DAY" | "HALF_DAY" | "LATE_ENTRY" | "ADVANCE";
   departureTime: string;
   schoolStartTime: string;
   schoolEndTime: string;
@@ -420,9 +421,11 @@ function SalaryInvoiceModal({
                     • {h.entryDate}:{" "}
                     {h.kind === "ADVANCE"
                       ? `By-Hand Cash Taken → -${fmt(h.deductionAmount)}`
-                      : h.kind === "HALF_DAY"
-                        ? `Left at ${formatTime12h(h.departureTime)} (${h.missedMinutes}m missed) → -${fmt(h.deductionAmount)}`
-                        : "Extra Full-Day Leave"}
+                      : h.kind === "LATE_ENTRY"
+                        ? `Late Entry at ${formatTime12h(h.departureTime)} (${h.missedMinutes}m missed) → -${fmt(h.deductionAmount)}`
+                        : h.kind === "HALF_DAY"
+                          ? `Left early at ${formatTime12h(h.departureTime)} (${h.missedMinutes}m missed) → -${fmt(h.deductionAmount)}`
+                          : "Extra Full-Day Leave"}
                     {h.note ? ` (${h.note})` : ""}
                   </p>
                 ))}
@@ -502,7 +505,9 @@ export default function TeacherSalaryPanel({
   // Half-Day / Extra Leave / By-Hand Cash Advance Form State
   const [adjTeacherId, setAdjTeacherId] = useState("");
   const [adjDate, setAdjDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [adjKind, setAdjKind] = useState<"HALF_DAY" | "FULL_DAY" | "ADVANCE">("HALF_DAY");
+  const [adjKind, setAdjKind] = useState<
+    "HALF_DAY" | "LATE_ENTRY" | "FULL_DAY" | "ADVANCE"
+  >("HALF_DAY");
   const [adjTime, setAdjTime] = useState("11:20");
   const [adjAmount, setAdjAmount] = useState("1000");
   const [adjPayMode, setAdjPayMode] = useState("Offline (Cash)");
@@ -558,11 +563,22 @@ export default function TeacherSalaryPanel({
     void loadData();
   }, [loadData]);
 
-  // Live Half-Day Preview before saving
+  // Live Half-Day / Late-Entry Preview before saving
   const liveHalfDayPreview = useMemo(() => {
     const target = staff.find((r) => r.teacher.id === adjTeacherId);
-    if (!target || adjKind !== "HALF_DAY") return null;
+    if (!target || (adjKind !== "HALF_DAY" && adjKind !== "LATE_ENTRY")) {
+      return null;
+    }
     const days = getDaysInMonth(adjDate.slice(0, 7) || billingMonth);
+    if (adjKind === "LATE_ENTRY") {
+      return calculateLateEntryMetrics({
+        baseSalary: target.teacher.monthlySalary || 0,
+        daysInMonth: days,
+        arrivalTime: adjTime,
+        schoolStartTime: schoolStart,
+        schoolEndTime: schoolEnd,
+      });
+    }
     return calculateHalfDayMetrics({
       baseSalary: target.teacher.monthlySalary || 0,
       daysInMonth: days,
@@ -720,13 +736,17 @@ export default function TeacherSalaryPanel({
                         <span className="text-slate-600">
                           {a.kind === "ADVANCE"
                             ? `• By-Hand Cash Taken (${a.recordedBy || "Aaqib Sir"})`
-                            : a.kind === "HALF_DAY"
-                              ? `• Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
-                              : "• Extra Full-Day Leave"}
+                            : a.kind === "LATE_ENTRY"
+                              ? `• Late Arrival at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
+                              : a.kind === "HALF_DAY"
+                                ? `• Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
+                                : "• Extra Full-Day Leave"}
                         </span>
                         {a.note && <p className="text-[11px] text-slate-500">{a.note}</p>}
                       </div>
-                      {(a.kind === "HALF_DAY" || a.kind === "ADVANCE") && (
+                      {(a.kind === "HALF_DAY" ||
+                        a.kind === "LATE_ENTRY" ||
+                        a.kind === "ADVANCE") && (
                         <span
                           className={`font-extrabold ${
                             a.kind === "ADVANCE" ? "text-amber-700" : "text-rose-600"
@@ -879,10 +899,10 @@ export default function TeacherSalaryPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-24">
       {/* Top Bar */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400">
               <IndianRupee className="h-5 w-5" />
@@ -892,13 +912,13 @@ export default function TeacherSalaryPanel({
                 Staff Salary &amp; Monthly Invoices
               </h2>
               <p className="text-[11px] text-slate-500">
-                1 Free Leave/Month • School Timing: {formatTime12h(schoolStart)} – {formatTime12h(schoolEnd)}
+                1 Free Leave/Month • {formatTime12h(schoolStart)} – {formatTime12h(schoolEnd)}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="w-44">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <div className="sm:w-44">
               <CustomSelect
                 ariaLabel="Select Month"
                 value={billingMonth}
@@ -906,13 +926,13 @@ export default function TeacherSalaryPanel({
                 options={monthOptions}
               />
             </div>
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-xs font-extrabold text-emerald-800 whitespace-nowrap">
-              Payroll: {fmt(totalNetPayroll)}
+            <div className="flex items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-xs font-extrabold text-emerald-800 whitespace-nowrap">
+              {fmt(totalNetPayroll)}
             </div>
           </div>
         </div>
 
-        {/* Clean Role-Scoped Mobile-Friendly Tabs */}
+        {/* Clean Role-Scoped Single-Line Mobile-Friendly Tabs */}
         <div
           className={`grid gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1 ${
             caps.canSetSalary ? "grid-cols-3" : "grid-cols-2"
@@ -922,7 +942,7 @@ export default function TeacherSalaryPanel({
             <button
               type="button"
               onClick={() => setSubTab("setup")}
-              className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition text-center ${
+              className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition text-center ${
                 subTab === "setup"
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
                   : "text-slate-600 hover:bg-white"
@@ -934,7 +954,7 @@ export default function TeacherSalaryPanel({
           <button
             type="button"
             onClick={() => setSubTab("halfday")}
-            className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition text-center ${
+            className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition text-center ${
               subTab === "halfday"
                 ? "bg-[#0F2942] text-amber-300 shadow-xs"
                 : "text-slate-600 hover:bg-white"
@@ -945,13 +965,13 @@ export default function TeacherSalaryPanel({
           <button
             type="button"
             onClick={() => setSubTab("invoices")}
-            className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition text-center ${
+            className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition text-center ${
               subTab === "invoices"
                 ? "bg-[#0F2942] text-amber-300 shadow-xs"
                 : "text-slate-600 hover:bg-white"
             }`}
           >
-            Pay Sheet ({salariedStaff.length})
+            Pay Sheet
           </button>
         </div>
 
@@ -983,7 +1003,7 @@ export default function TeacherSalaryPanel({
                   School Timing for Half-Day Calculation
                 </span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-2 gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -994,13 +1014,13 @@ export default function TeacherSalaryPanel({
                       "timing"
                     );
                   }}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border ${
+                  className={`rounded-xl px-2.5 py-2 text-[11px] font-extrabold border whitespace-nowrap text-center ${
                     schoolStart === "08:20" && schoolEnd === "14:00"
                       ? "bg-[#0F2942] text-amber-300 border-[#0F2942]"
                       : "bg-slate-50 text-slate-700 border-slate-200"
                   }`}
                 >
-                  Winter (8:20 AM – 2:00 PM)
+                  Winter (8:20–2:00)
                 </button>
                 <button
                   type="button"
@@ -1012,13 +1032,13 @@ export default function TeacherSalaryPanel({
                       "timing"
                     );
                   }}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border ${
+                  className={`rounded-xl px-2.5 py-2 text-[11px] font-extrabold border whitespace-nowrap text-center ${
                     schoolStart === "08:00" && schoolEnd === "14:00"
                       ? "bg-[#0F2942] text-amber-300 border-[#0F2942]"
                       : "bg-slate-50 text-slate-700 border-slate-200"
                   }`}
                 >
-                  Summer (8:00 AM – 2:00 PM)
+                  Summer (8:00–2:00)
                 </button>
               </div>
             </div>
@@ -1220,11 +1240,19 @@ export default function TeacherSalaryPanel({
                 <CustomSelect
                   ariaLabel="Adjustment Type"
                   value={adjKind}
-                  onChange={(v) =>
-                    setAdjKind(v as "HALF_DAY" | "FULL_DAY" | "ADVANCE")
-                  }
+                  onChange={(v) => {
+                    const next = v as
+                      | "HALF_DAY"
+                      | "LATE_ENTRY"
+                      | "FULL_DAY"
+                      | "ADVANCE";
+                    setAdjKind(next);
+                    if (next === "LATE_ENTRY") setAdjTime("09:30");
+                    if (next === "HALF_DAY") setAdjTime("11:30");
+                  }}
                   options={[
-                    { value: "HALF_DAY", label: "Half-Day (Time Based Cut)" },
+                    { value: "HALF_DAY", label: "Half-Day (Early Departure)" },
+                    { value: "LATE_ENTRY", label: "Late Arrival (Entry Time)" },
                     { value: "FULL_DAY", label: "Extra Full-Day Leave" },
                     ...(caps.canPayPayroll
                       ? [{ value: "ADVANCE", label: "By-Hand Cash / Advance (₹)" }]
@@ -1235,15 +1263,41 @@ export default function TeacherSalaryPanel({
 
               <div>
                 <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
-                  Date
+                  Date (Day / Month)
                 </label>
-                <div className="relative">
-                  <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
-                  <input
-                    type="date"
-                    value={adjDate}
-                    onChange={(e) => setAdjDate(e.target.value)}
-                    className="h-10.5 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs font-bold text-[#0F2942]"
+                <div className="grid grid-cols-2 gap-1.5">
+                  <CustomSelect
+                    ariaLabel="Select Day"
+                    value={adjDate.slice(8, 10) || "01"}
+                    onChange={(d) =>
+                      setAdjDate(
+                        `${adjDate.slice(0, 7) || billingMonth}-${d}`
+                      )
+                    }
+                    options={Array.from(
+                      {
+                        length: getDaysInMonth(
+                          adjDate.slice(0, 7) || billingMonth
+                        ),
+                      },
+                      (_, i) => {
+                        const dd = String(i + 1).padStart(2, "0");
+                        return { value: dd, label: `${dd}` };
+                      }
+                    )}
+                  />
+                  <CustomSelect
+                    ariaLabel="Select Month"
+                    value={adjDate.slice(0, 7) || billingMonth}
+                    onChange={(ym) => {
+                      const maxD = getDaysInMonth(ym);
+                      const curD = Math.min(
+                        maxD,
+                        Number(adjDate.slice(8, 10) || 1)
+                      );
+                      setAdjDate(`${ym}-${String(curD).padStart(2, "0")}`);
+                    }}
+                    options={monthOptions}
                   />
                 </div>
               </div>
@@ -1274,28 +1328,61 @@ export default function TeacherSalaryPanel({
                 </div>
               )}
 
-              {adjKind === "HALF_DAY" && (
+              {(adjKind === "HALF_DAY" || adjKind === "LATE_ENTRY") && (
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
-                    Time Left School
+                    {adjKind === "LATE_ENTRY"
+                      ? "Entry / Arrival Time"
+                      : "Time Left School"}
                   </label>
-                  <div className="relative">
-                    <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
-                    <input
-                      type="time"
-                      value={adjTime}
-                      onChange={(e) => setAdjTime(e.target.value)}
-                      className="h-10.5 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs font-bold text-[#0F2942]"
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <CustomSelect
+                      ariaLabel="Select Hour"
+                      value={adjTime.split(":")[0] || "11"}
+                      onChange={(hh) =>
+                        setAdjTime(`${hh}:${adjTime.split(":")[1] || "00"}`)
+                      }
+                      options={[
+                        { value: "08", label: "08 AM" },
+                        { value: "09", label: "09 AM" },
+                        { value: "10", label: "10 AM" },
+                        { value: "11", label: "11 AM" },
+                        { value: "12", label: "12 PM" },
+                        { value: "13", label: "01 PM" },
+                        { value: "14", label: "02 PM" },
+                      ]}
+                    />
+                    <CustomSelect
+                      ariaLabel="Select Minute"
+                      value={adjTime.split(":")[1] || "00"}
+                      onChange={(mm) =>
+                        setAdjTime(`${adjTime.split(":")[0] || "11"}:${mm}`)
+                      }
+                      options={["00", "10", "20", "30", "40", "50"].map(
+                        (mm) => ({
+                          value: mm,
+                          label: `:${mm}`,
+                        })
+                      )}
                     />
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-1">
-                    {[
-                      { val: "11:00", lbl: "11:00 AM" },
-                      { val: "11:30", lbl: "11:30 AM" },
-                      { val: "12:00", lbl: "12:00 PM" },
-                      { val: "12:30", lbl: "12:30 PM" },
-                      { val: "13:00", lbl: "01:00 PM" },
-                    ].map((preset) => (
+                    {(adjKind === "LATE_ENTRY"
+                      ? [
+                          { val: "09:00", lbl: "9:00 AM" },
+                          { val: "09:30", lbl: "9:30 AM" },
+                          { val: "10:00", lbl: "10:00 AM" },
+                          { val: "10:30", lbl: "10:30 AM" },
+                          { val: "11:00", lbl: "11:00 AM" },
+                        ]
+                      : [
+                          { val: "11:00", lbl: "11:00 AM" },
+                          { val: "11:30", lbl: "11:30 AM" },
+                          { val: "12:00", lbl: "12:00 PM" },
+                          { val: "12:30", lbl: "12:30 PM" },
+                          { val: "13:00", lbl: "1:00 PM" },
+                        ]
+                    ).map((preset) => (
                       <button
                         key={preset.val}
                         type="button"
@@ -1357,14 +1444,18 @@ export default function TeacherSalaryPanel({
                     <p className="text-slate-600">
                       {a.kind === "ADVANCE"
                         ? `By-Hand Cash Taken (Deducted from month-end net)`
-                        : a.kind === "HALF_DAY"
-                          ? `Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
-                          : "Extra Full-Day Leave"}
+                        : a.kind === "LATE_ENTRY"
+                          ? `Late Arrival at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
+                          : a.kind === "HALF_DAY"
+                            ? `Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
+                            : "Extra Full-Day Leave"}
                       {a.note ? ` — ${a.note}` : ""}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {(a.kind === "HALF_DAY" || a.kind === "ADVANCE") && (
+                    {(a.kind === "HALF_DAY" ||
+                      a.kind === "LATE_ENTRY" ||
+                      a.kind === "ADVANCE") && (
                       <span
                         className={`font-extrabold ${
                           a.kind === "ADVANCE" ? "text-amber-700" : "text-rose-600"

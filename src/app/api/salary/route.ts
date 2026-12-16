@@ -4,6 +4,7 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import {
   calculateHalfDayMetrics,
+  calculateLateEntryMetrics,
   computeMonthlySalaryBreakdown,
   countApprovedLeaveDaysInMonth,
   formatTime12h,
@@ -172,7 +173,9 @@ export async function GET(request: Request) {
       billingMonth
     );
     const manualFullDays = tAdj.filter((a) => a.kind === "FULL_DAY").length;
-    const halfDayAdjs = tAdj.filter((a) => a.kind === "HALF_DAY");
+    const halfDayAdjs = tAdj.filter(
+      (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
+    );
     const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
 
     const breakdown = computeMonthlySalaryBreakdown({
@@ -343,7 +346,9 @@ export async function POST(request: Request) {
           ? "FULL_DAY"
           : body.kind === "ADVANCE"
             ? "ADVANCE"
-            : "HALF_DAY";
+            : body.kind === "LATE_ENTRY"
+              ? "LATE_ENTRY"
+              : "HALF_DAY";
       const departureTime = String(body.departureTime || "").trim();
       const advanceAmount = Math.max(0, Math.round(Number(body.amount) || 0));
       const paymentMode =
@@ -432,6 +437,23 @@ export async function POST(request: Request) {
         missedMinutes = metrics.missedMinutes;
         totalMinutes = metrics.totalMinutes;
         deductionAmount = metrics.deductionAmount;
+      } else if (kind === "LATE_ENTRY") {
+        if (parseTimeToMinutes(departureTime) === null) {
+          return privateJson(
+            { error: "Please enter the arrival/entry time for late arrival." },
+            { status: 400 }
+          );
+        }
+        const metrics = calculateLateEntryMetrics({
+          baseSalary: person.monthlySalary || 0,
+          daysInMonth,
+          arrivalTime: departureTime,
+          schoolStartTime: schoolStart,
+          schoolEndTime: schoolEnd,
+        });
+        missedMinutes = metrics.missedMinutes;
+        totalMinutes = metrics.totalMinutes;
+        deductionAmount = metrics.deductionAmount;
       } else if (kind === "ADVANCE") {
         if (advanceAmount <= 0) {
           return privateJson(
@@ -465,7 +487,8 @@ export async function POST(request: Request) {
           billingMonth,
           entryDate,
           kind,
-          departureTime: kind === "HALF_DAY" ? departureTime : "",
+          departureTime:
+            kind === "HALF_DAY" || kind === "LATE_ENTRY" ? departureTime : "",
           schoolStartTime: schoolStart,
           schoolEndTime: schoolEnd,
           missedMinutes,
@@ -486,15 +509,19 @@ export async function POST(request: Request) {
             title:
               kind === "ADVANCE"
                 ? `By-Hand Advance Recorded (${entryDate})`
-                : kind === "HALF_DAY"
-                  ? `Half-Day Recorded (${entryDate})`
-                  : `Extra Leave Recorded (${entryDate})`,
+                : kind === "LATE_ENTRY"
+                  ? `Late Arrival Recorded (${entryDate})`
+                  : kind === "HALF_DAY"
+                    ? `Half-Day Recorded (${entryDate})`
+                    : `Extra Leave Recorded (${entryDate})`,
             message:
               kind === "ADVANCE"
                 ? `₹${deductionAmount.toLocaleString("en-IN")} taken by hand from ${actorName}. Remaining balance updated in My Salary.`
-                : kind === "HALF_DAY"
-                  ? `Left early at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
-                  : `Full-day absence recorded for ${entryDate}. Updated in My Salary.`,
+                : kind === "LATE_ENTRY"
+                  ? `Arrived late at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
+                  : kind === "HALF_DAY"
+                    ? `Left early at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
+                    : `Full-day absence recorded for ${entryDate}. Updated in My Salary.`,
             category: "GENERAL",
             senderName: actorName,
             linkUrl: "/teacher/dashboard",
@@ -661,7 +688,9 @@ export async function POST(request: Request) {
           billingMonth
         );
         const manualFullDays = tAdj.filter((a) => a.kind === "FULL_DAY").length;
-        const halfDayAdjs = tAdj.filter((a) => a.kind === "HALF_DAY");
+        const halfDayAdjs = tAdj.filter(
+      (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
+    );
         const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
 
         const bd = computeMonthlySalaryBreakdown({
