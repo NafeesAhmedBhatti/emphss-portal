@@ -899,7 +899,7 @@ export default function TeacherSalaryPanel({
   }
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className="min-w-0 space-y-4 pb-24">
       {/* Top Bar */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -960,7 +960,7 @@ export default function TeacherSalaryPanel({
                 : "text-slate-600 hover:bg-white"
             }`}
           >
-            Half-Day
+            Half-Day / Late
           </button>
           <button
             type="button"
@@ -1214,11 +1214,40 @@ export default function TeacherSalaryPanel({
             className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3"
           >
             <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-              Record Half-Day, Extra Leave{caps.canPayPayroll ? ", or By-Hand Cash" : ""}
+              Record Early Leave, Late Arrival, Full Leave{caps.canPayPayroll ? ", or Cash" : ""}
             </h3>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
+            {/* Directly visible Entry Type pills so Late Arrival is always easy to spot */}
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              {[
+                { value: "HALF_DAY" as const, label: "Early Leave" },
+                { value: "LATE_ENTRY" as const, label: "Late Arrival" },
+                { value: "FULL_DAY" as const, label: "Full-Day Leave" },
+                ...(caps.canPayPayroll
+                  ? [{ value: "ADVANCE" as const, label: "By-Hand Cash (₹)" }]
+                  : []),
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setAdjKind(opt.value);
+                    if (opt.value === "LATE_ENTRY") setAdjTime("09:30");
+                    if (opt.value === "HALF_DAY") setAdjTime("11:30");
+                  }}
+                  className={`rounded-xl border px-2.5 py-2 text-xs font-extrabold transition text-center ${
+                    adjKind === opt.value
+                      ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-xs"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="min-w-0">
                 <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
                   Staff Member
                 </label>
@@ -1233,93 +1262,69 @@ export default function TeacherSalaryPanel({
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
-                  Entry Type
-                </label>
-                <CustomSelect
-                  ariaLabel="Adjustment Type"
-                  value={adjKind}
-                  onChange={(v) => {
-                    const next = v as
-                      | "HALF_DAY"
-                      | "LATE_ENTRY"
-                      | "FULL_DAY"
-                      | "ADVANCE";
-                    setAdjKind(next);
-                    if (next === "LATE_ENTRY") setAdjTime("09:30");
-                    if (next === "HALF_DAY") setAdjTime("11:30");
-                  }}
-                  options={[
-                    { value: "HALF_DAY", label: "Half-Day (Early Departure)" },
-                    { value: "LATE_ENTRY", label: "Late Arrival (Entry Time)" },
-                    { value: "FULL_DAY", label: "Extra Full-Day Leave" },
-                    ...(caps.canPayPayroll
-                      ? [{ value: "ADVANCE", label: "By-Hand Cash / Advance (₹)" }]
-                      : []),
-                  ]}
-                />
-              </div>
-
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
                   Date (Day / Month)
                 </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <CustomSelect
-                    ariaLabel="Select Day"
-                    value={adjDate.slice(8, 10) || "01"}
-                    onChange={(d) =>
-                      setAdjDate(
-                        `${adjDate.slice(0, 7) || billingMonth}-${d}`
-                      )
-                    }
-                    options={Array.from(
-                      {
-                        length: getDaysInMonth(
-                          adjDate.slice(0, 7) || billingMonth
-                        ),
-                      },
-                      (_, i) => {
-                        const dd = String(i + 1).padStart(2, "0");
-                        return { value: dd, label: `${dd}` };
+                <div className="grid grid-cols-2 gap-1.5 min-w-0">
+                  <div className="min-w-0">
+                    <CustomSelect
+                      ariaLabel="Select Day"
+                      value={adjDate.slice(8, 10) || "01"}
+                      onChange={(d) =>
+                        setAdjDate(
+                          `${adjDate.slice(0, 7) || billingMonth}-${d}`
+                        )
                       }
-                    )}
-                  />
-                  <CustomSelect
-                    ariaLabel="Select Month"
-                    value={adjDate.slice(0, 7) || billingMonth}
-                    onChange={(ym) => {
-                      const maxD = getDaysInMonth(ym);
-                      const curD = Math.min(
-                        maxD,
-                        Number(adjDate.slice(8, 10) || 1)
-                      );
-                      setAdjDate(`${ym}-${String(curD).padStart(2, "0")}`);
-                    }}
-                    options={monthOptions}
-                  />
+                      options={Array.from(
+                        {
+                          length: getDaysInMonth(
+                            adjDate.slice(0, 7) || billingMonth
+                          ),
+                        },
+                        (_, i) => {
+                          const dd = String(i + 1).padStart(2, "0");
+                          return { value: dd, label: `${dd}` };
+                        }
+                      )}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <CustomSelect
+                      ariaLabel="Select Month"
+                      value={adjDate.slice(0, 7) || billingMonth}
+                      onChange={(ym) => {
+                        const maxD = getDaysInMonth(ym);
+                        const curD = Math.min(
+                          maxD,
+                          Number(adjDate.slice(8, 10) || 1)
+                        );
+                        setAdjDate(`${ym}-${String(curD).padStart(2, "0")}`);
+                      }}
+                      options={monthOptions}
+                    />
+                  </div>
                 </div>
               </div>
 
               {adjKind === "ADVANCE" && (
-                <div>
+                <div className="min-w-0">
                   <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
                     By-Hand Cash Amount (₹)
                   </label>
-                  <div className="flex gap-1.5">
+                  <div className="flex gap-1.5 min-w-0">
                     <input
                       type="number"
                       min={1}
                       step={100}
                       value={adjAmount}
                       onChange={(e) => setAdjAmount(e.target.value)}
-                      className="h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-[#0F2942]"
+                      className="h-10.5 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-[#0F2942]"
                     />
                     <select
                       value={adjPayMode}
                       onChange={(e) => setAdjPayMode(e.target.value)}
-                      className="h-10.5 rounded-xl border border-slate-300 bg-slate-50 px-2 text-[11px] font-bold text-[#0F2942]"
+                      className="h-10.5 shrink-0 rounded-xl border border-slate-300 bg-slate-50 px-2 text-[11px] font-bold text-[#0F2942]"
                     >
                       <option value="Offline (Cash)">Cash</option>
                       <option value="Online (UPI / Bank)">UPI</option>
@@ -1329,42 +1334,46 @@ export default function TeacherSalaryPanel({
               )}
 
               {(adjKind === "HALF_DAY" || adjKind === "LATE_ENTRY") && (
-                <div>
+                <div className="min-w-0">
                   <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
                     {adjKind === "LATE_ENTRY"
                       ? "Entry / Arrival Time"
                       : "Time Left School"}
                   </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <CustomSelect
-                      ariaLabel="Select Hour"
-                      value={adjTime.split(":")[0] || "11"}
-                      onChange={(hh) =>
-                        setAdjTime(`${hh}:${adjTime.split(":")[1] || "00"}`)
-                      }
-                      options={[
-                        { value: "08", label: "08 AM" },
-                        { value: "09", label: "09 AM" },
-                        { value: "10", label: "10 AM" },
-                        { value: "11", label: "11 AM" },
-                        { value: "12", label: "12 PM" },
-                        { value: "13", label: "01 PM" },
-                        { value: "14", label: "02 PM" },
-                      ]}
-                    />
-                    <CustomSelect
-                      ariaLabel="Select Minute"
-                      value={adjTime.split(":")[1] || "00"}
-                      onChange={(mm) =>
-                        setAdjTime(`${adjTime.split(":")[0] || "11"}:${mm}`)
-                      }
-                      options={["00", "10", "20", "30", "40", "50"].map(
-                        (mm) => ({
-                          value: mm,
-                          label: `:${mm}`,
-                        })
-                      )}
-                    />
+                  <div className="grid grid-cols-2 gap-1.5 min-w-0">
+                    <div className="min-w-0">
+                      <CustomSelect
+                        ariaLabel="Select Hour"
+                        value={adjTime.split(":")[0] || "11"}
+                        onChange={(hh) =>
+                          setAdjTime(`${hh}:${adjTime.split(":")[1] || "00"}`)
+                        }
+                        options={[
+                          { value: "08", label: "08 AM" },
+                          { value: "09", label: "09 AM" },
+                          { value: "10", label: "10 AM" },
+                          { value: "11", label: "11 AM" },
+                          { value: "12", label: "12 PM" },
+                          { value: "13", label: "01 PM" },
+                          { value: "14", label: "02 PM" },
+                        ]}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <CustomSelect
+                        ariaLabel="Select Minute"
+                        value={adjTime.split(":")[1] || "00"}
+                        onChange={(mm) =>
+                          setAdjTime(`${adjTime.split(":")[0] || "11"}:${mm}`)
+                        }
+                        options={["00", "10", "20", "30", "40", "50"].map(
+                          (mm) => ({
+                            value: mm,
+                            label: `:${mm}`,
+                          })
+                        )}
+                      />
+                    </div>
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {(adjKind === "LATE_ENTRY"
@@ -1416,7 +1425,7 @@ export default function TeacherSalaryPanel({
                 value={adjNote}
                 onChange={(e) => setAdjNote(e.target.value)}
                 placeholder="Reason / Note (optional)"
-                className="flex-1 min-w-[200px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
+                className="min-w-0 w-full sm:w-auto sm:flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
               />
               <button
                 type="submit"
