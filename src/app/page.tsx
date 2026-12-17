@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Image from "next/image";
+import dynamic from "next/dynamic";
 import {
   ArrowRight,
   Award,
@@ -21,8 +23,18 @@ import { HeroSlider } from "@/components/HeroSlider";
 import { ApprovedIdBanner } from "@/components/ApprovedIdBanner";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
-import { DailyLearningCorner } from "@/components/DailyLearningCorner";
-import { AcademicWingsShowcase } from "@/components/AcademicWingsShowcase";
+const DailyLearningCorner = dynamic(
+  () =>
+    import("@/components/DailyLearningCorner").then(
+      (m) => m.DailyLearningCorner
+    )
+);
+const AcademicWingsShowcase = dynamic(
+  () =>
+    import("@/components/AcademicWingsShowcase").then(
+      (m) => m.AcademicWingsShowcase
+    )
+);
 import {
   getDailyMotivationalQuote,
   getUpcomingAutoHolidays,
@@ -364,12 +376,12 @@ export default async function HomePage() {
                 </div>
                 <div className="mt-5 flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 sm:inline-flex sm:p-3.5">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-[#0F2942]/15 bg-slate-100 shadow-2xs sm:h-20 sm:w-20">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <Image
                       src="/principal-kafayat.jpg"
                       alt="Mr. Kafayat Hussain, Principal, EMPHSS Bawli"
-                      width={1024}
-                      height={1024}
+                      width={80}
+                      height={80}
+                      sizes="80px"
                       className="h-full w-full object-cover object-top"
                     />
                   </div>

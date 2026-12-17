@@ -42,28 +42,96 @@ import {
   formatFullClassName,
   parseClassSelection,
 } from "@/lib/constants";
+import dynamic from "next/dynamic";
 import { compressStudentPhoto } from "@/lib/image-utils";
-import { IdCardPreview } from "@/components/IdCardPreview";
-import { StudentReportCard } from "@/components/StudentReportCard";
-import { StudentProgressModal } from "@/components/StudentProgressGraph";
-import TeacherHomeworkPanel from "@/components/TeacherHomeworkPanel";
-import {
-  StudentCertificateModal,
-  type CertificateStudent,
-} from "@/components/StudentCertificateModal";
-import RecordCertificateQueuePanel from "@/components/RecordCertificateQueuePanel";
-import TeacherSalaryPanel from "@/components/TeacherSalaryPanel";
-import { AwardRollClient } from "@/components/AwardRollClient";
-import { ClassMarksCardsPanel } from "@/components/ClassMarksCardsPanel";
+import type { CertificateStudent } from "@/components/StudentCertificateModal";
 import { TeacherStaffNoticesBoard } from "@/components/TeacherStaffNoticesBoard";
 import { CustomSelect } from "@/components/CustomSelect";
-import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
-import { SchoolMonitoringTab } from "@/components/SchoolMonitoringTab";
 import { NotificationBellButton } from "@/components/NotificationCenter";
-import { TeacherLeavePanel } from "@/components/TeacherLeavePanel";
-import { AdmissionsManagerClient } from "@/components/AdmissionsManagerClient";
-import { SchoolFinancePanel } from "@/components/SchoolFinancePanel";
-import { AdminFeesBudgetHub } from "@/components/AdminFeesBudgetHub";
+
+const PanelLoader = () => (
+  <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white p-10 text-xs font-semibold text-slate-500 shadow-xs">
+    <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
+    Loading module...
+  </div>
+);
+
+const IdCardPreview = dynamic(
+  () => import("@/components/IdCardPreview").then((m) => m.IdCardPreview),
+  { ssr: false, loading: PanelLoader }
+);
+const StudentReportCard = dynamic(
+  () => import("@/components/StudentReportCard").then((m) => m.StudentReportCard),
+  { ssr: false, loading: PanelLoader }
+);
+const StudentProgressModal = dynamic(
+  () =>
+    import("@/components/StudentProgressGraph").then(
+      (m) => m.StudentProgressModal
+    ),
+  { ssr: false }
+);
+const TeacherHomeworkPanel = dynamic(
+  () => import("@/components/TeacherHomeworkPanel"),
+  { ssr: false, loading: PanelLoader }
+);
+const StudentCertificateModal = dynamic(
+  () =>
+    import("@/components/StudentCertificateModal").then(
+      (m) => m.StudentCertificateModal
+    ),
+  { ssr: false }
+);
+const RecordCertificateQueuePanel = dynamic(
+  () => import("@/components/RecordCertificateQueuePanel"),
+  { ssr: false, loading: PanelLoader }
+);
+const TeacherSalaryPanel = dynamic(
+  () => import("@/components/TeacherSalaryPanel"),
+  { ssr: false, loading: PanelLoader }
+);
+const AwardRollClient = dynamic(
+  () => import("@/components/AwardRollClient").then((m) => m.AwardRollClient),
+  { ssr: false, loading: PanelLoader }
+);
+const ClassMarksCardsPanel = dynamic(
+  () =>
+    import("@/components/ClassMarksCardsPanel").then(
+      (m) => m.ClassMarksCardsPanel
+    ),
+  { ssr: false, loading: PanelLoader }
+);
+const DeveloperProfileContent = dynamic(
+  () =>
+    import("@/components/DeveloperProfileContent").then(
+      (m) => m.DeveloperProfileContent
+    ),
+  { ssr: false, loading: PanelLoader }
+);
+const SchoolMonitoringTab = dynamic(
+  () =>
+    import("@/components/SchoolMonitoringTab").then(
+      (m) => m.SchoolMonitoringTab
+    ),
+  { ssr: false, loading: PanelLoader }
+);
+const TeacherLeavePanel = dynamic(
+  () =>
+    import("@/components/TeacherLeavePanel").then((m) => m.TeacherLeavePanel),
+  { ssr: false, loading: PanelLoader }
+);
+const AdmissionsManagerClient = dynamic(
+  () =>
+    import("@/components/AdmissionsManagerClient").then(
+      (m) => m.AdmissionsManagerClient
+    ),
+  { ssr: false, loading: PanelLoader }
+);
+const AdminFeesBudgetHub = dynamic(
+  () =>
+    import("@/components/AdminFeesBudgetHub").then((m) => m.AdminFeesBudgetHub),
+  { ssr: false, loading: PanelLoader }
+);
 
 const TEACHER_SUBJECT_SUGGESTIONS = [
   "English",

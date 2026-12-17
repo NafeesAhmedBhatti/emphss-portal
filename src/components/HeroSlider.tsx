@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 
@@ -64,13 +65,12 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
                   : "pointer-events-none z-0 scale-[1.03] opacity-0 blur-[3px]"
               }`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 src={slide.src}
                 alt={slide.alt}
-                loading={idx === 0 ? "eager" : "lazy"}
-                fetchPriority={idx === 0 ? "high" : "low"}
-                decoding="async"
+                fill
+                priority={idx === 0}
+                sizes="100vw"
                 className={`block h-full w-full object-cover object-center ${
                   isActive ? slide.kbClass : ""
                 }`}
