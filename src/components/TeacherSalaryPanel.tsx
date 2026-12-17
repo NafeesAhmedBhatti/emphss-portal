@@ -10,6 +10,7 @@ import {
   FileText,
   IndianRupee,
   Loader2,
+  Pencil,
   Plus,
   Printer,
   Save,
@@ -554,6 +555,8 @@ export default function TeacherSalaryPanel({
     "Offline (Cash)"
   );
   const [downloadingSheet, setDownloadingSheet] = useState(false);
+  const [editingCutId, setEditingCutId] = useState<string | null>(null);
+  const [editingCutVal, setEditingCutVal] = useState("");
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -2368,11 +2371,13 @@ export default function TeacherSalaryPanel({
                 {salariedStaff.map((row) => {
                   const inv = row.invoice;
                   const isPaid = inv?.status === "PAID";
+                  const isEditingCut = editingCutId === row.teacher.id;
                   return (
                     <div
                       key={row.teacher.id}
-                      className="flex items-center justify-between gap-3 px-4 py-3 text-xs"
+                      className="px-4 py-3 text-xs space-y-2"
                     >
+                    <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="font-extrabold text-[#0F2942] truncate">
                           {row.teacher.fullName}
@@ -2396,9 +2401,29 @@ export default function TeacherSalaryPanel({
                               Paid
                             </span>
                           ) : (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
-                              Pending
-                            </span>
+                            <>
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                                Pending
+                              </span>
+                              {caps.canPayPayroll && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (isEditingCut) {
+                                      setEditingCutId(null);
+                                    } else {
+                                      setEditingCutId(row.teacher.id);
+                                      setEditingCutVal(String(row.breakdown.totalDeduction));
+                                    }
+                                  }}
+                                  title="Edit Deduction Amount"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942] hover:bg-slate-100"
+                                >
+                                  <Pencil className="h-2.5 w-2.5" />
+                                  <span>Edit Cut</span>
+                                </button>
+                              )}
+                            </>
                           )}
                           {inv && (
                             <button
@@ -2415,6 +2440,55 @@ export default function TeacherSalaryPanel({
                           {fmt(row.breakdown.netPayable)}
                         </span>
                       </div>
+                    </div>
+
+                    {isEditingCut && !isPaid && caps.canPayPayroll && (
+                      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5">
+                        <span className="text-[11px] font-extrabold text-[#0F2942]">
+                          Edit Deduction (₹):
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={editingCutVal}
+                          onChange={(e) => setEditingCutVal(e.target.value)}
+                          className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-extrabold text-[#0F2942]"
+                        />
+                        <button
+                          type="button"
+                          disabled={busyId === `cut-${row.teacher.id}`}
+                          onClick={async () => {
+                            const ok = await postAction(
+                              {
+                                action: "override_invoice_deduction",
+                                teacherId: row.teacher.id,
+                                billingMonth,
+                                totalDeduction: Number(editingCutVal || 0),
+                              },
+                              `cut-${row.teacher.id}`
+                            );
+                            if (ok) {
+                              setEditingCutId(null);
+                              setFeedback({
+                                type: "ok",
+                                text: `Updated deduction for ${row.teacher.fullName} to ₹${Number(editingCutVal || 0).toLocaleString("en-IN")}.`,
+                              });
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-3 py-1 text-[11px] font-extrabold text-amber-300 disabled:opacity-50"
+                        >
+                          <Save className="h-3 w-3" />
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingCutId(null)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
                     </div>
                   );
                 })}

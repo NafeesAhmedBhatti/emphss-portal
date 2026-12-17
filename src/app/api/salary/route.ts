@@ -204,10 +204,17 @@ export async function GET(request: Request) {
     });
 
     const inv = invoiceMap.get(person.id) || null;
+    const effectiveBreakdown = inv
+      ? {
+          ...breakdown,
+          totalDeduction: inv.totalDeduction,
+          netPayable: inv.netPayable,
+        }
+      : breakdown;
 
     return {
       teacher: person,
-      breakdown,
+      breakdown: effectiveBreakdown,
       adjustments: tAdj.map((a) => ({
         ...a,
         createdAt: a.createdAt.toISOString(),
@@ -662,6 +669,153 @@ export async function POST(request: Request) {
       return privateJson({ deleted: true });
     }
 
+    // 5b. Override / Edit Deduction at Invoice Time (Aaqib Sir & Admin only, before PAID)
+    if (action === "override_invoice_deduction") {
+      if (!caps.canPayPayroll) {
+        return privateJson(
+          { error: "Only Fee Section (Mr. Aaqib Sir) and Admin can edit invoice deductions." },
+          { status: 403 }
+        );
+      }
+      const teacherId = String(body.teacherId || "").trim();
+      const billingMonth = normalizeMonth(body.billingMonth);
+      const customDeduction = Math.max(0, Math.round(Number(body.totalDeduction || 0)));
+      if (!teacherId || !Number.isFinite(customDeduction)) {
+        return privateJson(
+          { error: "Valid teacherId and deduction amount are required." },
+          { status: 400 }
+        );
+      }
+
+      const existingInv = await prisma.teacherSalaryInvoice.findUnique({
+        where: { teacherId_billingMonth: { teacherId, billingMonth } },
+      });
+      if (existingInv?.status === "PAID") {
+        return privateJson(
+          { error: "Cannot edit deduction because this month's salary is already Paid." },
+          { status: 409 }
+        );
+      }
+
+      const [tRow, sRow, settings, tLeaves, tAdj] = await Promise.all([
+        prisma.teacher.findUnique({
+          where: { id: teacherId },
+          select: { id: true, teacherCode: true, fullName: true, roleSummary: true, monthlySalary: true },
+        }),
+        prisma.supportStaff.findUnique({
+          where: { id: teacherId },
+          select: { id: true, staffCode: true, fullName: true, staffType: true, monthlySalary: true },
+        }),
+        prisma.schoolSettings.findUnique({
+          where: { id: "main" },
+          select: { salarySchoolStart: true, salarySchoolEnd: true },
+        }),
+        prisma.teacherLeave.findMany({
+          where: { teacherId, status: "Approved" },
+          select: { fromDate: true, toDate: true, status: true },
+        }),
+        prisma.teacherSalaryAdjustment.findMany({
+          where: { teacherId, billingMonth },
+        }),
+      ]);
+
+      const person = tRow
+        ? {
+            id: tRow.id,
+            code: tRow.teacherCode,
+            fullName: tRow.fullName,
+            roleSummary: tRow.roleSummary,
+            staffCategory: "Teaching",
+            monthlySalary: tRow.monthlySalary,
+            isTeaching: true,
+          }
+        : sRow
+          ? {
+              id: sRow.id,
+              code: sRow.staffCode,
+              fullName: sRow.fullName,
+              roleSummary: sRow.staffType,
+              staffCategory: sRow.staffType,
+              monthlySalary: sRow.monthlySalary,
+              isTeaching: false,
+            }
+          : null;
+
+      if (!person) {
+        return privateJson({ error: "Staff member not found." }, { status: 404 });
+      }
+
+      const approvedLeaveDays = person.isTeaching
+        ? countApprovedLeaveDaysInMonth(tLeaves, billingMonth)
+        : 0;
+      const manualFullDays = tAdj.filter((a) => a.kind === "FULL_DAY").length;
+      const halfDayAdjs = tAdj.filter(
+        (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
+      );
+      const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
+      const bonusAdjs = tAdj.filter((a) => a.kind === "BONUS");
+
+      const bd = computeMonthlySalaryBreakdown({
+        billingMonth,
+        baseSalary: person.monthlySalary,
+        approvedLeaveDays,
+        manualFullDays,
+        halfDayDeductions: halfDayAdjs.map((h) => h.deductionAmount),
+        advanceDeductions: advanceAdjs.map((a) => a.deductionAmount),
+        bonusAdditions: bonusAdjs.map((b) => b.deductionAmount),
+      });
+
+      const maxAllowed = bd.baseSalary + bd.bonusAmount;
+      if (customDeduction > maxAllowed) {
+        return privateJson(
+          { error: `Deduction cannot exceed ${maxAllowed.toLocaleString("en-IN")}.` },
+          { status: 400 }
+        );
+      }
+
+      const newNet = Math.max(0, maxAllowed - customDeduction);
+      const schoolStart = settings?.salarySchoolStart || "08:30";
+      const schoolEnd = settings?.salarySchoolEnd || "14:00";
+      const invoiceNo = `SAL-${billingMonth.replace("-", "")}-${person.code}`;
+
+      await prisma.teacherSalaryInvoice.upsert({
+        where: { teacherId_billingMonth: { teacherId: person.id, billingMonth } },
+        update: {
+          totalDeduction: customDeduction,
+          netPayable: newNet,
+        },
+        create: {
+          invoiceNo,
+          teacherId: person.id,
+          teacherCode: person.code,
+          teacherName: person.fullName,
+          roleSummary: person.roleSummary,
+          staffCategory: person.staffCategory,
+          billingMonth,
+          baseSalary: bd.baseSalary,
+          daysInMonth: bd.daysInMonth,
+          perDayRate: bd.perDayRate,
+          approvedLeaveDays: bd.approvedLeaveDays,
+          manualFullDays: bd.manualFullDays,
+          totalFullDays: bd.totalFullDays,
+          freeLeaveDays: bd.freeLeaveDays,
+          chargeableFullDays: bd.chargeableFullDays,
+          fullDayDeduction: bd.fullDayDeduction,
+          halfDayCount: bd.halfDayCount,
+          halfDayDeduction: bd.halfDayDeduction,
+          advanceDeduction: bd.advanceDeduction,
+          totalDeduction: customDeduction,
+          netPayable: newNet,
+          schoolStartTime: schoolStart,
+          schoolEndTime: schoolEnd,
+          status: "GENERATED",
+          breakdownJson: "[]",
+        },
+      });
+
+      return privateJson({ ok: true, totalDeduction: customDeduction, netPayable: newNet });
+    }
+
     // 6. 1-Click Pay ALL Staff (Teachers + Drivers + Peons) -> Generates Slips & Syncs Remaining Balance to Budget!
     if (action === "pay_all") {
       if (!caps.canPayPayroll) {
@@ -792,6 +946,15 @@ export async function POST(request: Request) {
           note: a.note,
         }));
 
+        const finalDeduction =
+          existingInv && existingInv.status === "GENERATED"
+            ? existingInv.totalDeduction
+            : bd.totalDeduction;
+        const finalNetPayable =
+          existingInv && existingInv.status === "GENERATED"
+            ? existingInv.netPayable
+            : bd.netPayable;
+
         const savedInv = await prisma.teacherSalaryInvoice.upsert({
           where: { teacherId_billingMonth: { teacherId: p.id, billingMonth } },
           update: {
@@ -811,8 +974,8 @@ export async function POST(request: Request) {
             halfDayCount: bd.halfDayCount,
             halfDayDeduction: bd.halfDayDeduction,
             advanceDeduction: bd.advanceDeduction,
-            totalDeduction: bd.totalDeduction,
-            netPayable: bd.netPayable,
+            totalDeduction: finalDeduction,
+            netPayable: finalNetPayable,
             schoolStartTime: schoolStart,
             schoolEndTime: schoolEnd,
             breakdownJson: JSON.stringify(breakdownSnapshot),
@@ -837,8 +1000,8 @@ export async function POST(request: Request) {
             halfDayCount: bd.halfDayCount,
             halfDayDeduction: bd.halfDayDeduction,
             advanceDeduction: bd.advanceDeduction,
-            totalDeduction: bd.totalDeduction,
-            netPayable: bd.netPayable,
+            totalDeduction: finalDeduction,
+            netPayable: finalNetPayable,
             schoolStartTime: schoolStart,
             schoolEndTime: schoolEnd,
             status: "GENERATED",
