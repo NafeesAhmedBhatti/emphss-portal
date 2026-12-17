@@ -1270,13 +1270,17 @@ export function FeeManagementWorkspace({
                           min={0}
                           value={payAmount}
                           onChange={(e) => setPayAmount(e.target.value)}
-                          placeholder="e.g. 1800 (or 0 if full waiver)"
-                          className="h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-lg font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942]"
+                          placeholder="e.g. 1800"
+                          className="h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-lg font-extrabold text-[#0F2942] placeholder:text-sm placeholder:font-semibold placeholder:text-slate-400 outline-none focus:border-[#0F2942]"
                         />
                       </Field>
 
                       {payEntryMode === "bill" && (
-                        <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 sm:grid-cols-3">
+                        <div
+                          className={`grid grid-cols-1 gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 ${
+                            feeKind === "current" ? "sm:grid-cols-3" : "sm:grid-cols-2"
+                          }`}
+                        >
                           <Field
                             label="School Concession / Discount (₹)"
                             hint="Waived amount will NOT show as pending"
@@ -1287,31 +1291,33 @@ export function FeeManagementWorkspace({
                               min={0}
                               value={concessionAmount}
                               onChange={(e) => setConcessionAmount(e.target.value)}
-                              placeholder="e.g. 2000 (optional)"
+                              placeholder="e.g. 2000"
                               className={INPUT_CLS}
                             />
                           </Field>
-                          <Field
-                            label="Concession For Month (Optional)"
-                            hint="Leave Auto or pick a specific month"
-                          >
-                            <CustomSelect
-                              size="sm"
-                              ariaLabel="Concession Month"
-                              value={concessionMonth}
-                              onChange={setConcessionMonth}
-                              options={[
-                                { value: "", label: "Auto (Selected Months)" },
-                                ...sessionMonths,
-                              ]}
-                            />
-                          </Field>
+                          {feeKind === "current" && (
+                            <Field
+                              label="Concession For Month (Optional)"
+                              hint="Leave Auto or pick a specific month"
+                            >
+                              <CustomSelect
+                                size="sm"
+                                ariaLabel="Concession Month"
+                                value={concessionMonth}
+                                onChange={setConcessionMonth}
+                                options={[
+                                  { value: "", label: "Auto (Selected Months)" },
+                                  ...sessionMonths,
+                                ]}
+                              />
+                            </Field>
+                          )}
                           <Field label="Concession Reason (Optional)">
                             <input
                               type="text"
                               value={concessionNote}
                               onChange={(e) => setConcessionNote(e.target.value)}
-                              placeholder="e.g. 1 Month Waived / Sibling"
+                              placeholder="e.g. Sibling / Fee Waived"
                               className={INPUT_CLS}
                             />
                           </Field>
@@ -1679,26 +1685,165 @@ export function FeeManagementWorkspace({
                   </div>
                 </div>
 
-                {/* Pending Defaulters List + 1-Click Reminder */}
+                {/* Pending Defaulters List + 1-Click Reminder + Bi-Monthly WhatsApp JPG Export */}
                 <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                      Pending Fee List ({pendingList.length})
-                    </h3>
-                    <div className="w-44">
-                      <CustomSelect
-                        size="sm"
-                        ariaLabel="Filter Class"
-                        value={summaryClassFilter}
-                        onChange={setSummaryClassFilter}
-                        options={[
-                          { value: "ALL", label: "All Classes" },
-                          ...classRows.map((c) => ({
-                            value: c.className,
-                            label: c.className,
-                          })),
-                        ]}
-                      />
+                    <div>
+                      <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                        Pending Fee List ({pendingList.length})
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Download public-safe 2-section JPG (Cleared vs Pending) for School WhatsApp Group
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="w-40">
+                        <CustomSelect
+                          size="sm"
+                          ariaLabel="Filter Class"
+                          value={summaryClassFilter}
+                          onChange={setSummaryClassFilter}
+                          options={[
+                            { value: "ALL", label: "All Classes" },
+                            ...classRows.map((c) => ({
+                              value: c.className,
+                              label: c.className,
+                            })),
+                          ]}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const byStu = new Map<
+                            string,
+                            {
+                              name: string;
+                              refId: string;
+                              className: string;
+                              paidUpto: string;
+                              dueMonths: number;
+                              dueAmount: number;
+                            }
+                          >();
+                          for (const b of bills) {
+                            const cls = b.classSnapshot || "Other";
+                            if (
+                              summaryClassFilter !== "ALL" &&
+                              cls !== summaryClassFilter
+                            ) {
+                              continue;
+                            }
+                            const cur = byStu.get(b.studentId) || {
+                              name: b.studentNameSnapshot,
+                              refId: b.referenceIdSnapshot,
+                              className: cls,
+                              paidUpto: "—",
+                              dueMonths: 0,
+                              dueAmount: 0,
+                            };
+                            if (b.status === "PAID" && b.billingMonth > cur.paidUpto) {
+                              cur.paidUpto = b.billingMonth;
+                            }
+                            if (b.dueAmount > 0) {
+                              cur.dueMonths += 1;
+                              cur.dueAmount += b.dueAmount;
+                            }
+                            byStu.set(b.studentId, cur);
+                          }
+                          const allStu = Array.from(byStu.values());
+                          const cleared = allStu.filter((s) => s.dueAmount === 0).slice(0, 22);
+                          const pending = allStu
+                            .filter((s) => s.dueAmount > 0)
+                            .sort((a, b) => b.dueAmount - a.dueAmount)
+                            .slice(0, 25);
+
+                          const totalRows = Math.max(1, cleared.length) + Math.max(1, pending.length);
+                          const canvas = document.createElement("canvas");
+                          canvas.width = 1100;
+                          canvas.height = 300 + totalRows * 38;
+                          const ctx = canvas.getContext("2d");
+                          if (!ctx) return;
+                          ctx.fillStyle = "#FFFFFF";
+                          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                          ctx.fillStyle = "#0F2942";
+                          ctx.fillRect(0, 0, 1100, 110);
+                          ctx.fillStyle = "#FCD34D";
+                          ctx.font = "bold 26px Georgia, serif";
+                          ctx.textAlign = "center";
+                          ctx.fillText("EMPHSS BAWLI — CLASS FEE STATUS LIST", 550, 48);
+                          ctx.fillStyle = "#FFFFFF";
+                          ctx.font = "bold 16px Arial, sans-serif";
+                          ctx.fillText(
+                            `Class: ${summaryClassFilter === "ALL" ? "All Classes" : summaryClassFilter}  •  Generated ${new Date().toISOString().slice(0, 10)}`,
+                            550,
+                            82
+                          );
+
+                          let y = 140;
+                          ctx.textAlign = "left";
+                          ctx.fillStyle = "#047857";
+                          ctx.font = "bold 19px Arial, sans-serif";
+                          ctx.fillText(`SECTION 1: FEE CLEARED / UP-TO-DATE (${cleared.length})`, 40, y);
+                          y += 28;
+                          ctx.font = "15px Arial, sans-serif";
+                          if (cleared.length === 0) {
+                            ctx.fillStyle = "#64748B";
+                            ctx.fillText("No students in this list yet.", 48, y);
+                            y += 32;
+                          } else {
+                            for (const s of cleared) {
+                              ctx.fillStyle = "#ECFDF5";
+                              ctx.fillRect(40, y - 18, 1020, 30);
+                              ctx.fillStyle = "#0F2942";
+                              ctx.fillText(`${s.name} (${s.className} • ${s.refId})`, 52, y + 2);
+                              ctx.textAlign = "right";
+                              ctx.fillStyle = "#047857";
+                              ctx.fillText(`Paid upto ${s.paidUpto} ✓`, 1046, y + 2);
+                              ctx.textAlign = "left";
+                              y += 34;
+                            }
+                          }
+
+                          y += 24;
+                          ctx.fillStyle = "#BE123C";
+                          ctx.font = "bold 19px Arial, sans-serif";
+                          ctx.fillText(`SECTION 2: PENDING FEE — PLEASE VISIT FEE OFFICE (${pending.length})`, 40, y);
+                          y += 28;
+                          ctx.font = "15px Arial, sans-serif";
+                          if (pending.length === 0) {
+                            ctx.fillStyle = "#047857";
+                            ctx.fillText("All students cleared!", 48, y);
+                          } else {
+                            for (const s of pending) {
+                              ctx.fillStyle = "#FFF1F2";
+                              ctx.fillRect(40, y - 18, 1020, 30);
+                              ctx.fillStyle = "#0F2942";
+                              ctx.fillText(`${s.name} (${s.className} • ${s.refId})`, 52, y + 2);
+                              ctx.textAlign = "right";
+                              ctx.fillStyle = "#BE123C";
+                              ctx.fillText(
+                                `Paid upto ${s.paidUpto} • ${s.dueMonths} mo(s) due`,
+                                1046,
+                                y + 2
+                              );
+                              ctx.textAlign = "left";
+                              y += 34;
+                            }
+                          }
+
+                          const url = canvas.toDataURL("image/jpeg", 0.93);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `EMPHSS-Fee-Status-${summaryClassFilter}.jpg`;
+                          a.click();
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-extrabold text-[#0F2942] hover:bg-slate-100"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Download Class List (JPG)</span>
+                      </button>
                     </div>
                   </div>
 

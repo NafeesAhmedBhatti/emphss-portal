@@ -55,14 +55,52 @@ export default function RecordCertificateQueuePanel() {
   const [refMap, setRefMap] = useState<Record<string, string>>({});
   const [remarkMap, setRemarkMap] = useState<Record<string, string>>({});
   const [previewItem, setPreviewItem] = useState<QueueItem | null>(null);
+  const [feeSearch, setFeeSearch] = useState("");
+  const [stuFeeList, setStuFeeList] = useState<
+    Array<{
+      studentId: string;
+      name: string;
+      refId: string;
+      className: string;
+      dueAmount: number;
+    }>
+  >([]);
 
   async function load() {
     setLoading(true);
     try {
-      const res = await fetch("/api/certificates", { cache: "no-store" });
+      const [res, billsRes] = await Promise.all([
+        fetch("/api/certificates", { cache: "no-store" }),
+        fetch("/api/fees/bills?month=ALL", { cache: "no-store" }),
+      ]);
       if (res.ok) {
         const data = await res.json();
         setItems(Array.isArray(data.items) ? data.items : []);
+      }
+      if (billsRes.ok) {
+        const bData = await billsRes.json();
+        const byStu = new Map<
+          string,
+          {
+            studentId: string;
+            name: string;
+            refId: string;
+            className: string;
+            dueAmount: number;
+          }
+        >();
+        for (const b of Array.isArray(bData.bills) ? bData.bills : []) {
+          const cur = byStu.get(b.studentId) || {
+            studentId: b.studentId,
+            name: b.studentNameSnapshot || "Student",
+            refId: b.referenceIdSnapshot || "",
+            className: b.classSnapshot || "",
+            dueAmount: 0,
+          };
+          cur.dueAmount += Number(b.dueAmount || 0);
+          byStu.set(b.studentId, cur);
+        }
+        setStuFeeList(Array.from(byStu.values()));
       }
     } finally {
       setLoading(false);
@@ -119,6 +157,60 @@ export default function RecordCertificateQueuePanel() {
             {pendingItems.length} Pending
           </span>
         </div>
+      </div>
+
+      {/* Instant Student Fee Clearance Check (For Marks Card / TC / Bonafide) */}
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+              Student Fee Clearance Check (Marks Card / TC)
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Search any student to verify if their fees are cleared before issuing Marks Card or TC
+            </p>
+          </div>
+          <input
+            type="text"
+            value={feeSearch}
+            onChange={(e) => setFeeSearch(e.target.value)}
+            placeholder="Search student name, ID, or class..."
+            className="w-full sm:w-64 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
+          />
+        </div>
+        {feeSearch.trim().length > 0 && (
+          <div className="divide-y divide-slate-100 max-h-56 overflow-y-auto rounded-2xl border border-slate-100 bg-slate-50/50 px-3">
+            {stuFeeList
+              .filter((s) =>
+                `${s.name} ${s.refId} ${s.className}`
+                  .toLowerCase()
+                  .includes(feeSearch.trim().toLowerCase())
+              )
+              .slice(0, 12)
+              .map((s) => (
+                <div
+                  key={s.studentId}
+                  className="flex items-center justify-between gap-2 py-2 text-xs"
+                >
+                  <div>
+                    <span className="font-bold text-[#0F2942]">{s.name}</span>{" "}
+                    <span className="text-slate-500">
+                      ({s.className} • {s.refId})
+                    </span>
+                  </div>
+                  {s.dueAmount === 0 ? (
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-800">
+                      Fee Cleared ✓
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
+                      Pending: ₹{s.dueAmount.toLocaleString("en-IN")}
+                    </span>
+                  )}
+                </div>
+              ))}
+          </div>
+        )}
       </div>
 
       {loading ? (

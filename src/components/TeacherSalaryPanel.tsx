@@ -1956,72 +1956,60 @@ export default function TeacherSalaryPanel({
             </div>
           )}
 
-          {/* Monthly Punctuality & Attendance Summary (Principals, Khalid Sir, Aaqib Sir) */}
+          {/* Monthly Punctuality & Attendance Summary Table (Principals, Khalid Sir, Aaqib Sir) */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">
             <h4 className="font-heading text-xs sm:text-sm font-extrabold text-[#0F2942]">
-              Monthly Punctuality Summary — {formatMonthTitle(billingMonth)}
+              Monthly Punctuality &amp; Leave Table — {formatMonthTitle(billingMonth)}
             </h4>
-            <div className="divide-y divide-slate-100 text-xs">
-              {staff
-                .filter(
-                  (r) =>
-                    r.adjustments.length > 0 ||
-                    r.breakdown.approvedLeaveDays > 0
-                )
-                .map((r) => {
-                  const lateCount = r.adjustments.filter(
-                    (a) => a.kind === "LATE_ENTRY"
-                  ).length;
-                  const earlyCount = r.adjustments.filter(
-                    (a) => a.kind === "HALF_DAY"
-                  ).length;
-                  const fullCount =
-                    r.breakdown.approvedLeaveDays +
-                    r.adjustments.filter((a) => a.kind === "FULL_DAY").length;
-                  const missedMins = r.adjustments
-                    .filter((a) => a.kind === "LATE_ENTRY" || a.kind === "HALF_DAY")
-                    .reduce((sum, a) => sum + (a.missedMinutes || 0), 0);
-                  return (
-                    <div
-                      key={`punc-${r.teacher.id}`}
-                      className="flex flex-wrap items-center justify-between gap-2 py-2"
-                    >
-                      <span className="font-bold text-[#0F2942]">
-                        {r.teacher.fullName}
-                      </span>
-                      <div className="flex flex-wrap gap-1.5 text-[10.5px] font-extrabold">
-                        {lateCount > 0 && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">
-                            {lateCount} Late
-                          </span>
-                        )}
-                        {earlyCount > 0 && (
-                          <span className="rounded-full bg-orange-100 px-2 py-0.5 text-orange-900">
-                            {earlyCount} Early Leave
-                          </span>
-                        )}
-                        {fullCount > 0 && (
-                          <span className="rounded-full bg-rose-100 px-2 py-0.5 text-rose-800">
-                            {fullCount} Full Leave
-                          </span>
-                        )}
-                        {missedMins > 0 && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
-                            {missedMins} mins missed
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              {staff.every(
-                (r) =>
-                  r.adjustments.length === 0 && r.breakdown.approvedLeaveDays === 0
-              ) && (
-                <p className="py-2 text-[11px] text-slate-500">
-                  No late arrivals, early leaves, or absences recorded this month.
-                </p>
-              )}
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-xs">
+                <thead className="bg-[#0F2942] text-white">
+                  <tr>
+                    <th className="px-3 py-2 text-left">Staff Member</th>
+                    <th className="px-2.5 py-2 text-center">Late</th>
+                    <th className="px-2.5 py-2 text-center">Early Leave</th>
+                    <th className="px-2.5 py-2 text-center">Full Leave</th>
+                    <th className="px-2.5 py-2 text-right">Missed Mins</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {staff.map((r) => {
+                    const lateCount = r.adjustments.filter(
+                      (a) => a.kind === "LATE_ENTRY"
+                    ).length;
+                    const earlyCount = r.adjustments.filter(
+                      (a) => a.kind === "HALF_DAY"
+                    ).length;
+                    const fullCount =
+                      r.breakdown.approvedLeaveDays +
+                      r.adjustments.filter((a) => a.kind === "FULL_DAY").length;
+                    const missedMins = r.adjustments
+                      .filter(
+                        (a) => a.kind === "LATE_ENTRY" || a.kind === "HALF_DAY"
+                      )
+                      .reduce((sum, a) => sum + (a.missedMinutes || 0), 0);
+                    return (
+                      <tr key={`punc-${r.teacher.id}`} className="bg-white">
+                        <td className="px-3 py-2 font-bold text-[#0F2942]">
+                          {r.teacher.fullName}
+                        </td>
+                        <td className="px-2.5 py-2 text-center font-extrabold text-amber-700">
+                          {lateCount}
+                        </td>
+                        <td className="px-2.5 py-2 text-center font-extrabold text-orange-700">
+                          {earlyCount}
+                        </td>
+                        <td className="px-2.5 py-2 text-center font-extrabold text-rose-700">
+                          {fullCount}
+                        </td>
+                        <td className="px-2.5 py-2 text-right font-bold text-slate-600">
+                          {missedMins > 0 ? `${missedMins}m` : "0m"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
