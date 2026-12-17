@@ -80,6 +80,7 @@ export async function GET(request: Request) {
       referenceId: true,
       studentName: true,
       fatherName: true,
+      gender: true,
       currentClass: true,
       rollNumber: true,
       transportMode: true,

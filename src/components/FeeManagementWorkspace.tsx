@@ -282,6 +282,7 @@ export function FeeManagementWorkspace({
       referenceId: string;
       studentName: string;
       fatherName?: string;
+      gender?: string;
       currentClass: string;
       rollNumber?: number;
       previousBalance?: number;
@@ -1736,11 +1737,15 @@ export function FeeManagementWorkspace({
                           const fatherMap = new Map(
                             setupStudents.map((s) => [s.id, s.fatherName || ""])
                           );
+                          const genderMap = new Map(
+                            setupStudents.map((s) => [s.id, s.gender || ""])
+                          );
                           const byStu = new Map<
                             string,
                             {
                               name: string;
                               fatherName: string;
+                              relationLabel: string;
                               refId: string;
                               className: string;
                               paidUpto: string;
@@ -1759,6 +1764,10 @@ export function FeeManagementWorkspace({
                             const cur = byStu.get(b.studentId) || {
                               name: b.studentNameSnapshot,
                               fatherName: fatherMap.get(b.studentId) || "",
+                              relationLabel:
+                                (genderMap.get(b.studentId) || "").toLowerCase() === "female"
+                                  ? "D/o"
+                                  : "S/o",
                               refId: b.referenceIdSnapshot,
                               className: cls,
                               paidUpto: "—",
@@ -1851,7 +1860,7 @@ export function FeeManagementWorkspace({
                               ctx.strokeRect(54, y - 20, canvas.width - 108, 34);
                               ctx.fillStyle = "#0F2942";
                               ctx.fillText(
-                                `${s.name}${s.fatherName ? ` (Father: ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
+                                `${s.name}${s.fatherName ? ` (${s.relationLabel} ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
                                 68,
                                 y + 3
                               );
@@ -1881,7 +1890,7 @@ export function FeeManagementWorkspace({
                               ctx.strokeRect(54, y - 20, canvas.width - 108, 34);
                               ctx.fillStyle = "#0F2942";
                               ctx.fillText(
-                                `${s.name}${s.fatherName ? ` (Father: ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
+                                `${s.name}${s.fatherName ? ` (${s.relationLabel} ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
                                 68,
                                 y + 3
                               );
