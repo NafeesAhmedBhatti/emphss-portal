@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -66,11 +67,8 @@ let overviewCache: {
   };
 } | null = null;
 
-export async function getAdminOverviewData() {
-  const now = Date.now();
-  if (overviewCache && now - overviewCache.timestamp < 20_000) {
-    return overviewCache.data;
-  }
+export const getAdminOverviewData = unstable_cache(
+  async () => {
 
   const [
     classGroupCounts,
@@ -212,13 +210,11 @@ export async function getAdminOverviewData() {
     recentRatings,
   };
 
-  overviewCache = {
-    timestamp: Date.now(),
-    data,
-  };
-
   return data;
-}
+  },
+  ["admin-overview-v1"],
+  { revalidate: 20, tags: ["admin-overview"] }
+);
 
 export default async function AdminOverviewPage() {
   const session = await getSession();

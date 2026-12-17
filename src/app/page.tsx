@@ -41,13 +41,11 @@ import {
 } from "@/lib/holidays";
 import { getCurrentPrincipalMessage } from "@/lib/principal-messages";
 import { parseDateSheetContent } from "@/lib/datesheet-parser";
-import { ensureMarch15AnnualPromotion } from "@/lib/promotion";
 import { getJkboseJammuNotices } from "@/lib/jkbose";
 
 export const revalidate = 60;
 
 export default async function HomePage() {
-  void ensureMarch15AnnualPromotion();
   const now = new Date();
   const [settings, notices, jkboseNotices] = await Promise.all([
     withFastFallback(

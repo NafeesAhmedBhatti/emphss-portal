@@ -17,36 +17,16 @@ export default async function TeacherDashboardPage({
 
   const resolvedSearchParams = searchParams ? await searchParams : {};
   const now = new Date();
-  const teachers = await prisma.teacher.findMany({
-    where: { isActive: true },
-    orderBy: { createdAt: "desc" },
-  });
+  const isAdminSession = session.role === "admin";
+  const isTeacherSession = session.role === "teacher" && Boolean(session.teacherId);
 
-  const verifiedTeacher =
-    session.role === "teacher" && session.teacherId
-      ? teachers.find(
-          (t) => t.id === session.teacherId && t.pinVersion === session.tv
-        ) ?? null
-      : null;
-
-  const isPrincipalOrOfficeTeacher = Boolean(
-    verifiedTeacher &&
-      /principal|office|admin/i.test(verifiedTeacher.roleSummary || "")
-  );
-
-  const isAuthorizedForData =
-    session.role === "admin" || Boolean(verifiedTeacher);
-
-  const pendingWhere =
-    session.role === "admin" || isPrincipalOrOfficeTeacher
-      ? { status: "Pending" }
-      : verifiedTeacher?.formTeacherClass
-      ? { status: "Pending", currentClass: verifiedTeacher.formTeacherClass }
-      : null;
-
-  const [rawActiveStudents, pendingStudents] = isAuthorizedForData
-    ? await Promise.all([
-        prisma.student.findMany({
+  const [teachers, prefetchedActiveStudents, prefetchedAdminPending] = await Promise.all([
+    prisma.teacher.findMany({
+      where: { isActive: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    isAdminSession || isTeacherSession
+      ? prisma.student.findMany({
           where: { status: "Active" },
           orderBy: [
             { currentClass: "asc" },
@@ -69,32 +49,82 @@ export default async function TeacherDashboardPage({
             transportMode: true,
             vehicleRoute: true,
           },
-        }),
-        pendingWhere
-          ? prisma.student.findMany({
-              where: pendingWhere,
-              orderBy: [{ rollNumber: "asc" }, { createdAt: "desc" }],
-              select: {
-                id: true,
-                referenceId: true,
-                rollNumber: true,
-                studentName: true,
-                fatherName: true,
-                motherName: true,
-                gender: true,
-                dateOfBirth: true,
-                mobileNumber: true,
-                currentClass: true,
-                subjects: true,
-                address: true,
-                transportMode: true,
-                vehicleRoute: true,
-                photoData: true,
-              },
-            })
-          : Promise.resolve([]),
-      ])
-    : [[], []];
+        })
+      : Promise.resolve([]),
+    isAdminSession
+      ? prisma.student.findMany({
+          where: { status: "Pending" },
+          orderBy: [{ rollNumber: "asc" }, { createdAt: "desc" }],
+          select: {
+            id: true,
+            referenceId: true,
+            rollNumber: true,
+            studentName: true,
+            fatherName: true,
+            motherName: true,
+            gender: true,
+            dateOfBirth: true,
+            mobileNumber: true,
+            currentClass: true,
+            subjects: true,
+            address: true,
+            transportMode: true,
+            vehicleRoute: true,
+            photoData: true,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const verifiedTeacher =
+    isTeacherSession && session.teacherId
+      ? teachers.find(
+          (t) => t.id === session.teacherId && t.pinVersion === session.tv
+        ) ?? null
+      : null;
+
+  const isPrincipalOrOfficeTeacher = Boolean(
+    verifiedTeacher &&
+      /principal|office|admin/i.test(verifiedTeacher.roleSummary || "")
+  );
+
+  const isAuthorizedForData =
+    isAdminSession || Boolean(verifiedTeacher);
+
+  const rawActiveStudents = isAuthorizedForData ? prefetchedActiveStudents : [];
+
+  const pendingWhere =
+    isPrincipalOrOfficeTeacher
+      ? { status: "Pending" }
+      : verifiedTeacher?.formTeacherClass
+      ? { status: "Pending", currentClass: verifiedTeacher.formTeacherClass }
+      : null;
+
+  const pendingStudents = isAdminSession
+    ? prefetchedAdminPending
+    : isAuthorizedForData && pendingWhere
+    ? await prisma.student.findMany({
+        where: pendingWhere,
+        orderBy: [{ rollNumber: "asc" }, { createdAt: "desc" }],
+        select: {
+          id: true,
+          referenceId: true,
+          rollNumber: true,
+          studentName: true,
+          fatherName: true,
+          motherName: true,
+          gender: true,
+          dateOfBirth: true,
+          mobileNumber: true,
+          currentClass: true,
+          subjects: true,
+          address: true,
+          transportMode: true,
+          vehicleRoute: true,
+          photoData: true,
+        },
+      })
+    : [];
 
   const activeStudents = rawActiveStudents.map((s) => ({
     ...s,
