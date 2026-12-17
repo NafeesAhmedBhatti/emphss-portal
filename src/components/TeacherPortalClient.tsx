@@ -1668,32 +1668,28 @@ export function TeacherPortalClient({
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          {/* Clean Separate Chips Instead of One Giant Multi-Line Circle */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942] shadow-2xs">
-                              <Sparkles className="h-2.5 w-2.5 shrink-0" />
-                              {activeTeacher.teacherCode}
-                            </span>
-                            <span className="inline-flex items-center rounded-md border border-amber-300/35 bg-white/12 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                              {isPrin
-                                ? "Principal"
-                                : activeTeacher.roleSummary || "Teaching Faculty"}
-                            </span>
-                            {activeTeacher.qualification && (
-                              <span className="inline-flex items-center rounded-md border border-white/20 bg-white/8 px-2 py-0.5 text-[10px] font-bold text-white">
-                                {activeTeacher.qualification}
-                              </span>
-                            )}
-                          </div>
+                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942] shadow-2xs">
+                            <Sparkles className="h-2.5 w-2.5 shrink-0" />
+                            {activeTeacher.teacherCode}
+                          </span>
 
                           {/* Personalized Animated Welcome Title Right Next to Photo */}
-                          <h1 className="font-heading mt-1.5 text-base leading-snug font-extrabold tracking-tight text-white sm:text-2xl">
+                          <h1 className="font-heading mt-1.5 text-base leading-snug font-extrabold tracking-tight text-white sm:text-xl">
                             <span className="emphss-wave mr-1.5">👋</span>
                             {isPrin ? "Welcome, Principal " : "Welcome, "}
                             <span className="emphss-shimmer-text">
                               {activeTeacher.fullName}!
                             </span>
                           </h1>
+
+                          <p className="mt-0.5 truncate text-xs font-medium text-amber-100/90">
+                            {isPrin
+                              ? "Principal"
+                              : activeTeacher.roleSummary || "Teaching Faculty"}
+                            {activeTeacher.qualification
+                              ? ` • ${activeTeacher.qualification}`
+                              : ""}
+                          </p>
                         </div>
                       </div>
 
@@ -1893,21 +1889,26 @@ export function TeacherPortalClient({
 
                 return (
                   <>
-                    <div className="no-print grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <div className="no-print grid grid-cols-2 gap-2.5 lg:grid-cols-4">
                       <button
                         type="button"
                         onClick={() => setActiveTab("students")}
-                        className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
-                        <p className="text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
-                          {activeTeacher.formTeacherClass ? "Assigned Class" : "Classes / Wing"}
-                        </p>
-                        <p className="mt-1 truncate font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            {activeTeacher.formTeacherClass ? "My Class" : "Classes"}
+                          </span>
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
+                            <BookOpen className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                        <p className="mt-1.5 truncate text-sm font-extrabold text-[#0F2942]">
                           {activeTeacher.formTeacherClass
                             ? `Class ${activeTeacher.formTeacherClass}`
                             : activeTeacher.classesTaught || "All Classes"}
                         </p>
-                        <p className="mt-0.5 text-[11px] font-semibold text-sky-700">
+                        <p className="mt-0.5 text-[11px] font-bold text-sky-700">
                           {classStudentCount} Students →
                         </p>
                       </button>
@@ -1915,16 +1916,21 @@ export function TeacherPortalClient({
                       <button
                         type="button"
                         onClick={() => setActiveTab("approvals")}
-                        className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
-                        <p className="text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
-                          Student Approvals
-                        </p>
-                        <p className="mt-1 font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            Approvals
+                          </span>
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-sm font-extrabold text-[#0F2942]">
                           {pendingStudents.length} Pending
                         </p>
                         <p
-                          className={`mt-0.5 text-[11px] font-semibold ${
+                          className={`mt-0.5 text-[11px] font-bold ${
                             pendingStudents.length > 0 ? "text-amber-700" : "text-emerald-700"
                           }`}
                         >
@@ -1935,34 +1941,44 @@ export function TeacherPortalClient({
                       <button
                         type="button"
                         onClick={() => setActiveTab("salary")}
-                        className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
-                        <p className="text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
-                          My Salary &amp; Slip
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            My Salary
+                          </span>
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                            <Wallet className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-sm font-extrabold text-[#0F2942]">
+                          Slip &amp; Attendance
                         </p>
-                        <p className="mt-1 font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-                          Pay &amp; Attendance
-                        </p>
-                        <p className="mt-0.5 text-[11px] font-semibold text-emerald-700">
-                          Open My Salary →
+                        <p className="mt-0.5 text-[11px] font-bold text-teal-700">
+                          Open Salary →
                         </p>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setActiveTab("leave")}
-                        className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
-                        <p className="text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
-                          Leave Status
-                        </p>
-                        <p className="mt-1 font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            Leave Desk
+                          </span>
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-700">
+                            <CalendarCheck2 className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-sm font-extrabold text-[#0F2942]">
                           {pendingLeavesCount > 0
                             ? `${pendingLeavesCount} To Approve`
-                            : "Apply / History"}
+                            : "Apply / Status"}
                         </p>
-                        <p className="mt-0.5 text-[11px] font-semibold text-rose-700">
-                          Open Leave Desk →
+                        <p className="mt-0.5 text-[11px] font-bold text-rose-700">
+                          Open Leaves →
                         </p>
                       </button>
                     </div>
