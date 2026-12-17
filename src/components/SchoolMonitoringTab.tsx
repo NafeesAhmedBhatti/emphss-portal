@@ -23,6 +23,7 @@ import {
 import { CLASS_ORDER, formatDobDisplay, TRANSPORT_ROUTES } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 import { StudentReportCard } from "@/components/StudentReportCard";
+import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
 import type {
   PendingStudentItem,
   TeacherRecord,
@@ -102,6 +103,8 @@ export function SchoolMonitoringTab({
       count: counts.get(cls) ?? 0,
     }));
   }, [students]);
+
+  const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
 
   const populatedClassesCount = useMemo(
     () => classBreakdown.filter((c) => c.count > 0).length,
@@ -367,9 +370,13 @@ export function SchoolMonitoringTab({
                                 {s.rollNumber ? ` • Roll ${s.rollNumber}` : ""}
                               </span>
                             </div>
-                            <p className="font-heading mt-0.5 text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                            <button
+                              type="button"
+                              onClick={() => setDrawerStudentId(s.id)}
+                              className="font-heading mt-0.5 block text-left text-xs font-extrabold text-[#0F2942] hover:text-amber-700 hover:underline sm:text-sm"
+                            >
                               {s.studentName}
-                            </p>
+                            </button>
                             <p className="text-[10.5px] text-slate-600">
                               Father: <strong>{s.fatherName}</strong>
                             </p>
@@ -1275,6 +1282,11 @@ export function SchoolMonitoringTab({
           </div>
         </div>
       )}
+      <AdminStudent360Drawer
+        studentId={drawerStudentId}
+        onClose={() => setDrawerStudentId(null)}
+        readOnly={true}
+      />
     </div>
   );
 }

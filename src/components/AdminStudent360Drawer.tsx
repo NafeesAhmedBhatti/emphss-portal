@@ -33,6 +33,12 @@ interface Student360Data {
     status: string;
     photoData: string | null;
   };
+  admission?: {
+    status: string;
+    admissionPaid: number;
+    admissionDue: number;
+    previousBalance: number;
+  };
   feeSummary: {
     totalBilled: number;
     totalConcession: number;
@@ -142,6 +148,17 @@ export function AdminStudent360Drawer({
                     <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
                       {data.student.status}
                     </span>
+                    {data.admission && (
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold ${
+                          data.admission.admissionDue > 0 || data.student.status !== "Active"
+                            ? "bg-amber-400/25 text-amber-200"
+                            : "bg-emerald-400/25 text-emerald-200"
+                        }`}
+                      >
+                        {data.admission.status}
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-heading mt-1 truncate text-lg font-extrabold text-white sm:text-xl">
                     {data.student.studentName}
@@ -203,6 +220,39 @@ export function AdminStudent360Drawer({
             {/* TAB 1: PROFILE */}
             {tab === "profile" && (
               <div className="space-y-3 text-xs">
+                {data.admission && (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3.5 ${
+                      data.admission.admissionDue > 0 || data.student.status !== "Active"
+                        ? "border-amber-200 bg-amber-50/70"
+                        : "border-emerald-200 bg-emerald-50/70"
+                    }`}
+                  >
+                    <div>
+                      <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                        Admission Status
+                      </p>
+                      <p className="mt-0.5 text-sm font-extrabold text-[#0F2942]">
+                        {data.admission.status}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      {data.admission.admissionDue > 0 ? (
+                        <span className="rounded-full bg-amber-200/80 px-2.5 py-1 text-[11px] font-extrabold text-amber-950">
+                          Admission Due: ₹{data.admission.admissionDue.toLocaleString("en-IN")}
+                        </span>
+                      ) : data.admission.admissionPaid > 0 ? (
+                        <span className="rounded-full bg-emerald-200/80 px-2.5 py-1 text-[11px] font-extrabold text-emerald-950">
+                          Paid: ₹{data.admission.admissionPaid.toLocaleString("en-IN")} ✓
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-emerald-200/80 px-2.5 py-1 text-[11px] font-extrabold text-emerald-950">
+                          Portal Enrolled ✓
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-2xl bg-slate-50 p-3">
                     <p className="text-[10px] font-bold text-slate-400 uppercase">Father&apos;s Name</p>

@@ -109,11 +109,34 @@ export async function GET(
     totalBilled += b.totalAmount;
     totalConcession += b.concessionAmount || 0;
   }
-  const allPaymentsSum = await prisma.feePayment.aggregate({
-    where: { studentId: student.id, status: "CONFIRMED" },
-    _sum: { amount: true },
-  });
+  const [allPaymentsSum, admissionPaymentsSum] = await Promise.all([
+    prisma.feePayment.aggregate({
+      where: { studentId: student.id, status: "CONFIRMED" },
+      _sum: { amount: true },
+    }),
+    prisma.feePayment.aggregate({
+      where: {
+        studentId: student.id,
+        billingMonth: "ADMISSION-FEE",
+        status: "CONFIRMED",
+      },
+      _sum: { amount: true },
+    }),
+  ]);
   const totalPaid = allPaymentsSum._sum.amount ?? 0;
+  const admissionPaid = admissionPaymentsSum._sum.amount ?? 0;
+  const admissionDue = Math.max(0, student.admissionFee || 0);
+  const previousBalance = Math.max(0, student.previousBalance || 0);
+
+  const admissionStatus =
+    student.status !== "Active"
+      ? "Pending Approval"
+      : admissionDue > 0
+      ? "Admission Fee Pending"
+      : admissionPaid > 0
+      ? "Admission Completed"
+      : "Enrolled (Active)";
+
   const totalNetBilled = Math.max(0, totalBilled - totalConcession);
   const totalDue = Math.max(0, totalNetBilled - totalPaid);
 
@@ -157,6 +180,12 @@ export async function GET(
 
   return NextResponse.json({
     student,
+    admission: {
+      status: admissionStatus,
+      admissionPaid,
+      admissionDue,
+      previousBalance,
+    },
     feeSummary: {
       totalBilled,
       totalConcession,
