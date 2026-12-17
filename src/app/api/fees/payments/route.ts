@@ -100,6 +100,11 @@ export async function POST(request: Request) {
       : null;
   const amount = parseNonNegativeRupees(body?.amount) ?? 0;
   const concessionAmount = parseNonNegativeRupees(body?.concessionAmount) ?? 0;
+  const concessionMonth =
+    typeof body?.concessionMonth === "string" &&
+    /^\d{4}-\d{2}$/.test(body.concessionMonth.trim())
+      ? body.concessionMonth.trim()
+      : "";
   const concessionNote =
     typeof body?.concessionNote === "string"
       ? body.concessionNote.trim().slice(0, 140)
@@ -352,7 +357,8 @@ export async function POST(request: Request) {
     });
 
     let remaining = amount;
-    let remainingConcession = concessionAmount;
+    // If a specific concessionMonth is chosen, apply concession to that month directly after the loop
+    let remainingConcession = concessionMonth ? 0 : concessionAmount;
     const createdPayments = [];
     const baseSeq = await prisma.feePayment.count();
 
@@ -480,6 +486,74 @@ export async function POST(request: Request) {
           createdAt: pay.createdAt.toISOString(),
         });
       }
+    }
+
+    // If a specific concessionMonth was chosen, apply concession to that exact month's FeeBill
+    if (concessionAmount > 0 && concessionMonth) {
+      let cBill = await prisma.feeBill.findUnique({
+        where: {
+          studentId_billingMonth: {
+            studentId: stu.id,
+            billingMonth: concessionMonth,
+          },
+        },
+      });
+      if (!cBill) {
+        const eff = resolveEffectiveFeeRate(rates, concessionMonth);
+        const total = eff?.totalFee ?? concessionAmount;
+        cBill = await prisma.feeBill.create({
+          data: {
+            studentId: stu.id,
+            billingMonth: concessionMonth,
+            sessionYear: reqSessionYear,
+            tuitionAmount: eff?.tuitionFee ?? concessionAmount,
+            transportAmount: eff?.transportFee ?? null,
+            totalAmount: total,
+            status: "UNPAID",
+            studentNameSnapshot: stu.studentName,
+            referenceIdSnapshot: stu.referenceId,
+            classSnapshot: stu.currentClass,
+            createdBy: access.actor.actorName,
+          },
+        });
+      }
+      const cAlreadyPaid =
+        (
+          await prisma.feePayment.aggregate({
+            where: { billId: cBill.id, status: "CONFIRMED" },
+            _sum: { amount: true },
+          })
+        )._sum.amount || 0;
+      const cExistingConc = cBill.concessionAmount || 0;
+      const cRemainingDue = Math.max(
+        0,
+        cBill.totalAmount - cExistingConc - cAlreadyPaid
+      );
+      if (concessionAmount > cRemainingDue) {
+        return privateJson(
+          {
+            error: `Concession (₹${concessionAmount}) exceeds remaining due (₹${cRemainingDue}) for ${concessionMonth}.`,
+          },
+          { status: 400 }
+        );
+      }
+      const newConc = cExistingConc + concessionAmount;
+      const newNet = Math.max(0, cBill.totalAmount - newConc);
+      const cStatus =
+        cAlreadyPaid >= newNet && (newNet > 0 || newConc > 0)
+          ? "PAID"
+          : cAlreadyPaid > 0
+            ? "PARTIAL"
+            : "UNPAID";
+      await prisma.feeBill.update({
+        where: { id: cBill.id },
+        data: {
+          status: cStatus,
+          concessionAmount: newConc,
+          concessionNote:
+            concessionNote || cBill.concessionNote || "School Concession",
+        },
+      });
     }
 
     return privateJson({

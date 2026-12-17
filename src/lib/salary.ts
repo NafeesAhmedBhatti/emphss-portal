@@ -36,7 +36,11 @@ export function getSalaryCapabilities(
   }
   const role = (authz.teacher.roleSummary || "").trim().toLowerCase();
   const isFeeAccountant = role.includes("fee") || role.includes("accountant");
-  const isPrincipalOrRecord = role.includes("principal") || role.includes("record");
+  const isPrincipalOrRecord =
+    role.includes("principal") ||
+    role.includes("record") ||
+    role.includes("office") ||
+    role.includes("administrative");
 
   if (isFeeAccountant) {
     return {

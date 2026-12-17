@@ -301,6 +301,7 @@ export function FeeManagementWorkspace({
   }, [monthDropdownOpen]);
   const [payAmount, setPayAmount] = useState("");
   const [concessionAmount, setConcessionAmount] = useState("");
+  const [concessionMonth, setConcessionMonth] = useState("");
   const [concessionNote, setConcessionNote] = useState("");
   const [payDate, setPayDate] = useState(getTodayDate);
   const [payMode, setPayMode] = useState("Offline (Cash)");
@@ -480,6 +481,7 @@ export function FeeManagementWorkspace({
             billId: payBillId || undefined,
             amount: Number(payAmount) || 0,
             concessionAmount: Number(concessionAmount) || 0,
+            concessionMonth: concessionMonth || undefined,
             concessionNote: concessionNote.trim(),
             paymentMode: payMode,
             paymentDate: payDate,
@@ -512,6 +514,7 @@ export function FeeManagementWorkspace({
     );
     setPayAmount("");
     setConcessionAmount("");
+    setConcessionMonth("");
     setConcessionNote("");
     if (payEntryMode === "manual") {
       setManualName("");
@@ -1263,7 +1266,7 @@ export function FeeManagementWorkspace({
                       </Field>
 
                       {payEntryMode === "bill" && (
-                        <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 sm:grid-cols-3">
                           <Field
                             label="School Concession / Discount (₹)"
                             hint="Waived amount will NOT show as pending"
@@ -1276,6 +1279,21 @@ export function FeeManagementWorkspace({
                               onChange={(e) => setConcessionAmount(e.target.value)}
                               placeholder="e.g. 2000 (optional)"
                               className={INPUT_CLS}
+                            />
+                          </Field>
+                          <Field
+                            label="Concession For Month (Optional)"
+                            hint="Leave Auto or pick a specific month"
+                          >
+                            <CustomSelect
+                              size="sm"
+                              ariaLabel="Concession Month"
+                              value={concessionMonth}
+                              onChange={setConcessionMonth}
+                              options={[
+                                { value: "", label: "Auto (Selected Months)" },
+                                ...sessionMonths,
+                              ]}
                             />
                           </Field>
                           <Field label="Concession Reason (Optional)">

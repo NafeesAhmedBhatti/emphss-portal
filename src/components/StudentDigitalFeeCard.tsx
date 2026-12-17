@@ -394,13 +394,34 @@ export function StudentDigitalFeeCard({
         </div>
       </div>
 
-      {/* Downloadable Official Fee Receipts */}
-      {data.receipts.length > 0 && (
+      {/* Downloadable Official Fee Receipts & Concession Waivers */}
+      {(data.receipts.length > 0 ||
+        data.bills.some((b) => (b.concessionAmount || 0) > 0)) && (
         <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5">
           <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-            Official Fee Receipts
+            Official Fee Receipts &amp; Concession Slips
           </h3>
           <div className="mt-3 space-y-2 text-xs">
+            {data.bills
+              .filter((b) => (b.concessionAmount || 0) > 0)
+              .map((b) => (
+                <div
+                  key={`conc-${b.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-3"
+                >
+                  <div>
+                    <p className="font-bold text-[#0F2942]">
+                      CONCESSION • -{fmt(b.concessionAmount || 0)} ({formatMonthTag(b.billingMonth)})
+                    </p>
+                    <p className="text-[11px] text-amber-800">
+                      {b.concessionNote || "School Fee Concession"} • Cleared by School
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-800">
+                    Waived ✓
+                  </span>
+                </div>
+              ))}
             {data.receipts.map((r) => (
               <div
                 key={r.id}

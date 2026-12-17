@@ -100,7 +100,9 @@ export function resolveFeeRegisterAccess({
 
   const roleLower = (teacher.roleSummary || "").trim().toLowerCase();
   const isPureRecordSection =
-    roleLower.includes("record") &&
+    (roleLower.includes("record") ||
+      roleLower.includes("office") ||
+      roleLower.includes("administrative")) &&
     !roleLower.includes("fee") &&
     !roleLower.includes("accountant");
 
