@@ -91,40 +91,104 @@ function formatMonthTag(m: string): string {
   return found ? `${found.label} ${m.slice(0, 4)}` : m;
 }
 
-function downloadReceiptHtml(
+async function downloadReceiptJpg(
   p: PaymentRow,
   studentName: string,
   refId: string,
   cls: string
 ) {
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${p.receiptNo}</title>
-  <style>body{font-family:Arial,sans-serif;padding:24px;max-width:520px;margin:0 auto;color:#0F2942}
-  .box{border:2px solid #0F2942;border-radius:12px;padding:20px}
-  h1{font-size:16px;margin:0} .sub{font-size:12px;color:#475569;margin-top:4px}
-  table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
-  td{padding:6px 0;border-bottom:1px solid #E2E8F0} td:last-child{text-align:right;font-weight:700}
-  .badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;background:${p.status === "REVERSED" ? "#FEE2E2;color:#991B1B" : "#DCFCE7;color:#166534"}}
-  </style></head><body><div class="box">
-  <h1>EMPHSS Bawli — Official Fee Receipt</h1>
-  <div class="sub">Receipt No: <strong>${p.receiptNo}</strong> &bull; <span class="badge">${p.status}</span></div>
-  <table>
-    <tr><td>Student Name</td><td>${studentName}</td></tr>
-    <tr><td>Student ID</td><td>${refId}</td></tr>
-    <tr><td>Class</td><td>${cls}</td></tr>
-    <tr><td>Fee For</td><td>${formatMonthTag(p.billingMonth)}</td></tr>
-    <tr><td>Payment Date</td><td>${p.paymentDate}</td></tr>
-    <tr><td>Payment Mode</td><td>${p.paymentMode}</td></tr>
-    <tr><td>Amount Paid</td><td>${fmt(p.amount)}</td></tr>
-    <tr><td>Recorded By</td><td>${p.recordedBy}</td></tr>
-    ${p.status === "REVERSED" ? `<tr><td>Reversal Reason</td><td>${p.reversalReason || ""}</td></tr>` : ""}
-  </table></div></body></html>`;
-  const blob = new Blob([html], { type: "text/html" });
-  const url = URL.createObjectURL(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = 900;
+  canvas.height = 680;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, 900, 680);
+
+  // Outer Navy & Gold Border
+  ctx.strokeStyle = "#0F2942";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(20, 20, 860, 640);
+  ctx.strokeStyle = "#D97706";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(30, 30, 840, 620);
+
+  // Header Banner
+  ctx.fillStyle = "#0F2942";
+  ctx.fillRect(30, 30, 840, 120);
+  ctx.fillStyle = "#FCD34D";
+  ctx.font = "bold 24px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 450, 76);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "bold 17px Arial, sans-serif";
+  ctx.fillText("Bawli, Saaj, Thana Mandi, Rajouri (J&K) • OFFICIAL FEE RECEIPT", 450, 114);
+
+  // Receipt No & Status
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#0F2942";
+  ctx.font = "bold 20px Arial, sans-serif";
+  ctx.fillText(`Receipt No: ${p.receiptNo}`, 58, 195);
+  ctx.textAlign = "right";
+  ctx.fillStyle = p.status === "REVERSED" ? "#B91C1C" : "#047857";
+  ctx.fillText(`Status: ${p.status}`, 842, 195);
+
+  const rows: Array<[string, string]> = [
+    ["Student Name", studentName],
+    ["Student ID", refId],
+    ["Class", cls],
+    ["Fee For", formatMonthTag(p.billingMonth)],
+    ["Payment Date", p.paymentDate],
+    ["Payment Mode", p.paymentMode],
+    ["Recorded By", p.recordedBy],
+  ];
+
+  let y = 240;
+  for (const [label, val] of rows) {
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fillRect(58, y, 784, 42);
+    ctx.strokeStyle = "#E2E8F0";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(58, y, 784, 42);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#475569";
+    ctx.font = "bold 16px Arial, sans-serif";
+    ctx.fillText(label, 74, y + 27);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#0F2942";
+    ctx.font = "bold 16px Arial, sans-serif";
+    ctx.fillText(val, 826, y + 27);
+    y += 42;
+  }
+
+  // Amount Paid Highlight Box
+  y += 14;
+  ctx.fillStyle = "#ECFDF5";
+  ctx.fillRect(58, y, 784, 58);
+  ctx.strokeStyle = "#10B981";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(58, y, 784, 58);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#065F46";
+  ctx.font = "bold 20px Arial, sans-serif";
+  ctx.fillText("AMOUNT PAID", 76, y + 36);
+  ctx.textAlign = "right";
+  ctx.font = "bold 26px Arial, sans-serif";
+  ctx.fillText(fmt(p.amount), 824, y + 38);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#64748B";
+  ctx.font = "13px Arial, sans-serif";
+  ctx.fillText("System-generated official fee receipt • EMPHSS Bawli", 450, 636);
+
+  const url = canvas.toDataURL("image/jpeg", 0.94);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${p.receiptNo}.html`;
+  a.download = `EMPHSS-Receipt-${p.receiptNo}.jpg`;
   a.click();
-  URL.revokeObjectURL(url);
 }
 
 export function StudentDigitalFeeCard({
@@ -438,7 +502,7 @@ export function StudentDigitalFeeCard({
                 <button
                   type="button"
                   onClick={() =>
-                    downloadReceiptHtml(
+                    void downloadReceiptJpg(
                       r,
                       data.student.studentName,
                       data.student.referenceId,

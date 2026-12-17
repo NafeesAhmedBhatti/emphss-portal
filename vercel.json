@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/annual-promotion",
       "schedule": "5 0 1 3 *"
+    },
+    {
+      "path": "/api/cron/fee-reminders",
+      "schedule": "0 9 25 * *"
     }
   ]
 }

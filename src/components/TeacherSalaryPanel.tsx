@@ -41,7 +41,7 @@ interface AdjustmentRow {
   teacherId: string;
   billingMonth: string;
   entryDate: string;
-  kind: "FULL_DAY" | "HALF_DAY" | "LATE_ENTRY" | "ADVANCE";
+  kind: "FULL_DAY" | "HALF_DAY" | "LATE_ENTRY" | "ADVANCE" | "BONUS";
   departureTime: string;
   schoolStartTime: string;
   schoolEndTime: string;
@@ -508,7 +508,7 @@ export default function TeacherSalaryPanel({
   const [adjTeacherId, setAdjTeacherId] = useState("");
   const [adjDate, setAdjDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [adjKind, setAdjKind] = useState<
-    "HALF_DAY" | "LATE_ENTRY" | "FULL_DAY" | "ADVANCE"
+    "HALF_DAY" | "LATE_ENTRY" | "FULL_DAY" | "ADVANCE" | "BONUS"
   >("HALF_DAY");
   const [adjTime, setAdjTime] = useState("11:20");
   const [adjAmount, setAdjAmount] = useState("1000");
@@ -984,7 +984,7 @@ export default function TeacherSalaryPanel({
               type="button"
               onClick={() => {
                 setSubTab("cash");
-                setAdjKind("ADVANCE");
+                if (adjKind !== "BONUS") setAdjKind("ADVANCE");
               }}
               className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition text-center ${
                 subTab === "cash"
@@ -992,7 +992,7 @@ export default function TeacherSalaryPanel({
                   : "text-slate-600 hover:bg-white"
               }`}
             >
-              By-Hand Cash
+              Cash &amp; Bonus
             </button>
           )}
           <button
@@ -1545,12 +1545,13 @@ export default function TeacherSalaryPanel({
             onSubmit={async (e) => {
               e.preventDefault();
               if (!adjTeacherId) return;
+              const isBonus = adjKind === "BONUS";
               const res = await postAction(
                 {
                   action: "add_adjustment",
                   teacherId: adjTeacherId,
                   entryDate: adjDate,
-                  kind: "ADVANCE",
+                  kind: isBonus ? "BONUS" : "ADVANCE",
                   amount: Number(adjAmount || 0),
                   paymentMode: adjPayMode,
                   note: adjNote,
@@ -1561,15 +1562,42 @@ export default function TeacherSalaryPanel({
                 setAdjNote("");
                 setFeedback({
                   type: "ok",
-                  text: "By-Hand Cash recorded, synced to Daily Budget & updated on staff salary!",
+                  text: isBonus
+                    ? "Bonus / Extra Duty (+₹) added to staff salary!"
+                    : "By-Hand Cash recorded, synced to Daily Budget & updated on staff salary!",
                 });
               }
             }}
             className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3"
           >
             <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-              Give By-Hand Cash / Advance Salary (Mr. Aaqib Desk)
+              By-Hand Cash Advance or Extra Duty Bonus (Mr. Aaqib Desk)
             </h3>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setAdjKind("ADVANCE")}
+                className={`rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
+                  adjKind !== "BONUS"
+                    ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                By-Hand Cash (-₹)
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdjKind("BONUS")}
+                className={`rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
+                  adjKind === "BONUS"
+                    ? "border-emerald-700 bg-emerald-700 text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                + Bonus / Extra Duty (+₹)
+              </button>
+            </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="min-w-0 sm:col-span-2">
@@ -1699,30 +1727,42 @@ export default function TeacherSalaryPanel({
             </div>
           </form>
 
-          {/* By-Hand Cash Ledger for This Month */}
+          {/* By-Hand Cash & Bonus Ledger for This Month */}
           <div className="space-y-2">
             <h4 className="px-1 text-xs font-extrabold uppercase tracking-wider text-slate-500">
-              By-Hand Cash History ({formatMonthTitle(billingMonth)})
+              Cash &amp; Bonus History ({formatMonthTitle(billingMonth)})
             </h4>
             {staff.flatMap((r) =>
               r.adjustments
-                .filter((a) => a.kind === "ADVANCE")
+                .filter((a) => a.kind === "ADVANCE" || a.kind === "BONUS")
                 .map((a) => (
                   <div
                     key={a.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-white px-4 py-2.5 text-xs"
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-white px-4 py-2.5 text-xs ${
+                      a.kind === "BONUS" ? "border-emerald-200" : "border-amber-200"
+                    }`}
                   >
                     <div>
                       <span className="font-extrabold text-[#0F2942]">{r.teacher.fullName}</span>
                       <span className="mx-1.5 text-slate-300">•</span>
-                      <span className="font-bold text-amber-800">By-Hand Cash</span>
+                      <span
+                        className={`font-bold ${
+                          a.kind === "BONUS" ? "text-emerald-700" : "text-amber-800"
+                        }`}
+                      >
+                        {a.kind === "BONUS" ? "Bonus / Extra Duty" : "By-Hand Cash"}
+                      </span>
                       <span className="mx-1.5 text-slate-300">•</span>
                       <span className="text-slate-600">{a.entryDate}</span>
                       {a.note && <span className="ml-2 text-slate-500">({a.note})</span>}
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-extrabold text-amber-700">
-                        - {fmt(a.deductionAmount)}
+                      <span
+                        className={`font-extrabold ${
+                          a.kind === "BONUS" ? "text-emerald-700" : "text-amber-700"
+                        }`}
+                      >
+                        {a.kind === "BONUS" ? "+" : "-"} {fmt(a.deductionAmount)}
                       </span>
                       <button
                         type="button"
@@ -1910,11 +1950,80 @@ export default function TeacherSalaryPanel({
               </div>
 
               <div className="flex items-center justify-between border-t-2 border-amber-400 bg-amber-50/70 px-4 py-3 text-xs sm:text-sm font-extrabold text-[#0F2942]">
-                <span>GRAND TOTAL ({salariedStaff.length} TEACHERS)</span>
+                <span>GRAND TOTAL ({salariedStaff.length} MEMBERS)</span>
                 <span>{fmt(totalNetPayroll)}</span>
               </div>
             </div>
           )}
+
+          {/* Monthly Punctuality & Attendance Summary (Principals, Khalid Sir, Aaqib Sir) */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">
+            <h4 className="font-heading text-xs sm:text-sm font-extrabold text-[#0F2942]">
+              Monthly Punctuality Summary — {formatMonthTitle(billingMonth)}
+            </h4>
+            <div className="divide-y divide-slate-100 text-xs">
+              {staff
+                .filter(
+                  (r) =>
+                    r.adjustments.length > 0 ||
+                    r.breakdown.approvedLeaveDays > 0
+                )
+                .map((r) => {
+                  const lateCount = r.adjustments.filter(
+                    (a) => a.kind === "LATE_ENTRY"
+                  ).length;
+                  const earlyCount = r.adjustments.filter(
+                    (a) => a.kind === "HALF_DAY"
+                  ).length;
+                  const fullCount =
+                    r.breakdown.approvedLeaveDays +
+                    r.adjustments.filter((a) => a.kind === "FULL_DAY").length;
+                  const missedMins = r.adjustments
+                    .filter((a) => a.kind === "LATE_ENTRY" || a.kind === "HALF_DAY")
+                    .reduce((sum, a) => sum + (a.missedMinutes || 0), 0);
+                  return (
+                    <div
+                      key={`punc-${r.teacher.id}`}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2"
+                    >
+                      <span className="font-bold text-[#0F2942]">
+                        {r.teacher.fullName}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5 text-[10.5px] font-extrabold">
+                        {lateCount > 0 && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">
+                            {lateCount} Late
+                          </span>
+                        )}
+                        {earlyCount > 0 && (
+                          <span className="rounded-full bg-orange-100 px-2 py-0.5 text-orange-900">
+                            {earlyCount} Early Leave
+                          </span>
+                        )}
+                        {fullCount > 0 && (
+                          <span className="rounded-full bg-rose-100 px-2 py-0.5 text-rose-800">
+                            {fullCount} Full Leave
+                          </span>
+                        )}
+                        {missedMins > 0 && (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
+                            {missedMins} mins missed
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              {staff.every(
+                (r) =>
+                  r.adjustments.length === 0 && r.breakdown.approvedLeaveDays === 0
+              ) && (
+                <p className="py-2 text-[11px] text-slate-500">
+                  No late arrivals, early leaves, or absences recorded this month.
+                </p>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

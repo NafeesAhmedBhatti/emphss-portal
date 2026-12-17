@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  BarChart3,
+  Bell,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -11,6 +13,7 @@ import {
   Loader2,
   Receipt,
   RotateCcw,
+  Send,
   Settings2,
   ShieldCheck,
   Trash2,
@@ -238,7 +241,9 @@ export function FeeManagementWorkspace({
   forceReadOnly?: boolean;
 }) {
   const [viewMode, setViewMode] = useState<"staff" | "parent">("staff");
-  const [activeTab, setActiveTab] = useState<"setup" | "payments">("setup");
+  const [activeTab, setActiveTab] = useState<"setup" | "payments" | "summary">("setup");
+  const [summaryClassFilter, setSummaryClassFilter] = useState("ALL");
+  const [reminderBusy, setReminderBusy] = useState<string | null>(null);
   const [actor, setActor] = useState<ActorInfo | null>(null);
   const [accessError, setAccessError] = useState("");
   const errorBannerRef = useRef<HTMLDivElement | null>(null);
@@ -881,17 +886,22 @@ export function FeeManagementWorkspace({
               </span>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+            <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1">
               {[
                 {
                   key: "setup" as const,
                   icon: Settings2,
-                  label: actor.canWrite ? "Set Monthly Fee" : "Student Overview",
+                  label: actor.canWrite ? "Set Fee" : "Overview",
                 },
                 {
                   key: "payments" as const,
                   icon: Receipt,
                   label: actor.canWrite ? "Collect Fee" : "Receipts",
+                },
+                {
+                  key: "summary" as const,
+                  icon: BarChart3,
+                  label: "Class Summary",
                 },
               ].map((t) => {
                 const TabIcon = t.icon;
@@ -1478,6 +1488,282 @@ export function FeeManagementWorkspace({
               </div>
             </div>
           )}
+
+          {activeTab === "summary" && (() => {
+            const classStats = new Map<
+              string,
+              {
+                className: string;
+                students: Set<string>;
+                expected: number;
+                collected: number;
+                concession: number;
+                pending: number;
+              }
+            >();
+            for (const s of setupStudents) {
+              if (!classStats.has(s.currentClass)) {
+                classStats.set(s.currentClass, {
+                  className: s.currentClass,
+                  students: new Set(),
+                  expected: 0,
+                  collected: 0,
+                  concession: 0,
+                  pending: 0,
+                });
+              }
+              classStats.get(s.currentClass)!.students.add(s.id);
+            }
+            const studentPending = new Map<
+              string,
+              {
+                studentId: string;
+                name: string;
+                refId: string;
+                className: string;
+                dueAmount: number;
+                dueCount: number;
+              }
+            >();
+            for (const b of bills) {
+              const cls = b.classSnapshot || "Other";
+              if (!classStats.has(cls)) {
+                classStats.set(cls, {
+                  className: cls,
+                  students: new Set(),
+                  expected: 0,
+                  collected: 0,
+                  concession: 0,
+                  pending: 0,
+                });
+              }
+              const cs = classStats.get(cls)!;
+              cs.students.add(b.studentId);
+              cs.expected += b.totalAmount || 0;
+              cs.collected += b.paidAmount || 0;
+              cs.concession += b.concessionAmount || 0;
+              cs.pending += b.dueAmount || 0;
+
+              if (b.dueAmount > 0) {
+                const cur = studentPending.get(b.studentId) || {
+                  studentId: b.studentId,
+                  name: b.studentNameSnapshot,
+                  refId: b.referenceIdSnapshot,
+                  className: cls,
+                  dueAmount: 0,
+                  dueCount: 0,
+                };
+                cur.dueAmount += b.dueAmount;
+                cur.dueCount += 1;
+                studentPending.set(b.studentId, cur);
+              }
+            }
+
+            const classRows = Array.from(classStats.values()).sort((a, b) =>
+              a.className.localeCompare(b.className)
+            );
+            const pendingList = Array.from(studentPending.values())
+              .filter(
+                (p) =>
+                  summaryClassFilter === "ALL" || p.className === summaryClassFilter
+              )
+              .sort((a, b) => b.dueAmount - a.dueAmount);
+
+            async function sendReminder(studentId?: string) {
+              setReminderBusy(studentId || "ALL");
+              setStatusBanner("");
+              setAccessError("");
+              try {
+                const res = await fetch("/api/cron/fee-reminders", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(studentId ? { studentId } : {}),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                  setAccessError(data.error || "Could not send fee reminder.");
+                } else {
+                  setStatusBanner(
+                    `Fee reminder sent to ${data.sentCount} parent(s) via Push & Student Portal!`
+                  );
+                }
+              } catch {
+                setAccessError("Network error while sending fee reminder.");
+              } finally {
+                setReminderBusy(null);
+              }
+            }
+
+            return (
+              <div className="space-y-4">
+                <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                        Class-Wise Fee Collection Summary
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Total expected, collected, concession &amp; pending balance per class
+                      </p>
+                    </div>
+                    {actor.canWrite && pendingList.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={reminderBusy !== null}
+                        onClick={() => void sendReminder()}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
+                      >
+                        <Bell className="h-3.5 w-3.5" />
+                        <span>
+                          {reminderBusy === "ALL"
+                            ? "Sending..."
+                            : `Notify All Pending (${pendingList.length})`}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {classRows.map((c) => {
+                      const netExp = Math.max(0, c.expected - c.concession);
+                      const pct =
+                        netExp > 0
+                          ? Math.min(100, Math.round((c.collected / netExp) * 100))
+                          : 0;
+                      return (
+                        <div
+                          key={c.className}
+                          className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-2"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-heading text-xs font-extrabold text-[#0F2942]">
+                              {c.className}
+                            </span>
+                            <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                              {c.students.size} Students
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                            <div>
+                              <span className="text-slate-500">Expected: </span>
+                              <strong className="text-[#0F2942]">{fmt(c.expected)}</strong>
+                            </div>
+                            <div>
+                              <span className="text-slate-500">Collected: </span>
+                              <strong className="text-emerald-700">{fmt(c.collected)}</strong>
+                            </div>
+                            <div>
+                              <span className="text-slate-500">Concession: </span>
+                              <strong className="text-amber-700">{fmt(c.concession)}</strong>
+                            </div>
+                            <div>
+                              <span className="text-slate-500">Pending: </span>
+                              <strong className="text-rose-700">{fmt(c.pending)}</strong>
+                            </div>
+                          </div>
+                          <div>
+                            <div className="flex justify-between text-[10px] font-bold text-slate-500 mb-0.5">
+                              <span>Collection</span>
+                              <span>{pct}%</span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                              <div
+                                className="h-full rounded-full bg-emerald-600"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Pending Defaulters List + 1-Click Reminder */}
+                <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                      Pending Fee List ({pendingList.length})
+                    </h3>
+                    <div className="w-44">
+                      <CustomSelect
+                        size="sm"
+                        ariaLabel="Filter Class"
+                        value={summaryClassFilter}
+                        onChange={setSummaryClassFilter}
+                        options={[
+                          { value: "ALL", label: "All Classes" },
+                          ...classRows.map((c) => ({
+                            value: c.className,
+                            label: c.className,
+                          })),
+                        ]}
+                      />
+                    </div>
+                  </div>
+
+                  {pendingList.length === 0 ? (
+                    <p className="text-xs text-emerald-700 font-bold py-3">
+                      All fees are cleared! No pending students.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {pendingList.map((p) => {
+                        const waText = encodeURIComponent(
+                          `EMPHSS Bawli — Fee Reminder: ₹${p.dueAmount.toLocaleString(
+                            "en-IN"
+                          )} is pending for ${p.name} (${p.className}, ID: ${
+                            p.refId
+                          }). Please visit the School Fee Office to clear pending dues on time.`
+                        );
+                        return (
+                          <div
+                            key={p.studentId}
+                            className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                          >
+                            <div>
+                              <p className="font-extrabold text-[#0F2942]">
+                                {p.name}{" "}
+                                <span className="font-semibold text-slate-500">
+                                  ({p.className} • {p.refId})
+                                </span>
+                              </p>
+                              <p className="text-[11px] font-bold text-rose-700">
+                                Pending: {fmt(p.dueAmount)} ({p.dueCount} month/bill)
+                              </p>
+                            </div>
+                            {actor.canWrite && (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={reminderBusy !== null}
+                                  onClick={() => void sendReminder(p.studentId)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-bold text-amber-300 hover:bg-[#163B5E] disabled:opacity-50"
+                                >
+                                  <Send className="h-3 w-3" />
+                                  <span>
+                                    {reminderBusy === p.studentId ? "..." : "Remind"}
+                                  </span>
+                                </button>
+                                <a
+                                  href={`https://wa.me/?text=${waText}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+                                >
+                                  WhatsApp
+                                </a>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">

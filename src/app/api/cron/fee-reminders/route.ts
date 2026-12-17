@@ -1,0 +1,147 @@
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
+import { privateJson, verifySameOrigin } from "@/lib/http";
+import { createNotificationAndDispatchPush } from "@/lib/web-push";
+
+export const dynamic = "force-dynamic";
+
+async function dispatchPendingFeeReminders(options?: {
+  studentId?: string;
+  senderName?: string;
+}) {
+  const now = new Date();
+  const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+  const [students, bills, payments] = await Promise.all([
+    prisma.student.findMany({
+      where: {
+        status: "Active",
+        ...(options?.studentId ? { id: options.studentId } : {}),
+      },
+      select: {
+        id: true,
+        referenceId: true,
+        studentName: true,
+        currentClass: true,
+        previousBalance: true,
+        admissionFee: true,
+      },
+    }),
+    prisma.feeBill.findMany({
+      where: {
+        ...(options?.studentId ? { studentId: options.studentId } : {}),
+      },
+      select: {
+        id: true,
+        studentId: true,
+        billingMonth: true,
+        totalAmount: true,
+        concessionAmount: true,
+      },
+    }),
+    prisma.feePayment.findMany({
+      where: {
+        status: "CONFIRMED",
+        ...(options?.studentId ? { studentId: options.studentId } : {}),
+      },
+      select: { billId: true, studentId: true, billingMonth: true, amount: true },
+    }),
+  ]);
+
+  const paidByBill = new Map<string, number>();
+  for (const p of payments) {
+    paidByBill.set(p.billId, (paidByBill.get(p.billId) || 0) + p.amount);
+  }
+
+  const dueByStudent = new Map<string, { dueAmount: number; dueMonths: number }>();
+  for (const b of bills) {
+    if (
+      b.billingMonth !== "PREVIOUS-BALANCE" &&
+      b.billingMonth !== "ADMISSION-FEE" &&
+      b.billingMonth > currentYm
+    ) {
+      continue;
+    }
+    const net = Math.max(0, b.totalAmount - (b.concessionAmount || 0));
+    const paid = paidByBill.get(b.id) || 0;
+    const due = Math.max(0, net - paid);
+    if (due > 0) {
+      const prev = dueByStudent.get(b.studentId) || { dueAmount: 0, dueMonths: 0 };
+      dueByStudent.set(b.studentId, {
+        dueAmount: prev.dueAmount + due,
+        dueMonths: prev.dueMonths + 1,
+      });
+    }
+  }
+
+  let sentCount = 0;
+  for (const stu of students) {
+    const info = dueByStudent.get(stu.id);
+    if (!info || info.dueAmount <= 0) continue;
+
+    await createNotificationAndDispatchPush({
+      targetType: "STUDENT",
+      targetValue: stu.id,
+      title: `Pending Fee Reminder — ₹${info.dueAmount.toLocaleString("en-IN")}`,
+      message: `Dear Parent, ₹${info.dueAmount.toLocaleString("en-IN")} (${info.dueMonths} pending bill/month) is due for ${stu.studentName} (${stu.currentClass}). Please visit the School Fee Office and clear the pending fees on time. Continued non-payment after repeated reminders may lead to formal administrative/legal notice and hold on exam or certificate privileges as per school rules.`,
+      category: "FEE_REMINDER",
+      senderName: options?.senderName || "EMPHSS Fee Office",
+      linkUrl: "/student",
+    });
+    sentCount += 1;
+  }
+
+  return { sentCount };
+}
+
+/**
+ * Vercel Cron: runs on the 25th of every month at 09:00 UTC (14:30 IST)
+ * to automatically remind parents with pending school fees.
+ */
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  const auth = request.headers.get("authorization");
+  if (!secret || auth !== `Bearer ${secret}`) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const result = await dispatchPendingFeeReminders({
+    senderName: "EMPHSS Fee Office (Auto Reminder)",
+  });
+  return Response.json({ ok: true, ...result });
+}
+
+/**
+ * Manual trigger by Aaqib Sir or Admin from the Fee Desk (single student or all pending).
+ */
+export async function POST(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
+
+  const session = await getSession();
+  const access = await getFeeRegisterAccess(session);
+  if (!access.ok) {
+    return privateJson({ error: access.error }, { status: access.status });
+  }
+  if (!access.actor.canWrite) {
+    return privateJson(
+      { error: "Only Admin or Fee Section (Mr. Aaqib Sir) can send fee reminders." },
+      { status: 403 }
+    );
+  }
+
+  const body = await request.json().catch(() => ({}));
+  const studentId =
+    typeof body?.studentId === "string" && body.studentId.trim()
+      ? body.studentId.trim()
+      : undefined;
+
+  const result = await dispatchPendingFeeReminders({
+    studentId,
+    senderName: access.actor.actorName,
+  });
+
+  return privateJson({ ok: true, ...result });
+}

@@ -188,6 +188,7 @@ export async function GET(request: Request) {
       (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
     );
     const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
+    const bonusAdjs = tAdj.filter((a) => a.kind === "BONUS");
 
     const breakdown = computeMonthlySalaryBreakdown({
       billingMonth,
@@ -196,6 +197,7 @@ export async function GET(request: Request) {
       manualFullDays,
       halfDayDeductions: halfDayAdjs.map((h) => h.deductionAmount),
       advanceDeductions: advanceAdjs.map((a) => a.deductionAmount),
+      bonusAdditions: bonusAdjs.map((b) => b.deductionAmount),
     });
 
     const inv = invoiceMap.get(person.id) || null;
@@ -367,9 +369,11 @@ export async function POST(request: Request) {
           ? "FULL_DAY"
           : body.kind === "ADVANCE"
             ? "ADVANCE"
-            : body.kind === "LATE_ENTRY"
-              ? "LATE_ENTRY"
-              : "HALF_DAY";
+            : body.kind === "BONUS"
+              ? "BONUS"
+              : body.kind === "LATE_ENTRY"
+                ? "LATE_ENTRY"
+                : "HALF_DAY";
       const departureTime = String(body.departureTime || "").trim();
       const advanceAmount = Math.max(0, Math.round(Number(body.amount) || 0));
       const paymentMode =
@@ -378,9 +382,9 @@ export async function POST(request: Request) {
           : "Offline (Cash)";
       const note = String(body.note || "").trim().slice(0, 200);
 
-      if (kind === "ADVANCE" && !caps.canPayPayroll) {
+      if ((kind === "ADVANCE" || kind === "BONUS") && !caps.canPayPayroll) {
         return privateJson(
-          { error: "Only Fee Section (Mr. Aaqib Sir) and Admin can record By-Hand Cash Advances." },
+          { error: "Only Fee Section (Mr. Aaqib Sir) and Admin can record By-Hand Cash or Bonus." },
           { status: 403 }
         );
       }
@@ -500,6 +504,14 @@ export async function POST(request: Request) {
           },
         });
         financeEntryId = fe.id;
+      } else if (kind === "BONUS") {
+        if (advanceAmount <= 0) {
+          return privateJson(
+            { error: "Please enter a valid Bonus / Extra Duty amount (> ₹0)." },
+            { status: 400 }
+          );
+        }
+        deductionAmount = advanceAmount;
       }
 
       const created = await prisma.teacherSalaryAdjustment.create({
@@ -528,21 +540,25 @@ export async function POST(request: Request) {
             targetType: "TEACHER",
             targetValue: teacherId,
             title:
-              kind === "ADVANCE"
-                ? `By-Hand Advance Recorded (${entryDate})`
-                : kind === "LATE_ENTRY"
-                  ? `Late Arrival Recorded (${entryDate})`
-                  : kind === "HALF_DAY"
-                    ? `Half-Day Recorded (${entryDate})`
-                    : `Extra Leave Recorded (${entryDate})`,
+              kind === "BONUS"
+                ? `Extra Duty / Bonus Added (${entryDate})`
+                : kind === "ADVANCE"
+                  ? `By-Hand Advance Recorded (${entryDate})`
+                  : kind === "LATE_ENTRY"
+                    ? `Late Arrival Recorded (${entryDate})`
+                    : kind === "HALF_DAY"
+                      ? `Half-Day Recorded (${entryDate})`
+                      : `Extra Leave Recorded (${entryDate})`,
             message:
-              kind === "ADVANCE"
-                ? `₹${deductionAmount.toLocaleString("en-IN")} taken by hand from ${actorName}. Remaining balance updated in My Salary.`
-                : kind === "LATE_ENTRY"
-                  ? `Arrived late at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
-                  : kind === "HALF_DAY"
-                    ? `Left early at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
-                    : `Full-day absence recorded for ${entryDate}. Updated in My Salary.`,
+              kind === "BONUS"
+                ? `+₹${deductionAmount.toLocaleString("en-IN")} Bonus / Extra Duty added by ${actorName}. Updated in My Salary.`
+                : kind === "ADVANCE"
+                  ? `₹${deductionAmount.toLocaleString("en-IN")} taken by hand from ${actorName}. Remaining balance updated in My Salary.`
+                  : kind === "LATE_ENTRY"
+                    ? `Arrived late at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
+                    : kind === "HALF_DAY"
+                      ? `Left early at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
+                      : `Full-day absence recorded for ${entryDate}. Updated in My Salary.`,
             category: "GENERAL",
             senderName: actorName,
             linkUrl: "/teacher/dashboard",
@@ -713,6 +729,7 @@ export async function POST(request: Request) {
       (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
     );
         const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
+        const bonusAdjs = tAdj.filter((a) => a.kind === "BONUS");
 
         const bd = computeMonthlySalaryBreakdown({
           billingMonth,
@@ -721,6 +738,7 @@ export async function POST(request: Request) {
           manualFullDays,
           halfDayDeductions: halfDayAdjs.map((h) => h.deductionAmount),
           advanceDeductions: advanceAdjs.map((a) => a.deductionAmount),
+          bonusAdditions: bonusAdjs.map((b) => b.deductionAmount),
         });
 
         const invoiceNo = `SAL-${billingMonth.replace("-", "")}-${p.code}`;
