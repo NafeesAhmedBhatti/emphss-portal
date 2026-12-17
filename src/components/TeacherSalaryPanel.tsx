@@ -484,7 +484,23 @@ export default function TeacherSalaryPanel({
   const [setupFilter, setSetupFilter] = useState<"pending" | "configured">("pending");
   const [schoolStart, setSchoolStart] = useState("08:30");
   const [schoolEnd, setSchoolEnd] = useState("14:00");
-  const [subTab, setSubTab] = useState<"setup" | "halfday" | "cash" | "invoices">("setup");
+  const [subTab, setSubTab] = useState<"setup" | "halfday" | "cash" | "invoices">(() => {
+    if (typeof window !== "undefined") {
+      const t = new URLSearchParams(window.location.search).get("salTab");
+      if (t === "setup" || t === "halfday" || t === "cash" || t === "invoices") {
+        return t;
+      }
+    }
+    return "setup";
+  });
+  useEffect(() => {
+    if (typeof window === "undefined" || mode !== "manage") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("salTab") !== subTab) {
+      url.searchParams.set("salTab", subTab);
+      window.history.replaceState(null, "", url.toString());
+    }
+  }, [subTab, mode]);
   const [caps, setCaps] = useState({
     canSetSalary: true,
     canRecordHalfDay: true,

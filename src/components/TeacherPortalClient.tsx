@@ -262,9 +262,14 @@ export function TeacherPortalClient({
     initialTab === "students" ||
     initialTab === "award-roll" ||
     initialTab === "marks-cards" ||
+    initialTab === "homework" ||
+    initialTab === "certificates" ||
+    initialTab === "salary" ||
+    initialTab === "payroll" ||
     initialTab === "leave" ||
     initialTab === "admissions" ||
-    initialTab === "finance"
+    initialTab === "finance" ||
+    initialTab === "developer"
       ? initialTab
       : "profile"
   );
@@ -290,6 +295,39 @@ export function TeacherPortalClient({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [officeMenuOpen, setOfficeMenuOpen] = useState(false);
+  const officeMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("tab") !== activeTab) {
+      url.searchParams.set("tab", activeTab);
+      window.history.replaceState(null, "", url.toString());
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!officeMenuOpen) return;
+    function handleOutside(e: MouseEvent | TouchEvent) {
+      if (
+        officeMenuRef.current &&
+        !officeMenuRef.current.contains(e.target as Node)
+      ) {
+        setOfficeMenuOpen(false);
+      }
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setOfficeMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [officeMenuOpen]);
   const [idCardTeacher, setIdCardTeacher] = useState<TeacherRecord | null>(
     null
   );
@@ -1144,7 +1182,7 @@ export function TeacherPortalClient({
               My Salary
             </button>
             {(canAccessSchoolMonitor || canMonitorFinance) && (
-              <div className="relative">
+              <div ref={officeMenuRef} className="relative">
                 <button
                   type="button"
                   onClick={() => setOfficeMenuOpen((prev) => !prev)}

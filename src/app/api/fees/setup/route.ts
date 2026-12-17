@@ -105,9 +105,14 @@ export async function GET(request: Request) {
     ratesByStudent.set(r.studentId, list);
   }
 
+  const classes = Array.from(
+    new Set(students.map((s) => s.currentClass).filter(Boolean))
+  );
+
   return privateJson({
     self: access.actor,
     targetMonth,
+    classes,
     students: students.map((s) => {
       const history = ratesByStudent.get(s.id) || [];
       return {

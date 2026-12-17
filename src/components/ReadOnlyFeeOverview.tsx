@@ -85,7 +85,17 @@ export function ReadOnlyFeeOverview({ bills }: { bills: ReadOnlyBillRow[] }) {
           return;
         }
         const order = ["Nursery", "LKG", "UKG", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "11th", "12th"];
-        const sortedClasses = [...((data.classes || []) as string[])].sort((a, b) => {
+        const rawClasses: string[] =
+          Array.isArray(data.classes) && data.classes.length > 0
+            ? data.classes
+            : Array.from(
+                new Set(
+                  ((data.students || []) as Array<{ currentClass?: string }>)
+                    .map((s) => s.currentClass || "")
+                    .filter(Boolean)
+                )
+              );
+        const sortedClasses = [...rawClasses].sort((a, b) => {
           const ia = order.indexOf(a);
           const ib = order.indexOf(b);
           if (ia !== -1 && ib !== -1) return ia - ib;
