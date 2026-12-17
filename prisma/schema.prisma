@@ -55,6 +55,7 @@ model Teacher {
   subjects         String
   roleSummary      String
   monthlySalary    Int      @default(0)
+  salaryExcluded   Boolean  @default(false)
   photoData               String?
   pinHash                 String?
   pinVersion              Int       @default(1)

@@ -93,6 +93,7 @@ export async function GET(request: Request) {
           fullName: true,
           roleSummary: true,
           monthlySalary: true,
+          salaryExcluded: true,
         },
       }),
       canManage
@@ -162,6 +163,7 @@ export async function GET(request: Request) {
       roleSummary: t.roleSummary,
       staffCategory: "Teaching" as const,
       monthlySalary: t.monthlySalary || 0,
+      salaryExcluded: Boolean(t.salaryExcluded),
     })),
     ...supportStaffList.map((s) => ({
       id: s.id,
@@ -170,6 +172,7 @@ export async function GET(request: Request) {
       roleSummary: s.staffType,
       staffCategory: s.staffType as "Driver" | "Peon" | "Other",
       monthlySalary: s.monthlySalary || 0,
+      salaryExcluded: false,
     })),
   ];
 
@@ -359,6 +362,26 @@ export async function POST(request: Request) {
         data: { salarySchoolStart: schoolStart, salarySchoolEnd: schoolEnd },
       });
       return privateJson({ schoolStart, schoolEnd });
+    }
+
+    // 3b. Skip / Restore Teacher in Pending Salary Setup — ONLY Aaqib Sir & Admin
+    if (action === "toggle_salary_excluded") {
+      if (!caps.canSetSalary) {
+        return privateJson(
+          { error: "Only Fee Section (Mr. Aaqib Sir) and Admin can update salary setup." },
+          { status: 403 }
+        );
+      }
+      const teacherId = String(body.teacherId || "").trim();
+      const excluded = Boolean(body.excluded);
+      if (!teacherId) {
+        return privateJson({ error: "teacherId is required." }, { status: 400 });
+      }
+      await prisma.teacher.update({
+        where: { id: teacherId },
+        data: { salaryExcluded: excluded },
+      });
+      return privateJson({ ok: true, excluded });
     }
 
     // 4. Add Half-Day, Extra Leave, or By-Hand Cash Advance
