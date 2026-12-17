@@ -289,6 +289,7 @@ export function TeacherPortalClient({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [officeMenuOpen, setOfficeMenuOpen] = useState(false);
   const [idCardTeacher, setIdCardTeacher] = useState<TeacherRecord | null>(
     null
   );
@@ -1039,20 +1040,6 @@ export function TeacherPortalClient({
               <UserPlus className="h-3.5 w-3.5" />
               My Profile &amp; ID Card
             </button>
-            {canAccessSchoolMonitor && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("monitoring")}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                  activeTab === "monitoring"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-amber-300 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <BarChart3 className="h-3.5 w-3.5" />
-                School Monitoring ({students.length})
-              </button>
-            )}
             <button
               type="button"
               onClick={() => setActiveTab("approvals")}
@@ -1144,34 +1131,6 @@ export function TeacherPortalClient({
                 </span>
               )}
             </button>
-            {(canAccessSchoolMonitor || canMonitorFinance) && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("admissions")}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                  activeTab === "admissions"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-amber-200 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                Admissions
-              </button>
-            )}
-            {canMonitorFinance && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("finance")}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                  activeTab === "finance"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-emerald-300 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <Wallet className="h-3.5 w-3.5" />
-                {canManageFinance ? "Accounts & Budget" : "Finance Monitor"}
-              </button>
-            )}
             <button
               type="button"
               onClick={() => setActiveTab("salary")}
@@ -1185,18 +1144,91 @@ export function TeacherPortalClient({
               My Salary
             </button>
             {(canAccessSchoolMonitor || canMonitorFinance) && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("payroll")}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                  activeTab === "payroll"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-amber-200 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <Banknote className="h-3.5 w-3.5" />
-                School Payroll
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setOfficeMenuOpen((prev) => !prev)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                    activeTab === "monitoring" ||
+                    activeTab === "admissions" ||
+                    activeTab === "finance" ||
+                    activeTab === "payroll"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "bg-white/10 text-amber-200 hover:bg-white/15 hover:text-white"
+                  }`}
+                >
+                  <BarChart3 className="h-3.5 w-3.5" />
+                  Office &amp; Monitor ▾
+                </button>
+                {officeMenuOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-1.5 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 text-[#0F2942] shadow-xl">
+                    {canAccessSchoolMonitor && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("monitoring");
+                          setOfficeMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                          activeTab === "monitoring"
+                            ? "bg-[#0F2942] text-amber-300"
+                            : "hover:bg-slate-100"
+                        }`}
+                      >
+                        <BarChart3 className="h-3.5 w-3.5" />
+                        School Monitoring ({students.length})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("admissions");
+                        setOfficeMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                        activeTab === "admissions"
+                          ? "bg-[#0F2942] text-amber-300"
+                          : "hover:bg-slate-100"
+                      }`}
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      Admissions
+                    </button>
+                    {canMonitorFinance && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("finance");
+                          setOfficeMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                          activeTab === "finance"
+                            ? "bg-[#0F2942] text-amber-300"
+                            : "hover:bg-slate-100"
+                        }`}
+                      >
+                        <Wallet className="h-3.5 w-3.5" />
+                        {canManageFinance ? "Accounts & Budget" : "Finance Monitor"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("payroll");
+                        setOfficeMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                        activeTab === "payroll"
+                          ? "bg-[#0F2942] text-amber-300"
+                          : "hover:bg-slate-100"
+                      }`}
+                    >
+                      <Banknote className="h-3.5 w-3.5" />
+                      School Payroll
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>

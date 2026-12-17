@@ -1817,21 +1817,17 @@ export function FeeManagementWorkspace({
                           }
 
                           ctx.fillStyle = "#FCD34D";
-                          ctx.font = "bold 27px Georgia, serif";
+                          ctx.font = "bold 24px Georgia, serif";
                           ctx.textAlign = "center";
-                          ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 620, 82);
+                          ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI", 625, 82);
                           ctx.fillStyle = "#FFFFFF";
-                          ctx.font = "bold 17px Arial, sans-serif";
-                          ctx.fillText(
-                            "Bawli, Saaj, Thana Mandi, Rajouri (J&K)  •  OFFICIAL CLASS FEE STATUS LIST",
-                            620,
-                            116
-                          );
+                          ctx.font = "bold 18px Arial, sans-serif";
+                          ctx.fillText("Official Class Fee Status List", 625, 116);
                           ctx.fillStyle = "#CBD5E1";
                           ctx.font = "600 15px Arial, sans-serif";
                           ctx.fillText(
                             `Class: ${summaryClassFilter === "ALL" ? "All Classes" : `Class ${summaryClassFilter}`}   •   Date: ${new Date().toISOString().slice(0, 10)}`,
-                            620,
+                            625,
                             148
                           );
 

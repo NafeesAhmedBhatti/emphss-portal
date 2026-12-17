@@ -1,5 +1,5 @@
-// EMPHSS Official PWA & Push Service Worker — Version v36 (Auto-Updating for All Devices)
-const SW_VERSION = "emphss-pwa-v36";
+// EMPHSS Official PWA & Push Service Worker — Version v37 (Auto-Updating for All Devices)
+const SW_VERSION = "emphss-pwa-v37";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

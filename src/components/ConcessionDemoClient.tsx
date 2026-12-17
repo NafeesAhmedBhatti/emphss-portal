@@ -7,6 +7,7 @@ import {
   type ParentCardData,
 } from "@/components/StudentDigitalFeeCard";
 import { CustomSelect } from "@/components/CustomSelect";
+import { CLASS_ORDER } from "@/lib/constants";
 
 function fmt(n: number): string {
   return `₹${n.toLocaleString("en-IN")}`;
@@ -291,21 +292,17 @@ export default function ConcessionDemoClient() {
       }
 
       ctx.fillStyle = "#FCD34D";
-      ctx.font = "bold 27px Georgia, serif";
+      ctx.font = "bold 24px Georgia, serif";
       ctx.textAlign = "center";
-      ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 620, 82);
+      ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI", 625, 82);
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "bold 17px Arial, sans-serif";
-      ctx.fillText(
-        "Bawli, Saaj, Thana Mandi, Rajouri (J&K)  •  OFFICIAL CLASS FEE STATUS LIST",
-        620,
-        116
-      );
+      ctx.font = "bold 18px Arial, sans-serif";
+      ctx.fillText("Official Class Fee Status List", 625, 116);
       ctx.fillStyle = "#CBD5E1";
       ctx.font = "600 15px Arial, sans-serif";
       ctx.fillText(
-        `Class: ${jpgClassFilter === "ALL" ? "All Classes" : jpgClassFilter}   •   Date: ${new Date().toISOString().slice(0, 10)}`,
-        620,
+        `Class: ${jpgClassFilter === "ALL" ? "All Classes" : `Class ${jpgClassFilter}`}   •   Date: ${new Date().toISOString().slice(0, 10)}`,
+        625,
         148
       );
 
@@ -702,9 +699,10 @@ export default function ConcessionDemoClient() {
                     onChange={setJpgClassFilter}
                     options={[
                       { value: "ALL", label: "All Classes" },
-                      { value: "Class 6th", label: "Class 6th" },
-                      { value: "Class 8th", label: "Class 8th" },
-                      { value: "Class 10th", label: "Class 10th" },
+                      ...CLASS_ORDER.map((c) => ({
+                        value: `Class ${c}`,
+                        label: `Class ${c}`,
+                      })),
                     ]}
                   />
                 </div>

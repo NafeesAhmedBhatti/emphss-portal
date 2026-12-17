@@ -270,7 +270,7 @@ export function StudentFeeSetupPanel() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, ID or roll no."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pr-3 pl-9 text-base font-medium text-[#0F2942] outline-none focus:border-[#0F2942] focus:bg-white sm:text-sm"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pr-3 pl-9 text-sm font-medium text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 outline-none focus:border-[#0F2942] focus:bg-white"
           />
         </div>
 
@@ -339,8 +339,8 @@ export function StudentFeeSetupPanel() {
                 onChange={(e) =>
                   setTuitionInput(e.target.value.replace(/\D/g, "").slice(0, 6))
                 }
-                placeholder="e.g. 1200 (or 0)"
-                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-base font-bold text-[#0F2942] sm:text-sm"
+                placeholder="e.g. 1200"
+                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-sm font-bold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400"
               />
             </div>
 
@@ -367,7 +367,7 @@ export function StudentFeeSetupPanel() {
                   )
                 }
                 placeholder={hasTransport ? "e.g. 600" : "No transport"}
-                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-base font-bold text-[#0F2942] disabled:bg-slate-100 disabled:text-slate-400 sm:text-sm"
+                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-sm font-bold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 disabled:bg-slate-100 disabled:text-slate-400"
               />
             </div>
 
@@ -384,8 +384,8 @@ export function StudentFeeSetupPanel() {
                     e.target.value.replace(/\D/g, "").slice(0, 7)
                   )
                 }
-                placeholder="0 (if no old balance)"
-                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-base font-bold text-[#0F2942] sm:text-sm"
+                placeholder="e.g. 0"
+                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-sm font-bold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400"
               />
             </div>
 
@@ -402,8 +402,8 @@ export function StudentFeeSetupPanel() {
                     e.target.value.replace(/\D/g, "").slice(0, 6)
                   )
                 }
-                placeholder="0 (if no admission fee)"
-                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-base font-bold text-[#0F2942] sm:text-sm"
+                placeholder="e.g. 0"
+                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-sm font-bold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400"
               />
             </div>
           </div>
@@ -413,8 +413,8 @@ export function StudentFeeSetupPanel() {
               type="text"
               value={noteInput}
               onChange={(e) => setNoteInput(e.target.value)}
-              placeholder="Optional note (e.g. Sibling concession / New session revision)"
-              className="h-11 flex-1 rounded-xl border border-slate-200 px-3 text-base text-slate-700 sm:text-sm"
+              placeholder="Optional note (e.g. Sibling concession)"
+              className="h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 placeholder:text-xs placeholder:font-normal placeholder:text-slate-400"
             />
             <button
               type="submit"
