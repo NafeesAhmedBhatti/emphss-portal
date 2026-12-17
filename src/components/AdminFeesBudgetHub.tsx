@@ -17,13 +17,13 @@ export function AdminFeesBudgetHub({
       key: "fees" as const,
       icon: IndianRupee,
       title: "Student Fees",
-      sub: "Set fee & collect payment",
+      sub: "Fee & Collect",
     },
     {
       key: "budget" as const,
       icon: Wallet,
       title: "Daily Budget",
-      sub: "Income, expenses & profit",
+      sub: "Income & Expense",
     },
   ];
 

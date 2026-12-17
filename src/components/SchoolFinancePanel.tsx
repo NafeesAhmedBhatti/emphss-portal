@@ -543,8 +543,8 @@ export function SchoolFinancePanel({ readOnly = false }: { readOnly?: boolean })
             </p>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="w-full sm:w-52">
+          <div className="grid grid-cols-[1fr_auto] gap-2 sm:flex sm:items-center">
+            <div className="min-w-0 sm:w-52">
               <CustomSelect
                 ariaLabel="Filter by Month"
                 value={monthFilter}

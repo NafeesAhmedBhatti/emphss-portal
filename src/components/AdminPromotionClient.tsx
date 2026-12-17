@@ -333,14 +333,14 @@ export function AdminPromotionClient({
               setError("");
               setSuccessMsg("");
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all ${
               mode === "manual_class"
                 ? "bg-[#0F2942] text-white shadow-xs"
                 : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
             }`}
           >
             <Users className="h-3.5 w-3.5 text-amber-400" />
-            Class-Wise (Manual)
+            Class-Wise
           </button>
           <button
             type="button"
@@ -349,7 +349,7 @@ export function AdminPromotionClient({
               setError("");
               setSuccessMsg("");
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all ${
               mode === "auto_all"
                 ? "bg-[#0F2942] text-white shadow-xs"
                 : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
@@ -385,7 +385,7 @@ export function AdminPromotionClient({
             <p className="mb-2 text-[11px] font-bold tracking-wide text-slate-500 uppercase">
               1. Quick Select Current Class:
             </p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
               {CLASS_ORDER.map((cls) => {
                 const count = classCounts[cls] ?? 0;
                 const active = fromClass === cls;
@@ -394,7 +394,7 @@ export function AdminPromotionClient({
                     key={cls}
                     type="button"
                     onClick={() => handleChangeFromClass(cls)}
-                    className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                    className={`rounded-xl px-2 py-1.5 text-[11px] sm:px-3 sm:text-xs font-bold truncate transition-all ${
                       active
                         ? "bg-[#0F2942] text-amber-300 shadow-xs"
                         : count > 0

@@ -180,7 +180,7 @@ export function ClassMarksCardsPanel({
               options={[
                 {
                   value: "",
-                  label: "— View Complete Roll-Number List —",
+                  label: "All Roll Numbers",
                   badge: `${roster.length} Total`,
                 },
                 ...roster.map((stu) => ({

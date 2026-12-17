@@ -1009,7 +1009,7 @@ export default function TeacherSalaryPanel({
   }
 
   return (
-    <div className="min-w-0 space-y-4 pb-24">
+    <div className="min-w-0 space-y-4 pb-4">
       {/* Top Bar */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1192,28 +1192,50 @@ export default function TeacherSalaryPanel({
               </div>
             </div>
 
-            {/* Custom Editable Start / End Timing */}
+            {/* Custom Editable Start / End Timing (12-Hour AM/PM CustomSelect) */}
             <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 border-t border-slate-100 pt-2.5">
               <div className="min-w-0">
                 <label className="mb-1 block text-[10px] font-bold text-slate-500 uppercase">
                   Start Time
                 </label>
-                <input
-                  type="time"
+                <CustomSelect
+                  size="sm"
+                  ariaLabel="Select School Start Time"
                   value={schoolStart}
-                  onChange={(e) => setSchoolStart(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-[#0F2942]"
+                  onChange={(v) => setSchoolStart(v)}
+                  options={[
+                    { value: "07:30", label: "7:30 AM" },
+                    { value: "08:00", label: "8:00 AM" },
+                    { value: "08:15", label: "8:15 AM" },
+                    { value: "08:20", label: "8:20 AM" },
+                    { value: "08:30", label: "8:30 AM" },
+                    { value: "08:45", label: "8:45 AM" },
+                    { value: "09:00", label: "9:00 AM" },
+                    { value: "09:30", label: "9:30 AM" },
+                    { value: "10:00", label: "10:00 AM" },
+                  ]}
                 />
               </div>
               <div className="min-w-0">
                 <label className="mb-1 block text-[10px] font-bold text-slate-500 uppercase">
                   End Time
                 </label>
-                <input
-                  type="time"
+                <CustomSelect
+                  size="sm"
+                  ariaLabel="Select School End Time"
                   value={schoolEnd}
-                  onChange={(e) => setSchoolEnd(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-[#0F2942]"
+                  onChange={(v) => setSchoolEnd(v)}
+                  options={[
+                    { value: "12:00", label: "12:00 PM" },
+                    { value: "12:30", label: "12:30 PM" },
+                    { value: "13:00", label: "1:00 PM" },
+                    { value: "13:30", label: "1:30 PM" },
+                    { value: "14:00", label: "2:00 PM" },
+                    { value: "14:30", label: "2:30 PM" },
+                    { value: "15:00", label: "3:00 PM" },
+                    { value: "15:30", label: "3:30 PM" },
+                    { value: "16:00", label: "4:00 PM" },
+                  ]}
                 />
               </div>
               <button
@@ -1231,7 +1253,7 @@ export default function TeacherSalaryPanel({
                     });
                   }
                 }}
-                className="inline-flex h-8.5 items-center gap-1 rounded-xl bg-[#0F2942] px-3 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
+                className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#0F2942] px-3 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>Set</span>
@@ -1667,7 +1689,7 @@ export default function TeacherSalaryPanel({
                       ? "Entry / Arrival Time"
                       : "Time Left School"}
                   </label>
-                  <div className="grid grid-cols-[78px_1fr] gap-1.5 min-w-0">
+                  <div className="grid grid-cols-[1.3fr_1fr] gap-1.5 min-w-0">
                     <div className="min-w-0">
                       <CustomSelect
                         size="sm"
