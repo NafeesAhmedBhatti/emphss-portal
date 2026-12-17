@@ -13,6 +13,13 @@ export async function POST(request: Request) {
       getStudentSession(),
     ]);
 
+    if (!staffSession && !stuSession?.studentId) {
+      return privateJson(
+        { error: "Please log in to enable notifications." },
+        { status: 401 }
+      );
+    }
+
     const body = await request.json();
     const sub = body.subscription;
     if (
@@ -28,16 +35,12 @@ export async function POST(request: Request) {
       );
     }
 
-    let role = typeof body.role === "string" ? body.role : "student";
-    let referenceId =
-      typeof body.referenceId === "string"
-        ? body.referenceId.trim().toUpperCase()
-        : "";
-    let className =
-      typeof body.className === "string" ? body.className.trim() : "";
+    let role = "student";
+    let referenceId = "";
+    let className = "";
 
     const activeTeacherIdFromBody =
-      typeof body.activeTeacherId === "string"
+      staffSession?.role === "admin" && typeof body.activeTeacherId === "string"
         ? body.activeTeacherId.trim()
         : "";
 
@@ -48,24 +51,28 @@ export async function POST(request: Request) {
         where: { id: targetTeacherId },
         select: { teacherCode: true, formTeacherClass: true },
       });
-      if (tea) {
-        role = "teacher";
-        referenceId = tea.teacherCode;
-        className = tea.formTeacherClass || "";
+      if (!tea) {
+        return privateJson({ error: "Teacher not found." }, { status: 404 });
       }
+      role = "teacher";
+      referenceId = tea.teacherCode;
+      className = tea.formTeacherClass || "";
+    } else if (staffSession?.role === "admin") {
+      role = "admin";
+      referenceId = "ADMIN";
     } else if (stuSession?.studentId) {
       const stu = await prisma.student.findUnique({
         where: { id: stuSession.studentId },
         select: { referenceId: true, currentClass: true },
       });
-      if (stu) {
-        role = "student";
-        referenceId = stu.referenceId;
-        className = stu.currentClass;
+      if (!stu) {
+        return privateJson({ error: "Student not found." }, { status: 404 });
       }
-    } else if (staffSession?.role === "admin") {
-      role = "admin";
-      referenceId = "ADMIN";
+      role = "student";
+      referenceId = stu.referenceId;
+      className = stu.currentClass;
+    } else {
+      return privateJson({ error: "Unauthorized." }, { status: 401 });
     }
 
     await prisma.pushSubscription.upsert({

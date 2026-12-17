@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { CLASS_ORDER } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
+import { SchoolFinanceVisuals } from "@/components/SchoolFinanceVisuals";
 
 interface FinanceEntryRecord {
   id: string;
@@ -838,226 +839,27 @@ export function SchoolFinancePanel({
         </div>
       )}
 
-      {/* Today's Live Snapshot */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4">
-        <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-[#0F2942] uppercase">
-            <Calendar className="h-4 w-4 text-amber-600" />
-            Today&apos;s Summary ({formatDateDisplay(today)})
-          </span>
-        </div>
-        <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
-          <div className="rounded-xl bg-emerald-50/80 p-2.5 sm:p-3">
-            <p className="text-[10px] font-bold text-emerald-700 uppercase sm:text-xs">
-              Today Fees
-            </p>
-            <p className="font-heading mt-0.5 text-base font-extrabold text-emerald-800 sm:text-xl">
-              {formatINR(summary.todayIncome)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-rose-50/80 p-2.5 sm:p-3">
-            <p className="text-[10px] font-bold text-rose-700 uppercase sm:text-xs">
-              Today Expense
-            </p>
-            <p className="font-heading mt-0.5 text-base font-extrabold text-rose-800 sm:text-xl">
-              {formatINR(summary.todayExpense)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-slate-100 p-2.5 sm:p-3">
-            <p className="text-[10px] font-bold text-slate-600 uppercase sm:text-xs">
-              Today Net
-            </p>
-            <p
-              className={`font-heading mt-0.5 text-base font-extrabold sm:text-xl ${
-                summary.todayNet >= 0 ? "text-[#0F2942]" : "text-rose-700"
-              }`}
-            >
-              {formatINR(summary.todayNet)}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Monthly / Period KPI Cards (All 4 Clickable — Filters & Scrolls to Ledger) */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <button
-          type="button"
-          onClick={() => {
-            setLedgerTypeFilter("INCOME");
-            document
-              .getElementById("finance-ledger-section")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
-          className={`rounded-2xl border bg-white p-3.5 text-left shadow-xs transition-all active:scale-95 sm:p-5 ${
-            ledgerTypeFilter === "INCOME"
-              ? "border-emerald-500 ring-2 ring-emerald-200"
-              : "border-slate-200 hover:border-emerald-400 hover:shadow-sm"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
-              Total Fee Income
-            </span>
-            <ArrowDownLeft className="h-4 w-4 text-emerald-600" />
-          </div>
-          <p className="font-heading mt-1.5 text-xl font-extrabold text-emerald-700 sm:text-2xl">
-            {formatINR(summary.totalIncome)}
-          </p>
-          <p className="mt-1 text-[10px] font-semibold text-slate-500 sm:text-[11px]">
-            Cash: {formatINR(summary.offlineIncome)} • Online:{" "}
-            {formatINR(summary.onlineIncome)}
-          </p>
-          <p className="mt-1.5 text-[10px] font-extrabold text-emerald-700">
-            Tap to view fees →
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setLedgerTypeFilter("EXPENSE");
-            document
-              .getElementById("finance-ledger-section")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
-          className={`rounded-2xl border bg-white p-3.5 text-left shadow-xs transition-all active:scale-95 sm:p-5 ${
-            ledgerTypeFilter === "EXPENSE"
-              ? "border-rose-500 ring-2 ring-rose-200"
-              : "border-slate-200 hover:border-rose-400 hover:shadow-sm"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
-              Total Expenses
-            </span>
-            <ArrowUpRight className="h-4 w-4 text-rose-600" />
-          </div>
-          <p className="font-heading mt-1.5 text-xl font-extrabold text-rose-700 sm:text-2xl">
-            {formatINR(summary.totalExpense)}
-          </p>
-          <p className="mt-1 text-[10px] font-semibold text-slate-500 sm:text-[11px]">
-            {summary.categoryBreakdown.length} active expense categories
-          </p>
-          <p className="mt-1.5 text-[10px] font-extrabold text-rose-700">
-            Tap to view expenses →
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setLedgerTypeFilter("ALL");
-            document
-              .getElementById("finance-ledger-section")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
-          className={`rounded-2xl border bg-white p-3.5 text-left shadow-xs transition-all active:scale-95 sm:p-5 ${
-            ledgerTypeFilter === "ALL"
-              ? "border-[#0F2942] ring-2 ring-slate-200"
-              : "border-slate-200 hover:border-[#0F2942]/40 hover:shadow-sm"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
-              {summary.netProfit >= 0 ? "Net Profit" : "Net Loss"}
-            </span>
-            {summary.netProfit >= 0 ? (
-              <TrendingUp className="h-4 w-4 text-emerald-600" />
-            ) : (
-              <TrendingDown className="h-4 w-4 text-rose-600" />
-            )}
-          </div>
-          <p
-            className={`font-heading mt-1.5 text-xl font-extrabold sm:text-2xl ${
-              summary.netProfit >= 0 ? "text-emerald-700" : "text-rose-700"
-            }`}
-          >
-            {formatINR(summary.netProfit)}
-          </p>
-          <p className="mt-1 text-[10px] font-semibold text-slate-500 sm:text-[11px]">
-            {monthFilter === "ALL" ? "All Months Combined" : `Month: ${monthFilter}`}
-          </p>
-          <p className="mt-1.5 text-[10px] font-extrabold text-[#0F2942]">
-            Tap to view all →
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setLedgerTypeFilter("PREVIOUS");
-            document
-              .getElementById("finance-ledger-section")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
-          className={`rounded-2xl border bg-white p-3.5 text-left shadow-xs transition-all active:scale-95 sm:p-5 ${
-            ledgerTypeFilter === "PREVIOUS"
-              ? "border-amber-500 ring-2 ring-amber-200"
-              : "border-slate-200 hover:border-amber-400 hover:shadow-sm"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
-              Previous Arrears
-            </span>
-            <IndianRupee className="h-4 w-4 text-amber-600" />
-          </div>
-          <p className="font-heading mt-1.5 text-xl font-extrabold text-[#0F2942] sm:text-2xl">
-            {formatINR(summary.previousBalanceTotal)}
-          </p>
-          <p className="mt-1 text-[10px] font-semibold text-slate-500 sm:text-[11px]">
-            Past session balance recovered
-          </p>
-          <p className="mt-1.5 text-[10px] font-extrabold text-amber-700">
-            Tap to view arrears →
-          </p>
-        </button>
-      </div>
-
-      {/* Collapsible Expense Breakdown by Category (Compact, Zero Clutter) */}
-      {summary.categoryBreakdown.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-xs">
-          <button
-            type="button"
-            onClick={() => setShowExpenseBreakdown((prev) => !prev)}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left sm:px-5"
-          >
-            <div>
-              <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                Expense Breakdown by Category ({summary.categoryBreakdown.length})
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                Tap to see category-wise spending (Fuel, Maintenance, Refreshments, etc.)
-              </p>
-            </div>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
-              <ChevronDown
-                className={`h-4 w-4 transition-transform duration-200 ${
-                  showExpenseBreakdown ? "rotate-180" : ""
-                }`}
-              />
-            </span>
-          </button>
-
-          {showExpenseBreakdown && (
-            <div className="grid grid-cols-1 gap-2 border-t border-slate-100 p-4 sm:grid-cols-2 sm:p-5">
-              {summary.categoryBreakdown.map((item) => (
-                <div
-                  key={item.category}
-                  className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5 text-xs"
-                >
-                  <span className="font-semibold text-slate-700">
-                    {item.category}
-                  </span>
-                  <span className="font-extrabold text-rose-700">
-                    -{formatINR(item.total)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {/* Unified Real-Data Visual Budget & Fee Analytics */}
+      <SchoolFinanceVisuals
+        entries={entries}
+        todayLabel={formatDateDisplay(today)}
+        todayIncome={summary.todayIncome}
+        todayExpense={summary.todayExpense}
+        todayNet={summary.todayNet}
+        totalIncome={summary.totalIncome}
+        totalExpense={summary.totalExpense}
+        netProfit={summary.netProfit}
+        offlineIncome={summary.offlineIncome}
+        onlineIncome={summary.onlineIncome}
+        previousBalanceTotal={summary.previousBalanceTotal}
+        activeFilter={ledgerTypeFilter}
+        onSelectLedgerFilter={(f) => {
+          setLedgerTypeFilter(f);
+          document
+            .getElementById("finance-ledger-section")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
 
       {/* Transaction Ledger */}
       <div

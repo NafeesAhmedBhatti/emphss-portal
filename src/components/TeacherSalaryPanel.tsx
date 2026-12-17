@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Banknote,
   Calendar,
@@ -484,17 +484,20 @@ export default function TeacherSalaryPanel({
   const [setupFilter, setSetupFilter] = useState<"pending" | "configured">("pending");
   const [schoolStart, setSchoolStart] = useState("08:30");
   const [schoolEnd, setSchoolEnd] = useState("14:00");
-  const [subTab, setSubTab] = useState<"setup" | "halfday" | "cash" | "invoices">(() => {
-    if (typeof window !== "undefined") {
-      const t = new URLSearchParams(window.location.search).get("salTab");
-      if (t === "setup" || t === "halfday" || t === "cash" || t === "invoices") {
-        return t;
-      }
-    }
-    return "setup";
-  });
+  const [subTab, setSubTab] = useState<"setup" | "halfday" | "cash" | "invoices">("setup");
+  const salHydratedRef = useRef(false);
+
   useEffect(() => {
     if (typeof window === "undefined" || mode !== "manage") return;
+    const t = new URLSearchParams(window.location.search).get("salTab");
+    if (t === "setup" || t === "halfday" || t === "cash" || t === "invoices") {
+      setSubTab(t);
+    }
+    salHydratedRef.current = true;
+  }, [mode]);
+
+  useEffect(() => {
+    if (!salHydratedRef.current || typeof window === "undefined" || mode !== "manage") return;
     const url = new URL(window.location.href);
     if (url.searchParams.get("salTab") !== subTab) {
       url.searchParams.set("salTab", subTab);
