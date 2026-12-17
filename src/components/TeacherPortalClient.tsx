@@ -18,7 +18,9 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardList,
+  CreditCard,
   FileCheck2,
+  LayoutDashboard,
   Loader2,
   LogOut,
   Menu,
@@ -363,6 +365,7 @@ export function TeacherPortalClient({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [officeMenuOpen, setOfficeMenuOpen] = useState(false);
+  const [showIdCardModal, setShowIdCardModal] = useState(false);
   const officeMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -1143,8 +1146,8 @@ export function TeacherPortalClient({
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
-              <UserPlus className="h-3.5 w-3.5" />
-              My Profile &amp; ID Card
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              Dashboard
             </button>
             <button
               type="button"
@@ -1355,8 +1358,8 @@ export function TeacherPortalClient({
                     : "text-slate-200 hover:bg-white/10"
                 }`}
               >
-                <UserPlus className="h-4 w-4" />
-                My Profile &amp; ID Card
+                <LayoutDashboard className="h-4 w-4" />
+                Dashboard
               </button>
               {canAccessSchoolMonitor && (
                 <button
@@ -1580,7 +1583,7 @@ export function TeacherPortalClient({
       <div className="w-full px-4 py-5 sm:px-6">
         {/* Personalized Animated Faculty / Principal Welcome Hero Banner — Strictly on Teacher Main Page (Profile Tab) Only */}
         {activeTab === "profile" && activeTeacher && !editingId && !creatingNew && (
-          <div className="no-print relative mx-auto mb-5 max-w-2xl overflow-hidden rounded-[26px] p-[2.5px] shadow-xl">
+          <div className="no-print relative mx-auto mb-5 max-w-5xl overflow-hidden rounded-[26px] p-[2.5px] shadow-xl">
             {/* Continuous 360-degree colorful rotating border aura */}
             <div
               aria-hidden="true"
@@ -1700,14 +1703,22 @@ export function TeacherPortalClient({
                           />
                         </div>
                       )}
-                      <div className="flex w-full items-center gap-2 lg:w-auto">
+                      <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+                        <button
+                          type="button"
+                          onClick={() => setShowIdCardModal(true)}
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-300/40 bg-white/12 px-3.5 py-2.5 text-xs font-extrabold text-amber-200 shadow-sm transition-colors hover:bg-white/20 lg:flex-initial"
+                        >
+                          <CreditCard className="h-3.5 w-3.5" />
+                          <span>My ID Card</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => startEdit(activeTeacher)}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-all hover:bg-amber-300 lg:flex-initial"
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 lg:flex-initial"
                         >
                           <Pencil className="h-3.5 w-3.5" />
-                          <span>Edit My Profile</span>
+                          <span>Edit Profile</span>
                         </button>
                         {role === "admin" && (
                           <button
@@ -1734,16 +1745,11 @@ export function TeacherPortalClient({
           </div>
         )}
 
-      {/* TAB 1: My Profile & Official Teacher ID Card */}
+      {/* TAB 1: Executive Teacher Dashboard & Profile */}
       {activeTab === "profile" && (
         <>
-          {activeTeacher && (
-            <div className="no-print mx-auto mb-5 max-w-2xl">
-              <TeacherStaffNoticesBoard />
-            </div>
-          )}
           {activeTeacher && !editingId && !creatingNew ? (
-            <div className="mx-auto max-w-2xl space-y-5">
+            <div className="mx-auto max-w-5xl space-y-5">
               {success && (
                 <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
@@ -1751,36 +1757,390 @@ export function TeacherPortalClient({
                 </div>
               )}
 
-              {/* Official Teacher / Principal ID Card */}
-              <IdCardPreview
-                card={{
-                  type: "teacher",
-                  idNumber: activeTeacher.teacherCode,
-                  name: activeTeacher.fullName,
-                  photoData: activeTeacher.photoData,
-                  primaryBadge: activeTeacher.qualification,
-                  sessionOrRole:
-                    activeTeacher.roleSummary || "Teaching Faculty",
-                  fields: [
-                    {
-                      label: "Designation",
-                      value: activeTeacher.roleSummary || "Teaching Faculty",
-                    },
-                    { label: "Subjects / Dept", value: activeTeacher.subjects },
-                    { label: "Classes / Wing", value: activeTeacher.classesTaught },
-                    {
-                      label: "Form Teacher",
-                      value: activeTeacher.formTeacherClass
+              {/* At-a-Glance Today's Status Strip */}
+              {(() => {
+                const classStudentCount = activeTeacher.formTeacherClass
+                  ? students.filter((s) => s.currentClass === activeTeacher.formTeacherClass).length
+                  : students.length;
+                const quickTiles: {
+                  key: string;
+                  label: string;
+                  sub: string;
+                  icon: typeof BookOpen;
+                  color: string;
+                  onClick: () => void;
+                }[] = [
+                  {
+                    key: "students",
+                    label: "Student Directory",
+                    sub: `${students.length} Active Students`,
+                    icon: Search,
+                    color: "bg-sky-50 text-sky-700 border-sky-200",
+                    onClick: () => setActiveTab("students"),
+                  },
+                  {
+                    key: "award-roll",
+                    label: "Award Roll",
+                    sub: "Enter Exam Marks",
+                    icon: ClipboardList,
+                    color: "bg-indigo-50 text-indigo-700 border-indigo-200",
+                    onClick: () => setActiveTab("award-roll"),
+                  },
+                  {
+                    key: "marks-cards",
+                    label: "Marks Cards",
+                    sub: "Print Report Cards",
+                    icon: Award,
+                    color: "bg-amber-50 text-amber-800 border-amber-200",
+                    onClick: () => setActiveTab("marks-cards"),
+                  },
+                  {
+                    key: "homework",
+                    label: "Daily Homework",
+                    sub: "Post Class Work",
+                    icon: BookOpen,
+                    color: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                    onClick: () => setActiveTab("homework"),
+                  },
+                  {
+                    key: "salary",
+                    label: "My Salary",
+                    sub: "Payslip & Attendance",
+                    icon: Wallet,
+                    color: "bg-teal-50 text-teal-700 border-teal-200",
+                    onClick: () => setActiveTab("salary"),
+                  },
+                  {
+                    key: "leave",
+                    label: "Leave Desk",
+                    sub: "Apply / Track Leaves",
+                    icon: CalendarCheck2,
+                    color: "bg-rose-50 text-rose-700 border-rose-200",
+                    onClick: () => setActiveTab("leave"),
+                  },
+                  {
+                    key: "idcard",
+                    label: "Official ID Card",
+                    sub: "View & Download",
+                    icon: CreditCard,
+                    color: "bg-slate-100 text-[#0F2942] border-slate-300",
+                    onClick: () => setShowIdCardModal(true),
+                  },
+                ];
+
+                if (canAccessCertificates) {
+                  quickTiles.push({
+                    key: "certificates",
+                    label: "Certificates",
+                    sub: "Issue Student Docs",
+                    icon: FileCheck2,
+                    color: "bg-purple-50 text-purple-700 border-purple-200",
+                    onClick: () => setActiveTab("certificates"),
+                  });
+                }
+                if (canAccessSchoolMonitor || canMonitorFinance) {
+                  quickTiles.push({
+                    key: "admissions",
+                    label: "Admissions",
+                    sub: "Review New Forms",
+                    icon: UserPlus,
+                    color: "bg-cyan-50 text-cyan-700 border-cyan-200",
+                    onClick: () => setActiveTab("admissions"),
+                  });
+                }
+                if (canMonitorFinance) {
+                  quickTiles.push({
+                    key: "finance",
+                    label: "Fees & Budget",
+                    sub: canManageFinance ? "Collect & Manage" : "Monitor Accounts",
+                    icon: Banknote,
+                    color: "bg-amber-50 text-amber-900 border-amber-300",
+                    onClick: () => setActiveTab("finance"),
+                  });
+                }
+                if (canAccessSchoolMonitor || canMonitorFinance) {
+                  quickTiles.push({
+                    key: "payroll",
+                    label: "Staff Payroll",
+                    sub: canManageFinance ? "Pay & Set Salaries" : "Half-Day & Sheet",
+                    icon: Wallet,
+                    color: "bg-emerald-50 text-emerald-800 border-emerald-200",
+                    onClick: () => setActiveTab("payroll"),
+                  });
+                }
+                if (canAccessSchoolMonitor) {
+                  quickTiles.push({
+                    key: "monitoring",
+                    label: "School Monitor",
+                    sub: "Live Strength & Logs",
+                    icon: BarChart3,
+                    color: "bg-blue-50 text-blue-800 border-blue-200",
+                    onClick: () => setActiveTab("monitoring"),
+                  });
+                }
+
+                return (
+                  <>
+                    <div className="no-print grid grid-cols-2 gap-3 lg:grid-cols-4">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("students")}
+                        className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                      >
+                        <p className="text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
+                          {activeTeacher.formTeacherClass ? "Assigned Class" : "Classes / Wing"}
+                        </p>
+                        <p className="mt-1 truncate font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                          {activeTeacher.formTeacherClass
+                            ? `Class ${activeTeacher.formTeacherClass}`
+                            : activeTeacher.classesTaught || "All Classes"}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-sky-700">
+                          {classStudentCount} Students →
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("approvals")}
+                        className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                      >
+                        <p className="text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
+                          Student Approvals
+                        </p>
+                        <p className="mt-1 font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                          {pendingStudents.length} Pending
+                        </p>
+                        <p
+                          className={`mt-0.5 text-[11px] font-semibold ${
+                            pendingStudents.length > 0 ? "text-amber-700" : "text-emerald-700"
+                          }`}
+                        >
+                          {pendingStudents.length > 0 ? "Review Requests →" : "All Clear ✓"}
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("salary")}
+                        className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                      >
+                        <p className="text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
+                          My Salary &amp; Slip
+                        </p>
+                        <p className="mt-1 font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                          Pay &amp; Attendance
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-emerald-700">
+                          Open My Salary →
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("leave")}
+                        className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                      >
+                        <p className="text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
+                          Leave Status
+                        </p>
+                        <p className="mt-1 font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                          {pendingLeavesCount > 0
+                            ? `${pendingLeavesCount} To Approve`
+                            : "Apply / History"}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-rose-700">
+                          Open Leave Desk →
+                        </p>
+                      </button>
+                    </div>
+
+                    {/* Quick Workspace Modules */}
+                    <div className="no-print rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <div>
+                          <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                            Quick Workspace
+                          </h2>
+                          <p className="text-[11px] text-slate-500">
+                            Jump directly to your daily teaching &amp; school tasks
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowIdCardModal(true)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E]"
+                        >
+                          <CreditCard className="h-3.5 w-3.5" />
+                          <span>ID Card</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                        {quickTiles.map((tile) => {
+                          const Icon = tile.icon;
+                          return (
+                            <button
+                              key={tile.key}
+                              type="button"
+                              onClick={tile.onClick}
+                              className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3 text-left transition-colors hover:border-[#0F2942]/40 hover:bg-white"
+                            >
+                              <span
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${tile.color}`}
+                              >
+                                <Icon className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                  {tile.label}
+                                </p>
+                                <p className="truncate text-[10.5px] font-medium text-slate-500">
+                                  {tile.sub}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
+
+              {/* Staff Notices & Official Circulars */}
+              <div className="no-print">
+                <TeacherStaffNoticesBoard />
+              </div>
+
+              {/* Compact Faculty Profile Summary Card */}
+              <div className="no-print rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                      <User className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                        Faculty Profile Details
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Employee Code: {activeTeacher.teacherCode}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowIdCardModal(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-[#0F2942] hover:bg-slate-100"
+                    >
+                      <CreditCard className="h-3.5 w-3.5" />
+                      <span>View / Download ID Card</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Designation</p>
+                    <p className="mt-0.5 font-bold text-[#0F2942]">
+                      {activeTeacher.roleSummary || "Teaching Faculty"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Subjects / Dept</p>
+                    <p className="mt-0.5 font-bold text-[#0F2942]">
+                      {activeTeacher.subjects || "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Classes / Wing</p>
+                    <p className="mt-0.5 font-bold text-[#0F2942]">
+                      {activeTeacher.classesTaught || "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Form Teacher</p>
+                    <p className="mt-0.5 font-bold text-[#0F2942]">
+                      {activeTeacher.formTeacherClass
                         ? `Class ${activeTeacher.formTeacherClass}`
-                        : "Not Assigned",
-                    },
-                    {
-                      label: "Mobile Number",
-                      value: activeTeacher.mobileNumber,
-                    },
-                  ],
-                }}
-              />
+                        : "Not Assigned"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Qualification</p>
+                    <p className="mt-0.5 font-bold text-[#0F2942]">
+                      {activeTeacher.qualification || "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Mobile Number</p>
+                    <p className="mt-0.5 font-bold text-[#0F2942]">
+                      {activeTeacher.mobileNumber || "—"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Official Teacher / Principal Digital ID Card Modal */}
+              {showIdCardModal && (
+                <div
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
+                  onClick={() => setShowIdCardModal(false)}
+                >
+                  <div
+                    className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-6"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="no-print mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+                      <div className="flex items-center gap-2">
+                        <CreditCard className="h-5 w-5 text-[#0F2942]" />
+                        <h3 className="font-heading text-base font-extrabold text-[#0F2942]">
+                          Official Faculty ID Card
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowIdCardModal(false)}
+                        aria-label="Close ID Card"
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <IdCardPreview
+                      card={{
+                        type: "teacher",
+                        idNumber: activeTeacher.teacherCode,
+                        name: activeTeacher.fullName,
+                        photoData: activeTeacher.photoData,
+                        primaryBadge: activeTeacher.qualification,
+                        sessionOrRole:
+                          activeTeacher.roleSummary || "Teaching Faculty",
+                        fields: [
+                          {
+                            label: "Designation",
+                            value: activeTeacher.roleSummary || "Teaching Faculty",
+                          },
+                          { label: "Subjects / Dept", value: activeTeacher.subjects },
+                          { label: "Classes / Wing", value: activeTeacher.classesTaught },
+                          {
+                            label: "Form Teacher",
+                            value: activeTeacher.formTeacherClass
+                              ? `Class ${activeTeacher.formTeacherClass}`
+                              : "Not Assigned",
+                          },
+                          {
+                            label: "Mobile Number",
+                            value: activeTeacher.mobileNumber,
+                          },
+                        ],
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="mx-auto max-w-xl">
@@ -3589,8 +3949,8 @@ export function TeacherPortalClient({
                 : "text-slate-500 active:bg-slate-100"
             }`}
           >
-            <User className={`h-4 w-4 ${activeTab === "profile" ? "text-amber-400" : "text-slate-500"}`} />
-            <span className="truncate">Profile</span>
+            <LayoutDashboard className={`h-4 w-4 ${activeTab === "profile" ? "text-amber-400" : "text-slate-500"}`} />
+            <span className="truncate">Home</span>
           </button>
 
           <button
