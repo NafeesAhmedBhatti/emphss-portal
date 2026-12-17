@@ -4,9 +4,29 @@ import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
+async function isAuthorizedMonitor(): Promise<boolean> {
   const session = await getSession();
-  if (!session || session.role !== "admin") {
+  if (!session) return false;
+  if (session.role === "admin") return true;
+  if (session.role === "teacher" && session.teacherId) {
+    const teacher = await prisma.teacher.findUnique({
+      where: { id: session.teacherId },
+      select: { isActive: true, roleSummary: true, pinVersion: true },
+    });
+    if (
+      teacher &&
+      teacher.isActive &&
+      teacher.pinVersion === session.tv &&
+      /principal|office|admin|record|fee/i.test(teacher.roleSummary || "")
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export async function GET(request: Request) {
+  if (!(await isAuthorizedMonitor())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

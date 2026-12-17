@@ -69,9 +69,11 @@ interface Student360Data {
 export function AdminStudent360Drawer({
   studentId,
   onClose,
+  readOnly = false,
 }: {
   studentId: string | null;
   onClose: () => void;
+  readOnly?: boolean;
 }) {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<Student360Data | null>(null);
@@ -334,24 +336,36 @@ export function AdminStudent360Drawer({
             )}
 
             {/* Quick Footer Links */}
-            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-4">
-              <Link
-                href={`/admin/students?class=${encodeURIComponent(data.student.currentClass)}`}
-                onClick={onClose}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-100"
-              >
-                <CreditCard className="h-3.5 w-3.5" />
-                Open Register
-              </Link>
-              <Link
-                href="/admin/finance?hub=fees"
-                onClick={onClose}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
-              >
-                <Wallet className="h-3.5 w-3.5" />
-                Collect Fee
-              </Link>
-            </div>
+            {readOnly ? (
+              <div className="border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full rounded-xl bg-[#0F2942] py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                >
+                  Close Student Record
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-4">
+                <Link
+                  href={`/admin/students?class=${encodeURIComponent(data.student.currentClass)}`}
+                  onClick={onClose}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-100"
+                >
+                  <CreditCard className="h-3.5 w-3.5" />
+                  Open Register
+                </Link>
+                <Link
+                  href="/admin/finance?hub=fees"
+                  onClick={onClose}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                >
+                  <Wallet className="h-3.5 w-3.5" />
+                  Collect Fee
+                </Link>
+              </div>
+            )}
           </div>
         )}
       </div>

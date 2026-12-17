@@ -51,6 +51,7 @@ import type { CertificateStudent } from "@/components/StudentCertificateModal";
 import { TeacherStaffNoticesBoard } from "@/components/TeacherStaffNoticesBoard";
 import { CustomSelect } from "@/components/CustomSelect";
 import { NotificationBellButton } from "@/components/NotificationCenter";
+import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
 
 const PanelLoader = () => (
   <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white p-10 text-xs font-semibold text-slate-500 shadow-xs">
@@ -369,6 +370,9 @@ export function TeacherPortalClient({
   const [success, setSuccess] = useState("");
   const [officeMenuOpen, setOfficeMenuOpen] = useState(false);
   const [showIdCardModal, setShowIdCardModal] = useState(false);
+  const [stu360SearchOpen, setStu360SearchOpen] = useState(false);
+  const [stu360Query, setStu360Query] = useState("");
+  const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
   const officeMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -1111,6 +1115,17 @@ export function TeacherPortalClient({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {canAccessSchoolMonitor && (
+              <button
+                type="button"
+                onClick={() => setStu360SearchOpen(true)}
+                aria-label="Search Student 360"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-white/20 sm:px-3 sm:text-xs"
+              >
+                <Search className="h-3.5 w-3.5 text-amber-300" />
+                <span className="hidden sm:inline">Student 360°</span>
+              </button>
+            )}
             <NotificationBellButton variant="dark" />
             {role === "admin" && (
               <Link
@@ -3887,6 +3902,82 @@ export function TeacherPortalClient({
           </form>
         </div>
       )}
+      {/* Monitoring Staff / Principal Student 360° Quick Search Modal */}
+      {canAccessSchoolMonitor && stu360SearchOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 p-4 pt-16 backdrop-blur-xs sm:pt-20"
+          onClick={() => setStu360SearchOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
+              <Search className="h-4 w-4 shrink-0 text-slate-400" />
+              <input
+                type="text"
+                autoFocus
+                value={stu360Query}
+                onChange={(e) => setStu360Query(e.target.value)}
+                placeholder="Search any student by name, ID, father name, or class..."
+                className="w-full text-sm font-semibold text-[#0F2942] outline-none placeholder:text-slate-400"
+              />
+              <button
+                type="button"
+                onClick={() => setStu360SearchOpen(false)}
+                className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500 hover:bg-slate-200"
+              >
+                ESC
+              </button>
+            </div>
+            <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto p-2">
+              {students
+                .filter((s) => {
+                  const q = stu360Query.trim().toLowerCase();
+                  if (!q) return true;
+                  return `${s.studentName} ${s.fatherName} ${s.referenceId} ${s.currentClass}`
+                    .toLowerCase()
+                    .includes(q);
+                })
+                .slice(0, 15)
+                .map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      setStu360SearchOpen(false);
+                      setStu360Query("");
+                      setDrawerStudentId(s.id);
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs hover:bg-slate-100"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-extrabold text-[#0F2942]">
+                        {s.studentName}{" "}
+                        <span className="font-semibold text-slate-500">
+                          (S/o {s.fatherName})
+                        </span>
+                      </p>
+                      <p className="truncate text-[11px] text-slate-500">
+                        Class {s.currentClass} • Roll #{s.rollNumber} • {s.referenceId}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-[10.5px] font-bold text-emerald-700">
+                      360° Record →
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <AdminStudent360Drawer
+        studentId={drawerStudentId}
+        onClose={() => setDrawerStudentId(null)}
+        readOnly={role !== "admin"}
+      />
+
       {/* Mobile Native-Style Bottom Navigation Bar */}
       <nav
         aria-label="Teacher Mobile Navigation"
