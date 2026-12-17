@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 
 export interface CustomSelectOption {
   value: string;
@@ -39,8 +39,10 @@ export function CustomSelect({
   direction = "down",
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
+  const [filterText, setFilterText] = useState("");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const scrollListRef = useRef<HTMLDivElement | null>(null);
   const selectedItemRef = useRef<HTMLButtonElement | null>(null);
   const hasScrolledOnOpenRef = useRef(false);
   const [menuStyle, setMenuStyle] = useState<{
@@ -62,9 +64,12 @@ export function CustomSelect({
   const isPlaceholder = !selectedOption || selectedOption.value === "";
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setFilterText("");
+      return;
+    }
 
-    function handleOutside(e: MouseEvent | TouchEvent) {
+    function handleOutside(e: PointerEvent) {
       const target = e.target as Node;
       if (
         containerRef.current &&
@@ -81,12 +86,10 @@ export function CustomSelect({
       }
     }
 
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("touchstart", handleOutside);
+    document.addEventListener("pointerdown", handleOutside);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("pointerdown", handleOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open]);
@@ -96,6 +99,8 @@ export function CustomSelect({
       setMenuStyle(null);
       return;
     }
+
+    let rafId = 0;
 
     function updatePosition() {
       if (!containerRef.current) return;
@@ -125,16 +130,24 @@ export function CustomSelect({
     }
 
     updatePosition();
+    function scheduleUpdate() {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        updatePosition();
+      });
+    }
     function handleScroll(e: Event) {
       if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
         return;
       }
-      updatePosition();
+      scheduleUpdate();
     }
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", scheduleUpdate);
+    window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
     return () => {
-      window.removeEventListener("resize", updatePosition);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", scheduleUpdate);
       window.removeEventListener("scroll", handleScroll, true);
     };
   }, [open, align, direction]);
@@ -144,11 +157,32 @@ export function CustomSelect({
       hasScrolledOnOpenRef.current = false;
       return;
     }
-    if (menuStyle && selectedItemRef.current && !hasScrolledOnOpenRef.current) {
+    if (menuStyle && selectedItemRef.current && scrollListRef.current && !hasScrolledOnOpenRef.current) {
       hasScrolledOnOpenRef.current = true;
-      selectedItemRef.current.scrollIntoView({ block: "nearest" });
+      const list = scrollListRef.current;
+      const item = selectedItemRef.current;
+      window.requestAnimationFrame(() => {
+        if (item.offsetTop + item.offsetHeight > list.clientHeight) {
+          list.scrollTop = Math.max(0, item.offsetTop - list.clientHeight / 2 + item.offsetHeight / 2);
+        }
+      });
     }
   }, [open, menuStyle]);
+
+  const showSearch = options.length > 30;
+  const visibleOptions = useMemo(() => {
+    if (!open) return [];
+    const q = filterText.trim().toLowerCase();
+    const list = q
+      ? options.filter(
+          (o) =>
+            o.label.toLowerCase().includes(q) ||
+            (o.description || "").toLowerCase().includes(q) ||
+            (o.badge || "").toLowerCase().includes(q)
+        )
+      : options;
+    return list.length > 80 ? list.slice(0, 80) : list;
+  }, [open, options, filterText]);
 
   const triggerPadding =
     size === "sm"
@@ -219,11 +253,24 @@ export function CustomSelect({
             }}
             className={`overflow-hidden rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-[0_16px_38px_-10px_rgba(15,41,66,0.28)] ring-1 ring-[#0F2942]/10 ${menuClassName}`}
           >
+            {showSearch && (
+              <div className="mb-1.5 flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <input
+                  type="text"
+                  value={filterText}
+                  onChange={(e) => setFilterText(e.target.value)}
+                  placeholder="Type to filter..."
+                  className="w-full bg-transparent text-xs font-semibold text-[#0F2942] outline-none placeholder:text-slate-400"
+                />
+              </div>
+            )}
             <div
+              ref={scrollListRef}
               style={{ maxHeight: menuStyle.maxHeight }}
               className="space-y-0.5 overflow-y-auto overscroll-contain pr-0.5"
             >
-            {options.map((opt) => {
+            {visibleOptions.map((opt) => {
               const isSelected = selectedOption?.value === opt.value;
               return (
                 <button

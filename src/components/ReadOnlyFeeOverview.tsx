@@ -66,6 +66,7 @@ export function ReadOnlyFeeOverview({ bills }: { bills: ReadOnlyBillRow[] }) {
   const [selectedClass, setSelectedClass] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [search, setSearch] = useState("");
+  const [visibleCount, setVisibleCount] = useState(24);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -214,7 +215,10 @@ export function ReadOnlyFeeOverview({ bills }: { bills: ReadOnlyBillRow[] }) {
           <div className="min-w-0">
             <CustomSelect
               value={selectedClass}
-              onChange={setSelectedClass}
+              onChange={(v) => {
+                setSelectedClass(v);
+                setVisibleCount(24);
+              }}
               options={[
                 { value: "ALL", label: "All Classes" },
                 ...classes.map((c) => ({ value: c, label: `Class ${c}` })),
@@ -224,7 +228,10 @@ export function ReadOnlyFeeOverview({ bills }: { bills: ReadOnlyBillRow[] }) {
           <div className="min-w-0">
             <CustomSelect
               value={statusFilter}
-              onChange={setStatusFilter}
+              onChange={(v) => {
+                setStatusFilter(v);
+                setVisibleCount(24);
+              }}
               options={[
                 { value: "ALL", label: "All Students" },
                 { value: "PENDING", label: "Has Pending Fees" },
@@ -281,8 +288,9 @@ export function ReadOnlyFeeOverview({ bills }: { bills: ReadOnlyBillRow[] }) {
           No students match the selected class or filter.
         </div>
       ) : (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-          {filtered.map((row) => {
+          {filtered.slice(0, visibleCount).map((row) => {
             const {
               student,
               sBills,
@@ -481,6 +489,18 @@ export function ReadOnlyFeeOverview({ bills }: { bills: ReadOnlyBillRow[] }) {
               </div>
             );
           })}
+        </div>
+        {filtered.length > visibleCount && (
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + 24)}
+              className="rounded-2xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-xs hover:bg-slate-50 active:scale-[0.98]"
+            >
+              Show More Students ({filtered.length - visibleCount} remaining)
+            </button>
+          </div>
+        )}
         </div>
       )}
     </div>
