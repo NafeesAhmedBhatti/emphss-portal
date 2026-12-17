@@ -241,6 +241,10 @@ export default async function AdminOverviewPage() {
   } = await getAdminOverviewData();
 
   const activeRoutesCount = routeSummary.filter((r) => r.count > 0).length;
+  const localSharePct =
+    totalStudents > 0 ? Math.round((localCount / totalStudents) * 100) : 0;
+  const transportSharePct =
+    totalStudents > 0 ? Math.round((transportCount / totalStudents) * 100) : 0;
   const hasActionItems =
     pendingCount > 0 || pendingCorrectionsCount > 0 || pendingLeavesCount > 0;
 
@@ -335,11 +339,11 @@ export default async function AdminOverviewPage() {
         </div>
       )}
 
-      {/* KPI Summary Cards (All clickable for 1-tap filtering) */}
+      {/* KPI Summary Cards (Executive Figma-style with ratio pills & top accent) */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Link
           href="/admin/students"
-          className="group rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs transition-all hover:border-[#0F2942]/40 hover:shadow-sm sm:p-5"
+          className="group rounded-2xl border border-slate-200 border-t-4 border-t-[#0F2942] bg-white p-3.5 shadow-xs transition-all hover:border-[#0F2942]/40 hover:shadow-sm sm:p-5"
         >
           <div className="flex items-center justify-between gap-1">
             <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
@@ -352,14 +356,19 @@ export default async function AdminOverviewPage() {
           <p className="font-heading mt-2 text-2xl font-extrabold text-[#0F2942] sm:text-3xl">
             {totalStudents}
           </p>
-          <p className="mt-1 truncate text-[11px] font-medium text-slate-500 sm:text-xs">
-            Nursery to Class 12th
-          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-1">
+            <span className="truncate text-[11px] font-medium text-slate-500">
+              Nursery to 12th
+            </span>
+            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
+              {classCounts.filter((c) => c.count > 0).length} classes
+            </span>
+          </div>
         </Link>
 
         <Link
           href="/admin/students?transport=Local"
-          className="group rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs transition-all hover:border-emerald-400 hover:shadow-sm sm:p-5"
+          className="group rounded-2xl border border-slate-200 border-t-4 border-t-emerald-500 bg-white p-3.5 shadow-xs transition-all hover:border-emerald-400 hover:shadow-sm sm:p-5"
         >
           <div className="flex items-center justify-between gap-1">
             <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
@@ -372,14 +381,19 @@ export default async function AdminOverviewPage() {
           <p className="font-heading mt-2 text-2xl font-extrabold text-emerald-700 sm:text-3xl">
             {localCount}
           </p>
-          <p className="mt-1 truncate text-[11px] font-medium text-slate-500 sm:text-xs">
-            Self / Walking / Cycle
-          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-1">
+            <span className="truncate text-[11px] font-medium text-slate-500">
+              Self / Walking
+            </span>
+            <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+              {localSharePct}%
+            </span>
+          </div>
         </Link>
 
         <Link
           href="/admin/students?transport=School%20Transport"
-          className="group rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs transition-all hover:border-amber-400 hover:shadow-sm sm:p-5"
+          className="group rounded-2xl border border-slate-200 border-t-4 border-t-amber-500 bg-white p-3.5 shadow-xs transition-all hover:border-amber-400 hover:shadow-sm sm:p-5"
         >
           <div className="flex items-center justify-between gap-1">
             <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
@@ -392,14 +406,19 @@ export default async function AdminOverviewPage() {
           <p className="font-heading mt-2 text-2xl font-extrabold text-amber-700 sm:text-3xl">
             {transportCount}
           </p>
-          <p className="mt-1 truncate text-[11px] font-medium text-slate-500 sm:text-xs">
-            {activeRoutesCount} active route{activeRoutesCount === 1 ? "" : "s"}
-          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-1">
+            <span className="truncate text-[11px] font-medium text-slate-500">
+              {activeRoutesCount} routes
+            </span>
+            <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+              {transportSharePct}%
+            </span>
+          </div>
         </Link>
 
         <Link
           href="/admin/teachers"
-          className="group rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs transition-all hover:border-purple-400 hover:shadow-sm sm:p-5"
+          className="group rounded-2xl border border-slate-200 border-t-4 border-t-purple-500 bg-white p-3.5 shadow-xs transition-all hover:border-purple-400 hover:shadow-sm sm:p-5"
         >
           <div className="flex items-center justify-between gap-1">
             <span className="text-[11px] font-bold text-slate-500 sm:text-xs">
@@ -412,9 +431,14 @@ export default async function AdminOverviewPage() {
           <p className="font-heading mt-2 text-2xl font-extrabold text-[#0F2942] sm:text-3xl">
             {teachersCount}
           </p>
-          <p className="mt-1 truncate text-[11px] font-medium text-slate-500 sm:text-xs">
-            Registered Teachers
-          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-1">
+            <span className="truncate text-[11px] font-medium text-slate-500">
+              Staff &amp; Faculty
+            </span>
+            <span className="shrink-0 rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-extrabold text-purple-700">
+              {totalRatings > 0 ? `${averageRating.toFixed(1)}★` : "Active"}
+            </span>
+          </div>
         </Link>
       </div>
 
@@ -524,6 +548,42 @@ export default async function AdminOverviewPage() {
               </p>
               <p className="mt-0.5 text-[11px] text-slate-500">
                 Daily fee collection, expenses &amp; monthly profit/loss
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+          </Link>
+
+          <Link
+            href="/admin/salary"
+            className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs"
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+              <Wallet className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-extrabold text-[#0F2942]">
+                School Payroll
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Staff salaries, half-day cuts &amp; monthly pay sheet
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+          </Link>
+
+          <Link
+            href="/admin/admissions"
+            className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs"
+          >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-600 text-white">
+              <User className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-extrabold text-[#0F2942]">
+                New Admissions
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Review admission applications &amp; enroll students
               </p>
             </div>
             <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />

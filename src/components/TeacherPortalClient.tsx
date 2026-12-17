@@ -17,6 +17,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   ClipboardList,
   CreditCard,
   FileCheck2,
@@ -1788,52 +1789,52 @@ export function TeacherPortalClient({
                     key: "students",
                     label: "Students",
                     sub: activeTeacher.formTeacherClass
-                      ? `Class ${activeTeacher.formTeacherClass} (${classStudentCount})`
+                      ? `Class ${activeTeacher.formTeacherClass} (${classStudentCount}) • View & search profiles`
                       : canAccessSchoolMonitor
-                      ? `${students.length} Students`
-                      : "Student Lookup",
+                      ? `${students.length} Students • School directory`
+                      : "Search & view student profiles",
                     icon: Search,
-                    color: "bg-sky-50 text-sky-700 border-sky-200",
+                    color: "bg-[#0F2942] text-amber-400",
                     onClick: () => setActiveTab("students"),
                   },
                   {
                     key: "award-roll",
                     label: "Award Roll",
-                    sub: "Exam Marks",
+                    sub: "Enter & submit class exam marks",
                     icon: ClipboardList,
-                    color: "bg-indigo-50 text-indigo-700 border-indigo-200",
+                    color: "bg-indigo-600 text-white",
                     onClick: () => setActiveTab("award-roll"),
                   },
                   {
                     key: "marks-cards",
                     label: "Marks Cards",
-                    sub: "Report Cards",
+                    sub: "Generate & print report cards",
                     icon: Award,
-                    color: "bg-amber-50 text-amber-800 border-amber-200",
+                    color: "bg-amber-500 text-[#0F2942]",
                     onClick: () => setActiveTab("marks-cards"),
                   },
                   {
                     key: "homework",
-                    label: "Homework",
-                    sub: "Class Work",
+                    label: "Daily Homework",
+                    sub: "Post class work & assignments",
                     icon: BookOpen,
-                    color: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                    color: "bg-emerald-600 text-white",
                     onClick: () => setActiveTab("homework"),
                   },
                   {
                     key: "salary",
-                    label: "My Salary",
-                    sub: "Slip & Cut",
+                    label: "My Salary & Slip",
+                    sub: "Monthly pay, cuts & payslip",
                     icon: Wallet,
-                    color: "bg-teal-50 text-teal-700 border-teal-200",
+                    color: "bg-teal-600 text-white",
                     onClick: () => setActiveTab("salary"),
                   },
                   {
                     key: "leave",
                     label: "Leave Desk",
-                    sub: "Apply Leave",
+                    sub: "Apply for leave or track status",
                     icon: CalendarCheck2,
-                    color: "bg-rose-50 text-rose-700 border-rose-200",
+                    color: "bg-rose-600 text-white",
                     onClick: () => setActiveTab("leave"),
                   },
                 ];
@@ -1842,9 +1843,9 @@ export function TeacherPortalClient({
                   quickTiles.push({
                     key: "certificates",
                     label: "Certificates",
-                    sub: "Issue Student Docs",
+                    sub: "Verify & issue student certificates",
                     icon: FileCheck2,
-                    color: "bg-purple-50 text-purple-700 border-purple-200",
+                    color: "bg-purple-600 text-white",
                     onClick: () => setActiveTab("certificates"),
                   });
                 }
@@ -1852,9 +1853,9 @@ export function TeacherPortalClient({
                   quickTiles.push({
                     key: "admissions",
                     label: "Admissions",
-                    sub: "Review New Forms",
+                    sub: "Review & approve new forms",
                     icon: UserPlus,
-                    color: "bg-cyan-50 text-cyan-700 border-cyan-200",
+                    color: "bg-cyan-600 text-white",
                     onClick: () => setActiveTab("admissions"),
                   });
                 }
@@ -1862,9 +1863,11 @@ export function TeacherPortalClient({
                   quickTiles.push({
                     key: "finance",
                     label: "Fees & Budget",
-                    sub: canManageFinance ? "Collect & Manage" : "Monitor Accounts",
+                    sub: canManageFinance
+                      ? "Collect fees & manage expenses"
+                      : "Monitor accounts & fee status",
                     icon: Banknote,
-                    color: "bg-amber-50 text-amber-900 border-amber-300",
+                    color: "bg-amber-600 text-white",
                     onClick: () => setActiveTab("finance"),
                   });
                 }
@@ -1872,9 +1875,11 @@ export function TeacherPortalClient({
                   quickTiles.push({
                     key: "payroll",
                     label: "Staff Payroll",
-                    sub: canManageFinance ? "Pay & Set Salaries" : "Half-Day & Sheet",
+                    sub: canManageFinance
+                      ? "Set salaries, half-day & pay sheet"
+                      : "Mark half-day & view pay sheet",
                     icon: Wallet,
-                    color: "bg-emerald-50 text-emerald-800 border-emerald-200",
+                    color: "bg-emerald-700 text-white",
                     onClick: () => setActiveTab("payroll"),
                   });
                 }
@@ -1882,9 +1887,9 @@ export function TeacherPortalClient({
                   quickTiles.push({
                     key: "monitoring",
                     label: "School Monitor",
-                    sub: "Live Strength & Logs",
+                    sub: "Live school strength & logs",
                     icon: BarChart3,
-                    color: "bg-blue-50 text-blue-800 border-blue-200",
+                    color: "bg-blue-700 text-white",
                     onClick: () => setActiveTab("monitoring"),
                   });
                 }
@@ -1996,7 +2001,7 @@ export function TeacherPortalClient({
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                         {quickTiles.map((tile) => {
                           const Icon = tile.icon;
                           return (
@@ -2004,26 +2009,22 @@ export function TeacherPortalClient({
                               key={tile.key}
                               type="button"
                               onClick={tile.onClick}
-                              className="group flex flex-col justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-[#0F2942]/45 hover:shadow-md active:scale-[0.98]"
+                              className="group flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 text-left transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs active:scale-[0.99]"
                             >
-                              <div className="flex w-full items-center justify-between gap-2">
-                                <span
-                                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${tile.color}`}
-                                >
-                                  <Icon className="h-4 w-4" />
-                                </span>
-                                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 transition-colors group-hover:bg-[#0F2942] group-hover:text-amber-300">
-                                  <ArrowUpRight className="h-3.5 w-3.5" />
-                                </span>
-                              </div>
-                              <div className="min-w-0">
-                                <p className="text-xs font-extrabold leading-tight text-[#0F2942] sm:text-[13px]">
+                              <span
+                                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl shadow-2xs ${tile.color}`}
+                              >
+                                <Icon className="h-5 w-5" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-extrabold text-[#0F2942]">
                                   {tile.label}
                                 </p>
-                                <p className="mt-0.5 text-[10.5px] font-medium leading-tight text-slate-500">
+                                <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
                                   {tile.sub}
                                 </p>
                               </div>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
                             </button>
                           );
                         })}
