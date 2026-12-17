@@ -149,7 +149,7 @@ export async function GET(request: Request) {
     });
   }
 
-  const schoolStart = settings?.salarySchoolStart || "08:20";
+  const schoolStart = settings?.salarySchoolStart || "08:30";
   const schoolEnd = settings?.salarySchoolEnd || "14:00";
 
   const invoiceMap = new Map(invoices.map((inv) => [inv.teacherId, inv]));
@@ -223,6 +223,7 @@ export async function GET(request: Request) {
   return privateJson({
     billingMonth,
     canManage,
+    selfTeacherId: authz.teacher?.id || null,
     capabilities: caps,
     timing: {
       schoolStart,
@@ -343,7 +344,7 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
-      const schoolStart = String(body.schoolStart || "08:20").trim();
+      const schoolStart = String(body.schoolStart || "08:30").trim();
       const schoolEnd = String(body.schoolEnd || "14:00").trim();
       const sM = parseTimeToMinutes(schoolStart);
       const eM = parseTimeToMinutes(schoolEnd);
@@ -436,7 +437,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const schoolStart = settings?.salarySchoolStart || "08:20";
+      const schoolStart = settings?.salarySchoolStart || "08:30";
       const schoolEnd = settings?.salarySchoolEnd || "14:00";
       const daysInMonth = getDaysInMonth(billingMonth);
 
@@ -557,7 +558,7 @@ export async function POST(request: Request) {
                 : kind === "ADVANCE"
                   ? `By-Hand Advance Recorded (${entryDate})`
                   : isFirstPunctualityWarning
-                    ? `Punctuality Warning — 1st Free (${entryDate})`
+                    ? `Official Punctuality Notice — ${entryDate}`
                     : kind === "LATE_ENTRY"
                       ? `Late Arrival Recorded (${entryDate})`
                       : kind === "HALF_DAY"
@@ -569,7 +570,7 @@ export async function POST(request: Request) {
                 : kind === "ADVANCE"
                   ? `₹${deductionAmount.toLocaleString("en-IN")} taken by hand from ${actorName}. Remaining balance updated in My Salary.`
                   : isFirstPunctualityWarning
-                    ? `1st Warning (${kind === "LATE_ENTRY" ? `Arrived at ${formatTime12h(departureTime)}` : `Left early at ${formatTime12h(departureTime)}`}). ₹0 deducted this time (1 free warning/month). Next late arrival or early leave will be deducted.`
+                    ? `Dear Staff Member, you were marked ${kind === "LATE_ENTRY" ? `late at ${formatTime12h(departureTime)}` : `for early departure at ${formatTime12h(departureTime)}`}. As a one-time monthly courtesy, no salary deduction (₹0) has been applied. Kindly maintain school timings (${formatTime12h(schoolStart)} – ${formatTime12h(schoolEnd)}) to avoid deductions on future occurrences.`
                     : kind === "LATE_ENTRY"
                       ? `Arrived late at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
                       : kind === "HALF_DAY"
@@ -692,7 +693,7 @@ export async function POST(request: Request) {
           }),
         ]);
 
-      const schoolStart = settings?.salarySchoolStart || "08:20";
+      const schoolStart = settings?.salarySchoolStart || "08:30";
       const schoolEnd = settings?.salarySchoolEnd || "14:00";
       const today = new Date().toISOString().slice(0, 10);
 

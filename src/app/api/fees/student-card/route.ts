@@ -11,6 +11,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  try {
   const stuSession = await getStudentSession();
   if (!stuSession) {
     return privateJson(
@@ -224,4 +225,11 @@ export async function GET(request: Request) {
       createdAt: p.createdAt.toISOString(),
     })),
   });
+  } catch (err) {
+    console.error("student-card GET error:", err);
+    return privateJson(
+      { error: "Unable to load your fee card right now. Please try again." },
+      { status: 500 }
+    );
+  }
 }

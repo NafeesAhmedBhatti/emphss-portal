@@ -84,8 +84,17 @@ export function ReadOnlyFeeOverview({ bills }: { bills: ReadOnlyBillRow[] }) {
           setError(data.error || "Unable to load student fee overview.");
           return;
         }
+        const order = ["Nursery", "LKG", "UKG", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "11th", "12th"];
+        const sortedClasses = [...((data.classes || []) as string[])].sort((a, b) => {
+          const ia = order.indexOf(a);
+          const ib = order.indexOf(b);
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+          return a.localeCompare(b);
+        });
         setStudents(data.students || []);
-        setClasses(data.classes || []);
+        setClasses(sortedClasses);
       } catch {
         if (active) setError("Network error while loading student overview.");
       } finally {
@@ -192,25 +201,29 @@ export function ReadOnlyFeeOverview({ bills }: { bills: ReadOnlyBillRow[] }) {
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <CustomSelect
-            value={selectedClass}
-            onChange={setSelectedClass}
-            options={[
-              { value: "ALL", label: "All Classes" },
-              ...classes.map((c) => ({ value: c, label: `Class ${c}` })),
-            ]}
-          />
-          <CustomSelect
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={[
-              { value: "ALL", label: "All Students" },
-              { value: "PENDING", label: "Has Pending Fees" },
-              { value: "CLEARED", label: "All Cleared" },
-              { value: "NO_TRANSPORT", label: "No Transport (Tuition Only)" },
-            ]}
-          />
-          <div className="relative">
+          <div className="min-w-0">
+            <CustomSelect
+              value={selectedClass}
+              onChange={setSelectedClass}
+              options={[
+                { value: "ALL", label: "All Classes" },
+                ...classes.map((c) => ({ value: c, label: `Class ${c}` })),
+              ]}
+            />
+          </div>
+          <div className="min-w-0">
+            <CustomSelect
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: "ALL", label: "All Students" },
+                { value: "PENDING", label: "Has Pending Fees" },
+                { value: "CLEARED", label: "All Cleared" },
+                { value: "NO_TRANSPORT", label: "No Transport (Tuition Only)" },
+              ]}
+            />
+          </div>
+          <div className="relative min-w-0">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"

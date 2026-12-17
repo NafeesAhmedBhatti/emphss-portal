@@ -8,6 +8,7 @@ import {
   IndianRupee,
   Loader2,
   Search,
+  Trash2,
 } from "lucide-react";
 import { CLASS_ORDER } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -73,8 +74,40 @@ export function StudentFeeSetupPanel() {
   const [prevBalanceInput, setPrevBalanceInput] = useState<string>("0");
   const [admFeeInput, setAdmFeeInput] = useState<string>("0");
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [listTab, setListTab] = useState<"pending" | "completed">("pending");
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+
+  async function handleDeleteRate(stu: StudentFeeRow) {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Delete fee setup for ${stu.studentName}?`)
+    ) {
+      return;
+    }
+    setDeletingId(stu.id);
+    setError("");
+    setSuccessMsg("");
+    try {
+      const res = await fetch(
+        `/api/fees/setup?studentId=${encodeURIComponent(stu.id)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to delete fee setup.");
+        return;
+      }
+      if (selectedStudentId === stu.id) setSelectedStudentId("");
+      setSuccessMsg(`Deleted fee setup for ${stu.studentName}.`);
+      await loadSetup();
+    } catch {
+      setError("Network error while deleting fee setup.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   const loadSetup = useCallback(async () => {
     setLoading(true);
@@ -452,6 +485,32 @@ export function StudentFeeSetupPanel() {
             );
             return (
               <>
+                <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
+                  <button
+                    type="button"
+                    onClick={() => setListTab("pending")}
+                    className={`rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${
+                      listTab === "pending"
+                        ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    Pending Setup ({pendingList.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setListTab("completed")}
+                    className={`rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${
+                      listTab === "completed"
+                        ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    Fee Set ({completedList.length})
+                  </button>
+                </div>
+
+                {listTab === "pending" ? (
                 <div className="overflow-hidden rounded-3xl border border-amber-200 bg-white shadow-xs">
                   <div className="flex items-center justify-between border-b border-amber-100 bg-amber-50/70 px-4 py-3">
                     <div className="flex items-center gap-2">
@@ -505,7 +564,7 @@ export function StudentFeeSetupPanel() {
                     </div>
                   )}
                 </div>
-
+                ) : (
                 <div className="overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-xs">
                   <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50/70 px-4 py-3">
                     <div className="flex items-center gap-2">
@@ -559,13 +618,29 @@ export function StudentFeeSetupPanel() {
                                   </span>
                                 </div>
                                 {canWrite && (
-                                  <button
-                                    type="button"
-                                    onClick={() => selectStudent(stu)}
-                                    className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50 sm:h-9 sm:w-auto"
-                                  >
-                                    Edit Fee
-                                  </button>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => selectStudent(stu)}
+                                      className="h-10 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50 sm:h-9 sm:flex-none"
+                                    >
+                                      Edit Fee
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={deletingId === stu.id}
+                                      onClick={() => handleDeleteRate(stu)}
+                                      title="Delete fee setup"
+                                      className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50 sm:h-9"
+                                    >
+                                      {deletingId === stu.id ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : (
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      )}
+                                      <span>Delete</span>
+                                    </button>
+                                  </div>
                                 )}
                               </div>
                             </div>
@@ -575,6 +650,7 @@ export function StudentFeeSetupPanel() {
                     </div>
                   )}
                 </div>
+                )}
               </>
             );
           })()}

@@ -2388,9 +2388,7 @@ export function TeacherPortalClient({
         <div className="mb-20">
           <TeacherSalaryPanel
             mode="my-salary"
-            previewTeacherId={
-              role === "admin" ? activeTeacher?.id : undefined
-            }
+            previewTeacherId={activeTeacher?.id}
           />
         </div>
       )}

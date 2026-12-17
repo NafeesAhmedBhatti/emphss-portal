@@ -104,7 +104,7 @@ model SchoolSettings {
   schoolName         String   @default("English Medium Public Higher Secondary School, Bawli")
   shortName          String   @default("EMPHSS")
   currentSession     String   @default("2026-27")
-  salarySchoolStart  String   @default("08:20")
+  salarySchoolStart  String   @default("08:30")
   salarySchoolEnd    String   @default("14:00")
   adminEmail         String   @default("admin@emphss.edu.in")
   adminPasswordHash  String
@@ -510,7 +510,7 @@ model TeacherSalaryAdjustment {
   entryDate       String   // "YYYY-MM-DD"
   kind            String   // "FULL_DAY" | "HALF_DAY" | "ADVANCE"
   departureTime   String   @default("") // e.g. "11:20" for HALF_DAY
-  schoolStartTime String   @default("08:20")
+  schoolStartTime String   @default("08:30")
   schoolEndTime   String   @default("14:00")
   missedMinutes   Int      @default(0)
   totalMinutes    Int      @default(340)
@@ -548,7 +548,7 @@ model TeacherSalaryInvoice {
   advanceDeduction   Int       @default(0)
   totalDeduction     Int       @default(0)
   netPayable         Int
-  schoolStartTime    String    @default("08:20")
+  schoolStartTime    String    @default("08:30")
   schoolEndTime      String    @default("14:00")
   status             String    @default("GENERATED") // "GENERATED" | "PAID"
   paymentMode        String    @default("")

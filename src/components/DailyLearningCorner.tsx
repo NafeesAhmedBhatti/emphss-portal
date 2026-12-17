@@ -241,6 +241,167 @@ const GK_QUESTIONS: GkQuestion[] = [
     difficulty: "Easy",
     explanation: "Mitochondria generate most of the cell's energy in the form of ATP.",
   },
+  {
+    question: "Which planet is known as the 'Red Planet'?",
+    options: ["Venus", "Mars", "Jupiter", "Mercury"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "Mars appears reddish because of iron oxide (rust) on its surface.",
+  },
+  {
+    question: "How many states are there in India currently?",
+    options: ["26", "28", "29", "30"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "India currently has 28 states and 8 Union Territories.",
+  },
+  {
+    question: "Which is the national bird of India?",
+    options: ["Eagle", "Peacock", "Swan", "Sparrow"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "The Indian Peacock (Pavo cristatus) is the national bird of India.",
+  },
+  {
+    question: "Which gas do humans breathe in to stay alive?",
+    options: ["Carbon Dioxide", "Nitrogen", "Oxygen", "Helium"],
+    correctIndex: 2,
+    difficulty: "Easy",
+    explanation: "Humans and animals inhale Oxygen from the air for respiration.",
+  },
+  {
+    question: "Which is the largest continent on Earth?",
+    options: ["Africa", "Europe", "Asia", "Australia"],
+    correctIndex: 2,
+    difficulty: "Easy",
+    explanation: "Asia is the largest continent in both land area and population.",
+  },
+  {
+    question: "What is the capital city of India?",
+    options: ["Mumbai", "New Delhi", "Kolkata", "Bengaluru"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "New Delhi is the capital of India.",
+  },
+  {
+    question: "Which organ pumps blood throughout the human body?",
+    options: ["Lungs", "Brain", "Heart", "Liver"],
+    correctIndex: 2,
+    difficulty: "Easy",
+    explanation: "The heart continuously pumps oxygen-rich blood to all parts of the body.",
+  },
+  {
+    question: "How many days does the Earth take to complete one revolution around the Sun?",
+    options: ["30 days", "180 days", "365 days", "400 days"],
+    correctIndex: 2,
+    difficulty: "Easy",
+    explanation: "Earth takes approximately 365 days (1 year) to orbit the Sun.",
+  },
+  {
+    question: "Which river flows through Srinagar in Jammu & Kashmir?",
+    options: ["Ganga", "Jhelum", "Yamuna", "Kaveri"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "The Jhelum River flows through the Kashmir Valley and Srinagar.",
+  },
+  {
+    question: "Which is the longest river in India?",
+    options: ["Yamuna", "Ganga", "Godavari", "Narmada"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "The Ganga (2,525 km) is the longest river flowing through India.",
+  },
+  {
+    question: "What is the chemical symbol for Water?",
+    options: ["CO2", "O2", "H2O", "NaCl"],
+    correctIndex: 2,
+    difficulty: "Medium",
+    explanation: "Water is made of two Hydrogen atoms and one Oxygen atom (H2O).",
+  },
+  {
+    question: "Which Indian state is famous for the Sun Temple at Konark?",
+    options: ["Odisha", "Gujarat", "Rajasthan", "Kerala"],
+    correctIndex: 0,
+    difficulty: "Medium",
+    explanation: "The 13th-century Konark Sun Temple is a UNESCO World Heritage site in Odisha.",
+  },
+  {
+    question: "Which layer of Earth's atmosphere protects us from harmful UV rays?",
+    options: ["Troposphere", "Ozone Layer", "Exosphere", "Mesosphere"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "The Ozone Layer in the stratosphere absorbs most of the Sun's ultraviolet radiation.",
+  },
+  {
+    question: "Who was the first woman Prime Minister of India?",
+    options: ["Sarojini Naidu", "Indira Gandhi", "Pratibha Patil", "Sucheta Kripalani"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "Indira Gandhi served as India's first woman Prime Minister from 1966 to 1977 and 1980 to 1984.",
+  },
+  {
+    question: "Which district of Jammu & Kashmir is famous for saffron cultivation at Pampore?",
+    options: ["Rajouri", "Pulwama", "Kathua", "Doda"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "Pampore in Pulwama district is known as the 'Saffron Town of Kashmir'.",
+  },
+  {
+    question: "Which instrument is used to measure atmospheric pressure?",
+    options: ["Thermometer", "Barometer", "Anemometer", "Hygrometer"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "A barometer measures air pressure and helps forecast weather changes.",
+  },
+  {
+    question: "In which year did India adopt its Constitution (Republic Day)?",
+    options: ["1947", "1948", "1950", "1952"],
+    correctIndex: 2,
+    difficulty: "Medium",
+    explanation: "The Constitution of India came into effect on 26 January 1950.",
+  },
+  {
+    question: "Which mountain pass connects Jammu region with the Kashmir Valley via NH-44?",
+    options: ["Zoji La", "Banihal Pass", "Rohtang Pass", "Nathu La"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "Banihal Pass (and the Jawahar / Navyug Tunnel) connects Jammu and Kashmir Valley.",
+  },
+  {
+    question: "Which Indian space mission successfully landed near the Moon's south pole in 2023?",
+    options: ["Chandrayaan-1", "Chandrayaan-2", "Chandrayaan-3", "Aditya-L1"],
+    correctIndex: 2,
+    difficulty: "Hard",
+    explanation: "Chandrayaan-3's Vikram lander made a historic soft landing on 23 August 2023.",
+  },
+  {
+    question: "What is the SI unit of electrical resistance?",
+    options: ["Volt", "Ampere", "Watt", "Ohm"],
+    correctIndex: 3,
+    difficulty: "Hard",
+    explanation: "Electrical resistance is measured in Ohms (Ω), named after Georg Simon Ohm.",
+  },
+  {
+    question: "Which Mughal emperor built the Shalimar Bagh in Srinagar?",
+    options: ["Akbar", "Jahangir", "Shah Jahan", "Aurangzeb"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "Emperor Jahangir built Shalimar Bagh in 1619 for his wife Nur Jahan.",
+  },
+  {
+    question: "Which blood group is known as the 'Universal Donor' for red blood cells?",
+    options: ["AB+", "O-", "A+", "B-"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "O-negative red blood cells lack A, B, and Rh antigens, making them safe for almost any recipient.",
+  },
+  {
+    question: "Which Indian scientist won the Nobel Prize in Physics in 1930 for light scattering?",
+    options: ["Homi J. Bhabha", "C. V. Raman", "Vikram Sarabhai", "Satyendra Nath Bose"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "Sir C. V. Raman discovered the Raman Effect and won the 1930 Nobel Prize in Physics.",
+  },
 ];
 
 // Expanded Easy + Medium + Hard Urdu Quiz Bank (24 Diverse Questions)
@@ -426,6 +587,132 @@ const URDU_QUIZ_QUESTIONS: GkQuestion[] = [
     correctIndex: 1,
     difficulty: "Medium",
     explanation: "'قدیم' (پرانا) کا متضاد 'جدید' (نیا) ہے۔",
+  },
+  {
+    question: "بھارت کا قومی جانور کون سا ہے؟",
+    options: ["شیر", "بنگال ٹائیگر (چیتا)", "ہاتھی", "ہرن"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "رائل بنگال ٹائیگر بھارت کا قومی جانور ہے۔",
+  },
+  {
+    question: "سورج کس سمت سے نکلتا ہے؟",
+    options: ["مغرب", "مشرق", "شمال", "جنوب"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "سورج ہمیشہ مشرق (East) سے طلوع ہوتا ہے۔",
+  },
+  {
+    question: "ہفتے میں کتنے دن ہوتے ہیں؟",
+    options: ["5 دن", "6 دن", "7 دن", "8 دن"],
+    correctIndex: 2,
+    difficulty: "Easy",
+    explanation: "ایک ہفتے میں 7 دن ہوتے ہیں۔",
+  },
+  {
+    question: "پودوں کے پتوں کا رنگ سبز کس مادے کی وجہ سے ہوتا ہے؟",
+    options: ["ہیموگلوبن", "کلوروفل (Chlorophyll)", "کیلشیم", "آئرن"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "کلوروفل کی وجہ سے پتے سبز دکھائی دیتے ہیں اور خوراک بناتے ہیں۔",
+  },
+  {
+    question: "جموں و کشمیر کا موسمِ گرما کا دارالحکومت کون سا شہر ہے؟",
+    options: ["جموں", "راجوری", "سری نگر", "اننت ناگ"],
+    correctIndex: 2,
+    difficulty: "Easy",
+    explanation: "سری نگر جموں و کشمیر کا گرمائی دارالحکومت ہے۔",
+  },
+  {
+    question: "بھارت کا یومِ آزادی کب منایا جاتا ہے؟",
+    options: ["26 جنوری", "15 اگست", "2 اکتوبر", "14 نومبر"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "بھارت 15 اگست 1947 کو آزاد ہوا تھا۔",
+  },
+  {
+    question: "انسان کے جسم میں کتنی ہڈیاں ہوتی ہیں (بالغ انسان میں)؟",
+    options: ["106", "206", "306", "250"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "ایک بالغ انسان کے جسم میں 206 ہڈیاں ہوتی ہیں۔",
+  },
+  {
+    question: "اردو کا لفظ 'آبِ حیات' کس کی مشہور تصنیف ہے؟",
+    options: ["سرسید احمد خان", "مولانا محمد حسین آزاد", "شبلی نعمانی", "ڈپٹی نذیر احمد"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "'آبِ حیات' مولانا محمد حسین آزاد کی اردو شاعری کی تاریخ پر مشہور کتاب ہے۔",
+  },
+  {
+    question: "لفظ 'روشنی' کا متضاد (الٹ) کیا ہے؟",
+    options: ["اجالا", "اندھیرا", "چمک", "نور"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "'روشنی' کا متضاد 'اندھیرا' یا 'تاریکی' ہے۔",
+  },
+  {
+    question: "زمین پر پینے کے قابل میٹھا پانی تقریباً کتنے فیصد ہے؟",
+    options: ["50 فیصد", "25 فیصد", "تقریباً 3 فیصد", "70 فیصد"],
+    correctIndex: 2,
+    difficulty: "Medium",
+    explanation: "زمین کا 71% حصہ پانی ہے لیکن اس میں سے صرف تقریباً 3% میٹھا پانی ہے۔",
+  },
+  {
+    question: "کشمیر کی مشہور 'ڈل جھیل' کس شہر میں واقع ہے؟",
+    options: ["جموں", "سری نگر", "پہلگام", "گلمرگ"],
+    correctIndex: 1,
+    difficulty: "Easy",
+    explanation: "خوبصورت ڈل جھیل سری نگر میں واقع ہے۔",
+  },
+  {
+    question: "بھارت کے پہلے وزیرِ اعظم کون تھے؟",
+    options: ["سردار پٹیل", "پنڈت جواہر لال نہرو", "ڈاکٹر راجندر پرساد", "مولانا ابوالکلام آزاد"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "پنڈت جواہر لال نہرو بھارت کے پہلے وزیرِ اعظم تھے۔",
+  },
+  {
+    question: "شہاب الدین غوری اور پرتھوی راج چوہان کے درمیان ترائن کی دوسری جنگ کب ہوئی؟",
+    options: ["1191", "1192", "1526", "1757"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "ترائن کی دوسری جنگ 1192ء میں ہوئی تھی۔",
+  },
+  {
+    question: "انسانی خون کا رنگ سرخ کس پروٹین کی وجہ سے ہوتا ہے؟",
+    options: ["انسولین", "ہیموگلوبن", "کیراٹین", "کولاجن"],
+    correctIndex: 1,
+    difficulty: "Medium",
+    explanation: "ہیموگلوبن خون کو سرخ رنگ دیتا ہے اور آکسیجن پہنچاتا ہے۔",
+  },
+  {
+    question: "پیر پنجال پہاڑی سلسلہ کس خطے کو کشمیر کی وادی سے جوڑتا ہے؟",
+    options: ["لداخ", "جموں و راجوری", "پنجاب", "ہماچل"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "پیر پنجال رینج جموں، راجوری اور پونچھ کو کشمیر وادی سے ملاتی ہے۔",
+  },
+  {
+    question: "مشہور شاعر مرزا اسد اللہ خان غالب کس شہر میں پیدا ہوئے؟",
+    options: ["دہلی", "آگرہ", "لکھنؤ", "لاہور"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "مرزا غالب 1797ء میں آگرہ میں پیدا ہوئے تھے۔",
+  },
+  {
+    question: "لفظ 'شمس' کے کیا معنی ہیں؟",
+    options: ["چاند", "ستارہ", "سورج", "آسمان"],
+    correctIndex: 2,
+    difficulty: "Medium",
+    explanation: "عربی و اردو میں 'شمس' کے معنی 'سورج' اور 'قمر' کے معنی 'چاند' ہیں۔",
+  },
+  {
+    question: "سائنس کی وہ شاخ جو ستاروں اور سیاروں کا مطالعہ کرتی ہے کیا کہلاتی ہے؟",
+    options: ["جیولوجی", "فلکیات (Astronomy)", "باٹنی", "کیمسٹری"],
+    correctIndex: 1,
+    difficulty: "Hard",
+    explanation: "علمِ فلکیات (Astronomy) میں ستاروں، سیاروں اور کہکشاؤں کا مطالعہ کیا جاتا ہے۔",
   },
 ];
 
@@ -764,8 +1051,16 @@ export function DailyLearningCorner() {
 
     if (activeTab === "urdu") {
       const updated = saveSeenSignature(SEEN_URDU_STORAGE_KEY, sig, 200);
-      // If all 20 Urdu questions have been seen, clear seen list so cycle starts fresh cleanly
-      if (updated.length >= URDU_QUIZ_QUESTIONS.length) {
+      const levelPool = URDU_QUIZ_QUESTIONS.filter((q) =>
+        matchesClassLevel(q.difficulty, classLevel)
+      );
+      const activePool = levelPool.length > 0 ? levelPool : URDU_QUIZ_QUESTIONS;
+      const seenSet = new Set(updated);
+      const remainingLevelUnseen = activePool.filter(
+        (q) => !seenSet.has(questionSignature(q))
+      ).length;
+
+      if (remainingLevelUnseen === 0) {
         if (typeof window !== "undefined") {
           window.localStorage.removeItem(SEEN_URDU_STORAGE_KEY);
         }
@@ -773,6 +1068,7 @@ export function DailyLearningCorner() {
         setUrduFallbackIdx((p) => p + 1);
       } else {
         setSeenUrdu(updated);
+        setUrduFallbackIdx((p) => p + 1);
       }
     } else {
       const updated = saveSeenSignature(SEEN_GK_STORAGE_KEY, sig, 600);
@@ -781,9 +1077,11 @@ export function DailyLearningCorner() {
 
       const seenSet = new Set(updated);
       const remainingUnseen = gkPool.filter(
-        (q) => !seenSet.has(questionSignature(q))
+        (q) =>
+          matchesClassLevel(q.difficulty, classLevel) &&
+          !seenSet.has(questionSignature(q))
       ).length;
-      if (remainingUnseen < 6) {
+      if (remainingUnseen < 4) {
         fetchMoreLiveGk();
       }
     }

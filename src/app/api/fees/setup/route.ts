@@ -315,3 +315,41 @@ export async function POST(request: Request) {
     { status: 201 }
   );
 }
+
+export async function DELETE(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
+
+  const session = await getSession();
+  const access = await getFeeRegisterAccess(session);
+  if (!access.ok) {
+    return privateJson({ error: access.error }, { status: access.status });
+  }
+  if (!access.actor.canWrite) {
+    return privateJson(
+      { error: "Read-only access. Only Admin or Fee Record staff can delete fee setup." },
+      { status: 403 }
+    );
+  }
+
+  const { searchParams } = new URL(request.url);
+  const studentId = String(searchParams.get("studentId") || "").trim();
+  if (!studentId) {
+    return privateJson({ error: "studentId is required." }, { status: 400 });
+  }
+
+  if (isLocalFeeSandboxEnabled()) {
+    const sb = readSandbox();
+    const before = sb.rates.length;
+    sb.rates = sb.rates.filter((r) => r.studentId !== studentId);
+    writeSandbox(sb);
+    return privateJson({ ok: true, deletedCount: before - sb.rates.length });
+  }
+
+  const deleted = await prisma.studentFeeRate.deleteMany({
+    where: { studentId },
+  });
+
+  return privateJson({ ok: true, deletedCount: deleted.count });
+}

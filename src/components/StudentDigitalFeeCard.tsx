@@ -223,8 +223,13 @@ export function StudentDigitalFeeCard({
       setLoading(true);
       setError("");
       try {
+        const savedToken =
+          typeof window !== "undefined"
+            ? localStorage.getItem("emphss_student_token") || ""
+            : "";
         const res = await fetch("/api/fees/student-card", {
           cache: "no-store",
+          headers: savedToken ? { "x-emphss-student-token": savedToken } : undefined,
         });
         const json = await res.json();
         if (!active) return;
