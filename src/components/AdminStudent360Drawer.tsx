@@ -1,0 +1,360 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  Award,
+  Bus,
+  CreditCard,
+  Loader2,
+  Phone,
+  User,
+  Wallet,
+  X,
+} from "lucide-react";
+
+interface Student360Data {
+  student: {
+    id: string;
+    referenceId: string;
+    rollNumber: number;
+    studentName: string;
+    fatherName: string;
+    motherName: string;
+    gender: string;
+    dateOfBirth: string;
+    mobileNumber: string;
+    currentClass: string;
+    academicYear: string;
+    subjects: string;
+    address: string;
+    transportMode: string;
+    vehicleRoute: string | null;
+    status: string;
+    photoData: string | null;
+  };
+  feeSummary: {
+    totalBilled: number;
+    totalConcession: number;
+    totalPaid: number;
+    totalDue: number;
+    bills: {
+      id: string;
+      billingMonth: string;
+      totalAmount: number;
+      concessionAmount: number;
+      status: string;
+    }[];
+    payments: {
+      id: string;
+      receiptNo: string;
+      billingMonth: string;
+      amount: number;
+      paymentMode: string;
+      paymentDate: string;
+    }[];
+  };
+  exams: {
+    id: string;
+    examName: string;
+    session: string;
+    isPublished: boolean;
+    obtained: number;
+    maxTotal: number;
+    pct: number;
+    subjects: { subject: string; marks: string }[];
+  }[];
+}
+
+export function AdminStudent360Drawer({
+  studentId,
+  onClose,
+}: {
+  studentId: string | null;
+  onClose: () => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState<Student360Data | null>(null);
+  const [tab, setTab] = useState<"profile" | "fees" | "results">("profile");
+
+  useEffect(() => {
+    if (!studentId) {
+      setData(null);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setTab("profile");
+    fetch(`/api/admin/students/${studentId}/summary`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json) setData(json);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [studentId]);
+
+  if (!studentId) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-2xs"
+      onClick={onClose}
+    >
+      <div
+        className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-2xl sm:p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {loading || !data ? (
+          <div className="flex h-64 flex-col items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <Loader2 className="h-6 w-6 animate-spin text-[#0F2942]" />
+            <span>Loading full student record...</span>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#0F2942]/15 bg-slate-100 text-[#0F2942]">
+                  {data.student.photoData ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={data.student.photoData}
+                      alt={data.student.studentName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <User className="h-6 w-6" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10px] font-extrabold text-amber-300">
+                      {data.student.referenceId}
+                    </span>
+                    <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                      {data.student.status}
+                    </span>
+                  </div>
+                  <h3 className="font-heading mt-1 truncate text-base font-extrabold text-[#0F2942]">
+                    {data.student.studentName}
+                  </h3>
+                  <p className="truncate text-xs text-slate-500">
+                    Class {data.student.currentClass} • Roll #{data.student.rollNumber}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close Student Drawer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* 3 Tabs */}
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-extrabold">
+              <button
+                type="button"
+                onClick={() => setTab("profile")}
+                className={`rounded-lg py-2 transition-colors ${
+                  tab === "profile"
+                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                    : "text-slate-600 hover:text-[#0F2942]"
+                }`}
+              >
+                Profile
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("fees")}
+                className={`rounded-lg py-2 transition-colors ${
+                  tab === "fees"
+                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                    : "text-slate-600 hover:text-[#0F2942]"
+                }`}
+              >
+                Fees ({data.feeSummary.totalDue > 0 ? `₹${data.feeSummary.totalDue}` : "Clear"})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("results")}
+                className={`rounded-lg py-2 transition-colors ${
+                  tab === "results"
+                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                    : "text-slate-600 hover:text-[#0F2942]"
+                }`}
+              >
+                Results ({data.exams.length})
+              </button>
+            </div>
+
+            {/* TAB 1: PROFILE */}
+            {tab === "profile" && (
+              <div className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-2xl bg-slate-50 p-3">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase">Father&apos;s Name</p>
+                    <p className="mt-0.5 font-bold text-[#0F2942]">{data.student.fatherName}</p>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-3">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase">Mother&apos;s Name</p>
+                    <p className="mt-0.5 font-bold text-[#0F2942]">{data.student.motherName}</p>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-3">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase">Date of Birth</p>
+                    <p className="mt-0.5 font-bold text-[#0F2942]">{data.student.dateOfBirth}</p>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-3">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase">Mobile</p>
+                    <a
+                      href={`tel:${data.student.mobileNumber}`}
+                      className="mt-0.5 inline-flex items-center gap-1 font-extrabold text-emerald-700 hover:underline"
+                    >
+                      <Phone className="h-3 w-3" />
+                      {data.student.mobileNumber}
+                    </a>
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-slate-50 p-3">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Transport</p>
+                  <p className="mt-0.5 inline-flex items-center gap-1.5 font-bold text-[#0F2942]">
+                    <Bus className="h-3.5 w-3.5 text-amber-600" />
+                    {data.student.transportMode === "School Transport"
+                      ? `School Van • ${data.student.vehicleRoute}`
+                      : "Local"}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-slate-50 p-3">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Address</p>
+                  <p className="mt-0.5 font-semibold text-slate-700">{data.student.address || "—"}</p>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: FEES & RECEIPTS */}
+            {tab === "fees" && (
+              <div className="space-y-4 text-xs">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase">Billed</p>
+                    <p className="mt-1 font-heading text-sm font-extrabold text-[#0F2942]">
+                      ₹{data.feeSummary.totalBilled.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
+                    <p className="text-[10px] font-bold text-emerald-700 uppercase">Paid</p>
+                    <p className="mt-1 font-heading text-sm font-extrabold text-emerald-800">
+                      ₹{data.feeSummary.totalPaid.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3">
+                    <p className="text-[10px] font-bold text-rose-700 uppercase">Due</p>
+                    <p className="mt-1 font-heading text-sm font-extrabold text-rose-800">
+                      ₹{data.feeSummary.totalDue.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                </div>
+
+                {data.feeSummary.payments.length > 0 ? (
+                  <div className="space-y-2">
+                    <p className="text-[10.5px] font-extrabold text-slate-500 uppercase">
+                      Recent Payments
+                    </p>
+                    {data.feeSummary.payments.map((p) => (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"
+                      >
+                        <div>
+                          <p className="font-bold text-[#0F2942]">
+                            {p.billingMonth} • {p.receiptNo}
+                          </p>
+                          <p className="text-[10.5px] text-slate-500">
+                            {p.paymentMode} • {p.paymentDate}
+                          </p>
+                        </div>
+                        <span className="font-extrabold text-emerald-700">
+                          ₹{p.amount.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="rounded-2xl bg-slate-50 p-3 text-slate-500">
+                    No fee payments recorded yet.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: RESULTS & MARKS */}
+            {tab === "results" && (
+              <div className="space-y-3 text-xs">
+                {data.exams.length === 0 ? (
+                  <p className="rounded-2xl bg-slate-50 p-4 text-slate-500">
+                    No exam marks entered for Class {data.student.currentClass} yet.
+                  </p>
+                ) : (
+                  data.exams.map((ex) => (
+                    <div
+                      key={ex.id}
+                      className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-[#0F2942]">
+                          {ex.examName} ({ex.session})
+                        </span>
+                        <span className="rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-300">
+                          {ex.obtained}/{ex.maxTotal} ({ex.pct}%)
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {ex.subjects.map((sub) => (
+                          <div
+                            key={sub.subject}
+                            className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-[11px]"
+                          >
+                            <span className="truncate text-slate-600">{sub.subject}</span>
+                            <span className="font-extrabold text-[#0F2942]">{sub.marks}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* Quick Footer Links */}
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-4">
+              <Link
+                href={`/admin/students?class=${encodeURIComponent(data.student.currentClass)}`}
+                onClick={onClose}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-100"
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                Open Register
+              </Link>
+              <Link
+                href="/admin/finance?hub=fees"
+                onClick={onClose}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+              >
+                <Wallet className="h-3.5 w-3.5" />
+                Collect Fee
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

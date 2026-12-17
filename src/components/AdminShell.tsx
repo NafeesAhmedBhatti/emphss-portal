@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
 import { NotificationBellButton } from "@/components/NotificationCenter";
+import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", shortLabel: "Home", icon: LayoutDashboard },
@@ -59,6 +60,7 @@ export function AdminShell({
   const [showDeveloperProfile, setShowDeveloperProfile] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
   const [cmdQuery, setCmdQuery] = useState("");
   const [cmdLoading, setCmdLoading] = useState(false);
   const [cmdResults, setCmdResults] = useState<{
@@ -404,9 +406,7 @@ export function AdminShell({
                           onClick={() => {
                             setCmdOpen(false);
                             setCmdQuery("");
-                            router.push(
-                              `/admin/students?class=${encodeURIComponent(s.currentClass)}`
-                            );
+                            setDrawerStudentId(s.id);
                           }}
                           className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs hover:bg-slate-100"
                         >
@@ -422,7 +422,7 @@ export function AdminShell({
                             </p>
                           </div>
                           <span className="text-[10.5px] font-bold text-emerald-700">
-                            View Class →
+                            Full 360° View →
                           </span>
                         </button>
                       ))}
@@ -434,6 +434,11 @@ export function AdminShell({
           </div>
         </div>
       )}
+
+      <AdminStudent360Drawer
+        studentId={drawerStudentId}
+        onClose={() => setDrawerStudentId(null)}
+      />
 
       {/* Full-Width Edge-to-Edge Admin Layout (Left Sidebar Flush Left + Full Content) */}
       <div className="flex w-full items-start">

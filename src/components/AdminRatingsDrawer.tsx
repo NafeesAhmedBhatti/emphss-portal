@@ -21,73 +21,64 @@ export function AdminTransportRoutesDrawer({
   transportCount: number;
   routeSummary: { route: string; count: number }[];
 }) {
-  const [open, setOpen] = useState(false);
   const activeRoutes = routeSummary.filter((r) => r.count > 0).length;
+  const sortedRoutes = [...routeSummary].sort((a, b) => b.count - a.count);
+  const maxCount = Math.max(1, ...sortedRoutes.map((r) => r.count));
 
   return (
-    <div className="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs sm:mt-8">
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 sm:px-6 sm:py-4"
-      >
+    <div className="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:mt-8 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
             <Bus className="h-5 w-5" />
           </div>
           <div className="min-w-0">
             <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-              Transport Route Summary
+              School Transport Route Analytics
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-500 sm:text-xs">
               {transportCount} students across {activeRoutes} active school van
-              route(s) (Tap to view list)
+              routes — tap any route bar to view its students.
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 sm:px-3 sm:text-xs">
-            Total: {transportCount}
-          </span>
-          <span
-            className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
-              open
-                ? "rotate-180 bg-[#0F2942] text-amber-400"
-                : "bg-slate-100 text-slate-600"
-            }`}
-          >
-            <ChevronDown className="h-4 w-4" />
-          </span>
-        </div>
-      </button>
+        <span className="rounded-full bg-[#0F2942] px-3 py-1 text-xs font-extrabold text-amber-300">
+          Total Vans: {transportCount} Students
+        </span>
+      </div>
 
-      {open && (
-        <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-6">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {routeSummary.map(({ route, count }) => (
-              <Link
-                key={route}
-                href={`/admin/students?transport=${encodeURIComponent(
-                  "School Transport"
-                )}&route=${encodeURIComponent(route)}`}
-                className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-sm shadow-2xs transition-all hover:border-[#0F2942]/40 hover:shadow-xs sm:px-4"
-              >
-                <span className="font-semibold text-slate-800">{route}</span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                    count > 0
-                      ? "bg-[#0F2942] text-amber-300"
-                      : "bg-slate-100 text-slate-500"
-                  }`}
-                >
-                  {count} student{count === 1 ? "" : "s"}
+      <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        {sortedRoutes.map(({ route, count }) => {
+          const pctWidth = count > 0 ? Math.max(8, Math.round((count / maxCount) * 100)) : 0;
+          const sharePct =
+            transportCount > 0 ? Math.round((count / transportCount) * 100) : 0;
+          return (
+            <Link
+              key={route}
+              href={`/admin/students?transport=${encodeURIComponent(
+                "School Transport"
+              )}&route=${encodeURIComponent(route)}`}
+              className="group rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 transition-all hover:border-[#0F2942]/45 hover:bg-white hover:shadow-xs"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="truncate font-extrabold text-[#0F2942] group-hover:text-amber-700">
+                  {route}
                 </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+                <span className="shrink-0 font-bold text-slate-600">
+                  {count} <span className="text-[10.5px] text-slate-400">({sharePct}%)</span>
+                </span>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/80">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#0F2942] to-amber-500 transition-all"
+                  style={{ width: `${pctWidth}%` }}
+                />
+              </div>
+            </Link>
+          );
+        })}
+      </div>
     </div>
   );
 }

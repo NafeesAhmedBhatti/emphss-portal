@@ -383,6 +383,43 @@ export function AdminPromotionClient({
          ===================================================================== */}
       {mode === "manual_class" && (
         <div className="space-y-5">
+          {/* 3-Step Visual Progress Strip */}
+          <div className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs">
+            {[
+              { step: "Step 1", label: "Select Class", active: true },
+              {
+                step: "Step 2",
+                label: `Select Students (${selectedIdsForClassPromotion.length})`,
+                active: selectedIdsForClassPromotion.length > 0,
+              },
+              {
+                step: "Step 3",
+                label: `Promote → ${targetClass || "Next"}`,
+                active: Boolean(targetClass) && selectedIdsForClassPromotion.length > 0,
+              },
+            ].map((item) => (
+              <div
+                key={item.step}
+                className={`rounded-xl px-3 py-2 text-center transition-colors ${
+                  item.active
+                    ? "bg-[#0F2942] text-white"
+                    : "bg-slate-50 text-slate-500"
+                }`}
+              >
+                <p
+                  className={`text-[10px] font-extrabold uppercase ${
+                    item.active ? "text-amber-300" : "text-slate-400"
+                  }`}
+                >
+                  {item.step}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] font-bold sm:text-xs">
+                  {item.label}
+                </p>
+              </div>
+            ))}
+          </div>
+
           {/* Quick Class Selection Chips */}
           <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:p-4">
             <p className="mb-2 text-[11px] font-bold tracking-wide text-slate-500 uppercase">

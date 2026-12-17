@@ -495,15 +495,25 @@ export function TeacherLeavePanel({
                       }`}
                     >
                       <div className="space-y-3">
-                        {/* Header: Teacher Name + Status */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <h3 className="font-heading text-sm sm:text-base font-extrabold leading-snug text-[#0F2942]">
-                              {leave.teacherName}
-                            </h3>
-                            <p className="text-[11px] sm:text-xs font-semibold text-slate-500">
-                              {leave.teacherRole} • {leave.teacherCode}
-                            </p>
+                        {/* Header: Avatar Initials + Teacher Name + Status */}
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] font-heading text-xs font-extrabold text-amber-300 shadow-2xs">
+                              {(leave.teacherName || "T")
+                                .split(" ")
+                                .filter(Boolean)
+                                .slice(0, 2)
+                                .map((w) => w[0]?.toUpperCase() || "")
+                                .join("")}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <h3 className="font-heading truncate text-sm font-extrabold leading-snug text-[#0F2942] sm:text-base">
+                                {leave.teacherName}
+                              </h3>
+                              <p className="truncate text-[11px] font-semibold text-slate-500 sm:text-xs">
+                                {leave.teacherRole} • {leave.teacherCode}
+                              </p>
+                            </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
                             {renderStatusBadge(leave.status)}

@@ -113,7 +113,7 @@ export function AdminSettingsClient({
   initialSentAlerts?: SentAlertRecord[];
 }) {
   // Collapsible drawers — closed by default so the page looks clean, balanced, and never overcrowded
-  const [openDrawer, setOpenDrawer] = useState<CollapsibleDrawer>(null);
+  const [openDrawer, setOpenDrawer] = useState<CollapsibleDrawer>("publish_notice");
 
   const [notices, setNotices] = useState<NoticeRecord[]>(initialNotices);
   const [title, setTitle] = useState("");
