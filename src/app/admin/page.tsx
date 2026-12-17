@@ -188,18 +188,11 @@ export async function getAdminOverviewData() {
     );
   }
 
-  const officialUpperSet = new Set(
-    TRANSPORT_ROUTES.map((r) => r.toUpperCase())
-  );
   const officialRouteSummary = TRANSPORT_ROUTES.map((route) => ({
     route,
     count: routeCountByUpper.get(route.toUpperCase()) ?? 0,
   }));
-  const otherRouteSummary = Array.from(routeCountByUpper.entries())
-    .filter(([upper]) => !officialUpperSet.has(upper))
-    .sort((a, b) => b[1] - a[1])
-    .map(([route, count]) => ({ route, count }));
-  const routeSummary = [...officialRouteSummary, ...otherRouteSummary];
+  const routeSummary = officialRouteSummary;
 
   const data = {
     starCounts,

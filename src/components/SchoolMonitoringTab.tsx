@@ -117,15 +117,11 @@ export function SchoolMonitoringTab({
         map.set(key, (map.get(key) ?? 0) + 1);
       }
     }
-    const officialSet = new Set(TRANSPORT_ROUTES.map((r) => r.toUpperCase()));
     const official = TRANSPORT_ROUTES.map((r) => ({
       route: r,
       count: map.get(r.toUpperCase()) ?? 0,
     }));
-    const custom = Array.from(map.entries())
-      .filter(([upper]) => !officialSet.has(upper))
-      .map(([route, count]) => ({ route, count }));
-    return [...official, ...custom];
+    return official;
   }, [students]);
 
   const activeRoutesCount = useMemo(

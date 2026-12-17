@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { CLASS_ORDER, GENDER_OPTIONS } from "@/lib/constants";
+import { CLASS_ORDER, GENDER_OPTIONS, TRANSPORT_ROUTES } from "@/lib/constants";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { signStudentToken, STUDENT_COOKIE_NAME } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -129,9 +129,12 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (transportMode === "School Transport" && vehicleRoute.length < 2) {
+    if (
+      transportMode === "School Transport" &&
+      !TRANSPORT_ROUTES.includes(vehicleRoute as (typeof TRANSPORT_ROUTES)[number])
+    ) {
       return privateJson(
-        { error: "Please enter the school bus/van route or stop name." },
+        { error: "Please select one of the 9 official school transport routes." },
         { status: 400 }
       );
     }
