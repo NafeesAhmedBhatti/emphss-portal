@@ -24,6 +24,11 @@ import {
   AdminRatingsDrawer,
   AdminTransportRoutesDrawer,
 } from "@/components/AdminRatingsDrawer";
+import {
+  AdminOverviewLivePanel,
+  type OverviewActivityItem,
+  type OverviewPendingLeaveItem,
+} from "@/components/AdminOverviewLivePanel";
 
 export const dynamic = "force-dynamic";
 
@@ -43,18 +48,9 @@ let overviewCache: {
     pendingCorrectionsCount: number;
     pendingLeavesCount: number;
     activeNoticesCount: number;
-    recentStudents: {
-      id: string;
-      referenceId: string;
-      studentName: string;
-      currentClass: string;
-      transportMode: string;
-      vehicleRoute: string | null;
-      mobileNumber: string;
-      status: string;
-      photoData: string | null;
-    }[];
     teachersCount: number;
+    pendingLeaves: OverviewPendingLeaveItem[];
+    activities: OverviewActivityItem[];
     recentRatings: {
       id: string;
       stars: number;
@@ -78,10 +74,14 @@ export const getAdminOverviewData = unstable_cache(
     pendingCorrectionsCount,
     pendingLeavesCount,
     activeNoticesCount,
-    recentStudents,
     teachersCount,
     ratingGrouped,
     recentRatings,
+    pendingLeaveRows,
+    recentPayments,
+    recentCerts,
+    recentAdmissions,
+    recentLeaves,
   ] = await Promise.all([
     prisma.student.groupBy({
       by: ["currentClass"],
@@ -102,21 +102,6 @@ export const getAdminOverviewData = unstable_cache(
     prisma.correctionRequest.count({ where: { status: "Pending" } }),
     prisma.teacherLeave.count({ where: { status: "Pending" } }),
     prisma.notice.count({ where: { isActive: true } }),
-    prisma.student.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 5,
-      select: {
-        id: true,
-        referenceId: true,
-        studentName: true,
-        currentClass: true,
-        transportMode: true,
-        vehicleRoute: true,
-        mobileNumber: true,
-        status: true,
-        photoData: true,
-      },
-    }),
     prisma.teacher.count({ where: { isActive: true } }),
     prisma.portalRating.groupBy({
       by: ["stars"],
@@ -133,6 +118,68 @@ export const getAdminOverviewData = unstable_cache(
         referenceId: true,
         comment: true,
         updatedAt: true,
+      },
+    }),
+    prisma.teacherLeave.findMany({
+      where: { status: "Pending" },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: {
+        id: true,
+        teacherName: true,
+        teacherCode: true,
+        teacherRole: true,
+        leaveType: true,
+        fromDate: true,
+        toDate: true,
+        totalDays: true,
+        reason: true,
+      },
+    }),
+    prisma.feePayment.findMany({
+      where: { status: "CONFIRMED" },
+      orderBy: { createdAt: "desc" },
+      take: 4,
+      select: {
+        id: true,
+        amount: true,
+        billingMonth: true,
+        receiptNo: true,
+        paymentMode: true,
+        createdAt: true,
+      },
+    }),
+    prisma.certificateRequest.findMany({
+      orderBy: { updatedAt: "desc" },
+      take: 4,
+      select: {
+        id: true,
+        studentName: true,
+        certType: true,
+        status: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.admissionEnquiry.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 4,
+      select: {
+        id: true,
+        studentName: true,
+        applyingClass: true,
+        status: true,
+        createdAt: true,
+      },
+    }),
+    prisma.teacherLeave.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 4,
+      select: {
+        id: true,
+        teacherName: true,
+        leaveType: true,
+        status: true,
+        createdAt: true,
       },
     }),
   ]);
@@ -192,6 +239,39 @@ export const getAdminOverviewData = unstable_cache(
   }));
   const routeSummary = officialRouteSummary;
 
+  const activities: OverviewActivityItem[] = [
+    ...recentPayments.map((p) => ({
+      id: `fee-${p.id}`,
+      category: "fee" as const,
+      title: `₹${p.amount.toLocaleString("en-IN")} Fee Collected`,
+      subtitle: `${p.paymentMode} • Receipt ${p.receiptNo} (${p.billingMonth})`,
+      timeIso: p.createdAt.toISOString(),
+    })),
+    ...recentCerts.map((c) => ({
+      id: `cert-${c.id}`,
+      category: "certificate" as const,
+      title: `${c.certType.toUpperCase()} Certificate (${c.status})`,
+      subtitle: `Student: ${c.studentName}`,
+      timeIso: c.updatedAt.toISOString(),
+    })),
+    ...recentAdmissions.map((a) => ({
+      id: `adm-${a.id}`,
+      category: "admission" as const,
+      title: `Admission: ${a.studentName} (${a.status})`,
+      subtitle: `Class ${a.applyingClass}`,
+      timeIso: a.createdAt.toISOString(),
+    })),
+    ...recentLeaves.map((l) => ({
+      id: `lv-${l.id}`,
+      category: "leave" as const,
+      title: `${l.teacherName} — ${l.leaveType} (${l.status})`,
+      subtitle: "Faculty Leave Desk",
+      timeIso: l.createdAt.toISOString(),
+    })),
+  ]
+    .sort((a, b) => new Date(b.timeIso).getTime() - new Date(a.timeIso).getTime())
+    .slice(0, 6);
+
   const data = {
     starCounts,
     totalRatings,
@@ -205,8 +285,9 @@ export const getAdminOverviewData = unstable_cache(
     pendingCorrectionsCount,
     pendingLeavesCount,
     activeNoticesCount,
-    recentStudents,
     teachersCount,
+    pendingLeaves: pendingLeaveRows,
+    activities,
     recentRatings,
   };
 
@@ -235,8 +316,9 @@ export default async function AdminOverviewPage() {
     pendingCorrectionsCount,
     pendingLeavesCount,
     activeNoticesCount,
-    recentStudents,
     teachersCount,
+    pendingLeaves,
+    activities,
     recentRatings,
   } = await getAdminOverviewData();
 
@@ -775,77 +857,11 @@ export default async function AdminOverviewPage() {
         }))}
       />
 
-      {/* Recent Registrations */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-        <div className="flex items-start justify-between gap-3 sm:items-center">
-          <div className="min-w-0 flex-1">
-            <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-              Recent Student Submissions
-            </h2>
-            <p className="text-xs text-slate-500">
-              Latest 5 students added to the portal.
-            </p>
-          </div>
-          <Link
-            href="/admin/students"
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-[#0F2942] transition-colors hover:bg-slate-200"
-          >
-            View All
-            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-          </Link>
-        </div>
-
-        {recentStudents.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">
-            No student registrations submitted yet.
-          </p>
-        ) : (
-          <div className="mt-4 divide-y divide-slate-100">
-            {recentStudents.map((s) => (
-              <div
-                key={s.id}
-                className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
-                    {s.photoData ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={s.photoData}
-                        alt={s.studentName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <User className="h-5 w-5" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-extrabold text-[#0F2942]">
-                      {s.studentName}
-                    </p>
-                    <p className="truncate text-xs text-slate-500">
-                      <span className="font-semibold text-slate-700">
-                        Class {s.currentClass}
-                      </span>{" "}
-                      • {s.referenceId} •{" "}
-                      {s.transportMode === "School Transport"
-                        ? s.vehicleRoute
-                        : "Local"}
-                    </p>
-                  </div>
-                </div>
-                <a
-                  href={`tel:${s.mobileNumber}`}
-                  className="inline-flex w-fit items-center gap-1.5 self-start rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-[#0F2942] transition-colors hover:border-[#0F2942]/40 hover:bg-white sm:self-auto"
-                >
-                  <Phone className="h-3.5 w-3.5 text-emerald-600" />
-                  {s.mobileNumber}
-                </a>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {/* Inline Teacher Leave Approvals & Live School Activity Timeline */}
+      <AdminOverviewLivePanel
+        initialPendingLeaves={pendingLeaves}
+        activities={activities}
+      />
     </div>
   );
 }

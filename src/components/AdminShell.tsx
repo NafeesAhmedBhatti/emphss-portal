@@ -11,8 +11,10 @@ import {
   CalendarCheck2,
   ClipboardList,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
+  Search,
   TrendingUp,
   UserCheck,
   UserPlus,
@@ -56,7 +58,75 @@ export function AdminShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showDeveloperProfile, setShowDeveloperProfile] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
+  const [cmdLoading, setCmdLoading] = useState(false);
+  const [cmdResults, setCmdResults] = useState<{
+    students: {
+      id: string;
+      referenceId: string;
+      studentName: string;
+      fatherName: string;
+      currentClass: string;
+      rollNumber: number;
+      status: string;
+    }[];
+    teachers: {
+      id: string;
+      teacherCode: string;
+      fullName: string;
+      roleSummary: string;
+      formTeacherClass: string | null;
+    }[];
+  }>({ students: [], teachers: [] });
   const headerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+      if (e.key === "Escape") {
+        setCmdOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (!cmdOpen) return;
+    const q = cmdQuery.trim();
+    if (q.length < 2) {
+      setCmdResults({ students: [], teachers: [] });
+      setCmdLoading(false);
+      return;
+    }
+    let active = true;
+    setCmdLoading(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/admin/quick-search?q=${encodeURIComponent(q)}`);
+        if (!res.ok || !active) return;
+        const data = await res.json();
+        if (active) {
+          setCmdResults({
+            students: Array.isArray(data.students) ? data.students : [],
+            teachers: Array.isArray(data.teachers) ? data.teachers : [],
+          });
+        }
+      } catch {
+        // ignore transient search errors
+      } finally {
+        if (active) setCmdLoading(false);
+      }
+    }, 180);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [cmdOpen, cmdQuery]);
 
   // Clear pending navigation highlight as soon as the new route renders
   useEffect(() => {
@@ -130,6 +200,18 @@ export function AdminShell({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              aria-label="Quick Search"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 sm:px-3"
+            >
+              <Search className="h-3.5 w-3.5 text-amber-300" />
+              <span className="hidden sm:inline">Search</span>
+              <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 md:inline">
+                Ctrl+K
+              </kbd>
+            </button>
             <NotificationBellButton variant="dark" />
             <Link
               href="/"
@@ -213,6 +295,145 @@ export function AdminShell({
           </div>
         )}
       </header>
+
+      {/* Global Ctrl+K Command Palette (Students, Teachers & Quick Admin Pages) */}
+      {cmdOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 p-4 pt-16 backdrop-blur-xs sm:pt-20"
+          onClick={() => setCmdOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
+              <Search className="h-4 w-4 shrink-0 text-slate-400" />
+              <input
+                type="text"
+                autoFocus
+                value={cmdQuery}
+                onChange={(e) => setCmdQuery(e.target.value)}
+                placeholder="Search student name, ID, class, or teacher..."
+                className="w-full text-sm font-semibold text-[#0F2942] outline-none placeholder:text-slate-400"
+              />
+              {cmdLoading && (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#0F2942]" />
+              )}
+              <button
+                type="button"
+                onClick={() => setCmdOpen(false)}
+                className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500 hover:bg-slate-200"
+              >
+                ESC
+              </button>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto p-2">
+              {cmdQuery.trim().length < 2 ? (
+                <div className="space-y-1 p-1">
+                  <p className="px-2 py-1 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+                    Quick Jump
+                  </p>
+                  {NAV_ITEMS.slice(0, 6).map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.href}
+                        type="button"
+                        onClick={() => {
+                          setCmdOpen(false);
+                          router.push(item.href);
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#0F2942] hover:bg-slate-100"
+                      >
+                        <Icon className="h-3.5 w-3.5 text-amber-600" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : cmdResults.students.length === 0 &&
+                cmdResults.teachers.length === 0 &&
+                !cmdLoading ? (
+                <p className="p-4 text-center text-xs font-semibold text-slate-500">
+                  No matching student or teacher found for &ldquo;{cmdQuery}&rdquo;.
+                </p>
+              ) : (
+                <div className="space-y-2 p-1">
+                  {cmdResults.teachers.length > 0 && (
+                    <div>
+                      <p className="px-2 py-1 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+                        Teachers &amp; Staff
+                      </p>
+                      {cmdResults.teachers.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            setCmdOpen(false);
+                            setCmdQuery("");
+                            router.push(`/teacher/dashboard?teacherId=${t.id}`);
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs hover:bg-slate-100"
+                        >
+                          <div>
+                            <p className="font-extrabold text-[#0F2942]">
+                              {t.fullName}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {t.teacherCode} • {t.roleSummary || "Faculty"}
+                            </p>
+                          </div>
+                          <span className="text-[10.5px] font-bold text-amber-700">
+                            Open Portal →
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {cmdResults.students.length > 0 && (
+                    <div>
+                      <p className="px-2 py-1 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+                        Students
+                      </p>
+                      {cmdResults.students.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => {
+                            setCmdOpen(false);
+                            setCmdQuery("");
+                            router.push(
+                              `/admin/students?class=${encodeURIComponent(s.currentClass)}`
+                            );
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs hover:bg-slate-100"
+                        >
+                          <div>
+                            <p className="font-extrabold text-[#0F2942]">
+                              {s.studentName}{" "}
+                              <span className="font-semibold text-slate-500">
+                                (S/o {s.fatherName})
+                              </span>
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              Class {s.currentClass} • Roll #{s.rollNumber} • {s.referenceId}
+                            </p>
+                          </div>
+                          <span className="text-[10.5px] font-bold text-emerald-700">
+                            View Class →
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Full-Width Edge-to-Edge Admin Layout (Left Sidebar Flush Left + Full Content) */}
       <div className="flex w-full items-start">
