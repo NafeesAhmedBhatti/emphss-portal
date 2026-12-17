@@ -217,40 +217,57 @@ export function AdminShell({
       {/* Full-Width Edge-to-Edge Admin Layout (Left Sidebar Flush Left + Full Content) */}
       <div className="flex w-full items-start">
         <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 md:flex">
-          <nav className="space-y-1">
-            <p className="mb-2 px-3 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
-              Admin Menu
-            </p>
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active =
-                !showDeveloperProfile &&
-                (pendingHref ? pendingHref === item.href : pathname === item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  prefetch={true}
-                  onClick={() => {
-                    if (pathname !== item.href) setPendingHref(item.href);
-                    setShowDeveloperProfile(false);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold transition-all active:scale-[0.98] ${
-                    active
-                      ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
-                  }`}
-                >
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      active ? "text-amber-400" : "text-slate-400"
-                    }`}
-                  />
-                  <span className="truncate">{item.label}</span>
-                </Link>
-              );
-            })}
+          <nav className="space-y-4">
+            {[
+              {
+                title: "Command Center",
+                items: NAV_ITEMS.slice(0, 3),
+              },
+              {
+                title: "Faculty & Academics",
+                items: [NAV_ITEMS[3], NAV_ITEMS[4], NAV_ITEMS[5], NAV_ITEMS[9]],
+              },
+              {
+                title: "Finance & System",
+                items: [NAV_ITEMS[6], NAV_ITEMS[7], NAV_ITEMS[8]],
+              },
+            ].map((group) => (
+              <div key={group.title} className="space-y-1">
+                <p className="mb-1.5 px-3 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">
+                  {group.title}
+                </p>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    !showDeveloperProfile &&
+                    (pendingHref ? pendingHref === item.href : pathname === item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      prefetch={true}
+                      onClick={() => {
+                        if (pathname !== item.href) setPendingHref(item.href);
+                        setShowDeveloperProfile(false);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-bold transition-all active:scale-[0.98] ${
+                        active
+                          ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          active ? "text-amber-400" : "text-slate-400"
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
           <div className="mt-6 border-t border-slate-100 pt-3">

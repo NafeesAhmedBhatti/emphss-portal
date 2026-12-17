@@ -196,12 +196,15 @@ export function AdminTeachersClient({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <div className="flex flex-col justify-between gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:p-5">
+      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:flex-row sm:items-center sm:p-6">
         <div>
-          <h1 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
+          <span className="rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+            Staff Directory &amp; Security
+          </span>
+          <h1 className="font-heading mt-1.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
             Faculty Management ({teachers.length})
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+          <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
             Edit any teacher profile directly, view ID cards, reset PINs, or
             lock new teacher sign-ups once all staff are registered.
           </p>
@@ -209,20 +212,20 @@ export function AdminTeachersClient({
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Teacher Registration Open/Close Toggle */}
-          <div className="flex flex-1 items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3 py-2 sm:flex-initial">
+          <div className="flex flex-1 items-center justify-between gap-2.5 rounded-2xl border border-white/15 bg-white/10 px-3 py-2 backdrop-blur-xs sm:flex-initial">
             <div className="flex items-center gap-2">
               {teacherRegOpen ? (
-                <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+                <Unlock className="h-4 w-4 shrink-0 text-emerald-300" />
               ) : (
-                <Lock className="h-4 w-4 shrink-0 text-rose-600" />
+                <Lock className="h-4 w-4 shrink-0 text-rose-300" />
               )}
               <div>
-                <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
+                <p className="text-[9.5px] font-bold tracking-wider text-slate-300 uppercase">
                   New Teacher Sign-Up
                 </p>
                 <p
                   className={`text-[11px] font-extrabold ${
-                    teacherRegOpen ? "text-emerald-700" : "text-rose-700"
+                    teacherRegOpen ? "text-emerald-300" : "text-rose-300"
                   }`}
                 >
                   {teacherRegOpen ? "OPEN" : "CLOSED (PIN ONLY)"}

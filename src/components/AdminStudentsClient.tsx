@@ -306,12 +306,15 @@ export function AdminStudentsClient({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:flex-row sm:items-center sm:p-6">
         <div>
-          <h1 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
+          <span className="rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+            Student Directory
+          </span>
+          <h1 className="font-heading mt-1.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
             Student Register ({filtered.length})
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+          <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
             Search, filter by class or transport route, approve pending entries,
             view ID cards, or export to CSV.
           </p>
@@ -323,7 +326,7 @@ export function AdminStudentsClient({
               type="button"
               disabled={approvingAll}
               onClick={handleApproveAllFiltered}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60 sm:w-auto"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-emerald-600 disabled:opacity-60 sm:w-auto"
             >
               <Check className="h-4 w-4" />
               {approvingAll

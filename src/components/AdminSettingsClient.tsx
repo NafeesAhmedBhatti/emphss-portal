@@ -422,19 +422,23 @@ export function AdminSettingsClient({
 
   return (
     <div className="space-y-6">
-      {/* Page Title & Quick Portal Controls Bar */}
-      <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-        <div>
-          <h1 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
+      {/* Executive Navy Header + Portal Controls Bar */}
+      <div className="space-y-4">
+        <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:p-6">
+          <span className="rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+            Communications &amp; Controls
+          </span>
+          <h1 className="font-heading mt-1.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
             Notices, Live Alerts &amp; Portal Controls
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+          <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
             Publish Notice Board updates, dispatch live popup/push alerts to
             students or teachers, and control public forms.
           </p>
         </div>
 
         {/* Balanced 4-Column Portal Open/Close Toggles (Mobile 1-col, Tablet 2-col, Laptop 4-col) */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {/* Student Registration Toggle */}
           <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
@@ -591,6 +595,7 @@ export function AdminSettingsClient({
               {teacherRegistrationOpen ? "Close" : "Open"}
             </button>
           </div>
+        </div>
         </div>
       </div>
 

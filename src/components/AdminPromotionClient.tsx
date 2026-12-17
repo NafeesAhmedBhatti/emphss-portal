@@ -308,24 +308,27 @@ export function AdminPromotionClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:p-6">
+      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:flex-row sm:items-center sm:p-6">
         <div>
-          <h1 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
+          <span className="rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+            Academic Session Transition
+          </span>
+          <h1 className="font-heading mt-1.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
             Student Class Promotion Center
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+          <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
             Promote students directly class-by-class (Select Class → Select
             Students → Promote) or run 1-click Automatic All-Class Promotion.
           </p>
-          <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
-            <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-200">
+            <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
             Auto-Scheduled: Every year on 15th March, all students automatically
             advance to the next class.
           </p>
         </div>
 
         {/* Mode Switcher Tabs: Manual Class-Wise vs Automatic All Classes */}
-        <div className="grid shrink-0 grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100/90 p-1.5">
+        <div className="grid shrink-0 grid-cols-2 gap-1.5 rounded-2xl border border-white/15 bg-white/10 p-1.5">
           <button
             type="button"
             onClick={() => {
@@ -333,13 +336,13 @@ export function AdminPromotionClient({
               setError("");
               setSuccessMsg("");
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition-all ${
               mode === "manual_class"
-                ? "bg-[#0F2942] text-white shadow-xs"
-                : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
+                ? "bg-amber-400 text-[#0F2942] shadow-xs"
+                : "text-white hover:bg-white/15"
             }`}
           >
-            <Users className="h-3.5 w-3.5 text-amber-400" />
+            <Users className="h-3.5 w-3.5" />
             Class-Wise
           </button>
           <button
@@ -349,13 +352,13 @@ export function AdminPromotionClient({
               setError("");
               setSuccessMsg("");
             }}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition-all ${
               mode === "auto_all"
-                ? "bg-[#0F2942] text-white shadow-xs"
-                : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
+                ? "bg-amber-400 text-[#0F2942] shadow-xs"
+                : "text-white hover:bg-white/15"
             }`}
           >
-            <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+            <Sparkles className="h-3.5 w-3.5" />
             Auto All Classes
           </button>
         </div>
