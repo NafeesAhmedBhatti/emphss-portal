@@ -708,7 +708,10 @@ export default async function AdminOverviewPage() {
         starCounts={starCounts}
         recentRatings={recentRatings.map((r) => ({
           ...r,
-          updatedAt: r.updatedAt.toISOString(),
+          updatedAt:
+            typeof r.updatedAt === "string"
+              ? r.updatedAt
+              : new Date(r.updatedAt).toISOString(),
         }))}
       />
 

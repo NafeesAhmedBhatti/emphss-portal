@@ -13,6 +13,12 @@
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
+  *:not(input):not(textarea):not([contenteditable="true"]) {
+    caret-color: transparent;
+  }
+  button, a, [role="button"], [role="option"], [role="listbox"], summary, label {
+    user-select: none;
+  }
 }
 
 @media print {
