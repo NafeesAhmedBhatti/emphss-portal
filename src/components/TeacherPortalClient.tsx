@@ -1697,16 +1697,7 @@ export function TeacherPortalClient({
                         </div>
                       </div>
 
-                      {/* Row 2: Full-Width Balanced Info Strip Below Photo & Name (Fills the Entire Card Width Evenly!) */}
-                      <div className="rounded-xl border border-white/12 bg-white/8 px-3 py-2 text-[11.5px] leading-relaxed text-slate-100 backdrop-blur-2xs sm:text-xs">
-                        {isPrin
-                          ? "★ Head of Institution Desk • EMPHSS Bawli — Monitor live school strength, faculty logins, and official records."
-                          : isOffice
-                          ? `★ ${activeTeacher.roleSummary} Desk • EMPHSS Bawli — Manage official administrative records and school monitoring.`
-                          : activeTeacher.formTeacherClass
-                          ? `★ Form Teacher of Class ${activeTeacher.formTeacherClass} • Subjects: ${activeTeacher.subjects} — Your official Faculty ID, student approvals & award roll are ready.`
-                          : `★ Faculty of ${activeTeacher.subjects} (${activeTeacher.classesTaught}) • EMPHSS Bawli — Your official Faculty ID Card & student directory are ready.`}
-                      </div>
+                      {/* Clean Welcome & Role Header */}
                     </div>
 
                     {/* Right Quick Switch / Edit Controls */}
@@ -1797,8 +1788,12 @@ export function TeacherPortalClient({
                 }[] = [
                   {
                     key: "students",
-                    label: "Student Directory",
-                    sub: `${students.length} Active Students`,
+                    label: "Students",
+                    sub: activeTeacher.formTeacherClass
+                      ? `Class ${activeTeacher.formTeacherClass} (${classStudentCount})`
+                      : canAccessSchoolMonitor
+                      ? `${students.length} Students`
+                      : "Student Lookup",
                     icon: Search,
                     color: "bg-sky-50 text-sky-700 border-sky-200",
                     onClick: () => setActiveTab("students"),
@@ -1806,7 +1801,7 @@ export function TeacherPortalClient({
                   {
                     key: "award-roll",
                     label: "Award Roll",
-                    sub: "Enter Exam Marks",
+                    sub: "Exam Marks",
                     icon: ClipboardList,
                     color: "bg-indigo-50 text-indigo-700 border-indigo-200",
                     onClick: () => setActiveTab("award-roll"),
@@ -1814,15 +1809,15 @@ export function TeacherPortalClient({
                   {
                     key: "marks-cards",
                     label: "Marks Cards",
-                    sub: "Print Report Cards",
+                    sub: "Report Cards",
                     icon: Award,
                     color: "bg-amber-50 text-amber-800 border-amber-200",
                     onClick: () => setActiveTab("marks-cards"),
                   },
                   {
                     key: "homework",
-                    label: "Daily Homework",
-                    sub: "Post Class Work",
+                    label: "Homework",
+                    sub: "Class Work",
                     icon: BookOpen,
                     color: "bg-emerald-50 text-emerald-700 border-emerald-200",
                     onClick: () => setActiveTab("homework"),
@@ -1830,7 +1825,7 @@ export function TeacherPortalClient({
                   {
                     key: "salary",
                     label: "My Salary",
-                    sub: "Payslip & Attendance",
+                    sub: "Slip & Cut",
                     icon: Wallet,
                     color: "bg-teal-50 text-teal-700 border-teal-200",
                     onClick: () => setActiveTab("salary"),
@@ -1838,18 +1833,10 @@ export function TeacherPortalClient({
                   {
                     key: "leave",
                     label: "Leave Desk",
-                    sub: "Apply / Track Leaves",
+                    sub: "Apply Leave",
                     icon: CalendarCheck2,
                     color: "bg-rose-50 text-rose-700 border-rose-200",
                     onClick: () => setActiveTab("leave"),
-                  },
-                  {
-                    key: "idcard",
-                    label: "Official ID Card",
-                    sub: "View & Download",
-                    icon: CreditCard,
-                    color: "bg-slate-100 text-[#0F2942] border-slate-300",
-                    onClick: () => setShowIdCardModal(true),
                   },
                 ];
 
@@ -1982,23 +1969,13 @@ export function TeacherPortalClient({
 
                     {/* Quick Workspace Modules */}
                     <div className="no-print rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-                      <div className="mb-3 flex items-center justify-between gap-2">
-                        <div>
-                          <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                            Quick Workspace
-                          </h2>
-                          <p className="text-[11px] text-slate-500">
-                            Jump directly to your daily teaching &amp; school tasks
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowIdCardModal(true)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E]"
-                        >
-                          <CreditCard className="h-3.5 w-3.5" />
-                          <span>ID Card</span>
-                        </button>
+                      <div className="mb-3">
+                        <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                          Quick Workspace
+                        </h2>
+                        <p className="text-[11px] text-slate-500">
+                          Tap any tool below to open it directly
+                        </p>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
@@ -2009,7 +1986,7 @@ export function TeacherPortalClient({
                               key={tile.key}
                               type="button"
                               onClick={tile.onClick}
-                              className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3 text-left transition-colors hover:border-[#0F2942]/40 hover:bg-white"
+                              className="group flex flex-col items-start gap-2 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3 text-left transition-colors hover:border-[#0F2942]/40 hover:bg-white sm:flex-row sm:items-center sm:gap-3"
                             >
                               <span
                                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${tile.color}`}
@@ -2017,10 +1994,10 @@ export function TeacherPortalClient({
                                 <Icon className="h-4 w-4" />
                               </span>
                               <div className="min-w-0">
-                                <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                <p className="text-xs font-extrabold leading-tight text-[#0F2942] sm:text-[13px]">
                                   {tile.label}
                                 </p>
-                                <p className="truncate text-[10.5px] font-medium text-slate-500">
+                                <p className="mt-0.5 text-[10.5px] font-medium leading-tight text-slate-500">
                                   {tile.sub}
                                 </p>
                               </div>
@@ -2036,76 +2013,6 @@ export function TeacherPortalClient({
               {/* Staff Notices & Official Circulars */}
               <div className="no-print">
                 <TeacherStaffNoticesBoard />
-              </div>
-
-              {/* Compact Faculty Profile Summary Card */}
-              <div className="no-print rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                      <User className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                        Faculty Profile Details
-                      </h3>
-                      <p className="text-[11px] text-slate-500">
-                        Employee Code: {activeTeacher.teacherCode}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowIdCardModal(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-[#0F2942] hover:bg-slate-100"
-                    >
-                      <CreditCard className="h-3.5 w-3.5" />
-                      <span>View / Download ID Card</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
-                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Designation</p>
-                    <p className="mt-0.5 font-bold text-[#0F2942]">
-                      {activeTeacher.roleSummary || "Teaching Faculty"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Subjects / Dept</p>
-                    <p className="mt-0.5 font-bold text-[#0F2942]">
-                      {activeTeacher.subjects || "—"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Classes / Wing</p>
-                    <p className="mt-0.5 font-bold text-[#0F2942]">
-                      {activeTeacher.classesTaught || "—"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Form Teacher</p>
-                    <p className="mt-0.5 font-bold text-[#0F2942]">
-                      {activeTeacher.formTeacherClass
-                        ? `Class ${activeTeacher.formTeacherClass}`
-                        : "Not Assigned"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Qualification</p>
-                    <p className="mt-0.5 font-bold text-[#0F2942]">
-                      {activeTeacher.qualification || "—"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Mobile Number</p>
-                    <p className="mt-0.5 font-bold text-[#0F2942]">
-                      {activeTeacher.mobileNumber || "—"}
-                    </p>
-                  </div>
-                </div>
               </div>
 
               {/* Official Teacher / Principal Digital ID Card Modal */}
