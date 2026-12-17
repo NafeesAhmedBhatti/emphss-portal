@@ -295,6 +295,8 @@ export function TeacherPortalClient({
   useEffect(() => {
     if (!mobileMenuOpen) return;
     function handleOutsideTap(e: MouseEvent | TouchEvent) {
+      const targetEl = e.target as HTMLElement | null;
+      if (targetEl?.closest("[data-more-toggle='true']")) return;
       if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
         setMobileMenuOpen(false);
       }
@@ -2002,13 +2004,18 @@ export function TeacherPortalClient({
                               key={tile.key}
                               type="button"
                               onClick={tile.onClick}
-                              className="group flex flex-col items-start gap-2 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3 text-left transition-colors hover:border-[#0F2942]/40 hover:bg-white sm:flex-row sm:items-center sm:gap-3"
+                              className="group flex flex-col justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-[#0F2942]/45 hover:shadow-md active:scale-[0.98]"
                             >
-                              <span
-                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${tile.color}`}
-                              >
-                                <Icon className="h-4 w-4" />
-                              </span>
+                              <div className="flex w-full items-center justify-between gap-2">
+                                <span
+                                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${tile.color}`}
+                                >
+                                  <Icon className="h-4 w-4" />
+                                </span>
+                                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 transition-colors group-hover:bg-[#0F2942] group-hover:text-amber-300">
+                                  <ArrowUpRight className="h-3.5 w-3.5" />
+                                </span>
+                              </div>
                               <div className="min-w-0">
                                 <p className="text-xs font-extrabold leading-tight text-[#0F2942] sm:text-[13px]">
                                   {tile.label}
@@ -3998,7 +4005,14 @@ export function TeacherPortalClient({
 
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            data-more-toggle="true"
+            onClick={() => {
+              const willOpen = !mobileMenuOpen;
+              setMobileMenuOpen(willOpen);
+              if (willOpen) {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
             className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
               mobileMenuOpen ||
               activeTab === "homework" ||

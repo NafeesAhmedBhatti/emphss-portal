@@ -67,6 +67,8 @@ export function AdminShell({
   useEffect(() => {
     if (!mobileMenuOpen) return;
     function handleOutsideTap(e: MouseEvent | TouchEvent) {
+      const targetEl = e.target as HTMLElement | null;
+      if (targetEl?.closest("[data-more-toggle='true']")) return;
       if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
         setMobileMenuOpen(false);
       }
@@ -334,10 +336,14 @@ export function AdminShell({
           })}
           <button
             type="button"
+            data-more-toggle="true"
             aria-label="Open full admin menu"
             onClick={() => {
-              setMobileMenuOpen((prev) => !prev);
-              window.scrollTo({ top: 0, behavior: "smooth" });
+              const willOpen = !mobileMenuOpen;
+              setMobileMenuOpen(willOpen);
+              if (willOpen) {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
             }}
             className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
               mobileMenuOpen
