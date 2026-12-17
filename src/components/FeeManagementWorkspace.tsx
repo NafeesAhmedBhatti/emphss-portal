@@ -21,6 +21,18 @@ import {
 import { StudentFeeSetupPanel } from "@/components/StudentFeeSetupPanel";
 import { ReadOnlyFeeOverview } from "@/components/ReadOnlyFeeOverview";
 import { CustomSelect } from "@/components/CustomSelect";
+import { CLASS_ORDER } from "@/lib/constants";
+
+function sortClassNames(names: string[]): string[] {
+  return [...names].sort((a, b) => {
+    const ia = (CLASS_ORDER as readonly string[]).indexOf(a);
+    const ib = (CLASS_ORDER as readonly string[]).indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b, undefined, { numeric: true });
+  });
+}
 
 interface ActorInfo {
   isAdmin: boolean;
@@ -204,11 +216,14 @@ function downloadReceiptHtml(
   URL.revokeObjectURL(url);
 }
 
-const FEE_SESSIONS = [
-  { value: "2027-28", label: "Session 2027–28" },
-  { value: "2028-29", label: "Session 2028–29" },
-  { value: "2029-30", label: "Session 2029–30" },
-];
+const FEE_SESSIONS = (() => {
+  const now = new Date();
+  const baseStart = now.getMonth() + 1 >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  return [baseStart - 1, baseStart, baseStart + 1, baseStart + 2].map((y) => {
+    const val = `${y}-${String((y + 1) % 100).padStart(2, "0")}`;
+    return { value: val, label: `Session ${y}–${String((y + 1) % 100).padStart(2, "0")}` };
+  });
+})();
 
 function getMonthsForSession(sessionYear: string): { value: string; label: string; shortLabel: string }[] {
   const startYear = Number.parseInt(sessionYear.slice(0, 4), 10) || 2027;
@@ -886,7 +901,7 @@ export function FeeManagementWorkspace({
               </span>
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1">
+            <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
               {[
                 {
                   key: "setup" as const,
@@ -896,12 +911,12 @@ export function FeeManagementWorkspace({
                 {
                   key: "payments" as const,
                   icon: Receipt,
-                  label: actor.canWrite ? "Collect Fee" : "Receipts",
+                  label: actor.canWrite ? "Collect" : "Receipts",
                 },
                 {
                   key: "summary" as const,
                   icon: BarChart3,
-                  label: "Class Summary",
+                  label: "Class List",
                 },
               ].map((t) => {
                 const TabIcon = t.icon;
@@ -910,7 +925,7 @@ export function FeeManagementWorkspace({
                     key={t.key}
                     type="button"
                     onClick={() => setActiveTab(t.key)}
-                    className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-extrabold transition-colors sm:text-sm ${
+                    className={`inline-flex h-10 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors sm:h-11 sm:gap-1.5 sm:px-2 sm:text-sm ${
                       activeTab === t.key
                         ? "bg-[#0F2942] text-amber-300 shadow-xs"
                         : "text-slate-600 hover:bg-white"
@@ -988,8 +1003,10 @@ export function FeeManagementWorkspace({
                               }}
                               options={[
                                 { value: "ALL", label: "All Classes" },
-                                ...Array.from(
-                                  new Set(setupStudents.map((s) => s.currentClass))
+                                ...sortClassNames(
+                                  Array.from(
+                                    new Set(setupStudents.map((s) => s.currentClass))
+                                  )
                                 ).map((c) => ({ value: c, label: `Class ${c}` })),
                               ]}
                             />
@@ -1565,9 +1582,9 @@ export function FeeManagementWorkspace({
               }
             }
 
-            const classRows = Array.from(classStats.values()).sort((a, b) =>
-              a.className.localeCompare(b.className)
-            );
+            const classRows = sortClassNames(
+              Array.from(classStats.keys())
+            ).map((k) => classStats.get(k)!);
             const pendingList = Array.from(studentPending.values())
               .filter(
                 (p) =>
@@ -1690,10 +1707,10 @@ export function FeeManagementWorkspace({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                        Pending Fee List ({pendingList.length})
+                        Class Fee Status &amp; Pending List ({pendingList.length})
                       </h3>
                       <p className="text-[11px] text-slate-500">
-                        Download public-safe 2-section JPG (Cleared vs Pending) for School WhatsApp Group
+                        Lists students with generated bills (Paid vs Pending). Download 2-section JPG for School WhatsApp Group!
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">

@@ -1537,6 +1537,63 @@ export default function TeacherSalaryPanel({
               ))
             )}
           </div>
+
+          {/* Monthly Punctuality & Leave Table (Right inside Half-Day / Late tab!) */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">
+            <h4 className="font-heading text-xs sm:text-sm font-extrabold text-[#0F2942]">
+              Monthly Punctuality &amp; Leave Table — {formatMonthTitle(billingMonth)}
+            </h4>
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-xs">
+                <thead className="bg-[#0F2942] text-white">
+                  <tr>
+                    <th className="px-3 py-2 text-left">Staff Member</th>
+                    <th className="px-2.5 py-2 text-center">Late</th>
+                    <th className="px-2.5 py-2 text-center">Early Leave</th>
+                    <th className="px-2.5 py-2 text-center">Full Leave</th>
+                    <th className="px-2.5 py-2 text-right">Missed Mins</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {staff.map((r) => {
+                    const lateCount = r.adjustments.filter(
+                      (a) => a.kind === "LATE_ENTRY"
+                    ).length;
+                    const earlyCount = r.adjustments.filter(
+                      (a) => a.kind === "HALF_DAY"
+                    ).length;
+                    const fullCount =
+                      r.breakdown.approvedLeaveDays +
+                      r.adjustments.filter((a) => a.kind === "FULL_DAY").length;
+                    const missedMins = r.adjustments
+                      .filter(
+                        (a) => a.kind === "LATE_ENTRY" || a.kind === "HALF_DAY"
+                      )
+                      .reduce((sum, a) => sum + (a.missedMinutes || 0), 0);
+                    return (
+                      <tr key={`punc-${r.teacher.id}`} className="bg-white">
+                        <td className="px-3 py-2 font-bold text-[#0F2942]">
+                          {r.teacher.fullName}
+                        </td>
+                        <td className="px-2.5 py-2 text-center font-extrabold text-amber-700">
+                          {lateCount}
+                        </td>
+                        <td className="px-2.5 py-2 text-center font-extrabold text-orange-700">
+                          {earlyCount}
+                        </td>
+                        <td className="px-2.5 py-2 text-center font-extrabold text-rose-700">
+                          {fullCount}
+                        </td>
+                        <td className="px-2.5 py-2 text-right font-bold text-slate-600">
+                          {missedMins > 0 ? `${missedMins}m` : "0m"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       ) : subTab === "cash" && caps.canPayPayroll ? (
         /* TAB: DEDICATED BY-HAND CASH / ADVANCE DESK (Mr. Aaqib Sir) */
@@ -1778,6 +1835,63 @@ export default function TeacherSalaryPanel({
                 ))
             )}
           </div>
+
+          {/* Monthly Punctuality & Leave Table (Right inside Half-Day / Late tab!) */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">
+            <h4 className="font-heading text-xs sm:text-sm font-extrabold text-[#0F2942]">
+              Monthly Punctuality &amp; Leave Table — {formatMonthTitle(billingMonth)}
+            </h4>
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-xs">
+                <thead className="bg-[#0F2942] text-white">
+                  <tr>
+                    <th className="px-3 py-2 text-left">Staff Member</th>
+                    <th className="px-2.5 py-2 text-center">Late</th>
+                    <th className="px-2.5 py-2 text-center">Early Leave</th>
+                    <th className="px-2.5 py-2 text-center">Full Leave</th>
+                    <th className="px-2.5 py-2 text-right">Missed Mins</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {staff.map((r) => {
+                    const lateCount = r.adjustments.filter(
+                      (a) => a.kind === "LATE_ENTRY"
+                    ).length;
+                    const earlyCount = r.adjustments.filter(
+                      (a) => a.kind === "HALF_DAY"
+                    ).length;
+                    const fullCount =
+                      r.breakdown.approvedLeaveDays +
+                      r.adjustments.filter((a) => a.kind === "FULL_DAY").length;
+                    const missedMins = r.adjustments
+                      .filter(
+                        (a) => a.kind === "LATE_ENTRY" || a.kind === "HALF_DAY"
+                      )
+                      .reduce((sum, a) => sum + (a.missedMinutes || 0), 0);
+                    return (
+                      <tr key={`punc-${r.teacher.id}`} className="bg-white">
+                        <td className="px-3 py-2 font-bold text-[#0F2942]">
+                          {r.teacher.fullName}
+                        </td>
+                        <td className="px-2.5 py-2 text-center font-extrabold text-amber-700">
+                          {lateCount}
+                        </td>
+                        <td className="px-2.5 py-2 text-center font-extrabold text-orange-700">
+                          {earlyCount}
+                        </td>
+                        <td className="px-2.5 py-2 text-center font-extrabold text-rose-700">
+                          {fullCount}
+                        </td>
+                        <td className="px-2.5 py-2 text-right font-bold text-slate-600">
+                          {missedMins > 0 ? `${missedMins}m` : "0m"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       ) : (
         /* TAB 3: CONSOLIDATED MONTHLY SALARY INVOICE SHEET + 1-CLICK PAY ALL (Mr. Aaqib Sir Desk) */
@@ -1801,7 +1915,7 @@ export default function TeacherSalaryPanel({
                 type="button"
                 disabled={downloadingSheet || salariedStaff.length === 0}
                 onClick={handleDownloadConsolidatedSheet}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>{downloadingSheet ? "Saving..." : "Download Full Sheet (JPG)"}</span>
@@ -1809,7 +1923,7 @@ export default function TeacherSalaryPanel({
             </div>
 
             {salariedStaff.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-amber-200/80 pt-3">
+              <div className="flex flex-col gap-3 border-t border-amber-200/80 pt-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-xs">
                   <span className="font-semibold text-slate-600">Total Monthly Payroll: </span>
                   <strong className="text-sm text-[#0F2942]">{fmt(totalNetPayroll)}</strong>
@@ -1819,7 +1933,7 @@ export default function TeacherSalaryPanel({
                 </div>
 
                 {allPaid ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white">
+                  <span className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>All Staff Paid for {formatMonthTitle(billingMonth)} ✓</span>
                   </span>
@@ -1828,8 +1942,8 @@ export default function TeacherSalaryPanel({
                     View Only • Payment handled by Fee Section (Mr. Aaqib)
                   </span>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="w-36">
+                  <div className="grid grid-cols-[116px_1fr] gap-2 w-full sm:w-auto sm:flex sm:items-center">
+                    <div className="min-w-0 sm:w-36">
                       <CustomSelect
                         size="sm"
                         ariaLabel="Pay All Mode"
@@ -1871,14 +1985,14 @@ export default function TeacherSalaryPanel({
                           });
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+                      className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
                     >
                       {busyId === "pay-all" ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
                         <CheckCircle2 className="h-4 w-4" />
                       )}
-                      <span>Pay All Staff Salaries ({fmt(unpaidTotal)})</span>
+                      <span>Pay All ({fmt(unpaidTotal)})</span>
                     </button>
                   </div>
                 )}
@@ -1955,63 +2069,6 @@ export default function TeacherSalaryPanel({
               </div>
             </div>
           )}
-
-          {/* Monthly Punctuality & Attendance Summary Table (Principals, Khalid Sir, Aaqib Sir) */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">
-            <h4 className="font-heading text-xs sm:text-sm font-extrabold text-[#0F2942]">
-              Monthly Punctuality &amp; Leave Table — {formatMonthTitle(billingMonth)}
-            </h4>
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full text-xs">
-                <thead className="bg-[#0F2942] text-white">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Staff Member</th>
-                    <th className="px-2.5 py-2 text-center">Late</th>
-                    <th className="px-2.5 py-2 text-center">Early Leave</th>
-                    <th className="px-2.5 py-2 text-center">Full Leave</th>
-                    <th className="px-2.5 py-2 text-right">Missed Mins</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {staff.map((r) => {
-                    const lateCount = r.adjustments.filter(
-                      (a) => a.kind === "LATE_ENTRY"
-                    ).length;
-                    const earlyCount = r.adjustments.filter(
-                      (a) => a.kind === "HALF_DAY"
-                    ).length;
-                    const fullCount =
-                      r.breakdown.approvedLeaveDays +
-                      r.adjustments.filter((a) => a.kind === "FULL_DAY").length;
-                    const missedMins = r.adjustments
-                      .filter(
-                        (a) => a.kind === "LATE_ENTRY" || a.kind === "HALF_DAY"
-                      )
-                      .reduce((sum, a) => sum + (a.missedMinutes || 0), 0);
-                    return (
-                      <tr key={`punc-${r.teacher.id}`} className="bg-white">
-                        <td className="px-3 py-2 font-bold text-[#0F2942]">
-                          {r.teacher.fullName}
-                        </td>
-                        <td className="px-2.5 py-2 text-center font-extrabold text-amber-700">
-                          {lateCount}
-                        </td>
-                        <td className="px-2.5 py-2 text-center font-extrabold text-orange-700">
-                          {earlyCount}
-                        </td>
-                        <td className="px-2.5 py-2 text-center font-extrabold text-rose-700">
-                          {fullCount}
-                        </td>
-                        <td className="px-2.5 py-2 text-right font-bold text-slate-600">
-                          {missedMins > 0 ? `${missedMins}m` : "0m"}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </div>
       )}
 

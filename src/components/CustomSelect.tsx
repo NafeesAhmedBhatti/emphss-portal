@@ -42,6 +42,7 @@ export function CustomSelect({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const selectedItemRef = useRef<HTMLButtonElement | null>(null);
+  const hasScrolledOnOpenRef = useRef(false);
   const [menuStyle, setMenuStyle] = useState<{
     top?: number;
     bottom?: number;
@@ -124,16 +125,27 @@ export function CustomSelect({
     }
 
     updatePosition();
+    function handleScroll(e: Event) {
+      if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
+        return;
+      }
+      updatePosition();
+    }
     window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
+    window.addEventListener("scroll", handleScroll, true);
     return () => {
       window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("scroll", handleScroll, true);
     };
   }, [open, align, direction]);
 
   useEffect(() => {
-    if (open && menuStyle && selectedItemRef.current) {
+    if (!open) {
+      hasScrolledOnOpenRef.current = false;
+      return;
+    }
+    if (menuStyle && selectedItemRef.current && !hasScrolledOnOpenRef.current) {
+      hasScrolledOnOpenRef.current = true;
       selectedItemRef.current.scrollIntoView({ block: "nearest" });
     }
   }, [open, menuStyle]);
