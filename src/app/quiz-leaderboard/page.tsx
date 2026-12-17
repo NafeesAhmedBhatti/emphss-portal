@@ -147,9 +147,12 @@ export default async function QuizLeaderboardPage() {
                 const isFirst = rank === 1;
                 const isSecond = rank === 2;
                 const isThird = rank === 3;
-                const firstName =
-                  (row.studentName || "").trim().split(/\s+/)[0] ||
-                  row.studentName;
+                const parts = (row.studentName || "").trim().split(/\s+/).filter(Boolean);
+                const prefixes = new Set(["mohd", "mohd.", "mohammad", "muhammad", "md", "md.", "m", "m."]);
+                const displayName =
+                  parts.length >= 2 && prefixes.has(parts[0].toLowerCase())
+                    ? parts[1]
+                    : parts[0] || row.studentName;
 
                 return (
                   <div
@@ -164,7 +167,7 @@ export default async function QuizLeaderboardPage() {
                         : "bg-white hover:bg-slate-50/60"
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                       {/* Rank Badge */}
                       {isFirst ? (
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942] shadow-2xs sm:h-9 sm:w-9">
@@ -184,17 +187,15 @@ export default async function QuizLeaderboardPage() {
                         </span>
                       )}
 
-                      {/* First Name + Class Always Visible on 1 Clean Line */}
-                      <div className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm">
-                        <span className="shrink-0 font-extrabold text-amber-700">
-                          #{rank}
-                        </span>
-                        <span className="truncate font-extrabold text-[#0F2942]">
-                          {firstName}
-                        </span>
-                        <span className="shrink-0 text-[11px] font-semibold text-slate-500">
-                          • Class {row.currentClass}
-                        </span>
+                      {/* Main Name on Top Line + Class on Clean Second Line (Never Squished!) */}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-extrabold leading-tight text-[#0F2942] sm:text-sm">
+                          <span className="mr-1.5 text-amber-700">#{rank}</span>
+                          {displayName}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-500">
+                          Class {row.currentClass}
+                        </p>
                       </div>
                     </div>
 

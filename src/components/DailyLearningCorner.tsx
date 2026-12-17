@@ -785,6 +785,26 @@ function matchesClassLevel(
   return difficulty === "Hard" || difficulty === "Medium";
 }
 
+const NAME_PREFIXES = new Set([
+  "mohd",
+  "mohd.",
+  "mohammad",
+  "muhammad",
+  "md",
+  "md.",
+  "m",
+  "m.",
+]);
+
+function formatLeaderboardDisplayName(fullName: string): string {
+  const parts = (fullName || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return fullName || "Student";
+  if (parts.length >= 2 && NAME_PREFIXES.has(parts[0].toLowerCase())) {
+    return parts[1];
+  }
+  return parts[0];
+}
+
 export function DailyLearningCorner() {
   const seed = useMemo(() => getDaySeed(), []);
   const [activeTab, setActiveTab] = useState<"quiz" | "urdu" | "word" | "fact">(
@@ -799,6 +819,7 @@ export function DailyLearningCorner() {
   const [urduFallbackIdx, setUrduFallbackIdx] = useState(0);
 
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [lockedQuestion, setLockedQuestion] = useState<GkQuestion | null>(null);
   const [isCorrect, setIsCorrect] = useState(false);
   const [feedbackStage, setFeedbackStage] = useState<
     "idle" | "reveal" | "action"
@@ -889,46 +910,74 @@ export function DailyLearningCorner() {
     }
   }, [fetchMoreLiveGk]);
 
-  // Pick strictly UNSEEN question matching student's class level (or mixed for public)
+  // Pick strictly UNSEEN question matching student's class level first, then any unseen in pool
   const currentGkQuestion = useMemo(() => {
+    const seenSet = new Set(seenGk);
+    const levelUnseen = gkPool.filter(
+      (q) =>
+        matchesClassLevel(q.difficulty, classLevel) &&
+        !seenSet.has(questionSignature(q))
+    );
+    if (levelUnseen.length > 0) {
+      return levelUnseen[0];
+    }
+    const anyUnseen = gkPool.filter((q) => !seenSet.has(questionSignature(q)));
+    if (anyUnseen.length > 0) {
+      return anyUnseen[0];
+    }
     const levelFiltered = gkPool.filter((q) =>
       matchesClassLevel(q.difficulty, classLevel)
     );
     const pool = levelFiltered.length > 0 ? levelFiltered : gkPool;
-    const seenSet = new Set(seenGk);
-    const unseen = pool.filter((q) => !seenSet.has(questionSignature(q)));
-    if (unseen.length > 0) {
-      return unseen[0];
-    }
     return pool[(seed + gkFallbackIdx) % pool.length];
   }, [gkPool, seenGk, seed, gkFallbackIdx, classLevel]);
 
   const currentUrduQuestion = useMemo(() => {
+    const seenSet = new Set(seenUrdu);
+    const levelUnseen = URDU_QUIZ_QUESTIONS.filter(
+      (q) =>
+        matchesClassLevel(q.difficulty, classLevel) &&
+        !seenSet.has(questionSignature(q))
+    );
+    if (levelUnseen.length > 0) {
+      return levelUnseen[0];
+    }
+    const anyUnseen = URDU_QUIZ_QUESTIONS.filter(
+      (q) => !seenSet.has(questionSignature(q))
+    );
+    if (anyUnseen.length > 0) {
+      return anyUnseen[0];
+    }
     const levelFiltered = URDU_QUIZ_QUESTIONS.filter((q) =>
       matchesClassLevel(q.difficulty, classLevel)
     );
     const pool =
       levelFiltered.length > 0 ? levelFiltered : URDU_QUIZ_QUESTIONS;
-    const seenSet = new Set(seenUrdu);
-    const unseen = pool.filter((q) => !seenSet.has(questionSignature(q)));
-    if (unseen.length > 0) {
-      return unseen[0];
-    }
     return pool[(seed + urduFallbackIdx) % pool.length];
   }, [seenUrdu, seed, urduFallbackIdx, classLevel]);
 
-  const currentQuestion =
+  const activeGeneratedQuestion =
     activeTab === "urdu" ? currentUrduQuestion : currentGkQuestion;
+  const currentQuestion = lockedQuestion ?? activeGeneratedQuestion;
   const todayWord = DAILY_WORDS[seed % DAILY_WORDS.length];
   const todayFact = DAILY_FACTS[seed % DAILY_FACTS.length];
 
   async function handleSelectOption(idx: number) {
     if (selectedOption !== null) return;
     clearStageTimer();
+    setLockedQuestion(currentQuestion);
     setSelectedOption(idx);
     const right = idx === currentQuestion.correctIndex;
     setIsCorrect(right);
     setFeedbackStage("reveal");
+
+    // Immediately persist seen signature so refreshing or switching tabs never repeats this question
+    const sig = questionSignature(currentQuestion);
+    if (activeTab === "urdu") {
+      setSeenUrdu(saveSeenSignature(SEEN_URDU_STORAGE_KEY, sig, 250));
+    } else {
+      setSeenGk(saveSeenSignature(SEEN_GK_STORAGE_KEY, sig, 600));
+    }
     if (typeof window !== "undefined") {
       stageTimerRef.current = window.setTimeout(() => {
         setFeedbackStage("action");
@@ -961,42 +1010,22 @@ export function DailyLearningCorner() {
     const sig = questionSignature(currentQuestion);
 
     if (activeTab === "urdu") {
-      const updated = saveSeenSignature(SEEN_URDU_STORAGE_KEY, sig, 200);
-      const levelPool = URDU_QUIZ_QUESTIONS.filter((q) =>
-        matchesClassLevel(q.difficulty, classLevel)
-      );
-      const activePool = levelPool.length > 0 ? levelPool : URDU_QUIZ_QUESTIONS;
-      const seenSet = new Set(updated);
-      const remainingLevelUnseen = activePool.filter(
-        (q) => !seenSet.has(questionSignature(q))
-      ).length;
-
-      if (remainingLevelUnseen === 0) {
-        if (typeof window !== "undefined") {
-          window.localStorage.removeItem(SEEN_URDU_STORAGE_KEY);
-        }
-        setSeenUrdu([]);
-        setUrduFallbackIdx((p) => p + 1);
-      } else {
-        setSeenUrdu(updated);
-        setUrduFallbackIdx((p) => p + 1);
-      }
+      const updated = saveSeenSignature(SEEN_URDU_STORAGE_KEY, sig, 250);
+      setSeenUrdu(updated);
+      setUrduFallbackIdx((p) => p + 1);
     } else {
       const updated = saveSeenSignature(SEEN_GK_STORAGE_KEY, sig, 600);
       setSeenGk(updated);
       setGkFallbackIdx((p) => p + 1);
 
       const seenSet = new Set(updated);
-      const remainingUnseen = gkPool.filter(
-        (q) =>
-          matchesClassLevel(q.difficulty, classLevel) &&
-          !seenSet.has(questionSignature(q))
-      ).length;
+      const remainingUnseen = gkPool.filter((q) => !seenSet.has(questionSignature(q))).length;
       if (remainingUnseen < 4) {
         fetchMoreLiveGk();
       }
     }
 
+    setLockedQuestion(null);
     setSelectedOption(null);
     setIsCorrect(false);
     setFeedbackStage("idle");
@@ -1294,19 +1323,17 @@ export function DailyLearningCorner() {
                 {leaderboard.slice(0, 3).map((leader, idx) => {
                   const isFirst = idx === 0;
                   const isSecond = idx === 1;
-                  const firstName =
-                    (leader.studentName || "").trim().split(/\s+/)[0] ||
-                    leader.studentName;
+                  const displayName = formatLeaderboardDisplayName(leader.studentName);
                   return (
                     <div
                       key={leader.studentId}
-                      className={`flex items-center justify-between gap-2 px-3 py-2.5 sm:px-3.5 ${
+                      className={`flex items-center justify-between gap-2.5 px-3 py-2.5 sm:px-3.5 ${
                         isFirst ? "bg-amber-400/15" : ""
                       }`}
                     >
-                      <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
                         <span
-                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold sm:h-7 sm:w-7 sm:text-xs ${
+                          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
                             isFirst
                               ? "bg-amber-400 text-[#0F2942]"
                               : isSecond
@@ -1320,16 +1347,14 @@ export function DailyLearningCorner() {
                             <Medal className="h-3.5 w-3.5" />
                           )}
                         </span>
-                        <div className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm">
-                          <span className="shrink-0 font-extrabold text-amber-300">
-                            #{idx + 1}
-                          </span>
-                          <span className="truncate font-extrabold text-white">
-                            {firstName}
-                          </span>
-                          <span className="shrink-0 text-[11px] font-semibold text-slate-300">
-                            • Class {leader.currentClass}
-                          </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-extrabold leading-tight text-white sm:text-sm">
+                            <span className="mr-1.5 text-amber-300">#{idx + 1}</span>
+                            {displayName}
+                          </p>
+                          <p className="mt-0.5 truncate text-[10.5px] font-semibold text-slate-300">
+                            Class {leader.currentClass}
+                          </p>
                         </div>
                       </div>
 
