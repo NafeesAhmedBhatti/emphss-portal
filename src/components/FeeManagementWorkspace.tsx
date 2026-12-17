@@ -1711,7 +1711,7 @@ export function FeeManagementWorkspace({
                         Class Fee Status &amp; Pending List ({pendingList.length})
                       </h3>
                       <p className="text-[11px] text-slate-500">
-                        Lists students with generated bills (Paid vs Pending). Download 2-section JPG for School WhatsApp Group!
+                        Lists students with generated bills (Paid vs Pending). Download 2-section list for School WhatsApp Group!
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1906,7 +1906,7 @@ export function FeeManagementWorkspace({
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-extrabold text-[#0F2942] hover:bg-slate-100"
                       >
                         <Download className="h-3.5 w-3.5" />
-                        <span>Download Class List (JPG)</span>
+                        <span>Download Class List</span>
                       </button>
                     </div>
                   </div>

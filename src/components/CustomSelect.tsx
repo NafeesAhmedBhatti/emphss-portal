@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 
@@ -120,12 +120,33 @@ export function CustomSelect({
       const avail = openUp ? spaceAbove : spaceBelow;
       const maxHeight = Math.min(256, Math.max(130, avail - 14));
 
-      setMenuStyle({
+      const nextStyle: {
+        top?: number;
+        bottom?: number;
+        left: number;
+        minWidth: number;
+        maxWidth: number;
+        maxHeight: number;
+      } = {
         ...(openUp ? { bottom: vh - rect.top + 6 } : { top: rect.bottom + 6 }),
         left,
         minWidth,
         maxWidth,
         maxHeight,
+      };
+      setMenuStyle((prev) => {
+        if (
+          prev &&
+          prev.top === nextStyle.top &&
+          prev.bottom === nextStyle.bottom &&
+          prev.left === nextStyle.left &&
+          prev.minWidth === nextStyle.minWidth &&
+          prev.maxWidth === nextStyle.maxWidth &&
+          prev.maxHeight === nextStyle.maxHeight
+        ) {
+          return prev;
+        }
+        return nextStyle;
       });
     }
 
@@ -280,8 +301,10 @@ export function CustomSelect({
                   role="option"
                   aria-selected={isSelected}
                   onClick={() => {
-                    onChange(opt.value);
                     setOpen(false);
+                    startTransition(() => {
+                      onChange(opt.value);
+                    });
                   }}
                   className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left transition-colors ${
                     isSelected

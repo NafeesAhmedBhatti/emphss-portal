@@ -482,46 +482,72 @@ export function StudentCertificateModal({
             </div>
 
             <p className="text-xs sm:text-sm leading-relaxed text-slate-700">
-              This is to certify that{" "}
-              <strong className="text-[#0F2942]">{student.studentName}</strong>,{" "}
-              {pronoun.sonDaughter} Mr. <strong>{student.fatherName}</strong> &amp; Mrs.{" "}
-              <strong>{student.motherName}</strong>, is a bonafide student of{" "}
-              <strong>{student.currentClass}</strong> during session{" "}
-              <strong>{student.academicYear || "2026-27"}</strong>.
               {certType === "bonafide" ? (
                 <>
-                  {" "}
-                  As per school records, {pronoun.hisHer.toLowerCase()} Date of Birth is{" "}
+                  This is to certify that{" "}
+                  <strong className="text-[#0F2942]">{student.studentName}</strong>,{" "}
+                  {pronoun.sonDaughter} Mr. <strong>{student.fatherName}</strong> &amp; Mrs.{" "}
+                  <strong>{student.motherName}</strong>, resident of{" "}
+                  <strong>{student.address || "Bawli, Thana Mandi, Rajouri"}</strong>, is a bonafide
+                  regular student of <strong>{student.currentClass}</strong> during session{" "}
+                  <strong>{student.academicYear || "2026-27"}</strong>. As per school records,{" "}
+                  {pronoun.hisHer.toLowerCase()} Date of Birth is{" "}
                   <strong>{formatDobDisplay(student.dateOfBirth)}</strong>. Issued for:{" "}
                   <strong>{purpose || "Official Use"}</strong>.
                 </>
               ) : certType === "tc" ? (
                 <>
-                  {" "}
-                  All school dues are cleared and {pronoun.heShe.toLowerCase()} is eligible for transfer. Purpose:{" "}
-                  <strong>{purpose || "Transfer / Higher Studies"}</strong>.
+                  This is to certify that{" "}
+                  <strong className="text-[#0F2942]">{student.studentName}</strong>,{" "}
+                  {pronoun.sonDaughter} Mr. <strong>{student.fatherName}</strong> &amp; Mrs.{" "}
+                  <strong>{student.motherName}</strong>, was a regular student of{" "}
+                  <strong>{student.currentClass}</strong> during academic session{" "}
+                  <strong>{student.academicYear || "2026-27"}</strong>. Date of Birth as per
+                  admission register: <strong>{formatDobDisplay(student.dateOfBirth)}</strong>. All
+                  school dues have been cleared and {pronoun.heShe.toLowerCase()} is eligible for
+                  transfer. Reason: <strong>{purpose || "Higher Studies / Transfer"}</strong>.
                 </>
               ) : certType === "provisional" ? (
                 <>
-                  {" "}
-                  {pronoun.heShe} has passed the class examination provisionally. Issued for:{" "}
-                  <strong>{purpose || "Official Use"}</strong>.
+                  This is to certify that{" "}
+                  <strong className="text-[#0F2942]">{student.studentName}</strong>,{" "}
+                  {pronoun.sonDaughter} Mr. <strong>{student.fatherName}</strong> &amp; Mrs.{" "}
+                  <strong>{student.motherName}</strong>, appeared and passed the{" "}
+                  <strong>{student.currentClass}</strong> examination during academic session{" "}
+                  <strong>{student.academicYear || "2026-27"}</strong>. This provisional
+                  certificate is issued for: <strong>{purpose || "Admission / Official Use"}</strong>.
                 </>
               ) : certType === "dob" ? (
                 <>
-                  {" "}
-                  As per School Admission Register, {pronoun.hisHer.toLowerCase()} Date of Birth is{" "}
-                  <strong>{formatDobDisplay(student.dateOfBirth)}</strong>.
+                  This is to certify that as per the School Admission Register, the Date of Birth of{" "}
+                  <strong className="text-[#0F2942]">{student.studentName}</strong>,{" "}
+                  {pronoun.sonDaughter} Mr. <strong>{student.fatherName}</strong> &amp; Mrs.{" "}
+                  <strong>{student.motherName}</strong>, student of{" "}
+                  <strong>{student.currentClass}</strong>, is{" "}
+                  <strong>{formatDobDisplay(student.dateOfBirth)}</strong>. Issued for:{" "}
+                  <strong>{purpose || "Official Verification"}</strong>.
                 </>
               ) : certType === "nodues" ? (
                 <>
-                  {" "}
-                  has cleared all tuition, transport, and school fees up to date with <strong>No Dues</strong> pending.
+                  This is to certify that{" "}
+                  <strong className="text-[#0F2942]">{student.studentName}</strong>,{" "}
+                  {pronoun.sonDaughter} Mr. <strong>{student.fatherName}</strong> &amp; Mrs.{" "}
+                  <strong>{student.motherName}</strong>, studying in{" "}
+                  <strong>{student.currentClass}</strong> during session{" "}
+                  <strong>{student.academicYear || "2026-27"}</strong>, has cleared all tuition,
+                  transport, and school fees up to date with <strong>No Dues</strong> pending.
                 </>
               ) : (
                 <>
-                  {" "}
-                  {pronoun.heShe} bears a <strong>GOOD</strong> moral character and disciplined conduct.
+                  This is to certify that{" "}
+                  <strong className="text-[#0F2942]">{student.studentName}</strong>,{" "}
+                  {pronoun.sonDaughter} Mr. <strong>{student.fatherName}</strong> &amp; Mrs.{" "}
+                  <strong>{student.motherName}</strong>, resident of{" "}
+                  <strong>{student.address || "Bawli, Thana Mandi, Rajouri"}</strong>, has been a
+                  bonafide student of <strong>{student.currentClass}</strong> during session{" "}
+                  <strong>{student.academicYear || "2026-27"}</strong>. During{" "}
+                  {pronoun.hisHer.toLowerCase()} stay, {pronoun.hisHer.toLowerCase()} conduct and
+                  moral character have been <strong>GOOD</strong> and satisfactory.
                 </>
               )}
             </p>
@@ -541,7 +567,7 @@ export function StudentCertificateModal({
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-sm hover:bg-[#163B5E] disabled:opacity-60"
             >
               <Download className="h-4 w-4" />
-              <span>{downloading ? "Generating A4..." : "Download A4 JPG"}</span>
+              <span>{downloading ? "Generating..." : "Download Certificate"}</span>
             </button>
             <button
               type="button"

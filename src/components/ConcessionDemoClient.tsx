@@ -713,7 +713,7 @@ export default function ConcessionDemoClient() {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    <span>Download Class List (JPG)</span>
+                    <span>Download Class List</span>
                   </a>
                 )}
               </div>

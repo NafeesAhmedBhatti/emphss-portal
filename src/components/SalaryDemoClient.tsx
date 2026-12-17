@@ -251,7 +251,7 @@ export default function SalaryDemoClient() {
                       className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F2942] hover:bg-slate-50"
                     >
                       <Download className="h-3 w-3" />
-                      <span>{downloadingSheet ? "Saving..." : "Sheet JPG"}</span>
+                      <span>{downloadingSheet ? "Saving..." : "Download Sheet"}</span>
                     </button>
                   </div>
 

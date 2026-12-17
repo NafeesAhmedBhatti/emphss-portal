@@ -449,7 +449,7 @@ function SalaryInvoiceModal({
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
             >
               <Download className="h-4 w-4" />
-              <span>{downloading ? "Saving..." : "Download A4 JPG"}</span>
+              <span>{downloading ? "Saving..." : "Download Salary Slip"}</span>
             </button>
             <button
               type="button"
@@ -2278,7 +2278,7 @@ export default function TeacherSalaryPanel({
                 className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>{downloadingSheet ? "Saving..." : "Download Full Sheet (JPG)"}</span>
+                <span>{downloadingSheet ? "Saving..." : "Download Full Sheet"}</span>
               </button>
             </div>
 
