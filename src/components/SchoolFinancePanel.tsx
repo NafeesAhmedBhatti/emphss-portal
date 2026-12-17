@@ -138,7 +138,13 @@ function buildMonthOptions(count = 24): { value: string; label: string }[] {
   return options;
 }
 
-export function SchoolFinancePanel({ readOnly = false }: { readOnly?: boolean }) {
+export function SchoolFinancePanel({
+  readOnly = false,
+  embedded = false,
+}: {
+  readOnly?: boolean;
+  embedded?: boolean;
+}) {
   const today = getTodayISO();
   const currentMonth = today.slice(0, 7);
   const monthOptions = useMemo(() => buildMonthOptions(24), []);
@@ -518,8 +524,32 @@ export function SchoolFinancePanel({ readOnly = false }: { readOnly?: boolean })
   }
 
   return (
-    <div className="space-y-5 pb-20 sm:space-y-6 md:pb-6">
-      {/* Header Banner */}
+    <div className="space-y-4 pb-6 sm:space-y-5">
+      {/* Header Banner (Hidden when embedded under AdminFeesBudgetHub Hero) */}
+      {embedded ? (
+        <div className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs sm:flex sm:justify-between sm:p-4">
+          <div className="min-w-0 sm:w-52">
+            <CustomSelect
+              ariaLabel="Filter by Month"
+              value={monthFilter}
+              onChange={setMonthFilter}
+              size="sm"
+              options={[
+                { value: "ALL", label: "All Months" },
+                ...monthOptions,
+              ]}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-extrabold text-[#0F2942] shadow-xs transition-colors hover:bg-amber-400"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </button>
+        </div>
+      ) : (
       <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-4 text-white shadow-sm sm:p-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
@@ -568,6 +598,7 @@ export function SchoolFinancePanel({ readOnly = false }: { readOnly?: boolean })
           </div>
         </div>
       </div>
+      )}
 
       {/* Quick 1-Tap Expense Button at Top (Fee Income Syncs Automatically from Student Fees) */}
       {canManage && (
