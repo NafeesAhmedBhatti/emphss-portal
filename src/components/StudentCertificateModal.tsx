@@ -207,8 +207,7 @@ export function StudentCertificateModal({
               `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
               `resident of ${student.address || "Bawli, Thana Mandi, Rajouri"},`,
               `is a bonafide regular student of this institution`,
-              `studying in ${student.currentClass} (Roll No. ${student.rollNumber ?? "—"},`,
-              `Student ID: ${student.referenceId}) during session ${student.academicYear || "2026-27"}.`,
+              `studying in ${student.currentClass} during session ${student.academicYear || "2026-27"}.`,
               "",
               `As per school records, ${pronoun.hisHer.toLowerCase()} Date of Birth is ${formatDobDisplay(student.dateOfBirth)}.`,
               `This certificate is issued for: ${purpose || "Official Use"}.`,
@@ -219,7 +218,7 @@ export function StudentCertificateModal({
                 "",
                 `This is to certify that ${student.studentName},`,
                 `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
-                `was a regular student of ${student.currentClass} (ID: ${student.referenceId})`,
+                `was a regular student of ${student.currentClass}`,
                 `at English Medium Public Higher Secondary School, Bawli`,
                 `during academic session ${student.academicYear || "2026-27"}.`,
                 "",
@@ -234,7 +233,6 @@ export function StudentCertificateModal({
                   `This is to certify that ${student.studentName},`,
                   `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
                   `appeared and passed the ${student.currentClass} examination`,
-                  `(Roll No. ${student.rollNumber ?? "—"}, ID: ${student.referenceId})`,
                   `during academic session ${student.academicYear || "2026-27"}.`,
                   "",
                   `This provisional certificate is issued pending regular certificate`,
@@ -247,7 +245,7 @@ export function StudentCertificateModal({
                     `This is to certify that as per the School Admission Register,`,
                     `the Date of Birth of ${student.studentName},`,
                     `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
-                    `student of ${student.currentClass} (Student ID: ${student.referenceId}),`,
+                    `student of ${student.currentClass},`,
                     `is ${formatDobDisplay(student.dateOfBirth)}.`,
                     "",
                     `Issued for: ${purpose || "Official Verification"}.`,
@@ -258,7 +256,7 @@ export function StudentCertificateModal({
                       "",
                       `This is to certify that ${student.studentName},`,
                       `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
-                      `studying in ${student.currentClass} (ID: ${student.referenceId}),`,
+                      `studying in ${student.currentClass},`,
                       `has cleared all tuition, transport, and school fees`,
                       `up to date for session ${student.academicYear || "2026-27"}.`,
                       "",
@@ -271,8 +269,8 @@ export function StudentCertificateModal({
                       `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
                       `resident of ${student.address || "Bawli, Thana Mandi, Rajouri"},`,
                       `has been a bonafide student of ${student.currentClass}`,
-                      `(Student ID: ${student.referenceId}) at English Medium Public`,
-                      `Higher Secondary School, Bawli during session ${student.academicYear || "2026-27"}.`,
+                      `at English Medium Public Higher Secondary School, Bawli`,
+                      `during academic session ${student.academicYear || "2026-27"}.`,
                       "",
                       `During ${pronoun.hisHer.toLowerCase()} stay in this institution, ${pronoun.hisHer.toLowerCase()} conduct,`,
                       `discipline, and moral character have been found to be`,
@@ -488,9 +486,7 @@ export function StudentCertificateModal({
               <strong className="text-[#0F2942]">{student.studentName}</strong>,{" "}
               {pronoun.sonDaughter} Mr. <strong>{student.fatherName}</strong> &amp; Mrs.{" "}
               <strong>{student.motherName}</strong>, is a bonafide student of{" "}
-              <strong>{student.currentClass}</strong> (ID:{" "}
-              <strong>{student.referenceId}</strong>, Roll No.{" "}
-              <strong>{student.rollNumber ?? "—"}</strong>) during session{" "}
+              <strong>{student.currentClass}</strong> during session{" "}
               <strong>{student.academicYear || "2026-27"}</strong>.
               {certType === "bonafide" ? (
                 <>

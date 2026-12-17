@@ -1851,7 +1851,7 @@ export function FeeManagementWorkspace({
                               ctx.strokeRect(54, y - 20, canvas.width - 108, 34);
                               ctx.fillStyle = "#0F2942";
                               ctx.fillText(
-                                `${s.name}${s.fatherName ? ` (C/O ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
+                                `${s.name}${s.fatherName ? ` (Father: ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
                                 68,
                                 y + 3
                               );
@@ -1881,7 +1881,7 @@ export function FeeManagementWorkspace({
                               ctx.strokeRect(54, y - 20, canvas.width - 108, 34);
                               ctx.fillStyle = "#0F2942";
                               ctx.fillText(
-                                `${s.name}${s.fatherName ? ` (C/O ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
+                                `${s.name}${s.fatherName ? ` (Father: ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
                                 68,
                                 y + 3
                               );
