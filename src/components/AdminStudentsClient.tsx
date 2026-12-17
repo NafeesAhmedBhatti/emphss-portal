@@ -336,16 +336,16 @@ export function AdminStudentsClient({
           )}
           <a
             href={exportUrl}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] sm:w-auto"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:w-auto"
           >
-            <Download className="h-4 w-4 text-amber-400" />
+            <Download className="h-4 w-4" />
             Export Filtered CSV
           </a>
         </div>
       </div>
 
       {/* Filters Bar */}
-      <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:grid-cols-3 sm:gap-3 sm:p-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-2.5 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs sm:grid-cols-3 sm:gap-3 sm:p-4 lg:grid-cols-7">
         <div className="relative col-span-2 sm:col-span-3 lg:col-span-2">
           <Search className="absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
           <input

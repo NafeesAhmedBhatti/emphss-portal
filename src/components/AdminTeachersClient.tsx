@@ -252,9 +252,9 @@ export function AdminTeachersClient({
 
           <Link
             href="/teacher/dashboard"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] sm:w-auto"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:w-auto"
           >
-            <UserPlus className="h-4 w-4 text-amber-400" />
+            <UserPlus className="h-4 w-4" />
             Open Teacher Portal View
           </Link>
         </div>
@@ -361,6 +361,10 @@ export function AdminTeachersClient({
                     <h2 className="font-heading mt-0.5 truncate text-sm font-extrabold text-[#0F2942]">
                       {t.fullName}
                     </h2>
+                    <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
+                      {t.formTeacherClass ? `Class ${t.formTeacherClass} • ` : ""}
+                      {t.subjects || t.classesTaught || "Staff Member"}
+                    </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-[#0F2942]">
                     <span>{isExpanded ? "Hide" : "Manage"}</span>
