@@ -30,6 +30,7 @@ const MONTHS = [
 export default function ConcessionDemoClient() {
   const [view, setView] = useState<"aaqib" | "parent" | "jpg" | "khalid">("aaqib");
   const [khalidSearch, setKhalidSearch] = useState("");
+  const [jpgClassFilter, setJpgClassFilter] = useState("ALL");
   const [jpgPreviewUrl, setJpgPreviewUrl] = useState("");
 
   // Real Fee State (mirrors FeeBill + FeePayment)
@@ -196,6 +197,7 @@ export default function ConcessionDemoClient() {
       {
         studentId: "stu-1",
         name: "Aayat Fatima",
+        fatherName: "Mohd Tariq",
         refId: "EMPHSS-042",
         className: "Class 6th",
         paidUpto: febDue === 0 ? "2027-02" : "2027-01",
@@ -205,6 +207,7 @@ export default function ConcessionDemoClient() {
       {
         studentId: "stu-2",
         name: "Zainab Tariq",
+        fatherName: "Tariq Mehmood",
         refId: "EMPHSS-019",
         className: "Class 6th",
         paidUpto: "2026-12",
@@ -214,6 +217,7 @@ export default function ConcessionDemoClient() {
       {
         studentId: "stu-3",
         name: "Hamza Bhatti",
+        fatherName: "Shabir Ahmed",
         refId: "EMPHSS-055",
         className: "Class 6th",
         paidUpto: "2026-10",
@@ -223,6 +227,7 @@ export default function ConcessionDemoClient() {
       {
         studentId: "stu-4",
         name: "Sana Kouser",
+        fatherName: "Mohd Aslam",
         refId: "EMPHSS-071",
         className: "Class 8th",
         paidUpto: "2026-12",
@@ -232,6 +237,7 @@ export default function ConcessionDemoClient() {
       {
         studentId: "stu-5",
         name: "Bilal Ahmed",
+        fatherName: "Nazir Hussain",
         refId: "EMPHSS-088",
         className: "Class 10th",
         paidUpto: "2026-09",
@@ -244,75 +250,139 @@ export default function ConcessionDemoClient() {
 
   useEffect(() => {
     if (view !== "jpg" || typeof document === "undefined") return;
-    const cleared = demoKhalidStudents.filter((s) => s.dueAmount === 0);
-    const pending = demoKhalidStudents.filter((s) => s.dueAmount > 0);
-    const totalRows = Math.max(1, cleared.length) + Math.max(1, pending.length);
-    const canvas = document.createElement("canvas");
-    canvas.width = 1100;
-    canvas.height = 300 + totalRows * 38;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.fillStyle = "#0F2942";
-    ctx.fillRect(0, 0, 1100, 110);
-    ctx.fillStyle = "#FCD34D";
-    ctx.font = "bold 26px Georgia, serif";
-    ctx.textAlign = "center";
-    ctx.fillText("EMPHSS BAWLI — CLASS FEE STATUS LIST", 550, 48);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "bold 16px Arial, sans-serif";
-    ctx.fillText(
-      `Class: All Classes  •  Generated ${new Date().toISOString().slice(0, 10)}`,
-      550,
-      82
-    );
-
-    let y = 140;
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#047857";
-    ctx.font = "bold 19px Arial, sans-serif";
-    ctx.fillText(`SECTION 1: FEE CLEARED / UP-TO-DATE (${cleared.length})`, 40, y);
-    y += 28;
-    ctx.font = "15px Arial, sans-serif";
-    for (const s of cleared) {
-      ctx.fillStyle = "#ECFDF5";
-      ctx.fillRect(40, y - 18, 1020, 30);
-      ctx.fillStyle = "#0F2942";
-      ctx.fillText(`${s.name} (${s.className} • ${s.refId})`, 52, y + 2);
-      ctx.textAlign = "right";
-      ctx.fillStyle = "#047857";
-      ctx.fillText(`Paid upto ${s.paidUpto} ✓`, 1046, y + 2);
-      ctx.textAlign = "left";
-      y += 34;
-    }
-
-    y += 24;
-    ctx.fillStyle = "#BE123C";
-    ctx.font = "bold 19px Arial, sans-serif";
-    ctx.fillText(`SECTION 2: PENDING FEE — PLEASE VISIT FEE OFFICE (${pending.length})`, 40, y);
-    y += 28;
-    ctx.font = "15px Arial, sans-serif";
-    for (const s of pending) {
-      ctx.fillStyle = "#FFF1F2";
-      ctx.fillRect(40, y - 18, 1020, 30);
-      ctx.fillStyle = "#0F2942";
-      ctx.fillText(`${s.name} (${s.className} • ${s.refId})`, 52, y + 2);
-      ctx.textAlign = "right";
-      ctx.fillStyle = "#BE123C";
-      ctx.fillText(
-        `Paid upto ${s.paidUpto} • ${s.dueMonths} mo(s) due`,
-        1046,
-        y + 2
+    let active = true;
+    (async () => {
+      const filtered = demoKhalidStudents.filter(
+        (s) => jpgClassFilter === "ALL" || s.className === jpgClassFilter
       );
-      ctx.textAlign = "left";
-      y += 34;
-    }
+      const cleared = filtered.filter((s) => s.dueAmount === 0);
+      const pending = filtered.filter((s) => s.dueAmount > 0);
+      const totalRows = Math.max(1, cleared.length) + Math.max(1, pending.length);
+      const canvas = document.createElement("canvas");
+      canvas.width = 1140;
+      canvas.height = 380 + totalRows * 42;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
 
-    setJpgPreviewUrl(canvas.toDataURL("image/jpeg", 0.93));
-  }, [view, demoKhalidStudents]);
+      ctx.fillStyle = "#FAF8F4";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "#0F2942";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+      ctx.strokeStyle = "#D97706";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
+
+      ctx.fillStyle = "#0F2942";
+      ctx.fillRect(30, 30, canvas.width - 60, 150);
+
+      try {
+        const logo = new Image();
+        logo.crossOrigin = "anonymous";
+        await new Promise<void>((res, rej) => {
+          logo.onload = () => res();
+          logo.onerror = () => rej();
+          logo.src = "/emphss-crest-v3.png?v=5";
+        });
+        ctx.drawImage(logo, 58, 44, 120, 120);
+      } catch {
+        // ignore
+      }
+
+      ctx.fillStyle = "#FCD34D";
+      ctx.font = "bold 27px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 620, 82);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 17px Arial, sans-serif";
+      ctx.fillText(
+        "Bawli, Saaj, Thana Mandi, Rajouri (J&K)  •  OFFICIAL CLASS FEE STATUS LIST",
+        620,
+        116
+      );
+      ctx.fillStyle = "#CBD5E1";
+      ctx.font = "600 15px Arial, sans-serif";
+      ctx.fillText(
+        `Class: ${jpgClassFilter === "ALL" ? "All Classes" : jpgClassFilter}   •   Date: ${new Date().toISOString().slice(0, 10)}`,
+        620,
+        148
+      );
+
+      let y = 224;
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#047857";
+      ctx.font = "bold 19px Arial, sans-serif";
+      ctx.fillText(`SECTION 1: FEE CLEARED / UP-TO-DATE (${cleared.length})`, 54, y);
+      y += 30;
+      ctx.font = "bold 15px Arial, sans-serif";
+      if (cleared.length === 0) {
+        ctx.fillStyle = "#64748B";
+        ctx.fillText("No students in this list.", 64, y);
+        y += 36;
+      } else {
+        for (const s of cleared) {
+          ctx.fillStyle = "#ECFDF5";
+          ctx.fillRect(54, y - 20, canvas.width - 108, 34);
+          ctx.strokeStyle = "#A7F3D0";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(54, y - 20, canvas.width - 108, 34);
+          ctx.fillStyle = "#0F2942";
+          ctx.fillText(
+            `${s.name} (C/O ${s.fatherName})  •  ${s.className}  •  ${s.refId}`,
+            68,
+            y + 3
+          );
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#047857";
+          ctx.fillText(`Paid upto ${s.paidUpto} ✓`, canvas.width - 68, y + 3);
+          ctx.textAlign = "left";
+          y += 40;
+        }
+      }
+
+      y += 24;
+      ctx.fillStyle = "#BE123C";
+      ctx.font = "bold 19px Arial, sans-serif";
+      ctx.fillText(`SECTION 2: PENDING FEE — PLEASE VISIT FEE OFFICE (${pending.length})`, 54, y);
+      y += 30;
+      ctx.font = "bold 15px Arial, sans-serif";
+      if (pending.length === 0) {
+        ctx.fillStyle = "#047857";
+        ctx.fillText("All students cleared!", 64, y);
+      } else {
+        for (const s of pending) {
+          ctx.fillStyle = "#FFF1F2";
+          ctx.fillRect(54, y - 20, canvas.width - 108, 34);
+          ctx.strokeStyle = "#FECDD3";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(54, y - 20, canvas.width - 108, 34);
+          ctx.fillStyle = "#0F2942";
+          ctx.fillText(
+            `${s.name} (C/O ${s.fatherName})  •  ${s.className}  •  ${s.refId}`,
+            68,
+            y + 3
+          );
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#BE123C";
+          ctx.fillText(
+            `Paid upto ${s.paidUpto}  •  ${s.dueMonths} mo(s) due`,
+            canvas.width - 68,
+            y + 3
+          );
+          ctx.textAlign = "left";
+          y += 40;
+        }
+      }
+
+      if (active) {
+        setJpgPreviewUrl(canvas.toDataURL("image/jpeg", 0.94));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [view, demoKhalidStudents, jpgClassFilter]);
 
   function handleConfirm(e: React.FormEvent) {
     e.preventDefault();
@@ -623,16 +693,32 @@ export default function ConcessionDemoClient() {
                   Public-safe 2-section image: Section 1 Cleared ✓ &amp; Section 2 Pending
                 </p>
               </div>
-              {jpgPreviewUrl && (
-                <a
-                  href={jpgPreviewUrl}
-                  download="EMPHSS-Fee-Status-Demo.jpg"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Download Class List (JPG)</span>
-                </a>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-36">
+                  <CustomSelect
+                    size="sm"
+                    ariaLabel="Select Class"
+                    value={jpgClassFilter}
+                    onChange={setJpgClassFilter}
+                    options={[
+                      { value: "ALL", label: "All Classes" },
+                      { value: "Class 6th", label: "Class 6th" },
+                      { value: "Class 8th", label: "Class 8th" },
+                      { value: "Class 10th", label: "Class 10th" },
+                    ]}
+                  />
+                </div>
+                {jpgPreviewUrl && (
+                  <a
+                    href={jpgPreviewUrl}
+                    download={`EMPHSS-Fee-Status-${jpgClassFilter}.jpg`}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download Class List (JPG)</span>
+                  </a>
+                )}
+              </div>
             </div>
             {jpgPreviewUrl && (
               <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm">

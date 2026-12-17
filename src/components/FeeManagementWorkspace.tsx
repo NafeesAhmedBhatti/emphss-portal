@@ -156,7 +156,7 @@ function monthLabel(m: string): string {
 }
 
 const INPUT_CLS =
-  "h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-[#0F2942] outline-none placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942]";
+  "h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-[#0F2942] outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942]";
 
 function Field({
   label,
@@ -281,6 +281,7 @@ export function FeeManagementWorkspace({
       id: string;
       referenceId: string;
       studentName: string;
+      fatherName?: string;
       currentClass: string;
       rollNumber?: number;
       previousBalance?: number;
@@ -1288,7 +1289,7 @@ export function FeeManagementWorkspace({
                           value={payAmount}
                           onChange={(e) => setPayAmount(e.target.value)}
                           placeholder="e.g. 1800"
-                          className="h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-lg font-extrabold text-[#0F2942] placeholder:text-sm placeholder:font-semibold placeholder:text-slate-400 outline-none focus:border-[#0F2942]"
+                          className="h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-lg font-extrabold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 outline-none focus:border-[#0F2942]"
                         />
                       </Field>
 
@@ -1731,11 +1732,15 @@ export function FeeManagementWorkspace({
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
+                          const fatherMap = new Map(
+                            setupStudents.map((s) => [s.id, s.fatherName || ""])
+                          );
                           const byStu = new Map<
                             string,
                             {
                               name: string;
+                              fatherName: string;
                               refId: string;
                               className: string;
                               paidUpto: string;
@@ -1753,6 +1758,7 @@ export function FeeManagementWorkspace({
                             }
                             const cur = byStu.get(b.studentId) || {
                               name: b.studentNameSnapshot,
+                              fatherName: fatherMap.get(b.studentId) || "",
                               refId: b.referenceIdSnapshot,
                               className: cls,
                               paidUpto: "—",
@@ -1769,88 +1775,133 @@ export function FeeManagementWorkspace({
                             byStu.set(b.studentId, cur);
                           }
                           const allStu = Array.from(byStu.values());
-                          const cleared = allStu.filter((s) => s.dueAmount === 0).slice(0, 22);
+                          const cleared = allStu.filter((s) => s.dueAmount === 0).slice(0, 24);
                           const pending = allStu
                             .filter((s) => s.dueAmount > 0)
                             .sort((a, b) => b.dueAmount - a.dueAmount)
-                            .slice(0, 25);
+                            .slice(0, 28);
 
                           const totalRows = Math.max(1, cleared.length) + Math.max(1, pending.length);
                           const canvas = document.createElement("canvas");
-                          canvas.width = 1100;
-                          canvas.height = 300 + totalRows * 38;
+                          canvas.width = 1140;
+                          canvas.height = 380 + totalRows * 42;
                           const ctx = canvas.getContext("2d");
                           if (!ctx) return;
-                          ctx.fillStyle = "#FFFFFF";
+
+                          ctx.fillStyle = "#FAF8F4";
                           ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+                          // Royal Navy & Gold Outer Double Border
+                          ctx.strokeStyle = "#0F2942";
+                          ctx.lineWidth = 6;
+                          ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+                          ctx.strokeStyle = "#D97706";
+                          ctx.lineWidth = 2;
+                          ctx.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
+
+                          // Royal Header Banner
                           ctx.fillStyle = "#0F2942";
-                          ctx.fillRect(0, 0, 1100, 110);
+                          ctx.fillRect(30, 30, canvas.width - 60, 150);
+
+                          try {
+                            const logo = new Image();
+                            logo.crossOrigin = "anonymous";
+                            await new Promise<void>((res, rej) => {
+                              logo.onload = () => res();
+                              logo.onerror = () => rej();
+                              logo.src = "/emphss-crest-v3.png?v=5";
+                            });
+                            ctx.drawImage(logo, 58, 44, 120, 120);
+                          } catch {
+                            // ignore logo error
+                          }
+
                           ctx.fillStyle = "#FCD34D";
-                          ctx.font = "bold 26px Georgia, serif";
+                          ctx.font = "bold 27px Georgia, serif";
                           ctx.textAlign = "center";
-                          ctx.fillText("EMPHSS BAWLI — CLASS FEE STATUS LIST", 550, 48);
+                          ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 620, 82);
                           ctx.fillStyle = "#FFFFFF";
-                          ctx.font = "bold 16px Arial, sans-serif";
+                          ctx.font = "bold 17px Arial, sans-serif";
                           ctx.fillText(
-                            `Class: ${summaryClassFilter === "ALL" ? "All Classes" : summaryClassFilter}  •  Generated ${new Date().toISOString().slice(0, 10)}`,
-                            550,
-                            82
+                            "Bawli, Saaj, Thana Mandi, Rajouri (J&K)  •  OFFICIAL CLASS FEE STATUS LIST",
+                            620,
+                            116
+                          );
+                          ctx.fillStyle = "#CBD5E1";
+                          ctx.font = "600 15px Arial, sans-serif";
+                          ctx.fillText(
+                            `Class: ${summaryClassFilter === "ALL" ? "All Classes" : `Class ${summaryClassFilter}`}   •   Date: ${new Date().toISOString().slice(0, 10)}`,
+                            620,
+                            148
                           );
 
-                          let y = 140;
+                          let y = 224;
                           ctx.textAlign = "left";
                           ctx.fillStyle = "#047857";
                           ctx.font = "bold 19px Arial, sans-serif";
-                          ctx.fillText(`SECTION 1: FEE CLEARED / UP-TO-DATE (${cleared.length})`, 40, y);
-                          y += 28;
-                          ctx.font = "15px Arial, sans-serif";
+                          ctx.fillText(`SECTION 1: FEE CLEARED / UP-TO-DATE (${cleared.length})`, 54, y);
+                          y += 30;
+                          ctx.font = "bold 15px Arial, sans-serif";
                           if (cleared.length === 0) {
                             ctx.fillStyle = "#64748B";
-                            ctx.fillText("No students in this list yet.", 48, y);
-                            y += 32;
+                            ctx.fillText("No students in this list yet.", 64, y);
+                            y += 36;
                           } else {
                             for (const s of cleared) {
                               ctx.fillStyle = "#ECFDF5";
-                              ctx.fillRect(40, y - 18, 1020, 30);
+                              ctx.fillRect(54, y - 20, canvas.width - 108, 34);
+                              ctx.strokeStyle = "#A7F3D0";
+                              ctx.lineWidth = 1;
+                              ctx.strokeRect(54, y - 20, canvas.width - 108, 34);
                               ctx.fillStyle = "#0F2942";
-                              ctx.fillText(`${s.name} (${s.className} • ${s.refId})`, 52, y + 2);
+                              ctx.fillText(
+                                `${s.name}${s.fatherName ? ` (C/O ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
+                                68,
+                                y + 3
+                              );
                               ctx.textAlign = "right";
                               ctx.fillStyle = "#047857";
-                              ctx.fillText(`Paid upto ${s.paidUpto} ✓`, 1046, y + 2);
+                              ctx.fillText(`Paid upto ${s.paidUpto} ✓`, canvas.width - 68, y + 3);
                               ctx.textAlign = "left";
-                              y += 34;
+                              y += 40;
                             }
                           }
 
                           y += 24;
                           ctx.fillStyle = "#BE123C";
                           ctx.font = "bold 19px Arial, sans-serif";
-                          ctx.fillText(`SECTION 2: PENDING FEE — PLEASE VISIT FEE OFFICE (${pending.length})`, 40, y);
-                          y += 28;
-                          ctx.font = "15px Arial, sans-serif";
+                          ctx.fillText(`SECTION 2: PENDING FEE — PLEASE VISIT FEE OFFICE (${pending.length})`, 54, y);
+                          y += 30;
+                          ctx.font = "bold 15px Arial, sans-serif";
                           if (pending.length === 0) {
                             ctx.fillStyle = "#047857";
-                            ctx.fillText("All students cleared!", 48, y);
+                            ctx.fillText("All students cleared!", 64, y);
                           } else {
                             for (const s of pending) {
                               ctx.fillStyle = "#FFF1F2";
-                              ctx.fillRect(40, y - 18, 1020, 30);
+                              ctx.fillRect(54, y - 20, canvas.width - 108, 34);
+                              ctx.strokeStyle = "#FECDD3";
+                              ctx.lineWidth = 1;
+                              ctx.strokeRect(54, y - 20, canvas.width - 108, 34);
                               ctx.fillStyle = "#0F2942";
-                              ctx.fillText(`${s.name} (${s.className} • ${s.refId})`, 52, y + 2);
+                              ctx.fillText(
+                                `${s.name}${s.fatherName ? ` (C/O ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
+                                68,
+                                y + 3
+                              );
                               ctx.textAlign = "right";
                               ctx.fillStyle = "#BE123C";
                               ctx.fillText(
-                                `Paid upto ${s.paidUpto} • ${s.dueMonths} mo(s) due`,
-                                1046,
-                                y + 2
+                                `Paid upto ${s.paidUpto}  •  ${s.dueMonths} mo(s) due`,
+                                canvas.width - 68,
+                                y + 3
                               );
                               ctx.textAlign = "left";
-                              y += 34;
+                              y += 40;
                             }
                           }
 
-                          const url = canvas.toDataURL("image/jpeg", 0.93);
+                          const url = canvas.toDataURL("image/jpeg", 0.94);
                           const a = document.createElement("a");
                           a.href = url;
                           a.download = `EMPHSS-Fee-Status-${summaryClassFilter}.jpg`;

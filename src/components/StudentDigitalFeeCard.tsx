@@ -117,13 +117,25 @@ async function downloadReceiptJpg(
   // Header Banner
   ctx.fillStyle = "#0F2942";
   ctx.fillRect(30, 30, 840, 120);
+  try {
+    const logo = new Image();
+    logo.crossOrigin = "anonymous";
+    await new Promise<void>((res, rej) => {
+      logo.onload = () => res();
+      logo.onerror = () => rej();
+      logo.src = "/emphss-crest-v3.png?v=5";
+    });
+    ctx.drawImage(logo, 48, 44, 92, 92);
+  } catch {
+    // ignore
+  }
   ctx.fillStyle = "#FCD34D";
-  ctx.font = "bold 24px Georgia, serif";
+  ctx.font = "bold 22px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 450, 76);
+  ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 485, 76);
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 17px Arial, sans-serif";
-  ctx.fillText("Bawli, Saaj, Thana Mandi, Rajouri (J&K) • OFFICIAL FEE RECEIPT", 450, 114);
+  ctx.font = "bold 16px Arial, sans-serif";
+  ctx.fillText("Bawli, Saaj, Thana Mandi, Rajouri (J&K) • OFFICIAL FEE RECEIPT", 485, 114);
 
   // Receipt No & Status
   ctx.textAlign = "left";
