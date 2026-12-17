@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { cachedFetchJson } from "@/lib/client-fetch";
 import {
   ArrowUpRight,
   Award,
@@ -365,12 +366,12 @@ export function GlobalNotificationWatcher() {
     if (typeof window === "undefined") return;
     try {
       const savedToken = window.localStorage.getItem("emphss_student_token");
-      const res = await fetch("/api/notifications", {
-        cache: "no-store",
-        headers: savedToken ? { "x-emphss-student-token": savedToken } : {},
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data = await cachedFetchJson<any>("/api/notifications", {
+        ttlMs: 12_000,
+        headers: savedToken ? { "x-emphss-student-token": savedToken } : undefined,
       });
-      if (!res.ok) return;
-      const data = await res.json();
+      if (!data) return;
       const role = data.identity?.role || "guest";
       const myStudentRef = (data.identity?.studentReferenceId || "")
         .trim()
@@ -1041,12 +1042,12 @@ export function NotificationBellButton({
     if (typeof window === "undefined") return;
     try {
       const savedToken = window.localStorage.getItem("emphss_student_token");
-      const res = await fetch("/api/notifications", {
-        cache: "no-store",
-        headers: savedToken ? { "x-emphss-student-token": savedToken } : {},
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data = await cachedFetchJson<any>("/api/notifications", {
+        ttlMs: 12_000,
+        headers: savedToken ? { "x-emphss-student-token": savedToken } : undefined,
       });
-      if (!res.ok) return;
-      const data = await res.json();
+      if (!data) return;
       if (Array.isArray(data.notifications)) {
         const role = data.identity?.role || "guest";
         const myStudentRef = (data.identity?.studentReferenceId || "")

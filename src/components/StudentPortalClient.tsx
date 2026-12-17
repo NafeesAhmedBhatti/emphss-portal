@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { cachedFetchJson } from "@/lib/client-fetch";
 import {
   AlertCircle,
   ArrowRight,
@@ -223,13 +224,13 @@ export function StudentPortalClient({
 
   useEffect(() => {
     let active = true;
-    fetch("/api/students/me", {
-      cache: "no-store",
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    cachedFetchJson<any>("/api/students/me", {
+      ttlMs: 15_000,
       headers: getStudentAuthHeaders(),
     })
-      .then((res) => res.json())
       .then((data) => {
-        if (!active) return;
+        if (!active || !data) return;
         if (data.student) {
           persistStudentLocally(data.student, data.studentToken);
           setStudent(data.student);

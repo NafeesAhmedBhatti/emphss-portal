@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { cachedFetchJson } from "@/lib/client-fetch";
 import {
   ArrowRight,
   BookOpen,
@@ -849,12 +850,14 @@ export function DailyLearningCorner() {
         typeof window !== "undefined"
           ? window.localStorage.getItem("emphss_student_token")
           : null;
-      const res = await fetch("/api/quiz-leaderboard", {
-        cache: "no-store",
-        headers: savedToken ? { "x-emphss-student-token": savedToken } : {},
-      });
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await cachedFetchJson<{ leaderboard?: LeaderboardEntry[] }>(
+        "/api/quiz-leaderboard",
+        {
+          ttlMs: 20_000,
+          headers: savedToken ? { "x-emphss-student-token": savedToken } : undefined,
+        }
+      );
+      if (!data) return;
       setLeaderboard(data.leaderboard || []);
     } catch {
       // ignore
@@ -873,11 +876,10 @@ export function DailyLearningCorner() {
         ? window.localStorage.getItem("emphss_student_token")
         : null;
     if (savedToken) {
-      fetch("/api/students/me", {
-        cache: "no-store",
+      cachedFetchJson<{ student?: { currentClass?: string } }>("/api/students/me", {
+        ttlMs: 15_000,
         headers: { "x-emphss-student-token": savedToken },
       })
-        .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (d?.student?.currentClass) {
             setStudentClass(String(d.student.currentClass));

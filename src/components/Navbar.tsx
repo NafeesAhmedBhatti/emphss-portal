@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { cachedFetchJson } from "@/lib/client-fetch";
 import { NotificationBellButton } from "@/components/NotificationCenter";
 
 interface ActiveStudentBadge {
@@ -68,13 +69,16 @@ export function Navbar() {
       // Skip unnecessary server query if visitor has never logged in as a student
       if (!savedToken && !hasStudent) return;
 
-      fetch("/api/students/me", {
-        cache: "no-store",
-        headers: savedToken ? { "x-emphss-student-token": savedToken } : {},
-      })
-        .then((res) => res.json())
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      cachedFetchJson<any>(
+        "/api/students/me",
+        {
+          ttlMs: 15_000,
+          headers: savedToken ? { "x-emphss-student-token": savedToken } : undefined,
+        }
+      )
         .then((data) => {
-          if (!mounted) return;
+          if (!mounted || !data) return;
           if (data.student) {
             if (typeof window !== "undefined") {
               window.localStorage.setItem("emphss_has_student", "1");

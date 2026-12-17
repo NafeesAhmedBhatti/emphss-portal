@@ -553,6 +553,31 @@ export function TeacherPortalClient({
     return /record|office|administrative/i.test(activeTeacher.roleSummary || "");
   }, [activeTeacher]);
 
+  // Silently warm up lazy tab chunks in the background after initial paint so switching tabs is instant
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void import("@/components/IdCardPreview");
+      void import("@/components/TeacherLeavePanel");
+      void import("@/components/TeacherSalaryPanel");
+      void import("@/components/TeacherHomeworkPanel");
+      void import("@/components/AwardRollClient");
+      void import("@/components/ClassMarksCardsPanel");
+      if (canAccessCertificates) {
+        void import("@/components/RecordCertificateQueuePanel");
+      }
+      if (canAccessSchoolMonitor) {
+        void import("@/components/SchoolMonitoringTab");
+      }
+      if (canMonitorFinance) {
+        void import("@/components/AdminFeesBudgetHub");
+      }
+      if (canAccessSchoolMonitor || canMonitorFinance) {
+        void import("@/components/AdmissionsManagerClient");
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [canAccessCertificates, canAccessSchoolMonitor, canMonitorFinance]);
+
   function selectActiveTeacher(id: string) {
     const target = teachers.find((t) => t.id === id);
     if (!target) return;
@@ -1609,8 +1634,8 @@ export function TeacherPortalClient({
                   }`}
                 >
                   {/* Floating animated ambient orbs & twinkling stars */}
-                  <div className="emphss-float pointer-events-none absolute -top-16 -right-12 h-48 w-48 rounded-full bg-amber-400/20 blur-3xl" />
-                  <div className="emphss-float-delayed pointer-events-none absolute -bottom-16 -left-12 h-48 w-48 rounded-full bg-sky-400/20 blur-3xl" />
+                  <div className="emphss-float pointer-events-none absolute -top-16 -right-12 h-48 w-48 rounded-full bg-amber-400/20 blur-2xl" />
+                  <div className="emphss-float-delayed pointer-events-none absolute -bottom-16 -left-12 h-48 w-48 rounded-full bg-sky-400/20 blur-2xl" />
                   <div className="emphss-twinkle pointer-events-none absolute top-5 right-1/4 h-2 w-2 rounded-full bg-amber-300/80 shadow-[0_0_10px_#fbbf24]" />
                   <div className="emphss-twinkle pointer-events-none absolute bottom-6 left-1/3 h-2 w-2 rounded-full bg-emerald-300/75 shadow-[0_0_10px_#34d399]" />
 

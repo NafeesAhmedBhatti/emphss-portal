@@ -131,7 +131,16 @@ export default async function TeacherDashboardPage({
     photoData: null,
   }));
 
-  // Never expose teacher PII (mobile/address/parents/photo) to an unbound shared-passcode session
+  const adminRequestedTeacherId =
+    session.role === "admin" && resolvedSearchParams.teacherId
+      ? teachers.find((t) => t.id === resolvedSearchParams.teacherId)?.id ?? ""
+      : "";
+
+  const primaryTeacherId =
+    adminRequestedTeacherId || verifiedTeacher?.id || teachers[0]?.id || "";
+
+  // Never expose teacher PII (mobile/address/parents/photo) to an unbound shared-passcode session,
+  // and only serialize base64 photoData for the active teacher to keep initial payload fast.
   const serializedTeachers = teachers.map(
     ({ pinHash, enrollmentCodeHash, enrollmentCodeExpiresAt, ...t }) => {
       const hasPin = Boolean(pinHash);
@@ -155,17 +164,13 @@ export default async function TeacherDashboardPage({
       }
       return {
         ...t,
+        photoData: t.id === primaryTeacherId ? t.photoData : null,
         hasPin,
         hasEnrollmentCode,
         createdAt: t.createdAt.toISOString(),
       };
     }
   );
-
-  const adminRequestedTeacherId =
-    session.role === "admin" && resolvedSearchParams.teacherId
-      ? teachers.find((t) => t.id === resolvedSearchParams.teacherId)?.id ?? ""
-      : "";
 
   return (
     <TeacherPortalClient
