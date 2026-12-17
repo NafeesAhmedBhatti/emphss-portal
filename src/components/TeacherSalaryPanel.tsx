@@ -636,33 +636,7 @@ export default function TeacherSalaryPanel({
   if (mode === "my-salary") {
     const myRow = staff[0];
     return (
-      <div className="space-y-4">
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400">
-                <Banknote className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                  My Monthly Salary
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  1 Free Leave/Month • Automatic Punctuality &amp; Leave Summary
-                </p>
-              </div>
-            </div>
-            <div className="w-44">
-              <CustomSelect
-                ariaLabel="Select Month"
-                value={billingMonth}
-                onChange={(v) => setBillingMonth(v)}
-                options={monthOptions}
-              />
-            </div>
-          </div>
-        </div>
-
+      <div className="space-y-4 pb-24">
         {loading ? (
           <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center">
             <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#0F2942]" />
@@ -673,14 +647,39 @@ export default function TeacherSalaryPanel({
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Net Payable Hero Card */}
-            <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] to-[#173B5E] p-5 text-white shadow-md">
+            {/* Unified My Monthly Salary & Net Payable Hero Card */}
+            <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] to-[#173B5E] p-4 sm:p-5 text-white shadow-md space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/10 pb-3.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-amber-300">
+                    <Banknote className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-heading text-sm sm:text-base font-extrabold text-white">
+                      My Monthly Salary
+                    </h2>
+                    <p className="text-[10.5px] text-blue-100/75">
+                      1 Free Leave &amp; 1 Free Punctuality Warning / Month
+                    </p>
+                  </div>
+                </div>
+                <div className="w-40 sm:w-44 text-slate-900">
+                  <CustomSelect
+                    size="sm"
+                    ariaLabel="Select Month"
+                    value={billingMonth}
+                    onChange={(v) => setBillingMonth(v)}
+                    options={monthOptions}
+                  />
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[11px] font-bold tracking-wider text-amber-300 uppercase">
                     {formatMonthTitle(billingMonth)} • Net Payable Salary
                   </p>
-                  <p className="mt-1 text-3xl font-black tracking-tight">
+                  <p className="mt-0.5 text-3xl font-black tracking-tight">
                     {myRow.teacher.monthlySalary > 0
                       ? fmt(myRow.breakdown.netPayable)
                       : "Not Set Yet"}
@@ -698,7 +697,7 @@ export default function TeacherSalaryPanel({
                 )}
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
                 <div className="rounded-2xl bg-white/10 p-2.5">
                   <p className="text-[10px] text-blue-100/80">Base Salary</p>
                   <p className="mt-0.5 font-extrabold">{fmt(myRow.breakdown.baseSalary)}</p>
@@ -739,10 +738,27 @@ export default function TeacherSalaryPanel({
                     <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
                       Attendance &amp; Deduction Details ({formatMonthTitle(billingMonth)})
                     </h3>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-600">
-                      Free Leave: {myRow.breakdown.freeLeaveDays} / 1 Used
-                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-600">
+                        Free Leave: {myRow.breakdown.freeLeaveDays}/1
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                          lateCount + earlyCount > 0
+                            ? "bg-amber-100 text-amber-900"
+                            : "bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        Warning: {Math.min(1, lateCount + earlyCount)}/1
+                      </span>
+                    </div>
                   </div>
+
+                  {lateCount + earlyCount === 1 && (
+                    <div className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-900">
+                      ⚠️ Punctuality Warning (1st Free — ₹0 Cut): Your 1st Late Arrival / Early Leave this month had no deduction. Any further late arrival or early leave this month will be deducted.
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 text-center">
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2.5">
@@ -1517,14 +1533,33 @@ export default function TeacherSalaryPanel({
               )}
             </div>
 
-            {liveHalfDayPreview && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
-                School Timing {formatTime12h(schoolStart)}–{formatTime12h(schoolEnd)} → Missed{" "}
-                <strong>{liveHalfDayPreview.missedMinutes} mins</strong> out of{" "}
-                {liveHalfDayPreview.totalMinutes} mins → Auto Deduction:{" "}
-                <strong className="text-rose-700">{fmt(liveHalfDayPreview.deductionAmount)}</strong>
-              </div>
-            )}
+            {liveHalfDayPreview && (() => {
+              const targetRow = staff.find((r) => r.teacher.id === adjTeacherId);
+              const existingPunc = (targetRow?.adjustments || []).filter(
+                (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
+              ).length;
+              const isWarning = existingPunc === 0;
+              return (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+                  School Timing {formatTime12h(schoolStart)}–{formatTime12h(schoolEnd)} → Missed{" "}
+                  <strong>{liveHalfDayPreview.missedMinutes} mins</strong> out of{" "}
+                  {liveHalfDayPreview.totalMinutes} mins →{" "}
+                  {isWarning ? (
+                    <span className="text-emerald-800">
+                      1st Warning This Month → ₹0 Cut (Next one will deduct{" "}
+                      {fmt(liveHalfDayPreview.deductionAmount)})
+                    </span>
+                  ) : (
+                    <>
+                      Auto Deduction:{" "}
+                      <strong className="text-rose-700">
+                        {fmt(liveHalfDayPreview.deductionAmount)}
+                      </strong>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="flex flex-wrap items-center gap-2">
               <input

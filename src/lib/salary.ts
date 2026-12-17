@@ -225,8 +225,11 @@ export function computeMonthlySalaryBreakdown(params: {
   const fullDayDeduction = Math.round(chargeableFullDays * (baseSalary / daysInMonth));
 
   const halfDayCount = params.halfDayDeductions.length;
+  // Rule: 1st Late Arrival / Early Leave per month is a FREE Warning (₹0 cut)!
+  // Deductions start from the 2nd Late Arrival / Early Leave onwards.
+  const chargeableHalfDays = params.halfDayDeductions.slice(1);
   const halfDayDeduction = Math.round(
-    params.halfDayDeductions.reduce((acc, v) => acc + Math.max(0, v), 0)
+    chargeableHalfDays.reduce((acc, v) => acc + Math.max(0, v), 0)
   );
 
   const advanceDeduction = Math.round(

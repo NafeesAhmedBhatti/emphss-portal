@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, User, Wallet } from "lucide-react";
+import { CheckCircle2, Download, FileCheck2, ImageIcon, User, Wallet } from "lucide-react";
 import {
   StudentDigitalFeeCard,
   type ParentCardData,
@@ -28,7 +28,9 @@ const MONTHS = [
 ];
 
 export default function ConcessionDemoClient() {
-  const [view, setView] = useState<"aaqib" | "parent">("aaqib");
+  const [view, setView] = useState<"aaqib" | "parent" | "jpg" | "khalid">("aaqib");
+  const [khalidSearch, setKhalidSearch] = useState("");
+  const [jpgPreviewUrl, setJpgPreviewUrl] = useState("");
 
   // Real Fee State (mirrors FeeBill + FeePayment)
   const [febPaid, setFebPaid] = useState(0);
@@ -189,6 +191,129 @@ export default function ConcessionDemoClient() {
 
   const [statusBanner, setStatusBanner] = useState("");
 
+  const demoKhalidStudents = useMemo(
+    () => [
+      {
+        studentId: "stu-1",
+        name: "Aayat Fatima",
+        refId: "EMPHSS-042",
+        className: "Class 6th",
+        paidUpto: febDue === 0 ? "2027-02" : "2027-01",
+        dueMonths: febDue === 0 ? 0 : 1,
+        dueAmount: febDue,
+      },
+      {
+        studentId: "stu-2",
+        name: "Zainab Tariq",
+        refId: "EMPHSS-019",
+        className: "Class 6th",
+        paidUpto: "2026-12",
+        dueMonths: 0,
+        dueAmount: 0,
+      },
+      {
+        studentId: "stu-3",
+        name: "Hamza Bhatti",
+        refId: "EMPHSS-055",
+        className: "Class 6th",
+        paidUpto: "2026-10",
+        dueMonths: 2,
+        dueAmount: 4000,
+      },
+      {
+        studentId: "stu-4",
+        name: "Sana Kouser",
+        refId: "EMPHSS-071",
+        className: "Class 8th",
+        paidUpto: "2026-12",
+        dueMonths: 0,
+        dueAmount: 0,
+      },
+      {
+        studentId: "stu-5",
+        name: "Bilal Ahmed",
+        refId: "EMPHSS-088",
+        className: "Class 10th",
+        paidUpto: "2026-09",
+        dueMonths: 3,
+        dueAmount: 6600,
+      },
+    ],
+    [febDue]
+  );
+
+  useEffect(() => {
+    if (view !== "jpg" || typeof document === "undefined") return;
+    const cleared = demoKhalidStudents.filter((s) => s.dueAmount === 0);
+    const pending = demoKhalidStudents.filter((s) => s.dueAmount > 0);
+    const totalRows = Math.max(1, cleared.length) + Math.max(1, pending.length);
+    const canvas = document.createElement("canvas");
+    canvas.width = 1100;
+    canvas.height = 300 + totalRows * 38;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#0F2942";
+    ctx.fillRect(0, 0, 1100, 110);
+    ctx.fillStyle = "#FCD34D";
+    ctx.font = "bold 26px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText("EMPHSS BAWLI — CLASS FEE STATUS LIST", 550, 48);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 16px Arial, sans-serif";
+    ctx.fillText(
+      `Class: All Classes  •  Generated ${new Date().toISOString().slice(0, 10)}`,
+      550,
+      82
+    );
+
+    let y = 140;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#047857";
+    ctx.font = "bold 19px Arial, sans-serif";
+    ctx.fillText(`SECTION 1: FEE CLEARED / UP-TO-DATE (${cleared.length})`, 40, y);
+    y += 28;
+    ctx.font = "15px Arial, sans-serif";
+    for (const s of cleared) {
+      ctx.fillStyle = "#ECFDF5";
+      ctx.fillRect(40, y - 18, 1020, 30);
+      ctx.fillStyle = "#0F2942";
+      ctx.fillText(`${s.name} (${s.className} • ${s.refId})`, 52, y + 2);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#047857";
+      ctx.fillText(`Paid upto ${s.paidUpto} ✓`, 1046, y + 2);
+      ctx.textAlign = "left";
+      y += 34;
+    }
+
+    y += 24;
+    ctx.fillStyle = "#BE123C";
+    ctx.font = "bold 19px Arial, sans-serif";
+    ctx.fillText(`SECTION 2: PENDING FEE — PLEASE VISIT FEE OFFICE (${pending.length})`, 40, y);
+    y += 28;
+    ctx.font = "15px Arial, sans-serif";
+    for (const s of pending) {
+      ctx.fillStyle = "#FFF1F2";
+      ctx.fillRect(40, y - 18, 1020, 30);
+      ctx.fillStyle = "#0F2942";
+      ctx.fillText(`${s.name} (${s.className} • ${s.refId})`, 52, y + 2);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#BE123C";
+      ctx.fillText(
+        `Paid upto ${s.paidUpto} • ${s.dueMonths} mo(s) due`,
+        1046,
+        y + 2
+      );
+      ctx.textAlign = "left";
+      y += 34;
+    }
+
+    setJpgPreviewUrl(canvas.toDataURL("image/jpeg", 0.93));
+  }, [view, demoKhalidStudents]);
+
   function handleConfirm(e: React.FormEvent) {
     e.preventDefault();
     setErrorBanner("");
@@ -248,30 +373,54 @@ export default function ConcessionDemoClient() {
           <span className="font-heading text-sm font-extrabold">
             EMPHSS • Fee Desk &amp; Parent Card
           </span>
-          <div className="flex items-center gap-1.5 rounded-xl bg-white/10 p-1">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-white/10 p-1">
             <button
               type="button"
               onClick={() => setView("aaqib")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${
                 view === "aaqib"
                   ? "bg-amber-400 text-[#0F2942]"
                   : "text-white/80 hover:bg-white/10"
               }`}
             >
               <Wallet className="h-3.5 w-3.5" />
-              Aaqib Sir (Fee Desk)
+              Aaqib Desk
             </button>
             <button
               type="button"
               onClick={() => setView("parent")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${
                 view === "parent"
                   ? "bg-amber-400 text-[#0F2942]"
                   : "text-white/80 hover:bg-white/10"
               }`}
             >
               <User className="h-3.5 w-3.5" />
-              Parent (Fee Card)
+              Parent Card
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("jpg")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${
+                view === "jpg"
+                  ? "bg-amber-400 text-[#0F2942]"
+                  : "text-white/80 hover:bg-white/10"
+              }`}
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              Class JPG
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("khalid")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${
+                view === "khalid"
+                  ? "bg-amber-400 text-[#0F2942]"
+                  : "text-white/80 hover:bg-white/10"
+              }`}
+            >
+              <FileCheck2 className="h-3.5 w-3.5" />
+              Khalid Check
             </button>
           </div>
         </div>
@@ -459,9 +608,93 @@ export default function ConcessionDemoClient() {
               Confirm Payment{payAmount ? ` • ${fmt(Number(payAmount) || 0)}` : ""}
             </button>
           </form>
-        ) : (
+        ) : view === "parent" ? (
           /* EXACT Parent Digital Fee Card */
           <StudentDigitalFeeCard demoData={demoParentData} />
+        ) : view === "jpg" ? (
+          /* EXACT 2-Section WhatsApp Class Fee List JPG Preview */
+          <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                  Exact Downloadable Class Fee Status JPG (WhatsApp Group)
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Public-safe 2-section image: Section 1 Cleared ✓ &amp; Section 2 Pending
+                </p>
+              </div>
+              {jpgPreviewUrl && (
+                <a
+                  href={jpgPreviewUrl}
+                  download="EMPHSS-Fee-Status-Demo.jpg"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Download Class List (JPG)</span>
+                </a>
+              )}
+            </div>
+            {jpgPreviewUrl && (
+              <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
+                <img
+                  src={jpgPreviewUrl}
+                  alt="EMPHSS Class Fee Status List JPG"
+                  className="w-full h-auto block"
+                />
+              </div>
+            )}
+          </div>
+        ) : (
+          /* EXACT Khalid Sir Student Fee Clearance Check (from RecordCertificateQueuePanel) */
+          <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                  Student Fee Clearance Check (Marks Card / TC)
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Search any student to verify if their fees are cleared before issuing Marks Card or TC
+                </p>
+              </div>
+              <input
+                type="text"
+                value={khalidSearch}
+                onChange={(e) => setKhalidSearch(e.target.value)}
+                placeholder="Search student name, ID, or class..."
+                className="w-full sm:w-64 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
+              />
+            </div>
+            <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100 bg-slate-50/50 px-3">
+              {demoKhalidStudents
+                .filter((s) =>
+                  `${s.name} ${s.refId} ${s.className}`
+                    .toLowerCase()
+                    .includes(khalidSearch.trim().toLowerCase())
+                )
+                .map((s) => (
+                  <div
+                    key={s.studentId}
+                    className="flex items-center justify-between gap-2 py-2.5 text-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-[#0F2942]">{s.name}</span>{" "}
+                      <span className="text-slate-500">
+                        ({s.className} • {s.refId})
+                      </span>
+                    </div>
+                    {s.dueAmount === 0 ? (
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-800">
+                        Fee Cleared ✓
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
+                        Pending: ₹{s.dueAmount.toLocaleString("en-IN")}
+                      </span>
+                    )}
+                  </div>
+                ))}
+            </div>
+          </div>
         )}
       </main>
     </div>

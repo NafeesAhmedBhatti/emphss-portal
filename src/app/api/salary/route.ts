@@ -445,6 +445,18 @@ export async function POST(request: Request) {
       let deductionAmount = 0;
       let financeEntryId: string | null = null;
 
+      let isFirstPunctualityWarning = false;
+      if (kind === "HALF_DAY" || kind === "LATE_ENTRY") {
+        const existingPunctuality = await prisma.teacherSalaryAdjustment.count({
+          where: {
+            teacherId,
+            billingMonth,
+            kind: { in: ["HALF_DAY", "LATE_ENTRY"] },
+          },
+        });
+        isFirstPunctualityWarning = existingPunctuality === 0;
+      }
+
       if (kind === "HALF_DAY") {
         if (parseTimeToMinutes(departureTime) === null) {
           return privateJson(
@@ -461,7 +473,7 @@ export async function POST(request: Request) {
         });
         missedMinutes = metrics.missedMinutes;
         totalMinutes = metrics.totalMinutes;
-        deductionAmount = metrics.deductionAmount;
+        deductionAmount = isFirstPunctualityWarning ? 0 : metrics.deductionAmount;
       } else if (kind === "LATE_ENTRY") {
         if (parseTimeToMinutes(departureTime) === null) {
           return privateJson(
@@ -478,7 +490,7 @@ export async function POST(request: Request) {
         });
         missedMinutes = metrics.missedMinutes;
         totalMinutes = metrics.totalMinutes;
-        deductionAmount = metrics.deductionAmount;
+        deductionAmount = isFirstPunctualityWarning ? 0 : metrics.deductionAmount;
       } else if (kind === "ADVANCE") {
         if (advanceAmount <= 0) {
           return privateJson(
@@ -544,21 +556,25 @@ export async function POST(request: Request) {
                 ? `Extra Duty / Bonus Added (${entryDate})`
                 : kind === "ADVANCE"
                   ? `By-Hand Advance Recorded (${entryDate})`
-                  : kind === "LATE_ENTRY"
-                    ? `Late Arrival Recorded (${entryDate})`
-                    : kind === "HALF_DAY"
-                      ? `Half-Day Recorded (${entryDate})`
-                      : `Extra Leave Recorded (${entryDate})`,
+                  : isFirstPunctualityWarning
+                    ? `Punctuality Warning — 1st Free (${entryDate})`
+                    : kind === "LATE_ENTRY"
+                      ? `Late Arrival Recorded (${entryDate})`
+                      : kind === "HALF_DAY"
+                        ? `Half-Day Recorded (${entryDate})`
+                        : `Extra Leave Recorded (${entryDate})`,
             message:
               kind === "BONUS"
                 ? `+₹${deductionAmount.toLocaleString("en-IN")} Bonus / Extra Duty added by ${actorName}. Updated in My Salary.`
                 : kind === "ADVANCE"
                   ? `₹${deductionAmount.toLocaleString("en-IN")} taken by hand from ${actorName}. Remaining balance updated in My Salary.`
-                  : kind === "LATE_ENTRY"
-                    ? `Arrived late at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
-                    : kind === "HALF_DAY"
-                      ? `Left early at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
-                      : `Full-day absence recorded for ${entryDate}. Updated in My Salary.`,
+                  : isFirstPunctualityWarning
+                    ? `1st Warning (${kind === "LATE_ENTRY" ? `Arrived at ${formatTime12h(departureTime)}` : `Left early at ${formatTime12h(departureTime)}`}). ₹0 deducted this time (1 free warning/month). Next late arrival or early leave will be deducted.`
+                    : kind === "LATE_ENTRY"
+                      ? `Arrived late at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
+                      : kind === "HALF_DAY"
+                        ? `Left early at ${formatTime12h(departureTime)} (${missedMinutes} mins missed). ₹${deductionAmount.toLocaleString("en-IN")} updated in My Salary.`
+                        : `Full-day absence recorded for ${entryDate}. Updated in My Salary.`,
             category: "GENERAL",
             senderName: actorName,
             linkUrl: "/teacher/dashboard",
