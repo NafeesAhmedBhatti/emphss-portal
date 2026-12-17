@@ -8,6 +8,8 @@ import {
   BarChart3,
   BookOpen,
   Check,
+  ChevronDown,
+  ChevronUp,
   CreditCard,
   KeyRound,
   Loader2,
@@ -15,6 +17,7 @@ import {
   MapPin,
   Pencil,
   Phone,
+  Search,
   Trash2,
   Unlock,
   User,
@@ -92,6 +95,8 @@ export function AdminTeachersClient({
   const [newPinValue, setNewPinValue] = useState("");
   const [pinSavingId, setPinSavingId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [idCardTeacher, setIdCardTeacher] = useState<TeacherRecord | null>(
     null
   );
@@ -271,8 +276,30 @@ export function AdminTeachersClient({
           Login tab to create their profile &amp; ID card.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {teachers.map((t) => {
+        <div className="space-y-3">
+          {/* Clean Search Bar for Mobile & Desktop */}
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search teacher by name, code, subject, or role..."
+              className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pr-4 pl-10 text-xs font-semibold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {teachers
+              .filter((t) => {
+                const q = searchQuery.trim().toLowerCase();
+                if (!q) return true;
+                return `${t.fullName} ${t.teacherCode} ${t.roleSummary} ${t.subjects} ${t.classesTaught}`
+                  .toLowerCase()
+                  .includes(q);
+              })
+              .map((t) => {
+            const isExpanded = expandedId === t.id;
             const isPrincipal =
               /\bprincipal\b/i.test(t.roleSummary || "") &&
               !/\bvice\s*principal\b/i.test(t.roleSummary || "");
@@ -283,88 +310,88 @@ export function AdminTeachersClient({
             return (
               <div
                 key={t.id}
-                className={`flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-4 shadow-xs sm:p-5 ${
+                className={`flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-3.5 shadow-xs sm:p-4 ${
                   isPrincipal
                     ? "border-amber-300 ring-1 ring-amber-200/70"
                     : "border-slate-200"
                 }`}
               >
-                <div>
-                  {/* 1. Clean Top Identity Header */}
-                  <div className="flex items-start gap-3.5">
-                    <div
-                      className={`flex h-15 w-15 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-slate-100 text-slate-400 sm:h-16 sm:w-16 ${
-                        isPrincipal
-                          ? "border-2 border-amber-500 shadow-xs"
-                          : "border border-slate-200"
-                      }`}
-                    >
-                      {t.photoData ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={t.photoData}
-                          alt={t.fullName}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <User className="h-6 w-6" />
-                      )}
+                {/* Compact Tap-to-Expand Header Row */}
+                <button
+                  type="button"
+                  onClick={() => setExpandedId(isExpanded ? null : t.id)}
+                  className="flex w-full items-center gap-3 text-left"
+                >
+                  <div
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-400 ${
+                      isPrincipal
+                        ? "border-2 border-amber-500 shadow-xs"
+                        : "border border-slate-200"
+                    }`}
+                  >
+                    {t.photoData ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={t.photoData}
+                        alt={t.fullName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <User className="h-5 w-5" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-[#0F2942] px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                        {t.teacherCode}
+                      </span>
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                          isPrincipal
+                            ? "bg-amber-100 text-amber-900"
+                            : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {t.roleSummary || "Teaching Faculty"}
+                      </span>
                     </div>
+                    <h2 className="font-heading mt-0.5 truncate text-sm font-extrabold text-[#0F2942]">
+                      {t.fullName}
+                    </h2>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-[#0F2942]">
+                    <span>{isExpanded ? "Hide" : "Manage"}</span>
+                    {isExpanded ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </div>
+                </button>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Link
-                          href={`/teacher/dashboard?teacherId=${t.id}`}
-                          className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-bold text-amber-300 transition-colors hover:bg-[#163B5E]"
-                          title={`Open ${t.fullName}'s Portal Profile`}
-                        >
-                          {t.teacherCode}
-                        </Link>
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
-                            t.isActive
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-slate-200 text-slate-600"
-                          }`}
-                        >
-                          {t.isActive ? "Active" : "Inactive"}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
-                            isPrincipal
-                              ? "bg-amber-100 text-amber-900"
-                              : "bg-slate-100 text-slate-700"
-                          }`}
-                        >
-                          {isPrincipal && (
-                            <Award className="h-3 w-3 text-amber-600" />
-                          )}
-                          {t.roleSummary || "Teaching Faculty"}
-                        </span>
-                      </div>
-
-                      <h2 className="font-heading mt-1.5 truncate text-base font-extrabold text-[#0F2942] sm:text-lg">
-                        <Link
-                          href={`/teacher/dashboard?teacherId=${t.id}`}
-                          className="transition-colors hover:text-amber-700 hover:underline"
-                          title={`Open ${t.fullName}'s Portal Profile`}
-                        >
-                          {t.fullName}
-                        </Link>
-                      </h2>
-
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                        <span className="font-bold text-amber-700">
-                          {t.qualification}
-                        </span>
-                        <a
-                          href={`tel:${t.mobileNumber}`}
-                          className="inline-flex items-center gap-1 font-bold text-slate-700 hover:text-[#0F2942] hover:underline"
-                        >
-                          <Phone className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                          {t.mobileNumber}
-                        </a>
-                      </div>
+                {isExpanded && (
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                <div>
+                  {/* 1. Open Portal Quick Link & Contact */}
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <Link
+                      href={`/teacher/dashboard?teacherId=${t.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-[#163B5E]"
+                    >
+                      <UserPlus className="h-3 w-3" />
+                      Open Portal
+                    </Link>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-bold text-amber-700">
+                        {t.qualification}
+                      </span>
+                      <a
+                        href={`tel:${t.mobileNumber}`}
+                        className="inline-flex items-center gap-1 font-bold text-slate-700 hover:text-[#0F2942] hover:underline"
+                      >
+                        <Phone className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                        {t.mobileNumber}
+                      </a>
                     </div>
                   </div>
 
@@ -526,9 +553,12 @@ export function AdminTeachersClient({
                     </form>
                   )}
                 </div>
+                </div>
+                )}
               </div>
             );
           })}
+          </div>
         </div>
       )}
 

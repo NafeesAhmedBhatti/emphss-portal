@@ -251,6 +251,28 @@ export function StudentFeeSetupPanel() {
 
   return (
     <div className="space-y-5">
+      {(successMsg || error) && (
+        <div
+          role="status"
+          className={`fixed bottom-20 left-1/2 z-50 flex w-[92vw] max-w-md -translate-x-1/2 items-center justify-between gap-2.5 rounded-2xl border px-4 py-3 text-xs font-extrabold shadow-xl sm:bottom-6 ${
+            error
+              ? "border-rose-400 bg-rose-950 text-rose-100"
+              : "border-emerald-400 bg-emerald-950 text-emerald-100"
+          }`}
+        >
+          <span className="leading-snug">{error || successMsg}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setError("");
+              setSuccessMsg("");
+            }}
+            className="shrink-0 rounded-lg bg-white/10 px-2 py-1 text-[10px] hover:bg-white/20"
+          >
+            OK
+          </button>
+        </div>
+      )}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>

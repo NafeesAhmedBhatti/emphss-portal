@@ -15,6 +15,9 @@ import {
   Trophy,
   XCircle,
 } from "lucide-react";
+import { DAILY_WORDS } from "@/data/daily-words";
+import { DAILY_FACTS } from "@/data/daily-facts";
+import { EXTRA_URDU_QUIZ } from "@/data/urdu-extra-quiz";
 
 interface GkQuestion {
   question: string;
@@ -22,18 +25,6 @@ interface GkQuestion {
   correctIndex: number;
   difficulty?: "Easy" | "Medium" | "Hard";
   explanation: string;
-}
-
-interface WordItem {
-  word: string;
-  type: string;
-  meaning: string;
-  example: string;
-}
-
-interface FactItem {
-  topic: string;
-  fact: string;
 }
 
 // Balanced School GK Question Bank (Easy + Medium + Hard across Science, J&K, India, History, Geography & Math)
@@ -714,92 +705,10 @@ const URDU_QUIZ_QUESTIONS: GkQuestion[] = [
     difficulty: "Hard",
     explanation: "علمِ فلکیات (Astronomy) میں ستاروں، سیاروں اور کہکشاؤں کا مطالعہ کیا جاتا ہے۔",
   },
-];
-
-const DAILY_WORDS: WordItem[] = [
-  {
-    word: "Perseverance",
-    type: "Noun",
-    meaning: "Continuing to try hard even when something is difficult.",
-    example: "With daily practice and perseverance, she topped her board exams.",
-  },
-  {
-    word: "Eloquent",
-    type: "Adjective",
-    meaning: "Fluent, clear, and persuasive in speaking or writing.",
-    example: "He gave an eloquent speech during the morning assembly.",
-  },
-  {
-    word: "Curiosity",
-    type: "Noun",
-    meaning: "A strong desire to learn and know new things.",
-    example: "Scientific discovery always begins with curiosity.",
-  },
-  {
-    word: "Diligent",
-    type: "Adjective",
-    meaning: "Careful, hardworking, and sincere in your studies or duties.",
-    example: "A diligent student revises their notes every evening.",
-  },
-  {
-    word: "Resilient",
-    type: "Adjective",
-    meaning: "Able to recover quickly from difficulties or setbacks.",
-    example: "Resilient learners treat every mistake as a stepping stone.",
-  },
-  {
-    word: "Gratitude",
-    type: "Noun",
-    meaning: "The quality of being thankful and appreciating kindness.",
-    example: "We should always show gratitude to our parents and teachers.",
-  },
-  {
-    word: "Innovative",
-    type: "Adjective",
-    meaning: "Introducing new, creative ideas or better ways of doing things.",
-    example: "The students built an innovative solar-powered water filter.",
-  },
-  {
-    word: "Integrity",
-    type: "Noun",
-    meaning: "Being honest and having strong moral principles.",
-    example: "True leaders are respected for their honesty and integrity.",
-  },
-];
-
-const DAILY_FACTS: FactItem[] = [
-  {
-    topic: "Space Science",
-    fact: "One day on Venus is longer than one full year on Venus — it spins slower than it orbits the Sun!",
-  },
-  {
-    topic: "Human Body",
-    fact: "Your brain uses about 20% of your body's total oxygen and energy, even though it's only 2% of your weight.",
-  },
-  {
-    topic: "Nature",
-    fact: "Honey never spoils! Archaeologists have found 3,000-year-old jars of honey in ancient tombs that are still edible.",
-  },
-  {
-    topic: "Indian Science",
-    fact: "India's Chandrayaan-3 made India the first country in the world to land softly near the Moon's South Pole.",
-  },
-  {
-    topic: "Mathematics",
-    fact: "Zero (0) was invented and formally defined as a number in ancient India by mathematician Brahmagupta.",
-  },
-  {
-    topic: "Ocean Life",
-    fact: "An octopus has three hearts, nine brains, and blue blood!",
-  },
-  {
-    topic: "Physics",
-    fact: "Light travels so fast that it can go around the entire Earth 7.5 times in just one single second.",
-  },
-  {
-    topic: "Environment",
-    fact: "A single mature tree can absorb around 21 kg of carbon dioxide per year and produce enough oxygen for two people.",
-  },
+  ...EXTRA_URDU_QUIZ.map((u) => ({
+    ...u,
+    options: u.options as [string, string, string, string],
+  })),
 ];
 
 function getDaySeed(): number {

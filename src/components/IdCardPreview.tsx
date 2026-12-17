@@ -1455,7 +1455,7 @@ export function IdCardPreview({
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[10px] font-extrabold tracking-wide text-amber-300 uppercase sm:text-[11px]">
+                    <p className="text-[9.5px] font-extrabold tracking-normal text-amber-300 uppercase sm:text-[11px] sm:tracking-wide">
                       EMPHSS Bawli • Official Student ID
                     </p>
                     <h3 className="font-heading mt-0.5 text-xs leading-snug font-extrabold text-white sm:text-lg">

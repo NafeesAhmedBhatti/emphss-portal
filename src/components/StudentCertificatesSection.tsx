@@ -192,7 +192,7 @@ export default function StudentCertificatesSection({
                     required
                     value={purpose}
                     onChange={(e) => setPurpose(e.target.value)}
-                    placeholder="e.g., NSP Scholarship, Bank Account, College Admission"
+                    placeholder="e.g., Scholarship, Bank, Admission"
                     className="h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>

@@ -510,6 +510,11 @@ export default function TeacherSalaryPanel({
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
+  useEffect(() => {
+    if (!feedback) return;
+    const t = setTimeout(() => setFeedback(null), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
   const [previewInvoice, setPreviewInvoice] = useState<InvoiceRow | null>(null);
 
   // Half-Day / Extra Leave / By-Hand Cash Advance Form State
@@ -1099,15 +1104,35 @@ export default function TeacherSalaryPanel({
         </div>
 
         {feedback && (
-          <div
-            className={`rounded-xl px-3.5 py-2.5 text-xs font-bold ${
-              feedback.type === "ok"
-                ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                : "bg-rose-50 text-rose-700 border border-rose-200"
-            }`}
-          >
-            {feedback.text}
-          </div>
+          <>
+            <div
+              className={`rounded-xl px-3.5 py-2.5 text-xs font-bold ${
+                feedback.type === "ok"
+                  ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                  : "bg-rose-50 text-rose-700 border border-rose-200"
+              }`}
+            >
+              {feedback.text}
+            </div>
+            <div
+              role="status"
+              className={`fixed bottom-20 left-1/2 z-50 flex w-[92vw] max-w-md -translate-x-1/2 items-center justify-between gap-2.5 rounded-2xl border px-4 py-3 text-xs font-extrabold shadow-xl sm:bottom-6 ${
+                feedback.type === "ok"
+                  ? "border-emerald-400 bg-emerald-950 text-emerald-100"
+                  : "border-rose-400 bg-rose-950 text-rose-100"
+              }`}
+            >
+              <span className="leading-snug">{feedback.text}</span>
+              <button
+                type="button"
+                onClick={() => setFeedback(null)}
+                aria-label="Close notification"
+                className="shrink-0 rounded-lg bg-white/10 p-1 hover:bg-white/20"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </>
         )}
       </div>
 
