@@ -489,10 +489,14 @@ export default function TeacherSalaryPanel({
   const monthOptions = useMemo(() => {
     const opts: Array<{ value: string; label: string }> = [];
     const now = new Date();
-    for (let offset = -6; offset <= 3; offset++) {
-      const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-      const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const startYear = 2026;
+    const startMonth = 11; // 0-indexed: 11 = December 2026
+    const endDate = new Date(now.getFullYear(), now.getMonth() + 3, 1);
+    const cur = new Date(startYear, startMonth, 1);
+    while (cur <= endDate) {
+      const val = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, "0")}`;
       opts.push({ value: val, label: formatMonthTitle(val) });
+      cur.setMonth(cur.getMonth() + 1);
     }
     return opts;
   }, []);
@@ -644,7 +648,7 @@ export default function TeacherSalaryPanel({
                   My Monthly Salary
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  1 free leave every month • Auto half-day &amp; leave calculation
+                  1 Free Leave/Month • Automatic Punctuality &amp; Leave Summary
                 </p>
               </div>
             </div>
@@ -718,62 +722,120 @@ export default function TeacherSalaryPanel({
               </div>
             </div>
 
-            {/* Half-Day & Leave Breakdown */}
-            <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-2.5">
-              <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                Deduction Details ({formatMonthTitle(billingMonth)})
-              </h3>
-              <p className="text-xs text-slate-600">
-                Approved Leaves: <strong>{myRow.breakdown.approvedLeaveDays}</strong> •
-                Free Leave Used: <strong>{myRow.breakdown.freeLeaveDays}</strong> •
-                Half-Days: <strong>{myRow.breakdown.halfDayCount}</strong>
-                {myRow.breakdown.advanceDeduction > 0 && (
-                  <>
-                    {" "}• By-Hand Cash: <strong className="text-amber-700">-{fmt(myRow.breakdown.advanceDeduction)}</strong>
-                  </>
-                )}
-              </p>
+            {/* Attendance, Punctuality & Deduction Summary */}
+            {(() => {
+              const lateCount = myRow.adjustments.filter(
+                (a) => a.kind === "LATE_ENTRY"
+              ).length;
+              const earlyCount = myRow.adjustments.filter(
+                (a) => a.kind === "HALF_DAY"
+              ).length;
+              const extraFullCount = myRow.adjustments.filter(
+                (a) => a.kind === "FULL_DAY"
+              ).length;
+              return (
+                <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                      Attendance &amp; Deduction Details ({formatMonthTitle(billingMonth)})
+                    </h3>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-600">
+                      Free Leave: {myRow.breakdown.freeLeaveDays} / 1 Used
+                    </span>
+                  </div>
 
-              {myRow.adjustments.length === 0 ? (
-                <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-                  No half-day, leave, or by-hand cash deductions recorded this month.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {myRow.adjustments.map((a) => (
-                    <div
-                      key={a.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-                    >
-                      <div>
-                        <span className="font-bold text-[#0F2942]">{a.entryDate}</span>{" "}
-                        <span className="text-slate-600">
-                          {a.kind === "ADVANCE"
-                            ? `• By-Hand Cash Taken (${a.recordedBy || "Aaqib Sir"})`
-                            : a.kind === "LATE_ENTRY"
-                              ? `• Late Arrival at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
-                              : a.kind === "HALF_DAY"
-                                ? `• Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
-                                : "• Extra Full-Day Leave"}
-                        </span>
-                        {a.note && <p className="text-[11px] text-slate-500">{a.note}</p>}
-                      </div>
-                      {(a.kind === "HALF_DAY" ||
-                        a.kind === "LATE_ENTRY" ||
-                        a.kind === "ADVANCE") && (
-                        <span
-                          className={`font-extrabold ${
-                            a.kind === "ADVANCE" ? "text-amber-700" : "text-rose-600"
-                          }`}
-                        >
-                          - {fmt(a.deductionAmount)}
-                        </span>
-                      )}
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 text-center">
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2.5">
+                      <p className="text-[10px] font-bold text-slate-500 uppercase">Approved Leaves</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-[#0F2942]">
+                        {myRow.breakdown.approvedLeaveDays + extraFullCount}
+                      </p>
                     </div>
-                  ))}
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2.5">
+                      <p className="text-[10px] font-bold text-emerald-700 uppercase">Free Leave Used</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-emerald-800">
+                        {myRow.breakdown.freeLeaveDays} / 1
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-2.5">
+                      <p className="text-[10px] font-bold text-amber-800 uppercase">Late Arrivals</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-amber-900">
+                        {lateCount} {lateCount === 1 ? "Time" : "Times"}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-2.5">
+                      <p className="text-[10px] font-bold text-orange-800 uppercase">Early Leaves</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-orange-900">
+                        {earlyCount} {earlyCount === 1 ? "Time" : "Times"}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2.5">
+                      <p className="text-[10px] font-bold text-slate-500 uppercase">By-Hand Cash</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-amber-700">
+                        {myRow.breakdown.advanceDeduction > 0
+                          ? `-${fmt(myRow.breakdown.advanceDeduction)}`
+                          : "₹0"}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2.5">
+                      <p className="text-[10px] font-bold text-emerald-700 uppercase">Bonus / Extra</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-emerald-700">
+                        {(myRow.breakdown.bonusAmount || 0) > 0
+                          ? `+${fmt(myRow.breakdown.bonusAmount)}`
+                          : "₹0"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {myRow.adjustments.length === 0 ? (
+                    <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                      No late arrivals, early leaves, extra leaves, or by-hand cash deductions recorded this month.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {myRow.adjustments.map((a) => (
+                        <div
+                          key={a.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                        >
+                          <div>
+                            <span className="font-bold text-[#0F2942]">{a.entryDate}</span>{" "}
+                            <span className="text-slate-600">
+                              {a.kind === "BONUS"
+                                ? `• Extra Duty / Bonus (${a.recordedBy || "Aaqib Sir"})`
+                                : a.kind === "ADVANCE"
+                                  ? `• By-Hand Cash Taken (${a.recordedBy || "Aaqib Sir"})`
+                                  : a.kind === "LATE_ENTRY"
+                                    ? `• Late Arrival at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
+                                    : a.kind === "HALF_DAY"
+                                      ? `• Early Leave at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
+                                      : "• Extra Full-Day Leave"}
+                            </span>
+                            {a.note && <p className="text-[11px] text-slate-500">{a.note}</p>}
+                          </div>
+                          {(a.kind === "HALF_DAY" ||
+                            a.kind === "LATE_ENTRY" ||
+                            a.kind === "ADVANCE" ||
+                            a.kind === "BONUS") && (
+                            <span
+                              className={`font-extrabold ${
+                                a.kind === "BONUS"
+                                  ? "text-emerald-700"
+                                  : a.kind === "ADVANCE"
+                                    ? "text-amber-700"
+                                    : "text-rose-600"
+                              }`}
+                            >
+                              {a.kind === "BONUS" ? "+" : "-"} {fmt(a.deductionAmount)}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              );
+            })()}
           </div>
         )}
 
