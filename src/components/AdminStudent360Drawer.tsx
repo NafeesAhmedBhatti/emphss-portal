@@ -105,11 +105,11 @@ export function AdminStudent360Drawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-2xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-xs sm:p-5"
       onClick={onClose}
     >
       <div
-        className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-2xl sm:p-6"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {loading || !data ? (
@@ -118,11 +118,11 @@ export function AdminStudent360Drawer({
             <span>Loading full student record...</span>
           </div>
         ) : (
-          <div className="space-y-5">
-            {/* Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#0F2942]/15 bg-slate-100 text-[#0F2942]">
+          <div>
+            {/* Executive Navy Hero Header */}
+            <div className="flex items-start justify-between gap-3 bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white sm:p-6">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-400/60 bg-white/10 text-amber-300">
                   {data.student.photoData ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -131,35 +131,37 @@ export function AdminStudent360Drawer({
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <User className="h-6 w-6" />
+                    <User className="h-7 w-7" />
                   )}
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10px] font-extrabold text-amber-300">
+                    <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
                       {data.student.referenceId}
                     </span>
-                    <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                    <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
                       {data.student.status}
                     </span>
                   </div>
-                  <h3 className="font-heading mt-1 truncate text-base font-extrabold text-[#0F2942]">
+                  <h3 className="font-heading mt-1 truncate text-lg font-extrabold text-white sm:text-xl">
                     {data.student.studentName}
                   </h3>
-                  <p className="truncate text-xs text-slate-500">
-                    Class {data.student.currentClass} • Roll #{data.student.rollNumber}
+                  <p className="truncate text-xs text-slate-300">
+                    Class {data.student.currentClass} • Roll #{data.student.rollNumber} • Session {data.student.academicYear}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close Student Drawer"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+                aria-label="Close Student Record"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
+
+            <div className="space-y-5 p-5 sm:p-6">
 
             {/* 3 Tabs */}
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-extrabold">
@@ -335,37 +337,36 @@ export function AdminStudent360Drawer({
               </div>
             )}
 
-            {/* Quick Footer Links */}
-            {readOnly ? (
-              <div className="border-t border-slate-100 pt-4">
+            {/* Quick Footer Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+              <a
+                href={`tel:${data.student.mobileNumber}`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                Call Parent
+              </a>
+              <div className="flex items-center gap-2">
+                {!readOnly && (
+                  <Link
+                    href="/admin/finance?hub=fees"
+                    onClick={onClose}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] hover:bg-amber-300"
+                  >
+                    <Wallet className="h-3.5 w-3.5" />
+                    Fee Desk
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full rounded-xl bg-[#0F2942] py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                  className="rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
                 >
-                  Close Student Record
+                  Close
                 </button>
               </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-4">
-                <Link
-                  href={`/admin/students?class=${encodeURIComponent(data.student.currentClass)}`}
-                  onClick={onClose}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-100"
-                >
-                  <CreditCard className="h-3.5 w-3.5" />
-                  Open Register
-                </Link>
-                <Link
-                  href="/admin/finance?hub=fees"
-                  onClick={onClose}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
-                >
-                  <Wallet className="h-3.5 w-3.5" />
-                  Collect Fee
-                </Link>
-              </div>
-            )}
+            </div>
+            </div>
           </div>
         )}
       </div>

@@ -695,21 +695,22 @@ export function AdminSettingsClient({
                 <label className="block text-xs font-semibold text-slate-700">
                   Notice Details *
                 </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCategory("Exam");
-                    if (!title.trim()) {
-                      setTitle("Date Sheet for Examination");
-                    }
-                    setContent(
-                      `Timing: 09:00 AM\n\nCLASS LKG\n10-12-2026 (Thursday) – Math\n11-12-2026 (Friday) – Science\n\nCLASS UKG\n10-12-2026 (Thursday) – Science\n11-12-2026 (Friday) – English`
-                    );
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100"
-                >
-                  + Insert Colorful Date Sheet Format
-                </button>
+                {category === "Exam" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!title.trim()) {
+                        setTitle("Date Sheet for Examination");
+                      }
+                      setContent(
+                        `Timing: 09:00 AM\n\nCLASS LKG\n10-12-2026 (Thursday) – Math\n11-12-2026 (Friday) – Science\n\nCLASS UKG\n10-12-2026 (Thursday) – Science\n11-12-2026 (Friday) – English`
+                      );
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100"
+                  >
+                    + Insert Exam Date Sheet Format
+                  </button>
+                )}
               </div>
               <textarea
                 rows={parseDateSheetContent(content) ? 8 : 3}
@@ -738,7 +739,7 @@ export function AdminSettingsClient({
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Attach Date Sheet / Time Table / Circular Photo (Optional)
+                Attach Official Order / Holiday Notice / Circular Photo (Optional)
               </label>
               <div className="flex flex-wrap items-center gap-2.5">
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100">
@@ -749,7 +750,7 @@ export function AdminSettingsClient({
                     className="hidden"
                   />
                   <span>
-                    {attachmentData ? "Change Photo" : "Upload Date Sheet / Time Table Photo"}
+                    {attachmentData ? "Change Photo" : "Upload Notice / Circular Photo"}
                   </span>
                 </label>
                 {attachmentData && (

@@ -3259,9 +3259,19 @@ export function TeacherPortalClient({
                             {s.rollNumber ? ` • Roll ${s.rollNumber}` : ""}
                           </span>
                         </div>
-                        <h3 className="font-heading mt-1.5 truncate text-base font-extrabold text-[#0F2942]">
-                          {s.studentName}
-                        </h3>
+                        {canAccessSchoolMonitor ? (
+                          <button
+                            type="button"
+                            onClick={() => setDrawerStudentId(s.id)}
+                            className="font-heading mt-1.5 block max-w-full truncate text-left text-base font-extrabold text-[#0F2942] hover:text-amber-700 hover:underline"
+                          >
+                            {s.studentName}
+                          </button>
+                        ) : (
+                          <h3 className="font-heading mt-1.5 truncate text-base font-extrabold text-[#0F2942]">
+                            {s.studentName}
+                          </h3>
+                        )}
                         <a
                           href={`tel:${s.mobileNumber}`}
                           className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#0F2942] hover:underline"

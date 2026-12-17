@@ -28,6 +28,7 @@ import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { StudentProgressModal } from "@/components/StudentProgressGraph";
 import { StudentCertificateModal } from "@/components/StudentCertificateModal";
+import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
 import { CustomSelect } from "@/components/CustomSelect";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import { DobPicker } from "@/components/DobPicker";
@@ -75,6 +76,7 @@ export function AdminStudentsClient({
   const [genderFilter, setGenderFilter] = useState("All");
 
   const [editing, setEditing] = useState<StudentRecord | null>(null);
+  const [student360Id, setStudent360Id] = useState<string | null>(null);
   const [progressStudent, setProgressStudent] = useState<{
     referenceId: string;
     studentName: string;
@@ -491,9 +493,13 @@ export function AdminStudentsClient({
                       </span>
                     </div>
 
-                    <p className="font-heading mt-1.5 truncate text-base font-extrabold text-[#0F2942]">
+                    <button
+                      type="button"
+                      onClick={() => setStudent360Id(s.id)}
+                      className="font-heading mt-1.5 block max-w-full truncate text-left text-base font-extrabold text-[#0F2942] hover:text-amber-700 hover:underline"
+                    >
                       {s.studentName}
-                    </p>
+                    </button>
 
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
                       <a
@@ -667,9 +673,13 @@ export function AdminStudentsClient({
                           )}
                         </div>
                         <div>
-                          <p className="font-bold text-[#0F2942]">
+                          <button
+                            type="button"
+                            onClick={() => setStudent360Id(s.id)}
+                            className="text-left font-bold text-[#0F2942] hover:text-amber-700 hover:underline"
+                          >
                             {s.studentName}
-                          </p>
+                          </button>
                           <p className="whitespace-nowrap text-xs font-semibold text-amber-700">
                             {s.referenceId}
                           </p>
@@ -1315,6 +1325,10 @@ export function AdminStudentsClient({
           onClose={() => setCertStudent(null)}
         />
       )}
+      <AdminStudent360Drawer
+        studentId={student360Id}
+        onClose={() => setStudent360Id(null)}
+      />
     </div>
   );
 }
