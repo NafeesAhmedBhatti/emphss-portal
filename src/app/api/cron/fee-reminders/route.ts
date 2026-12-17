@@ -82,7 +82,7 @@ async function dispatchPendingFeeReminders(options?: {
 
     await createNotificationAndDispatchPush({
       targetType: "STUDENT",
-      targetValue: stu.id,
+      targetValue: stu.referenceId,
       title: `Pending Fee Reminder — ₹${info.dueAmount.toLocaleString("en-IN")}`,
       message: `Dear Parent, ₹${info.dueAmount.toLocaleString("en-IN")} (${info.dueMonths} pending bill/month) is due for ${stu.studentName} (${stu.currentClass}). Please visit the School Fee Office and clear the pending fees on time. Continued non-payment after repeated reminders may lead to formal administrative/legal notice and hold on exam or certificate privileges as per school rules.`,
       category: "FEE_REMINDER",

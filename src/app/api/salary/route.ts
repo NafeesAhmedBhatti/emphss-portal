@@ -400,7 +400,7 @@ export async function POST(request: Request) {
       const [teacherRow, supportRow, settings, existingPaid] = await Promise.all([
         prisma.teacher.findUnique({
           where: { id: teacherId },
-          select: { id: true, fullName: true, monthlySalary: true },
+          select: { id: true, teacherCode: true, fullName: true, monthlySalary: true },
         }),
         prisma.supportStaff.findUnique({
           where: { id: teacherId },
@@ -421,9 +421,9 @@ export async function POST(request: Request) {
       ]);
 
       const person = teacherRow
-        ? { id: teacherRow.id, fullName: teacherRow.fullName, monthlySalary: teacherRow.monthlySalary, isTeaching: true }
+        ? { id: teacherRow.id, code: teacherRow.teacherCode, fullName: teacherRow.fullName, monthlySalary: teacherRow.monthlySalary, isTeaching: true }
         : supportRow
-          ? { id: supportRow.id, fullName: supportRow.fullName, monthlySalary: supportRow.monthlySalary, isTeaching: false }
+          ? { id: supportRow.id, code: "", fullName: supportRow.fullName, monthlySalary: supportRow.monthlySalary, isTeaching: false }
           : null;
 
       if (!person) {
@@ -546,11 +546,11 @@ export async function POST(request: Request) {
       });
 
       // Notify teaching staff immediately when Half-Day, Leave, or Advance is recorded
-      if (person.isTeaching) {
+      if (person.isTeaching && person.code) {
         try {
           await createNotificationAndDispatchPush({
             targetType: "TEACHER",
-            targetValue: teacherId,
+            targetValue: person.code,
             title:
               kind === "BONUS"
                 ? `Extra Duty / Bonus Added (${entryDate})`
@@ -720,6 +720,7 @@ export async function POST(request: Request) {
       const toPay: Array<{
         id: string;
         personId: string;
+        teacherCode: string;
         isTeaching: boolean;
         netPayable: number;
       }> = [];
@@ -824,6 +825,7 @@ export async function POST(request: Request) {
         toPay.push({
           id: savedInv.id,
           personId: p.id,
+          teacherCode: p.code,
           isTeaching: p.isTeaching,
           netPayable: savedInv.netPayable,
         });
@@ -870,11 +872,11 @@ export async function POST(request: Request) {
       });
 
       for (const item of toPay) {
-        if (!item.isTeaching) continue;
+        if (!item.isTeaching || !item.teacherCode) continue;
         try {
           await createNotificationAndDispatchPush({
             targetType: "TEACHER",
-            targetValue: item.personId,
+            targetValue: item.teacherCode,
             title: `Salary Slip Ready (${billingMonth})`,
             message: `Your remaining salary of ₹${item.netPayable.toLocaleString("en-IN")} has been paid (${paymentMode}). Open My Salary to download your Salary Slip.`,
             category: "GENERAL",

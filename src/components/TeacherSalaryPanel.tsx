@@ -467,9 +467,11 @@ function SalaryInvoiceModal({
 export default function TeacherSalaryPanel({
   mode = "my-salary",
   previewRoleSummary,
+  previewTeacherId,
 }: {
   mode?: "my-salary" | "manage";
   previewRoleSummary?: string;
+  previewTeacherId?: string;
 }) {
   const [billingMonth, setBillingMonth] = useState(() => {
     const now = new Date();
@@ -634,7 +636,10 @@ export default function TeacherSalaryPanel({
   // VIEW 1: TEACHER PERSONAL "MY SALARY" VIEW
   // =========================================================================
   if (mode === "my-salary") {
-    const myRow = staff[0];
+    const myRow =
+      (previewTeacherId
+        ? staff.find((r) => r.teacher.id === previewTeacherId)
+        : undefined) || staff[0];
     return (
       <div className="space-y-4 pb-24">
         {loading ? (
@@ -1867,16 +1872,26 @@ export default function TeacherSalaryPanel({
                 type="text"
                 value={adjNote}
                 onChange={(e) => setAdjNote(e.target.value)}
-                placeholder="Note (e.g. By-hand advance)"
+                placeholder={
+                  adjKind === "BONUS"
+                    ? "Note (e.g. Extra duty / Festival bonus)"
+                    : "Note (e.g. By-hand advance)"
+                }
                 className="min-w-0 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
               />
               <button
                 type="submit"
                 disabled={busyId === "add-cash"}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-extrabold disabled:opacity-60 ${
+                  adjKind === "BONUS"
+                    ? "bg-emerald-700 text-white hover:bg-emerald-800"
+                    : "bg-[#0F2942] text-amber-300 hover:bg-[#163B5E]"
+                }`}
               >
                 <Plus className="h-4 w-4" />
-                <span>Give By-Hand Cash</span>
+                <span>
+                  {adjKind === "BONUS" ? "Add Bonus (+₹)" : "Give By-Hand Cash"}
+                </span>
               </button>
             </div>
           </form>

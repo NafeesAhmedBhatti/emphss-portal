@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
@@ -93,5 +94,80 @@ export async function POST(
     });
   }
 
-  return privateJson({ error: "Local sandbox mode required." }, { status: 400 });
+  // Production PostgreSQL path
+  const existing = await prisma.feePayment.findUnique({ where: { id } });
+  if (!existing) {
+    return privateJson({ error: "Payment record not found." }, { status: 404 });
+  }
+  if (existing.status === "REVERSED") {
+    return privateJson(
+      { error: "Payment is already reversed." },
+      { status: 409 }
+    );
+  }
+
+  const nowDate = new Date();
+  const cleanReason = reason.slice(0, 300);
+  const updatedPayment = await prisma.feePayment.update({
+    where: { id },
+    data: {
+      status: "REVERSED",
+      reversalReason: cleanReason,
+      reversedBy: access.actor.actorName,
+      reversedAt: nowDate,
+    },
+  });
+
+  const bill = await prisma.feeBill.findUnique({
+    where: { id: existing.billId },
+  });
+
+  await prisma.financeEntry.create({
+    data: {
+      entryType: "INCOME",
+      category: "Fee Payment Reversal",
+      billingMonth: nowDate.toISOString().slice(0, 7),
+      amount: -existing.amount,
+      entryDate: nowDate.toISOString().slice(0, 10),
+      paymentMode: existing.paymentMode,
+      description: `Reversal of ${existing.receiptNo}: ${cleanReason}`,
+      recordedBy: access.actor.actorName,
+      source: "FEE_REGISTER",
+      feePaymentId: `rev:${existing.id}`,
+      studentId: existing.studentId.startsWith("manual_") ? null : existing.studentId,
+      studentName: bill?.studentNameSnapshot || null,
+      studentClass: bill?.classSnapshot || null,
+      sessionYear: existing.sessionYear,
+    },
+  });
+
+  if (bill) {
+    const remainingPaid =
+      (
+        await prisma.feePayment.aggregate({
+          where: { billId: bill.id, status: "CONFIRMED" },
+          _sum: { amount: true },
+        })
+      )._sum.amount || 0;
+    const netTotal = Math.max(0, bill.totalAmount - (bill.concessionAmount || 0));
+    const newStatus =
+      remainingPaid >= netTotal && (netTotal > 0 || (bill.concessionAmount || 0) > 0)
+        ? "PAID"
+        : remainingPaid > 0
+          ? "PARTIAL"
+          : "UNPAID";
+    await prisma.feeBill.update({
+      where: { id: bill.id },
+      data: { status: newStatus },
+    });
+  }
+
+  return privateJson({
+    payment: {
+      ...updatedPayment,
+      reversedAt: updatedPayment.reversedAt?.toISOString() || null,
+      createdAt: updatedPayment.createdAt.toISOString(),
+    },
+    bill,
+  });
 }

@@ -860,11 +860,17 @@ export async function DELETE(request: Request) {
 
   const bill = await prisma.feeBill.findUnique({ where: { id: existing.billId } });
   if (bill) {
-    if (remainingSum === 0) {
+    const conc = bill.concessionAmount || 0;
+    if (remainingSum === 0 && conc === 0) {
       await prisma.feeBill.delete({ where: { id: bill.id } });
     } else {
+      const netTotal = Math.max(0, bill.totalAmount - conc);
       const nextStatus =
-        remainingSum >= bill.totalAmount ? "PAID" : "PARTIAL";
+        remainingSum >= netTotal && (netTotal > 0 || conc > 0)
+          ? "PAID"
+          : remainingSum > 0
+            ? "PARTIAL"
+            : "UNPAID";
       await prisma.feeBill.update({
         where: { id: bill.id },
         data: { status: nextStatus },

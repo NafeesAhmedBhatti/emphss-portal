@@ -216,7 +216,7 @@ export function SchoolMonitoringTab({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto max-w-4xl min-w-0 overflow-x-hidden space-y-4">
       {/* 1. Compact Mobile-First Executive Header + Admin Quick Teacher Switcher */}
       <div
         className={`overflow-hidden rounded-3xl border p-4 text-white shadow-md sm:p-5 ${

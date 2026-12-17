@@ -135,18 +135,24 @@ export async function GET(request: Request) {
       (p) => p.billingMonth === "PREVIOUS-BALANCE" && p.status === "CONFIRMED"
     )
     .reduce((sum, p) => sum + p.amount, 0);
+  const prevConc = bills
+    .filter((b) => b.billingMonth === "PREVIOUS-BALANCE")
+    .reduce((sum, b) => sum + (b.concessionAmount || 0), 0);
   const prevOpening = student.previousBalance || 0;
-  const prevRemaining = Math.max(0, prevOpening - prevPaid);
+  const prevRemaining = Math.max(0, prevOpening - prevConc - prevPaid);
 
   const admPaid = payments
     .filter(
       (p) => p.billingMonth === "ADMISSION-FEE" && p.status === "CONFIRMED"
     )
     .reduce((sum, p) => sum + p.amount, 0);
+  const admConc = bills
+    .filter((b) => b.billingMonth === "ADMISSION-FEE")
+    .reduce((sum, b) => sum + (b.concessionAmount || 0), 0);
   const admSet = student.admissionFee || 0;
-  const admRemaining = Math.max(0, admSet - admPaid);
+  const admRemaining = Math.max(0, admSet - admConc - admPaid);
   const admStatus: "CONFIRMED" | "PENDING" =
-    admPaid > 0 && admRemaining === 0 ? "CONFIRMED" : "PENDING";
+    (admPaid > 0 || admConc > 0) && admRemaining === 0 ? "CONFIRMED" : "PENDING";
 
   const studentBills = bills
     .filter(

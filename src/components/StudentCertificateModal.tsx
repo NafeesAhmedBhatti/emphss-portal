@@ -208,30 +208,78 @@ export function StudentCertificateModal({
               `resident of ${student.address || "Bawli, Thana Mandi, Rajouri"},`,
               `is a bonafide regular student of this institution`,
               `studying in ${student.currentClass} (Roll No. ${student.rollNumber ?? "—"},`,
-              `Student ID: ${student.referenceId}) during the academic`,
-              `session ${student.academicYear || "2026-27"}.`,
+              `Student ID: ${student.referenceId}) during session ${student.academicYear || "2026-27"}.`,
               "",
-              `As per school admission records, ${pronoun.hisHer.toLowerCase()} Date of Birth`,
-              `is ${formatDobDisplay(student.dateOfBirth)}.`,
-              "",
+              `As per school records, ${pronoun.hisHer.toLowerCase()} Date of Birth is ${formatDobDisplay(student.dateOfBirth)}.`,
               `This certificate is issued for: ${purpose || "Official Use"}.`,
             ]
-          : [
-              "TO WHOMSOEVER IT MAY CONCERN",
-              "",
-              `This is to certify that ${student.studentName},`,
-              `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
-              `resident of ${student.address || "Bawli, Thana Mandi, Rajouri"},`,
-              `has been a bonafide student of ${student.currentClass}`,
-              `(Student ID: ${student.referenceId}) at English Medium Public`,
-              `Higher Secondary School, Bawli during session ${student.academicYear || "2026-27"}.`,
-              "",
-              `During ${pronoun.hisHer.toLowerCase()} stay in this institution, ${pronoun.hisHer.toLowerCase()} conduct,`,
-              `discipline, and moral character have been found to be`,
-              `GOOD and satisfactory. ${pronoun.heShe} bears a good moral character.`,
-              "",
-              `We wish ${pronoun.hisHer.toLowerCase()} every success in future endeavours.`,
-            ];
+          : certType === "tc"
+            ? [
+                "TRANSFER CERTIFICATE (TC)",
+                "",
+                `This is to certify that ${student.studentName},`,
+                `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
+                `was a regular student of ${student.currentClass} (ID: ${student.referenceId})`,
+                `at English Medium Public Higher Secondary School, Bawli`,
+                `during academic session ${student.academicYear || "2026-27"}.`,
+                "",
+                `Date of Birth as per admission register: ${formatDobDisplay(student.dateOfBirth)}.`,
+                `All school dues have been cleared. ${pronoun.heShe} is eligible for transfer.`,
+                `Reason / Purpose: ${purpose || "Higher Studies / Transfer"}.`,
+              ]
+            : certType === "provisional"
+              ? [
+                  "PROVISIONAL / PASS CERTIFICATE",
+                  "",
+                  `This is to certify that ${student.studentName},`,
+                  `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
+                  `appeared and passed the ${student.currentClass} examination`,
+                  `(Roll No. ${student.rollNumber ?? "—"}, ID: ${student.referenceId})`,
+                  `during academic session ${student.academicYear || "2026-27"}.`,
+                  "",
+                  `This provisional certificate is issued pending regular certificate`,
+                  `for: ${purpose || "Admission / Official Use"}.`,
+                ]
+              : certType === "dob"
+                ? [
+                    "DATE OF BIRTH CERTIFICATE",
+                    "",
+                    `This is to certify that as per the School Admission Register,`,
+                    `the Date of Birth of ${student.studentName},`,
+                    `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
+                    `student of ${student.currentClass} (Student ID: ${student.referenceId}),`,
+                    `is ${formatDobDisplay(student.dateOfBirth)}.`,
+                    "",
+                    `Issued for: ${purpose || "Official Verification"}.`,
+                  ]
+                : certType === "nodues"
+                  ? [
+                      "FEE CLEARANCE / NO-DUES CERTIFICATE",
+                      "",
+                      `This is to certify that ${student.studentName},`,
+                      `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
+                      `studying in ${student.currentClass} (ID: ${student.referenceId}),`,
+                      `has cleared all tuition, transport, and school fees`,
+                      `up to date for session ${student.academicYear || "2026-27"}.`,
+                      "",
+                      `Nothing is pending against the student. Issued for: ${purpose || "Official Use"}.`,
+                    ]
+                  : [
+                      "TO WHOMSOEVER IT MAY CONCERN",
+                      "",
+                      `This is to certify that ${student.studentName},`,
+                      `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
+                      `resident of ${student.address || "Bawli, Thana Mandi, Rajouri"},`,
+                      `has been a bonafide student of ${student.currentClass}`,
+                      `(Student ID: ${student.referenceId}) at English Medium Public`,
+                      `Higher Secondary School, Bawli during session ${student.academicYear || "2026-27"}.`,
+                      "",
+                      `During ${pronoun.hisHer.toLowerCase()} stay in this institution, ${pronoun.hisHer.toLowerCase()} conduct,`,
+                      `discipline, and moral character have been found to be`,
+                      `GOOD and satisfactory. ${pronoun.heShe} bears a good moral character.`,
+                      "",
+                      `We wish ${pronoun.hisHer.toLowerCase()} every success in future endeavours.`,
+                    ];
 
       let y = 520;
       for (let i = 0; i < lines.length; i++) {
@@ -275,7 +323,19 @@ export function StudentCertificateModal({
       const url = canvas.toDataURL("image/jpeg", 0.94);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `EMPHSS-${certType === "bonafide" ? "Bonafide" : "Character"}-${student.referenceId}.jpg`;
+      const fileTag =
+        certType === "bonafide"
+          ? "Bonafide"
+          : certType === "tc"
+            ? "TC"
+            : certType === "provisional"
+              ? "Provisional"
+              : certType === "dob"
+                ? "DOB"
+                : certType === "nodues"
+                  ? "NoDues"
+                  : "Character";
+      a.download = `EMPHSS-${fileTag}-${student.referenceId}.jpg`;
       a.click();
     } finally {
       setDownloading(false);
@@ -438,6 +498,29 @@ export function StudentCertificateModal({
                   As per school records, {pronoun.hisHer.toLowerCase()} Date of Birth is{" "}
                   <strong>{formatDobDisplay(student.dateOfBirth)}</strong>. Issued for:{" "}
                   <strong>{purpose || "Official Use"}</strong>.
+                </>
+              ) : certType === "tc" ? (
+                <>
+                  {" "}
+                  All school dues are cleared and {pronoun.heShe.toLowerCase()} is eligible for transfer. Purpose:{" "}
+                  <strong>{purpose || "Transfer / Higher Studies"}</strong>.
+                </>
+              ) : certType === "provisional" ? (
+                <>
+                  {" "}
+                  {pronoun.heShe} has passed the class examination provisionally. Issued for:{" "}
+                  <strong>{purpose || "Official Use"}</strong>.
+                </>
+              ) : certType === "dob" ? (
+                <>
+                  {" "}
+                  As per School Admission Register, {pronoun.hisHer.toLowerCase()} Date of Birth is{" "}
+                  <strong>{formatDobDisplay(student.dateOfBirth)}</strong>.
+                </>
+              ) : certType === "nodues" ? (
+                <>
+                  {" "}
+                  has cleared all tuition, transport, and school fees up to date with <strong>No Dues</strong> pending.
                 </>
               ) : (
                 <>
