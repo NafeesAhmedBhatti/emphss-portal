@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   AlertCircle,
   Award,
@@ -28,6 +29,22 @@ import type { TeacherRecord } from "@/components/TeacherPortalClient";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { CustomSelect } from "@/components/CustomSelect";
 import { CLASS_ORDER } from "@/lib/constants";
+
+const TeacherPerformanceDashboard = dynamic(
+  () =>
+    import("@/components/TeacherPerformanceDashboard").then(
+      (m) => m.TeacherPerformanceDashboard
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white p-10 text-xs font-semibold text-slate-500">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
+        Loading Teacher Performance Analytics...
+      </div>
+    ),
+  }
+);
 
 const STAFF_ROLE_OPTIONS = [
   {
@@ -96,6 +113,9 @@ export function AdminTeachersClient({
   const [pinSavingId, setPinSavingId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [viewTab, setViewTab] = useState<"directory" | "performance">(
+    "directory"
+  );
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [idCardTeacher, setIdCardTeacher] = useState<TeacherRecord | null>(
     null
@@ -273,7 +293,37 @@ export function AdminTeachersClient({
         </div>
       )}
 
-      {teachers.length === 0 ? (
+      {/* Faculty Directory / Performance Dashboard Switcher */}
+      <div className="inline-flex w-full rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs sm:w-auto">
+        <button
+          type="button"
+          onClick={() => setViewTab("directory")}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition sm:flex-initial ${
+            viewTab === "directory"
+              ? "bg-[#0F2942] text-white shadow-xs"
+              : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+          }`}
+        >
+          <User className="h-3.5 w-3.5" />
+          Staff Directory ({teachers.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewTab("performance")}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition sm:flex-initial ${
+            viewTab === "performance"
+              ? "bg-[#0F2942] text-amber-300 shadow-xs"
+              : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+          }`}
+        >
+          <BarChart3 className="h-3.5 w-3.5" />
+          Teacher Performance
+        </button>
+      </div>
+
+      {viewTab === "performance" ? (
+        <TeacherPerformanceDashboard mode="manage" />
+      ) : teachers.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 sm:p-10">
           No teacher profiles registered yet. Teachers can log in on the Teacher
           Login tab to create their profile &amp; ID card.

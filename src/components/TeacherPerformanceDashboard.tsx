@@ -1,0 +1,1061 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Award,
+  BarChart3,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  GraduationCap,
+  RefreshCw,
+  Search,
+  Sparkles,
+  TrendingUp,
+  UserCheck,
+  X,
+} from "lucide-react";
+import { CustomSelect } from "@/components/CustomSelect";
+import type {
+  PerformanceTier,
+  SchoolPerformanceOverview,
+  TeacherPerformanceSummary,
+} from "@/lib/teacher-performance";
+
+interface ApiResponse {
+  scope: "school" | "self";
+  billingMonth: string;
+  availableMonths: string[];
+  overview: SchoolPerformanceOverview;
+  teachers: TeacherPerformanceSummary[];
+  error?: string;
+}
+
+interface TeacherPerformanceDashboardProps {
+  mode: "manage" | "self";
+  compact?: boolean;
+  teacherIdFilter?: string;
+}
+
+type StaffFilter = "all" | "teaching" | "with_results" | "attention";
+
+function formatMonthLabel(ym: string): string {
+  const m = (ym || "").match(/^(\d{4})-(\d{2})$/);
+  if (!m) return ym;
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
+  return new Intl.DateTimeFormat("en-IN", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(dt);
+}
+
+function getTierBadgeClasses(tier: PerformanceTier): string {
+  switch (tier) {
+    case "Exemplary":
+      return "bg-emerald-50 text-emerald-700 border-emerald-200";
+    case "Strong":
+      return "bg-sky-50 text-[#0F2942] border-sky-200";
+    case "Satisfactory":
+      return "bg-amber-50 text-amber-800 border-amber-200";
+    default:
+      return "bg-rose-50 text-rose-700 border-rose-200";
+  }
+}
+
+function getScoreStrokeColor(score: number): string {
+  if (score >= 90) return "#10B981";
+  if (score >= 75) return "#0F2942";
+  if (score >= 60) return "#F59E0B";
+  return "#E11D48";
+}
+
+function ScoreDonut({
+  score,
+  size = 52,
+  strokeWidth = 5,
+  darkBg = false,
+}: {
+  score: number;
+  size?: number;
+  strokeWidth?: number;
+  darkBg?: boolean;
+}) {
+  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+  const r = (size - strokeWidth) / 2;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (clamped / 100) * circ;
+  const stroke =
+    darkBg && clamped >= 75 && clamped < 90
+      ? "#FBBF24"
+      : getScoreStrokeColor(clamped);
+
+  return (
+    <div
+      className="relative inline-flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
+    >
+      <svg width={size} height={size} className="-rotate-90">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={darkBg ? "rgba(255,255,255,0.16)" : "#E2E8F0"}
+          strokeWidth={strokeWidth}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          className="transition-all duration-700 ease-out"
+        />
+      </svg>
+      <span
+        className={`absolute text-[11px] font-extrabold tabular-nums ${
+          darkBg ? "text-white" : "text-[#0F2942]"
+        }`}
+      >
+        {clamped}%
+      </span>
+    </div>
+  );
+}
+
+export function TeacherPerformanceDashboard({
+  mode,
+  compact = false,
+  teacherIdFilter,
+}: TeacherPerformanceDashboardProps) {
+  const [selectedMonth, setSelectedMonth] = useState<string>("");
+  const [data, setData] = useState<ApiResponse | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [filter, setFilter] = useState<StaffFilter>("all");
+  const [inspectedTeacher, setInspectedTeacher] =
+    useState<TeacherPerformanceSummary | null>(null);
+
+  const fetchPerformance = useCallback(
+    async (monthParam?: string) => {
+      setLoading(true);
+      setError("");
+      try {
+        const qs = monthParam ? `?month=${encodeURIComponent(monthParam)}` : "";
+        const res = await fetch(`/api/teacher-performance${qs}`, {
+          cache: "no-store",
+        });
+        const json = (await res.json()) as ApiResponse;
+        if (!res.ok) {
+          throw new Error(json.error || "Unable to load teacher performance.");
+        }
+        setData(json);
+        if (!monthParam && json.billingMonth) {
+          setSelectedMonth(json.billingMonth);
+        }
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to load performance."
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    fetchPerformance(selectedMonth || undefined);
+  }, [selectedMonth, fetchPerformance]);
+
+  const monthOptions = useMemo(() => {
+    const months = data?.availableMonths || (selectedMonth ? [selectedMonth] : []);
+    return months.map((m) => ({
+      value: m,
+      label: formatMonthLabel(m),
+    }));
+  }, [data?.availableMonths, selectedMonth]);
+
+  const filteredTeachers = useMemo(() => {
+    const rows = data?.teachers || [];
+    const q = searchQuery.trim().toLowerCase();
+
+    return rows.filter((t) => {
+      if (filter === "teaching" && !t.isAcademicStaff) return false;
+      if (filter === "with_results" && !t.hasExamData) return false;
+      if (
+        filter === "attention" &&
+        t.tier !== "Needs Attention" &&
+        t.tier !== "Satisfactory"
+      ) {
+        return false;
+      }
+
+      if (!q) return true;
+      return (
+        t.fullName.toLowerCase().includes(q) ||
+        t.teacherCode.toLowerCase().includes(q) ||
+        t.subjects.toLowerCase().includes(q) ||
+        t.classesTaught.toLowerCase().includes(q) ||
+        (t.formTeacherClass || "").toLowerCase().includes(q)
+      );
+    });
+  }, [data?.teachers, filter, searchQuery]);
+
+  // Top chart slice: evaluated teaching staff first, then punctual staff (max 10 bars for clean mobile/desktop chart)
+  const chartTeachers = useMemo(() => {
+    const base = filteredTeachers.length > 0 ? filteredTeachers : data?.teachers || [];
+    const academic = base.filter((t) => t.hasExamData || t.isAcademicStaff);
+    return (academic.length > 0 ? academic : base).slice(0, 10);
+  }, [filteredTeachers, data?.teachers]);
+
+  if (loading && !data) {
+    return (
+      <div className="space-y-4">
+        <div className="h-28 animate-pulse rounded-3xl bg-slate-200/80" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="h-24 animate-pulse rounded-2xl bg-slate-200/70" />
+          <div className="h-24 animate-pulse rounded-2xl bg-slate-200/70" />
+          <div className="h-24 animate-pulse rounded-2xl bg-slate-200/70" />
+        </div>
+        <div className="h-56 animate-pulse rounded-3xl bg-slate-200/60" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
+        <p className="font-bold">Could not load Teacher Performance</p>
+        <p className="mt-1 text-xs">{error}</p>
+        <button
+          type="button"
+          onClick={() => fetchPerformance(selectedMonth || undefined)}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-bold text-white"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (!data) return null;
+
+  // SELF MODE (Personal Teacher Portal Card)
+  if (mode === "self") {
+    const self =
+      (teacherIdFilter
+        ? data.teachers.find((t) => t.teacherId === teacherIdFilter)
+        : undefined) ?? data.teachers[0];
+    if (!self) {
+      return (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-500">
+          Your personal performance metrics will appear here once active.
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-4">
+        {/* Top Banner */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+                  <Sparkles className="h-3 w-3" /> Personal Performance
+                </span>
+                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-200">
+                  Results + Punctuality
+                </span>
+              </div>
+              <h2 className="font-heading mt-2 text-lg font-extrabold tracking-tight text-white sm:text-xl">
+                {self.fullName}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-300">
+                {formatMonthLabel(data.billingMonth)} • Session{" "}
+                {data.overview.currentSession}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 self-start sm:self-auto">
+              <div className="w-44">
+                <CustomSelect
+                  value={selectedMonth || data.billingMonth}
+                  onChange={setSelectedMonth}
+                  options={monthOptions}
+                  size="sm"
+                  ariaLabel="Select performance month"
+                />
+              </div>
+              <ScoreDonut score={self.overallScore} size={58} strokeWidth={5.5} darkBg />
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-3 gap-2.5">
+            <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5">
+              <p className="text-[10px] font-bold tracking-wider text-slate-300 uppercase">
+                Punctuality
+              </p>
+              <p className="mt-0.5 text-base font-extrabold text-emerald-300 sm:text-lg">
+                {self.punctualityScore}%
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5">
+              <p className="text-[10px] font-bold tracking-wider text-slate-300 uppercase">
+                Exam Pass %
+              </p>
+              <p className="mt-0.5 text-base font-extrabold text-amber-300 sm:text-lg">
+                {self.resultPassPct !== null ? `${self.resultPassPct}%` : "Awaiting"}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5">
+              <p className="text-[10px] font-bold tracking-wider text-slate-300 uppercase">
+                Standing
+              </p>
+              <p className="mt-0.5 truncate text-sm font-extrabold text-white sm:text-base">
+                {self.tier}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Two Pillars Side-by-Side */}
+        <div
+          className={`grid grid-cols-1 gap-4 ${
+            compact ? "" : "lg:grid-cols-2"
+          }`}
+        >
+          {/* Punctuality Breakdown */}
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <Clock className="h-4 w-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#0F2942]">
+                    Punctuality &amp; Leaves
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {formatMonthLabel(data.billingMonth)}
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-xl bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-emerald-700">
+                {self.punctualityScore}%
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-slate-50 px-2 py-2.5">
+                <p className="text-[10px] font-bold text-slate-500 uppercase">
+                  Leaves
+                </p>
+                <p className="mt-0.5 text-base font-extrabold text-[#0F2942]">
+                  {self.totalFullDayLeaves}
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 px-2 py-2.5">
+                <p className="text-[10px] font-bold text-slate-500 uppercase">
+                  Late / Early
+                </p>
+                <p className="mt-0.5 text-base font-extrabold text-amber-700">
+                  {self.lateCount + self.earlyCount}
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 px-2 py-2.5">
+                <p className="text-[10px] font-bold text-slate-500 uppercase">
+                  Missed Mins
+                </p>
+                <p className="mt-0.5 text-base font-extrabold text-slate-700">
+                  {self.missedMinutes}m
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3.5 space-y-2">
+              {self.punctualityEvents.length === 0 ? (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2.5 text-xs font-semibold text-emerald-800">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  100% Punctual — zero leaves or late entries this month!
+                </div>
+              ) : (
+                self.punctualityEvents.slice(0, 5).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#0F2942]">{ev.label}</p>
+                      <p className="truncate text-[11px] text-slate-500">
+                        {ev.detail}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-lg bg-white px-2 py-1 text-[10.5px] font-bold text-slate-600 shadow-2xs">
+                      {ev.date}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Academic Result Breakdown */}
+          <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                  <Award className="h-4 w-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#0F2942]">
+                    Exam Result Outcomes
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Award Roll Marks ({data.overview.currentSession})
+                  </p>
+                </div>
+              </div>
+              {self.resultPassPct !== null ? (
+                <span className="rounded-xl bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-800">
+                  {self.resultPassPct}% Pass
+                </span>
+              ) : (
+                <span className="rounded-xl bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">
+                  Awaiting Exam
+                </span>
+              )}
+            </div>
+
+            {!self.hasExamData ? (
+              <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center">
+                <BookOpen className="mx-auto h-6 w-6 text-slate-400" />
+                <p className="mt-2 text-xs font-bold text-slate-700">
+                  No Exam Marks Entered Yet
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Once Award Roll marks are entered for your assigned classes &amp;
+                  subjects, pass rates and averages will calculate automatically.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2.5">
+                {self.subjectResults.map((sr) => (
+                  <div
+                    key={`${sr.rollId}-${sr.subject}`}
+                    className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                          {sr.className} • {sr.subject}
+                        </p>
+                        <p className="text-[10.5px] text-slate-500">
+                          {sr.examName} • {sr.passed}/{sr.appeared} Passed •{" "}
+                          {sr.distinctions} Distinctions (75%+)
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          sr.isPublished
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {sr.isPublished ? "Published" : "Draft"}
+                      </span>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2.5">
+                      <div>
+                        <div className="flex justify-between text-[10px] font-bold text-slate-600">
+                          <span>Pass Rate</span>
+                          <span>{sr.passPct}%</span>
+                        </div>
+                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div
+                            className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                            style={{ width: `${Math.min(100, sr.passPct)}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[10px] font-bold text-slate-600">
+                          <span>Avg Marks</span>
+                          <span>{sr.avgPct}%</span>
+                        </div>
+                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div
+                            className="h-full rounded-full bg-amber-500 transition-all duration-700"
+                            style={{ width: `${Math.min(100, sr.avgPct)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // MANAGE MODE (Admin & Principal Monitoring View)
+  const { overview } = data;
+
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      {/* Control Strip & Month Selector */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#0F2942]/8 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wider text-[#0F2942] uppercase">
+              <BarChart3 className="h-3 w-3 text-amber-500" /> Performance Analytics
+            </span>
+            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700">
+              Exam Results + Punctuality Only
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            Tap any chart bar or faculty card to inspect leaves, late arrivals, and
+            subject-wise Award Roll results.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="w-44 sm:w-48">
+            <CustomSelect
+              value={selectedMonth || data.billingMonth}
+              onChange={setSelectedMonth}
+              options={monthOptions}
+              size="sm"
+              ariaLabel="Select billing month"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchPerformance(selectedMonth || undefined)}
+            disabled={loading}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-[#0F2942] transition hover:bg-slate-100 disabled:opacity-50"
+            title="Refresh performance analytics"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Top 3 KPI Summary Cards */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-white to-emerald-50/50 p-4 shadow-xs">
+          <div>
+            <p className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+              School Punctuality
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-[#0F2942]">
+              {overview.avgPunctualityScore}%
+            </p>
+            <p className="mt-0.5 text-[11px] font-semibold text-emerald-700">
+              {overview.perfectPunctualityCount} / {overview.totalTeachers} 100% Punctual
+            </p>
+          </div>
+          <ScoreDonut score={overview.avgPunctualityScore} size={54} strokeWidth={5} />
+        </div>
+
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-white to-amber-50/50 p-4 shadow-xs">
+          <div>
+            <p className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+              Exam Result Pass %
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-[#0F2942]">
+              {overview.avgResultPassPct !== null
+                ? `${overview.avgResultPassPct}%`
+                : "Awaiting"}
+            </p>
+            <p className="mt-0.5 text-[11px] font-semibold text-amber-800">
+              {overview.evaluatedWithResultsCount > 0
+                ? `Avg Marks ${overview.avgResultAvgPct}% • ${overview.evaluatedWithResultsCount} Faculty`
+                : "Awaiting Award Roll Marks"}
+            </p>
+          </div>
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-700">
+            <GraduationCap className="h-6 w-6" />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#0F2942]/15 bg-gradient-to-br from-[#0F2942] to-[#163B5E] p-4 text-white shadow-xs">
+          <div>
+            <p className="text-[11px] font-bold tracking-wider text-amber-300 uppercase">
+              Performance Index
+            </p>
+            <p className="mt-1 text-2xl font-extrabold text-white">
+              {overview.avgOverallScore}%
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-200">
+              {overview.tierCounts.Exemplary} Exemplary • {overview.tierCounts.Strong} Strong
+            </p>
+          </div>
+          <ScoreDonut score={overview.avgOverallScore} size={54} strokeWidth={5} darkBg />
+        </div>
+      </div>
+
+      {/* Interactive Dual-Bar Comparison Chart */}
+      <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-sm font-extrabold text-[#0F2942]">
+              Faculty Score Comparison
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Side-by-side Punctuality (Emerald) vs Exam Pass % (Amber) — click any
+              bar to inspect
+            </p>
+          </div>
+          <div className="flex items-center gap-3 text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1.5 text-slate-700">
+              <span className="h-2.5 w-2.5 rounded-xs bg-emerald-500" />
+              Punctuality %
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-slate-700">
+              <span className="h-2.5 w-2.5 rounded-xs bg-amber-400" />
+              Exam Pass %
+            </span>
+          </div>
+        </div>
+
+        {chartTeachers.length === 0 ? (
+          <p className="py-8 text-center text-xs text-slate-500">
+            No staff match the current filter.
+          </p>
+        ) : (
+          <div className="mt-4 overflow-x-auto pb-2">
+            <div className="flex min-w-[540px] items-end gap-3 border-b border-slate-200 px-2 pt-4 pb-1">
+              {chartTeachers.map((t) => {
+                const firstName = t.fullName.split(" ")[0];
+                const passHeight = t.resultPassPct !== null ? t.resultPassPct : 0;
+
+                return (
+                  <button
+                    key={t.teacherId}
+                    type="button"
+                    onClick={() => setInspectedTeacher(t)}
+                    className="group flex flex-1 flex-col items-center gap-1.5 rounded-xl px-1 pt-2 pb-1 text-center transition hover:bg-slate-50"
+                    title={`${t.fullName} — Punctuality: ${t.punctualityScore}%${
+                      t.resultPassPct !== null
+                        ? ` | Exam Pass: ${t.resultPassPct}%`
+                        : " | Awaiting Exam"
+                    }`}
+                  >
+                    <div className="flex h-36 items-end gap-1">
+                      <div className="flex flex-col items-center justify-end h-full">
+                        <span className="mb-1 text-[9.5px] font-bold text-emerald-700 opacity-85 group-hover:opacity-100">
+                          {t.punctualityScore}
+                        </span>
+                        <div
+                          className="w-3.5 rounded-t-md bg-emerald-500 transition-all duration-700 group-hover:bg-emerald-600 sm:w-4"
+                          style={{
+                            height: `${Math.max(8, (t.punctualityScore / 100) * 110)}px`,
+                          }}
+                        />
+                      </div>
+
+                      <div className="flex flex-col items-center justify-end h-full">
+                        <span className="mb-1 text-[9.5px] font-bold text-amber-700 opacity-85 group-hover:opacity-100">
+                          {t.resultPassPct !== null ? Math.round(t.resultPassPct) : "—"}
+                        </span>
+                        <div
+                          className={`w-3.5 rounded-t-md transition-all duration-700 sm:w-4 ${
+                            t.resultPassPct !== null
+                              ? "bg-amber-400 group-hover:bg-amber-500"
+                              : "border border-dashed border-slate-300 bg-slate-100"
+                          }`}
+                          style={{
+                            height:
+                              t.resultPassPct !== null
+                                ? `${Math.max(8, (passHeight / 100) * 110)}px`
+                                : "18px",
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="w-full pt-1">
+                      <p className="truncate text-[10.5px] font-bold text-[#0F2942] group-hover:text-amber-700">
+                        {firstName}
+                      </p>
+                      <p className="truncate text-[9px] text-slate-400">
+                        {t.teacherCode.replace("EMPHSS-", "")}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Filter & Search Bar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              { id: "all", label: `All Staff (${data.teachers.length})` },
+              {
+                id: "teaching",
+                label: `Teaching (${data.teachers.filter((t) => t.isAcademicStaff).length})`,
+              },
+              {
+                id: "with_results",
+                label: `With Results (${overview.evaluatedWithResultsCount})`,
+              },
+              {
+                id: "attention",
+                label: `Needs Attention (${
+                  overview.tierCounts.Satisfactory +
+                  overview.tierCounts["Needs Attention"]
+                })`,
+              },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                filter === tab.id
+                  ? "bg-[#0F2942] text-white shadow-xs"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search name, subject, class..."
+            className="h-9 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-8 text-xs font-medium text-[#0F2942] outline-none focus:border-[#0F2942]"
+          />
+        </div>
+      </div>
+
+      {/* Faculty Performance Cards Grid */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {filteredTeachers.map((t) => (
+          <button
+            key={t.teacherId}
+            type="button"
+            onClick={() => setInspectedTeacher(t)}
+            className="group flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 text-left shadow-2xs transition hover:border-[#0F2942]/30 hover:shadow-md"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-md bg-[#0F2942]/8 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
+                    {t.teacherCode}
+                  </span>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${getTierBadgeClasses(
+                      t.tier
+                    )}`}
+                  >
+                    {t.tier}
+                  </span>
+                </div>
+                <h4 className="mt-1.5 truncate text-sm font-extrabold text-[#0F2942] group-hover:text-amber-700">
+                  {t.fullName}
+                </h4>
+                <p className="truncate text-[11px] font-medium text-slate-500">
+                  {t.formTeacherClass
+                    ? `Form ${t.formTeacherClass} • ${t.subjects}`
+                    : `${t.roleSummary}${t.subjects ? ` • ${t.subjects}` : ""}`}
+                </p>
+              </div>
+
+              <ScoreDonut score={t.overallScore} size={50} strokeWidth={4.5} />
+            </div>
+
+            {/* Clean 2-Pillar Metrics Bar */}
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+              <div className="rounded-xl bg-emerald-50/70 px-3 py-2">
+                <div className="flex items-center justify-between text-[10px] font-bold text-emerald-800 uppercase">
+                  <span>Punctuality</span>
+                  <span>{t.punctualityScore}%</span>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-600">
+                  {t.totalFullDayLeaves}L • {t.lateCount + t.earlyCount} Late/Early
+                </p>
+              </div>
+
+              <div
+                className={`rounded-xl px-3 py-2 ${
+                  t.hasExamData ? "bg-amber-50/80" : "bg-slate-50"
+                }`}
+              >
+                <div className="flex items-center justify-between text-[10px] font-bold text-slate-700 uppercase">
+                  <span>Exam Results</span>
+                  <span className={t.hasExamData ? "text-amber-800" : "text-slate-400"}>
+                    {t.resultPassPct !== null ? `${t.resultPassPct}%` : "Awaiting"}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-600">
+                  {t.hasExamData
+                    ? `Avg ${t.resultAvgPct}% • ${t.subjectResults.length} Subj`
+                    : t.isAcademicStaff
+                    ? "No marks recorded"
+                    : "Admin / Non-Teaching"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#0F2942]/80">
+              <span className="truncate text-slate-400">
+                {t.classesTaught || t.roleSummary}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-0.5 text-[#0F2942] group-hover:translate-x-0.5 transition">
+                Inspect <ChevronRight className="h-3.5 w-3.5" />
+              </span>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {/* Animated Teacher Detail Modal */}
+      {inspectedTeacher && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F2942]/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          onClick={() => setInspectedTeacher(null)}
+        >
+          <div
+            className="animate-emphss-pop relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-gradient-to-r from-[#0F2942] to-[#163B5E] px-5 py-4 text-white">
+              <div className="flex min-w-0 items-center gap-3">
+                <ScoreDonut
+                  score={inspectedTeacher.overallScore}
+                  size={52}
+                  strokeWidth={5}
+                  darkBg
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
+                      {inspectedTeacher.teacherCode}
+                    </span>
+                    <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
+                      {inspectedTeacher.tier}
+                    </span>
+                  </div>
+                  <h3 className="mt-1 truncate text-base font-extrabold text-white">
+                    {inspectedTeacher.fullName}
+                  </h3>
+                  <p className="truncate text-[11px] text-slate-200">
+                    {inspectedTeacher.roleSummary} •{" "}
+                    {inspectedTeacher.classesTaught || "N/A"}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setInspectedTeacher(null)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white transition hover:bg-white/20"
+                aria-label="Close detail modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-5 p-5">
+              {/* Modal Pillar 1: Punctuality */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <h4 className="flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-[#0F2942] uppercase">
+                    <CalendarDays className="h-4 w-4 text-emerald-600" />
+                    Punctuality Breakdown ({formatMonthLabel(inspectedTeacher.billingMonth)})
+                  </h4>
+                  <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-emerald-700">
+                    {inspectedTeacher.punctualityScore}%
+                  </span>
+                </div>
+
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">
+                      Approved Leaves
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-[#0F2942]">
+                      {inspectedTeacher.approvedLeaveDays}d
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">
+                      Manual Absences
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-[#0F2942]">
+                      {inspectedTeacher.extraFullDays}d
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">
+                      Late / Early
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-amber-700">
+                      {inspectedTeacher.lateCount}L / {inspectedTeacher.earlyCount}E
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">
+                      Missed Time
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-slate-700">
+                      {inspectedTeacher.missedMinutes} mins
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-2.5 space-y-1.5">
+                  {inspectedTeacher.punctualityEvents.length === 0 ? (
+                    <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-800">
+                      <UserCheck className="h-4 w-4 text-emerald-600" />
+                      Zero leaves, late arrivals, or early departures in{" "}
+                      {formatMonthLabel(inspectedTeacher.billingMonth)}.
+                    </div>
+                  ) : (
+                    inspectedTeacher.punctualityEvents.map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 text-xs"
+                      >
+                        <div>
+                          <span className="font-bold text-[#0F2942]">
+                            {ev.label}:{" "}
+                          </span>
+                          <span className="text-slate-600">{ev.detail}</span>
+                        </div>
+                        <span className="shrink-0 rounded-md bg-white px-2 py-0.5 text-[10.5px] font-bold text-slate-600">
+                          {ev.date}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Modal Pillar 2: Award Roll Results */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <h4 className="flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-[#0F2942] uppercase">
+                    <TrendingUp className="h-4 w-4 text-amber-500" />
+                    Academic Results (Award Rolls)
+                  </h4>
+                  {inspectedTeacher.resultPassPct !== null ? (
+                    <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-800">
+                      Pass {inspectedTeacher.resultPassPct}% • Avg{" "}
+                      {inspectedTeacher.resultAvgPct}%
+                    </span>
+                  ) : (
+                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">
+                      Awaiting Exam Data
+                    </span>
+                  )}
+                </div>
+
+                {!inspectedTeacher.hasExamData ? (
+                  <div className="mt-2.5 rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
+                    No Award Roll exam marks have been entered yet for{" "}
+                    <strong>{inspectedTeacher.fullName}</strong>&apos;s assigned
+                    classes ({inspectedTeacher.classesTaught || "N/A"}) &amp;
+                    subjects ({inspectedTeacher.subjects || "N/A"}).
+                  </div>
+                ) : (
+                  <div className="mt-2.5 space-y-2.5">
+                    {inspectedTeacher.subjectResults.map((sr) => (
+                      <div
+                        key={`${sr.rollId}-${sr.subject}`}
+                        className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-extrabold text-[#0F2942]">
+                              {sr.className} — {sr.subject}{" "}
+                              <span className="font-semibold text-slate-500">
+                                ({sr.examName})
+                              </span>
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-600">
+                              Appeared: <strong>{sr.appeared}</strong> • Passed:{" "}
+                              <strong>{sr.passed}</strong> • Distinctions (75%+):{" "}
+                              <strong>{sr.distinctions}</strong>
+                              {sr.absentCount > 0
+                                ? ` • Absent: ${sr.absentCount}`
+                                : ""}
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              sr.isPublished
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {sr.isPublished ? "Published" : "Draft"}
+                          </span>
+                        </div>
+
+                        <div className="mt-2.5 grid grid-cols-2 gap-3">
+                          <div>
+                            <div className="flex justify-between text-[10.5px] font-bold text-slate-600">
+                              <span>Pass Rate</span>
+                              <span className="text-emerald-700">{sr.passPct}%</span>
+                            </div>
+                            <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                              <div
+                                className="h-full rounded-full bg-emerald-500"
+                                style={{ width: `${Math.min(100, sr.passPct)}%` }}
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <div className="flex justify-between text-[10.5px] font-bold text-slate-600">
+                              <span>Average Score</span>
+                              <span className="text-amber-700">{sr.avgPct}%</span>
+                            </div>
+                            <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                              <div
+                                className="h-full rounded-full bg-amber-500"
+                                style={{ width: `${Math.min(100, sr.avgPct)}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

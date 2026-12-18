@@ -31,6 +31,7 @@ import {
   Send,
   Sparkles,
   Trash2,
+  TrendingUp,
   User,
   UserPlus,
   Wallet,
@@ -92,6 +93,13 @@ const RecordCertificateQueuePanel = dynamic(
 );
 const TeacherSalaryPanel = dynamic(
   () => import("@/components/TeacherSalaryPanel"),
+  { ssr: false, loading: PanelLoader }
+);
+const TeacherPerformanceDashboard = dynamic(
+  () =>
+    import("@/components/TeacherPerformanceDashboard").then(
+      (m) => m.TeacherPerformanceDashboard
+    ),
   { ssr: false, loading: PanelLoader }
 );
 const AwardRollClient = dynamic(
@@ -326,6 +334,8 @@ export function TeacherPortalClient({
     | "certificates"
     | "salary"
     | "payroll"
+    | "performance"
+    | "staff-performance"
     | "leave"
     | "admissions"
     | "finance"
@@ -340,6 +350,8 @@ export function TeacherPortalClient({
     initialTab === "certificates" ||
     initialTab === "salary" ||
     initialTab === "payroll" ||
+    initialTab === "performance" ||
+    initialTab === "staff-performance" ||
     initialTab === "leave" ||
     initialTab === "admissions" ||
     initialTab === "finance" ||
@@ -600,6 +612,8 @@ export function TeacherPortalClient({
         (activeTab === "finance" &&
           !/accountant|fee|principal|office|admin|record/i.test(nextSummary)) ||
         (activeTab === "payroll" &&
+          !/principal|office|admin|record|fee|accountant/i.test(nextSummary)) ||
+        (activeTab === "staff-performance" &&
           !/principal|office|admin|record|fee|accountant/i.test(nextSummary))
       ) {
         setActiveTab("profile");
@@ -1295,6 +1309,18 @@ export function TeacherPortalClient({
               <Banknote className="h-3.5 w-3.5" />
               My Salary
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("performance")}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                activeTab === "performance"
+                  ? "bg-amber-500 text-[#0F2942]"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <TrendingUp className="h-3.5 w-3.5" />
+              Performance
+            </button>
             {(canAccessSchoolMonitor || canMonitorFinance) && (
               <div ref={officeMenuRef} className="relative">
                 <button
@@ -1304,7 +1330,8 @@ export function TeacherPortalClient({
                     activeTab === "monitoring" ||
                     activeTab === "admissions" ||
                     activeTab === "finance" ||
-                    activeTab === "payroll"
+                    activeTab === "payroll" ||
+                    activeTab === "staff-performance"
                       ? "bg-amber-500 text-[#0F2942]"
                       : "bg-white/10 text-amber-200 hover:bg-white/15 hover:text-white"
                   }`}
@@ -1378,6 +1405,23 @@ export function TeacherPortalClient({
                       <Banknote className="h-3.5 w-3.5" />
                       School Payroll
                     </button>
+                    {canAccessSchoolMonitor && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("staff-performance");
+                          setOfficeMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                          activeTab === "staff-performance"
+                            ? "bg-[#0F2942] text-amber-300"
+                            : "hover:bg-slate-100"
+                        }`}
+                      >
+                        <TrendingUp className="h-3.5 w-3.5" />
+                        Staff Performance
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -1582,22 +1626,56 @@ export function TeacherPortalClient({
               <Banknote className="h-4 w-4" />
               My Salary
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("performance");
+                setMobileMenuOpen(false);
+              }}
+              className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                activeTab === "performance"
+                  ? "bg-amber-500 text-[#0F2942]"
+                  : "text-slate-200 hover:bg-white/10"
+              }`}
+            >
+              <TrendingUp className="h-4 w-4" />
+              My Performance
+            </button>
             {(canAccessSchoolMonitor || canMonitorFinance) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("payroll");
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                  activeTab === "payroll"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-amber-200 hover:bg-white/10"
-                }`}
-              >
-                <Banknote className="h-4 w-4" />
-                School Payroll
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("payroll");
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                    activeTab === "payroll"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-amber-200 hover:bg-white/10"
+                  }`}
+                >
+                  <Banknote className="h-4 w-4" />
+                  School Payroll
+                </button>
+                {canAccessSchoolMonitor && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("staff-performance");
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
+                      activeTab === "staff-performance"
+                        ? "bg-amber-500 text-[#0F2942]"
+                        : "text-amber-200 hover:bg-white/10"
+                    }`}
+                  >
+                    <TrendingUp className="h-4 w-4" />
+                    Staff Performance
+                  </button>
+                )}
+              </>
             )}
               <Link
                 href="/"
@@ -1845,6 +1923,14 @@ export function TeacherPortalClient({
                     onClick: () => setActiveTab("salary"),
                   },
                   {
+                    key: "performance",
+                    label: "My Performance",
+                    sub: "Exam results & punctuality",
+                    icon: TrendingUp,
+                    color: "bg-sky-700 text-white",
+                    onClick: () => setActiveTab("performance"),
+                  },
+                  {
                     key: "leave",
                     label: "Leave Desk",
                     sub: "Apply for leave or track status",
@@ -1906,6 +1992,14 @@ export function TeacherPortalClient({
                     icon: BarChart3,
                     color: "bg-blue-700 text-white",
                     onClick: () => setActiveTab("monitoring"),
+                  });
+                  quickTiles.push({
+                    key: "staff-performance",
+                    label: "Staff Performance",
+                    sub: "Teacher results & punctuality",
+                    icon: TrendingUp,
+                    color: "bg-indigo-700 text-white",
+                    onClick: () => setActiveTab("staff-performance"),
                   });
                 }
 
@@ -2841,6 +2935,21 @@ export function TeacherPortalClient({
             />
           </div>
         )}
+
+      {activeTab === "performance" && (
+        <div className="mb-20">
+          <TeacherPerformanceDashboard
+            mode="self"
+            teacherIdFilter={activeTeacher?.id}
+          />
+        </div>
+      )}
+
+      {activeTab === "staff-performance" && canAccessSchoolMonitor && (
+        <div className="mb-20">
+          <TeacherPerformanceDashboard mode="manage" />
+        </div>
+      )}
 
       {/* TAB: Class Homework Diary */}
       {activeTab === "homework" && (

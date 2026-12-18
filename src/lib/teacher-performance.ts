@@ -1,0 +1,673 @@
+import { CANONICAL_SUBJECT_PRIORITY, CLASS_ORDER } from "@/lib/constants";
+import {
+  countUniqueManualFullDaysInMonth,
+  getApprovedLeaveDatesInMonth,
+  getDaysInMonth,
+} from "@/lib/salary";
+
+export interface PerformanceTeacherInput {
+  id: string;
+  teacherCode: string;
+  fullName: string;
+  roleSummary: string;
+  classesTaught: string;
+  formTeacherClass: string | null;
+  subjects: string;
+  photoData?: string | null;
+  isActive: boolean;
+}
+
+export interface PerformanceLeaveInput {
+  id: string;
+  teacherId: string;
+  leaveType: string;
+  fromDate: string;
+  toDate: string;
+  status: string;
+  reason: string;
+}
+
+export interface PerformanceAdjustmentInput {
+  id: string;
+  teacherId: string;
+  billingMonth: string;
+  entryDate: string;
+  kind: string;
+  departureTime: string;
+  missedMinutes: number;
+  note: string;
+}
+
+export interface PerformanceAwardRollInput {
+  id: string;
+  className: string;
+  examName: string;
+  session: string;
+  maxMarksPerSubject: number;
+  passMarksPerSubject: number | null;
+  subjectsJson: string;
+  marksJson: string;
+  isPublished: boolean;
+  updatedAt: Date | string;
+}
+
+export interface SubjectResultMetric {
+  rollId: string;
+  className: string;
+  examName: string;
+  subject: string;
+  isPublished: boolean;
+  appeared: number;
+  absentCount: number;
+  passed: number;
+  distinctions: number;
+  maxMarksPerSubject: number;
+  passMarksPerSubject: number;
+  passPct: number;
+  avgPct: number;
+}
+
+export interface PunctualityEventDetail {
+  id: string;
+  date: string;
+  kind: "APPROVED_LEAVE" | "MANUAL_LEAVE" | "LATE_ENTRY" | "HALF_DAY";
+  label: string;
+  detail: string;
+  missedMinutes: number;
+}
+
+export type PerformanceTier =
+  | "Exemplary"
+  | "Strong"
+  | "Satisfactory"
+  | "Needs Attention";
+
+export interface TeacherPerformanceSummary {
+  teacherId: string;
+  teacherCode: string;
+  fullName: string;
+  roleSummary: string;
+  classesTaught: string;
+  formTeacherClass: string | null;
+  subjects: string;
+  normalizedSubjects: string[];
+  hasPhoto: boolean;
+  isAcademicStaff: boolean;
+
+  // Pillar 1: Punctuality & Attendance
+  billingMonth: string;
+  daysInMonth: number;
+  approvedLeaveDays: number;
+  extraFullDays: number;
+  totalFullDayLeaves: number;
+  lateCount: number;
+  earlyCount: number;
+  missedMinutes: number;
+  punctualityScore: number;
+  punctualityEvents: PunctualityEventDetail[];
+
+  // Pillar 2: Academic / Exam Results (AwardRoll ONLY — no Homework)
+  hasExamData: boolean;
+  examsEvaluated: number;
+  totalStudentsAppeared: number;
+  totalPassed: number;
+  totalDistinctions: number;
+  resultPassPct: number | null;
+  resultAvgPct: number | null;
+  academicScore: number | null;
+  subjectResults: SubjectResultMetric[];
+
+  // Combined Overall Rating
+  overallScore: number;
+  tier: PerformanceTier;
+}
+
+export interface SchoolPerformanceOverview {
+  billingMonth: string;
+  currentSession: string;
+  totalTeachers: number;
+  teachingStaffCount: number;
+  evaluatedWithResultsCount: number;
+  avgPunctualityScore: number;
+  avgResultPassPct: number | null;
+  avgResultAvgPct: number | null;
+  avgOverallScore: number;
+  perfectPunctualityCount: number;
+  tierCounts: Record<PerformanceTier, number>;
+}
+
+const KNOWN_SUBJECTS_LOWER = CANONICAL_SUBJECT_PRIORITY.map((s) =>
+  s.toLowerCase()
+);
+
+const SUBJECT_ALIASES: Array<[string, string]> = [
+  ["mathematics", "math"],
+  ["maths", "math"],
+  ["math", "math"],
+  ["social studies", "sst"],
+  ["social science", "sst"],
+  ["sst", "sst"],
+  ["information practice", "ip (information practice)"],
+  ["informatics practices", "ip (information practice)"],
+  ["computer science", "computer"],
+  ["physical education", "physical education"],
+  ["political science", "political science"],
+  ["english", "english"],
+  ["science", "science"],
+  ["urdu", "urdu"],
+  ["hindi", "hindi"],
+  ["arabic", "arabic"],
+  ["computer", "computer"],
+  ["physics", "physics"],
+  ["chemistry", "chemistry"],
+  ["botany", "botany"],
+  ["zoology", "zoology"],
+  ["history", "history"],
+  ["geography", "geography"],
+  ["evs", "science"],
+];
+
+/**
+ * Normalizes messy comma- or space-separated teacher subjects (e.g.
+ * `"URDU PHYSICAL EDUCATION"`, `"COMPUTER,SCIENCE"`) into canonical lowercase keys.
+ */
+export function normalizeTeacherSubjects(rawSubjects: string): string[] {
+  const upperClean = (rawSubjects || "").trim().toLowerCase();
+  if (!upperClean) return [];
+
+  const found = new Set<string>();
+  const commaParts = upperClean
+    .split(/[,;/|]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  for (const part of commaParts) {
+    let matchedInPart = false;
+
+    for (const [alias, canonical] of SUBJECT_ALIASES) {
+      const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const rx = new RegExp(`\\b${escaped}\\b`, "i");
+      if (rx.test(part)) {
+        found.add(canonical);
+        matchedInPart = true;
+      }
+    }
+
+    if (!matchedInPart && part !== "none" && part !== "all" && part !== "n/a") {
+      found.add(part);
+    }
+  }
+
+  return Array.from(found);
+}
+
+function canonicalizeAwardSubject(subj: string): string {
+  const low = subj.trim().toLowerCase();
+  for (const [alias, canonical] of SUBJECT_ALIASES) {
+    if (low === alias || low === canonical) return canonical;
+  }
+  if (low.includes("information practice") || low === "ip") {
+    return "ip (information practice)";
+  }
+  return low;
+}
+
+function doesTeacherTeachClass(
+  teacherClassesRaw: string,
+  formTeacherClass: string | null,
+  rollClass: string
+): boolean {
+  const target = rollClass.trim().toLowerCase();
+  const targetBase = target.split("(")[0].trim();
+
+  if (formTeacherClass && formTeacherClass.trim().toLowerCase() === target) {
+    return true;
+  }
+
+  const tokens = (teacherClassesRaw || "")
+    .split(",")
+    .map((c) => c.trim().toLowerCase())
+    .filter(Boolean);
+
+  return tokens.some((tok) => {
+    if (tok === target) return true;
+    // Base class like "2nd" or "11th" without section matches "2nd (Section A/B)"
+    if (!tok.includes("(") && tok === targetBase) return true;
+    return false;
+  });
+}
+
+function computePunctualityScore(params: {
+  totalFullDayLeaves: number;
+  lateCount: number;
+  earlyCount: number;
+  missedMinutes: number;
+}): number {
+  let penalty = 0;
+
+  if (params.totalFullDayLeaves > 0) {
+    // 1 leave is school monthly allowance -> minimal 3pt impact; extra leaves weigh more
+    penalty += 3 + Math.max(0, params.totalFullDayLeaves - 1) * 7;
+  }
+
+  const timingEvents = params.lateCount + params.earlyCount;
+  if (timingEvents > 0) {
+    // 1 warning is school monthly allowance -> minimal 2pt impact; repeated lates weigh more
+    penalty += 2 + Math.max(0, timingEvents - 1) * 4;
+  }
+
+  if (params.missedMinutes > 90) {
+    penalty += Math.min(8, Math.floor(params.missedMinutes / 90));
+  }
+
+  return Math.max(0, Math.min(100, Math.round(100 - penalty)));
+}
+
+export function getPerformanceTier(score: number): PerformanceTier {
+  if (score >= 90) return "Exemplary";
+  if (score >= 75) return "Strong";
+  if (score >= 60) return "Satisfactory";
+  return "Needs Attention";
+}
+
+function safeParseJson<T>(raw: string, fallback: T): T {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function inferAcademicStaff(teacher: PerformanceTeacherInput): boolean {
+  const roleLow = (teacher.roleSummary || "").toLowerCase();
+  const classesLow = (teacher.classesTaught || "").toLowerCase();
+  const isNonClassWing =
+    classesLow.includes("all wings") ||
+    classesLow.includes("school office") ||
+    classesLow.includes("administration");
+  const hasRealClass =
+    !isNonClassWing &&
+    CLASS_ORDER.some((c) => {
+      const base = c.split("(")[0].trim().toLowerCase();
+      return (
+        classesLow.includes(c.toLowerCase()) ||
+        new RegExp(`\\b${base}\\b`).test(classesLow)
+      );
+    });
+  const subjTokens = normalizeTeacherSubjects(teacher.subjects);
+  const hasAcademicSubj = subjTokens.some((s) =>
+    KNOWN_SUBJECTS_LOWER.includes(s)
+  );
+
+  if (
+    roleLow.includes("accountant") ||
+    roleLow.includes("office") ||
+    roleLow.includes("administrative")
+  ) {
+    return Boolean(teacher.formTeacherClass || hasRealClass);
+  }
+  if (roleLow === "principal" && isNonClassWing && !teacher.formTeacherClass) {
+    return false;
+  }
+  return Boolean(teacher.formTeacherClass || hasRealClass || hasAcademicSubj);
+}
+
+/**
+ * Computes EMPHSS Teacher Performance solely from Punctuality (Leaves + Late/Early
+ * payroll adjustments) and Exam Results (AwardRoll marks). Homework is intentionally
+ * excluded per administrative rules.
+ */
+export function computeTeachersPerformance(params: {
+  teachers: PerformanceTeacherInput[];
+  leaves: PerformanceLeaveInput[];
+  adjustments: PerformanceAdjustmentInput[];
+  awardRolls: PerformanceAwardRollInput[];
+  billingMonth: string;
+  currentSession: string;
+}): {
+  teachers: TeacherPerformanceSummary[];
+  overview: SchoolPerformanceOverview;
+} {
+  const { teachers, leaves, adjustments, awardRolls, billingMonth, currentSession } = params;
+  const daysInMonth = getDaysInMonth(billingMonth);
+
+  // Pre-group leaves & adjustments by teacherId for O(1) lookup
+  const leavesByTeacher = new Map<string, PerformanceLeaveInput[]>();
+  for (const lv of leaves) {
+    const arr = leavesByTeacher.get(lv.teacherId) || [];
+    arr.push(lv);
+    leavesByTeacher.set(lv.teacherId, arr);
+  }
+
+  const adjByTeacher = new Map<string, PerformanceAdjustmentInput[]>();
+  for (const adj of adjustments) {
+    if (adj.billingMonth !== billingMonth) continue;
+    const arr = adjByTeacher.get(adj.teacherId) || [];
+    arr.push(adj);
+    adjByTeacher.set(adj.teacherId, arr);
+  }
+
+  // Pre-parse AwardRolls once (no Homework involved)
+  const parsedRolls = awardRolls
+    .filter((r) => !currentSession || r.session === currentSession)
+    .map((r) => {
+      const subjects = safeParseJson<string[]>(r.subjectsJson, []);
+      const marks = safeParseJson<Record<string, Record<string, string>>>(
+        r.marksJson,
+        {}
+      );
+      const maxMarks = Math.max(1, r.maxMarksPerSubject || 50);
+      const passMarks =
+        r.passMarksPerSubject !== null && r.passMarksPerSubject !== undefined
+          ? r.passMarksPerSubject
+          : Math.ceil(maxMarks * 0.33);
+      return {
+        ...r,
+        subjects,
+        marks,
+        maxMarks,
+        passMarks,
+      };
+    });
+
+  const summaries: TeacherPerformanceSummary[] = teachers.map((teacher) => {
+    const tLeaves = leavesByTeacher.get(teacher.id) || [];
+    const tAdjs = adjByTeacher.get(teacher.id) || [];
+
+    const approvedDates = getApprovedLeaveDatesInMonth(tLeaves, billingMonth);
+    const approvedLeaveDays = approvedDates.size;
+    const extraFullDays = countUniqueManualFullDaysInMonth(
+      tAdjs,
+      approvedDates,
+      billingMonth
+    );
+    const totalFullDayLeaves = approvedLeaveDays + extraFullDays;
+
+    let lateCount = 0;
+    let earlyCount = 0;
+    let missedMinutes = 0;
+    const punctualityEvents: PunctualityEventDetail[] = [];
+
+    for (const dt of Array.from(approvedDates).sort()) {
+      const matchingLeave = tLeaves.find(
+        (l) => l.status === "Approved" && l.fromDate <= dt && l.toDate >= dt
+      );
+      punctualityEvents.push({
+        id: `lv-${dt}`,
+        date: dt,
+        kind: "APPROVED_LEAVE",
+        label: "Approved Leave",
+        detail: matchingLeave?.leaveType || "Full-day leave",
+        missedMinutes: 0,
+      });
+    }
+
+    const seenManualDates = new Set<string>();
+    for (const adj of tAdjs) {
+      if (adj.kind === "FULL_DAY") {
+        if (!approvedDates.has(adj.entryDate) && !seenManualDates.has(adj.entryDate)) {
+          seenManualDates.add(adj.entryDate);
+          punctualityEvents.push({
+            id: adj.id,
+            date: adj.entryDate,
+            kind: "MANUAL_LEAVE",
+            label: "Full-Day Absence",
+            detail: adj.note || "Marked absent in register",
+            missedMinutes: adj.missedMinutes || 0,
+          });
+        }
+      } else if (adj.kind === "LATE_ENTRY") {
+        lateCount += 1;
+        missedMinutes += Math.max(0, adj.missedMinutes || 0);
+        punctualityEvents.push({
+          id: adj.id,
+          date: adj.entryDate,
+          kind: "LATE_ENTRY",
+          label: "Late Arrival",
+          detail: adj.departureTime
+            ? `Arrived at ${adj.departureTime}${adj.missedMinutes ? ` (${adj.missedMinutes}m missed)` : ""}`
+            : adj.note || "Late entry logged",
+          missedMinutes: Math.max(0, adj.missedMinutes || 0),
+        });
+      } else if (adj.kind === "HALF_DAY") {
+        earlyCount += 1;
+        missedMinutes += Math.max(0, adj.missedMinutes || 0);
+        punctualityEvents.push({
+          id: adj.id,
+          date: adj.entryDate,
+          kind: "HALF_DAY",
+          label: "Early Departure",
+          detail: adj.departureTime
+            ? `Left at ${adj.departureTime}${adj.missedMinutes ? ` (${adj.missedMinutes}m missed)` : ""}`
+            : adj.note || "Half-day logged",
+          missedMinutes: Math.max(0, adj.missedMinutes || 0),
+        });
+      }
+    }
+
+    punctualityEvents.sort((a, b) => b.date.localeCompare(a.date));
+
+    const punctualityScore = computePunctualityScore({
+      totalFullDayLeaves,
+      lateCount,
+      earlyCount,
+      missedMinutes,
+    });
+
+    // Academic / Exam Result evaluation (strictly AwardRoll only)
+    const normSubjects = normalizeTeacherSubjects(teacher.subjects);
+    const subjectResults: SubjectResultMetric[] = [];
+
+    for (const roll of parsedRolls) {
+      if (
+        !doesTeacherTeachClass(
+          teacher.classesTaught,
+          teacher.formTeacherClass,
+          roll.className
+        )
+      ) {
+        continue;
+      }
+
+      const rollSubjects = roll.subjects.length > 0 ? roll.subjects : [];
+      for (const rollSubj of rollSubjects) {
+        const canonRollSubj = canonicalizeAwardSubject(rollSubj);
+        const teachesThisSubject =
+          normSubjects.length === 0
+            ? teacher.formTeacherClass === roll.className
+            : normSubjects.includes(canonRollSubj);
+
+        if (!teachesThisSubject) continue;
+
+        let appeared = 0;
+        let absentCount = 0;
+        let passed = 0;
+        let distinctions = 0;
+        let sumScore = 0;
+
+        for (const studentMarks of Object.values(roll.marks)) {
+          if (!studentMarks || typeof studentMarks !== "object") continue;
+          const rawVal = (studentMarks[rollSubj] ?? "").toString().trim();
+          if (!rawVal) continue;
+
+          if (/^ab/i.test(rawVal)) {
+            absentCount += 1;
+            continue;
+          }
+
+          const numeric = Number(rawVal);
+          if (!Number.isFinite(numeric)) continue;
+
+          appeared += 1;
+          sumScore += numeric;
+          if (numeric >= roll.passMarks) passed += 1;
+          if (numeric / roll.maxMarks >= 0.75) distinctions += 1;
+        }
+
+        if (appeared === 0) continue;
+
+        const passPct = Math.round((passed / appeared) * 1000) / 10;
+        const avgPct =
+          Math.round((sumScore / (appeared * roll.maxMarks)) * 1000) / 10;
+
+        subjectResults.push({
+          rollId: roll.id,
+          className: roll.className,
+          examName: roll.examName,
+          subject: rollSubj,
+          isPublished: roll.isPublished,
+          appeared,
+          absentCount,
+          passed,
+          distinctions,
+          maxMarksPerSubject: roll.maxMarks,
+          passMarksPerSubject: roll.passMarks,
+          passPct,
+          avgPct,
+        });
+      }
+    }
+
+    const hasExamData = subjectResults.length > 0;
+    let totalStudentsAppeared = 0;
+    let totalPassed = 0;
+    let totalDistinctions = 0;
+    let weightedAvgAccumulator = 0;
+
+    for (const sr of subjectResults) {
+      totalStudentsAppeared += sr.appeared;
+      totalPassed += sr.passed;
+      totalDistinctions += sr.distinctions;
+      weightedAvgAccumulator += sr.avgPct * sr.appeared;
+    }
+
+    const resultPassPct =
+      hasExamData && totalStudentsAppeared > 0
+        ? Math.round((totalPassed / totalStudentsAppeared) * 1000) / 10
+        : null;
+    const resultAvgPct =
+      hasExamData && totalStudentsAppeared > 0
+        ? Math.round((weightedAvgAccumulator / totalStudentsAppeared) * 10) / 10
+        : null;
+
+    const academicScore =
+      resultPassPct !== null && resultAvgPct !== null
+        ? Math.round(resultPassPct * 0.55 + resultAvgPct * 0.45)
+        : null;
+
+    const overallScore =
+      academicScore !== null
+        ? Math.round(academicScore * 0.6 + punctualityScore * 0.4)
+        : punctualityScore;
+
+    const isAcademicStaff = inferAcademicStaff(teacher) || hasExamData;
+
+    return {
+      teacherId: teacher.id,
+      teacherCode: teacher.teacherCode,
+      fullName: teacher.fullName,
+      roleSummary: teacher.roleSummary,
+      classesTaught: teacher.classesTaught,
+      formTeacherClass: teacher.formTeacherClass,
+      subjects: teacher.subjects,
+      normalizedSubjects: normSubjects,
+      hasPhoto: Boolean(teacher.photoData),
+      isAcademicStaff,
+      billingMonth,
+      daysInMonth,
+      approvedLeaveDays,
+      extraFullDays,
+      totalFullDayLeaves,
+      lateCount,
+      earlyCount,
+      missedMinutes,
+      punctualityScore,
+      punctualityEvents,
+      hasExamData,
+      examsEvaluated: new Set(subjectResults.map((s) => `${s.className}:${s.examName}`)).size,
+      totalStudentsAppeared,
+      totalPassed,
+      totalDistinctions,
+      resultPassPct,
+      resultAvgPct,
+      academicScore,
+      subjectResults,
+      overallScore,
+      tier: getPerformanceTier(overallScore),
+    };
+  });
+
+  // Sort evaluated teachers first, then by overall score, then teaching staff, then alphabetically
+  summaries.sort((a, b) => {
+    if (Number(b.hasExamData) !== Number(a.hasExamData)) {
+      return Number(b.hasExamData) - Number(a.hasExamData);
+    }
+    if (b.overallScore !== a.overallScore) return b.overallScore - a.overallScore;
+    if (Number(b.isAcademicStaff) !== Number(a.isAcademicStaff)) {
+      return Number(b.isAcademicStaff) - Number(a.isAcademicStaff);
+    }
+    return a.fullName.localeCompare(b.fullName);
+  });
+
+  const teachingStaff = summaries.filter((s) => s.isAcademicStaff);
+  const withResults = summaries.filter((s) => s.hasExamData);
+
+  const avgPunctualityScore =
+    summaries.length > 0
+      ? Math.round(
+          summaries.reduce((acc, s) => acc + s.punctualityScore, 0) / summaries.length
+        )
+      : 100;
+
+  const avgResultPassPct =
+    withResults.length > 0
+      ? Math.round(
+          (withResults.reduce((acc, s) => acc + (s.resultPassPct ?? 0), 0) /
+            withResults.length) *
+            10
+        ) / 10
+      : null;
+
+  const avgResultAvgPct =
+    withResults.length > 0
+      ? Math.round(
+          (withResults.reduce((acc, s) => acc + (s.resultAvgPct ?? 0), 0) /
+            withResults.length) *
+            10
+        ) / 10
+      : null;
+
+  const avgOverallScore =
+    summaries.length > 0
+      ? Math.round(
+          summaries.reduce((acc, s) => acc + s.overallScore, 0) / summaries.length
+        )
+      : 100;
+
+  const tierCounts: Record<PerformanceTier, number> = {
+    Exemplary: 0,
+    Strong: 0,
+    Satisfactory: 0,
+    "Needs Attention": 0,
+  };
+  for (const s of summaries) {
+    tierCounts[s.tier] += 1;
+  }
+
+  return {
+    teachers: summaries,
+    overview: {
+      billingMonth,
+      currentSession,
+      totalTeachers: summaries.length,
+      teachingStaffCount: teachingStaff.length,
+      evaluatedWithResultsCount: withResults.length,
+      avgPunctualityScore,
+      avgResultPassPct,
+      avgResultAvgPct,
+      avgOverallScore,
+      perfectPunctualityCount: summaries.filter((s) => s.punctualityScore === 100).length,
+      tierCounts,
+    },
+  };
+}
