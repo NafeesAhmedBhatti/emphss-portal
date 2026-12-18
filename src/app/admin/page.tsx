@@ -20,11 +20,8 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { CLASS_ORDER, TRANSPORT_ROUTES } from "@/lib/constants";
-import {
-  AdminRatingsDrawer,
-  AdminTransportRoutesDrawer,
-} from "@/components/AdminRatingsDrawer";
-import { AdminClassStrengthVisual } from "@/components/AdminOverviewVisuals";
+import { AdminRatingsDrawer } from "@/components/AdminRatingsDrawer";
+import { AdminOverviewAnalytics } from "@/components/AdminOverviewVisuals";
 import {
   AdminOverviewLivePanel,
   type OverviewActivityItem,
@@ -525,7 +522,15 @@ export default async function AdminOverviewPage() {
         </Link>
       </div>
 
-      {/* Quick Admin Actions Hub */}
+      {/* Executive Visual Analytics (Animated Enrollment Columns/Curve + Transport Donut) */}
+      <AdminOverviewAnalytics
+        classCounts={classCounts}
+        totalStudents={totalStudents}
+        transportCount={transportCount}
+        routeSummary={routeSummary}
+      />
+
+      {/* Quick Admin Tools (Every School Control Accessible in 1 Tap) */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
         <div className="flex items-center justify-between">
           <div>
@@ -711,16 +716,10 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
-      {/* Class-Wise Enrollment Analytics (Interactive Wing & Bar Visualization) */}
-      <AdminClassStrengthVisual
-        classCounts={classCounts}
-        totalStudents={totalStudents}
-      />
-
-      {/* Transport Route Summary (Collapsible Dropdown Drawer) */}
-      <AdminTransportRoutesDrawer
-        transportCount={transportCount}
-        routeSummary={routeSummary}
+      {/* Inline Teacher Leave Approvals & Live School Activity Timeline */}
+      <AdminOverviewLivePanel
+        initialPendingLeaves={pendingLeaves}
+        activities={activities}
       />
 
       {/* Website Rating & Student Feedback Analytics (Collapsible Dropdown with Scrollable List) */}
@@ -735,12 +734,6 @@ export default async function AdminOverviewPage() {
               ? r.updatedAt
               : new Date(r.updatedAt).toISOString(),
         }))}
-      />
-
-      {/* Inline Teacher Leave Approvals & Live School Activity Timeline */}
-      <AdminOverviewLivePanel
-        initialPendingLeaves={pendingLeaves}
-        activities={activities}
       />
     </div>
   );
