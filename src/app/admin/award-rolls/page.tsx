@@ -6,13 +6,18 @@ import { AdminAwardRollsClient } from "@/components/AdminAwardRollsClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminAwardRollsPage() {
+export default async function AdminAwardRollsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ class?: string }>;
+}) {
   const session = await getSession();
   if (!session || session.role !== "admin") {
     redirect("/login?tab=admin");
   }
 
-  const [classGroups, savedRolls] = await Promise.all([
+  const [resolvedParams, classGroups, savedRolls] = await Promise.all([
+    searchParams,
     prisma.student.groupBy({
       by: ["currentClass"],
       where: { status: "Active" },
@@ -36,7 +41,11 @@ export default async function AdminAwardRollsPage() {
     classStudentCounts[row.currentClass] = row._count._all;
   }
 
+  const requestedClass = (resolvedParams.class || "").trim();
   const firstPopulatedClass =
+    (requestedClass && (CLASS_ORDER as readonly string[]).includes(requestedClass)
+      ? requestedClass
+      : null) ??
     CLASS_ORDER.find((cls) => (classStudentCounts[cls] ?? 0) > 0) ??
     CLASS_ORDER[0];
 

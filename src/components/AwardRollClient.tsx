@@ -668,12 +668,12 @@ export function AwardRollClient({
 
   return (
     <div className="space-y-5">
-      {/* Controls Bar (Hidden on Print) */}
-      <div className="no-print rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          {/* Compact 4-Column Row for Exam, Section, Max Marks, and Pass Marks */}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end sm:gap-2.5">
-            <div className="min-w-0 sm:w-32">
+      {/* Controls Bar (Hidden on Print) — Balanced 2-Row Layout for Mobile & Laptop */}
+      <div className="no-print rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4 space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          {/* 4 Uniform Exam Config Inputs */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:max-w-lg sm:flex-1">
+            <div className="min-w-0">
               <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
                 Examination
               </label>
@@ -689,7 +689,7 @@ export function AwardRollClient({
               />
             </div>
 
-            <div className="min-w-0 sm:w-18">
+            <div className="min-w-0">
               <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
                 Section
               </label>
@@ -697,11 +697,11 @@ export function AwardRollClient({
                 type="text"
                 value={section}
                 onChange={(e) => setSection(e.target.value.toUpperCase())}
-                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-center text-xs font-bold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942]"
+                className="h-10 w-full rounded-xl border border-slate-300 bg-white px-2.5 text-center text-xs font-bold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942]"
               />
             </div>
 
-            <div className="min-w-0 sm:w-24">
+            <div className="min-w-0">
               <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
                 Max Marks
               </label>
@@ -733,11 +733,11 @@ export function AwardRollClient({
                   setMaxMarksInput(String(valid));
                 }}
                 placeholder="e.g. 20"
-                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-center text-xs font-bold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-amber-400/40"
+                className="h-10 w-full rounded-xl border border-slate-300 bg-white px-2.5 text-center text-xs font-bold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-amber-400/40"
               />
             </div>
 
-            <div className="min-w-0 sm:w-24">
+            <div className="min-w-0">
               <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
                 Pass Marks
               </label>
@@ -764,101 +764,124 @@ export function AwardRollClient({
                   setPassMarksInput(String(valid));
                 }}
                 placeholder="e.g. 10"
-                className="w-full rounded-xl border border-emerald-300 bg-emerald-50/40 px-2.5 py-2 text-center text-xs font-bold text-emerald-900 shadow-2xs outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-400/30"
+                className="h-10 w-full rounded-xl border border-emerald-300 bg-emerald-50/40 px-2.5 text-center text-xs font-bold text-emerald-900 shadow-2xs outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-400/30"
               />
             </div>
           </div>
 
-          {/* Mobile-Friendly Action Bar: Add Manual Student + Blank Sheet + Save Draft + Publish Result + Print/PDF */}
-          <div className="flex flex-col gap-2 border-t border-slate-100 pt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between lg:border-t-0 lg:pt-0">
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingManualId("");
-                  setManualName("");
-                  setManualFather("");
-                  setManualRoll(suggestNextRollNumber(students));
-                  setShowManualForm((prev) => !prev);
-                }}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold shadow-2xs transition-colors sm:px-3.5 ${
-                  showManualForm
-                    ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                    : "border-amber-300 bg-amber-50 text-[#0F2942] hover:bg-amber-100"
+          {/* Live Status Indicator */}
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
+            <span className="text-[11px] font-bold text-slate-500 sm:hidden">
+              Result Status:
+            </span>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold ${
+                isPublished
+                  ? "border border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border border-amber-200 bg-amber-50 text-amber-900"
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isPublished ? "bg-emerald-500" : "bg-amber-500"
                 }`}
-              >
-                <UserPlus className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                <span>+ Add Student</span>
-              </button>
+              />
+              {isPublished
+                ? `Published (${examName})`
+                : `Draft Mode (${examName} — Hidden from Students)`}
+            </span>
+          </div>
+        </div>
 
-              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">
-                <input
-                  type="checkbox"
-                  checked={blankPrintMode}
-                  onChange={(e) => setBlankPrintMode(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-slate-300"
-                />
-                <span>Blank Sheet</span>
-              </label>
+        {/* Clean Action Toolbar — Spaced & Non-Cramped on Both Mobile & Laptop */}
+        <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingManualId("");
+                setManualName("");
+                setManualFather("");
+                setManualRoll(suggestNextRollNumber(students));
+                setShowManualForm((prev) => !prev);
+              }}
+              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-extrabold whitespace-nowrap shadow-2xs transition-colors ${
+                showManualForm
+                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                  : "border-amber-300 bg-amber-50 text-[#0F2942] hover:bg-amber-100"
+              }`}
+            >
+              <UserPlus className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <span>+ Add Student</span>
+            </button>
 
+            <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-100">
+              <input
+                type="checkbox"
+                checked={blankPrintMode}
+                onChange={(e) => setBlankPrintMode(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300"
+              />
+              <span>Blank Sheet</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <button
+              type="button"
+              disabled={saving || publishing || students.length === 0}
+              onClick={() => handleSaveDraft()}
+              className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold whitespace-nowrap text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50 sm:col-span-1"
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5 text-amber-600" />
+              )}
+              <span>Save Draft</span>
+            </button>
+
+            {isPublished ? (
               <button
                 type="button"
                 disabled={saving || publishing || students.length === 0}
-                onClick={() => handleSaveDraft()}
-                className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50 sm:col-span-1 sm:px-3.5"
+                onClick={() => handleSaveDraft("unpublish")}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 text-xs font-extrabold whitespace-nowrap text-amber-900 shadow-2xs hover:bg-amber-100 disabled:opacity-50"
+                title="Hide result from students while making edits"
               >
-                {saving ? (
+                {publishing ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Save className="h-3.5 w-3.5 text-amber-600" />
+                  <EyeOff className="h-3.5 w-3.5 shrink-0 text-amber-700" />
                 )}
-                <span>Save Draft</span>
+                <span>Unpublish (Hide)</span>
               </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-              {isPublished ? (
-                <button
-                  type="button"
-                  disabled={saving || publishing || students.length === 0}
-                  onClick={() => handleSaveDraft("unpublish")}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-900 shadow-2xs hover:bg-amber-100 disabled:opacity-50 sm:px-3.5"
-                  title="Hide result from students while making edits"
-                >
-                  {publishing ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <EyeOff className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-                  )}
-                  <span className="truncate">Published (Hide)</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={saving || publishing || students.length === 0}
-                  onClick={() => handleSaveDraft("publish")}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 sm:px-4"
-                  title="Save and publish Marks Card to students"
-                >
-                  {publishing ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Award className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                  )}
-                  <span className="truncate">Publish Result</span>
-                </button>
-              )}
-
+            ) : (
               <button
                 type="button"
-                disabled={students.length === 0}
-                onClick={handlePrintAwardRoll}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#163B5E] disabled:opacity-50 sm:px-3.5"
+                disabled={saving || publishing || students.length === 0}
+                onClick={() => handleSaveDraft("publish")}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-extrabold whitespace-nowrap text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50"
+                title="Save and publish Marks Card to students"
               >
-                <Printer className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                <span>Print / PDF</span>
+                {publishing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Award className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                )}
+                <span>Publish Result</span>
               </button>
-            </div>
+            )}
+
+            <button
+              type="button"
+              disabled={students.length === 0}
+              onClick={handlePrintAwardRoll}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-bold whitespace-nowrap text-white shadow-2xs hover:bg-[#163B5E] disabled:opacity-50"
+            >
+              <Printer className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <span>Print / PDF</span>
+            </button>
           </div>
         </div>
 

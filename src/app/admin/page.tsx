@@ -99,8 +99,15 @@ export const getAdminOverviewData = unstable_cache(
           referenceId: true,
           studentName: true,
           fatherName: true,
-          currentClass: true,
+          motherName: true,
+          gender: true,
+          dateOfBirth: true,
           mobileNumber: true,
+          currentClass: true,
+          academicYear: true,
+          address: true,
+          transportMode: true,
+          vehicleRoute: true,
           createdAt: true,
         },
       }),
@@ -182,7 +189,7 @@ export const getAdminOverviewData = unstable_cache(
       }),
       prisma.awardRoll.findMany({
         where: { session: "2026-27" },
-        select: { className: true, examName: true, isPublished: true },
+        select: { className: true, examName: true, isPublished: true, marksJson: true },
       }),
       prisma.feePayment.findMany({
         where: { status: "CONFIRMED" },
@@ -270,10 +277,37 @@ export const getAdminOverviewData = unstable_cache(
       referenceId: s.referenceId,
       studentName: s.studentName,
       fatherName: s.fatherName,
-      currentClass: s.currentClass,
+      motherName: s.motherName,
+      gender: s.gender,
+      dateOfBirth: s.dateOfBirth,
       mobileNumber: s.mobileNumber,
+      currentClass: s.currentClass,
+      academicYear: s.academicYear,
+      address: s.address,
+      transportMode: s.transportMode,
+      vehicleRoute: s.vehicleRoute,
       createdAtIso: s.createdAt.toISOString(),
     }));
+
+    const activeAwardRolls = awardRollsRows
+      .map((r) => {
+        let marksCount = 0;
+        try {
+          const parsed = JSON.parse(r.marksJson || "{}");
+          if (parsed && typeof parsed === "object") {
+            marksCount = Object.keys(parsed).length;
+          }
+        } catch {
+          marksCount = 0;
+        }
+        return {
+          className: r.className,
+          examName: r.examName,
+          isPublished: Boolean(r.isPublished),
+          marksCount,
+        };
+      })
+      .filter((r) => r.isPublished || r.marksCount > 0);
 
   const starCounts: Record<1 | 2 | 3 | 4 | 5, number> = {
     1: 0,
@@ -387,7 +421,7 @@ export const getAdminOverviewData = unstable_cache(
     todayExpense,
     monthIncome,
     monthExpense,
-    awardRolls: awardRollsRows,
+    awardRolls: activeAwardRolls,
     pendingLeaves: pendingLeaveRows,
     activities,
     recentRatings,

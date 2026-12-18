@@ -1,21 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Award,
   BellRing,
+  Calendar,
   CalendarCheck2,
   Check,
   CheckCircle2,
   Clock,
   FileCheck2,
   Loader2,
+  MapPin,
+  Phone,
+  Truck,
+  User,
   UserCheck,
   Users,
-  Wallet,
   X,
 } from "lucide-react";
 
@@ -24,8 +28,15 @@ export interface PulsePendingStudent {
   referenceId: string;
   studentName: string;
   fatherName: string;
-  currentClass: string;
+  motherName: string;
+  gender: string;
+  dateOfBirth: string;
   mobileNumber: string;
+  currentClass: string;
+  academicYear: string;
+  address: string;
+  transportMode: string;
+  vehicleRoute: string | null;
   createdAtIso: string;
 }
 
@@ -52,6 +63,7 @@ export interface PulseAwardRollItem {
   className: string;
   examName: string;
   isPublished: boolean;
+  marksCount?: number;
 }
 
 function fmtINR(n: number): string {
@@ -68,13 +80,123 @@ function formatTime12hShort(hhmm: string): string {
   return `${h12}:${min} ${suf}`;
 }
 
-type DrawerFocus =
+type ModalFocus =
   | null
   | "students"
   | "leaves"
   | "other_pending"
   | "staff_today"
   | "exams";
+
+function PendingStudentCard({
+  stu,
+  busy,
+  onApprove,
+}: {
+  stu: PulsePendingStudent;
+  busy: boolean;
+  onApprove: () => void;
+}) {
+  const [photo, setPhoto] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/admin/students/${stu.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d?.photoData) setPhoto(d.photoData);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [stu.id]);
+
+  return (
+    <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-3.5 sm:p-4 space-y-3">
+      <div className="flex items-start gap-3">
+        <div className="flex h-16 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={photo}
+              alt={stu.studentName}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <User className="h-6 w-6 text-slate-300" />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10px] font-extrabold text-amber-300">
+              Class {stu.currentClass}
+            </span>
+            <span className="rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-slate-600 border border-slate-200">
+              {stu.referenceId}
+            </span>
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+              Pending Approval
+            </span>
+          </div>
+          <h4 className="mt-1 text-sm font-extrabold text-[#0F2942]">
+            {stu.studentName}
+          </h4>
+          <p className="text-[11px] font-semibold text-slate-600">
+            S/o / D/o Mr. {stu.fatherName} &amp; Mrs. {stu.motherName}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-1.5 rounded-xl border border-slate-200/80 bg-white p-2.5 text-[11px] text-slate-700 sm:grid-cols-2">
+        <p className="flex items-center gap-1.5">
+          <Calendar className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+          <span>DOB: <strong>{stu.dateOfBirth}</strong> ({stu.gender})</span>
+        </p>
+        <p className="flex items-center gap-1.5">
+          <Phone className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+          <span>Mobile: <strong>{stu.mobileNumber}</strong></span>
+        </p>
+        <p className="flex items-center gap-1.5 sm:col-span-2">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+          <span className="truncate">Address: <strong>{stu.address}</strong></span>
+        </p>
+        <p className="flex items-center gap-1.5 sm:col-span-2">
+          <Truck className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+          <span>
+            Transport: <strong>{stu.transportMode}</strong>
+            {stu.transportMode === "School Transport" && stu.vehicleRoute
+              ? ` (${stu.vehicleRoute})`
+              : ""}
+          </span>
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onApprove}
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-2xs transition hover:bg-emerald-700 disabled:opacity-50"
+        >
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Check className="h-4 w-4" />
+          )}
+          <span>Approve ID Card</span>
+        </button>
+        <Link
+          href="/admin/students?status=Pending"
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-50"
+        >
+          <span>Edit / Full View</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 export function AdminSchoolPulseHub({
   todayLabel,
@@ -114,11 +236,7 @@ export function AdminSchoolPulseHub({
   const [pendingLeaves, setPendingLeaves] = useState(initialPendingLeaves);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [activeDrawer, setActiveDrawer] = useState<DrawerFocus>(() => {
-    if (initialPendingStudents.length > 0) return "students";
-    if (initialPendingLeaves.length > 0) return "leaves";
-    return null;
-  });
+  const [activeModal, setActiveModal] = useState<ModalFocus>(null);
 
   const totalPendingCount =
     pendingStudents.length +
@@ -138,13 +256,11 @@ export function AdminSchoolPulseHub({
   const attendancePct =
     teachersCount > 0 ? Math.round((presentStaffCount / teachersCount) * 100) : 100;
 
-  // Exam readiness (published vs draft for active exam, prioritizing U3/T2)
+  // Exam readiness (published vs active drafts)
   const publishedClassesSet = new Set(
     awardRolls.filter((r) => r.isPublished).map((r) => r.className)
   );
-  const draftClassesSet = new Set(
-    awardRolls.filter((r) => !r.isPublished).map((r) => r.className)
-  );
+  const draftRolls = awardRolls.filter((r) => !r.isPublished);
   const publishedCount = publishedClassesSet.size;
   const examPct =
     totalClassCount > 0 ? Math.round((publishedCount / totalClassCount) * 100) : 0;
@@ -154,7 +270,6 @@ export function AdminSchoolPulseHub({
   const monthInPct = Math.round((monthIncome / monthVol) * 100);
   const monthOutPct = 100 - monthInPct;
 
-  // Ring geometry
   const r = 34;
   const circ = 2 * Math.PI * r;
   const attOffset = circ - (attendancePct / 100) * circ;
@@ -163,7 +278,6 @@ export function AdminSchoolPulseHub({
   async function handleApproveStudent(stu: PulsePendingStudent) {
     setBusyId(`stu-${stu.id}`);
     setFeedback(null);
-    // Instant optimistic removal
     setPendingStudents((prev) => prev.filter((x) => x.id !== stu.id));
     try {
       const res = await fetch(`/api/admin/students/${stu.id}`, {
@@ -173,6 +287,9 @@ export function AdminSchoolPulseHub({
       });
       if (res.ok) {
         setFeedback(`Approved ${stu.studentName} (${stu.referenceId}) — ID Card activated!`);
+        if (pendingStudents.length <= 1) {
+          setActiveModal(null);
+        }
         router.refresh();
       } else {
         setPendingStudents((prev) => [stu, ...prev]);
@@ -201,6 +318,9 @@ export function AdminSchoolPulseHub({
       });
       if (res.ok) {
         setFeedback(`${lv.teacherName}'s leave ${status.toLowerCase()}.`);
+        if (pendingLeaves.length <= 1) {
+          setActiveModal(null);
+        }
         router.refresh();
       } else {
         setPendingLeaves((prev) => [lv, ...prev]);
@@ -237,7 +357,7 @@ export function AdminSchoolPulseHub({
                 </h2>
                 <p className="text-[11px] text-slate-500">
                   {totalPendingCount > 0
-                    ? `${totalPendingCount} action item(s) waiting — tap to resolve here`
+                    ? `${totalPendingCount} waiting — tap below to open & approve`
                     : "All registrations, leaves & requests clear ✓"}
                 </p>
               </div>
@@ -256,25 +376,19 @@ export function AdminSchoolPulseHub({
           <div className="mt-3 grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              onClick={() =>
-                setActiveDrawer(activeDrawer === "students" ? null : "students")
-              }
+              onClick={() => setActiveModal("students")}
               className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-left text-[11px] font-bold transition-all active:scale-95 ${
-                activeDrawer === "students"
-                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
-                  : pendingStudents.length > 0
-                    ? "border-amber-300 bg-amber-50/80 text-[#0F2942] hover:bg-amber-100/70"
-                    : "border-slate-200 bg-slate-50 text-slate-600"
+                pendingStudents.length > 0
+                  ? "border-amber-300 bg-amber-50/80 text-[#0F2942] hover:bg-amber-100"
+                  : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
               }`}
             >
               <span className="truncate">Student IDs</span>
               <span
                 className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
-                  activeDrawer === "students"
-                    ? "bg-amber-400 text-[#0F2942]"
-                    : pendingStudents.length > 0
-                      ? "bg-amber-500 text-white"
-                      : "bg-slate-200 text-slate-600"
+                  pendingStudents.length > 0
+                    ? "bg-amber-500 text-white"
+                    : "bg-slate-200 text-slate-600"
                 }`}
               >
                 {pendingStudents.length}
@@ -283,25 +397,19 @@ export function AdminSchoolPulseHub({
 
             <button
               type="button"
-              onClick={() =>
-                setActiveDrawer(activeDrawer === "leaves" ? null : "leaves")
-              }
+              onClick={() => setActiveModal("leaves")}
               className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-left text-[11px] font-bold transition-all active:scale-95 ${
-                activeDrawer === "leaves"
-                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
-                  : pendingLeaves.length > 0
-                    ? "border-purple-300 bg-purple-50/80 text-purple-950 hover:bg-purple-100/70"
-                    : "border-slate-200 bg-slate-50 text-slate-600"
+                pendingLeaves.length > 0
+                  ? "border-purple-300 bg-purple-50/80 text-purple-950 hover:bg-purple-100"
+                  : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
               }`}
             >
               <span className="truncate">Staff Leaves</span>
               <span
                 className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
-                  activeDrawer === "leaves"
-                    ? "bg-amber-400 text-[#0F2942]"
-                    : pendingLeaves.length > 0
-                      ? "bg-purple-600 text-white"
-                      : "bg-slate-200 text-slate-600"
+                  pendingLeaves.length > 0
+                    ? "bg-purple-600 text-white"
+                    : "bg-slate-200 text-slate-600"
                 }`}
               >
                 {pendingLeaves.length}
@@ -310,28 +418,18 @@ export function AdminSchoolPulseHub({
 
             <button
               type="button"
-              onClick={() =>
-                setActiveDrawer(
-                  activeDrawer === "other_pending" ? null : "other_pending"
-                )
-              }
-              className={`col-span-2 flex items-center justify-between rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-bold transition-all active:scale-95 ${
-                activeDrawer === "other_pending"
-                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                  : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
-              }`}
+              onClick={() => setActiveModal("other_pending")}
+              className="col-span-2 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left text-[11px] font-bold text-slate-700 transition-all hover:bg-slate-100 active:scale-95"
             >
               <span className="truncate">
                 Corrections ({pendingCorrectionsCount}) • Admissions ({pendingAdmissionsCount}) • Certs ({pendingCertificatesCount})
               </span>
-              <span className="shrink-0 font-extrabold">
-                {activeDrawer === "other_pending" ? "Hide ▲" : "View ▼"}
-              </span>
+              <span className="shrink-0 font-extrabold text-[#0F2942]">Open →</span>
             </button>
           </div>
         </div>
 
-        {/* CARD 2: Today's Staff & Attendance Pulse (Animated SVG Gauge) */}
+        {/* CARD 2: Today's Staff & Attendance Pulse */}
         <div className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 shadow-xs">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -344,27 +442,18 @@ export function AdminSchoolPulseHub({
             </div>
             <button
               type="button"
-              onClick={() =>
-                setActiveDrawer(activeDrawer === "staff_today" ? null : "staff_today")
-              }
-              className={`rounded-xl border px-2.5 py-1 text-[10.5px] font-extrabold transition ${
-                activeDrawer === "staff_today"
-                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                  : "border-slate-200 bg-slate-50 text-[#0F2942] hover:bg-slate-100"
-              }`}
+              onClick={() => setActiveModal("staff_today")}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10.5px] font-extrabold text-[#0F2942] transition hover:bg-slate-100"
             >
-              {activeDrawer === "staff_today" ? "Hide ▲" : "Inspect ▼"}
+              Inspect →
             </button>
           </div>
 
           <div className="mt-2.5 flex items-center gap-3.5">
-            {/* Animated Ring */}
             <button
               type="button"
-              onClick={() =>
-                setActiveDrawer(activeDrawer === "staff_today" ? null : "staff_today")
-              }
-              className="relative flex h-20 w-20 shrink-0 items-center justify-center"
+              onClick={() => setActiveModal("staff_today")}
+              className="relative flex h-20 w-20 shrink-0 items-center justify-center cursor-pointer"
             >
               <svg className="h-20 w-20 -rotate-90" viewBox="0 0 84 84">
                 <circle
@@ -401,9 +490,7 @@ export function AdminSchoolPulseHub({
             <div className="min-w-0 flex-1 space-y-1.5 text-[11px]">
               <button
                 type="button"
-                onClick={() =>
-                  setActiveDrawer(activeDrawer === "staff_today" ? null : "staff_today")
-                }
+                onClick={() => setActiveModal("staff_today")}
                 className="flex w-full items-center justify-between rounded-lg bg-emerald-50/80 px-2.5 py-1 font-bold text-emerald-800 hover:bg-emerald-100"
               >
                 <span>Present Staff</span>
@@ -413,9 +500,7 @@ export function AdminSchoolPulseHub({
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  setActiveDrawer(activeDrawer === "staff_today" ? null : "staff_today")
-                }
+                onClick={() => setActiveModal("staff_today")}
                 className="flex w-full items-center justify-between rounded-lg bg-rose-50/80 px-2.5 py-1 font-bold text-rose-700 hover:bg-rose-100"
               >
                 <span>On Leave / Absent</span>
@@ -423,9 +508,7 @@ export function AdminSchoolPulseHub({
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  setActiveDrawer(activeDrawer === "staff_today" ? null : "staff_today")
-                }
+                onClick={() => setActiveModal("staff_today")}
                 className="flex w-full items-center justify-between rounded-lg bg-amber-50/80 px-2.5 py-1 font-bold text-amber-800 hover:bg-amber-100"
               >
                 <span>Late / Early Today</span>
@@ -454,9 +537,11 @@ export function AdminSchoolPulseHub({
             </Link>
           </div>
 
-          {/* Finance Ratio Bar */}
           <div className="mt-2.5 space-y-2">
-            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-2.5">
+            <Link
+              href="/admin/finance"
+              className="block rounded-2xl border border-slate-200/80 bg-slate-50/70 p-2.5 transition hover:border-[#0F2942]/40 hover:bg-white"
+            >
               <div className="flex items-center justify-between text-[11px] font-extrabold">
                 <span className="text-emerald-700">
                   Today In: {fmtINR(todayIncome)}
@@ -479,14 +564,11 @@ export function AdminSchoolPulseHub({
                 <span>Month Fees: {fmtINR(monthIncome)}</span>
                 <span>Month Exp: {fmtINR(monthExpense)}</span>
               </div>
-            </div>
+            </Link>
 
-            {/* Exam Award Roll Readiness */}
             <button
               type="button"
-              onClick={() =>
-                setActiveDrawer(activeDrawer === "exams" ? null : "exams")
-              }
+              onClick={() => setActiveModal("exams")}
               className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-left transition hover:border-[#0F2942]/40 hover:bg-white"
             >
               <div className="flex items-center gap-2 min-w-0">
@@ -517,7 +599,7 @@ export function AdminSchoolPulseHub({
                     Exam Award Rolls: {publishedCount}/{totalClassCount} Published
                   </p>
                   <p className="truncate text-[10px] text-slate-500">
-                    {draftClassesSet.size} class drafts in progress • Tap to view
+                    {draftRolls.length} class marks draft • Tap to inspect
                   </p>
                 </div>
               </div>
@@ -545,294 +627,313 @@ export function AdminSchoolPulseHub({
         </div>
       )}
 
-      {/* Animated Expandable Action & Inspection Drawer (Opens when clicking any Pulse section!) */}
-      {activeDrawer && (
+      {/* Animated Center / Bottom-Sheet Modal Overlay — Always opens right in view! */}
+      {activeModal && (
         <div
-          key={activeDrawer}
-          className="animate-emphss-pop rounded-3xl border border-[#0F2942]/20 bg-white p-4 shadow-sm sm:p-5"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-2 backdrop-blur-xs sm:items-center sm:p-4"
+          onClick={() => setActiveModal(null)}
         >
-          <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0F2942] text-amber-300">
-                {activeDrawer === "students" ? (
-                  <Users className="h-4 w-4" />
-                ) : activeDrawer === "leaves" ? (
-                  <CalendarCheck2 className="h-4 w-4" />
-                ) : activeDrawer === "staff_today" ? (
-                  <UserCheck className="h-4 w-4" />
-                ) : activeDrawer === "exams" ? (
-                  <Award className="h-4 w-4" />
-                ) : (
-                  <FileCheck2 className="h-4 w-4" />
-                )}
-              </span>
-              <h3 className="font-heading text-xs sm:text-sm font-extrabold text-[#0F2942]">
-                {activeDrawer === "students"
-                  ? `Pending Student ID Approvals (${pendingStudents.length})`
-                  : activeDrawer === "leaves"
-                    ? `Pending Teacher Leave Requests (${pendingLeaves.length})`
-                    : activeDrawer === "staff_today"
-                      ? `Today's Staff Attendance & Punctuality (${todayLabel})`
-                      : activeDrawer === "exams"
-                        ? "Class Award Roll Status (Published vs Draft)"
-                        : "Other Pending Requests Across School"}
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveDrawer(null)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
-            >
-              Close ✕
-            </button>
-          </div>
-
-          {activeDrawer === "students" && (
-            pendingStudents.length === 0 ? (
-              <div className="flex items-center justify-between rounded-2xl bg-emerald-50/70 px-4 py-3 text-xs font-bold text-emerald-800">
-                <span>All student registrations are verified &amp; approved!</span>
-                <Link href="/admin/students" className="underline">
-                  Open Directory →
-                </Link>
+          <div
+            key={activeModal}
+            onClick={(e) => e.stopPropagation()}
+            className="animate-emphss-pop flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between gap-2 bg-[#0F2942] px-4 py-3.5 text-white sm:px-5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
+                  {activeModal === "students" ? (
+                    <Users className="h-4.5 w-4.5" />
+                  ) : activeModal === "leaves" ? (
+                    <CalendarCheck2 className="h-4.5 w-4.5" />
+                  ) : activeModal === "staff_today" ? (
+                    <UserCheck className="h-4.5 w-4.5" />
+                  ) : activeModal === "exams" ? (
+                    <Award className="h-4.5 w-4.5" />
+                  ) : (
+                    <FileCheck2 className="h-4.5 w-4.5" />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-heading truncate text-sm font-extrabold sm:text-base">
+                    {activeModal === "students"
+                      ? `Pending Student ID Approvals (${pendingStudents.length})`
+                      : activeModal === "leaves"
+                        ? `Pending Teacher Leave Requests (${pendingLeaves.length})`
+                        : activeModal === "staff_today"
+                          ? `Staff Today (${todayLabel})`
+                          : activeModal === "exams"
+                            ? "Exam Award Roll Progress"
+                            : "School Requests & Queues"}
+                  </h3>
+                  <p className="truncate text-[10.5px] text-slate-300">
+                    {activeModal === "students"
+                      ? "Review full student ID details and approve in 1 click"
+                      : activeModal === "leaves"
+                        ? "Approve or reject leave requests directly"
+                        : activeModal === "staff_today"
+                          ? "Live leaves, late arrivals & early departures for today"
+                          : activeModal === "exams"
+                            ? "Published vs draft exam results with entered marks"
+                            : "Tap any queue below to open its full management page"}
+                  </p>
+                </div>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {pendingStudents.map((stu) => (
-                  <div
-                    key={stu.id}
-                    className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/40 p-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-extrabold text-[#0F2942]">
-                        {stu.studentName}
-                      </p>
-                      <p className="truncate text-[11px] text-slate-600">
-                        Class {stu.currentClass} • S/o {stu.fatherName}
-                      </p>
-                      <p className="text-[10px] font-semibold text-slate-500">
-                        ID: {stu.referenceId} • {stu.mobileNumber}
-                      </p>
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+              {activeModal === "students" && (
+                pendingStudents.length === 0 ? (
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-2">
+                    <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600" />
+                    <p className="text-sm font-extrabold text-emerald-900">
+                      All Student Registrations Approved!
+                    </p>
+                    <Link
+                      href="/admin/students"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300"
+                    >
+                      Open Students Directory →
+                    </Link>
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-3">
+                      {pendingStudents.map((stu) => (
+                        <PendingStudentCard
+                          key={stu.id}
+                          stu={stu}
+                          busy={busyId === `stu-${stu.id}`}
+                          onApprove={() => handleApproveStudent(stu)}
+                        />
+                      ))}
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={busyId === `stu-${stu.id}`}
-                        onClick={() => handleApproveStudent(stu)}
-                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50"
-                      >
-                        {busyId === `stu-${stu.id}` ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Check className="h-3.5 w-3.5" />
-                        )}
-                        Approve
-                      </button>
+                    <div className="pt-1 text-center">
                       <Link
                         href="/admin/students?status=Pending"
-                        className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0F2942] hover:bg-slate-50"
+                        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0F2942] hover:underline"
                       >
-                        Inspect
+                        <span>Open Full Pending Students Page</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )
-          )}
+                  </>
+                )
+              )}
 
-          {activeDrawer === "leaves" && (
-            pendingLeaves.length === 0 ? (
-              <div className="flex items-center justify-between rounded-2xl bg-emerald-50/70 px-4 py-3 text-xs font-bold text-emerald-800">
-                <span>No pending teacher leave requests right now.</span>
-                <Link href="/admin/leaves" className="underline">
-                  View Leave History →
-                </Link>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {pendingLeaves.map((lv) => (
-                  <div
-                    key={lv.id}
-                    className="rounded-2xl border border-purple-200 bg-purple-50/30 p-3 space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-[#0F2942]">
-                          {lv.teacherName}
-                        </p>
-                        <p className="text-[11px] font-semibold text-slate-600">
-                          {lv.leaveType} • {lv.totalDays}d ({lv.fromDate}
-                          {lv.toDate !== lv.fromDate ? ` → ${lv.toDate}` : ""})
-                        </p>
-                      </div>
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-                        Pending
-                      </span>
-                    </div>
-                    <p className="line-clamp-2 text-[11px] text-slate-600">
-                      {lv.reason}
+              {activeModal === "leaves" && (
+                pendingLeaves.length === 0 ? (
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-2">
+                    <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600" />
+                    <p className="text-sm font-extrabold text-emerald-900">
+                      No Pending Leave Requests!
                     </p>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={busyId === `lv-${lv.id}`}
-                        onClick={() => handleLeaveDecision(lv, "Approved")}
-                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-[11px] font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === `lv-${lv.id}`}
-                        onClick={() => handleLeaveDecision(lv, "Rejected")}
-                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                        Reject
-                      </button>
-                    </div>
+                    <Link
+                      href="/admin/leaves"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300"
+                    >
+                      View All Leave History →
+                    </Link>
                   </div>
-                ))}
-              </div>
-            )
-          )}
+                ) : (
+                  <div className="space-y-2.5">
+                    {pendingLeaves.map((lv) => (
+                      <div
+                        key={lv.id}
+                        className="rounded-2xl border border-purple-200 bg-purple-50/40 p-3.5 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-extrabold text-[#0F2942]">
+                              {lv.teacherName}
+                            </p>
+                            <p className="text-xs font-semibold text-slate-600">
+                              {lv.leaveType} • {lv.totalDays} day(s) ({lv.fromDate}
+                              {lv.toDate !== lv.fromDate ? ` → ${lv.toDate}` : ""})
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-800">
+                            Pending
+                          </span>
+                        </div>
+                        <p className="rounded-xl bg-white p-2.5 text-xs text-slate-700 border border-slate-200/80">
+                          {lv.reason}
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busyId === `lv-${lv.id}`}
+                            onClick={() => handleLeaveDecision(lv, "Approved")}
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50"
+                          >
+                            <Check className="h-4 w-4" />
+                            Approve Leave
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === `lv-${lv.id}`}
+                            onClick={() => handleLeaveDecision(lv, "Rejected")}
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                          >
+                            <X className="h-4 w-4" />
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
+              )}
 
-          {activeDrawer === "staff_today" && (
-            <div className="space-y-2.5">
-              {todayStaffIssues.length === 0 ? (
-                <div className="flex items-center justify-between rounded-2xl bg-emerald-50/70 px-4 py-3 text-xs font-bold text-emerald-800">
-                  <span>100% Punctuality! No staff leaves, late arrivals, or early departures recorded for {todayLabel}.</span>
-                  <Link href="/admin/salary?salTab=halfday" className="underline shrink-0">
-                    Open Attendance →
+              {activeModal === "staff_today" && (
+                <div className="space-y-3">
+                  {todayStaffIssues.length === 0 ? (
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-2">
+                      <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600" />
+                      <p className="text-sm font-extrabold text-emerald-900">
+                        100% Punctuality Today ({todayLabel})!
+                      </p>
+                      <p className="text-xs text-emerald-700">
+                        No leaves, late arrivals, or early departures recorded today.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {todayStaffIssues.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs"
+                        >
+                          <div>
+                            <p className="font-extrabold text-[#0F2942]">
+                              {item.teacherName}
+                            </p>
+                            <p className="text-[11px] text-slate-600">
+                              {item.kind === "LATE_ENTRY" || item.kind === "HALF_DAY"
+                                ? `${item.kind === "LATE_ENTRY" ? "Late Arrival" : "Early Leave"} at ${formatTime12hShort(item.detail)}`
+                                : item.detail}
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                              item.kind === "APPROVED_LEAVE" || item.kind === "FULL_DAY"
+                                ? "bg-rose-100 text-rose-700"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {item.kind === "APPROVED_LEAVE"
+                              ? "Leave"
+                              : item.kind === "FULL_DAY"
+                                ? "Absent"
+                                : item.kind === "LATE_ENTRY"
+                                  ? "Late"
+                                  : "Early"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <Link
+                    href="/admin/salary?salTab=halfday"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300"
+                  >
+                    <span>Open Attendance &amp; Payroll Desk</span>
+                    <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {todayStaffIssues.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-extrabold text-[#0F2942]">
-                          {item.teacherName}
-                        </p>
-                        <p className="truncate text-[11px] text-slate-600">
-                          {item.kind === "LATE_ENTRY" || item.kind === "HALF_DAY"
-                            ? `${item.kind === "LATE_ENTRY" ? "Late Arrival" : "Early Leave"} • ${formatTime12hShort(item.detail)}`
-                            : item.detail}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                          item.kind === "APPROVED_LEAVE" || item.kind === "FULL_DAY"
-                            ? "bg-rose-100 text-rose-700"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        {item.kind === "APPROVED_LEAVE"
-                          ? "Leave"
-                          : item.kind === "FULL_DAY"
-                            ? "Absent"
-                            : item.kind === "LATE_ENTRY"
-                              ? "Late"
-                              : "Early"}
-                      </span>
+              )}
+
+              {activeModal === "other_pending" && (
+                <div className="space-y-2.5">
+                  <Link
+                    href="/admin/settings"
+                    className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50/50 p-3.5 text-xs font-bold text-[#0F2942] hover:bg-rose-50"
+                  >
+                    <div>
+                      <p className="text-sm font-extrabold">ID / Subject Corrections</p>
+                      <p className="text-[11px] text-slate-600">Approve or reject correction requests</p>
                     </div>
-                  ))}
+                    <span className="rounded-xl bg-rose-600 px-3 py-1 text-xs font-black text-white">
+                      {pendingCorrectionsCount} Open →
+                    </span>
+                  </Link>
+                  <Link
+                    href="/admin/admissions"
+                    className="flex items-center justify-between rounded-2xl border border-cyan-200 bg-cyan-50/50 p-3.5 text-xs font-bold text-[#0F2942] hover:bg-cyan-50"
+                  >
+                    <div>
+                      <p className="text-sm font-extrabold">New Admissions Enquiries</p>
+                      <p className="text-[11px] text-slate-600">Review &amp; enroll new applicants</p>
+                    </div>
+                    <span className="rounded-xl bg-cyan-600 px-3 py-1 text-xs font-black text-white">
+                      {pendingAdmissionsCount} Open →
+                    </span>
+                  </Link>
+                  <Link
+                    href="/record-office"
+                    className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/50 p-3.5 text-xs font-bold text-[#0F2942] hover:bg-amber-50"
+                  >
+                    <div>
+                      <p className="text-sm font-extrabold">Certificate Requests</p>
+                      <p className="text-[11px] text-slate-600">Bonafide, TC, DOB &amp; Character issuance</p>
+                    </div>
+                    <span className="rounded-xl bg-amber-500 px-3 py-1 text-xs font-black text-[#0F2942]">
+                      {pendingCertificatesCount} Open →
+                    </span>
+                  </Link>
                 </div>
               )}
-              <div className="flex justify-end">
-                <Link
-                  href="/admin/salary?salTab=halfday"
-                  className="inline-flex items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold text-amber-300"
-                >
-                  <span>Mark Late / Leave or Open Payroll</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
-          )}
 
-          {activeDrawer === "other_pending" && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <Link
-                href="/admin/settings"
-                className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50/40 p-3 text-xs font-bold text-[#0F2942] hover:bg-rose-50"
-              >
-                <div>
-                  <p className="font-extrabold">ID / Subject Corrections</p>
-                  <p className="text-[11px] text-slate-500">Review student requests</p>
-                </div>
-                <span className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-black text-white">
-                  {pendingCorrectionsCount}
-                </span>
-              </Link>
-              <Link
-                href="/admin/admissions"
-                className="flex items-center justify-between rounded-2xl border border-cyan-200 bg-cyan-50/40 p-3 text-xs font-bold text-[#0F2942] hover:bg-cyan-50"
-              >
-                <div>
-                  <p className="font-extrabold">New Admissions</p>
-                  <p className="text-[11px] text-slate-500">Enquiries waiting review</p>
-                </div>
-                <span className="rounded-lg bg-cyan-600 px-2.5 py-1 text-xs font-black text-white">
-                  {pendingAdmissionsCount}
-                </span>
-              </Link>
-              <Link
-                href="/record-office"
-                className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/40 p-3 text-xs font-bold text-[#0F2942] hover:bg-amber-50"
-              >
-                <div>
-                  <p className="font-extrabold">Certificate Requests</p>
-                  <p className="text-[11px] text-slate-500">Bonafide / TC / Character</p>
-                </div>
-                <span className="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-black text-[#0F2942]">
-                  {pendingCertificatesCount}
-                </span>
-              </Link>
-            </div>
-          )}
-
-          {activeDrawer === "exams" && (
-            <div className="space-y-2.5">
-              {awardRolls.length === 0 ? (
-                <p className="text-xs text-slate-500">
-                  No Award Rolls saved yet for the current session.
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {awardRolls.map((ar, idx) => (
-                    <Link
-                      key={`${ar.className}-${ar.examName}-${idx}`}
-                      href="/admin/award-rolls"
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-extrabold transition ${
-                        ar.isPublished
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                          : "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                      }`}
-                    >
-                      <span>Class {ar.className}</span>
-                      <span className="opacity-70">({ar.examName})</span>
-                      <span>{ar.isPublished ? "✓ Published" : "• Draft"}</span>
-                    </Link>
-                  ))}
+              {activeModal === "exams" && (
+                <div className="space-y-3">
+                  {awardRolls.length === 0 ? (
+                    <p className="rounded-2xl bg-slate-50 p-4 text-center text-xs font-semibold text-slate-500">
+                      No classes have published or entered marks yet for session 2026-27.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {awardRolls.map((ar, idx) => (
+                        <Link
+                          key={`${ar.className}-${ar.examName}-${idx}`}
+                          href={`/admin/award-rolls?class=${encodeURIComponent(ar.className)}`}
+                          className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs font-extrabold transition ${
+                            ar.isPublished
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+                              : "border-amber-200 bg-amber-50 text-amber-950 hover:bg-amber-100"
+                          }`}
+                        >
+                          <span>
+                            Class {ar.className} ({ar.examName})
+                          </span>
+                          <span className="text-[11px]">
+                            {ar.isPublished
+                              ? "✓ Published"
+                              : `Draft (${ar.marksCount ?? 0} marks)`}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                  <Link
+                    href="/admin/award-rolls"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300"
+                  >
+                    <Clock className="h-4 w-4" />
+                    <span>Open Award Rolls &amp; Marks Cards</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
                 </div>
               )}
-              <div className="flex justify-end">
-                <Link
-                  href="/admin/award-rolls"
-                  className="inline-flex items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold text-amber-300"
-                >
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>Open Award Rolls Manager</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
             </div>
-          )}
+          </div>
         </div>
       )}
     </div>
