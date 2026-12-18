@@ -973,25 +973,14 @@ export default function TeacherSalaryPanel({
   async function handleDownloadConsolidatedSheet() {
     setDownloadingSheet(true);
     try {
-      const rowHeight = 62;
+      const ROWS_PER_PAGE = 18;
+      const pageWidth = 1240;
+      const pageHeight = 1754;
+      const rowHeight = 60;
       const tableStartY = 260;
-      const totalBoxY = tableStartY + 54 + salariedStaff.length * rowHeight + 16;
-      const canvasHeight = Math.max(1754, totalBoxY + 130);
+      const totalPages = Math.max(1, Math.ceil(salariedStaff.length / ROWS_PER_PAGE));
 
-      const canvas = document.createElement("canvas");
-      canvas.width = 1240;
-      canvas.height = canvasHeight;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(0, 0, 1240, canvasHeight);
-      ctx.strokeStyle = "#0F2942";
-      ctx.lineWidth = 8;
-      ctx.strokeRect(40, 40, 1160, canvasHeight - 80);
-
-      ctx.fillStyle = "#0F2942";
-      ctx.fillRect(40, 40, 1160, 195);
+      let loadedLogo: HTMLImageElement | null = null;
       try {
         const logo = new Image();
         logo.crossOrigin = "anonymous";
@@ -1000,116 +989,283 @@ export default function TeacherSalaryPanel({
           logo.onerror = () => rej();
           logo.src = "/emphss-crest-v3.png?v=5";
         });
-        ctx.drawImage(logo, 76, 68, 134, 134);
+        loadedLogo = logo;
       } catch {
         // ignore logo error
       }
-      ctx.fillStyle = "#FCD34D";
-      ctx.font = "bold 31px Georgia, serif";
-      ctx.textAlign = "center";
-      ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 680, 112);
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = "bold 21px Arial, sans-serif";
-      ctx.fillText(
-        `CONSOLIDATED SCHOOL PAYROLL (STAFF, DRIVERS & PEONS) — ${formatMonthTitle(billingMonth).toUpperCase()}`,
-        680,
-        156
-      );
-      ctx.fillStyle = "#CBD5E1";
-      ctx.font = "500 17px Arial, sans-serif";
-      ctx.fillText(
-        `Fee & Accounts Section (Mr. Aaqib Abbas Bhatti)  •  ${salariedStaff.length} Member(s) (Teachers, Drivers & Peons)`,
-        680,
-        192
-      );
 
-      // Table Header
-      let y = tableStartY;
-      ctx.fillStyle = "#0F2942";
-      ctx.fillRect(72, y, 1096, 54);
-      ctx.fillStyle = "#FCD34D";
-      ctx.font = "bold 18px Arial, sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText("#  Name (Staff / Driver / Peon)", 92, y + 34);
-      ctx.textAlign = "right";
-      ctx.fillText("Base Salary", 640, y + 34);
-      ctx.fillText("Deductions", 820, y + 34);
-      ctx.fillText("Net Payable", 1010, y + 34);
-      ctx.fillText("Status", 1146, y + 34);
-      y += 54;
+      const totalBaseSum = salariedStaff.reduce((acc, r) => acc + r.breakdown.baseSalary, 0);
+      const totalDedSum = salariedStaff.reduce((acc, r) => acc + r.breakdown.totalDeduction, 0);
 
-      let totalBaseSum = 0;
-      let totalDedSum = 0;
-      salariedStaff.forEach((row, idx) => {
-        totalBaseSum += row.breakdown.baseSalary;
-        totalDedSum += row.breakdown.totalDeduction;
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+        const startIdx = pageIdx * ROWS_PER_PAGE;
+        const pageRows = salariedStaff.slice(startIdx, startIdx + ROWS_PER_PAGE);
+        const isLastPage = pageIdx === totalPages - 1;
 
-        ctx.fillStyle = idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF";
-        ctx.fillRect(72, y, 1096, rowHeight);
-        ctx.strokeStyle = "#E2E8F0";
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(72, y, 1096, rowHeight);
+        const canvas = document.createElement("canvas");
+        canvas.width = pageWidth;
+        canvas.height = pageHeight;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
 
-        ctx.textAlign = "left";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, pageWidth, pageHeight);
+        ctx.strokeStyle = "#0F2942";
+        ctx.lineWidth = 8;
+        ctx.strokeRect(40, 40, 1160, pageHeight - 80);
+
         ctx.fillStyle = "#0F2942";
-        ctx.font = "bold 18px Arial, sans-serif";
-        ctx.fillText(`${idx + 1}. ${row.teacher.fullName}`, 92, y + 27);
-
-        ctx.fillStyle = "#64748B";
-        ctx.font = "500 13px Arial, sans-serif";
-        const bonusTag =
-          row.breakdown.bonusAmount > 0 ? `  •  +${fmt(row.breakdown.bonusAmount)} Bonus` : "";
+        ctx.fillRect(40, 40, 1160, 195);
+        if (loadedLogo) {
+          ctx.drawImage(loadedLogo, 76, 68, 134, 134);
+        }
+        ctx.fillStyle = "#FCD34D";
+        ctx.font = "bold 28px Georgia, serif";
+        ctx.textAlign = "center";
         ctx.fillText(
-          `${row.teacher.roleSummary || "Staff"}${bonusTag}`,
-          92,
-          y + 48
+          "ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL",
+          700,
+          112,
+          890
+        );
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "bold 20px Arial, sans-serif";
+        ctx.fillText(
+          `CONSOLIDATED SCHOOL PAYROLL (STAFF, DRIVERS & PEONS) — ${formatMonthTitle(billingMonth).toUpperCase()}`,
+          700,
+          156,
+          890
+        );
+        ctx.fillStyle = "#CBD5E1";
+        ctx.font = "500 16px Arial, sans-serif";
+        ctx.fillText(
+          `Fee & Accounts Section (Mr. Aaqib Abbas Bhatti)  •  ${salariedStaff.length} Members  •  Page ${pageIdx + 1} of ${totalPages}`,
+          700,
+          192,
+          890
         );
 
+        // Table Header
+        let y = tableStartY;
+        ctx.fillStyle = "#0F2942";
+        ctx.fillRect(72, y, 1096, 52);
+        ctx.fillStyle = "#FCD34D";
+        ctx.font = "bold 17px Arial, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("#  Name (Staff / Driver / Peon)", 92, y + 33);
         ctx.textAlign = "right";
-        ctx.fillStyle = "#334155";
-        ctx.font = "600 18px Arial, sans-serif";
-        ctx.fillText(fmt(row.breakdown.baseSalary), 640, y + 38);
-        ctx.fillStyle = row.breakdown.totalDeduction > 0 ? "#BE123C" : "#64748B";
-        ctx.fillText(`- ${fmt(row.breakdown.totalDeduction)}`, 820, y + 38);
-        ctx.fillStyle = "#047857";
-        ctx.font = "bold 19px Arial, sans-serif";
-        ctx.fillText(fmt(row.breakdown.netPayable), 1010, y + 38);
-        ctx.fillStyle = row.invoice?.status === "PAID" ? "#047857" : "#B45309";
-        ctx.font = "bold 16px Arial, sans-serif";
-        ctx.fillText(row.invoice?.status === "PAID" ? "PAID" : "PENDING", 1146, y + 38);
-        y += rowHeight;
-      });
+        ctx.fillText("Base Salary", 640, y + 33);
+        ctx.fillText("Deductions", 820, y + 33);
+        ctx.fillText("Net Payable", 1010, y + 33);
+        ctx.fillText("Status", 1146, y + 33);
+        y += 52;
 
-      // Grand Total
-      y += 16;
-      ctx.fillStyle = "#FEF3C7";
-      ctx.fillRect(72, y, 1096, 72);
-      ctx.strokeStyle = "#D97706";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(72, y, 1096, 72);
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#0F2942";
-      ctx.font = "bold 20px Arial, sans-serif";
-      ctx.fillText(`GRAND TOTAL PAYROLL (${salariedStaff.length} MEMBERS)`, 92, y + 32);
-      ctx.fillStyle = "#92400E";
-      ctx.font = "600 14px Arial, sans-serif";
-      ctx.fillText(
-        `Total Base: ${fmt(totalBaseSum)}  •  Total Deductions: -${fmt(totalDedSum)}`,
-        92,
-        y + 56
-      );
-      ctx.textAlign = "right";
-      ctx.fillStyle = "#0F2942";
-      ctx.font = "bold 26px Arial, sans-serif";
-      ctx.fillText(fmt(totalNetPayroll), 1146, y + 46);
+        pageRows.forEach((row, idx) => {
+          const serialNo = startIdx + idx + 1;
+          ctx.fillStyle = idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF";
+          ctx.fillRect(72, y, 1096, rowHeight);
+          ctx.strokeStyle = "#E2E8F0";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(72, y, 1096, rowHeight);
 
-      const url = canvas.toDataURL("image/jpeg", 0.93);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `EMPHSS-Monthly-Salary-Sheet-${billingMonth}.jpg`;
-      a.click();
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#0F2942";
+          ctx.font = "bold 18px Arial, sans-serif";
+          ctx.fillText(`${serialNo}. ${row.teacher.fullName}`, 92, y + 26, 420);
+
+          ctx.fillStyle = "#64748B";
+          ctx.font = "500 13px Arial, sans-serif";
+          const bonusTag =
+            row.breakdown.bonusAmount > 0 ? `  •  +${fmt(row.breakdown.bonusAmount)} Bonus` : "";
+          ctx.fillText(
+            `${row.teacher.roleSummary || "Staff"}${bonusTag}`,
+            92,
+            y + 47,
+            420
+          );
+
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#334155";
+          ctx.font = "600 18px Arial, sans-serif";
+          ctx.fillText(fmt(row.breakdown.baseSalary), 640, y + 37);
+          ctx.fillStyle = row.breakdown.totalDeduction > 0 ? "#BE123C" : "#64748B";
+          ctx.fillText(`- ${fmt(row.breakdown.totalDeduction)}`, 820, y + 37);
+          ctx.fillStyle = "#047857";
+          ctx.font = "bold 19px Arial, sans-serif";
+          ctx.fillText(fmt(row.breakdown.netPayable), 1010, y + 37);
+          ctx.fillStyle = row.invoice?.status === "PAID" ? "#047857" : "#B45309";
+          ctx.font = "bold 16px Arial, sans-serif";
+          ctx.fillText(row.invoice?.status === "PAID" ? "PAID" : "PENDING", 1146, y + 37);
+          y += rowHeight;
+        });
+
+        if (isLastPage) {
+          y += 18;
+          ctx.fillStyle = "#FEF3C7";
+          ctx.fillRect(72, y, 1096, 74);
+          ctx.strokeStyle = "#D97706";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(72, y, 1096, 74);
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#0F2942";
+          ctx.font = "bold 20px Arial, sans-serif";
+          ctx.fillText(`GRAND TOTAL PAYROLL (${salariedStaff.length} MEMBERS)`, 92, y + 32);
+          ctx.fillStyle = "#92400E";
+          ctx.font = "600 14px Arial, sans-serif";
+          ctx.fillText(
+            `Total Base: ${fmt(totalBaseSum)}  •  Total Deductions: -${fmt(totalDedSum)}`,
+            92,
+            y + 56
+          );
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#0F2942";
+          ctx.font = "bold 26px Arial, sans-serif";
+          ctx.fillText(fmt(totalNetPayroll), 1146, y + 46);
+
+          // Signature Line at bottom of Final A4 Page
+          const sigY = Math.max(y + 165, 1615);
+          ctx.strokeStyle = "#0F2942";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(92, sigY);
+          ctx.lineTo(360, sigY);
+          ctx.moveTo(880, sigY);
+          ctx.lineTo(1148, sigY);
+          ctx.stroke();
+
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#0F2942";
+          ctx.font = "bold 17px Arial, sans-serif";
+          ctx.fillText("Accounts Section (Mr. Aaqib Abbas Bhatti)", 92, sigY + 26);
+
+          ctx.textAlign = "right";
+          ctx.fillText("Principal (EMPHSS Bawli)", 1148, sigY + 26);
+        } else {
+          const pageNet = pageRows.reduce((acc, r) => acc + r.breakdown.netPayable, 0);
+          ctx.fillStyle = "#F1F5F9";
+          ctx.fillRect(72, 1592, 1096, 56);
+          ctx.strokeStyle = "#CBD5E1";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(72, 1592, 1096, 56);
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#0F2942";
+          ctx.font = "bold 17px Arial, sans-serif";
+          ctx.fillText(
+            `Page ${pageIdx + 1} Subtotal (${pageRows.length} Members): ${fmt(pageNet)}`,
+            92,
+            1626
+          );
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#B45309";
+          ctx.font = "bold 17px Arial, sans-serif";
+          ctx.fillText(`Continued on Page ${pageIdx + 2} of ${totalPages} →`, 1148, 1626);
+        }
+
+        const url = canvas.toDataURL("image/jpeg", 0.93);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download =
+          totalPages > 1
+            ? `EMPHSS-Salary-Sheet-${billingMonth}-Page-${pageIdx + 1}-of-${totalPages}.jpg`
+            : `EMPHSS-Monthly-Salary-Sheet-${billingMonth}.jpg`;
+        a.click();
+
+        if (!isLastPage) {
+          await new Promise((rDelay) => setTimeout(rDelay, 380));
+        }
+      }
     } finally {
       setDownloadingSheet(false);
+    }
+  }
+
+  function handlePrintConsolidatedSheet() {
+    if (salariedStaff.length === 0) return;
+    const totalBaseSum = salariedStaff.reduce((acc, r) => acc + r.breakdown.baseSalary, 0);
+    const totalDedSum = salariedStaff.reduce((acc, r) => acc + r.breakdown.totalDeduction, 0);
+
+    const rowsHtml = salariedStaff
+      .map((row, idx) => {
+        const bonusTxt =
+          row.breakdown.bonusAmount > 0 ? ` • +${fmt(row.breakdown.bonusAmount)} Bonus` : "";
+        return `
+          <tr>
+            <td style="text-align:center;font-weight:700;">${idx + 1}</td>
+            <td>
+              <div style="font-weight:700;color:#0F2942;">${row.teacher.fullName}</div>
+              <div style="font-size:10px;color:#64748B;">${row.teacher.roleSummary || "Staff"}${bonusTxt}</div>
+            </td>
+            <td style="text-align:right;">${fmt(row.breakdown.baseSalary)}</td>
+            <td style="text-align:right;color:${row.breakdown.totalDeduction > 0 ? "#BE123C" : "#64748B"};">- ${fmt(row.breakdown.totalDeduction)}</td>
+            <td style="text-align:right;font-weight:800;color:#047857;">${fmt(row.breakdown.netPayable)}</td>
+            <td style="text-align:center;font-weight:700;color:${row.invoice?.status === "PAID" ? "#047857" : "#B45309"};">${row.invoice?.status === "PAID" ? "PAID" : "PENDING"}</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>EMPHSS Salary Sheet — ${formatMonthTitle(billingMonth)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm; }
+    body { font-family: Arial, sans-serif; color: #0F2942; margin: 0; }
+    .hdr { background: #0F2942; color: #fff; padding: 12px 16px; border-radius: 8px; text-align: center; margin-bottom: 12px; }
+    .hdr h1 { margin: 0; font-size: 16px; color: #FCD34D; font-family: Georgia, serif; }
+    .hdr p { margin: 4px 0 0; font-size: 11px; color: #CBD5E1; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    thead { display: table-header-group; }
+    tr { page-break-inside: avoid; }
+    th { background: #0F2942; color: #FCD34D; padding: 7px 8px; border: 1px solid #0F2942; text-align: left; font-size: 11px; }
+    td { padding: 6px 8px; border: 1px solid #CBD5E1; }
+    tbody tr:nth-child(even) { background: #F8FAFC; }
+    .total { margin-top: 12px; background: #FEF3C7; border: 1.5px solid #D97706; border-radius: 6px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; page-break-inside: avoid; }
+    .sigs { margin-top: 40px; display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; page-break-inside: avoid; }
+    .sigs span { border-top: 1px solid #0F2942; padding-top: 4px; min-width: 180px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <h1>ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI</h1>
+    <p>CONSOLIDATED PAYROLL (${salariedStaff.length} MEMBERS) — ${formatMonthTitle(billingMonth).toUpperCase()}</p>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:36px;text-align:center;">#</th>
+        <th>Name &amp; Designation</th>
+        <th style="text-align:right;">Base</th>
+        <th style="text-align:right;">Deductions</th>
+        <th style="text-align:right;">Net Payable</th>
+        <th style="text-align:center;">Status</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="total">
+    <div>
+      <div style="font-weight:800;font-size:13px;">GRAND TOTAL PAYROLL (${salariedStaff.length} MEMBERS)</div>
+      <div style="font-size:11px;color:#92400E;">Total Base: ${fmt(totalBaseSum)} • Total Deductions: -${fmt(totalDedSum)}</div>
+    </div>
+    <div style="font-weight:900;font-size:17px;">${fmt(totalNetPayroll)}</div>
+  </div>
+  <div class="sigs">
+    <span>Accounts (Mr. Aaqib Abbas Bhatti)</span>
+    <span>Principal (EMPHSS Bawli)</span>
+  </div>
+  <script>window.onload = function(){ setTimeout(function(){ window.focus(); window.print(); }, 150); };</script>
+</body>
+</html>`;
+
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    } else {
+      window.print();
     }
   }
 
@@ -2485,15 +2641,30 @@ export default function TeacherSalaryPanel({
                 </div>
               </div>
 
-              <button
-                type="button"
-                disabled={downloadingSheet || salariedStaff.length === 0}
-                onClick={handleDownloadConsolidatedSheet}
-                className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>{downloadingSheet ? "Saving..." : "Download Full Sheet"}</span>
-              </button>
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                <button
+                  type="button"
+                  disabled={downloadingSheet || salariedStaff.length === 0}
+                  onClick={handleDownloadConsolidatedSheet}
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>
+                    {downloadingSheet
+                      ? "Saving A4 Pages..."
+                      : `Download A4 Sheet (${Math.max(1, Math.ceil(salariedStaff.length / 18))} Pg)`}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={salariedStaff.length === 0}
+                  onClick={handlePrintConsolidatedSheet}
+                  className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2.5 text-xs font-extrabold text-amber-300 shadow-2xs hover:bg-[#173D61] disabled:opacity-50"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Print A4 / PDF</span>
+                </button>
+              </div>
             </div>
 
             {salariedStaff.length > 0 && (
