@@ -1351,7 +1351,7 @@ export default function TeacherSalaryPanel({
                   <input
                     type="number"
                     min={0}
-                    step={500}
+                    step={1}
                     value={salaryInputs[row.teacher.id] ?? "0"}
                     onChange={(e) =>
                       setSalaryInputs((prev) => ({
@@ -1683,7 +1683,7 @@ export default function TeacherSalaryPanel({
                     <input
                       type="number"
                       min={1}
-                      step={100}
+                      step={1}
                       value={adjAmount}
                       onChange={(e) => setAdjAmount(e.target.value)}
                       className="h-10.5 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-[#0F2942]"
@@ -1739,12 +1739,12 @@ export default function TeacherSalaryPanel({
                         onChange={(mm) =>
                           setAdjTime(`${adjTime.split(":")[0] || "11"}:${mm}`)
                         }
-                        options={["00", "10", "20", "30", "40", "50"].map(
-                          (mm) => ({
-                            value: mm,
-                            label: `:${mm}`,
-                          })
-                        )}
+                        options={Array.from({ length: 60 }, (_, i) =>
+                          String(i).padStart(2, "0")
+                        ).map((mm) => ({
+                          value: mm,
+                          label: `:${mm}`,
+                        }))}
                       />
                     </div>
                   </div>
@@ -2097,7 +2097,7 @@ export default function TeacherSalaryPanel({
                 <input
                   type="number"
                   min={1}
-                  step={100}
+                  step={1}
                   value={adjAmount}
                   onChange={(e) => setAdjAmount(e.target.value)}
                   placeholder="Amount ₹"
