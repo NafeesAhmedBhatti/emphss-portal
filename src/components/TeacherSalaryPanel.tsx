@@ -918,17 +918,22 @@ export default function TeacherSalaryPanel({
   async function handleDownloadConsolidatedSheet() {
     setDownloadingSheet(true);
     try {
+      const rowHeight = 62;
+      const tableStartY = 260;
+      const totalBoxY = tableStartY + 54 + salariedStaff.length * rowHeight + 16;
+      const canvasHeight = Math.max(1754, totalBoxY + 130);
+
       const canvas = document.createElement("canvas");
       canvas.width = 1240;
-      canvas.height = 1754;
+      canvas.height = canvasHeight;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
       ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(0, 0, 1240, 1754);
+      ctx.fillRect(0, 0, 1240, canvasHeight);
       ctx.strokeStyle = "#0F2942";
       ctx.lineWidth = 8;
-      ctx.strokeRect(40, 40, 1160, 1674);
+      ctx.strokeRect(40, 40, 1160, canvasHeight - 80);
 
       ctx.fillStyle = "#0F2942";
       ctx.fillRect(40, 40, 1160, 195);
@@ -964,61 +969,84 @@ export default function TeacherSalaryPanel({
       );
 
       // Table Header
-      let y = 260;
+      let y = tableStartY;
       ctx.fillStyle = "#0F2942";
       ctx.fillRect(72, y, 1096, 54);
       ctx.fillStyle = "#FCD34D";
       ctx.font = "bold 18px Arial, sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText("Name (Staff / Driver / Peon)", 92, y + 34);
+      ctx.fillText("#  Name (Staff / Driver / Peon)", 92, y + 34);
       ctx.textAlign = "right";
       ctx.fillText("Base Salary", 640, y + 34);
-      ctx.fillText("Leave/Half Cut", 820, y + 34);
+      ctx.fillText("Deductions", 820, y + 34);
       ctx.fillText("Net Payable", 1010, y + 34);
       ctx.fillText("Status", 1146, y + 34);
       y += 54;
 
-      for (const row of salariedStaff.slice(0, 20)) {
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(72, y, 1096, 54);
+      let totalBaseSum = 0;
+      let totalDedSum = 0;
+      salariedStaff.forEach((row, idx) => {
+        totalBaseSum += row.breakdown.baseSalary;
+        totalDedSum += row.breakdown.totalDeduction;
+
+        ctx.fillStyle = idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF";
+        ctx.fillRect(72, y, 1096, rowHeight);
         ctx.strokeStyle = "#E2E8F0";
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(72, y, 1096, 54);
+        ctx.strokeRect(72, y, 1096, rowHeight);
 
         ctx.textAlign = "left";
         ctx.fillStyle = "#0F2942";
         ctx.font = "bold 18px Arial, sans-serif";
-        ctx.fillText(row.teacher.fullName, 92, y + 34);
+        ctx.fillText(`${idx + 1}. ${row.teacher.fullName}`, 92, y + 27);
+
+        ctx.fillStyle = "#64748B";
+        ctx.font = "500 13px Arial, sans-serif";
+        const bonusTag =
+          row.breakdown.bonusAmount > 0 ? `  •  +${fmt(row.breakdown.bonusAmount)} Bonus` : "";
+        ctx.fillText(
+          `${row.teacher.roleSummary || "Staff"}${bonusTag}`,
+          92,
+          y + 48
+        );
 
         ctx.textAlign = "right";
         ctx.fillStyle = "#334155";
         ctx.font = "600 18px Arial, sans-serif";
-        ctx.fillText(fmt(row.breakdown.baseSalary), 640, y + 34);
+        ctx.fillText(fmt(row.breakdown.baseSalary), 640, y + 38);
         ctx.fillStyle = row.breakdown.totalDeduction > 0 ? "#BE123C" : "#64748B";
-        ctx.fillText(`- ${fmt(row.breakdown.totalDeduction)}`, 820, y + 34);
+        ctx.fillText(`- ${fmt(row.breakdown.totalDeduction)}`, 820, y + 38);
         ctx.fillStyle = "#047857";
         ctx.font = "bold 19px Arial, sans-serif";
-        ctx.fillText(fmt(row.breakdown.netPayable), 1010, y + 34);
+        ctx.fillText(fmt(row.breakdown.netPayable), 1010, y + 38);
         ctx.fillStyle = row.invoice?.status === "PAID" ? "#047857" : "#B45309";
         ctx.font = "bold 16px Arial, sans-serif";
-        ctx.fillText(row.invoice?.status === "PAID" ? "PAID" : "PENDING", 1146, y + 34);
-        y += 54;
-      }
+        ctx.fillText(row.invoice?.status === "PAID" ? "PAID" : "PENDING", 1146, y + 38);
+        y += rowHeight;
+      });
 
       // Grand Total
-      y += 14;
+      y += 16;
       ctx.fillStyle = "#FEF3C7";
-      ctx.fillRect(72, y, 1096, 66);
+      ctx.fillRect(72, y, 1096, 72);
       ctx.strokeStyle = "#D97706";
       ctx.lineWidth = 2;
-      ctx.strokeRect(72, y, 1096, 66);
+      ctx.strokeRect(72, y, 1096, 72);
       ctx.textAlign = "left";
       ctx.fillStyle = "#0F2942";
-      ctx.font = "bold 22px Arial, sans-serif";
-      ctx.fillText(`GRAND TOTAL PAYROLL (${salariedStaff.length} MEMBERS)`, 92, y + 41);
+      ctx.font = "bold 20px Arial, sans-serif";
+      ctx.fillText(`GRAND TOTAL PAYROLL (${salariedStaff.length} MEMBERS)`, 92, y + 32);
+      ctx.fillStyle = "#92400E";
+      ctx.font = "600 14px Arial, sans-serif";
+      ctx.fillText(
+        `Total Base: ${fmt(totalBaseSum)}  •  Total Deductions: -${fmt(totalDedSum)}`,
+        92,
+        y + 56
+      );
       ctx.textAlign = "right";
+      ctx.fillStyle = "#0F2942";
       ctx.font = "bold 26px Arial, sans-serif";
-      ctx.fillText(fmt(totalNetPayroll), 1146, y + 42);
+      ctx.fillText(fmt(totalNetPayroll), 1146, y + 46);
 
       const url = canvas.toDataURL("image/jpeg", 0.93);
       const a = document.createElement("a");
