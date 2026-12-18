@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { verifySameOrigin } from "@/lib/http";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,7 @@ export async function PATCH(
     // Non-blocking
   }
 
+  invalidateAdminOverview();
   return NextResponse.json({ leave: updated });
 }
 
@@ -109,5 +111,6 @@ export async function DELETE(
   }
 
   await prisma.teacherLeave.delete({ where: { id } });
+  invalidateAdminOverview();
   return NextResponse.json({ success: true });
 }

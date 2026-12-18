@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -166,5 +167,6 @@ export async function POST(request: Request) {
     },
   });
 
+  invalidateAdminOverview();
   return privateJson({ entry: created }, { status: 201 });
 }

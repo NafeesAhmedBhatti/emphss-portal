@@ -4,6 +4,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { signStudentToken, STUDENT_COOKIE_NAME } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 function cleanText(val: unknown): string {
   return typeof val === "string" ? val.trim().replace(/\s+/g, " ") : "";
@@ -297,6 +298,7 @@ export async function POST(request: Request) {
       path: "/",
       maxAge: 60 * 60 * 24 * 365,
     });
+    invalidateAdminOverview();
     return response;
   } catch (error) {
     console.error("Student registration error:", error);

@@ -12,6 +12,7 @@ import {
   getAuthorizedTeacher,
 } from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -419,6 +420,7 @@ export async function POST(request: Request) {
       }).catch(() => {});
     }
 
+    invalidateAdminOverview();
     return privateJson({ success: true, awardRoll: saved });
   } catch (error) {
     console.error("Save award roll error:", error);

@@ -3,6 +3,7 @@ import { getSession, getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 function isRecordOfficeOrAdmin(
   authz: Awaited<ReturnType<typeof getAuthorizedTeacher>>
@@ -368,6 +369,7 @@ export async function PATCH(request: Request) {
       // ignore push errors
     }
 
+    invalidateAdminOverview();
     return privateJson({
       request: {
         ...updated,

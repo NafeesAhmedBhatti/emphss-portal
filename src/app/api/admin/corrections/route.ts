@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 const AUTO_UPDATABLE_FIELDS = new Set([
   "studentName",
@@ -166,6 +167,7 @@ export async function PATCH(request: Request) {
       });
     });
 
+    invalidateAdminOverview();
     return privateJson({ request: updated });
   } catch (error) {
     console.error("Update correction request error:", error);

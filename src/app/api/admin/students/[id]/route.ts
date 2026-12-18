@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { CLASS_ORDER, GENDER_OPTIONS, PASSED_OUT_STATUS, TRANSPORT_ROUTES } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 function cleanText(val: unknown): string {
   return typeof val === "string" ? val.trim().replace(/\s+/g, " ") : "";
@@ -72,6 +73,7 @@ export async function PATCH(
         linkUrl: "/student",
       }).catch(() => {});
 
+      invalidateAdminOverview();
       return privateJson({ success: true });
     }
 
@@ -158,6 +160,7 @@ export async function PATCH(
       },
     });
 
+    invalidateAdminOverview();
     return privateJson({ student: updated });
   } catch (error) {
     console.error("Admin student update error:", error);
@@ -230,6 +233,7 @@ export async function DELETE(
       linkUrl: "/register",
     }).catch(() => {});
 
+    invalidateAdminOverview();
     return privateJson({ success: true });
   } catch (error) {
     console.error("Admin student delete error:", error);

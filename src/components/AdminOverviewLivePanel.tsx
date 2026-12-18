@@ -51,9 +51,11 @@ function formatRelativeTime(iso: string): string {
 export function AdminOverviewLivePanel({
   initialPendingLeaves,
   activities,
+  hideLeaves = false,
 }: {
   initialPendingLeaves: OverviewPendingLeaveItem[];
   activities: OverviewActivityItem[];
+  hideLeaves?: boolean;
 }) {
   const router = useRouter();
   const [pendingLeaves, setPendingLeaves] = useState(initialPendingLeaves);
@@ -88,9 +90,9 @@ export function AdminOverviewLivePanel({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className={hideLeaves ? "grid grid-cols-1 gap-4" : "grid grid-cols-1 gap-4 lg:grid-cols-2"}>
       {/* Left: Inline Teacher Leave Approvals */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+      {!hideLeaves && <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
@@ -188,7 +190,7 @@ export function AdminOverviewLivePanel({
             })}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Right: Live School Activity Timeline */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">

@@ -7,6 +7,7 @@ import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
 import { isLocalFeeSandboxEnabled } from "@/lib/local-fee-sandbox";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export interface AdmissionEnquiryRecord {
   id: string;
@@ -377,6 +378,7 @@ export async function PATCH(request: NextRequest) {
       data,
     });
 
+    invalidateAdminOverview();
     return privateJson({
       ok: true,
       enquiry: {

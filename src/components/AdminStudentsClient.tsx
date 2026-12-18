@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Award,
@@ -67,6 +68,7 @@ export function AdminStudentsClient({
   initialRouteFilter?: string;
   initialStatusFilter?: string;
 }) {
+  const router = useRouter();
   const [students, setStudents] = useState<StudentRecord[]>(initialStudents);
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState(initialClassFilter);
@@ -208,6 +210,7 @@ export function AdminStudentsClient({
           })
         )
       );
+      router.refresh();
     } finally {
       setApprovingAll(false);
     }
@@ -231,6 +234,8 @@ export function AdminStudentsClient({
             s.id === student.id ? { ...s, status: student.status } : s
           )
         );
+      } else {
+        router.refresh();
       }
     } catch {
       setStudents((prev) =>
@@ -264,6 +269,7 @@ export function AdminStudentsClient({
         prev.map((s) => (s.id === editing.id ? data.student : s))
       );
       setEditing(null);
+      router.refresh();
     } catch {
       setError("Network error while saving changes.");
     } finally {
@@ -292,6 +298,7 @@ export function AdminStudentsClient({
       if (res.ok) {
         setStudents((prev) => prev.filter((s) => s.id !== deletingStudent.id));
         setDeletingStudent(null);
+        router.refresh();
       }
     } finally {
       setDeletingBusy(false);

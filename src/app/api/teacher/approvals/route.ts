@@ -4,6 +4,7 @@ import { CLASS_ORDER } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { canApproveClass, getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -137,6 +138,7 @@ export async function POST(request: Request) {
         linkUrl: "/student",
       }).catch(() => {});
 
+      invalidateAdminOverview();
       return privateJson({ success: true });
     }
 
@@ -196,6 +198,7 @@ export async function POST(request: Request) {
         }).catch(() => {});
       }
 
+      invalidateAdminOverview();
       return privateJson({ success: true, count: result.count });
     }
 
@@ -261,6 +264,7 @@ export async function POST(request: Request) {
         linkUrl: "/register",
       }).catch(() => {});
 
+      invalidateAdminOverview();
       return privateJson({ success: true });
     }
 
@@ -319,6 +323,7 @@ export async function POST(request: Request) {
         linkUrl: "/register",
       }).catch(() => {});
 
+      invalidateAdminOverview();
       return privateJson({ success: true });
     }
 

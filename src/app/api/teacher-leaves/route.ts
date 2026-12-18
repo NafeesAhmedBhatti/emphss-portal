@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { verifySameOrigin } from "@/lib/http";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -177,5 +178,6 @@ export async function POST(request: Request) {
     // Non-blocking notification failure
   }
 
+  invalidateAdminOverview();
   return NextResponse.json({ leave: created }, { status: 201 });
 }

@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import {
-  AlertCircle,
   ArrowRight,
   Bell,
   Bus,
@@ -23,6 +22,11 @@ import { CLASS_ORDER, TRANSPORT_ROUTES } from "@/lib/constants";
 import { AdminRatingsDrawer } from "@/components/AdminRatingsDrawer";
 import { AdminOverviewAnalytics } from "@/components/AdminOverviewVisuals";
 import {
+  AdminSchoolPulseHub,
+  type PulsePendingStudent,
+  type PulseTodayStaffIssue,
+} from "@/components/AdminSchoolPulseHub";
+import {
   AdminOverviewLivePanel,
   type OverviewActivityItem,
   type OverviewPendingLeaveItem,
@@ -30,157 +34,246 @@ import {
 
 export const dynamic = "force-dynamic";
 
-// High-performance 20-second cache so Admin tab switching & refreshes are 0ms instant
-let overviewCache: {
-  timestamp: number;
-  data: {
-    starCounts: Record<1 | 2 | 3 | 4 | 5, number>;
-    totalRatings: number;
-    averageRating: number;
-    totalStudents: number;
-    localCount: number;
-    transportCount: number;
-    classCounts: { cls: string; count: number }[];
-    routeSummary: { route: string; count: number }[];
-    pendingCount: number;
-    pendingCorrectionsCount: number;
-    pendingLeavesCount: number;
-    activeNoticesCount: number;
-    teachersCount: number;
-    pendingLeaves: OverviewPendingLeaveItem[];
-    activities: OverviewActivityItem[];
-    recentRatings: {
-      id: string;
-      stars: number;
-      studentName: string;
-      className: string;
-      referenceId: string;
-      comment: string;
-      updatedAt: Date;
-    }[];
-  };
-} | null = null;
+function getIstDates() {
+  const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+  const todayIso = ist.toISOString().slice(0, 10);
+  const currentMonth = todayIso.slice(0, 7);
+  const months = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  ];
+  const [y, m, d] = todayIso.split("-");
+  const todayLabel = `${d} ${months[Number(m) - 1] || m} ${y}`;
+  const monthLabel = `${months[Number(m) - 1] || m} ${y}`;
+  return { todayIso, currentMonth, todayLabel, monthLabel };
+}
 
 export const getAdminOverviewData = unstable_cache(
   async () => {
+    const { todayIso, currentMonth, todayLabel, monthLabel } = getIstDates();
 
-  const [
-    classGroupCounts,
-    transportGroupCounts,
-    routeGroupCounts,
-    pendingCount,
-    pendingCorrectionsCount,
-    pendingLeavesCount,
-    activeNoticesCount,
-    teachersCount,
-    ratingGrouped,
-    recentRatings,
-    pendingLeaveRows,
-    recentPayments,
-    recentCerts,
-    recentAdmissions,
-    recentLeaves,
-  ] = await Promise.all([
-    prisma.student.groupBy({
-      by: ["currentClass"],
-      where: { status: "Active" },
-      _count: { _all: true },
-    }),
-    prisma.student.groupBy({
-      by: ["transportMode"],
-      where: { status: "Active" },
-      _count: { _all: true },
-    }),
-    prisma.student.groupBy({
-      by: ["vehicleRoute"],
-      where: { status: "Active", transportMode: "School Transport" },
-      _count: { _all: true },
-    }),
-    prisma.student.count({ where: { status: "Pending" } }),
-    prisma.correctionRequest.count({ where: { status: "Pending" } }),
-    prisma.teacherLeave.count({ where: { status: "Pending" } }),
-    prisma.notice.count({ where: { isActive: true } }),
-    prisma.teacher.count({ where: { isActive: true } }),
-    prisma.portalRating.groupBy({
-      by: ["stars"],
-      _count: { stars: true },
-    }),
-    prisma.portalRating.findMany({
-      orderBy: { updatedAt: "desc" },
-      take: 50,
-      select: {
-        id: true,
-        stars: true,
-        studentName: true,
-        className: true,
-        referenceId: true,
-        comment: true,
-        updatedAt: true,
-      },
-    }),
-    prisma.teacherLeave.findMany({
-      where: { status: "Pending" },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      select: {
-        id: true,
-        teacherName: true,
-        teacherCode: true,
-        teacherRole: true,
-        leaveType: true,
-        fromDate: true,
-        toDate: true,
-        totalDays: true,
-        reason: true,
-      },
-    }),
-    prisma.feePayment.findMany({
-      where: { status: "CONFIRMED" },
-      orderBy: { createdAt: "desc" },
-      take: 4,
-      select: {
-        id: true,
-        amount: true,
-        billingMonth: true,
-        receiptNo: true,
-        paymentMode: true,
-        createdAt: true,
-      },
-    }),
-    prisma.certificateRequest.findMany({
-      orderBy: { updatedAt: "desc" },
-      take: 4,
-      select: {
-        id: true,
-        studentName: true,
-        certType: true,
-        status: true,
-        updatedAt: true,
-      },
-    }),
-    prisma.admissionEnquiry.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 4,
-      select: {
-        id: true,
-        studentName: true,
-        applyingClass: true,
-        status: true,
-        createdAt: true,
-      },
-    }),
-    prisma.teacherLeave.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 4,
-      select: {
-        id: true,
-        teacherName: true,
-        leaveType: true,
-        status: true,
-        createdAt: true,
-      },
-    }),
-  ]);
+    const [
+      classGroupCounts,
+      transportGroupCounts,
+      routeGroupCounts,
+      pendingStudentsRows,
+      pendingCorrectionsCount,
+      pendingAdmissionsCount,
+      pendingCertificatesCount,
+      activeNoticesCount,
+      activeTeachers,
+      ratingGrouped,
+      recentRatings,
+      pendingLeaveRows,
+      todayApprovedLeaves,
+      todayAdjustments,
+      monthFinanceGroups,
+      todayFinanceGroups,
+      awardRollsRows,
+      recentPayments,
+      recentCerts,
+      recentAdmissions,
+      recentLeaves,
+    ] = await Promise.all([
+      prisma.student.groupBy({
+        by: ["currentClass"],
+        where: { status: "Active" },
+        _count: { _all: true },
+      }),
+      prisma.student.groupBy({
+        by: ["transportMode"],
+        where: { status: "Active" },
+        _count: { _all: true },
+      }),
+      prisma.student.groupBy({
+        by: ["vehicleRoute"],
+        where: { status: "Active", transportMode: "School Transport" },
+        _count: { _all: true },
+      }),
+      prisma.student.findMany({
+        where: { status: "Pending" },
+        orderBy: { createdAt: "desc" },
+        take: 12,
+        select: {
+          id: true,
+          referenceId: true,
+          studentName: true,
+          fatherName: true,
+          currentClass: true,
+          mobileNumber: true,
+          createdAt: true,
+        },
+      }),
+      prisma.correctionRequest.count({ where: { status: "Pending" } }),
+      prisma.admissionEnquiry.count({ where: { status: "New" } }),
+      prisma.certificateRequest.count({ where: { status: "Pending" } }),
+      prisma.notice.count({ where: { isActive: true } }),
+      prisma.teacher.findMany({
+        where: { isActive: true },
+        select: { id: true, fullName: true },
+      }),
+      prisma.portalRating.groupBy({
+        by: ["stars"],
+        _count: { stars: true },
+      }),
+      prisma.portalRating.findMany({
+        orderBy: { updatedAt: "desc" },
+        take: 25,
+        select: {
+          id: true,
+          stars: true,
+          studentName: true,
+          className: true,
+          referenceId: true,
+          comment: true,
+          updatedAt: true,
+        },
+      }),
+      prisma.teacherLeave.findMany({
+        where: { status: "Pending" },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        select: {
+          id: true,
+          teacherName: true,
+          teacherCode: true,
+          teacherRole: true,
+          leaveType: true,
+          fromDate: true,
+          toDate: true,
+          totalDays: true,
+          reason: true,
+        },
+      }),
+      prisma.teacherLeave.findMany({
+        where: {
+          status: "Approved",
+          fromDate: { lte: todayIso },
+          toDate: { gte: todayIso },
+        },
+        select: {
+          id: true,
+          teacherName: true,
+          leaveType: true,
+          totalDays: true,
+        },
+      }),
+      prisma.teacherSalaryAdjustment.findMany({
+        where: {
+          entryDate: todayIso,
+          kind: { in: ["FULL_DAY", "LATE_ENTRY", "HALF_DAY"] },
+        },
+        select: {
+          id: true,
+          teacherId: true,
+          kind: true,
+          departureTime: true,
+        },
+      }),
+      prisma.financeEntry.groupBy({
+        by: ["entryType"],
+        where: { billingMonth: currentMonth },
+        _sum: { amount: true },
+      }),
+      prisma.financeEntry.groupBy({
+        by: ["entryType"],
+        where: { entryDate: todayIso },
+        _sum: { amount: true },
+      }),
+      prisma.awardRoll.findMany({
+        where: { session: "2026-27" },
+        select: { className: true, examName: true, isPublished: true },
+      }),
+      prisma.feePayment.findMany({
+        where: { status: "CONFIRMED" },
+        orderBy: { createdAt: "desc" },
+        take: 4,
+        select: {
+          id: true,
+          amount: true,
+          billingMonth: true,
+          receiptNo: true,
+          paymentMode: true,
+          createdAt: true,
+        },
+      }),
+      prisma.certificateRequest.findMany({
+        orderBy: { updatedAt: "desc" },
+        take: 4,
+        select: {
+          id: true,
+          studentName: true,
+          certType: true,
+          status: true,
+          updatedAt: true,
+        },
+      }),
+      prisma.admissionEnquiry.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 4,
+        select: {
+          id: true,
+          studentName: true,
+          applyingClass: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+      prisma.teacherLeave.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 4,
+        select: {
+          id: true,
+          teacherName: true,
+          leaveType: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+    const teachersCount = activeTeachers.length;
+    const teacherNameById = new Map(activeTeachers.map((t) => [t.id, t.fullName]));
+
+    const todayStaffIssues: PulseTodayStaffIssue[] = [
+      ...todayApprovedLeaves.map((lv) => ({
+        id: `lv-${lv.id}`,
+        teacherName: lv.teacherName,
+        kind: "APPROVED_LEAVE" as const,
+        detail: `${lv.leaveType} (${lv.totalDays}d)`,
+      })),
+      ...todayAdjustments.map((adj) => ({
+        id: `adj-${adj.id}`,
+        teacherName: teacherNameById.get(adj.teacherId) || "Staff Member",
+        kind: adj.kind as "FULL_DAY" | "LATE_ENTRY" | "HALF_DAY",
+        detail:
+          adj.kind === "FULL_DAY" ? "Full-Day Absent" : adj.departureTime || "Marked",
+      })),
+    ];
+
+    let todayIncome = 0;
+    let todayExpense = 0;
+    for (const row of todayFinanceGroups) {
+      if (row.entryType === "INCOME") todayIncome += row._sum.amount || 0;
+      else todayExpense += row._sum.amount || 0;
+    }
+
+    let monthIncome = 0;
+    let monthExpense = 0;
+    for (const row of monthFinanceGroups) {
+      if (row.entryType === "INCOME") monthIncome += row._sum.amount || 0;
+      else monthExpense += row._sum.amount || 0;
+    }
+
+    const pendingStudents: PulsePendingStudent[] = pendingStudentsRows.map((s) => ({
+      id: s.id,
+      referenceId: s.referenceId,
+      studentName: s.studentName,
+      fatherName: s.fatherName,
+      currentClass: s.currentClass,
+      mobileNumber: s.mobileNumber,
+      createdAtIso: s.createdAt.toISOString(),
+    }));
 
   const starCounts: Record<1 | 2 | 3 | 4 | 5, number> = {
     1: 0,
@@ -271,6 +364,8 @@ export const getAdminOverviewData = unstable_cache(
     .slice(0, 6);
 
   const data = {
+    todayLabel,
+    monthLabel,
     starCounts,
     totalRatings,
     averageRating,
@@ -279,11 +374,20 @@ export const getAdminOverviewData = unstable_cache(
     transportCount,
     classCounts,
     routeSummary,
-    pendingCount,
+    pendingCount: pendingStudents.length,
+    pendingStudents,
     pendingCorrectionsCount,
-    pendingLeavesCount,
+    pendingAdmissionsCount,
+    pendingCertificatesCount,
+    pendingLeavesCount: pendingLeaveRows.length,
     activeNoticesCount,
     teachersCount,
+    todayStaffIssues,
+    todayIncome,
+    todayExpense,
+    monthIncome,
+    monthExpense,
+    awardRolls: awardRollsRows,
     pendingLeaves: pendingLeaveRows,
     activities,
     recentRatings,
@@ -291,8 +395,8 @@ export const getAdminOverviewData = unstable_cache(
 
   return data;
   },
-  ["admin-overview-v1"],
-  { revalidate: 20, tags: ["admin-overview"] }
+  ["admin-overview-v2"],
+  { revalidate: 8, tags: ["admin-overview"] }
 );
 
 export default async function AdminOverviewPage() {
@@ -302,6 +406,8 @@ export default async function AdminOverviewPage() {
   }
 
   const {
+    todayLabel,
+    monthLabel,
     starCounts,
     totalRatings,
     averageRating,
@@ -310,11 +416,18 @@ export default async function AdminOverviewPage() {
     transportCount,
     classCounts,
     routeSummary,
-    pendingCount,
+    pendingStudents,
     pendingCorrectionsCount,
-    pendingLeavesCount,
+    pendingAdmissionsCount,
+    pendingCertificatesCount,
     activeNoticesCount,
     teachersCount,
+    todayStaffIssues,
+    todayIncome,
+    todayExpense,
+    monthIncome,
+    monthExpense,
+    awardRolls,
     pendingLeaves,
     activities,
     recentRatings,
@@ -325,8 +438,6 @@ export default async function AdminOverviewPage() {
     totalStudents > 0 ? Math.round((localCount / totalStudents) * 100) : 0;
   const transportSharePct =
     totalStudents > 0 ? Math.round((transportCount / totalStudents) * 100) : 0;
-  const hasActionItems =
-    pendingCount > 0 || pendingCorrectionsCount > 0 || pendingLeavesCount > 0;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -365,59 +476,24 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
-      {/* Action Required Banner (Only shown when there are pending approvals or correction requests) */}
-      {hasActionItems && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 shadow-xs sm:p-4">
-          <div className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-amber-900 uppercase">
-            <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
-            Action Required
-          </div>
-          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {pendingCount > 0 && (
-              <Link
-                href="/admin/students?status=Pending"
-                className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-xs font-bold text-[#0F2942] transition-colors hover:border-amber-400 hover:bg-amber-50/40"
-              >
-                <span>
-                  <span className="mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-extrabold text-white">
-                    {pendingCount}
-                  </span>
-                  Pending Student Registration{pendingCount > 1 ? "s" : ""}
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-amber-600" />
-              </Link>
-            )}
-            {pendingCorrectionsCount > 0 && (
-              <Link
-                href="/admin/settings"
-                className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2.5 text-xs font-bold text-[#0F2942] transition-colors hover:border-rose-400 hover:bg-rose-50/40"
-              >
-                <span>
-                  <span className="mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[11px] font-extrabold text-white">
-                    {pendingCorrectionsCount}
-                  </span>
-                  Pending ID / Subject Correction{pendingCorrectionsCount > 1 ? "s" : ""}
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-rose-600" />
-              </Link>
-            )}
-            {pendingLeavesCount > 0 && (
-              <Link
-                href="/admin/leaves"
-                className="flex items-center justify-between gap-2 rounded-xl border border-purple-200 bg-white px-3.5 py-2.5 text-xs font-bold text-[#0F2942] transition-colors hover:border-purple-400 hover:bg-purple-50/40"
-              >
-                <span>
-                  <span className="mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-purple-600 px-1.5 text-[11px] font-extrabold text-white">
-                    {pendingLeavesCount}
-                  </span>
-                  Pending Teacher Leave Request{pendingLeavesCount > 1 ? "s" : ""}
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-purple-600" />
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
+      {/* Live School Operations Pulse Hub (Approvals, Staff Today, Finance & Exam Readiness) */}
+      <AdminSchoolPulseHub
+        todayLabel={todayLabel}
+        currentMonthLabel={monthLabel}
+        teachersCount={teachersCount}
+        initialPendingStudents={pendingStudents}
+        initialPendingLeaves={pendingLeaves}
+        pendingCorrectionsCount={pendingCorrectionsCount}
+        pendingAdmissionsCount={pendingAdmissionsCount}
+        pendingCertificatesCount={pendingCertificatesCount}
+        todayStaffIssues={todayStaffIssues}
+        todayIncome={todayIncome}
+        todayExpense={todayExpense}
+        monthIncome={monthIncome}
+        monthExpense={monthExpense}
+        awardRolls={awardRolls}
+        totalClassCount={classCounts.filter((c) => c.count > 0).length}
+      />
 
       {/* KPI Summary Cards (Executive Figma-style with ratio pills & top accent) */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -716,10 +792,11 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
-      {/* Inline Teacher Leave Approvals & Live School Activity Timeline */}
+      {/* Live School Activity Timeline */}
       <AdminOverviewLivePanel
         initialPendingLeaves={pendingLeaves}
         activities={activities}
+        hideLeaves
       />
 
       {/* Website Rating & Student Feedback Analytics (Collapsible Dropdown with Scrollable List) */}
