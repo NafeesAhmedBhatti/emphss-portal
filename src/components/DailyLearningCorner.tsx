@@ -940,7 +940,6 @@ export function DailyLearningCorner() {
     setUrduPool((prev) => shuffleArray(prev).map(shuffleQuestionOptions));
     refreshLeaderboard();
     fetchMoreLiveGk();
-    fetchMoreLiveUrdu();
 
     const savedToken =
       typeof window !== "undefined"

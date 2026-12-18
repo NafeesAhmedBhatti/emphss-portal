@@ -144,6 +144,63 @@ function generateDynamicUrduQuestions(
   return out;
 }
 
+/**
+ * Generates fresh English math questions (arithmetic, percentage, perimeter, time)
+ * so the GK quiz includes Mathematics alongside Science, Geography, History & GK.
+ */
+function generateDynamicEnglishMath(
+  level: string,
+  count = 4
+): QuizQuestionPayload[] {
+  const out: QuizQuestionPayload[] = [];
+  const rand = (min: number, max: number) =>
+    Math.floor(Math.random() * (max - min + 1)) + min;
+
+  for (let i = 0; i < count; i++) {
+    const mode = i % 3;
+    if (mode === 0) {
+      const a = level === "junior" ? rand(6, 14) : rand(12, 27);
+      const b = level === "junior" ? rand(4, 9) : rand(6, 14);
+      const ans = a * b;
+      out.push(
+        makeShuffledQuestion(
+          `Mathematics: What is ${a} × ${b}?`,
+          `${ans}`,
+          [`${ans + rand(2, 8)}`, `${Math.max(1, ans - rand(2, 7))}`, `${ans + 10}`],
+          level === "junior" ? "Easy" : "Medium",
+          `${a} multiplied by ${b} equals ${ans}.`
+        )
+      );
+    } else if (mode === 1) {
+      const pct = [10, 20, 25, 50][rand(0, 3)];
+      const base = [80, 120, 160, 200, 240, 300, 400][rand(0, 6)];
+      const ans = (base * pct) / 100;
+      out.push(
+        makeShuffledQuestion(
+          `Mathematics: What is ${pct}% of ${base}?`,
+          `${ans}`,
+          [`${ans + 5}`, `${Math.max(1, ans - 5)}`, `${ans + 15}`],
+          level === "junior" ? "Easy" : "Medium",
+          `${pct}% of ${base} = (${pct}/100) × ${base} = ${ans}.`
+        )
+      );
+    } else {
+      const side = rand(5, 19);
+      const perim = side * 4;
+      out.push(
+        makeShuffledQuestion(
+          `Mathematics: If one side of a square is ${side} cm, what is its perimeter?`,
+          `${perim} cm`,
+          [`${side * 2} cm`, `${side * side} cm`, `${perim + 4} cm`],
+          level === "senior" ? "Hard" : "Medium",
+          `Perimeter of a square = 4 × side = 4 × ${side} = ${perim} cm.`
+        )
+      );
+    }
+  }
+  return out;
+}
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -152,7 +209,7 @@ export async function GET(request: Request) {
 
     if (lang === "ur") {
       return NextResponse.json({
-        questions: shuffle(generateDynamicUrduQuestions(level, 14)),
+        questions: shuffle(generateDynamicUrduQuestions(level, 4)),
       });
     }
 
@@ -272,6 +329,14 @@ export async function GET(request: Request) {
             );
           }
         }
+      }
+    }
+
+    // Add fresh Mathematics questions into the English GK mix
+    for (const mq of generateDynamicEnglishMath(level, 4)) {
+      if (!seenInBatch.has(mq.question)) {
+        seenInBatch.add(mq.question);
+        collected.push(mq);
       }
     }
 
