@@ -486,6 +486,8 @@ export default function TeacherSalaryPanel({
   const [schoolStart, setSchoolStart] = useState("08:30");
   const [schoolEnd, setSchoolEnd] = useState("14:00");
   const [subTab, setSubTab] = useState<"setup" | "halfday" | "cash" | "invoices">("setup");
+  const [entryFilter, setEntryFilter] = useState<"ALL" | "LATE_ENTRY" | "HALF_DAY" | "FULL_DAY" | "ADVANCE">("ALL");
+  const [expandedEntryTeacherId, setExpandedEntryTeacherId] = useState<string | null>(null);
   const salHydratedRef = useRef(false);
 
   useEffect(() => {
@@ -843,50 +845,103 @@ export default function TeacherSalaryPanel({
                     </div>
                   </div>
 
-                  {myRow.adjustments.length === 0 ? (
+                  {myRow.adjustments.length === 0 && myRow.breakdown.totalFullDays === 0 ? (
                     <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
                       No late arrivals, early leaves, extra leaves, or by-hand cash deductions recorded this month.
                     </p>
                   ) : (
-                    <div className="space-y-2">
-                      {myRow.adjustments.map((a) => (
-                        <div
-                          key={a.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-                        >
-                          <div>
-                            <span className="font-bold text-[#0F2942]">{a.entryDate}</span>{" "}
-                            <span className="text-slate-600">
-                              {a.kind === "BONUS"
-                                ? `• Extra Duty / Bonus (${a.recordedBy || "Aaqib Sir"})`
-                                : a.kind === "ADVANCE"
-                                  ? `• By-Hand Cash Taken (${a.recordedBy || "Aaqib Sir"})`
-                                  : a.kind === "LATE_ENTRY"
-                                    ? `• Late Arrival at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
-                                    : a.kind === "HALF_DAY"
-                                      ? `• Early Leave at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
-                                      : "• Extra Full-Day Leave"}
-                            </span>
-                            {a.note && <p className="text-[11px] text-slate-500">{a.note}</p>}
+                    <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-slate-50/70">
+                      {/* Point 1: Full-Day Leaves Summary (Approved + Extra Full-Day) */}
+                      {myRow.breakdown.totalFullDays > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+                          <div className="min-w-0">
+                            <p className="font-bold text-[#0F2942]">
+                              Full-Day Leaves ({myRow.breakdown.totalFullDays} {myRow.breakdown.totalFullDays === 1 ? "Day" : "Days"} Total)
+                            </p>
+                            <p className="text-[11px] text-slate-600">
+                              Approved: {myRow.breakdown.approvedLeaveDays} • Extra Full-Day: {myRow.breakdown.manualFullDays} • 1st Leave Free (₹0)
+                              {myRow.breakdown.chargeableFullDays > 0
+                                ? ` • ${myRow.breakdown.chargeableFullDays} Chargeable Day(s)`
+                                : ""}
+                            </p>
                           </div>
-                          {(a.kind === "HALF_DAY" ||
-                            a.kind === "LATE_ENTRY" ||
-                            a.kind === "ADVANCE" ||
-                            a.kind === "BONUS") && (
-                            <span
-                              className={`font-extrabold ${
-                                a.kind === "BONUS"
-                                  ? "text-emerald-700"
-                                  : a.kind === "ADVANCE"
-                                    ? "text-amber-700"
-                                    : "text-rose-600"
-                              }`}
-                            >
-                              {a.kind === "BONUS" ? "+" : "-"} {fmt(a.deductionAmount)}
-                            </span>
-                          )}
+                          <span
+                            className={`shrink-0 font-extrabold ${
+                              myRow.breakdown.fullDayDeduction > 0
+                                ? "text-rose-600"
+                                : "text-emerald-700"
+                            }`}
+                          >
+                            {myRow.breakdown.fullDayDeduction > 0
+                              ? `- ${fmt(myRow.breakdown.fullDayDeduction)}`
+                              : "₹0 (Free)"}
+                          </span>
                         </div>
-                      ))}
+                      )}
+
+                      {/* Point-Wise Adjustments Ledger */}
+                      {(() => {
+                        let punctualitySeq = 0;
+                        const sortedAdj = [...myRow.adjustments].sort((a, b) =>
+                          a.entryDate.localeCompare(b.entryDate)
+                        );
+                        return sortedAdj.map((a) => {
+                          const isPunctuality =
+                            a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY";
+                          if (isPunctuality) punctualitySeq += 1;
+                          const isFirstWarning = isPunctuality && punctualitySeq === 1;
+
+                          return (
+                            <div
+                              key={a.id}
+                              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-bold text-[#0F2942]">
+                                  {a.entryDate}{" "}
+                                  <span className="font-semibold text-slate-600">
+                                    {a.kind === "BONUS"
+                                      ? `• Extra Duty / Bonus (${a.recordedBy || "Aaqib Sir"})`
+                                      : a.kind === "ADVANCE"
+                                        ? `• By-Hand Cash Taken (${a.recordedBy || "Aaqib Sir"})`
+                                        : a.kind === "LATE_ENTRY"
+                                          ? `• Late Arrival at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
+                                          : a.kind === "HALF_DAY"
+                                            ? `• Early Leave at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
+                                            : "• Extra Full-Day Leave"}
+                                  </span>
+                                </p>
+                                {a.note && (
+                                  <p className="text-[11px] text-slate-500">{a.note}</p>
+                                )}
+                              </div>
+                              <div className="shrink-0">
+                                {a.kind === "FULL_DAY" ? (
+                                  <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">
+                                    Counted in Leave Total ↑
+                                  </span>
+                                ) : isFirstWarning ? (
+                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-900">
+                                    1st Warning • ₹0 Cut
+                                  </span>
+                                ) : (
+                                  <span
+                                    className={`font-extrabold ${
+                                      a.kind === "BONUS"
+                                        ? "text-emerald-700"
+                                        : a.kind === "ADVANCE"
+                                          ? "text-amber-700"
+                                          : "text-rose-600"
+                                    }`}
+                                  >
+                                    {a.kind === "BONUS" ? "+" : "-"} {fmt(a.deductionAmount)}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        });
+                      })()}
                     </div>
                   )}
                 </div>
@@ -1858,60 +1913,191 @@ export default function TeacherSalaryPanel({
             </div>
           </form>
 
-          {/* Recorded Adjustments List */}
-          <div className="space-y-2">
-            {staff.flatMap((r) =>
-              r.adjustments.map((a) => (
-                <div
-                  key={a.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs"
-                >
+          {/* Compact Grouped & Filterable Recorded Entries (No endless scroll on mobile!) */}
+          {(() => {
+            const allEntries = staff.flatMap((r) =>
+              r.adjustments
+                .filter((a) => entryFilter === "ALL" || a.kind === entryFilter)
+                .map((a) => ({ row: r, adj: a }))
+            );
+            const totalAll = staff.reduce((acc, r) => acc + r.adjustments.length, 0);
+            const lateTotal = staff.reduce(
+              (acc, r) => acc + r.adjustments.filter((a) => a.kind === "LATE_ENTRY").length,
+              0
+            );
+            const earlyTotal = staff.reduce(
+              (acc, r) => acc + r.adjustments.filter((a) => a.kind === "HALF_DAY").length,
+              0
+            );
+            const fullTotal = staff.reduce(
+              (acc, r) => acc + r.adjustments.filter((a) => a.kind === "FULL_DAY").length,
+              0
+            );
+
+            const groupedByTeacher = staff
+              .map((r) => ({
+                row: r,
+                items: r.adjustments.filter(
+                  (a) => entryFilter === "ALL" || a.kind === entryFilter
+                ),
+              }))
+              .filter((g) => g.items.length > 0);
+
+            if (totalAll === 0) return null;
+
+            return (
+              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-extrabold text-[#0F2942]">
-                      {r.teacher.fullName} • {a.entryDate}
+                    <h4 className="font-heading text-xs sm:text-sm font-extrabold text-[#0F2942]">
+                      Recorded Entries by Staff ({groupedByTeacher.length} Staff • {allEntries.length} Entries)
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      Tap any staff member to view or delete their recorded entries.
                     </p>
-                    <p className="text-slate-600">
-                      {a.kind === "ADVANCE"
-                        ? `By-Hand Cash Taken (Deducted from month-end net)`
-                        : a.kind === "LATE_ENTRY"
-                          ? `Late Arrival at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
-                          : a.kind === "HALF_DAY"
-                            ? `Half-Day left at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
-                            : "Extra Full-Day Leave"}
-                      {a.note ? ` — ${a.note}` : ""}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {(a.kind === "HALF_DAY" ||
-                      a.kind === "LATE_ENTRY" ||
-                      a.kind === "ADVANCE") && (
-                      <span
-                        className={`font-extrabold ${
-                          a.kind === "ADVANCE" ? "text-amber-700" : "text-rose-600"
-                        }`}
-                      >
-                        - {fmt(a.deductionAmount)}
-                      </span>
-                    )}
-                    {(a.kind !== "ADVANCE" || caps.canPayPayroll) && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void postAction(
-                            { action: "delete_adjustment", id: a.id },
-                            `del-${a.id}`
-                          )
-                        }
-                        className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
                   </div>
                 </div>
-              ))
-            )}
-          </div>
+
+                {/* Filter Pills */}
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { key: "ALL" as const, label: `All (${totalAll})` },
+                    { key: "LATE_ENTRY" as const, label: `Late (${lateTotal})` },
+                    { key: "HALF_DAY" as const, label: `Early Leave (${earlyTotal})` },
+                    { key: "FULL_DAY" as const, label: `Full Day (${fullTotal})` },
+                  ].map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => setEntryFilter(f.key)}
+                      className={`rounded-xl border px-2.5 py-1 text-[11px] font-bold transition-all ${
+                        entryFilter === f.key
+                          ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                          : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Grouped Accordion Rows */}
+                <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-slate-50/40">
+                  {groupedByTeacher.map(({ row: r, items }) => {
+                    const isOpen = expandedEntryTeacherId === r.teacher.id;
+                    const lCount = items.filter((a) => a.kind === "LATE_ENTRY").length;
+                    const eCount = items.filter((a) => a.kind === "HALF_DAY").length;
+                    const fCount = items.filter((a) => a.kind === "FULL_DAY").length;
+                    const cCount = items.filter((a) => a.kind === "ADVANCE").length;
+
+                    return (
+                      <div key={r.teacher.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedEntryTeacherId(isOpen ? null : r.teacher.id)
+                          }
+                          className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-white"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                              {r.teacher.fullName}
+                            </p>
+                            <div className="mt-0.5 flex flex-wrap gap-1">
+                              {lCount > 0 && (
+                                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                                  {lCount} Late
+                                </span>
+                              )}
+                              {eCount > 0 && (
+                                <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-900">
+                                  {eCount} Early
+                                </span>
+                              )}
+                              {fCount > 0 && (
+                                <span className="rounded-md bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-800">
+                                  {fCount} Full Day
+                                </span>
+                              )}
+                              {cCount > 0 && (
+                                <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                                  {cCount} Cash
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {r.breakdown.totalDeduction > 0 && (
+                              <span className="text-xs font-extrabold text-rose-600">
+                                - {fmt(r.breakdown.totalDeduction)}
+                              </span>
+                            )}
+                            <span className="rounded-lg bg-slate-200/80 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">
+                              {isOpen ? "Hide ▲" : `${items.length} ▼`}
+                            </span>
+                          </div>
+                        </button>
+
+                        {isOpen && (
+                          <div className="space-y-1.5 border-t border-slate-200 bg-white px-3 py-2.5">
+                            {items.map((a) => (
+                              <div
+                                key={a.id}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-bold text-[#0F2942]">{a.entryDate}</p>
+                                  <p className="text-[11px] text-slate-600">
+                                    {a.kind === "ADVANCE"
+                                      ? "By-Hand Cash Taken"
+                                      : a.kind === "LATE_ENTRY"
+                                        ? `Late Arrival at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
+                                        : a.kind === "HALF_DAY"
+                                          ? `Early Leave at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
+                                          : a.kind === "BONUS"
+                                            ? "Bonus / Extra Duty"
+                                            : "Extra Full-Day Leave"}
+                                    {a.note ? ` — ${a.note}` : ""}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {(a.kind === "HALF_DAY" ||
+                                    a.kind === "LATE_ENTRY" ||
+                                    a.kind === "ADVANCE") && (
+                                    <span
+                                      className={`font-extrabold ${
+                                        a.kind === "ADVANCE" ? "text-amber-700" : "text-rose-600"
+                                      }`}
+                                    >
+                                      - {fmt(a.deductionAmount)}
+                                    </span>
+                                  )}
+                                  {(a.kind !== "ADVANCE" || caps.canPayPayroll) && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void postAction(
+                                          { action: "delete_adjustment", id: a.id },
+                                          `del-${a.id}`
+                                        )
+                                      }
+                                      className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Monthly Punctuality & Leave Table (Right inside Half-Day / Late tab!) */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">

@@ -24,6 +24,7 @@ import {
   AdminRatingsDrawer,
   AdminTransportRoutesDrawer,
 } from "@/components/AdminRatingsDrawer";
+import { AdminClassStrengthVisual } from "@/components/AdminOverviewVisuals";
 import {
   AdminOverviewLivePanel,
   type OverviewActivityItem,
@@ -710,132 +711,11 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
-      {/* Class-Wise Student Strength — Executive Wing & Progress Analytics */}
-      {(() => {
-        const maxClsCount = Math.max(1, ...classCounts.map((c) => c.count));
-        const prePrimaryCount = classCounts
-          .filter(
-            (c) =>
-              c.cls === "Nursery" || c.cls === "LKG" || c.cls.startsWith("UKG")
-          )
-          .reduce((acc, c) => acc + c.count, 0);
-        const primaryMiddleCount = classCounts
-          .filter((c) =>
-            ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"].some((p) =>
-              c.cls.startsWith(p)
-            )
-          )
-          .reduce((acc, c) => acc + c.count, 0);
-        const higherSecCount = classCounts
-          .filter((c) =>
-            ["9th", "10th", "11th", "12th"].some((p) => c.cls.startsWith(p))
-          )
-          .reduce((acc, c) => acc + c.count, 0);
-
-        return (
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-                  Class-Wise Student Strength
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Live enrollment distribution across all academic wings — tap any class to open its directory.
-                </p>
-              </div>
-              <span className="shrink-0 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold text-amber-300 shadow-2xs">
-                Total Enrolled: {totalStudents}
-              </span>
-            </div>
-
-            {/* 3 Academic Wing Summary Strips */}
-            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <div className="flex items-center justify-between rounded-2xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5">
-                <div>
-                  <p className="text-[10.5px] font-extrabold tracking-wider text-amber-800 uppercase">
-                    Pre-Primary Wing
-                  </p>
-                  <p className="text-xs font-semibold text-slate-600">
-                    Nursery • LKG • UKG
-                  </p>
-                </div>
-                <span className="font-heading text-xl font-extrabold text-[#0F2942]">
-                  {prePrimaryCount}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between rounded-2xl border border-sky-200/80 bg-sky-50/50 px-3.5 py-2.5">
-                <div>
-                  <p className="text-[10.5px] font-extrabold tracking-wider text-sky-800 uppercase">
-                    Primary &amp; Middle Wing
-                  </p>
-                  <p className="text-xs font-semibold text-slate-600">
-                    Class 1st to 8th
-                  </p>
-                </div>
-                <span className="font-heading text-xl font-extrabold text-[#0F2942]">
-                  {primaryMiddleCount}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between rounded-2xl border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-2.5">
-                <div>
-                  <p className="text-[10.5px] font-extrabold tracking-wider text-emerald-800 uppercase">
-                    Higher Secondary Wing
-                  </p>
-                  <p className="text-xs font-semibold text-slate-600">
-                    Class 9th to 12th
-                  </p>
-                </div>
-                <span className="font-heading text-xl font-extrabold text-[#0F2942]">
-                  {higherSecCount}
-                </span>
-              </div>
-            </div>
-
-            {/* Clean Class-Wise Student Count Tiles (No confusing % share or bars) */}
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {classCounts.map((item) => {
-                const label =
-                  item.cls === "Nursery" ||
-                  item.cls === "LKG" ||
-                  item.cls.startsWith("UKG")
-                    ? item.cls
-                    : `Class ${item.cls}`;
-                return (
-                  <Link
-                    key={item.cls}
-                    href={`/admin/students?class=${encodeURIComponent(item.cls)}`}
-                    className={`group flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 transition-all ${
-                      item.count > 0
-                        ? "border-slate-200/90 bg-white shadow-2xs hover:border-[#0F2942] hover:bg-amber-50/30 hover:shadow-sm"
-                        : "border-slate-200/60 bg-slate-50/70 opacity-65 hover:opacity-100"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <span className="block truncate text-xs font-extrabold text-[#0F2942] group-hover:text-amber-700 sm:text-[13px]">
-                        {label}
-                      </span>
-                      <span className="text-[10.5px] font-semibold text-slate-500">
-                        {item.count === 1 ? "1 Student" : `${item.count} Students`}
-                      </span>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-xl px-2.5 py-1 font-heading text-sm font-extrabold ${
-                        item.count > 0
-                          ? "bg-[#0F2942] text-amber-300"
-                          : "bg-slate-200/70 text-slate-500"
-                      }`}
-                    >
-                      {item.count}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })()}
+      {/* Class-Wise Enrollment Analytics (Interactive Wing & Bar Visualization) */}
+      <AdminClassStrengthVisual
+        classCounts={classCounts}
+        totalStudents={totalStudents}
+      />
 
       {/* Transport Route Summary (Collapsible Dropdown Drawer) */}
       <AdminTransportRoutesDrawer

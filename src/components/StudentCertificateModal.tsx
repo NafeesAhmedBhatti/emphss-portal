@@ -89,6 +89,10 @@ export function StudentCertificateModal({
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, 1240, 1754);
 
+      // Subtle Ivory Tint inside inner frame
+      ctx.fillStyle = "#FFFDF9";
+      ctx.fillRect(58, 58, 1124, 1638);
+
       // Double Royal Border
       ctx.strokeStyle = "#0F2942";
       ctx.lineWidth = 10;
@@ -100,8 +104,12 @@ export function StudentCertificateModal({
       // Header Band
       ctx.fillStyle = "#0F2942";
       ctx.fillRect(58, 58, 1124, 218);
+      // Gold accent bar below header
+      ctx.fillStyle = "#D97706";
+      ctx.fillRect(58, 276, 1124, 6);
 
-      // Official School Royal Crest Logo
+      // Load Official School Royal Crest Logo
+      let loadedLogo: HTMLImageElement | null = null;
       try {
         const logo = new Image();
         logo.crossOrigin = "anonymous";
@@ -110,45 +118,57 @@ export function StudentCertificateModal({
           logo.onerror = () => reject();
           logo.src = "/emphss-crest-v3.png?v=5";
         });
-        ctx.drawImage(logo, 92, 92, 146, 146);
+        loadedLogo = logo;
+        ctx.drawImage(logo, 92, 92, 144, 144);
       } catch {
         // ignore logo error
       }
 
-      // School Name
+      // Subtle Center Crest Watermark
+      if (loadedLogo) {
+        ctx.save();
+        ctx.globalAlpha = 0.045;
+        ctx.drawImage(loadedLogo, 340, 690, 560, 560);
+        ctx.restore();
+      }
+
+      // School Header Text — strictly centered in the right-of-logo zone (x=256..1156 -> center=706, maxWidth=860)
       ctx.fillStyle = "#FCD34D";
-      ctx.font = "bold 36px Georgia, serif";
+      ctx.font = "bold 27px Georgia, serif";
       ctx.textAlign = "center";
       ctx.fillText(
         "ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL",
-        680,
-        134
+        706,
+        132,
+        860
       );
 
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "600 21px Arial, sans-serif";
+      ctx.font = "600 20px Arial, sans-serif";
       ctx.fillText(
         "Bawli, Saaj, Tehsil Thana Mandi, District Rajouri (J&K) • Affiliated with JKBOSE",
-        680,
-        180
+        706,
+        176,
+        860
       );
       ctx.fillStyle = "#CBD5E1";
-      ctx.font = "500 17px Arial, sans-serif";
+      ctx.font = "500 16px Arial, sans-serif";
       ctx.fillText(
-        "Official Digital Portal: https://emphss.vercel.app  |  Office: 09:00 AM – 02:00 PM",
-        680,
-        216
+        "Official Digital Portal: https://emphss.vercel.app  |  Office: 08:30 AM – 02:00 PM",
+        706,
+        214,
+        860
       );
 
       // Ref No & Date
       ctx.fillStyle = "#334155";
-      ctx.font = "bold 20px Arial, sans-serif";
+      ctx.font = "bold 19px Arial, sans-serif";
       ctx.textAlign = "left";
       if (refCode) {
-        ctx.fillText(`Ref. No.: ${refCode}`, 96, 326);
+        ctx.fillText(`Ref. No.: ${refCode}`, 96, 330);
       }
       ctx.textAlign = "right";
-      ctx.fillText(`Date: ${formatPrettyDate(issueDate)}`, 1144, 326);
+      ctx.fillText(`Date: ${formatPrettyDate(issueDate)}`, 1144, 330);
 
       // Certificate Title Pill
       const titleText =
@@ -164,17 +184,18 @@ export function StudentCertificateModal({
                   ? "FEE CLEARANCE / NO-DUES CERTIFICATE"
                   : "CHARACTER CERTIFICATE";
       ctx.fillStyle = "#FEF3C7";
-      ctx.fillRect(280, 372, 680, 72);
+      ctx.fillRect(220, 368, 800, 68);
       ctx.strokeStyle = "#D97706";
       ctx.lineWidth = 2.5;
-      ctx.strokeRect(280, 372, 680, 72);
+      ctx.strokeRect(220, 368, 800, 68);
 
       ctx.fillStyle = "#0F2942";
-      ctx.font = "bold 30px Georgia, serif";
+      ctx.font = "bold 28px Georgia, serif";
       ctx.textAlign = "center";
-      ctx.fillText(titleText, 620, 419);
+      ctx.fillText(titleText, 620, 412, 760);
 
-      // Student Photo (if available)
+      // Student Photo (if available) framed cleanly on the right
+      let hasPhoto = false;
       if (student.photoData) {
         try {
           const img = new Image();
@@ -184,139 +205,176 @@ export function StudentCertificateModal({
             img.onerror = () => reject();
             img.src = student.photoData!;
           });
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(980, 472, 164, 198);
           ctx.strokeStyle = "#0F2942";
           ctx.lineWidth = 3;
-          ctx.strokeRect(984, 480, 150, 180);
-          ctx.drawImage(img, 987, 483, 144, 174);
+          ctx.strokeRect(980, 472, 164, 198);
+          ctx.drawImage(img, 986, 478, 152, 186);
+          hasPhoto = true;
         } catch {
           // ignore photo draw error
         }
       }
 
-      // Certificate Body
-      ctx.fillStyle = "#1E293B";
-      ctx.font = "400 26px Georgia, serif";
-      ctx.textAlign = "left";
+      // Structured Student Particulars Box
+      const boxWidth = hasPhoto ? 856 : 1048;
+      ctx.fillStyle = "#F8FAFC";
+      ctx.fillRect(96, 472, boxWidth, 198);
+      ctx.strokeStyle = "#CBD5E1";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(96, 472, boxWidth, 198);
 
-      const lines =
+      ctx.fillStyle = "#0F2942";
+      ctx.fillRect(96, 472, boxWidth, 38);
+      ctx.fillStyle = "#FCD34D";
+      ctx.font = "bold 16px Arial, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("OFFICIAL STUDENT PARTICULARS", 116, 497);
+
+      const formattedClass =
+        student.currentClass === "Nursery" ||
+        student.currentClass === "LKG" ||
+        student.currentClass.startsWith("UKG") ||
+        student.currentClass.toLowerCase().startsWith("class")
+          ? student.currentClass
+          : `Class ${student.currentClass}`;
+
+      const detailRows: Array<[string, string]> = [
+        ["Student Name", student.studentName],
+        ["Parentage", `${pronoun.sonDaughter} Mr. ${student.fatherName} & Mrs. ${student.motherName}`],
+        ["Class & Session", `${formattedClass}  •  Session ${student.academicYear || "2026-27"}`],
+        ["Date of Birth", `${formatDobDisplay(student.dateOfBirth)}  •  ID: ${student.referenceId}`],
+      ];
+      detailRows.forEach(([lbl, val], idx) => {
+        const ry = 540 + idx * 34;
+        ctx.fillStyle = "#64748B";
+        ctx.font = "bold 16px Arial, sans-serif";
+        ctx.fillText(`${lbl}:`, 116, ry);
+        ctx.fillStyle = "#0F2942";
+        ctx.font = "bold 17px Arial, sans-serif";
+        ctx.fillText(val, 272, ry, boxWidth - 190);
+      });
+
+      // Certificate Body with proper word-wrapping
+      function drawWrappedParagraph(
+        c: CanvasRenderingContext2D,
+        text: string,
+        startX: number,
+        startY: number,
+        maxWidth: number,
+        lineHeight: number
+      ): number {
+        const words = text.split(/\s+/);
+        let line = "";
+        let curY = startY;
+        for (const word of words) {
+          const testLine = line ? `${line} ${word}` : word;
+          if (c.measureText(testLine).width > maxWidth && line) {
+            c.fillText(line, startX, curY);
+            line = word;
+            curY += lineHeight;
+          } else {
+            line = testLine;
+          }
+        }
+        if (line) {
+          c.fillText(line, startX, curY);
+          curY += lineHeight;
+        }
+        return curY;
+      }
+
+      const bodyParagraphs =
         certType === "bonafide"
           ? [
-              "TO WHOMSOEVER IT MAY CONCERN",
-              "",
-              `This is to certify that ${student.studentName},`,
-              `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
-              `resident of ${student.address || "Bawli, Thana Mandi, Rajouri"},`,
-              `is a bonafide regular student of this institution`,
-              `studying in ${student.currentClass} during session ${student.academicYear || "2026-27"}.`,
-              "",
-              `As per school records, ${pronoun.hisHer.toLowerCase()} Date of Birth is ${formatDobDisplay(student.dateOfBirth)}.`,
-              `This certificate is issued for: ${purpose || "Official Use"}.`,
+              `This is to certify that ${student.studentName}, ${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName}, resident of ${student.address || "Bawli, Thana Mandi, Rajouri (J&K)"}, is a bonafide regular student of English Medium Public Higher Secondary School, Bawli, studying in ${formattedClass} during the academic session ${student.academicYear || "2026-27"}.`,
+              `As per the official school admission register, ${pronoun.hisHer.toLowerCase()} Date of Birth is ${formatDobDisplay(student.dateOfBirth)}.`,
+              `This Bonafide Certificate is issued on request for: ${purpose || "Official / Scholarship Purpose"}.`,
             ]
           : certType === "tc"
             ? [
-                "TRANSFER CERTIFICATE (TC)",
-                "",
-                `This is to certify that ${student.studentName},`,
-                `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
-                `was a regular student of ${student.currentClass}`,
-                `at English Medium Public Higher Secondary School, Bawli`,
-                `during academic session ${student.academicYear || "2026-27"}.`,
-                "",
-                `Date of Birth as per admission register: ${formatDobDisplay(student.dateOfBirth)}.`,
-                `All school dues have been cleared. ${pronoun.heShe} is eligible for transfer.`,
-                `Reason / Purpose: ${purpose || "Higher Studies / Transfer"}.`,
+                `This is to certify that ${student.studentName}, ${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName}, was a bonafide regular student of ${formattedClass} at English Medium Public Higher Secondary School, Bawli during the academic session ${student.academicYear || "2026-27"}.`,
+                `As per the school admission register, ${pronoun.hisHer.toLowerCase()} Date of Birth is ${formatDobDisplay(student.dateOfBirth)}. All school tuition, transport, and office dues have been cleared up to date.`,
+                `${pronoun.heShe} is eligible for admission / transfer to another institution. Purpose: ${purpose || "Higher Studies / Transfer"}.`,
               ]
             : certType === "provisional"
               ? [
-                  "PROVISIONAL / PASS CERTIFICATE",
-                  "",
-                  `This is to certify that ${student.studentName},`,
-                  `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
-                  `appeared and passed the ${student.currentClass} examination`,
-                  `during academic session ${student.academicYear || "2026-27"}.`,
-                  "",
-                  `This provisional certificate is issued pending regular certificate`,
-                  `for: ${purpose || "Admission / Official Use"}.`,
+                  `This is to certify that ${student.studentName}, ${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName}, appeared in and successfully passed the ${formattedClass} examination at English Medium Public Higher Secondary School, Bawli during the academic session ${student.academicYear || "2026-27"}.`,
+                  `This Provisional Certificate is issued pending receipt of the regular board/school certificate for: ${purpose || "Further Admission / Official Use"}.`,
                 ]
               : certType === "dob"
                 ? [
-                    "DATE OF BIRTH CERTIFICATE",
-                    "",
-                    `This is to certify that as per the School Admission Register,`,
-                    `the Date of Birth of ${student.studentName},`,
-                    `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
-                    `student of ${student.currentClass},`,
-                    `is ${formatDobDisplay(student.dateOfBirth)}.`,
-                    "",
-                    `Issued for: ${purpose || "Official Verification"}.`,
+                    `This is to certify that as per the School Admission Register maintained at English Medium Public Higher Secondary School, Bawli, the recorded Date of Birth of ${student.studentName}, ${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName}, student of ${formattedClass}, is ${formatDobDisplay(student.dateOfBirth)}.`,
+                    `This Date of Birth Certificate is issued for: ${purpose || "Official Verification"}.`,
                   ]
                 : certType === "nodues"
                   ? [
-                      "FEE CLEARANCE / NO-DUES CERTIFICATE",
-                      "",
-                      `This is to certify that ${student.studentName},`,
-                      `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
-                      `studying in ${student.currentClass},`,
-                      `has cleared all tuition, transport, and school fees`,
-                      `up to date for session ${student.academicYear || "2026-27"}.`,
-                      "",
-                      `Nothing is pending against the student. Issued for: ${purpose || "Official Use"}.`,
+                      `This is to certify that ${student.studentName}, ${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName}, studying in ${formattedClass} during session ${student.academicYear || "2026-27"}, has cleared all tuition fees, transport charges, and school dues up to date.`,
+                      `Nothing is pending against the student in the Accounts Section. Issued for: ${purpose || "Official Clearance"}.`,
                     ]
                   : [
-                      "TO WHOMSOEVER IT MAY CONCERN",
-                      "",
-                      `This is to certify that ${student.studentName},`,
-                      `${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName},`,
-                      `resident of ${student.address || "Bawli, Thana Mandi, Rajouri"},`,
-                      `has been a bonafide student of ${student.currentClass}`,
-                      `at English Medium Public Higher Secondary School, Bawli`,
-                      `during academic session ${student.academicYear || "2026-27"}.`,
-                      "",
-                      `During ${pronoun.hisHer.toLowerCase()} stay in this institution, ${pronoun.hisHer.toLowerCase()} conduct,`,
-                      `discipline, and moral character have been found to be`,
-                      `GOOD and satisfactory. ${pronoun.heShe} bears a good moral character.`,
-                      "",
-                      `We wish ${pronoun.hisHer.toLowerCase()} every success in future endeavours.`,
+                      `This is to certify that ${student.studentName}, ${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName}, resident of ${student.address || "Bawli, Thana Mandi, Rajouri (J&K)"}, has been a bonafide student of ${formattedClass} at English Medium Public Higher Secondary School, Bawli during session ${student.academicYear || "2026-27"}.`,
+                      `During ${pronoun.hisHer.toLowerCase()} stay in this institution, ${pronoun.hisHer.toLowerCase()} conduct, discipline, and moral character have been found to be GOOD and satisfactory.`,
+                      `We wish ${pronoun.hisHer.toLowerCase()} every success in all future endeavours.`,
                     ];
 
-      let y = 520;
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        if (i === 0) {
-          ctx.font = "bold 24px Arial, sans-serif";
-          ctx.fillStyle = "#0F2942";
-          ctx.fillText(line, 96, y);
-          ctx.font = "400 26px Georgia, serif";
-          ctx.fillStyle = "#1E293B";
-        } else {
-          ctx.fillText(line, 96, y);
-        }
-        y += line === "" ? 28 : 48;
+      let y = 740;
+      ctx.fillStyle = "#0F2942";
+      ctx.font = "bold 24px Arial, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("TO WHOMSOEVER IT MAY CONCERN", 96, y);
+      y += 58;
+
+      ctx.fillStyle = "#1E293B";
+      ctx.font = "400 25px Georgia, serif";
+      for (const para of bodyParagraphs) {
+        y = drawWrappedParagraph(ctx, para, 96, y, 1048, 46);
+        y += 28;
       }
 
       // Signature Footer
       ctx.strokeStyle = "#CBD5E1";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(96, 1460);
-      ctx.lineTo(1144, 1460);
+      ctx.moveTo(96, 1440);
+      ctx.lineTo(1144, 1440);
+      ctx.stroke();
+
+      // Signature lines
+      ctx.strokeStyle = "#0F2942";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(96, 1522);
+      ctx.lineTo(380, 1522);
+      ctx.moveTo(860, 1522);
+      ctx.lineTo(1144, 1522);
       ctx.stroke();
 
       ctx.fillStyle = "#0F2942";
-      ctx.font = "bold 22px Arial, sans-serif";
+      ctx.font = "bold 21px Arial, sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText("Record Section / Office Seal", 96, 1550);
-      ctx.font = "400 18px Arial, sans-serif";
+      ctx.fillText("Record Section / Office Seal", 96, 1556);
+      ctx.font = "400 17px Arial, sans-serif";
       ctx.fillStyle = "#64748B";
-      ctx.fillText("EMPHSS Bawli (Saaj)", 96, 1582);
+      ctx.fillText("EMPHSS Bawli (Saaj), Rajouri", 96, 1586);
 
       ctx.fillStyle = "#0F2942";
-      ctx.font = "bold 22px Arial, sans-serif";
+      ctx.font = "bold 21px Arial, sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText("Principal", 1144, 1550);
-      ctx.font = "400 18px Arial, sans-serif";
+      ctx.fillText("Principal", 1144, 1556);
+      ctx.font = "400 17px Arial, sans-serif";
       ctx.fillStyle = "#64748B";
-      ctx.fillText("Mr. Kafayat Hussain • EMPHSS Bawli", 1144, 1582);
+      ctx.fillText("Mr. Kafayat Hussain • EMPHSS Bawli", 1144, 1586);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#94A3B8";
+      ctx.font = "500 14px Arial, sans-serif";
+      ctx.fillText(
+        `Digitally generated official certificate • Reference ID: ${student.referenceId} • https://emphss.vercel.app`,
+        620,
+        1654
+      );
 
       const url = canvas.toDataURL("image/jpeg", 0.94);
       const a = document.createElement("a");

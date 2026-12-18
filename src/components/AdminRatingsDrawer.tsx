@@ -14,6 +14,18 @@ export interface AdminRatingItem {
   updatedAt: string;
 }
 
+const ROUTE_COLORS = [
+  "#0F2942",
+  "#F59E0B",
+  "#059669",
+  "#0284C7",
+  "#7C3AED",
+  "#E11D48",
+  "#EA580C",
+  "#0D9488",
+  "#4F46E5",
+];
+
 export function AdminTransportRoutesDrawer({
   transportCount,
   routeSummary,
@@ -21,9 +33,33 @@ export function AdminTransportRoutesDrawer({
   transportCount: number;
   routeSummary: { route: string; count: number }[];
 }) {
+  const [hoveredRoute, setHoveredRoute] = useState<string | null>(null);
   const activeRoutes = routeSummary.filter((r) => r.count > 0).length;
   const sortedRoutes = [...routeSummary].sort((a, b) => b.count - a.count);
   const maxCount = Math.max(1, ...sortedRoutes.map((r) => r.count));
+
+  // Build SVG Donut Ring segments
+  const radius = 54;
+  const circumference = 2 * Math.PI * radius;
+  let cumulativePct = 0;
+  const segments = sortedRoutes
+    .filter((r) => r.count > 0)
+    .map((r, idx) => {
+      const pct = transportCount > 0 ? r.count / transportCount : 0;
+      const dashLength = pct * circumference;
+      const dashOffset = -cumulativePct * circumference;
+      cumulativePct += pct;
+      return {
+        ...r,
+        color: ROUTE_COLORS[idx % ROUTE_COLORS.length],
+        dashLength,
+        dashOffset,
+        pctText: Math.round(pct * 100),
+      };
+    });
+
+  const focusedSegment =
+    segments.find((s) => s.route === hoveredRoute) || segments[0] || null;
 
   return (
     <div className="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:mt-8 sm:p-6">
@@ -38,7 +74,7 @@ export function AdminTransportRoutesDrawer({
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-500 sm:text-xs">
               {transportCount} students across {activeRoutes} active school van
-              routes — tap any route bar to view its students.
+              routes — tap any route to view its students.
             </p>
           </div>
         </div>
@@ -48,36 +84,102 @@ export function AdminTransportRoutesDrawer({
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {sortedRoutes.map(({ route, count }) => {
-          const pctWidth = count > 0 ? Math.max(8, Math.round((count / maxCount) * 100)) : 0;
-          const sharePct =
-            transportCount > 0 ? Math.round((count / transportCount) * 100) : 0;
-          return (
-            <Link
-              key={route}
-              href={`/admin/students?transport=${encodeURIComponent(
-                "School Transport"
-              )}&route=${encodeURIComponent(route)}`}
-              className="group rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 transition-all hover:border-[#0F2942]/45 hover:bg-white hover:shadow-xs"
-            >
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="truncate font-extrabold text-[#0F2942] group-hover:text-amber-700">
-                  {route}
-                </span>
-                <span className="shrink-0 font-bold text-slate-600">
-                  {count} <span className="text-[10.5px] text-slate-400">({sharePct}%)</span>
-                </span>
-              </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/80">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#0F2942] to-amber-500 transition-all"
-                  style={{ width: `${pctWidth}%` }}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
+        {/* Interactive Donut Chart */}
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 lg:col-span-4">
+          <div className="relative flex h-36 w-36 items-center justify-center">
+            <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
+              <circle
+                cx="70"
+                cy="70"
+                r={radius}
+                fill="none"
+                stroke="#E2E8F0"
+                strokeWidth="18"
+              />
+              {segments.map((seg) => (
+                <circle
+                  key={seg.route}
+                  cx="70"
+                  cy="70"
+                  r={radius}
+                  fill="none"
+                  stroke={seg.color}
+                  strokeWidth={hoveredRoute === seg.route ? "22" : "18"}
+                  strokeDasharray={`${seg.dashLength} ${circumference}`}
+                  strokeDashoffset={seg.dashOffset}
+                  className="cursor-pointer transition-all duration-200"
+                  onMouseEnter={() => setHoveredRoute(seg.route)}
+                  onMouseLeave={() => setHoveredRoute(null)}
                 />
-              </div>
-            </Link>
-          );
-        })}
+              ))}
+            </svg>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+              <span className="font-heading text-xl font-extrabold text-[#0F2942]">
+                {focusedSegment ? focusedSegment.count : transportCount}
+              </span>
+              <span className="max-w-[82px] truncate text-[10px] font-bold text-slate-500">
+                {focusedSegment ? focusedSegment.route : "Total"}
+              </span>
+              {focusedSegment && (
+                <span className="text-[10px] font-extrabold text-amber-600">
+                  {focusedSegment.pctText}%
+                </span>
+              )}
+            </div>
+          </div>
+          <p className="mt-2 text-[10.5px] font-semibold text-slate-500 text-center">
+            Hover or tap a route bar to inspect share
+          </p>
+        </div>
+
+        {/* Route Bars Grid */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:col-span-8">
+          {sortedRoutes.map(({ route, count }, idx) => {
+            const pctWidth =
+              count > 0 ? Math.max(8, Math.round((count / maxCount) * 100)) : 0;
+            const sharePct =
+              transportCount > 0 ? Math.round((count / transportCount) * 100) : 0;
+            const color = ROUTE_COLORS[idx % ROUTE_COLORS.length];
+            return (
+              <Link
+                key={route}
+                href={`/admin/students?transport=${encodeURIComponent(
+                  "School Transport"
+                )}&route=${encodeURIComponent(route)}`}
+                onMouseEnter={() => setHoveredRoute(route)}
+                onMouseLeave={() => setHoveredRoute(null)}
+                className={`group rounded-2xl border p-3 transition-all ${
+                  hoveredRoute === route
+                    ? "border-[#0F2942] bg-white shadow-xs"
+                    : "border-slate-200/80 bg-slate-50/70 hover:border-[#0F2942]/45 hover:bg-white"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex min-w-0 items-center gap-1.5 font-extrabold text-[#0F2942] group-hover:text-amber-700">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span className="truncate">{route}</span>
+                  </span>
+                  <span className="shrink-0 font-bold text-slate-600">
+                    {count}{" "}
+                    <span className="text-[10.5px] text-slate-400">
+                      ({sharePct}%)
+                    </span>
+                  </span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/80">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${pctWidth}%`, backgroundColor: color }}
+                  />
+                </div>
+              </Link>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
