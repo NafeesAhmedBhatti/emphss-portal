@@ -16,6 +16,13 @@
   *:not(input):not(textarea):not([contenteditable="true"]) {
     caret-color: transparent;
   }
+  input,
+  textarea,
+  [contenteditable="true"] {
+    caret-color: #0F2942 !important;
+    user-select: text !important;
+    -webkit-user-select: text !important;
+  }
   button, a, [role="button"], [role="option"], [role="listbox"], summary, label {
     user-select: none;
   }

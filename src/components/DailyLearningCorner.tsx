@@ -805,6 +805,26 @@ function formatLeaderboardDisplayName(fullName: string): string {
   return parts[0];
 }
 
+function shuffleArray<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function shuffleQuestionOptions(q: GkQuestion): GkQuestion {
+  const correctText = q.options[q.correctIndex] ?? q.options[0];
+  const shuffledOpts = shuffleArray(q.options) as [string, string, string, string];
+  const nextIndex = shuffledOpts.indexOf(correctText);
+  return {
+    ...q,
+    options: shuffledOpts,
+    correctIndex: nextIndex >= 0 ? nextIndex : q.correctIndex,
+  };
+}
+
 export function DailyLearningCorner() {
   const seed = useMemo(() => getDaySeed(), []);
   const [activeTab, setActiveTab] = useState<"quiz" | "urdu" | "word" | "fact">(
@@ -813,6 +833,7 @@ export function DailyLearningCorner() {
   const [studentClass, setStudentClass] = useState<string | null>(null);
   const classLevel = useMemo(() => getClassLevel(studentClass), [studentClass]);
   const [gkPool, setGkPool] = useState<GkQuestion[]>(GK_QUESTIONS);
+  const [urduPool, setUrduPool] = useState<GkQuestion[]>(URDU_QUIZ_QUESTIONS);
   const [seenGk, setSeenGk] = useState<string[]>([]);
   const [seenUrdu, setSeenUrdu] = useState<string[]>([]);
   const [gkFallbackIdx, setGkFallbackIdx] = useState(0);
@@ -826,6 +847,7 @@ export function DailyLearningCorner() {
   >("idle");
   const stageTimerRef = useRef<number | null>(null);
   const fetchingMoreRef = useRef(false);
+  const fetchingUrduRef = useRef(false);
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
 
@@ -852,9 +874,9 @@ export function DailyLearningCorner() {
       if (Array.isArray(data?.questions) && data.questions.length > 0) {
         setGkPool((prev) => {
           const existingSigs = new Set(prev.map(questionSignature));
-          const fresh = (data.questions as GkQuestion[]).filter(
-            (q) => !existingSigs.has(questionSignature(q))
-          );
+          const fresh = (data.questions as GkQuestion[])
+            .filter((q) => !existingSigs.has(questionSignature(q)))
+            .map(shuffleQuestionOptions);
           return [...fresh, ...prev];
         });
       }
@@ -862,6 +884,31 @@ export function DailyLearningCorner() {
       // ignore offline
     } finally {
       fetchingMoreRef.current = false;
+    }
+  }, [classLevel]);
+
+  const fetchMoreLiveUrdu = useCallback(async () => {
+    if (fetchingUrduRef.current) return;
+    fetchingUrduRef.current = true;
+    try {
+      const qs = new URLSearchParams({ lang: "ur" });
+      if (classLevel !== "all") qs.set("level", classLevel);
+      const res = await fetch(`/api/daily-quiz?${qs.toString()}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data?.questions) && data.questions.length > 0) {
+        setUrduPool((prev) => {
+          const existingSigs = new Set(prev.map(questionSignature));
+          const fresh = (data.questions as GkQuestion[])
+            .filter((q) => !existingSigs.has(questionSignature(q)))
+            .map(shuffleQuestionOptions);
+          return [...fresh, ...prev];
+        });
+      }
+    } catch {
+      // ignore offline
+    } finally {
+      fetchingUrduRef.current = false;
     }
   }, [classLevel]);
 
@@ -885,12 +932,15 @@ export function DailyLearningCorner() {
     }
   }
 
-  // Hydrate seen questions from localStorage + detect logged-in student's class level + fetch live questions
+  // Hydrate seen questions from localStorage + shuffle local pools + detect student's class level + fetch live questions
   useEffect(() => {
     setSeenGk(readSeenList(SEEN_GK_STORAGE_KEY));
     setSeenUrdu(readSeenList(SEEN_URDU_STORAGE_KEY));
+    setGkPool((prev) => shuffleArray(prev).map(shuffleQuestionOptions));
+    setUrduPool((prev) => shuffleArray(prev).map(shuffleQuestionOptions));
     refreshLeaderboard();
     fetchMoreLiveGk();
+    fetchMoreLiveUrdu();
 
     const savedToken =
       typeof window !== "undefined"
@@ -908,7 +958,7 @@ export function DailyLearningCorner() {
         })
         .catch(() => {});
     }
-  }, [fetchMoreLiveGk]);
+  }, [fetchMoreLiveGk, fetchMoreLiveUrdu]);
 
   // Pick strictly UNSEEN question matching student's class level first, then any unseen in pool
   const currentGkQuestion = useMemo(() => {
@@ -934,7 +984,7 @@ export function DailyLearningCorner() {
 
   const currentUrduQuestion = useMemo(() => {
     const seenSet = new Set(seenUrdu);
-    const levelUnseen = URDU_QUIZ_QUESTIONS.filter(
+    const levelUnseen = urduPool.filter(
       (q) =>
         matchesClassLevel(q.difficulty, classLevel) &&
         !seenSet.has(questionSignature(q))
@@ -942,19 +992,18 @@ export function DailyLearningCorner() {
     if (levelUnseen.length > 0) {
       return levelUnseen[0];
     }
-    const anyUnseen = URDU_QUIZ_QUESTIONS.filter(
+    const anyUnseen = urduPool.filter(
       (q) => !seenSet.has(questionSignature(q))
     );
     if (anyUnseen.length > 0) {
       return anyUnseen[0];
     }
-    const levelFiltered = URDU_QUIZ_QUESTIONS.filter((q) =>
+    const levelFiltered = urduPool.filter((q) =>
       matchesClassLevel(q.difficulty, classLevel)
     );
-    const pool =
-      levelFiltered.length > 0 ? levelFiltered : URDU_QUIZ_QUESTIONS;
+    const pool = levelFiltered.length > 0 ? levelFiltered : urduPool;
     return pool[(seed + urduFallbackIdx) % pool.length];
-  }, [seenUrdu, seed, urduFallbackIdx, classLevel]);
+  }, [urduPool, seenUrdu, seed, urduFallbackIdx, classLevel]);
 
   const activeGeneratedQuestion =
     activeTab === "urdu" ? currentUrduQuestion : currentGkQuestion;
@@ -1013,6 +1062,12 @@ export function DailyLearningCorner() {
       const updated = saveSeenSignature(SEEN_URDU_STORAGE_KEY, sig, 250);
       setSeenUrdu(updated);
       setUrduFallbackIdx((p) => p + 1);
+
+      const seenSet = new Set(updated);
+      const remainingUnseen = urduPool.filter((q) => !seenSet.has(questionSignature(q))).length;
+      if (remainingUnseen < 8) {
+        fetchMoreLiveUrdu();
+      }
     } else {
       const updated = saveSeenSignature(SEEN_GK_STORAGE_KEY, sig, 600);
       setSeenGk(updated);
@@ -1020,7 +1075,7 @@ export function DailyLearningCorner() {
 
       const seenSet = new Set(updated);
       const remainingUnseen = gkPool.filter((q) => !seenSet.has(questionSignature(q))).length;
-      if (remainingUnseen < 4) {
+      if (remainingUnseen < 8) {
         fetchMoreLiveGk();
       }
     }
