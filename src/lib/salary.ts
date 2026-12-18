@@ -150,19 +150,19 @@ export function calculateLateEntryMetrics(params: {
   return { missedMinutes, totalMinutes, deductionAmount };
 }
 
-export function countApprovedLeaveDaysInMonth(
+export function getApprovedLeaveDatesInMonth(
   leaves: Array<{ fromDate: string; toDate: string; status: string }>,
   billingMonth: string
-): number {
+): Set<string> {
+  const uniqueDates = new Set<string>();
   const m = billingMonth.match(/^(\d{4})-(\d{2})$/);
-  if (!m) return 0;
+  if (!m) return uniqueDates;
   const year = Number(m[1]);
   const month = Number(m[2]);
   const monthStart = `${year}-${String(month).padStart(2, "0")}-01`;
   const lastDay = getDaysInMonth(billingMonth);
   const monthEnd = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
 
-  const uniqueDates = new Set<string>();
   for (const lv of leaves) {
     if (lv.status !== "Approved") continue;
     const s = (lv.fromDate || "").slice(0, 10);
@@ -183,7 +183,35 @@ export function countApprovedLeaveDaysInMonth(
       guard += 1;
     }
   }
-  return uniqueDates.size;
+  return uniqueDates;
+}
+
+export function countApprovedLeaveDaysInMonth(
+  leaves: Array<{ fromDate: string; toDate: string; status: string }>,
+  billingMonth: string
+): number {
+  return getApprovedLeaveDatesInMonth(leaves, billingMonth).size;
+}
+
+/**
+ * Counts unique manual FULL_DAY absence dates in `billingMonth` that are NOT
+ * already covered by an Approved TeacherLeave date, preventing double-deduction
+ * when both a leave request and a manual absence exist for the same date.
+ */
+export function countUniqueManualFullDaysInMonth(
+  adjustments: Array<{ kind: string; entryDate: string }>,
+  approvedLeaveDates: Set<string>,
+  billingMonth: string
+): number {
+  const uniqueManualDates = new Set<string>();
+  for (const adj of adjustments) {
+    if (adj.kind !== "FULL_DAY") continue;
+    const d = (adj.entryDate || "").slice(0, 10);
+    if (!d.startsWith(billingMonth)) continue;
+    if (approvedLeaveDates.has(d)) continue;
+    uniqueManualDates.add(d);
+  }
+  return uniqueManualDates.size;
 }
 
 export interface SalaryBreakdownResult {

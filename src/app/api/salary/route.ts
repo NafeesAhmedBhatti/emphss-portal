@@ -6,8 +6,9 @@ import {
   calculateHalfDayMetrics,
   calculateLateEntryMetrics,
   computeMonthlySalaryBreakdown,
-  countApprovedLeaveDaysInMonth,
+  countUniqueManualFullDaysInMonth,
   formatTime12h,
+  getApprovedLeaveDatesInMonth,
   getDaysInMonth,
   getSalaryCapabilities,
   parseTimeToMinutes,
@@ -182,11 +183,13 @@ export async function GET(request: Request) {
         ? leaves.filter((l) => l.teacherId === person.id)
         : [];
     const tAdj = adjustments.filter((a) => a.teacherId === person.id);
-    const approvedLeaveDays = countApprovedLeaveDaysInMonth(
-      tLeaves,
+    const approvedDates = getApprovedLeaveDatesInMonth(tLeaves, billingMonth);
+    const approvedLeaveDays = approvedDates.size;
+    const manualFullDays = countUniqueManualFullDaysInMonth(
+      tAdj,
+      approvedDates,
       billingMonth
     );
-    const manualFullDays = tAdj.filter((a) => a.kind === "FULL_DAY").length;
     const halfDayAdjs = tAdj.filter(
       (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
     );
@@ -467,6 +470,30 @@ export async function POST(request: Request) {
         );
       }
 
+      if (kind === "FULL_DAY") {
+        const [dupAdj, teacherLeaves] = await Promise.all([
+          prisma.teacherSalaryAdjustment.findFirst({
+            where: { teacherId, entryDate, kind: "FULL_DAY" },
+            select: { id: true },
+          }),
+          person.isTeaching
+            ? prisma.teacherLeave.findMany({
+                where: { teacherId, status: "Approved" },
+                select: { fromDate: true, toDate: true, status: true },
+              })
+            : Promise.resolve([]),
+        ]);
+        const approvedDates = getApprovedLeaveDatesInMonth(teacherLeaves, billingMonth);
+        if (dupAdj || approvedDates.has(entryDate)) {
+          return privateJson(
+            {
+              error: `A full-day absence or approved leave is already recorded for ${person.fullName} on ${entryDate}. Duplicate entries are not allowed.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       const schoolStart = settings?.salarySchoolStart || "08:30";
       const schoolEnd = settings?.salarySchoolEnd || "14:00";
       const daysInMonth = getDaysInMonth(billingMonth);
@@ -745,10 +772,15 @@ export async function POST(request: Request) {
         return privateJson({ error: "Staff member not found." }, { status: 404 });
       }
 
-      const approvedLeaveDays = person.isTeaching
-        ? countApprovedLeaveDaysInMonth(tLeaves, billingMonth)
-        : 0;
-      const manualFullDays = tAdj.filter((a) => a.kind === "FULL_DAY").length;
+      const approvedDates = person.isTeaching
+        ? getApprovedLeaveDatesInMonth(tLeaves, billingMonth)
+        : new Set<string>();
+      const approvedLeaveDays = approvedDates.size;
+      const manualFullDays = countUniqueManualFullDaysInMonth(
+        tAdj,
+        approvedDates,
+        billingMonth
+      );
       const halfDayAdjs = tAdj.filter(
         (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
       );
@@ -915,11 +947,13 @@ export async function POST(request: Request) {
           ? leaves.filter((l) => l.teacherId === p.id)
           : [];
         const tAdj = adjustments.filter((a) => a.teacherId === p.id);
-        const approvedLeaveDays = countApprovedLeaveDaysInMonth(
-          tLeaves,
+        const approvedDates = getApprovedLeaveDatesInMonth(tLeaves, billingMonth);
+        const approvedLeaveDays = approvedDates.size;
+        const manualFullDays = countUniqueManualFullDaysInMonth(
+          tAdj,
+          approvedDates,
           billingMonth
         );
-        const manualFullDays = tAdj.filter((a) => a.kind === "FULL_DAY").length;
         const halfDayAdjs = tAdj.filter(
       (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
     );
