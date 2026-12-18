@@ -1482,7 +1482,7 @@ export function TeacherPortalClient({
                 }`}
               >
                 <Award className="h-4 w-4" />
-                Marks Cards (Roll No. Wise)
+                Marks Cards
               </button>
               <button
                 type="button"
@@ -3453,7 +3453,7 @@ export function TeacherPortalClient({
                 }`}
               >
                 <Award className="h-3.5 w-3.5 shrink-0" />
-                <span>Marks Cards (Roll Wise)</span>
+                <span>Marks Cards</span>
               </button>
             </div>
 
