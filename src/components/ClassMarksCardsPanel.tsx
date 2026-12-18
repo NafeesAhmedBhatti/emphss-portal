@@ -114,7 +114,7 @@ export function ClassMarksCardsPanel({
         </p>
         <p className="mt-1 text-xs text-slate-500">
           Select your assigned classes in &ldquo;My Profile &amp; ID Card&rdquo; to
-          view Roll-Number-wise student Marks Cards.
+          view student Marks Cards.
         </p>
       </div>
     );
@@ -131,7 +131,7 @@ export function ClassMarksCardsPanel({
                 <Award className="h-4 w-4" />
               </div>
               <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-                Class Marks Cards (Roll Number Wise)
+                Class Marks Cards
               </h2>
             </div>
             <p className="mt-1 text-xs text-slate-500">

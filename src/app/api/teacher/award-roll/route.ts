@@ -179,6 +179,9 @@ export async function GET(request: Request) {
     maxMarksPerSubject,
     passMarksPerSubject,
     subjects,
+    availableSubjects: sortSubjectsCanonically(
+      Array.from(new Set([...defaultSubjects, ...subjects]))
+    ),
     students: mergedList,
     marks,
     isPublished,

@@ -55,6 +55,7 @@ export function AwardRollClient({
   const [passMarks, setPassMarks] = useState(17);
   const [passMarksInput, setPassMarksInput] = useState("17");
   const [sessionName, setSessionName] = useState("2026-27");
+  const [availableSubjects, setAvailableSubjects] = useState<string[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [students, setStudents] = useState<AwardRollStudent[]>([]);
   const [marks, setMarks] = useState<Record<string, Record<string, string>>>(
@@ -191,7 +192,13 @@ export function AwardRollClient({
         setMaxMarksInput(String(loadedMax));
         setPassMarks(loadedPass);
         setPassMarksInput(String(loadedPass));
-        setSubjects(data.subjects || []);
+        const loadedSubjects: string[] = data.subjects || [];
+        const loadedAvailable: string[] =
+          Array.isArray(data.availableSubjects) && data.availableSubjects.length > 0
+            ? data.availableSubjects
+            : loadedSubjects;
+        setAvailableSubjects(loadedAvailable);
+        setSubjects(loadedSubjects);
         setStudents(data.students || []);
         setMarks(data.marks || {});
         setIsPublished(Boolean(data.isPublished));
@@ -206,6 +213,18 @@ export function AwardRollClient({
       active = false;
     };
   }, [formTeacherClass, examName]);
+
+  function toggleSubject(sub: string) {
+    setSavedMsg("");
+    setSubjects((prev) => {
+      if (prev.includes(sub)) {
+        if (prev.length <= 1) return prev; // keep at least 1 subject active
+        return prev.filter((s) => s !== sub);
+      }
+      const nextSet = new Set([...prev, sub]);
+      return availableSubjects.filter((s) => nextSet.has(s));
+    });
+  }
 
   function handleMarkChange(studentId: string, subject: string, raw: string) {
     const val = raw.toUpperCase().trim();
@@ -842,6 +861,66 @@ export function AwardRollClient({
             </div>
           </div>
         </div>
+
+        {/* Mobile-Friendly Subject Selector for This Class / Exam */}
+        {availableSubjects.length > 0 && (
+          <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-extrabold tracking-wide text-[#0F2942] uppercase">
+                  Active Subjects in Award Roll
+                </span>
+                <span className="rounded-full bg-[#0F2942] px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                  {subjects.length} / {availableSubjects.length}
+                </span>
+              </div>
+              {subjects.length < availableSubjects.length && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSavedMsg("");
+                    setSubjects([...availableSubjects]);
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#0F2942] hover:bg-slate-100"
+                >
+                  Select All
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {availableSubjects.map((sub) => {
+                const active = subjects.includes(sub);
+                return (
+                  <button
+                    key={sub}
+                    type="button"
+                    onClick={() => toggleSubject(sub)}
+                    aria-pressed={active}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition-all ${
+                      active
+                        ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
+                        : "border-slate-300 bg-white text-slate-500 line-through hover:border-slate-400"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-3.5 w-3.5 items-center justify-center rounded text-[9px] font-black ${
+                        active
+                          ? "bg-amber-400 text-[#0F2942]"
+                          : "border border-slate-300 bg-slate-100 text-transparent"
+                      }`}
+                    >
+                      ✓
+                    </span>
+                    <span>{sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[10.5px] text-slate-500">
+              Tap any subject to include or remove it from this class&apos;s Award Roll &amp; Marks Card. Unticked subjects won&apos;t appear below.
+            </p>
+          </div>
+        )}
 
         {error && (
           <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">

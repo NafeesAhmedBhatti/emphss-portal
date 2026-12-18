@@ -43,7 +43,7 @@ export function AdminAwardRollsClient({
           </h1>
           <p className="mt-1 text-xs text-slate-300">
             Select any Class to manage Award Rolls (including manual students)
-            or open Roll-Number-wise Marks Cards.
+            or open Marks Cards.
           </p>
         </div>
 
