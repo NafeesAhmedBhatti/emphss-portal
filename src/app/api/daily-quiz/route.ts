@@ -127,8 +127,8 @@ function generateDynamicUrduQuestions(
         )
       );
     } else {
-      // Square / Perimeter
-      const side = rand(4, 18);
+      // Square / Perimeter (start at 5 so 4*side != side*side)
+      const side = rand(5, 18);
       const perim = side * 4;
       out.push(
         makeShuffledQuestion(
