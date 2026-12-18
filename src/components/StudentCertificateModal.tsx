@@ -64,6 +64,14 @@ export function StudentCertificateModal({
       ? { sonDaughter: "D/o", heShe: "She", hisHer: "Her" }
       : { sonDaughter: "S/o", heShe: "He", hisHer: "His" };
 
+  const formattedClass =
+    student.currentClass === "Nursery" ||
+    student.currentClass === "LKG" ||
+    student.currentClass.startsWith("UKG") ||
+    student.currentClass.toLowerCase().startsWith("class")
+      ? student.currentClass
+      : `Class ${student.currentClass}`;
+
   const refCode = refNumber.trim();
 
   function formatPrettyDate(iso: string) {

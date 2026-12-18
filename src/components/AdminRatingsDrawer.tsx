@@ -38,25 +38,30 @@ export function AdminTransportRoutesDrawer({
   const sortedRoutes = [...routeSummary].sort((a, b) => b.count - a.count);
   const maxCount = Math.max(1, ...sortedRoutes.map((r) => r.count));
 
-  // Build SVG Donut Ring segments
+  // Build SVG Donut Ring segments (Top 3 routes + "Other Routes" = max 4 clean slices per UX best practice)
   const radius = 54;
   const circumference = 2 * Math.PI * radius;
+  const activeSorted = sortedRoutes.filter((r) => r.count > 0);
+  const top3 = activeSorted.slice(0, 3);
+  const otherCount = activeSorted.slice(3).reduce((acc, r) => acc + r.count, 0);
+  const donutItems =
+    otherCount > 0
+      ? [...top3, { route: `Other (${activeSorted.length - 3} Routes)`, count: otherCount }]
+      : top3;
   let cumulativePct = 0;
-  const segments = sortedRoutes
-    .filter((r) => r.count > 0)
-    .map((r, idx) => {
-      const pct = transportCount > 0 ? r.count / transportCount : 0;
-      const dashLength = pct * circumference;
-      const dashOffset = -cumulativePct * circumference;
-      cumulativePct += pct;
-      return {
-        ...r,
-        color: ROUTE_COLORS[idx % ROUTE_COLORS.length],
-        dashLength,
-        dashOffset,
-        pctText: Math.round(pct * 100),
-      };
-    });
+  const segments = donutItems.map((r, idx) => {
+    const pct = transportCount > 0 ? r.count / transportCount : 0;
+    const dashLength = pct * circumference;
+    const dashOffset = -cumulativePct * circumference;
+    cumulativePct += pct;
+    return {
+      ...r,
+      color: ROUTE_COLORS[idx % ROUTE_COLORS.length],
+      dashLength,
+      dashOffset,
+      pctText: Math.round(pct * 100),
+    };
+  });
 
   const focusedSegment =
     segments.find((s) => s.route === hoveredRoute) || segments[0] || null;
