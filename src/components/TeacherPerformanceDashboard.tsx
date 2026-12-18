@@ -130,6 +130,19 @@ function ScoreDonut({
   );
 }
 
+function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const cx = (p0.x + p1.x) / 2;
+    d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
+  }
+  return d;
+}
+
 export function TeacherPerformanceDashboard({
   mode,
   compact = false,
@@ -141,6 +154,9 @@ export function TeacherPerformanceDashboard({
   const [error, setError] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [filter, setFilter] = useState<StaffFilter>("all");
+  const [chartMode, setChartMode] = useState<"trend" | "bars">("trend");
+  const [focusedTeacherId, setFocusedTeacherId] = useState<string | null>(null);
+  const [donutTier, setDonutTier] = useState<PerformanceTier>("Exemplary");
   const [inspectedTeacher, setInspectedTeacher] =
     useState<TeacherPerformanceSummary | null>(null);
 
@@ -210,12 +226,67 @@ export function TeacherPerformanceDashboard({
     });
   }, [data?.teachers, filter, searchQuery]);
 
-  // Top chart slice: evaluated teaching staff first, then punctual staff (max 10 bars for clean mobile/desktop chart)
+  // Top chart slice: evaluated teaching staff first, then punctual staff (max 10 for crisp SVG curve & bars)
   const chartTeachers = useMemo(() => {
     const base = filteredTeachers.length > 0 ? filteredTeachers : data?.teachers || [];
     const academic = base.filter((t) => t.hasExamData || t.isAcademicStaff);
     return (academic.length > 0 ? academic : base).slice(0, 10);
   }, [filteredTeachers, data?.teachers]);
+
+  const activeChartTeacher = useMemo(() => {
+    if (chartTeachers.length === 0) return null;
+    if (focusedTeacherId) {
+      const found = chartTeachers.find((t) => t.teacherId === focusedTeacherId);
+      if (found) return found;
+    }
+    return chartTeachers[0];
+  }, [chartTeachers, focusedTeacherId]);
+
+  const chartGeom = useMemo(() => {
+    const w = 360;
+    const h = 118;
+    const padX = 20;
+    const padTop = 12;
+    const padBot = 12;
+    const usableW = w - padX * 2;
+    const usableH = h - padTop - padBot;
+    const n = chartTeachers.length;
+
+    if (n === 0) {
+      return {
+        puncPts: [] as Array<{ x: number; y: number; teacher: TeacherPerformanceSummary }>,
+        examPts: [] as Array<{ x: number; y: number; teacher: TeacherPerformanceSummary }>,
+        puncLine: "",
+        puncArea: "",
+        examLine: "",
+        w,
+        h,
+      };
+    }
+
+    const puncPts = chartTeachers.map((teacher, idx) => {
+      const x = n === 1 ? w / 2 : padX + (idx / (n - 1)) * usableW;
+      const y = padTop + usableH - (teacher.punctualityScore / 100) * usableH;
+      return { x, y, teacher };
+    });
+
+    const examPts = chartTeachers.map((teacher, idx) => {
+      const x = n === 1 ? w / 2 : padX + (idx / (n - 1)) * usableW;
+      const scoreVal = teacher.resultPassPct !== null ? teacher.resultPassPct : 0;
+      const y = padTop + usableH - (scoreVal / 100) * usableH;
+      return { x, y, teacher };
+    });
+
+    const puncLine = buildSmoothPath(puncPts);
+    const examLine = buildSmoothPath(examPts);
+    const baseY = h - padBot;
+    const puncArea =
+      puncPts.length > 0
+        ? `${puncLine} L ${puncPts[puncPts.length - 1].x} ${baseY} L ${puncPts[0].x} ${baseY} Z`
+        : "";
+
+    return { puncPts, examPts, puncLine, puncArea, examLine, w, h };
+  }, [chartTeachers]);
 
   if (loading && !data) {
     return (
@@ -609,100 +680,366 @@ export function TeacherPerformanceDashboard({
         </div>
       </div>
 
-      {/* Interactive Dual-Bar Comparison Chart */}
-      <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="text-sm font-extrabold text-[#0F2942]">
-              Faculty Score Comparison
-            </h3>
-            <p className="text-[11px] text-slate-500">
-              Side-by-side Punctuality (Emerald) vs Exam Pass % (Amber) — click any
-              bar to inspect
-            </p>
-          </div>
-          <div className="flex items-center gap-3 text-[11px] font-bold">
-            <span className="inline-flex items-center gap-1.5 text-slate-700">
-              <span className="h-2.5 w-2.5 rounded-xs bg-emerald-500" />
-              Punctuality %
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-slate-700">
-              <span className="h-2.5 w-2.5 rounded-xs bg-amber-400" />
-              Exam Pass %
-            </span>
-          </div>
-        </div>
+      {/* Executive 12-Column Chart: Smooth Curved Trend / Bars + Interactive Standing Donut */}
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+        {/* Left 8 cols: Smooth Trend Curve + Bars Toggle */}
+        <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5 lg:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
+                <BarChart3 className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                  Faculty Trend (Punctuality vs Exam Results)
+                </h3>
+                <p className="text-[10.5px] text-slate-500">
+                  Tap any point or bar to preview metrics &amp; open breakdown
+                </p>
+              </div>
+            </div>
 
-        {chartTeachers.length === 0 ? (
-          <p className="py-8 text-center text-xs text-slate-500">
-            No staff match the current filter.
-          </p>
-        ) : (
-          <div className="mt-4 overflow-x-auto pb-2">
-            <div className="flex min-w-[540px] items-end gap-3 border-b border-slate-200 px-2 pt-4 pb-1">
-              {chartTeachers.map((t) => {
-                const firstName = t.fullName.split(" ")[0];
-                const passHeight = t.resultPassPct !== null ? t.resultPassPct : 0;
-
-                return (
-                  <button
-                    key={t.teacherId}
-                    type="button"
-                    onClick={() => setInspectedTeacher(t)}
-                    className="group flex flex-1 flex-col items-center gap-1.5 rounded-xl px-1 pt-2 pb-1 text-center transition hover:bg-slate-50"
-                    title={`${t.fullName} — Punctuality: ${t.punctualityScore}%${
-                      t.resultPassPct !== null
-                        ? ` | Exam Pass: ${t.resultPassPct}%`
-                        : " | Awaiting Exam"
-                    }`}
-                  >
-                    <div className="flex h-36 items-end gap-1">
-                      <div className="flex flex-col items-center justify-end h-full">
-                        <span className="mb-1 text-[9.5px] font-bold text-emerald-700 opacity-85 group-hover:opacity-100">
-                          {t.punctualityScore}
-                        </span>
-                        <div
-                          className="w-3.5 rounded-t-md bg-emerald-500 transition-all duration-700 group-hover:bg-emerald-600 sm:w-4"
-                          style={{
-                            height: `${Math.max(8, (t.punctualityScore / 100) * 110)}px`,
-                          }}
-                        />
-                      </div>
-
-                      <div className="flex flex-col items-center justify-end h-full">
-                        <span className="mb-1 text-[9.5px] font-bold text-amber-700 opacity-85 group-hover:opacity-100">
-                          {t.resultPassPct !== null ? Math.round(t.resultPassPct) : "—"}
-                        </span>
-                        <div
-                          className={`w-3.5 rounded-t-md transition-all duration-700 sm:w-4 ${
-                            t.resultPassPct !== null
-                              ? "bg-amber-400 group-hover:bg-amber-500"
-                              : "border border-dashed border-slate-300 bg-slate-100"
-                          }`}
-                          style={{
-                            height:
-                              t.resultPassPct !== null
-                                ? `${Math.max(8, (passHeight / 100) * 110)}px`
-                                : "18px",
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="w-full pt-1">
-                      <p className="truncate text-[10.5px] font-bold text-[#0F2942] group-hover:text-amber-700">
-                        {firstName}
-                      </p>
-                      <p className="truncate text-[9px] text-slate-400">
-                        {t.teacherCode.replace("EMPHSS-", "")}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[10.5px] font-extrabold">
+              <button
+                type="button"
+                onClick={() => setChartMode("trend")}
+                className={`rounded-lg px-2.5 py-1 transition ${
+                  chartMode === "trend"
+                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                    : "text-slate-600 hover:text-[#0F2942]"
+                }`}
+              >
+                Trend
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartMode("bars")}
+                className={`rounded-lg px-2.5 py-1 transition ${
+                  chartMode === "bars"
+                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                    : "text-slate-600 hover:text-[#0F2942]"
+                }`}
+              >
+                Bars
+              </button>
             </div>
           </div>
-        )}
+
+          {/* Active Teacher Quick Readout Bar */}
+          {activeChartTeacher && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px]">
+              <div className="min-w-0">
+                <span className="font-extrabold text-[#0F2942]">
+                  {activeChartTeacher.fullName}
+                </span>
+                <span className="ml-1.5 text-[10px] font-bold text-slate-400">
+                  ({activeChartTeacher.teacherCode})
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 font-bold">
+                <span className="text-[#0F2942]">
+                  Punctuality: {activeChartTeacher.punctualityScore}%
+                </span>
+                <span className="text-amber-700">
+                  Exam:{" "}
+                  {activeChartTeacher.resultPassPct !== null
+                    ? `${activeChartTeacher.resultPassPct}% Pass (Avg ${activeChartTeacher.resultAvgPct}%)`
+                    : "Awaiting"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setInspectedTeacher(activeChartTeacher)}
+                  className="rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10px] font-extrabold text-amber-300 transition hover:bg-[#163B5E]"
+                >
+                  Inspect →
+                </button>
+              </div>
+            </div>
+          )}
+
+          {chartTeachers.length === 0 ? (
+            <p className="py-10 text-center text-xs text-slate-500">
+              No staff match the current filter.
+            </p>
+          ) : chartMode === "trend" ? (
+            <div className="mt-3">
+              <div className="flex items-center justify-end gap-3 text-[10.5px] font-bold pb-1">
+                <span className="inline-flex items-center gap-1.5 text-[#0F2942]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#0F2942]" />
+                  Punctuality %
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-amber-700">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#F59E0B]" />
+                  Exam Pass %
+                </span>
+              </div>
+
+              <svg
+                viewBox={`0 0 ${chartGeom.w} ${chartGeom.h}`}
+                className="h-40 w-full overflow-visible"
+              >
+                <defs>
+                  <linearGradient id="emphssPerfNavyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#0F2942" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#0F2942" stopOpacity="0.02" />
+                  </linearGradient>
+                </defs>
+
+                {[18, 46, 74, 102].map((y) => (
+                  <line
+                    key={y}
+                    x1="14"
+                    x2={chartGeom.w - 14}
+                    y1={y}
+                    y2={y}
+                    stroke="#E2E8F0"
+                    strokeDasharray="3 3"
+                    strokeWidth="1"
+                  />
+                ))}
+
+                {chartGeom.puncArea && (
+                  <path d={chartGeom.puncArea} fill="url(#emphssPerfNavyGrad)" />
+                )}
+                {chartGeom.examLine && (
+                  <path
+                    d={chartGeom.examLine}
+                    fill="none"
+                    stroke="#F59E0B"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                )}
+                {chartGeom.puncLine && (
+                  <path
+                    d={chartGeom.puncLine}
+                    fill="none"
+                    stroke="#0F2942"
+                    strokeWidth="2.75"
+                    strokeLinecap="round"
+                  />
+                )}
+
+                {chartGeom.examPts.map((pt) => {
+                  const isSel =
+                    activeChartTeacher?.teacherId === pt.teacher.teacherId;
+                  return (
+                    <circle
+                      key={`ex-${pt.teacher.teacherId}`}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={isSel ? 5 : 3.2}
+                      fill="#F59E0B"
+                      stroke="#FFFFFF"
+                      strokeWidth="1.75"
+                      onClick={() => setFocusedTeacherId(pt.teacher.teacherId)}
+                      onDoubleClick={() => setInspectedTeacher(pt.teacher)}
+                      className="cursor-pointer transition-all"
+                    />
+                  );
+                })}
+
+                {chartGeom.puncPts.map((pt) => {
+                  const isSel =
+                    activeChartTeacher?.teacherId === pt.teacher.teacherId;
+                  return (
+                    <circle
+                      key={`pn-${pt.teacher.teacherId}`}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={isSel ? 5.5 : 3.5}
+                      fill={isSel ? "#10B981" : "#0F2942"}
+                      stroke="#FFFFFF"
+                      strokeWidth="2"
+                      onClick={() => setFocusedTeacherId(pt.teacher.teacherId)}
+                      onDoubleClick={() => setInspectedTeacher(pt.teacher)}
+                      className="cursor-pointer transition-all"
+                    />
+                  );
+                })}
+              </svg>
+
+              <div className="mt-1.5 grid grid-cols-5 gap-1 sm:grid-cols-10">
+                {chartTeachers.map((t) => {
+                  const isSel = activeChartTeacher?.teacherId === t.teacherId;
+                  return (
+                    <button
+                      key={t.teacherId}
+                      type="button"
+                      onClick={() => setFocusedTeacherId(t.teacherId)}
+                      className={`truncate rounded-lg px-1 py-1 text-[10px] font-extrabold transition ${
+                        isSel
+                          ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                          : "text-slate-500 hover:bg-slate-100 hover:text-[#0F2942]"
+                      }`}
+                    >
+                      {t.fullName.split(" ")[0]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4 overflow-x-auto pb-1">
+              <div className="flex min-w-[520px] items-end gap-2.5 border-b border-slate-200 px-2 pt-3 pb-1">
+                {chartTeachers.map((t) => {
+                  const firstName = t.fullName.split(" ")[0];
+                  const passHeight = t.resultPassPct !== null ? t.resultPassPct : 0;
+                  const isSel = activeChartTeacher?.teacherId === t.teacherId;
+
+                  return (
+                    <button
+                      key={t.teacherId}
+                      type="button"
+                      onClick={() => {
+                        setFocusedTeacherId(t.teacherId);
+                        setInspectedTeacher(t);
+                      }}
+                      className={`group flex flex-1 flex-col items-center gap-1 rounded-xl px-1 pt-2 pb-1 text-center transition ${
+                        isSel ? "bg-slate-100/90" : "hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="flex h-32 items-end gap-1">
+                        <div className="flex h-full flex-col items-center justify-end">
+                          <span className="mb-1 text-[9.5px] font-bold text-[#0F2942]">
+                            {t.punctualityScore}
+                          </span>
+                          <div
+                            className="w-3.5 rounded-t-md bg-[#0F2942] transition-all duration-700 group-hover:bg-[#163B5E]"
+                            style={{
+                              height: `${Math.max(8, (t.punctualityScore / 100) * 100)}px`,
+                            }}
+                          />
+                        </div>
+                        <div className="flex h-full flex-col items-center justify-end">
+                          <span className="mb-1 text-[9.5px] font-bold text-amber-700">
+                            {t.resultPassPct !== null ? Math.round(t.resultPassPct) : "—"}
+                          </span>
+                          <div
+                            className={`w-3.5 rounded-t-md transition-all duration-700 ${
+                              t.resultPassPct !== null
+                                ? "bg-amber-400 group-hover:bg-amber-500"
+                                : "border border-dashed border-slate-300 bg-slate-100"
+                            }`}
+                            style={{
+                              height:
+                                t.resultPassPct !== null
+                                  ? `${Math.max(8, (passHeight / 100) * 100)}px`
+                                  : "16px",
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <p className="w-full truncate pt-1 text-[10px] font-bold text-[#0F2942]">
+                        {firstName}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right 4 cols: Interactive Standing Donut Breakdown */}
+        <div className="flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5 lg:col-span-4">
+          <div>
+            <h3 className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+              Standing Distribution
+            </h3>
+            <p className="text-[10.5px] text-slate-500">
+              Tap a performance tier to inspect faculty share
+            </p>
+          </div>
+
+          {(() => {
+            const total = Math.max(1, overview.totalTeachers);
+            const count = overview.tierCounts[donutTier] || 0;
+            const sharePct = Math.round((count / total) * 100);
+            const r = 42;
+            const circ = 2 * Math.PI * r;
+            const offset = circ - (sharePct / 100) * circ;
+            const strokeMap: Record<PerformanceTier, string> = {
+              Exemplary: "#10B981",
+              Strong: "#0F2942",
+              Satisfactory: "#F59E0B",
+              "Needs Attention": "#E11D48",
+            };
+
+            return (
+              <>
+                <div className="my-4 flex flex-col items-center justify-center">
+                  <div className="relative inline-flex items-center justify-center">
+                    <svg width="112" height="112" className="-rotate-90">
+                      <circle
+                        cx="56"
+                        cy="56"
+                        r={r}
+                        fill="none"
+                        stroke="#E2E8F0"
+                        strokeWidth="10"
+                      />
+                      <circle
+                        cx="56"
+                        cy="56"
+                        r={r}
+                        fill="none"
+                        stroke={strokeMap[donutTier]}
+                        strokeWidth="10"
+                        strokeLinecap="round"
+                        strokeDasharray={circ}
+                        strokeDashoffset={offset}
+                        className="transition-all duration-700 ease-out"
+                      />
+                    </svg>
+                    <div className="absolute text-center">
+                      <p className="font-heading text-lg font-black text-[#0F2942]">
+                        {sharePct}%
+                      </p>
+                      <p className="text-[9.5px] font-bold text-slate-500">
+                        {count} Staff
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { key: "Exemplary", dot: "bg-emerald-500" },
+                      { key: "Strong", dot: "bg-[#0F2942]" },
+                      { key: "Satisfactory", dot: "bg-amber-400" },
+                      { key: "Needs Attention", dot: "bg-rose-500" },
+                    ] as Array<{ key: PerformanceTier; dot: string }>
+                  ).map((item) => {
+                    const active = donutTier === item.key;
+                    const itemCount = overview.tierCounts[item.key] || 0;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => setDonutTier(item.key)}
+                        className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-[10.5px] font-bold transition ${
+                          active
+                            ? "border-[#0F2942] bg-[#0F2942] text-white shadow-2xs"
+                            : "border-slate-200 bg-slate-50 text-[#0F2942] hover:bg-slate-100"
+                        }`}
+                      >
+                        <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${item.dot}`} />
+                          <span className="truncate">{item.key}</span>
+                        </span>
+                        <span className={active ? "text-amber-300" : "text-slate-500"}>
+                          {itemCount}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            );
+          })()}
+        </div>
       </div>
 
       {/* Filter & Search Bar */}
