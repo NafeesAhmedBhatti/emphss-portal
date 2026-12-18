@@ -1071,7 +1071,7 @@ export default function TeacherSalaryPanel({
           ctx.textAlign = "left";
           ctx.fillStyle = "#0F2942";
           ctx.font = "bold 18px Arial, sans-serif";
-          ctx.fillText(`${serialNo}. ${row.teacher.fullName}`, 92, y + 26, 420);
+          ctx.fillText(`${serialNo}. ${row.teacher.fullName.toUpperCase()}`, 92, y + 26, 420);
 
           ctx.fillStyle = "#64748B";
           ctx.font = "500 13px Arial, sans-serif";
@@ -1192,7 +1192,7 @@ export default function TeacherSalaryPanel({
           <tr>
             <td style="text-align:center;font-weight:700;">${idx + 1}</td>
             <td>
-              <div style="font-weight:700;color:#0F2942;">${row.teacher.fullName}</div>
+              <div style="font-weight:700;color:#0F2942;">${row.teacher.fullName.toUpperCase()}</div>
               <div style="font-size:10px;color:#64748B;">${row.teacher.roleSummary || "Staff"}${bonusTxt}</div>
             </td>
             <td style="text-align:right;">${fmt(row.breakdown.baseSalary)}</td>

@@ -20,13 +20,13 @@ const DEFAULT_SUPPORT_STAFF: Array<{
   fullName: string;
   staffType: "Driver" | "Peon";
 }> = [
-  { staffCode: "EMP-D01", fullName: "Mohd Shakoor", staffType: "Driver" },
-  { staffCode: "EMP-D02", fullName: "Zulfiqar Ahmed", staffType: "Driver" },
-  { staffCode: "EMP-D03", fullName: "Khalil Ahmed", staffType: "Driver" },
-  { staffCode: "EMP-D04", fullName: "Perviaz Ahmed", staffType: "Driver" },
-  { staffCode: "EMP-D05", fullName: "Javaid Ahmed", staffType: "Driver" },
-  { staffCode: "EMP-P01", fullName: "Tazeem Akhter", staffType: "Peon" },
-  { staffCode: "EMP-P02", fullName: "Manaz Akhter", staffType: "Peon" },
+  { staffCode: "EMP-D01", fullName: "MOHD SHAKOOR", staffType: "Driver" },
+  { staffCode: "EMP-D02", fullName: "ZULFIQAR AHMED", staffType: "Driver" },
+  { staffCode: "EMP-D03", fullName: "KHALIL AHMED", staffType: "Driver" },
+  { staffCode: "EMP-D04", fullName: "PERVIAZ AHMED", staffType: "Driver" },
+  { staffCode: "EMP-D05", fullName: "JAVAID AHMED", staffType: "Driver" },
+  { staffCode: "EMP-P01", fullName: "TAZEEM AKHTER", staffType: "Peon" },
+  { staffCode: "EMP-P02", fullName: "MANAZ AKHTER", staffType: "Peon" },
 ];
 
 async function ensureDefaultSupportStaff() {
@@ -325,7 +325,7 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
-      const fullName = String(body.fullName || "").trim().slice(0, 80);
+      const fullName = String(body.fullName || "").trim().toUpperCase().slice(0, 80);
       const staffType =
         body.staffType === "Peon"
           ? "Peon"
