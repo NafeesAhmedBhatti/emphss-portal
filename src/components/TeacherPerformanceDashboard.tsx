@@ -54,7 +54,7 @@ function formatMonthLabel(ym: string): string {
 
 function getTierBadgeClasses(tier: PerformanceTier): string {
   switch (tier) {
-    case "Exemplary":
+    case "Excellent":
       return "bg-emerald-50 text-emerald-700 border-emerald-200";
     case "Strong":
       return "bg-sky-50 text-[#0F2942] border-sky-200";
@@ -156,7 +156,7 @@ export function TeacherPerformanceDashboard({
   const [filter, setFilter] = useState<StaffFilter>("all");
   const [chartMode, setChartMode] = useState<"trend" | "bars">("trend");
   const [focusedTeacherId, setFocusedTeacherId] = useState<string | null>(null);
-  const [donutTier, setDonutTier] = useState<PerformanceTier>("Exemplary");
+  const [donutTier, setDonutTier] = useState<PerformanceTier>("Excellent");
   const [inspectedTeacher, setInspectedTeacher] =
     useState<TeacherPerformanceSummary | null>(null);
 
@@ -673,7 +673,7 @@ export function TeacherPerformanceDashboard({
               {overview.avgOverallScore}%
             </p>
             <p className="mt-0.5 text-[11px] text-slate-200">
-              {overview.tierCounts.Exemplary} Exemplary • {overview.tierCounts.Strong} Strong
+              {overview.tierCounts.Excellent} Excellent • {overview.tierCounts.Strong} Strong
             </p>
           </div>
           <ScoreDonut score={overview.avgOverallScore} size={54} strokeWidth={5} darkBg />
@@ -960,7 +960,7 @@ export function TeacherPerformanceDashboard({
             const circ = 2 * Math.PI * r;
             const offset = circ - (sharePct / 100) * circ;
             const strokeMap: Record<PerformanceTier, string> = {
-              Exemplary: "#10B981",
+              Excellent: "#10B981",
               Strong: "#0F2942",
               Satisfactory: "#F59E0B",
               "Needs Attention": "#E11D48",
@@ -1003,14 +1003,14 @@ export function TeacherPerformanceDashboard({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="space-y-1.5">
                   {(
                     [
-                      { key: "Exemplary", dot: "bg-emerald-500" },
-                      { key: "Strong", dot: "bg-[#0F2942]" },
-                      { key: "Satisfactory", dot: "bg-amber-400" },
-                      { key: "Needs Attention", dot: "bg-rose-500" },
-                    ] as Array<{ key: PerformanceTier; dot: string }>
+                      { key: "Excellent", range: "90%+", dot: "bg-emerald-500" },
+                      { key: "Strong", range: "75–89%", dot: "bg-[#0F2942]" },
+                      { key: "Satisfactory", range: "60–74%", dot: "bg-amber-400" },
+                      { key: "Needs Attention", range: "Below 60%", dot: "bg-rose-500" },
+                    ] as Array<{ key: PerformanceTier; range: string; dot: string }>
                   ).map((item) => {
                     const active = donutTier === item.key;
                     const itemCount = overview.tierCounts[item.key] || 0;
@@ -1019,18 +1019,21 @@ export function TeacherPerformanceDashboard({
                         key={item.key}
                         type="button"
                         onClick={() => setDonutTier(item.key)}
-                        className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-[10.5px] font-bold transition ${
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[11px] font-bold transition ${
                           active
                             ? "border-[#0F2942] bg-[#0F2942] text-white shadow-2xs"
                             : "border-slate-200 bg-slate-50 text-[#0F2942] hover:bg-slate-100"
                         }`}
                       >
-                        <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-                          <span className={`h-2 w-2 shrink-0 rounded-full ${item.dot}`} />
-                          <span className="truncate">{item.key}</span>
+                        <span className="inline-flex items-center gap-2">
+                          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${item.dot}`} />
+                          <span>{item.key}</span>
+                          <span className={`text-[9.5px] font-semibold ${active ? "text-slate-300" : "text-slate-400"}`}>
+                            ({item.range})
+                          </span>
                         </span>
-                        <span className={active ? "text-amber-300" : "text-slate-500"}>
-                          {itemCount}
+                        <span className={active ? "text-amber-300" : "text-slate-600"}>
+                          {itemCount} Staff
                         </span>
                       </button>
                     );

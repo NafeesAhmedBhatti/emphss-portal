@@ -77,7 +77,7 @@ export interface PunctualityEventDetail {
 }
 
 export type PerformanceTier =
-  | "Exemplary"
+  | "Excellent"
   | "Strong"
   | "Satisfactory"
   | "Needs Attention";
@@ -264,7 +264,7 @@ function computePunctualityScore(params: {
 }
 
 export function getPerformanceTier(score: number): PerformanceTier {
-  if (score >= 90) return "Exemplary";
+  if (score >= 90) return "Excellent";
   if (score >= 75) return "Strong";
   if (score >= 60) return "Satisfactory";
   return "Needs Attention";
@@ -645,7 +645,7 @@ export function computeTeachersPerformance(params: {
       : 100;
 
   const tierCounts: Record<PerformanceTier, number> = {
-    Exemplary: 0,
+    Excellent: 0,
     Strong: 0,
     Satisfactory: 0,
     "Needs Attention": 0,
