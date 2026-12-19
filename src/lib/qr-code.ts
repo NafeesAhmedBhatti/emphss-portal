@@ -101,7 +101,17 @@ function pickVersion(byteLen: number): number {
 }
 
 export function generateQrSvgDataUrl(text: string): string {
-  const rawBytes = new TextEncoder().encode(text.slice(0, 265));
+  const encoder = new TextEncoder();
+  let safeText = text;
+  let rawBytes = encoder.encode(safeText);
+  if (rawBytes.length > 270) {
+    safeText = safeText.slice(0, Math.max(1, Math.floor(safeText.length * (266 / rawBytes.length))));
+    rawBytes = encoder.encode(safeText);
+    while (rawBytes.length > 270 && safeText.length > 0) {
+      safeText = safeText.slice(0, -1);
+      rawBytes = encoder.encode(safeText);
+    }
+  }
   const version = pickVersion(rawBytes.length);
   const [, ecLen, b1, d1, b2, d2] = VERSION_TABLE[version];
   const totalDataBytes = b1 * d1 + b2 * d2;

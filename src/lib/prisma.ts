@@ -4,7 +4,7 @@ function getOptimizedDatabaseUrl(rawUrl: string | undefined): string | undefined
   if (!rawUrl) return undefined;
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.hostname.includes("-pooler")) {
+    if (parsed.hostname.includes("pooler") || parsed.port === "6543") {
       parsed.searchParams.set("pgbouncer", "true");
     }
     parsed.searchParams.set("connect_timeout", "10");
