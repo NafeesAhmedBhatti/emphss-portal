@@ -360,6 +360,8 @@ export function TeacherPortalClient({
       : "profile"
   );
   const [pendingLeavesCount, setPendingLeavesCount] = useState<number>(0);
+  const [leaveInitialSubTab, setLeaveInitialSubTab] = useState<"apply" | "approvals">("apply");
+  const [leavePanelKey, setLeavePanelKey] = useState(0);
   const [students, setStudents] = useState<TeacherStudentLookupItem[]>(
     initialActiveStudents
   );
@@ -2995,6 +2997,8 @@ export function TeacherPortalClient({
       {activeTab === "leave" && (
         <div className="mb-20">
           <TeacherLeavePanel
+            key={leavePanelKey}
+            initialSubTab={leaveInitialSubTab}
             mode="teacher"
             forceHideApprovals={
               (activeTeacher?.roleSummary || "").trim().toLowerCase() !==
@@ -3016,7 +3020,15 @@ export function TeacherPortalClient({
           isAdminViewer={role === "admin"}
           activeTeacherId={activeTeacher.id}
           onSelectTeacher={selectActiveTeacher}
-          onNavigate={(tab) => setActiveTab(tab)}
+          onNavigate={(tab) => {
+            if (tab === "leave-approvals") {
+              setLeaveInitialSubTab("approvals");
+              setLeavePanelKey((k) => k + 1);
+              setActiveTab("leave");
+            } else {
+              setActiveTab(tab);
+            }
+          }}
         />
       )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Award,
   Bus,
@@ -53,15 +53,30 @@ export function SchoolMonitoringTab({
   isAdminViewer?: boolean;
   activeTeacherId?: string;
   onSelectTeacher?: (id: string) => void;
-  onNavigate?: (tab: "leave" | "payroll" | "approvals" | "staff-performance") => void;
+  onNavigate?: (tab: "leave" | "leave-approvals" | "payroll" | "approvals" | "staff-performance") => void;
 }) {
   // Accordion drawer state — all closed by default so the screen fits cleanly on mobile without endless scrolling
   const [openSection, setOpenSection] = useState<MonitorSection>(null);
   const [donutFocus, setDonutFocus] = useState<"transport" | "local" | null>(null);
   const [donutAnimated, setDonutAnimated] = useState(false);
+  const donutRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    const t = setTimeout(() => setDonutAnimated(true), 80);
-    return () => clearTimeout(t);
+    const el = donutRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      const t = setTimeout(() => setDonutAnimated(true), 250);
+      return () => clearTimeout(t);
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setTimeout(() => setDonutAnimated(true), 200);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.35 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   // Top Universal Instant Search Bar (Searches Any Student or Teacher across the Entire School)
@@ -343,7 +358,7 @@ export function SchoolMonitoringTab({
                   icon: UserCheck,
                   chip: "bg-emerald-50 text-emerald-700",
                   main: `${today.presentCount} / ${today.totalTeachers}`,
-                  footer: today.absent.length === 0 ? "All Present \u2713" : "View Teachers \u2192",
+                  footer: today.absent.length === 0 ? "All Present ✓" : "View Teachers →",
                   footerColor: "text-emerald-700",
                   onClick: () => setOpenSection("faculty"),
                 },
@@ -352,7 +367,7 @@ export function SchoolMonitoringTab({
                   icon: UserX,
                   chip: "bg-rose-50 text-rose-700",
                   main: `${today.absent.length} Absent`,
-                  footer: today.absent.length === 0 ? "All Clear \u2713" : "View Names Below \u2193",
+                  footer: today.absent.length === 0 ? "All Clear ✓" : "View Names Below ↓",
                   footerColor: today.absent.length === 0 ? "text-emerald-700" : "text-rose-700",
                   onClick: () => setOpenSection("faculty"),
                 },
@@ -361,7 +376,7 @@ export function SchoolMonitoringTab({
                   icon: Clock,
                   chip: "bg-amber-50 text-amber-700",
                   main: `${today.lateOrHalf.length} Today`,
-                  footer: today.lateOrHalf.length === 0 ? "All on Time \u2713" : "View in Payroll \u2192",
+                  footer: today.lateOrHalf.length === 0 ? "All on Time ✓" : "View in Payroll →",
                   footerColor: today.lateOrHalf.length === 0 ? "text-emerald-700" : "text-amber-700",
                   onClick: () => onNavigate?.("payroll"),
                 },
@@ -372,13 +387,13 @@ export function SchoolMonitoringTab({
                   main: `${today.pendingLeaves.length} Pending`,
                   footer:
                     today.pendingLeaves.length === 0 && today.pendingStudentsCount === 0
-                      ? "All Clear \u2713"
-                      : `Open Leave Desk \u2192`,
+                      ? "All Clear ✓"
+                      : `Open Leave Approvals →`,
                   footerColor:
                     today.pendingLeaves.length === 0 && today.pendingStudentsCount === 0
                       ? "text-emerald-700"
                       : "text-sky-700",
-                  onClick: () => onNavigate?.("leave"),
+                  onClick: () => onNavigate?.("leave-approvals"),
                 },
               ].map((card) => (
                 <button
@@ -1189,7 +1204,7 @@ export function SchoolMonitoringTab({
       {/* Transport vs Local — animated statistical overview */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
         <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">Transport vs Local Students</h3>
-        <div className="mt-3 flex flex-col items-center gap-5 sm:flex-row">
+        <div ref={donutRef} className="mt-3 flex flex-col items-center gap-5 sm:flex-row">
           {(() => {
             const pct = totalActiveStudents ? Math.round((transportStudentsCount / totalActiveStudents) * 100) : 0;
             const localPct = totalActiveStudents ? 100 - pct : 0;
@@ -1206,13 +1221,13 @@ export function SchoolMonitoringTab({
                 className="group relative h-[148px] w-[148px] shrink-0 rounded-full transition-transform duration-300 hover:scale-[1.04] active:scale-[0.98]"
               >
                 <svg viewBox="0 0 132 132" className="h-full w-full -rotate-90">
-                  <circle cx="66" cy="66" r={r} fill="none" stroke="#E2E8F0" strokeWidth={donutFocus === "local" ? 20 : 16} strokeDasharray={`${(shownLocal / 100) * c} ${c}`} strokeDashoffset={-(shown / 100) * c} style={{ transition: "stroke-dasharray 1s cubic-bezier(0.22,1,0.36,1), stroke-width 0.25s ease" }} />
-                  <circle cx="66" cy="66" r={r} fill="none" stroke="#F59E0B" strokeWidth={donutFocus === "transport" ? 20 : 16} strokeLinecap="round" strokeDasharray={`${(shown / 100) * c} ${c}`} style={{ transition: "stroke-dasharray 1s cubic-bezier(0.22,1,0.36,1), stroke-width 0.25s ease" }} />
+                  <circle cx="66" cy="66" r={r} fill="none" stroke="#E2E8F0" strokeWidth={donutFocus === "local" ? 20 : 16} strokeDasharray={`${(shownLocal / 100) * c} ${c}`} strokeDashoffset={-(shown / 100) * c} style={{ transition: "stroke-dasharray 1.8s cubic-bezier(0.22,1,0.36,1), stroke-width 0.25s ease" }} />
+                  <circle cx="66" cy="66" r={r} fill="none" stroke="#F59E0B" strokeWidth={donutFocus === "transport" ? 20 : 16} strokeLinecap="round" strokeDasharray={`${(shown / 100) * c} ${c}`} style={{ transition: "stroke-dasharray 1.8s cubic-bezier(0.22,1,0.36,1), stroke-width 0.25s ease" }} />
                 </svg>
                 <span className="absolute inset-0 flex flex-col items-center justify-center">
                   <span className="font-heading text-2xl font-extrabold text-[#0F2942]">{donutFocus === "local" ? `${localPct}%` : `${pct}%`}</span>
                   <span className="text-[11px] font-bold text-slate-500">{donutFocus === "local" ? "local students" : "on transport"}</span>
-                  <span className="mt-0.5 text-[10px] font-extrabold text-amber-700 opacity-0 transition-opacity group-hover:opacity-100">Tap to view \u2192</span>
+                  <span className="mt-0.5 text-[10px] font-extrabold text-amber-700 opacity-0 transition-opacity group-hover:opacity-100">Tap to view →</span>
                 </span>
               </button>
             );
@@ -1220,13 +1235,13 @@ export function SchoolMonitoringTab({
           <div className="w-full min-w-0 flex-1 space-y-2.5 text-sm">
             <button type="button" onMouseEnter={() => setDonutFocus("transport")} onMouseLeave={() => setDonutFocus(null)} onClick={() => jumpToFilteredStudents({ transport: "School Transport" })} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-sm active:scale-[0.99]">
               <span className="inline-flex items-center gap-2 font-bold text-[#0F2942]"><span className="h-3 w-3 rounded-full bg-amber-500" />On Transport</span>
-              <span className="font-heading font-extrabold text-[#0F2942]">{transportStudentsCount} <span className="text-[11px] font-bold text-amber-700">View \u2192</span></span>
+              <span className="font-heading font-extrabold text-[#0F2942]">{transportStudentsCount} <span className="text-[11px] font-bold text-amber-700">View →</span></span>
             </button>
             <button type="button" onMouseEnter={() => setDonutFocus("local")} onMouseLeave={() => setDonutFocus(null)} onClick={() => jumpToFilteredStudents({ transport: "Local" })} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm active:scale-[0.99]">
               <span className="inline-flex items-center gap-2 font-bold text-[#0F2942]"><span className="h-3 w-3 rounded-full bg-slate-300" />Local Students</span>
-              <span className="font-heading font-extrabold text-[#0F2942]">{localStudentsCount} <span className="text-[11px] font-bold text-slate-500">View \u2192</span></span>
+              <span className="font-heading font-extrabold text-[#0F2942]">{localStudentsCount} <span className="text-[11px] font-bold text-slate-500">View →</span></span>
             </button>
-            <p className="px-1 text-xs font-semibold text-slate-500">Total {totalActiveStudents} students \u00b7 {activeRoutesCount} van routes</p>
+            <p className="px-1 text-xs font-semibold text-slate-500">Total {totalActiveStudents} students · {activeRoutesCount} van routes</p>
           </div>
         </div>
       </div>

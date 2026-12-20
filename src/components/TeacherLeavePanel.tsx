@@ -61,17 +61,19 @@ export function TeacherLeavePanel({
   mode = "teacher",
   onPendingCountChange,
   forceHideApprovals = false,
+  initialSubTab,
 }: {
   mode?: "teacher" | "admin";
   onPendingCountChange?: (count: number) => void;
   forceHideApprovals?: boolean;
+  initialSubTab?: "apply" | "approvals";
 }) {
   const [loading, setLoading] = useState(true);
   const [canApprove, setCanApprove] = useState(mode === "admin");
   const [myLeaves, setMyLeaves] = useState<TeacherLeaveRecord[]>([]);
   const [allLeaves, setAllLeaves] = useState<TeacherLeaveRecord[]>([]);
   const [activeSubTab, setActiveSubTab] = useState<"apply" | "approvals">(
-    mode === "admin" ? "approvals" : "apply"
+    initialSubTab ?? (mode === "admin" ? "approvals" : "apply")
   );
 
   // Form state
