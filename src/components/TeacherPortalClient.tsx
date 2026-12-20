@@ -608,7 +608,7 @@ export function TeacherPortalClient({
         (activeTab === "certificates" &&
           !/record|office|administrative/.test(nextSummary)) ||
         (activeTab === "monitoring" &&
-          !/principal|office|admin|record|fee/i.test(nextSummary)) ||
+          !/principal|office|admin|record|fee|monitor/i.test(nextSummary)) ||
         (activeTab === "finance" &&
           !/accountant|fee|principal|office|admin|record/i.test(nextSummary)) ||
         (activeTab === "payroll" &&
@@ -1875,7 +1875,7 @@ export function TeacherPortalClient({
               {(() => {
                 const classStudentCount = activeTeacher.formTeacherClass
                   ? students.filter((s) => s.currentClass === activeTeacher.formTeacherClass).length
-                  : assignedStudentsCount;
+                  : students.length;
                 const quickTiles: {
                   key: string;
                   label: string;
@@ -1884,6 +1884,18 @@ export function TeacherPortalClient({
                   color: string;
                   onClick: () => void;
                 }[] = [
+                  {
+                    key: "students",
+                    label: "Students",
+                    sub: activeTeacher.formTeacherClass
+                      ? `Class ${activeTeacher.formTeacherClass} (${classStudentCount}) • View & search profiles`
+                      : canAccessSchoolMonitor
+                      ? `${students.length} Students • School directory`
+                      : "Search & view student profiles",
+                    icon: Search,
+                    color: "bg-[#0F2942] text-amber-400",
+                    onClick: () => setActiveTab("students"),
+                  },
                   {
                     key: "award-roll",
                     label: "Award Roll",
@@ -1908,6 +1920,30 @@ export function TeacherPortalClient({
                     color: "bg-emerald-600 text-white",
                     onClick: () => setActiveTab("homework"),
                   },
+                  {
+                    key: "salary",
+                    label: "My Salary & Slip",
+                    sub: "Monthly pay, cuts & payslip",
+                    icon: Wallet,
+                    color: "bg-teal-600 text-white",
+                    onClick: () => setActiveTab("salary"),
+                  },
+                  {
+                    key: "performance",
+                    label: "My Performance",
+                    sub: "Exam results & punctuality",
+                    icon: TrendingUp,
+                    color: "bg-sky-700 text-white",
+                    onClick: () => setActiveTab("performance"),
+                  },
+                  {
+                    key: "leave",
+                    label: "Leave Desk",
+                    sub: "Apply for leave or track status",
+                    icon: CalendarCheck2,
+                    color: "bg-rose-600 text-white",
+                    onClick: () => setActiveTab("leave"),
+                  },
                 ];
 
                 if (canAccessCertificates) {
@@ -1920,7 +1956,7 @@ export function TeacherPortalClient({
                     onClick: () => setActiveTab("certificates"),
                   });
                 }
-                if (!canAccessSchoolMonitor && canMonitorFinance) {
+                if (canAccessSchoolMonitor || canMonitorFinance) {
                   quickTiles.push({
                     key: "admissions",
                     label: "Admissions",
@@ -1930,7 +1966,7 @@ export function TeacherPortalClient({
                     onClick: () => setActiveTab("admissions"),
                   });
                 }
-                if (!canAccessSchoolMonitor && canMonitorFinance) {
+                if (canMonitorFinance) {
                   quickTiles.push({
                     key: "finance",
                     label: "Fees & Budget",
@@ -1942,7 +1978,7 @@ export function TeacherPortalClient({
                     onClick: () => setActiveTab("finance"),
                   });
                 }
-                if (!canAccessSchoolMonitor && canMonitorFinance) {
+                if (canAccessSchoolMonitor || canMonitorFinance) {
                   quickTiles.push({
                     key: "payroll",
                     label: "Staff Payroll",
@@ -1954,43 +1990,36 @@ export function TeacherPortalClient({
                     onClick: () => setActiveTab("payroll"),
                   });
                 }
+                if (canAccessSchoolMonitor) {
+                  quickTiles.push({
+                    key: "monitoring",
+                    label: "School Monitor",
+                    sub: "Live school strength & logs",
+                    icon: BarChart3,
+                    color: "bg-blue-700 text-white",
+                    onClick: () => setActiveTab("monitoring"),
+                  });
+                  quickTiles.push({
+                    key: "staff-performance",
+                    label: "Staff Performance",
+                    sub: "Teacher results & punctuality",
+                    icon: TrendingUp,
+                    color: "bg-indigo-700 text-white",
+                    onClick: () => setActiveTab("staff-performance"),
+                  });
+                }
+
                 return (
                   <>
-                    {canAccessSchoolMonitor &&
-                      (pendingLeavesCount > 0 || pendingStudents.length > 0) && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("monitoring")}
-                          className="no-print flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-left shadow-xs transition-colors hover:bg-amber-100"
-                        >
-                          <span>
-                            <span className="font-heading block text-sm font-extrabold text-[#0F2942]">
-                              Needs Attention Today
-                            </span>
-                            <span className="mt-0.5 block text-xs font-semibold text-slate-600">
-                              {pendingLeavesCount > 0
-                                ? `${pendingLeavesCount} leave approval pending`
-                                : ""}
-                              {pendingLeavesCount > 0 && pendingStudents.length > 0
-                                ? " • "
-                                : ""}
-                              {pendingStudents.length > 0
-                                ? `${pendingStudents.length} student approval pending`
-                                : ""}
-                            </span>
-                          </span>
-                          <span className="shrink-0 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-extrabold text-amber-400">
-                            Open Monitor →
-                          </span>
-                        </button>
-                      )}
                     <div className="no-print grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-                      <div
-                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs"
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("students")}
+                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
                         <div className="flex w-full items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-slate-500">
-                            {activeTeacher.formTeacherClass ? "My Class" : "My Role"}
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            {activeTeacher.formTeacherClass ? "My Class" : "Classes"}
                           </span>
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
                             <BookOpen className="h-3.5 w-3.5" />
@@ -1999,35 +2028,35 @@ export function TeacherPortalClient({
                         <p className="mt-1.5 truncate text-sm font-extrabold text-[#0F2942]">
                           {activeTeacher.formTeacherClass
                             ? `Class ${activeTeacher.formTeacherClass}`
-                            : (activeTeacher.roleSummary || "Teaching Faculty").split("—")[0].trim()}
+                            : activeTeacher.classesTaught || "All Classes"}
                         </p>
-                        <p className="mt-0.5 truncate text-xs font-bold text-sky-700">
-                          {activeTeacher.formTeacherClass
-                            ? `${classStudentCount} Students in my class`
-                            : activeTeacher.classesTaught
-                              ? `Class ${activeTeacher.classesTaught.split(",")[0].trim()}`
-                              : "School Office"}
+                        <p className="mt-0.5 text-[11px] font-bold text-sky-700">
+                          {classStudentCount} Students →
                         </p>
-                      </div>
+                      </button>
 
                       <button
                         type="button"
-                        onClick={() => setActiveTab("performance")}
+                        onClick={() => setActiveTab("approvals")}
                         className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
                         <div className="flex w-full items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-slate-500">
-                            My Performance
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            Approvals
                           </span>
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
-                            <TrendingUp className="h-3.5 w-3.5" />
+                            <CheckCircle2 className="h-3.5 w-3.5" />
                           </span>
                         </div>
                         <p className="mt-1.5 text-sm font-extrabold text-[#0F2942]">
-                          Results &amp; Punctuality
+                          {pendingStudents.length} Pending
                         </p>
-                        <p className="mt-0.5 text-xs font-bold text-emerald-700">
-                          Open Performance →
+                        <p
+                          className={`mt-0.5 text-[11px] font-bold ${
+                            pendingStudents.length > 0 ? "text-amber-700" : "text-emerald-700"
+                          }`}
+                        >
+                          {pendingStudents.length > 0 ? "Review Requests →" : "All Clear ✓"}
                         </p>
                       </button>
 
@@ -2037,7 +2066,7 @@ export function TeacherPortalClient({
                         className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
                         <div className="flex w-full items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-slate-500">
+                          <span className="text-[11px] font-semibold text-slate-500">
                             My Salary
                           </span>
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
@@ -2047,7 +2076,7 @@ export function TeacherPortalClient({
                         <p className="mt-1.5 text-sm font-extrabold text-[#0F2942]">
                           Slip &amp; Attendance
                         </p>
-                        <p className="mt-0.5 text-xs font-bold text-teal-700">
+                        <p className="mt-0.5 text-[11px] font-bold text-teal-700">
                           Open Salary →
                         </p>
                       </button>
@@ -2058,7 +2087,7 @@ export function TeacherPortalClient({
                         className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
                         <div className="flex w-full items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-slate-500">
+                          <span className="text-[11px] font-semibold text-slate-500">
                             Leave Desk
                           </span>
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-700">
@@ -2070,7 +2099,7 @@ export function TeacherPortalClient({
                             ? `${pendingLeavesCount} To Approve`
                             : "Apply / Status"}
                         </p>
-                        <p className="mt-0.5 text-xs font-bold text-rose-700">
+                        <p className="mt-0.5 text-[11px] font-bold text-rose-700">
                           Open Leaves →
                         </p>
                       </button>
@@ -2082,7 +2111,7 @@ export function TeacherPortalClient({
                         <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
                           Quick Workspace
                         </h2>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-[11px] text-slate-500">
                           Tap any tool below to open it directly
                         </p>
                       </div>
@@ -2106,7 +2135,7 @@ export function TeacherPortalClient({
                                 <p className="text-sm font-extrabold text-[#0F2942]">
                                   {tile.label}
                                 </p>
-                                <p className="mt-0.5 text-xs leading-snug text-slate-500">
+                                <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
                                   {tile.sub}
                                 </p>
                               </div>
