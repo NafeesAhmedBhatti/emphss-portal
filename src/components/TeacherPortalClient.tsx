@@ -712,13 +712,19 @@ export function TeacherPortalClient({
 
   const assignedClassSet = useMemo(() => {
     if (!activeTeacher) return new Set<string>();
+    // School Monitor holders (e.g. Principal) see the whole school only in
+    // the Monitor. Their own dashboard / student list is limited to their
+    // own class (form teacher class), even if classesTaught lists more.
+    if (canAccessSchoolMonitor && activeTeacher.formTeacherClass) {
+      return new Set([activeTeacher.formTeacherClass.trim()].filter(Boolean));
+    }
     return new Set(
       activeTeacher.classesTaught
         .split(",")
         .map((c) => c.trim())
         .filter(Boolean)
     );
-  }, [activeTeacher]);
+  }, [activeTeacher, canAccessSchoolMonitor]);
 
   const activeTeacherClasses = useMemo(
     () => Array.from(assignedClassSet),
@@ -1869,7 +1875,7 @@ export function TeacherPortalClient({
               {(() => {
                 const classStudentCount = activeTeacher.formTeacherClass
                   ? students.filter((s) => s.currentClass === activeTeacher.formTeacherClass).length
-                  : students.length;
+                  : assignedStudentsCount;
                 const quickTiles: {
                   key: string;
                   label: string;
@@ -1959,7 +1965,7 @@ export function TeacherPortalClient({
                         >
                           <span>
                             <span className="font-heading block text-sm font-extrabold text-[#0F2942]">
-                              Aaj dhyaan dein
+                              Needs Attention Today
                             </span>
                             <span className="mt-0.5 block text-xs font-semibold text-slate-600">
                               {pendingLeavesCount > 0
@@ -1974,7 +1980,7 @@ export function TeacherPortalClient({
                             </span>
                           </span>
                           <span className="shrink-0 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-extrabold text-amber-400">
-                            Monitor kholein →
+                            Open Monitor →
                           </span>
                         </button>
                       )}
@@ -1989,11 +1995,11 @@ export function TeacherPortalClient({
                             School Monitor
                           </span>
                           <span className="mt-0.5 block text-xs font-semibold text-amber-200">
-                            Poora school ek nazar mein — aaj ke teacher, bacche, gaadi/local
+                            The whole school at a glance — today's staff, students and transport
                           </span>
                         </span>
                         <span className="shrink-0 rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold text-[#0F2942]">
-                          Monitor kholein →
+                          Open Monitor →
                         </span>
                       </button>
                     )}
