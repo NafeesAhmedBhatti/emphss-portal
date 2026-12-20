@@ -142,12 +142,62 @@ export async function verifyStudentToken(
   }
 }
 
+// Short-lived cache so resolving a session does not query the DB on every poll.
+const studentSessionCache = new Map<
+  string,
+  { value: StudentSessionPayload; expiresAt: number }
+>();
+
+/**
+ * Self-heal stale student tokens.
+ * A token issued while the site ran on a temporary database copy carries
+ * that copy's internal student id, which no longer exists in the live DB,
+ * so lookups by id fail ("Student record not found"). The signed token also
+ * carries the public referenceId (e.g. EMPHSS-045), which is unique and
+ * stable, so resolve the live record by referenceId and return its id.
+ * /api/students/me then re-issues a corrected 365-day token, permanently
+ * repairing the student's saved login. On any DB error or no match the
+ * original session is returned unchanged (deleted-notice flow still works).
+ */
+async function resolveStudentSession(
+  session: StudentSessionPayload
+): Promise<StudentSessionPayload> {
+  const key = `${session.studentId}|${session.referenceId}`;
+  const cached = studentSessionCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+
+  try {
+    const matches = await prisma.student.findMany({
+      where: {
+        OR: [{ id: session.studentId }, { referenceId: session.referenceId }],
+      },
+      select: { id: true, referenceId: true },
+      take: 2,
+    });
+    const byReference = matches.find(
+      (m: { id: string; referenceId: string }) => m.referenceId === session.referenceId
+    );
+    const resolved =
+      byReference && byReference.id !== session.studentId
+        ? { studentId: byReference.id, referenceId: session.referenceId }
+        : session;
+    if (studentSessionCache.size > 2000) studentSessionCache.clear();
+    studentSessionCache.set(key, {
+      value: resolved,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    });
+    return resolved;
+  } catch {
+    return session;
+  }
+}
+
 export async function getStudentSession(): Promise<StudentSessionPayload | null> {
   const cookieStore = await cookies();
   const cookieToken = cookieStore.get(STUDENT_COOKIE_NAME)?.value;
   if (cookieToken) {
     const verified = await verifyStudentToken(cookieToken);
-    if (verified) return verified;
+    if (verified) return resolveStudentSession(verified);
   }
 
   // Fallback to persistent localStorage token sent via X-Emphss-Student-Token header (survives mobile in-app browser closes)
@@ -155,7 +205,8 @@ export async function getStudentSession(): Promise<StudentSessionPayload | null>
     const headerStore = await headers();
     const headerToken = headerStore.get(STUDENT_TOKEN_HEADER)?.trim();
     if (headerToken) {
-      return await verifyStudentToken(headerToken);
+      const verified = await verifyStudentToken(headerToken);
+      if (verified) return resolveStudentSession(verified);
     }
   } catch {
     // ignore if headers() is unavailable

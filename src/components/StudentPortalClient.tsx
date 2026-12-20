@@ -162,7 +162,7 @@ export function StudentPortalClient({
   const [requestedValue, setRequestedValue] = useState("");
   const [reason, setReason] = useState("");
   const [submittingCorr, setSubmittingCorr] = useState(false);
-  const [corrMsg, setCorrMsg] = useState("");
+  const [corrMsg, setCorrMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [corrections, setCorrections] = useState<CorrectionReqItem[]>([]);
   const [deletedNotice, setDeletedNotice] = useState<DeletedNoticeInfo | null>(
     null
@@ -334,7 +334,7 @@ export function StudentPortalClient({
   async function handleCorrectionSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmittingCorr(true);
-    setCorrMsg("");
+    setCorrMsg(null);
     try {
       const res = await fetch("/api/students/correction", {
         method: "POST",
@@ -350,10 +350,15 @@ export function StudentPortalClient({
         setRequestedValue("");
         setReason("");
         setShowCorrection(false);
-        setCorrMsg("Correction request submitted to School Admin.");
+        setCorrMsg({ text: "Correction request submitted to School Admin.", ok: true });
       } else {
-        setCorrMsg(data.error || "Unable to submit request.");
+        setCorrMsg({ text: data.error || "Unable to submit request.", ok: false });
       }
+    } catch {
+      setCorrMsg({
+        text: "Network error. Please check your connection and try again.",
+        ok: false,
+      });
     } finally {
       setSubmittingCorr(false);
     }
@@ -473,7 +478,7 @@ export function StudentPortalClient({
               type="button"
               onClick={() => {
                 setShowCorrection((prev) => !prev);
-                setCorrMsg("");
+                setCorrMsg(null);
               }}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
             >
@@ -545,9 +550,19 @@ export function StudentPortalClient({
         )}
 
         {corrMsg && (
-          <div className="no-print flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span>{corrMsg}</span>
+          <div
+            className={`no-print flex items-center gap-2 rounded-xl border p-3 text-xs font-semibold ${
+              corrMsg.ok
+                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : "border-rose-200 bg-rose-50 text-rose-900"
+            }`}
+          >
+            {corrMsg.ok ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            )}
+            <span>{corrMsg.text}</span>
           </div>
         )}
 
@@ -626,13 +641,15 @@ export function StudentPortalClient({
                             try {
                               const dataUrl = await compressStudentPhotoFile(file);
                               setRequestedValue(dataUrl);
-                              setCorrMsg("");
+                              setCorrMsg(null);
                             } catch (err) {
-                              setCorrMsg(
-                                err instanceof Error
-                                  ? err.message
-                                  : "Unable to process photo."
-                              );
+                              setCorrMsg({
+                                text:
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Unable to process photo.",
+                                ok: false,
+                              });
                             }
                           }}
                         />
