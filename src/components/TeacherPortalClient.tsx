@@ -715,8 +715,13 @@ export function TeacherPortalClient({
     // School Monitor holders (e.g. Principal) see the whole school only in
     // the Monitor. Their own dashboard / student list is limited to their
     // own class (form teacher class), even if classesTaught lists more.
-    if (canAccessSchoolMonitor && activeTeacher.formTeacherClass) {
-      return new Set([activeTeacher.formTeacherClass.trim()].filter(Boolean));
+    if (canAccessSchoolMonitor) {
+      const ownClass =
+        activeTeacher.formTeacherClass &&
+        activeTeacher.formTeacherClass !== "None"
+          ? activeTeacher.formTeacherClass.trim()
+          : activeTeacher.classesTaught.split(",")[0]?.trim();
+      if (ownClass) return new Set([ownClass]);
     }
     return new Set(
       activeTeacher.classesTaught
@@ -1873,8 +1878,13 @@ export function TeacherPortalClient({
 
               {/* At-a-Glance Today's Status Strip */}
               {(() => {
-                const classStudentCount = activeTeacher.formTeacherClass
-                  ? students.filter((s) => s.currentClass === activeTeacher.formTeacherClass).length
+                const ownClass =
+                  activeTeacher.formTeacherClass &&
+                  activeTeacher.formTeacherClass !== "None"
+                    ? activeTeacher.formTeacherClass.trim()
+                    : activeTeacher.classesTaught.split(",")[0]?.trim() || "";
+                const classStudentCount = ownClass
+                  ? students.filter((s) => s.currentClass.trim() === ownClass).length
                   : students.length;
                 const quickTiles: {
                   key: string;
@@ -1887,10 +1897,8 @@ export function TeacherPortalClient({
                   {
                     key: "students",
                     label: "Students",
-                    sub: activeTeacher.formTeacherClass
-                      ? `Class ${activeTeacher.formTeacherClass} (${classStudentCount}) • View & search profiles`
-                      : canAccessSchoolMonitor
-                      ? `${students.length} Students • School directory`
+                    sub: ownClass
+                      ? `Class ${ownClass} (${classStudentCount}) • View & search profiles`
                       : "Search & view student profiles",
                     icon: Search,
                     color: "bg-[#0F2942] text-amber-400",
@@ -2019,15 +2027,15 @@ export function TeacherPortalClient({
                       >
                         <div className="flex w-full items-center justify-between gap-2">
                           <span className="text-[11px] font-semibold text-slate-500">
-                            {activeTeacher.formTeacherClass ? "My Class" : "Classes"}
+                            {ownClass ? "My Class" : "Classes"}
                           </span>
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
                             <BookOpen className="h-3.5 w-3.5" />
                           </span>
                         </div>
                         <p className="mt-1.5 truncate text-sm font-extrabold text-[#0F2942]">
-                          {activeTeacher.formTeacherClass
-                            ? `Class ${activeTeacher.formTeacherClass}`
+                          {ownClass
+                            ? `Class ${ownClass}`
                             : activeTeacher.classesTaught || "All Classes"}
                         </p>
                         <p className="mt-0.5 text-[11px] font-bold text-sky-700">
