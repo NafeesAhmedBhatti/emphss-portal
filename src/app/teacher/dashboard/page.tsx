@@ -48,6 +48,7 @@ export default async function TeacherDashboardPage({
             address: true,
             transportMode: true,
             vehicleRoute: true,
+            photoData: true,
           },
         })
       : Promise.resolve([]),
