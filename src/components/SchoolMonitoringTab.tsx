@@ -282,7 +282,7 @@ export function SchoolMonitoringTab({
             <h1 className="font-heading mt-1.5 text-lg leading-snug font-extrabold text-white sm:text-xl">
               {viewerName}
             </h1>
-            <p className="mt-0.5 text-[11px] leading-snug text-slate-300 sm:text-xs">
+            <p className="mt-0.5 text-xs leading-relaxed break-words text-slate-300 sm:text-[13px]">
               Search any student or teacher below, or tap any summary card to
               inspect live school records.
             </p>
@@ -333,7 +333,7 @@ export function SchoolMonitoringTab({
             {today ? today.date : "Aaj"}
           </span>
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-[13px]">
+        <p className="mt-1 max-w-full text-[13px] leading-relaxed break-words whitespace-normal text-slate-600">
           Ye mark kiye gaye absent / late / half-day aur approved leave par
           based hai. Jiska koi entry nahi, wo present mana gaya hai.
         </p>
@@ -423,7 +423,7 @@ export function SchoolMonitoringTab({
             type="text"
             value={universalQuery}
             onChange={(e) => setUniversalQuery(e.target.value)}
-            placeholder="Type Name, Student ID, Roll No., DOB, Mobile, or Village..."
+            placeholder="Naam, Student ID, Roll No. ya Mobile likhein..."
             className="w-full rounded-xl border-2 border-[#0F2942]/25 bg-slate-50/70 py-2.5 pr-9 pl-10 text-xs font-bold text-[#0F2942] placeholder:font-medium placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:outline-none sm:text-sm"
           />
           {universalQuery && (
@@ -437,7 +437,7 @@ export function SchoolMonitoringTab({
             </button>
           )}
         </div>
-        <p className="mt-1.5 px-1 text-[10.5px] font-medium text-slate-500">
+        <p className="mt-1.5 px-1 text-xs leading-relaxed break-words whitespace-normal font-medium text-slate-600">
           Instant Lookup: Type student name, ID (e.g. EMPHSS-007), Date of
           Birth, father&apos;s name, mobile, village, or teacher name.
         </p>
@@ -1396,14 +1396,14 @@ export function SchoolMonitoringTab({
       </div>
 
       {/* Transport vs Local + Class strength visualization */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
           <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">Gaadi Par vs Local Bacche</h3>
           <div className="mt-3 flex h-5 w-full overflow-hidden rounded-full bg-slate-200">
             <div className="bg-amber-400" style={{ width: `${totalActiveStudents ? Math.round((transportStudentsCount / totalActiveStudents) * 100) : 0}%` }} />
             <div className="bg-[#0F2942]" style={{ width: `${totalActiveStudents ? Math.round((localStudentsCount / totalActiveStudents) * 100) : 0}%` }} />
           </div>
-          <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold text-slate-600">
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] font-bold text-slate-700">
             <span>🟡 Gaadi: {transportStudentsCount} ({totalActiveStudents ? Math.round((transportStudentsCount / totalActiveStudents) * 100) : 0}%)</span>
             <span>🔵 Local: {localStudentsCount} ({totalActiveStudents ? Math.round((localStudentsCount / totalActiveStudents) * 100) : 0}%)</span>
             <span>Kul: {totalActiveStudents}</span>
@@ -1416,11 +1416,11 @@ export function SchoolMonitoringTab({
               const max = Math.max(...classBreakdown.map((x) => x.count), 1);
               return (
                 <button key={c.cls} type="button" onClick={() => jumpToFilteredStudents({ cls: c.cls })} className="flex w-full items-center gap-2 text-left">
-                  <span className="w-20 shrink-0 truncate text-[11px] font-bold text-slate-600">{c.cls}</span>
-                  <span className="h-3.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                  <span className="w-28 shrink-0 text-xs leading-tight font-bold break-words whitespace-normal text-slate-700 sm:w-36 sm:text-[13px]">{c.cls}</span>
+                  <span className="h-4 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
                     <span className="block h-full rounded-full bg-[#0F2942]" style={{ width: `${Math.round((c.count / max) * 100)}%` }} />
                   </span>
-                  <span className="w-8 shrink-0 text-right text-[11px] font-extrabold text-[#0F2942]">{c.count}</span>
+                  <span className="w-10 shrink-0 text-right text-[13px] font-extrabold text-[#0F2942]">{c.count}</span>
                 </button>
               );
             })}
