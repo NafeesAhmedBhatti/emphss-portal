@@ -17,6 +17,8 @@ import {
   ShieldCheck,
   User,
   UserCheck,
+  UserX,
+  CalendarCheck2,
   Users,
   X,
 } from "lucide-react";
@@ -55,6 +57,12 @@ export function SchoolMonitoringTab({
 }) {
   // Accordion drawer state — all closed by default so the screen fits cleanly on mobile without endless scrolling
   const [openSection, setOpenSection] = useState<MonitorSection>(null);
+  const [donutFocus, setDonutFocus] = useState<"transport" | "local" | null>(null);
+  const [donutAnimated, setDonutAnimated] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setDonutAnimated(true), 80);
+    return () => clearTimeout(t);
+  }, []);
 
   // Top Universal Instant Search Bar (Searches Any Student or Teacher across the Entire School)
   const [universalQuery, setUniversalQuery] = useState<string>("");
@@ -329,29 +337,66 @@ export function SchoolMonitoringTab({
         {today && (
           <>
             <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5">
-                <p className="text-xs font-bold text-emerald-800">Teachers Present</p>
-                <p className="font-heading mt-1 text-2xl font-extrabold text-[#0F2942]">
-                  {today.presentCount}
-                  <span className="text-sm text-slate-500"> / {today.totalTeachers}</span>
-                </p>
-              </div>
-              <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5">
-                <p className="text-xs font-bold text-rose-800">Marked Absent / On Leave</p>
-                <p className="font-heading mt-1 text-2xl font-extrabold text-[#0F2942]">{today.absent.length}</p>
-              </div>
-              <button type="button" onClick={() => onNavigate?.("payroll")} className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-left transition-colors hover:bg-amber-100">
-                <p className="text-xs font-bold text-amber-900">Late / Half-Day Today</p>
-                <p className="font-heading mt-1 text-2xl font-extrabold text-[#0F2942]">{today.lateOrHalf.length}</p>
-                <p className="text-[11px] font-bold text-amber-800">View in Payroll →</p>
-              </button>
-              <button type="button" onClick={() => onNavigate?.("leave")} className="rounded-2xl border border-[#0F2942]/20 bg-slate-50 p-3.5 text-left transition-colors hover:bg-slate-100">
-                <p className="text-xs font-bold text-[#0F2942]">Leave Approval Pending</p>
-                <p className="font-heading mt-1 text-2xl font-extrabold text-[#0F2942]">{today.pendingLeaves.length}</p>
-                <p className="text-[11px] font-bold text-slate-600">
-                  {today.pendingStudentsCount > 0 ? `+ ${today.pendingStudentsCount} student approval • ` : ""}Open Leave Desk →
-                </p>
-              </button>
+              {[
+                {
+                  label: "Teachers Present",
+                  icon: UserCheck,
+                  chip: "bg-emerald-50 text-emerald-700",
+                  main: `${today.presentCount} / ${today.totalTeachers}`,
+                  footer: today.absent.length === 0 ? "All Present \u2713" : "View Teachers \u2192",
+                  footerColor: "text-emerald-700",
+                  onClick: () => setOpenSection("faculty"),
+                },
+                {
+                  label: "Marked Absent / On Leave",
+                  icon: UserX,
+                  chip: "bg-rose-50 text-rose-700",
+                  main: `${today.absent.length} Absent`,
+                  footer: today.absent.length === 0 ? "All Clear \u2713" : "View Names Below \u2193",
+                  footerColor: today.absent.length === 0 ? "text-emerald-700" : "text-rose-700",
+                  onClick: () => setOpenSection("faculty"),
+                },
+                {
+                  label: "Late / Half-Day Today",
+                  icon: Clock,
+                  chip: "bg-amber-50 text-amber-700",
+                  main: `${today.lateOrHalf.length} Today`,
+                  footer: today.lateOrHalf.length === 0 ? "All on Time \u2713" : "View in Payroll \u2192",
+                  footerColor: today.lateOrHalf.length === 0 ? "text-emerald-700" : "text-amber-700",
+                  onClick: () => onNavigate?.("payroll"),
+                },
+                {
+                  label: "Leave Approval Pending",
+                  icon: CalendarCheck2,
+                  chip: "bg-sky-50 text-sky-700",
+                  main: `${today.pendingLeaves.length} Pending`,
+                  footer:
+                    today.pendingLeaves.length === 0 && today.pendingStudentsCount === 0
+                      ? "All Clear \u2713"
+                      : `Open Leave Desk \u2192`,
+                  footerColor:
+                    today.pendingLeaves.length === 0 && today.pendingStudentsCount === 0
+                      ? "text-emerald-700"
+                      : "text-sky-700",
+                  onClick: () => onNavigate?.("leave"),
+                },
+              ].map((card) => (
+                <button
+                  key={card.label}
+                  type="button"
+                  onClick={card.onClick}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#0F2942]/40 hover:shadow-sm active:scale-[0.98]"
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-500">{card.label}</span>
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${card.chip}`}>
+                      <card.icon className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+                  <p className="mt-1.5 truncate text-sm font-extrabold text-[#0F2942]">{card.main}</p>
+                  <p className={`mt-0.5 text-[11px] font-bold ${card.footerColor}`}>{card.footer}</p>
+                </button>
+              ))}
             </div>
             {(today.absent.length > 0 || today.lateOrHalf.length > 0 || today.pendingLeaves.length > 0) && (
               <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-3">
@@ -397,7 +442,7 @@ export function SchoolMonitoringTab({
       </div>
 
       {/* 2. HIGHLIGHTED UNIVERSAL SEARCH BAR */}
-      <div className="rounded-2xl border-2 border-amber-400 bg-white p-2.5 shadow-sm ring-2 ring-amber-400/15 sm:p-3">
+      <div className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-3">
         <div className="relative flex items-center">
           <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#0F2942]" />
           <input
@@ -405,7 +450,7 @@ export function SchoolMonitoringTab({
             value={universalQuery}
             onChange={(e) => setUniversalQuery(e.target.value)}
             placeholder="Search student or teacher by name, ID or roll number"
-            className="w-full rounded-xl border-2 border-[#0F2942]/25 bg-slate-50/70 py-2.5 pr-9 pl-10 text-xs font-bold text-[#0F2942] placeholder:font-medium placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:outline-none sm:text-sm"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pr-9 pl-10 text-xs font-bold text-[#0F2942] placeholder:font-medium placeholder:text-slate-400 focus:border-[#0F2942]/40 focus:bg-white focus:outline-none sm:text-sm"
           />
           {universalQuery && (
             <button
@@ -1141,36 +1186,47 @@ export function SchoolMonitoringTab({
         )}
       </div>
 
-      {/* Transport vs Local — statistical overview */}
+      {/* Transport vs Local — animated statistical overview */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
         <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">Transport vs Local Students</h3>
-        <div className="mt-3 flex items-center gap-5">
+        <div className="mt-3 flex flex-col items-center gap-5 sm:flex-row">
           {(() => {
             const pct = totalActiveStudents ? Math.round((transportStudentsCount / totalActiveStudents) * 100) : 0;
+            const localPct = totalActiveStudents ? 100 - pct : 0;
             const r = 52; const c = 2 * Math.PI * r;
+            const shown = donutAnimated ? pct : 0;
+            const shownLocal = donutAnimated ? localPct : 0;
             return (
-              <div className="relative h-[132px] w-[132px] shrink-0">
+              <button
+                type="button"
+                aria-label="View students on school transport"
+                onClick={() => jumpToFilteredStudents({ transport: "School Transport" })}
+                onMouseEnter={() => setDonutFocus("transport")}
+                onMouseLeave={() => setDonutFocus(null)}
+                className="group relative h-[148px] w-[148px] shrink-0 rounded-full transition-transform duration-300 hover:scale-[1.04] active:scale-[0.98]"
+              >
                 <svg viewBox="0 0 132 132" className="h-full w-full -rotate-90">
-                  <circle cx="66" cy="66" r={r} fill="none" stroke="#E2E8F0" strokeWidth="16" />
-                  <circle cx="66" cy="66" r={r} fill="none" stroke="#F59E0B" strokeWidth="16" strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`} />
+                  <circle cx="66" cy="66" r={r} fill="none" stroke="#E2E8F0" strokeWidth={donutFocus === "local" ? 20 : 16} strokeDasharray={`${(shownLocal / 100) * c} ${c}`} strokeDashoffset={-(shown / 100) * c} style={{ transition: "stroke-dasharray 1s cubic-bezier(0.22,1,0.36,1), stroke-width 0.25s ease" }} />
+                  <circle cx="66" cy="66" r={r} fill="none" stroke="#F59E0B" strokeWidth={donutFocus === "transport" ? 20 : 16} strokeLinecap="round" strokeDasharray={`${(shown / 100) * c} ${c}`} style={{ transition: "stroke-dasharray 1s cubic-bezier(0.22,1,0.36,1), stroke-width 0.25s ease" }} />
                 </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="font-heading text-2xl font-extrabold text-[#0F2942]">{pct}%</span>
-                  <span className="text-[11px] font-bold text-slate-500">on transport</span>
-                </div>
-              </div>
+                <span className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="font-heading text-2xl font-extrabold text-[#0F2942]">{donutFocus === "local" ? `${localPct}%` : `${pct}%`}</span>
+                  <span className="text-[11px] font-bold text-slate-500">{donutFocus === "local" ? "local students" : "on transport"}</span>
+                  <span className="mt-0.5 text-[10px] font-extrabold text-amber-700 opacity-0 transition-opacity group-hover:opacity-100">Tap to view \u2192</span>
+                </span>
+              </button>
             );
           })()}
-          <div className="min-w-0 flex-1 space-y-2.5 text-sm">
-            <button type="button" onClick={() => jumpToFilteredStudents({ transport: "School Transport" })} className="flex w-full items-center justify-between gap-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-left hover:bg-amber-100">
+          <div className="w-full min-w-0 flex-1 space-y-2.5 text-sm">
+            <button type="button" onMouseEnter={() => setDonutFocus("transport")} onMouseLeave={() => setDonutFocus(null)} onClick={() => jumpToFilteredStudents({ transport: "School Transport" })} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-sm active:scale-[0.99]">
               <span className="inline-flex items-center gap-2 font-bold text-[#0F2942]"><span className="h-3 w-3 rounded-full bg-amber-500" />On Transport</span>
-              <span className="font-heading font-extrabold text-[#0F2942]">{transportStudentsCount}</span>
+              <span className="font-heading font-extrabold text-[#0F2942]">{transportStudentsCount} <span className="text-[11px] font-bold text-amber-700">View \u2192</span></span>
             </button>
-            <button type="button" onClick={() => jumpToFilteredStudents({ transport: "Local" })} className="flex w-full items-center justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-left hover:bg-slate-100">
+            <button type="button" onMouseEnter={() => setDonutFocus("local")} onMouseLeave={() => setDonutFocus(null)} onClick={() => jumpToFilteredStudents({ transport: "Local" })} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm active:scale-[0.99]">
               <span className="inline-flex items-center gap-2 font-bold text-[#0F2942]"><span className="h-3 w-3 rounded-full bg-slate-300" />Local Students</span>
-              <span className="font-heading font-extrabold text-[#0F2942]">{localStudentsCount}</span>
+              <span className="font-heading font-extrabold text-[#0F2942]">{localStudentsCount} <span className="text-[11px] font-bold text-slate-500">View \u2192</span></span>
             </button>
-            <p className="px-1 text-xs font-semibold text-slate-500">Total {totalActiveStudents} students · {activeRoutesCount} van routes</p>
+            <p className="px-1 text-xs font-semibold text-slate-500">Total {totalActiveStudents} students \u00b7 {activeRoutesCount} van routes</p>
           </div>
         </div>
       </div>
@@ -1230,7 +1286,7 @@ export function SchoolMonitoringTab({
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               <a href={`tel:${selectedTeacher.mobileNumber}`} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-400"><Phone className="h-4 w-4" /> Call Teacher</a>
-              <button type="button" onClick={() => { setSelectedTeacherId(null); onNavigate?.("staff-performance"); }} className="inline-flex h-10 items-center rounded-xl border border-slate-200 px-4 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50">Poori Staff Performance →</button>
+              <button type="button" onClick={() => { setSelectedTeacherId(null); onNavigate?.("staff-performance"); }} className="inline-flex h-10 items-center rounded-xl border border-slate-200 px-4 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50">Full Staff Performance →</button>
             </div>
           </div>
         </div>
