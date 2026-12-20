@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
+import { isMediaReference, storeImageInR2 } from "@/lib/r2-storage";
 
 const AUTO_UPDATABLE_FIELDS = new Set([
   "studentName",
@@ -82,12 +83,17 @@ export async function PATCH(request: Request) {
       if (existing.fieldToCorrect === "photoData") {
         if (
           typeof validatedValue !== "string" ||
-          !validatedValue.startsWith("data:image/")
+          (!validatedValue.startsWith("data:image/") &&
+            !isMediaReference(validatedValue))
         ) {
           return privateJson(
             { error: "Invalid student photo data." },
             { status: 400 }
           );
+        }
+        // Legacy pending requests may still hold base64; move to R2.
+        if (validatedValue.startsWith("data:image/")) {
+          validatedValue = await storeImageInR2(validatedValue, "students");
         }
       } else if (existing.fieldToCorrect === "rollNumber") {
         const digitsOnly = String(validatedValue).replace(/\D/g, "");

@@ -1132,7 +1132,8 @@ export function AdminSettingsClient({
                             </p>
                             {c.fieldToCorrect === "photoData" ? (
                               c.currentValue &&
-                              c.currentValue.startsWith("data:image/") ? (
+                              (c.currentValue.startsWith("data:image/") ||
+                                c.currentValue.startsWith("/api/media/")) ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img
                                   src={c.currentValue}
@@ -1155,7 +1156,8 @@ export function AdminSettingsClient({
                               New Requested Detail
                             </p>
                             {c.fieldToCorrect === "photoData" &&
-                            c.requestedValue.startsWith("data:image/") ? (
+                            (c.requestedValue.startsWith("data:image/") ||
+                              c.requestedValue.startsWith("/api/media/")) ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
                                 src={c.requestedValue}

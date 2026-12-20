@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { storeImageInR2 } from "@/lib/r2-storage";
 
 const ALLOWED_FIELDS = new Set([
   "studentName",
@@ -83,13 +84,18 @@ export async function POST(request: Request) {
       );
     }
 
+    // New photo goes to Cloudflare R2; DB keeps only the reference.
+    const storedValue = isPhoto
+      ? await storeImageInR2(requestedValue, "corrections")
+      : requestedValue;
+
     const created = await prisma.correctionRequest.create({
       data: {
         studentId: student.id,
         referenceId: student.referenceId,
         studentName: student.studentName,
         fieldToCorrect,
-        requestedValue,
+        requestedValue: storedValue,
         reason,
         status: "Pending",
       },

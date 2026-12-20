@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
+import { isMediaReference, storeImageInR2 } from "@/lib/r2-storage";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 
 function cleanText(val: unknown): string {
@@ -188,14 +189,20 @@ export async function PATCH(
 
     if (typeof body.photoData === "string" && body.photoData.trim() !== "") {
       const p = body.photoData.trim();
-      const photoCheck = validateStudentPhotoDataUrl(p);
-      if (!photoCheck.valid) {
-        return privateJson(
-          { error: photoCheck.error || "Invalid or oversized photo file." },
-          { status: 400 }
-        );
+      if (isMediaReference(p)) {
+        // Existing R2 photo sent back unchanged by the edit form.
+        data.photoData = p;
+      } else {
+        const photoCheck = validateStudentPhotoDataUrl(p);
+        if (!photoCheck.valid) {
+          return privateJson(
+            { error: photoCheck.error || "Invalid or oversized photo file." },
+            { status: 400 }
+          );
+        }
+        // New photo goes to Cloudflare R2; DB keeps only the reference.
+        data.photoData = await storeImageInR2(p, "teachers");
       }
-      data.photoData = p;
     }
 
     if (typeof body.pin === "string" && body.pin.trim() !== "") {

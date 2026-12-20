@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
+import { storeImageInR2 } from "@/lib/r2-storage";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 
 function cleanText(val: unknown): string {
@@ -248,6 +249,11 @@ export async function POST(request: Request) {
       }
     }
 
+    // Photo goes to Cloudflare R2; DB keeps only the small reference.
+    const storedPhoto = photoData
+      ? await storeImageInR2(photoData, "teachers")
+      : null;
+
     const pinHash = pin
       ? await bcrypt.hash(pin, 10)
       : session.pendingPinHash ?? null;
@@ -304,7 +310,7 @@ export async function POST(request: Request) {
                 : null,
             subjects,
             roleSummary,
-            photoData: photoData || null,
+            photoData: storedPhoto,
             pinHash,
             enrollmentCodeHash,
             enrollmentCodeExpiresAt,

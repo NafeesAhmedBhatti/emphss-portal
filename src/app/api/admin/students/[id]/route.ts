@@ -4,6 +4,7 @@ import { CLASS_ORDER, GENDER_OPTIONS, PASSED_OUT_STATUS, TRANSPORT_ROUTES } from
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
+import { storeImageInR2 } from "@/lib/r2-storage";
 
 function cleanText(val: unknown): string {
   return typeof val === "string" ? val.trim().replace(/\s+/g, " ") : "";
@@ -133,12 +134,16 @@ export async function PATCH(
       );
     }
 
-    const incomingPhoto =
+    const rawIncomingPhoto =
       typeof body.photoData === "string" &&
       body.photoData.startsWith("data:image/") &&
       body.photoData.length <= 300_000
         ? body.photoData
         : undefined;
+    // New photo goes to Cloudflare R2; DB keeps only the reference.
+    const incomingPhoto = rawIncomingPhoto
+      ? await storeImageInR2(rawIncomingPhoto, "students")
+      : undefined;
 
     const updated = await prisma.student.update({
       where: { id },

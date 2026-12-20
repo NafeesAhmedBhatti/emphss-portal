@@ -4,6 +4,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { signStudentToken, STUDENT_COOKIE_NAME } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
+import { storeImageInR2 } from "@/lib/r2-storage";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 function cleanText(val: unknown): string {
@@ -148,6 +149,11 @@ export async function POST(request: Request) {
       );
     }
 
+    // Photo goes to Cloudflare R2; DB keeps only the small reference.
+    // Falls back to the data URL if R2 is unavailable, so a
+    // registration is never lost because of photo storage.
+    const storedPhoto = await storeImageInR2(photoData, "students");
+
     const academicYear = settings?.currentSession ?? "2026-27";
 
     // Fast parallel pre-check (single roundtrip on PgBouncer pooler)
@@ -245,7 +251,7 @@ export async function POST(request: Request) {
             vehicleRoute:
               transportMode === "School Transport" ? vehicleRoute : null,
             subjects,
-            photoData,
+            photoData: storedPhoto,
             status: "Pending",
             consentAcceptedAt: new Date(),
             privacyNoticeVersion: PRIVACY_NOTICE_VERSION,

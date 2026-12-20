@@ -17,6 +17,24 @@ const cspHeader = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // Photos migrated to Cloudflare R2 earlier may be stored in the DB as
+  // plain object keys ("students/<file>.jpg"). Route those to the media
+  // proxy so old and new photo references both display. New uploads
+  // store "/api/media/<key>" directly.
+  async rewrites() {
+    const folders = [
+      "students",
+      "teachers",
+      "notices",
+      "homework",
+      "corrections",
+      "certificates",
+    ];
+    return folders.map((folder) => ({
+      source: `/${folder}/:file([A-Za-z0-9_-]+\\.(?:jpg|jpeg|png|webp|gif))`,
+      destination: `/api/media/${folder}/:file`,
+    }));
+  },
   async headers() {
     return [
       {

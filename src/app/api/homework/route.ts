@@ -9,6 +9,7 @@ import {
   parseClassList,
 } from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import { storeImageInR2 } from "@/lib/r2-storage";
 
 function cleanText(v: unknown, maxLen: number): string {
   return typeof v === "string" ? v.trim().slice(0, maxLen) : "";
@@ -247,7 +248,8 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      photoData = rawPhoto;
+      // Photo goes to Cloudflare R2; DB keeps only the reference.
+      photoData = await storeImageInR2(rawPhoto, "homework");
     }
 
     const teacherName = authz.isAdmin

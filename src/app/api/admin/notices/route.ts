@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { NOTICE_CATEGORIES } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import { storeImageInR2 } from "@/lib/r2-storage";
 
 export async function GET() {
   const session = await getSession();
@@ -40,12 +41,16 @@ export async function POST(request: Request) {
         ? body.category
         : "General";
     const isPinned = Boolean(body.isPinned);
-    const attachmentData =
+    const rawAttachment =
       typeof body.attachmentData === "string" &&
       body.attachmentData.startsWith("data:image/") &&
       body.attachmentData.length <= 1_200_000
         ? body.attachmentData
         : null;
+    // Attachment goes to Cloudflare R2; DB keeps only the reference.
+    const attachmentData = rawAttachment
+      ? await storeImageInR2(rawAttachment, "notices")
+      : null;
     const expireDays =
       typeof body.expireDays === "number" ? body.expireDays : 15;
     const expiresAt =
