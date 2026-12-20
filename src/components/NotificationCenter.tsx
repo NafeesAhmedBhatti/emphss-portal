@@ -514,12 +514,13 @@ export function GlobalNotificationWatcher() {
       checkNotifications();
     }, 600);
 
-    // Poll every 60 seconds ONLY while tab is visible (reduces background DB queries by 60%)
+    // Poll every 4 minutes ONLY while tab is visible. Hidden tabs stay paused;
+    // returning to the tab still triggers an immediate wake-up check below.
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         checkNotifications();
       }
-    }, 60_000);
+    }, 240_000);
 
     let lastWakeCheck = 0;
     function handleWakeUp() {

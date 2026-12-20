@@ -259,13 +259,25 @@ export function StudentPortalClient({
     };
   }, []);
 
-  // Auto-check approval status every 15 seconds while a student's ID card is Pending
+  // Auto-check approval status every 60 seconds while a student's ID card is
+  // Pending. Hidden tabs stay paused; returning to the tab checks immediately.
   useEffect(() => {
     if (!student || student.status !== "Pending") return;
     const timer = window.setInterval(() => {
-      refreshStudentStatus(true);
-    }, 15_000);
-    return () => window.clearInterval(timer);
+      if (document.visibilityState === "visible") {
+        refreshStudentStatus(true);
+      }
+    }, 60_000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshStudentStatus(true);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [student]);
 
   async function handleLookup(e: React.FormEvent) {
