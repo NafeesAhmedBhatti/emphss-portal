@@ -13,6 +13,10 @@ function todayIst(): string {
   return ist.toISOString().slice(0, 10);
 }
 
+// 30-second in-memory cache: several monitor users refreshing together
+// share one set of queries instead of each burning server CPU.
+let todayCache: { ts: number; date: string; payload: unknown } | null = null;
+
 export async function GET() {
   const session = await getSession();
   if (!session) {
@@ -24,6 +28,9 @@ export async function GET() {
   }
 
   const date = todayIst();
+  if (todayCache && todayCache.date === date && Date.now() - todayCache.ts < 30_000) {
+    return privateJson(todayCache.payload);
+  }
   const [teachers, approvedLeaves, adjustments, pendingLeaves, pendingStudentsCount] =
     await Promise.all([
       prisma.teacher.findMany({
@@ -68,7 +75,7 @@ export async function GET() {
     }
   }
   const absent = Array.from(absentMap.values());
-  return privateJson({
+  const payload = {
     date,
     totalTeachers: teachers.length,
     presentCount: Math.max(0, teachers.length - absent.length),
@@ -76,5 +83,7 @@ export async function GET() {
     lateOrHalf,
     pendingLeaves,
     pendingStudentsCount,
-  });
+  };
+  todayCache = { ts: Date.now(), date, payload };
+  return privateJson(payload);
 }

@@ -125,6 +125,9 @@ export async function GET() {
       },
       orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
       take: 6,
+      // Only fields used for the alert snippet; attachmentData is a large
+      // base64 image and must never ride along on every poll.
+      select: { id: true, title: true, content: true, createdAt: true },
     }),
   ]);
 

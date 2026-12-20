@@ -43,13 +43,19 @@ import { getCurrentPrincipalMessage } from "@/lib/principal-messages";
 import { parseDateSheetContent } from "@/lib/datesheet-parser";
 import { getJkboseJammuNotices } from "@/lib/jkbose";
 
-export const revalidate = 60;
+// 5-minute ISR: notice edits call revalidatePath("/") so changes still
+// appear immediately, while repeat visits stop re-rendering on the server
+// (saves Vercel Fluid CPU on the free plan).
+export const revalidate = 300;
 
 export default async function HomePage() {
   const now = new Date();
   const [settings, notices, jkboseNotices] = await Promise.all([
     withFastFallback(
-      prisma.schoolSettings.findUnique({ where: { id: "main" } }),
+      prisma.schoolSettings.findUnique({
+        where: { id: "main" },
+        select: { currentSession: true },
+      }),
       3000,
       null
     ),
@@ -62,6 +68,14 @@ export default async function HomePage() {
         },
         orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
         take: 6,
+        // Never pull attachmentData (large base64) into the homepage render.
+        select: {
+          id: true,
+          title: true,
+          content: true,
+          isPinned: true,
+          createdAt: true,
+        },
       }),
       3000,
       []
