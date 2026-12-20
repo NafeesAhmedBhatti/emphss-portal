@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Award,
   Bus,
@@ -41,6 +41,7 @@ export function SchoolMonitoringTab({
   isAdminViewer = false,
   activeTeacherId = "",
   onSelectTeacher,
+  onNavigate,
 }: {
   viewerName: string;
   viewerRole: string;
@@ -50,6 +51,7 @@ export function SchoolMonitoringTab({
   isAdminViewer?: boolean;
   activeTeacherId?: string;
   onSelectTeacher?: (id: string) => void;
+  onNavigate?: (tab: "leave" | "payroll" | "approvals" | "staff-performance") => void;
 }) {
   // Accordion drawer state — all closed by default so the screen fits cleanly on mobile without endless scrolling
   const [openSection, setOpenSection] = useState<MonitorSection>(null);
@@ -105,6 +107,45 @@ export function SchoolMonitoringTab({
   }, [students]);
 
   const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
+  const [selectedTeacherId, setSelectedTeacherId] = useState<string | null>(null);
+  const [today, setToday] = useState<{
+    date: string;
+    totalTeachers: number;
+    presentCount: number;
+    absent: { teacherId: string; teacherName: string; detail: string }[];
+    lateOrHalf: { teacherId: string; teacherName: string; kind: string; detail: string }[];
+    pendingLeaves: { id: string; teacherName: string; leaveType: string; fromDate: string; toDate: string }[];
+    pendingStudentsCount: number;
+  } | null>(null);
+  const [todayError, setTodayError] = useState(false);
+  const [teacherPerf, setTeacherPerf] = useState<Record<string, {
+    overallScore: number; tier: string; punctualityScore: number;
+    lateCount: number; earlyCount: number; totalFullDayLeaves: number;
+    resultPassPct: number | null; resultAvgPct: number | null;
+  }>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/monitor/today", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("today"))))
+      .then((data) => { if (!cancelled) setToday(data); })
+      .catch(() => { if (!cancelled) setTodayError(true); });
+    fetch("/api/teacher-performance", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.teachers) return;
+        const map: typeof teacherPerf = {};
+        for (const t of data.teachers) map[t.teacherId] = t;
+        setTeacherPerf(map);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const selectedTeacher = selectedTeacherId
+    ? teachers.find((t) => t.id === selectedTeacherId) ?? null
+    : null;
 
   const populatedClassesCount = useMemo(
     () => classBreakdown.filter((c) => c.count > 0).length,
@@ -215,7 +256,7 @@ export function SchoolMonitoringTab({
   }
 
   return (
-    <div className="mx-auto max-w-4xl min-w-0 overflow-x-hidden space-y-4">
+    <div className="mx-auto max-w-6xl min-w-0 overflow-x-hidden space-y-4">
       {/* 1. Compact Mobile-First Executive Header + Admin Quick Teacher Switcher */}
       <div
         className={`overflow-hidden rounded-3xl border p-4 text-white shadow-md sm:p-5 ${
@@ -279,6 +320,98 @@ export function SchoolMonitoringTab({
               />
             </div>
           </div>
+        )}
+      </div>
+
+      {/* Aaj School Mein — today at a glance (marked exceptions only) */}
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+            Aaj School Mein
+          </h2>
+          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-900">
+            {today ? today.date : "Aaj"}
+          </span>
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-[13px]">
+          Ye mark kiye gaye absent / late / half-day aur approved leave par
+          based hai. Jiska koi entry nahi, wo present mana gaya hai.
+        </p>
+        {todayError && (
+          <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">
+            Aaj ki jaankari load nahi ho payi. Page refresh karke dekhein.
+          </p>
+        )}
+        {!today && !todayError && (
+          <p className="mt-3 text-xs font-semibold text-slate-500">Load ho raha hai…</p>
+        )}
+        {today && (
+          <>
+            <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5">
+                <p className="text-xs font-bold text-emerald-800">Teachers Present</p>
+                <p className="font-heading mt-1 text-2xl font-extrabold text-[#0F2942]">
+                  {today.presentCount}
+                  <span className="text-sm text-slate-500"> / {today.totalTeachers}</span>
+                </p>
+              </div>
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5">
+                <p className="text-xs font-bold text-rose-800">Marked Absent / Leave Par</p>
+                <p className="font-heading mt-1 text-2xl font-extrabold text-[#0F2942]">{today.absent.length}</p>
+              </div>
+              <button type="button" onClick={() => onNavigate?.("payroll")} className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-left transition-colors hover:bg-amber-100">
+                <p className="text-xs font-bold text-amber-900">Late / Half-Day Aaj</p>
+                <p className="font-heading mt-1 text-2xl font-extrabold text-[#0F2942]">{today.lateOrHalf.length}</p>
+                <p className="text-[11px] font-bold text-amber-800">Payroll mein dekhein →</p>
+              </button>
+              <button type="button" onClick={() => onNavigate?.("leave")} className="rounded-2xl border border-[#0F2942]/20 bg-slate-50 p-3.5 text-left transition-colors hover:bg-slate-100">
+                <p className="text-xs font-bold text-[#0F2942]">Leave Approval Pending</p>
+                <p className="font-heading mt-1 text-2xl font-extrabold text-[#0F2942]">{today.pendingLeaves.length}</p>
+                <p className="text-[11px] font-bold text-slate-600">
+                  {today.pendingStudentsCount > 0 ? `+ ${today.pendingStudentsCount} student approval • ` : ""}Leave Desk →
+                </p>
+              </button>
+            </div>
+            {(today.absent.length > 0 || today.lateOrHalf.length > 0 || today.pendingLeaves.length > 0) && (
+              <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-3">
+                {today.absent.length > 0 && (
+                  <div className="rounded-2xl bg-rose-50/70 p-3">
+                    <p className="text-xs font-extrabold text-rose-800">Absent / Approved Leave</p>
+                    {today.absent.map((a) => (
+                      <button key={a.teacherId + a.detail} type="button" onClick={() => setSelectedTeacherId(a.teacherId)} className="mt-1 block text-left text-xs font-semibold text-slate-700 hover:underline">
+                        {a.teacherName} — {a.detail}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {today.lateOrHalf.length > 0 && (
+                  <div className="rounded-2xl bg-amber-50/80 p-3">
+                    <p className="text-xs font-extrabold text-amber-900">Late Aaye / Half-Day</p>
+                    {today.lateOrHalf.map((a) => (
+                      <button key={a.teacherId + a.kind} type="button" onClick={() => setSelectedTeacherId(a.teacherId)} className="mt-1 block text-left text-xs font-semibold text-slate-700 hover:underline">
+                        {a.teacherName} — {a.kind === "LATE_ENTRY" ? "Late" : "Half-Day"} {a.detail}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {today.pendingLeaves.length > 0 && (
+                  <div className="rounded-2xl bg-slate-100/80 p-3">
+                    <p className="text-xs font-extrabold text-[#0F2942]">Leave Approval Ke Liye</p>
+                    {today.pendingLeaves.map((l) => (
+                      <p key={l.id} className="mt-1 text-xs font-semibold text-slate-700">
+                        {l.teacherName} — {l.leaveType} ({l.fromDate} se {l.toDate})
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {today.absent.length === 0 && today.lateOrHalf.length === 0 && today.pendingLeaves.length === 0 && (
+              <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-800">
+                Aaj koi absent, late ya pending leave mark nahi hai — sab theek hai.
+              </p>
+            )}
+          </>
         )}
       </div>
 
@@ -474,9 +607,9 @@ export function SchoolMonitoringTab({
                               {t.roleSummary || "Faculty"}
                             </span>
                           </div>
-                          <p className="font-heading mt-0.5 text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                          <button type="button" onClick={() => setSelectedTeacherId(t.id)} className="font-heading mt-0.5 block text-left text-xs font-extrabold text-[#0F2942] hover:text-amber-700 hover:underline sm:text-sm">
                             {t.fullName}
-                          </p>
+                          </button>
                           <p className="text-[10.5px] text-slate-600">
                             {t.formTeacherClass
                               ? `Form Teacher: Class ${t.formTeacherClass} • `
@@ -769,9 +902,9 @@ export function SchoolMonitoringTab({
                               )}
                             </span>
                           </div>
-                          <p className="font-heading mt-0.5 text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                          <button type="button" onClick={() => setSelectedTeacherId(t.id)} className="font-heading mt-0.5 block text-left text-xs font-extrabold text-[#0F2942] hover:text-amber-700 hover:underline sm:text-sm">
                             {t.fullName}
-                          </p>
+                          </button>
                           <p className="text-[10.5px] font-semibold text-slate-500">
                             {t.formTeacherClass
                               ? `Form Teacher: Class ${t.formTeacherClass}`
@@ -1261,6 +1394,100 @@ export function SchoolMonitoringTab({
         </div>
         )}
       </div>
+
+      {/* Transport vs Local + Class strength visualization */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+          <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">Gaadi Par vs Local Bacche</h3>
+          <div className="mt-3 flex h-5 w-full overflow-hidden rounded-full bg-slate-200">
+            <div className="bg-amber-400" style={{ width: `${totalActiveStudents ? Math.round((transportStudentsCount / totalActiveStudents) * 100) : 0}%` }} />
+            <div className="bg-[#0F2942]" style={{ width: `${totalActiveStudents ? Math.round((localStudentsCount / totalActiveStudents) * 100) : 0}%` }} />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold text-slate-600">
+            <span>🟡 Gaadi: {transportStudentsCount} ({totalActiveStudents ? Math.round((transportStudentsCount / totalActiveStudents) * 100) : 0}%)</span>
+            <span>🔵 Local: {localStudentsCount} ({totalActiveStudents ? Math.round((localStudentsCount / totalActiveStudents) * 100) : 0}%)</span>
+            <span>Kul: {totalActiveStudents}</span>
+          </div>
+        </div>
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+          <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">Class-Wise Bacche</h3>
+          <div className="mt-3 space-y-1.5">
+            {classBreakdown.filter((c) => c.count > 0).map((c) => {
+              const max = Math.max(...classBreakdown.map((x) => x.count), 1);
+              return (
+                <button key={c.cls} type="button" onClick={() => jumpToFilteredStudents({ cls: c.cls })} className="flex w-full items-center gap-2 text-left">
+                  <span className="w-20 shrink-0 truncate text-[11px] font-bold text-slate-600">{c.cls}</span>
+                  <span className="h-3.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <span className="block h-full rounded-full bg-[#0F2942]" style={{ width: `${Math.round((c.count / max) * 100)}%` }} />
+                  </span>
+                  <span className="w-8 shrink-0 text-right text-[11px] font-extrabold text-[#0F2942]">{c.count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Teacher detail drawer: biodata + performance (no salary) */}
+      {selectedTeacher && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-xs sm:items-center sm:p-6">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-6">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-slate-400">
+                  {selectedTeacher.photoData ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={selectedTeacher.photoData} alt={selectedTeacher.fullName} className="h-full w-full object-cover" />
+                  ) : (<User className="h-6 w-6" />)}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-heading truncate text-base font-extrabold text-[#0F2942]">{selectedTeacher.fullName}</h3>
+                  <p className="text-xs font-semibold text-slate-500">{selectedTeacher.teacherCode} • {selectedTeacher.roleSummary || "Teaching Faculty"}</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setSelectedTeacherId(null)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2 sm:text-[13px]">
+              {[
+                ["Subjects", selectedTeacher.subjects || "—"],
+                ["Classes", selectedTeacher.classesTaught || "—"],
+                ["Form Teacher", selectedTeacher.formTeacherClass ? `Class ${selectedTeacher.formTeacherClass}` : "—"],
+                ["Qualification", selectedTeacher.qualification || "—"],
+                ["Mobile", selectedTeacher.mobileNumber || "—"],
+                ["Address", selectedTeacher.address || "—"],
+                ["Father", selectedTeacher.fatherName || "—"],
+                ["Mother", selectedTeacher.motherName || "—"],
+              ].map(([k, v]) => (
+                <div key={k} className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-[11px] font-extrabold tracking-wide text-slate-400 uppercase">{k}</p>
+                  <p className="mt-0.5 font-bold text-[#0F2942]">{v}</p>
+                </div>
+              ))}
+            </div>
+            {teacherPerf[selectedTeacher.id] ? (
+              <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                <p className="font-heading text-sm font-extrabold text-[#0F2942]">
+                  Performance — {teacherPerf[selectedTeacher.id].overallScore}/100 ({teacherPerf[selectedTeacher.id].tier})
+                </p>
+                <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-white">
+                  <div className="h-full rounded-full bg-amber-400" style={{ width: `${Math.min(100, Math.max(0, teacherPerf[selectedTeacher.id].overallScore))}%` }} />
+                </div>
+                <p className="mt-2 text-xs leading-relaxed font-semibold text-slate-600">
+                  Punctuality {teacherPerf[selectedTeacher.id].punctualityScore}/100 • Late {teacherPerf[selectedTeacher.id].lateCount} • Half-day {teacherPerf[selectedTeacher.id].earlyCount} • Full-day leave {teacherPerf[selectedTeacher.id].totalFullDayLeaves}
+                  {teacherPerf[selectedTeacher.id].resultPassPct !== null ? ` • Result pass ${teacherPerf[selectedTeacher.id].resultPassPct}%` : ""}
+                  {teacherPerf[selectedTeacher.id].resultAvgPct !== null ? ` • Average ${teacherPerf[selectedTeacher.id].resultAvgPct}%` : ""}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs font-semibold text-slate-500">Performance jaankari load ho rahi hai ya abhi uplabdh nahi hai.</p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a href={`tel:${selectedTeacher.mobileNumber}`} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-400"><Phone className="h-4 w-4" /> Call Karein</a>
+              <button type="button" onClick={() => { setSelectedTeacherId(null); onNavigate?.("staff-performance"); }} className="inline-flex h-10 items-center rounded-xl border border-slate-200 px-4 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50">Poori Staff Performance →</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Student Marks Card Modal */}
       {reportCardStudent && (

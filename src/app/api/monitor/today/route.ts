@@ -1,0 +1,80 @@
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+import { privateJson } from "@/lib/http";
+import {
+  getAuthorizedTeacher,
+  hasSchoolWideMonitoringAccess,
+} from "@/lib/teacher-authz";
+
+export const dynamic = "force-dynamic";
+
+function todayIst(): string {
+  const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+  return ist.toISOString().slice(0, 10);
+}
+
+export async function GET() {
+  const session = await getSession();
+  if (!session) {
+    return privateJson({ error: "Unauthorized." }, { status: 401 });
+  }
+  const authz = await getAuthorizedTeacher(session);
+  if (!authz || !hasSchoolWideMonitoringAccess(authz)) {
+    return privateJson({ error: "Monitor access required." }, { status: 403 });
+  }
+
+  const date = todayIst();
+  const [teachers, approvedLeaves, adjustments, pendingLeaves, pendingStudentsCount] =
+    await Promise.all([
+      prisma.teacher.findMany({
+        where: { isActive: true },
+        select: { id: true, fullName: true },
+      }),
+      prisma.teacherLeave.findMany({
+        where: { status: "Approved", fromDate: { lte: date }, toDate: { gte: date } },
+        select: { teacherId: true, teacherName: true, leaveType: true, totalDays: true },
+      }),
+      prisma.teacherSalaryAdjustment.findMany({
+        where: { entryDate: date, kind: { in: ["FULL_DAY", "LATE_ENTRY", "HALF_DAY"] } },
+        select: { teacherId: true, kind: true, departureTime: true },
+      }),
+      prisma.teacherLeave.findMany({
+        where: { status: "Pending" },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: { id: true, teacherName: true, leaveType: true, fromDate: true, toDate: true },
+      }),
+      prisma.student.count({ where: { status: "Pending" } }),
+    ]);
+
+  const nameById = new Map(teachers.map((t) => [t.id, t.fullName]));
+  const absentMap = new Map<string, { teacherId: string; teacherName: string; detail: string }>();
+  for (const lv of approvedLeaves) {
+    absentMap.set(lv.teacherId, {
+      teacherId: lv.teacherId,
+      teacherName: lv.teacherName,
+      detail: `Approved ${lv.leaveType} (${lv.totalDays}d)`,
+    });
+  }
+  const lateOrHalf: { teacherId: string; teacherName: string; kind: string; detail: string }[] = [];
+  for (const adj of adjustments) {
+    const teacherName = nameById.get(adj.teacherId) || "Staff Member";
+    if (adj.kind === "FULL_DAY") {
+      if (!absentMap.has(adj.teacherId)) {
+        absentMap.set(adj.teacherId, { teacherId: adj.teacherId, teacherName, detail: "Marked Full-Day Absent" });
+      }
+    } else {
+      lateOrHalf.push({ teacherId: adj.teacherId, teacherName, kind: adj.kind, detail: adj.departureTime || "" });
+    }
+  }
+  const absent = Array.from(absentMap.values());
+  return privateJson({
+    date,
+    totalTeachers: teachers.length,
+    presentCount: Math.max(0, teachers.length - absent.length),
+    absent,
+    lateOrHalf,
+    pendingLeaves,
+    pendingStudentsCount,
+  });
+}

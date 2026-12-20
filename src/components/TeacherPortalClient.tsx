@@ -550,7 +550,7 @@ export function TeacherPortalClient({
 
   const canAccessSchoolMonitor = useMemo(() => {
     if (!activeTeacher) return false;
-    return /principal|office|admin|record|fee/i.test(activeTeacher.roleSummary || "");
+    return /principal|office|admin|record|fee|monitor/i.test(activeTeacher.roleSummary || "");
   }, [activeTeacher]);
 
   const canManageFinance = useMemo(() => {
@@ -1950,7 +1950,7 @@ export function TeacherPortalClient({
                     onClick: () => setActiveTab("certificates"),
                   });
                 }
-                if (canAccessSchoolMonitor || canMonitorFinance) {
+                if (!canAccessSchoolMonitor && canMonitorFinance) {
                   quickTiles.push({
                     key: "admissions",
                     label: "Admissions",
@@ -1960,7 +1960,7 @@ export function TeacherPortalClient({
                     onClick: () => setActiveTab("admissions"),
                   });
                 }
-                if (canMonitorFinance) {
+                if (!canAccessSchoolMonitor && canMonitorFinance) {
                   quickTiles.push({
                     key: "finance",
                     label: "Fees & Budget",
@@ -1972,7 +1972,7 @@ export function TeacherPortalClient({
                     onClick: () => setActiveTab("finance"),
                   });
                 }
-                if (canAccessSchoolMonitor || canMonitorFinance) {
+                if (!canAccessSchoolMonitor && canMonitorFinance) {
                   quickTiles.push({
                     key: "payroll",
                     label: "Staff Payroll",
@@ -1984,27 +1984,36 @@ export function TeacherPortalClient({
                     onClick: () => setActiveTab("payroll"),
                   });
                 }
-                if (canAccessSchoolMonitor) {
-                  quickTiles.push({
-                    key: "monitoring",
-                    label: "School Monitor",
-                    sub: "Live school strength & logs",
-                    icon: BarChart3,
-                    color: "bg-blue-700 text-white",
-                    onClick: () => setActiveTab("monitoring"),
-                  });
-                  quickTiles.push({
-                    key: "staff-performance",
-                    label: "Staff Performance",
-                    sub: "Teacher results & punctuality",
-                    icon: TrendingUp,
-                    color: "bg-indigo-700 text-white",
-                    onClick: () => setActiveTab("staff-performance"),
-                  });
-                }
-
                 return (
                   <>
+                    {canAccessSchoolMonitor &&
+                      (pendingLeavesCount > 0 || pendingStudents.length > 0) && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("monitoring")}
+                          className="no-print flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-left shadow-xs transition-colors hover:bg-amber-100"
+                        >
+                          <span>
+                            <span className="font-heading block text-sm font-extrabold text-[#0F2942]">
+                              Aaj dhyaan dein
+                            </span>
+                            <span className="mt-0.5 block text-xs font-semibold text-slate-600">
+                              {pendingLeavesCount > 0
+                                ? `${pendingLeavesCount} leave approval pending`
+                                : ""}
+                              {pendingLeavesCount > 0 && pendingStudents.length > 0
+                                ? " • "
+                                : ""}
+                              {pendingStudents.length > 0
+                                ? `${pendingStudents.length} student approval pending`
+                                : ""}
+                            </span>
+                          </span>
+                          <span className="shrink-0 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-extrabold text-amber-400">
+                            Monitor kholein →
+                          </span>
+                        </button>
+                      )}
                     <div className="no-print grid grid-cols-2 gap-2.5 lg:grid-cols-4">
                       <button
                         type="button"
@@ -3002,6 +3011,7 @@ export function TeacherPortalClient({
           isAdminViewer={role === "admin"}
           activeTeacherId={activeTeacher.id}
           onSelectTeacher={selectActiveTeacher}
+          onNavigate={(tab) => setActiveTab(tab)}
         />
       )}
 

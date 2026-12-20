@@ -78,7 +78,9 @@ export function hasSchoolWideMonitoringAccess(
     role === "principal" ||
     role.includes("principal") ||
     role.includes("record") ||
-    role.includes("fee")
+    role.includes("fee") ||
+    role.includes("office") ||
+    role.includes("monitor")
   );
 }
 
