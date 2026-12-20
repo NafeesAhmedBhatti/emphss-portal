@@ -1984,25 +1984,6 @@ export function TeacherPortalClient({
                           </span>
                         </button>
                       )}
-                    {canAccessSchoolMonitor && (
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("monitoring")}
-                        className="no-print flex w-full items-center justify-between gap-3 rounded-2xl bg-[#0F2942] p-4 text-left shadow-xs transition-colors hover:bg-[#163B5E]"
-                      >
-                        <span>
-                          <span className="font-heading block text-sm font-extrabold text-white sm:text-base">
-                            School Monitor
-                          </span>
-                          <span className="mt-0.5 block text-xs font-semibold text-amber-200">
-                            The whole school at a glance — today's staff, students and transport
-                          </span>
-                        </span>
-                        <span className="shrink-0 rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold text-[#0F2942]">
-                          Open Monitor →
-                        </span>
-                      </button>
-                    )}
                     <div className="no-print grid grid-cols-2 gap-2.5 lg:grid-cols-4">
                       <div
                         className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs"
@@ -2015,15 +1996,17 @@ export function TeacherPortalClient({
                             <BookOpen className="h-3.5 w-3.5" />
                           </span>
                         </div>
-                        <p className="mt-1.5 text-sm font-extrabold break-words text-[#0F2942]">
+                        <p className="mt-1.5 truncate text-sm font-extrabold text-[#0F2942]">
                           {activeTeacher.formTeacherClass
                             ? `Class ${activeTeacher.formTeacherClass}`
-                            : activeTeacher.roleSummary || "Teaching Faculty"}
+                            : (activeTeacher.roleSummary || "Teaching Faculty").split("—")[0].trim()}
                         </p>
-                        <p className="mt-0.5 text-xs font-bold text-sky-700">
+                        <p className="mt-0.5 truncate text-xs font-bold text-sky-700">
                           {activeTeacher.formTeacherClass
                             ? `${classStudentCount} Students in my class`
-                            : activeTeacher.classesTaught || "School Office"}
+                            : activeTeacher.classesTaught
+                              ? `Class ${activeTeacher.classesTaught.split(",")[0].trim()}`
+                              : "School Office"}
                         </p>
                       </div>
 

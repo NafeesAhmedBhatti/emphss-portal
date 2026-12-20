@@ -126,9 +126,13 @@ export default async function TeacherDashboardPage({
       })
     : [];
 
+  // Photos now live in Cloudflare R2: keep the small media URL so search and
+  // directory cards can show the student's photo. Legacy base64 values are
+  // still dropped here to keep the initial payload fast.
   const activeStudents = rawActiveStudents.map((s) => ({
     ...s,
-    photoData: null,
+    photoData:
+      s.photoData && !s.photoData.startsWith("data:") ? s.photoData : null,
   }));
 
   const adminRequestedTeacherId =
@@ -164,7 +168,7 @@ export default async function TeacherDashboardPage({
       }
       return {
         ...t,
-        photoData: t.id === primaryTeacherId ? t.photoData : null,
+        photoData: t.id === primaryTeacherId || (t.photoData && !t.photoData.startsWith("data:")) ? t.photoData : null,
         hasPin,
         hasEnrollmentCode,
         createdAt: t.createdAt.toISOString(),

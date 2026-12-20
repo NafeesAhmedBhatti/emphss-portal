@@ -202,7 +202,7 @@ export function AdminStudent360Drawer({
                     : "text-slate-600 hover:text-[#0F2942]"
                 }`}
               >
-                Fees ({data.feeSummary.totalDue > 0 ? `₹${data.feeSummary.totalDue}` : "Clear"})
+                Fee Card
               </button>
               <button
                 type="button"
@@ -213,7 +213,7 @@ export function AdminStudent360Drawer({
                     : "text-slate-600 hover:text-[#0F2942]"
                 }`}
               >
-                Results ({data.exams.length})
+                Award Rolls ({data.exams.length})
               </button>
             </div>
 
@@ -317,6 +317,17 @@ export function AdminStudent360Drawer({
                   </div>
                 </div>
 
+                {data.feeSummary.totalBilled > 0 && (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+                    <div className="flex items-center justify-between text-[11px] font-extrabold">
+                      <span className="text-slate-500 uppercase">Fee Progress</span>
+                      <span className="text-[#0F2942]">{Math.min(100, Math.round((data.feeSummary.totalPaid / data.feeSummary.totalBilled) * 100))}% paid</span>
+                    </div>
+                    <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, Math.round((data.feeSummary.totalPaid / data.feeSummary.totalBilled) * 100))}%` }} />
+                    </div>
+                  </div>
+                )}
                 {data.feeSummary.payments.length > 0 ? (
                   <div className="space-y-2">
                     <p className="text-[10.5px] font-extrabold text-slate-500 uppercase">
@@ -369,6 +380,15 @@ export function AdminStudent360Drawer({
                         <span className="rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-300">
                           {ex.obtained}/{ex.maxTotal} ({ex.pct}%)
                         </span>
+                      </div>
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] font-extrabold">
+                          <span className="text-slate-500 uppercase">Progress</span>
+                          <span className="text-[#0F2942]">{ex.pct}%</span>
+                        </div>
+                        <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-200/70">
+                          <div className="h-full rounded-full bg-amber-500" style={{ width: `${Math.min(100, ex.pct)}%` }} />
+                        </div>
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">
                         {ex.subjects.map((sub) => (
