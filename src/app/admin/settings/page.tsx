@@ -100,6 +100,7 @@ export default async function AdminSettingsPage() {
     <AdminSettingsClient
       initialNotices={serializedNotices}
       hasTeacherPasscode={Boolean(settings?.teacherAccessHash)}
+      initialCurrentSession={settings?.currentSession ?? "2026-27"}
       initialRegistrationOpen={settings?.registrationOpen ?? true}
       initialTeacherRegistrationOpen={settings?.teacherRegistrationOpen ?? true}
       initialAdmissionsOpen={settings?.admissionsOpen ?? false}

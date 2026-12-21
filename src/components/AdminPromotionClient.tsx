@@ -322,9 +322,8 @@ export function AdminPromotionClient({
           </p>
           <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-200">
             <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
-            Auto-Scheduled: Every year on 1st February, Admissions open
-            automatically, all students advance to the next class, and all 5
-            exams (U1–T2) unlock for the new session.
+            Admin-Controlled: Switch sessions or promote students anytime — all
+            previous session results &amp; Hall of Fame toppers stay preserved.
           </p>
         </div>
 

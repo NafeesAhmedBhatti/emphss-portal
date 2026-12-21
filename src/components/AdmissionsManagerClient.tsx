@@ -40,6 +40,8 @@ interface AdmissionItem {
 
 interface ActorInfo {
   isAdmin: boolean;
+  isPrincipal?: boolean;
+  canToggleOpen?: boolean;
   canApprove: boolean;
   canEdit: boolean;
   actorName: string;
@@ -88,6 +90,9 @@ export function AdmissionsManagerClient({
       }
       setItems(data.enquiries || []);
       setActor(data.actor || null);
+      if (typeof data.admissionsOpen === "boolean") {
+        setAdmissionsOpen(data.admissionsOpen);
+      }
     } catch {
       setError("Network error while loading admissions.");
     } finally {
@@ -245,102 +250,89 @@ export function AdmissionsManagerClient({
 
   return (
     <div className="space-y-5">
-      {/* Clean Navy Header with Inline Admissions OPEN/CLOSE Control */}
-      <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133352] to-[#0B1F33] p-4 text-white shadow-sm sm:p-6">
-        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-[#0F2942] shadow-xs sm:h-11 sm:w-11">
-              <UserPlus className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-amber-300 uppercase">
-                  Session {admissionSession}
-                </span>
-                {actor && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-200">
-                    <ShieldCheck className="h-3 w-3 text-amber-300" />
-                    {actor.canEdit ? "Full Access" : "Approve Only"}
-                  </span>
-                )}
-              </div>
-              <h1 className="font-heading mt-1 text-lg font-extrabold sm:text-2xl">
-                Admissions Management
-              </h1>
-            </div>
-          </div>
-
-          {/* Inline Admissions OPEN / CLOSED Control Bar */}
-          <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2.5 backdrop-blur-xs lg:w-auto">
-            <div className="flex items-center gap-2.5">
-              {admissionsOpen ? (
-                <Unlock className="h-4 w-4 shrink-0 text-emerald-300" />
-              ) : (
-                <Lock className="h-4 w-4 shrink-0 text-rose-300" />
-              )}
-              <div>
-                <p className="text-[10px] font-bold tracking-wider text-slate-300 uppercase">
-                  Admission Form
-                </p>
-                <p
-                  className={`text-xs font-extrabold ${
-                    admissionsOpen ? "text-emerald-300" : "text-rose-300"
-                  }`}
-                >
-                  {admissionsOpen ? "OPEN" : "CLOSED"}
-                </p>
-              </div>
-            </div>
-
-            {actor?.canEdit && (
-              <button
-                type="button"
-                disabled={togglingOpen}
-                onClick={handleToggleAdmissions}
-                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold text-white shadow-xs transition-colors ${
+      {/* Sleek Compact Admissions Header (Open/Close restricted strictly to Admin & Principal) */}
+      <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133352] to-[#0B1F33] p-4 text-white shadow-sm sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
+                Session {admissionSession}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
                   admissionsOpen
-                    ? "bg-rose-600 hover:bg-rose-500"
-                    : "bg-emerald-600 hover:bg-emerald-500"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-white/10 text-slate-200"
                 }`}
               >
-                {togglingOpen && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {admissionsOpen ? "Close" : "Open"}
-              </button>
-            )}
+                {admissionsOpen ? (
+                  <Unlock className="h-2.5 w-2.5" />
+                ) : (
+                  <Lock className="h-2.5 w-2.5" />
+                )}
+                {admissionsOpen ? "Admissions Open" : "Admissions Closed"}
+              </span>
+            </div>
+            <h1 className="font-heading mt-1.5 text-lg font-extrabold tracking-tight text-white sm:text-xl">
+              Admissions Desk
+            </h1>
           </div>
+
+          {/* Open / Close Toggle — Visible ONLY to Admin & Principal (NEVER Khalid Sir / Record Section) */}
+          {actor?.canToggleOpen && (
+            <button
+              type="button"
+              disabled={togglingOpen}
+              onClick={handleToggleAdmissions}
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold text-white shadow-xs transition-colors ${
+                admissionsOpen
+                  ? "bg-rose-600 hover:bg-rose-500"
+                  : "bg-emerald-600 hover:bg-emerald-500"
+              }`}
+            >
+              {togglingOpen ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : admissionsOpen ? (
+                <Lock className="h-3.5 w-3.5" />
+              ) : (
+                <Unlock className="h-3.5 w-3.5" />
+              )}
+              <span>{admissionsOpen ? "Close Admissions" : "Open Admissions"}</span>
+            </button>
+          )}
         </div>
 
-        {/* 4 Summary KPIs */}
-        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <div className="rounded-2xl bg-white/10 p-3">
-            <p className="text-[10px] font-bold tracking-wider text-slate-300 uppercase">
-              Total Enquiries
+        {/* Clean 4-Column KPI Divider Strip */}
+        <div className="mt-3.5 grid grid-cols-4 divide-x divide-white/15 rounded-2xl border border-white/12 bg-white/8 py-2.5 text-center">
+          <div className="px-1">
+            <p className="whitespace-nowrap text-[9.5px] font-bold text-slate-300 uppercase">
+              Total
             </p>
-            <p className="font-heading mt-0.5 text-xl font-extrabold text-white">
+            <p className="font-heading mt-0.5 text-base font-extrabold text-white sm:text-lg">
               {counts.total}
             </p>
           </div>
-          <div className="rounded-2xl bg-white/10 p-3">
-            <p className="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
-              Pending Review
+          <div className="px-1">
+            <p className="whitespace-nowrap text-[9.5px] font-bold text-amber-300 uppercase">
+              Pending
             </p>
-            <p className="font-heading mt-0.5 text-xl font-extrabold text-amber-300">
+            <p className="font-heading mt-0.5 text-base font-extrabold text-amber-300 sm:text-lg">
               {counts.pending}
             </p>
           </div>
-          <div className="rounded-2xl bg-white/10 p-3">
-            <p className="text-[10px] font-bold tracking-wider text-emerald-300 uppercase">
+          <div className="px-1">
+            <p className="whitespace-nowrap text-[9.5px] font-bold text-emerald-300 uppercase">
               Approved
             </p>
-            <p className="font-heading mt-0.5 text-xl font-extrabold text-emerald-300">
+            <p className="font-heading mt-0.5 text-base font-extrabold text-emerald-300 sm:text-lg">
               {counts.approved}
             </p>
           </div>
-          <div className="rounded-2xl bg-white/10 p-3">
-            <p className="text-[10px] font-bold tracking-wider text-sky-300 uppercase">
-              Van Requested
+          <div className="px-1">
+            <p className="whitespace-nowrap text-[9.5px] font-bold text-sky-300 uppercase">
+              Van Req
             </p>
-            <p className="font-heading mt-0.5 text-xl font-extrabold text-sky-300">
+            <p className="font-heading mt-0.5 text-base font-extrabold text-sky-300 sm:text-lg">
               {counts.transport}
             </p>
           </div>
@@ -361,9 +353,9 @@ export function AdmissionsManagerClient({
         </div>
       )}
 
-      {/* Filter & Search Bar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-1.5">
+      {/* Filter & Search Bar — Strictly 1 Single Row for All / Pending / Approved / Rejected */}
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 sm:w-auto sm:min-w-[330px]">
           {(
             [
               { key: "ALL", label: `All (${counts.total})` },
@@ -376,7 +368,7 @@ export function AdmissionsManagerClient({
               key={tab.key}
               type="button"
               onClick={() => setStatusFilter(tab.key)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition-colors ${
+              className={`whitespace-nowrap rounded-lg px-1.5 py-1.5 text-center text-[10.5px] sm:text-xs font-extrabold transition-colors ${
                 statusFilter === tab.key
                   ? "bg-[#0F2942] text-amber-300"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"

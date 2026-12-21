@@ -219,7 +219,9 @@ export async function GET(request: Request) {
       return privateJson({ student: null, exams: [], isStaffViewer });
     }
     student = foundStu;
-    currentSession = settings?.currentSession ?? foundStu.academicYear ?? "2026-27";
+    const defaultSess = settings?.currentSession ?? foundStu.academicYear ?? "2026-27";
+    const reqSess = (searchParams.get("session") || "").trim();
+    currentSession = /^\d{4}-\d{2}$/.test(reqSess) ? reqSess : defaultSess;
   }
 
   // Enforce strict class-level authorization for teacher viewers:
@@ -254,14 +256,36 @@ export async function GET(request: Request) {
     }
   }
 
-  const awardRolls = await prisma.awardRoll.findMany({
-    where: {
-      className: student.currentClass,
-      session: currentSession,
-      // IMPORTANT: Students can ONLY receive published exams! Teachers/Admin can preview drafts too.
-      ...(isStaffViewer ? {} : { isPublished: true }),
-    },
-  });
+  const [awardRolls, distinctSessions] = await Promise.all([
+    prisma.awardRoll.findMany({
+      where: {
+        className: student.currentClass,
+        session: currentSession,
+        // IMPORTANT: Students can ONLY receive published exams! Teachers/Admin can preview drafts too.
+        ...(isStaffViewer ? {} : { isPublished: true }),
+      },
+    }),
+    prisma.awardRoll.findMany({
+      where: {
+        ...(isStaffViewer ? {} : { isPublished: true }),
+      },
+      distinct: ["session"],
+      select: { session: true },
+      orderBy: { session: "desc" },
+      take: 10,
+    }),
+  ]);
+
+  const stuSessionSet = new Set<string>([currentSession]);
+  if (student.academicYear && /^\d{4}-\d{2}$/.test(student.academicYear)) {
+    stuSessionSet.add(student.academicYear);
+  }
+  for (const r of distinctSessions) {
+    if (/^\d{4}-\d{2}$/.test(r.session)) stuSessionSet.add(r.session);
+  }
+  const availableSessions = Array.from(stuSessionSet).sort((a, b) =>
+    b.localeCompare(a)
+  );
 
   const defaultSubjects = getSubjectsForClass(student.currentClass);
   const exams: ExamReportCard[] = [];
@@ -395,6 +419,7 @@ export async function GET(request: Request) {
       photoData: student.status === "Pending" ? null : student.photoData,
     },
     session: currentSession,
+    availableSessions,
     defaultSubjects,
     isStaffViewer,
     exams,

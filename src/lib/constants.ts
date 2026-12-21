@@ -137,25 +137,17 @@ export const ALL_EXAM_DEFINITIONS = [
 ] as const;
 
 /**
- * Session 2026-27 has U3 & T2 remaining; from 1st February 2027 (Session 2027-28 onwards),
- * all 5 exams (U1, U2, T1, U3, T2) appear automatically across Award Rolls, Marks Cards & Hall of Fame.
+ * Session 2026-27 has U3 & T2 remaining; Session 2027-28 onwards shows all 5 exams
+ * (U1, U2, T1, U3, T2) automatically whenever that session is selected.
  */
-export function getExamOptionsForSession(
-  session: string,
-  now: Date = new Date()
-): string[] {
+export function getExamOptionsForSession(session: string): string[] {
   const match = String(session || "").match(/^(\d{4})-/);
   const startYear = match ? Number.parseInt(match[1], 10) : 2026;
-  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
-  const todayIso = ist.toISOString().slice(0, 10);
-  if (startYear >= 2027 || todayIso >= "2027-02-01") {
-    return ["U1", "U2", "T1", "U3", "T2"];
-  }
-  return ["U3", "T2"];
+  return startYear >= 2027 ? ["U1", "U2", "T1", "U3", "T2"] : ["U3", "T2"];
 }
 
-export function getExamTabsForSession(session: string, now: Date = new Date()) {
-  const allowed = new Set(getExamOptionsForSession(session, now));
+export function getExamTabsForSession(session: string) {
+  const allowed = new Set(getExamOptionsForSession(session));
   return ALL_EXAM_DEFINITIONS.filter((e) => allowed.has(e.code));
 }
 

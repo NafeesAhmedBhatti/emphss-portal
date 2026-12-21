@@ -108,28 +108,33 @@ export async function GET() {
       });
     }
 
-    // Compute live Fee Pending Balance per student (all FeeBills minus Confirmed FeePayments)
-    // so Record Section (Mr. Khalid) immediately sees if fees are cleared before issuing documents!
-    const studentIds = Array.from(new Set(items.map((r) => r.studentId)));
-    const [bills, payments] =
-      studentIds.length > 0
-        ? await Promise.all([
-            prisma.feeBill.findMany({
-              where: { studentId: { in: studentIds } },
-              select: { studentId: true, totalAmount: true, concessionAmount: true },
-            }),
-            prisma.feePayment.findMany({
-              where: {
-                studentId: { in: studentIds },
-                status: "CONFIRMED",
-              },
-              select: { studentId: true, amount: true },
-            }),
-          ])
-        : [[], []];
+    // Compute live Fee Pending Balance across ALL active school students
+    // so Record Section (Mr. Khalid) can verify fee clearance for ANY student —
+    // even if that student has NOT submitted a certificate request!
+    const [activeStudents, allBills, allPayments] = await Promise.all([
+      prisma.student.findMany({
+        where: { status: "Active" },
+        orderBy: [{ currentClass: "asc" }, { rollNumber: "asc" }, { studentName: "asc" }],
+        select: {
+          id: true,
+          referenceId: true,
+          studentName: true,
+          fatherName: true,
+          currentClass: true,
+          rollNumber: true,
+        },
+      }),
+      prisma.feeBill.findMany({
+        select: { studentId: true, totalAmount: true, concessionAmount: true },
+      }),
+      prisma.feePayment.findMany({
+        where: { status: "CONFIRMED" },
+        select: { studentId: true, amount: true },
+      }),
+    ]);
 
     const billedByStu = new Map<string, number>();
-    for (const b of bills) {
+    for (const b of allBills) {
       const net = Math.max(0, (b.totalAmount || 0) - (b.concessionAmount || 0));
       billedByStu.set(
         b.studentId,
@@ -138,26 +143,31 @@ export async function GET() {
     }
 
     const paidByStu = new Map<string, number>();
-    for (const p of payments) {
+    for (const p of allPayments) {
       paidByStu.set(
         p.studentId,
         (paidByStu.get(p.studentId) || 0) + (p.amount || 0)
       );
     }
 
-    const pendingByStudent = new Map<string, number>();
-    for (const sid of studentIds) {
-      const pending = Math.max(
-        0,
-        (billedByStu.get(sid) || 0) - (paidByStu.get(sid) || 0)
-      );
-      pendingByStudent.set(sid, pending);
-    }
+    const getPendingFor = (sid: string) =>
+      Math.max(0, (billedByStu.get(sid) || 0) - (paidByStu.get(sid) || 0));
+
+    const studentFeeRoster = activeStudents.map((s) => ({
+      studentId: s.id,
+      refId: s.referenceId,
+      name: s.studentName,
+      fatherName: s.fatherName,
+      className: s.currentClass,
+      rollNumber: s.rollNumber,
+      dueAmount: getPendingFor(s.id),
+    }));
 
     return privateJson({
       role: staffSession.role,
+      studentFeeRoster,
       items: items.map((r) => {
-        const feePendingAmount = pendingByStudent.get(r.studentId) || 0;
+        const feePendingAmount = getPendingFor(r.studentId);
         return {
           ...r,
           feePendingAmount,

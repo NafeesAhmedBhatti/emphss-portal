@@ -110,7 +110,8 @@ const CACHE_TTL_MS = 60_000; // 60 seconds
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const requestedExam = (searchParams.get("examName") || "").trim().toUpperCase();
-  const cacheKey = requestedExam || "DEFAULT";
+  const requestedSession = (searchParams.get("session") || "").trim();
+  const cacheKey = `${requestedSession || "AUTO"}::${requestedExam || "DEFAULT"}`;
 
   const now = Date.now();
   if (memoryCache && memoryCache.key === cacheKey && now - memoryCache.timestamp < CACHE_TTL_MS) {
@@ -123,11 +124,39 @@ export async function GET(request: Request) {
     });
   }
 
-  const settings = await prisma.schoolSettings.findUnique({
-    where: { id: "main" },
-    select: { currentSession: true },
-  });
-  const currentSession = settings?.currentSession ?? getCurrentAcademicSession();
+  const [settings, distinctPublishedSessions] = await Promise.all([
+    prisma.schoolSettings.findUnique({
+      where: { id: "main" },
+      select: { currentSession: true },
+    }),
+    prisma.awardRoll.findMany({
+      where: {
+        isPublished: true,
+        className: { in: [...HALL_OF_FAME_CLASSES] },
+      },
+      distinct: ["session"],
+      select: { session: true },
+      orderBy: { session: "desc" },
+      take: 10,
+    }),
+  ]);
+  const activeSchoolSession =
+    settings?.currentSession ?? getCurrentAcademicSession();
+  const availableSessions = distinctPublishedSessions
+    .map((r) => r.session)
+    .filter((s) => /^\d{4}-\d{2}$/.test(s))
+    .sort((a, b) => b.localeCompare(a));
+
+  // Smart Hall of Fame Rule: NEVER wipe previous year's toppers when a new session opens!
+  // Default to the latest session that ACTUALLY has published results.
+  const currentSession =
+    requestedSession && /^\d{4}-\d{2}$/.test(requestedSession)
+      ? requestedSession
+      : availableSessions[0] || activeSchoolSession;
+
+  if (!availableSessions.includes(currentSession)) {
+    availableSessions.unshift(currentSession);
+  }
 
   // Fetch all published award rolls for Classes 1st to 10th in current session
   const allPublishedRolls = await prisma.awardRoll.findMany({
@@ -165,6 +194,7 @@ export async function GET(request: Request) {
   if (rollsForExam.length === 0 || isU3Incomplete) {
     return privateJson({
       session: currentSession,
+      availableSessions,
       examName: activeExam,
       examFullLabel:
         EXAM_FULL_LABELS[activeExam] || `Examination (${activeExam})`,
@@ -353,6 +383,7 @@ export async function GET(request: Request) {
 
   const responsePayload = {
     session: currentSession,
+    availableSessions,
     examName: activeExam,
     examFullLabel:
       EXAM_FULL_LABELS[activeExam] || `Examination (${activeExam})`,

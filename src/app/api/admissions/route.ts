@@ -99,6 +99,8 @@ export async function GET() {
 
   const actorPayload = {
     isAdmin: access.actor.isAdmin,
+    isPrincipal: access.actor.isPrincipal,
+    canToggleOpen: access.actor.isAdmin || access.actor.isPrincipal,
     canApprove: access.actor.canApprove,
     canEdit: access.actor.canEdit,
     actorName: access.actor.actorName,
@@ -106,13 +108,23 @@ export async function GET() {
   };
 
   if (isLocalFeeSandboxEnabled()) {
-    return privateJson({ enquiries: readLocalEnquiries(), actor: actorPayload });
+    return privateJson({
+      enquiries: readLocalEnquiries(),
+      actor: actorPayload,
+      admissionsOpen: true,
+    });
   }
 
-  const rows = await prisma.admissionEnquiry.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 500,
-  });
+  const [rows, settings] = await Promise.all([
+    prisma.admissionEnquiry.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 500,
+    }),
+    prisma.schoolSettings.findUnique({
+      where: { id: "main" },
+      select: { admissionsOpen: true },
+    }),
+  ]);
 
   const enquiries: AdmissionEnquiryRecord[] = rows.map((r) => ({
     id: r.id,
@@ -131,7 +143,11 @@ export async function GET() {
     createdAt: r.createdAt.toISOString(),
   }));
 
-  return privateJson({ enquiries, actor: actorPayload });
+  return privateJson({
+    enquiries,
+    actor: actorPayload,
+    admissionsOpen: Boolean(settings?.admissionsOpen),
+  });
 }
 
 export async function POST(request: NextRequest) {

@@ -92,8 +92,8 @@ export default async function RecordOfficePage() {
                 </h2>
                 <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
                   The Official Admission Form for Session {admissionSession} will
-                  automatically unlock for download on <strong>1st February</strong>{" "}
-                  when new admissions open.
+                  become available to download once admissions are opened by the
+                  school administration.
                 </p>
               </div>
             </div>

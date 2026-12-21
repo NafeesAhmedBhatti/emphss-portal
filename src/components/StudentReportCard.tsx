@@ -725,6 +725,8 @@ export function StudentReportCard({
   const [loading, setLoading] = useState(true);
   const [student, setStudent] = useState<ReportCardStudent | null>(null);
   const [session, setSession] = useState(() => getCurrentAcademicSession());
+  const [selectedSession, setSelectedSession] = useState<string>("");
+  const [availableSessions, setAvailableSessions] = useState<string[]>([]);
   const [defaultSubjects, setDefaultSubjects] = useState<string[]>([]);
   const [isStaffViewer, setIsStaffViewer] = useState(false);
   const [exams, setExams] = useState<ExamReportCard[]>([]);
@@ -744,9 +746,11 @@ export function StudentReportCard({
           typeof window !== "undefined"
             ? window.localStorage.getItem("emphss_student_token")
             : null;
-        const url = referenceId
-          ? `/api/students/results?referenceId=${encodeURIComponent(referenceId)}`
-          : "/api/students/results";
+        const params = new URLSearchParams();
+        if (referenceId) params.set("referenceId", referenceId);
+        if (selectedSession) params.set("session", selectedSession);
+        const qs = params.toString();
+        const url = qs ? `/api/students/results?${qs}` : "/api/students/results";
         const res = await fetch(url, {
           cache: "no-store",
           headers: savedToken ? { "x-emphss-student-token": savedToken } : {},
@@ -757,6 +761,11 @@ export function StudentReportCard({
           setStudent(data.student);
           const resolvedSession = data.session || getCurrentAcademicSession();
           setSession(resolvedSession);
+          if (Array.isArray(data.availableSessions) && data.availableSessions.length > 0) {
+            setAvailableSessions(data.availableSessions);
+          } else {
+            setAvailableSessions([resolvedSession]);
+          }
           setDefaultSubjects(data.defaultSubjects || []);
           setIsStaffViewer(Boolean(data.isStaffViewer));
           const tabsForSession = getExamTabsForSession(resolvedSession);
@@ -790,7 +799,7 @@ export function StudentReportCard({
     return () => {
       active = false;
     };
-  }, [referenceId]);
+  }, [referenceId, selectedSession]);
 
   const activeExam: ExamReportCard = useMemo(() => {
     const found = exams.find((e) => e.examName === selectedExamCode);
@@ -910,15 +919,34 @@ export function StudentReportCard({
     <div className="space-y-4">
       {/* Exam Selector Tabs (U3 & T2) */}
       <div className="no-print rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs">
-        <div className="mb-2 flex items-center justify-between px-1">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
           <span className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
             Select Examination Term
           </span>
-          <span className="text-[11px] font-semibold text-amber-700">
-            Session {session}
-          </span>
+          {availableSessions.length > 1 ? (
+            <select
+              aria-label="Select Academic Session"
+              value={selectedSession || session}
+              onChange={(e) => setSelectedSession(e.target.value)}
+              className="rounded-lg border border-amber-300 bg-amber-50/70 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942]"
+            >
+              {availableSessions.map((s) => (
+                <option key={s} value={s}>
+                  Session {s}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-[11px] font-semibold text-amber-700">
+              Session {session}
+            </span>
+          )}
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div
+          className={`grid gap-2 ${
+            examTabs.length > 2 ? "grid-cols-3 sm:grid-cols-5" : "grid-cols-2"
+          }`}
+        >
           {examTabs.map((tab) => {
             const match = exams.find((e) => e.examName === tab.code);
             const hasMarks = (match?.enteredCount ?? 0) > 0;

@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     getAuthorizedTeacher(session),
     prisma.schoolSettings.findUnique({
       where: { id: "main" },
-      select: { currentSession: true },
+      select: { currentSession: true, admissionsOpen: true },
     }),
   ]);
   if (!authz) {
@@ -57,9 +57,13 @@ export async function GET(request: Request) {
     );
   }
 
-  const currentSession = settings?.currentSession ?? "2026-27";
+  const defaultSession = settings?.currentSession ?? "2026-27";
+  const requestedSession = (searchParams.get("session") || "").trim();
+  const currentSession = /^\d{4}-\d{2}$/.test(requestedSession)
+    ? requestedSession
+    : defaultSession;
 
-  const [registeredStudents, manualStudents, existingRoll] = await Promise.all([
+  const [registeredStudents, manualStudents, existingRoll, distinctRollSessions] = await Promise.all([
     prisma.student.findMany({
       where: { status: "Active", currentClass: className },
       orderBy: [{ rollNumber: "asc" }, { studentName: "asc" }],
@@ -85,7 +89,27 @@ export async function GET(request: Request) {
         },
       },
     }),
+    prisma.awardRoll.findMany({
+      distinct: ["session"],
+      select: { session: true },
+      orderBy: { session: "desc" },
+      take: 10,
+    }),
   ]);
+
+  const sessionSet = new Set<string>([defaultSession, currentSession]);
+  for (const r of distinctRollSessions) {
+    if (/^\d{4}-\d{2}$/.test(r.session)) sessionSet.add(r.session);
+  }
+  // When Admissions are open, also include the upcoming session in the dropdown (without disturbing currentSession!)
+  if (settings?.admissionsOpen) {
+    const m = defaultSession.match(/^(\d{4})-(\d{2})$/);
+    if (m) {
+      const nextY = Number.parseInt(m[1], 10) + 1;
+      sessionSet.add(`${nextY}-${String((nextY + 1) % 100).padStart(2, "0")}`);
+    }
+  }
+  const availableSessions = Array.from(sessionSet).sort((a, b) => b.localeCompare(a));
 
   const defaultSubjects = getSubjectsForClass(className);
   let subjects = defaultSubjects;
@@ -182,6 +206,7 @@ export async function GET(request: Request) {
 
   return privateJson({
     session: currentSession,
+    availableSessions,
     className,
     examName,
     section: classSection(className) || section,
@@ -274,7 +299,10 @@ export async function POST(request: Request) {
       where: { id: "main" },
       select: { currentSession: true },
     });
-    const currentSession = settings?.currentSession ?? "2026-27";
+    const bodySession = typeof body.session === "string" ? body.session.trim() : "";
+    const currentSession = /^\d{4}-\d{2}$/.test(bodySession)
+      ? bodySession
+      : settings?.currentSession ?? "2026-27";
 
     const [activeClassStudents, manualClassStudents, existingRoll] =
       await Promise.all([
@@ -506,7 +534,10 @@ export async function PUT(request: Request) {
       where: { id: "main" },
       select: { currentSession: true },
     });
-    const currentSession = settings?.currentSession ?? "2026-27";
+    const bodySession = typeof body.session === "string" ? body.session.trim() : "";
+    const currentSession = /^\d{4}-\d{2}$/.test(bodySession)
+      ? bodySession
+      : settings?.currentSession ?? "2026-27";
     const createdBy = authz.teacher?.fullName || "School Administration";
 
     const record = manualDbId

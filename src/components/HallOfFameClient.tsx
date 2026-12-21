@@ -88,10 +88,10 @@ function getClassTopperStyle(rank: 1 | 2 | 3) {
 
 export function HallOfFameClient() {
   const [session, setSession] = useState(() => getCurrentAcademicSession());
+  const [selectedSession, setSelectedSession] = useState<string>("");
+  const [availableSessions, setAvailableSessions] = useState<string[]>([]);
   const examTabs = getExamTabsForSession(session);
-  const [selectedExam, setSelectedExam] = useState<string>(
-    () => getExamTabsForSession(getCurrentAcademicSession())[0]?.code || "U3"
-  );
+  const [selectedExam, setSelectedExam] = useState<string>("U3");
   const [loading, setLoading] = useState(true);
   const [examFullLabel, setExamFullLabel] = useState("Unit Test 3 (U3)");
   const [publishedExams, setPublishedExams] = useState<string[]>([]);
@@ -104,12 +104,21 @@ export function HallOfFameClient() {
     async function loadHallOfFame() {
       setLoading(true);
       try {
+        const sessionQs = selectedSession
+          ? `&session=${encodeURIComponent(selectedSession)}`
+          : "";
         const res = await fetch(
-          `/api/hall-of-fame?examName=${encodeURIComponent(selectedExam)}`
+          `/api/hall-of-fame?examName=${encodeURIComponent(selectedExam)}${sessionQs}`
         );
         const data = await res.json();
         if (!active) return;
-        setSession(data.session || getCurrentAcademicSession());
+        const resolvedSess = data.session || getCurrentAcademicSession();
+        setSession(resolvedSess);
+        if (Array.isArray(data.availableSessions) && data.availableSessions.length > 0) {
+          setAvailableSessions(data.availableSessions);
+        } else {
+          setAvailableSessions([resolvedSess]);
+        }
         setExamFullLabel(data.examFullLabel || `Examination (${selectedExam})`);
         setPublishedExams(
           Array.isArray(data.publishedExams) ? data.publishedExams : []
@@ -132,7 +141,7 @@ export function HallOfFameClient() {
     return () => {
       active = false;
     };
-  }, [selectedExam]);
+  }, [selectedExam, selectedSession]);
 
   const visibleClassGroups =
     selectedClassFilter === "All"
@@ -171,9 +180,35 @@ export function HallOfFameClient() {
             </div>
           </div>
 
-          {/* Action + 2-Tab Exam Switcher (U3 & T2 only) */}
+          {/* Action + Session Switcher + Exam Tabs */}
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/15 bg-white/8 p-1">
+            {availableSessions.length > 1 && (
+              <select
+                aria-label="Select Hall of Fame Session"
+                value={selectedSession || session}
+                onChange={(e) => {
+                  const nextSess = e.target.value;
+                  setSelectedSession(nextSess);
+                  setSelectedClassFilter("All");
+                  const nextTabs = getExamTabsForSession(nextSess);
+                  if (!nextTabs.some((t) => t.code === selectedExam)) {
+                    setSelectedExam(nextTabs[0]?.code || "U3");
+                  }
+                }}
+                className="h-10 rounded-xl border border-amber-300/50 bg-[#0B2034] px-3 text-xs font-extrabold text-amber-200 outline-none focus:border-amber-300"
+              >
+                {availableSessions.map((s) => (
+                  <option key={s} value={s} className="bg-[#0F2942] text-white">
+                    Session {s}
+                  </option>
+                ))}
+              </select>
+            )}
+            <div
+              className={`grid gap-1.5 rounded-2xl border border-white/15 bg-white/8 p-1 ${
+                examTabs.length > 2 ? "grid-cols-3 sm:grid-cols-5" : "grid-cols-2"
+              }`}
+            >
               {examTabs.map((tab) => {
                 const isSelected = selectedExam === tab.code;
                 const isPublished = publishedExams.includes(tab.code);

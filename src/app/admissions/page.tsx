@@ -45,8 +45,8 @@ export default async function AdmissionsPage() {
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
               Online admissions and admission form downloads for Session{" "}
-              <strong>{admissionSession}</strong> are currently closed. New
-              admissions open automatically on <strong>1st February</strong>.
+              <strong>{admissionSession}</strong> are currently closed by the
+              school administration. Please check back once admissions open.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2.5">
               <Link

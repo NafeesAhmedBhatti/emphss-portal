@@ -60,8 +60,10 @@ export default function RecordCertificateQueuePanel() {
     Array<{
       studentId: string;
       name: string;
+      fatherName?: string;
       refId: string;
       className: string;
+      rollNumber?: number;
       dueAmount: number;
     }>
   >([]);
@@ -69,38 +71,13 @@ export default function RecordCertificateQueuePanel() {
   async function load() {
     setLoading(true);
     try {
-      const [res, billsRes] = await Promise.all([
-        fetch("/api/certificates", { cache: "no-store" }),
-        fetch("/api/fees/bills?month=ALL", { cache: "no-store" }),
-      ]);
+      const res = await fetch("/api/certificates", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setItems(Array.isArray(data.items) ? data.items : []);
-      }
-      if (billsRes.ok) {
-        const bData = await billsRes.json();
-        const byStu = new Map<
-          string,
-          {
-            studentId: string;
-            name: string;
-            refId: string;
-            className: string;
-            dueAmount: number;
-          }
-        >();
-        for (const b of Array.isArray(bData.bills) ? bData.bills : []) {
-          const cur = byStu.get(b.studentId) || {
-            studentId: b.studentId,
-            name: b.studentNameSnapshot || "Student",
-            refId: b.referenceIdSnapshot || "",
-            className: b.classSnapshot || "",
-            dueAmount: 0,
-          };
-          cur.dueAmount += Number(b.dueAmount || 0);
-          byStu.set(b.studentId, cur);
+        if (Array.isArray(data.studentFeeRoster)) {
+          setStuFeeList(data.studentFeeRoster);
         }
-        setStuFeeList(Array.from(byStu.values()));
       }
     } finally {
       setLoading(false);
@@ -138,79 +115,82 @@ export default function RecordCertificateQueuePanel() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400">
-              <FileCheck2 className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                Record Office — Certificate Requests
-              </h2>
-              <p className="text-xs text-slate-500">
-                Assign Ref. No. &amp; issue Bonafide / Character / TC directly to Student IDs
-              </p>
-            </div>
-          </div>
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900">
-            {pendingItems.length} Pending
-          </span>
+      {/* Clean, Neat Certificates Header (No Clunky Square Icon Box!) */}
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 shadow-2xs sm:px-5">
+        <div className="min-w-0">
+          <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+            Certificates &amp; Fee Clearance
+          </h2>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            Verify any student&apos;s dues and manage certificate requests
+          </p>
         </div>
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900">
+          {pendingItems.length} Pending
+        </span>
       </div>
 
-      {/* Instant Student Fee Clearance Check (For Marks Card / TC / Bonafide) */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
+      {/* Any-Student Instant Fee Clearance Lookup (Works even if student has NO certificate request!) */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5 sm:p-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-              Student Fee Clearance Check (Marks Card / TC)
+              Student Fee Clearance Check
             </h3>
             <p className="text-[11px] text-slate-500">
-              Search any student to verify if their fees are cleared before issuing Marks Card or TC
+              Search any student ({stuFeeList.length} active) — no request needed
             </p>
           </div>
           <input
             type="text"
             value={feeSearch}
             onChange={(e) => setFeeSearch(e.target.value)}
-            placeholder="Search student name, ID, or class..."
-            className="w-full sm:w-64 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
+            placeholder="Search name, ID, roll no, or class..."
+            className="w-full sm:w-64 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942] focus:bg-white"
           />
         </div>
-        {feeSearch.trim().length > 0 && (
-          <div className="divide-y divide-slate-100 max-h-56 overflow-y-auto rounded-2xl border border-slate-100 bg-slate-50/50 px-3">
-            {stuFeeList
-              .filter((s) =>
-                `${s.name} ${s.refId} ${s.className}`
-                  .toLowerCase()
-                  .includes(feeSearch.trim().toLowerCase())
-              )
-              .slice(0, 12)
-              .map((s) => (
+        {feeSearch.trim().length > 0 && (() => {
+          const q = feeSearch.trim().toLowerCase();
+          const matched = stuFeeList.filter((s) =>
+            `${s.name} ${s.fatherName || ""} ${s.refId} ${s.className} ${s.rollNumber ?? ""}`
+              .toLowerCase()
+              .includes(q)
+          );
+          if (matched.length === 0) {
+            return (
+              <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-center text-xs font-semibold text-slate-500">
+                No student found matching &ldquo;{feeSearch.trim()}&rdquo;.
+              </p>
+            );
+          }
+          return (
+            <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto rounded-2xl border border-slate-200/80 bg-slate-50/40 px-3">
+              {matched.slice(0, 15).map((s) => (
                 <div
                   key={s.studentId}
-                  className="flex items-center justify-between gap-2 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 py-2.5 text-xs"
                 >
-                  <div>
-                    <span className="font-bold text-[#0F2942]">{s.name}</span>{" "}
-                    <span className="text-slate-500">
-                      ({s.className} • {s.refId})
-                    </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-extrabold text-[#0F2942]">{s.name}</p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      Class {s.className}
+                      {s.rollNumber ? ` • Roll #${s.rollNumber}` : ""} • {s.refId}
+                    </p>
                   </div>
                   {s.dueAmount === 0 ? (
-                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-800">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-800">
                       Fee Cleared ✓
                     </span>
                   ) : (
-                    <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
-                      Pending: ₹{s.dueAmount.toLocaleString("en-IN")}
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
+                      Due: ₹{s.dueAmount.toLocaleString("en-IN")}
                     </span>
                   )}
                 </div>
               ))}
-          </div>
-        )}
+            </div>
+          );
+        })()}
       </div>
 
       {loading ? (

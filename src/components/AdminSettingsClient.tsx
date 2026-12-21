@@ -84,6 +84,7 @@ type CollapsibleDrawer =
 export function AdminSettingsClient({
   initialNotices,
   hasTeacherPasscode,
+  initialCurrentSession = "2026-27",
   initialRegistrationOpen,
   initialTeacherRegistrationOpen = true,
   initialAdmissionsOpen = false,
@@ -95,6 +96,7 @@ export function AdminSettingsClient({
 }: {
   initialNotices: NoticeRecord[];
   hasTeacherPasscode?: boolean;
+  initialCurrentSession?: string;
   initialRegistrationOpen: boolean;
   initialTeacherRegistrationOpen?: boolean;
   initialAdmissionsOpen?: boolean;
@@ -136,6 +138,38 @@ export function AdminSettingsClient({
   const [teacherPasscode, setTeacherPasscode] = useState("");
   const [savingPass, setSavingPass] = useState(false);
   const [passMessage, setPassMessage] = useState("");
+
+  const [currentSession, setCurrentSession] = useState(initialCurrentSession);
+  const [savingSession, setSavingSession] = useState(false);
+  const [sessionFeedback, setSessionFeedback] = useState("");
+
+  const sessionChoices = ["2026-27", "2027-28", "2028-29", "2029-30", "2030-31"];
+  if (!sessionChoices.includes(currentSession)) {
+    sessionChoices.unshift(currentSession);
+  }
+
+  async function handleChangeSession(nextSession: string) {
+    if (nextSession === currentSession) return;
+    setSavingSession(true);
+    setSessionFeedback("");
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentSession: nextSession }),
+      });
+      if (res.ok) {
+        setCurrentSession(nextSession);
+        setSessionFeedback(
+          `Active session switched to ${nextSession}. Previous session marks & Hall of Fame remain safely preserved.`
+        );
+      } else {
+        setSessionFeedback("Unable to update active session.");
+      }
+    } finally {
+      setSavingSession(false);
+    }
+  }
 
   const [registrationOpen, setRegistrationOpen] = useState(
     initialRegistrationOpen
@@ -437,8 +471,41 @@ export function AdminSettingsClient({
           </p>
         </div>
 
-        {/* Balanced 4-Column Portal Open/Close Toggles (Mobile 1-col, Tablet 2-col, Laptop 4-col) */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+        {/* Central Academic Session + 4-Column Portal Open/Close Controls */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 space-y-3.5">
+          {/* Active Academic Session Control Row */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-[10px] font-extrabold tracking-wider text-amber-800 uppercase">
+                Active Academic Session
+              </p>
+              <p className="mt-0.5 text-xs font-semibold text-slate-700">
+                Switch active session manually when ready — previous session records, marks cards &amp; Hall of Fame toppers stay safely preserved.
+              </p>
+              {sessionFeedback && (
+                <p className="mt-1 text-[11px] font-bold text-emerald-700">
+                  {sessionFeedback}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <select
+                aria-label="Active Academic Session"
+                disabled={savingSession}
+                value={currentSession}
+                onChange={(e) => void handleChangeSession(e.target.value)}
+                className="h-9 rounded-xl border border-amber-300 bg-white px-3 text-xs font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942] disabled:opacity-60"
+              >
+                {sessionChoices.map((s) => (
+                  <option key={s} value={s}>
+                    Session {s}
+                  </option>
+                ))}
+              </select>
+              {savingSession && <Loader2 className="h-4 w-4 animate-spin text-[#0F2942]" />}
+            </div>
+          </div>
+
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {/* Student Registration Toggle */}
           <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">

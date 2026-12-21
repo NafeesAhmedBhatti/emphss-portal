@@ -66,6 +66,8 @@ export function AwardRollClient({
   const [sessionName, setSessionName] = useState(() =>
     getCurrentAcademicSession()
   );
+  const [selectedSession, setSelectedSession] = useState<string>("");
+  const [availableSessions, setAvailableSessions] = useState<string[]>([]);
   const [availableSubjects, setAvailableSubjects] = useState<string[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [students, setStudents] = useState<AwardRollStudent[]>([]);
@@ -185,10 +187,13 @@ export function AwardRollClient({
       setError("");
       setSavedMsg("");
       try {
+        const sessionQuery = selectedSession
+          ? `&session=${encodeURIComponent(selectedSession)}`
+          : "";
         const res = await fetch(
           `/api/teacher/award-roll?className=${encodeURIComponent(
             formTeacherClass
-          )}&examName=${encodeURIComponent(examName)}`
+          )}&examName=${encodeURIComponent(examName)}${sessionQuery}`
         );
         const data = await res.json();
         if (!active) return;
@@ -200,7 +205,13 @@ export function AwardRollClient({
         const loadedMax = Number(data.maxMarksPerSubject) || 50;
         const loadedPass =
           Number(data.passMarksPerSubject) || Math.ceil(loadedMax * 0.33);
-        setSessionName(data.session || getCurrentAcademicSession());
+        const resolvedSession = data.session || getCurrentAcademicSession();
+        setSessionName(resolvedSession);
+        if (Array.isArray(data.availableSessions) && data.availableSessions.length > 0) {
+          setAvailableSessions(data.availableSessions);
+        } else {
+          setAvailableSessions([resolvedSession]);
+        }
         setSection(data.section || "A");
         setMaxMarks(loadedMax);
         setMaxMarksInput(String(loadedMax));
@@ -226,7 +237,7 @@ export function AwardRollClient({
     return () => {
       active = false;
     };
-  }, [formTeacherClass, examName]);
+  }, [formTeacherClass, examName, selectedSession]);
 
   function toggleSubject(sub: string) {
     setSavedMsg("");
@@ -278,6 +289,7 @@ export function AwardRollClient({
         body: JSON.stringify({
           className: formTeacherClass,
           examName,
+          session: sessionName,
           section,
           maxMarksPerSubject: maxMarks,
           passMarksPerSubject: passMarks,
@@ -797,6 +809,33 @@ export function AwardRollClient({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           {/* 4 Uniform Exam Config Inputs */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:max-w-lg sm:flex-1">
+            {availableSessions.length > 1 && (
+              <div className="min-w-0">
+                <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
+                  Session
+                </label>
+                <CustomSelect
+                  ariaLabel="Academic Session"
+                  value={selectedSession || sessionName}
+                  onChange={(nextSess) => {
+                    if (nextSess !== (selectedSession || sessionName)) {
+                      setLoading(true);
+                      setSelectedSession(nextSess);
+                      const nextExams = getExamOptionsForSession(nextSess);
+                      if (!nextExams.includes(examName)) {
+                        setExamName(nextExams[0] || "U3");
+                      }
+                    }
+                  }}
+                  size="sm"
+                  options={availableSessions.map((s) => ({
+                    value: s,
+                    label: s,
+                  }))}
+                />
+              </div>
+            )}
+
             <div className="min-w-0">
               <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
                 Examination
