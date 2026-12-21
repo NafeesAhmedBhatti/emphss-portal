@@ -266,10 +266,11 @@ export function AdminSchoolPulseHub({
   const examPct =
     totalClassCount > 0 ? Math.round((publishedCount / totalClassCount) * 100) : 0;
 
-  // Finance bar ratios
-  const monthVol = Math.max(1, monthIncome + monthExpense);
-  const monthInPct = Math.round((monthIncome / monthVol) * 100);
-  const monthOutPct = 100 - monthInPct;
+  // Finance bar ratios (avoid false 100% expense bar when both income & expense are ₹0)
+  const monthVol = monthIncome + monthExpense;
+  const monthInPct = monthVol > 0 ? Math.round((monthIncome / monthVol) * 100) : 0;
+  const monthOutPct = monthVol > 0 ? 100 - monthInPct : 0;
+  const monthNet = monthIncome - monthExpense;
 
   const r = 34;
   const circ = 2 * Math.PI * r;
@@ -552,18 +553,25 @@ export function AdminSchoolPulseHub({
                 </span>
               </div>
               <div className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
-                <div
-                  style={{ width: `${monthInPct}%` }}
-                  className="h-full bg-emerald-600 transition-all duration-500"
-                />
-                <div
-                  style={{ width: `${monthOutPct}%` }}
-                  className="h-full bg-amber-500 transition-all duration-500"
-                />
+                {monthVol > 0 && (
+                  <>
+                    <div
+                      style={{ width: `${monthInPct}%` }}
+                      className="h-full bg-emerald-600 transition-all duration-500"
+                    />
+                    <div
+                      style={{ width: `${monthOutPct}%` }}
+                      className="h-full bg-rose-500 transition-all duration-500"
+                    />
+                  </>
+                )}
               </div>
-              <div className="mt-1 flex items-center justify-between text-[10px] font-bold text-slate-500">
-                <span>Month Fees: {fmtINR(monthIncome)}</span>
-                <span>Month Exp: {fmtINR(monthExpense)}</span>
+              <div className="mt-1 flex items-center justify-between text-[10px] font-bold text-slate-600">
+                <span>In: {fmtINR(monthIncome)}</span>
+                <span>Out: {fmtINR(monthExpense)}</span>
+                <span className={monthNet >= 0 ? "text-emerald-700" : "text-rose-700"}>
+                  Net: {monthNet < 0 ? "-" : ""}{fmtINR(Math.abs(monthNet))}
+                </span>
               </div>
             </Link>
 

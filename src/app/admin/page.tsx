@@ -20,7 +20,11 @@ import { getSession } from "@/lib/auth";
 import { CLASS_ORDER, getCurrentAcademicSession, TRANSPORT_ROUTES } from "@/lib/constants";
 import { getCachedPublicSettings } from "@/lib/public-settings";
 import { AdminRatingsDrawer } from "@/components/AdminRatingsDrawer";
-import { AdminOverviewAnalytics } from "@/components/AdminOverviewVisuals";
+import {
+  AdminBudgetOverviewCard,
+  AdminOverviewAnalytics,
+  type BudgetOverviewData,
+} from "@/components/AdminOverviewVisuals";
 import {
   AdminSchoolPulseHub,
   type PulsePendingStudent,
@@ -47,11 +51,35 @@ function getIstDates() {
   return { todayIso, currentMonth, todayLabel, monthLabel };
 }
 
+function getLastSixMonths(currentMonth: string) {
+  const shortMonths = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  ];
+  const [yStr, mStr] = currentMonth.split("-");
+  const baseYear = Number(yStr) || 2026;
+  const baseMonth = Number(mStr) || 1;
+  const result: Array<{ monthKey: string; label: string }> = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(Date.UTC(baseYear, baseMonth - 1 - i, 1));
+    const y = d.getUTCFullYear();
+    const m = d.getUTCMonth() + 1;
+    const monthKey = `${y}-${String(m).padStart(2, "0")}`;
+    result.push({
+      monthKey,
+      label: `${shortMonths[m - 1]} ${String(y).slice(-2)}`,
+    });
+  }
+  return result;
+}
+
 export const getAdminOverviewData = unstable_cache(
   async () => {
     const { todayIso, currentMonth, todayLabel, monthLabel } = getIstDates();
     const publicSettings = await getCachedPublicSettings();
     const activeSession = publicSettings.currentSession || getCurrentAcademicSession();
+    const lastSixMonths = getLastSixMonths(currentMonth);
+    const sixMonthKeys = lastSixMonths.map((m) => m.monthKey);
 
     const [
       classGroupCounts,
@@ -70,6 +98,10 @@ export const getAdminOverviewData = unstable_cache(
       todayAdjustments,
       monthFinanceGroups,
       todayFinanceGroups,
+      sixMonthFinanceGroups,
+      sessionFinanceGroups,
+      monthExpenseCategoryGroups,
+      monthIncomeModeGroups,
       awardRollsRows,
       recentPayments,
       recentCerts,
@@ -188,6 +220,26 @@ export const getAdminOverviewData = unstable_cache(
         where: { entryDate: todayIso },
         _sum: { amount: true },
       }),
+      prisma.financeEntry.groupBy({
+        by: ["billingMonth", "entryType"],
+        where: { billingMonth: { in: sixMonthKeys } },
+        _sum: { amount: true },
+      }),
+      prisma.financeEntry.groupBy({
+        by: ["entryType"],
+        where: { sessionYear: activeSession },
+        _sum: { amount: true },
+      }),
+      prisma.financeEntry.groupBy({
+        by: ["category"],
+        where: { billingMonth: currentMonth, entryType: "EXPENSE" },
+        _sum: { amount: true },
+      }),
+      prisma.financeEntry.groupBy({
+        by: ["paymentMode"],
+        where: { billingMonth: currentMonth, entryType: "INCOME" },
+        _sum: { amount: true },
+      }),
       prisma.awardRoll.findMany({
         where: { session: activeSession },
         select: { className: true, examName: true, isPublished: true, marksJson: true },
@@ -272,6 +324,67 @@ export const getAdminOverviewData = unstable_cache(
       if (row.entryType === "INCOME") monthIncome += row._sum.amount || 0;
       else monthExpense += row._sum.amount || 0;
     }
+
+    let sessionIncome = 0;
+    let sessionExpense = 0;
+    for (const row of sessionFinanceGroups) {
+      if (row.entryType === "INCOME") sessionIncome += row._sum.amount || 0;
+      else sessionExpense += row._sum.amount || 0;
+    }
+
+    let cashIncome = 0;
+    let onlineIncome = 0;
+    for (const row of monthIncomeModeGroups) {
+      const amt = row._sum.amount || 0;
+      if ((row.paymentMode || "").toLowerCase().includes("online")) {
+        onlineIncome += amt;
+      } else {
+        cashIncome += amt;
+      }
+    }
+
+    const trendMap = new Map<string, { income: number; expense: number }>();
+    for (const row of sixMonthFinanceGroups) {
+      const cur = trendMap.get(row.billingMonth) || { income: 0, expense: 0 };
+      if (row.entryType === "INCOME") cur.income += row._sum.amount || 0;
+      else cur.expense += row._sum.amount || 0;
+      trendMap.set(row.billingMonth, cur);
+    }
+
+    const monthlyTrend = lastSixMonths.map((m) => {
+      const vals = trendMap.get(m.monthKey) || { income: 0, expense: 0 };
+      return {
+        monthKey: m.monthKey,
+        label: m.label,
+        income: Math.round(vals.income),
+        expense: Math.round(vals.expense),
+        net: Math.round(vals.income - vals.expense),
+      };
+    });
+
+    const topExpenseCategories = monthExpenseCategoryGroups
+      .map((row) => ({
+        category: row.category || "General Expense",
+        amount: Math.round(row._sum.amount || 0),
+      }))
+      .filter((c) => c.amount > 0)
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5);
+
+    const budgetOverview: BudgetOverviewData = {
+      activeSession,
+      currentMonthLabel: monthLabel,
+      todayIncome: Math.round(todayIncome),
+      todayExpense: Math.round(todayExpense),
+      monthIncome: Math.round(monthIncome),
+      monthExpense: Math.round(monthExpense),
+      sessionIncome: Math.round(sessionIncome),
+      sessionExpense: Math.round(sessionExpense),
+      cashIncome: Math.round(cashIncome),
+      onlineIncome: Math.round(onlineIncome),
+      monthlyTrend,
+      topExpenseCategories,
+    };
 
     const pendingStudents: PulsePendingStudent[] = pendingStudentsRows.map((s) => ({
       id: s.id,
@@ -422,6 +535,7 @@ export const getAdminOverviewData = unstable_cache(
     todayExpense,
     monthIncome,
     monthExpense,
+    budgetOverview,
     awardRolls: activeAwardRolls,
     pendingLeaves: pendingLeaveRows,
     activities,
@@ -430,7 +544,7 @@ export const getAdminOverviewData = unstable_cache(
 
   return data;
   },
-  ["admin-overview-v2"],
+  ["admin-overview-v3"],
   { revalidate: 8, tags: ["admin-overview"] }
 );
 
@@ -462,6 +576,7 @@ export default async function AdminOverviewPage() {
     todayExpense,
     monthIncome,
     monthExpense,
+    budgetOverview,
     awardRolls,
     pendingLeaves,
     activities,
@@ -640,6 +755,9 @@ export default async function AdminOverviewPage() {
         transportCount={transportCount}
         routeSummary={routeSummary}
       />
+
+      {/* Read-Only School Budget & Finance Data Visualization */}
+      <AdminBudgetOverviewCard budget={budgetOverview} />
 
       {/* Quick Admin Tools (Every School Control Accessible in 1 Tap) */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">

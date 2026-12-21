@@ -3,11 +3,15 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDownRight,
   ArrowRight,
+  ArrowUpRight,
   BarChart3,
   Bus,
+  Eye,
   PieChart,
   TrendingUp,
+  Wallet,
 } from "lucide-react";
 
 type WingKey = "primary" | "pre" | "higher" | "all";
@@ -156,45 +160,34 @@ export function AdminOverviewAnalytics({
     return sortedRoutes[0];
   }, [sortedRoutes, selectedRoute]);
 
-  // Donut Ring segments (keep clean 4-slice visual: Top 3 + Other, or highlight active route!)
-  const ringRadius = 46;
+  // Donut Ring segments — EVERY active route gets its own crisp, clickable colored slice!
+  const ringRadius = 45;
   const ringCirc = 2 * Math.PI * ringRadius;
-  const activeRouteIdx = activeRouteObj
-    ? sortedRoutes.findIndex((r) => r.route === activeRouteObj.route)
-    : 0;
   const activeRoutePct =
     activeRouteObj && transportCount > 0
       ? Math.round((activeRouteObj.count / transportCount) * 100)
       : 0;
-  const activeRouteColor =
-    ROUTE_COLORS[Math.max(0, activeRouteIdx) % ROUTE_COLORS.length];
-  const activeRingOffset = ringCirc - (activeRoutePct / 100) * ringCirc;
 
-  // Segmented outer preview slices (Top 3 + Rest) for subtle background wheel
-  const top3 = sortedRoutes.slice(0, 3);
-  const otherCount = sortedRoutes.slice(3).reduce((acc, r) => acc + r.count, 0);
-  const wheelSlices =
-    otherCount > 0
-      ? [
-          ...top3.map((r) => ({ ...r, isOther: false })),
-          { route: `Other (${sortedRoutes.length - 3})`, count: otherCount, isOther: true },
-        ]
-      : top3.map((r) => ({ ...r, isOther: false }));
-
-  let wheelOffsetAcc = 0;
-  const computedWheel = wheelSlices.map((s, idx) => {
-    const frac = transportCount > 0 ? s.count / transportCount : 0;
-    const len = frac * ringCirc;
-    const offset = -wheelOffsetAcc * ringCirc;
-    wheelOffsetAcc += frac;
-    return {
-      ...s,
-      color: ROUTE_COLORS[idx % ROUTE_COLORS.length],
-      len,
-      offset,
-      pct: Math.round(frac * 100),
-    };
-  });
+  const computedWheel = useMemo(() => {
+    if (sortedRoutes.length === 0 || transportCount <= 0) return [];
+    const totalRouteStudents = sortedRoutes.reduce((acc, r) => acc + r.count, 0) || transportCount;
+    const gap = sortedRoutes.length > 1 ? 2.2 : 0;
+    let offsetAcc = 0;
+    return sortedRoutes.map((r, idx) => {
+      const frac = r.count / totalRouteStudents;
+      const rawLen = frac * ringCirc;
+      const len = Math.max(2.5, rawLen - gap);
+      const offset = -offsetAcc * ringCirc;
+      offsetAcc += frac;
+      return {
+        ...r,
+        color: ROUTE_COLORS[idx % ROUTE_COLORS.length],
+        len,
+        offset,
+        pct: Math.round((r.count / transportCount) * 100),
+      };
+    });
+  }, [sortedRoutes, transportCount, ringCirc]);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -451,51 +444,73 @@ export function AdminOverviewAnalytics({
           <PieChart className="h-4 w-4 text-amber-600 shrink-0" />
         </div>
 
-        {/* Animated Donut Ring */}
+        {/* Animated Interactive Multi-Slice Donut Ring (All Routes Clickable!) */}
         <div className="my-3 flex flex-col items-center justify-center">
-          <div className="relative flex h-36 w-36 items-center justify-center">
-            <svg className="h-36 w-36 -rotate-90" viewBox="0 0 116 116">
-              {/* Subtle Multi-Slice Track */}
-              {computedWheel.map((seg) => (
-                <circle
-                  key={seg.route}
-                  cx="58"
-                  cy="58"
-                  r={ringRadius}
-                  fill="none"
-                  stroke={seg.color}
-                  strokeOpacity="0.18"
-                  strokeWidth="12"
-                  strokeDasharray={`${seg.len} ${ringCirc}`}
-                  strokeDashoffset={seg.offset}
-                  onClick={() => {
-                    if (!seg.isOther) setSelectedRoute(seg.route);
-                  }}
-                  className={!seg.isOther ? "cursor-pointer" : ""}
-                />
-              ))}
-              {/* Active Animated Progress Arc */}
+          <div className="relative flex h-40 w-40 items-center justify-center">
+            <svg className="h-40 w-40 -rotate-90 overflow-visible" viewBox="0 0 116 116">
+              {/* Neutral base track when no transport students */}
               <circle
                 cx="58"
                 cy="58"
                 r={ringRadius}
                 fill="none"
-                stroke={activeRouteColor}
-                strokeWidth="12"
-                strokeLinecap="round"
-                strokeDasharray={ringCirc}
-                strokeDashoffset={activeRingOffset}
-                className="transition-all duration-500"
+                stroke="#E2E8F0"
+                strokeWidth="10"
               />
+              {/* Unselected Route Slices */}
+              {computedWheel
+                .filter((seg) => seg.route !== activeRouteObj?.route)
+                .map((seg) => (
+                  <circle
+                    key={seg.route}
+                    cx="58"
+                    cy="58"
+                    r={ringRadius}
+                    fill="none"
+                    stroke={seg.color}
+                    strokeOpacity="0.48"
+                    strokeWidth="11"
+                    strokeLinecap="butt"
+                    strokeDasharray={`${seg.len} ${ringCirc}`}
+                    strokeDashoffset={seg.offset}
+                    onClick={() => setSelectedRoute(seg.route)}
+                    className="cursor-pointer transition-all duration-300 hover:opacity-90"
+                  >
+                    <title>{`${seg.route}: ${seg.count} students (${seg.pct}%)`}</title>
+                  </circle>
+                ))}
+              {/* Active Selected Route Slice (Rendered on top, pops out cleanly!) */}
+              {computedWheel
+                .filter((seg) => seg.route === activeRouteObj?.route)
+                .map((seg) => (
+                  <circle
+                    key={`active-${seg.route}`}
+                    cx="58"
+                    cy="58"
+                    r={ringRadius}
+                    fill="none"
+                    stroke={seg.color}
+                    strokeOpacity="1"
+                    strokeWidth="16"
+                    strokeLinecap="butt"
+                    strokeDasharray={`${seg.len} ${ringCirc}`}
+                    strokeDashoffset={seg.offset}
+                    onClick={() => setSelectedRoute(seg.route)}
+                    className="cursor-pointer transition-all duration-300"
+                    style={{ filter: "drop-shadow(0 2px 4px rgba(15,41,66,0.22))" }}
+                  >
+                    <title>{`${seg.route}: ${seg.count} students (${seg.pct}%)`}</title>
+                  </circle>
+                ))}
             </svg>
             <div
               key={activeRouteObj?.route || "none"}
-              className="animate-emphss-pop pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center"
+              className="animate-emphss-pop pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center"
             >
               <span className="font-heading text-2xl font-black text-[#0F2942]">
                 {activeRoutePct}%
               </span>
-              <span className="max-w-[78px] truncate text-[10px] font-extrabold text-slate-500 uppercase">
+              <span className="max-w-[82px] truncate text-[9.5px] font-extrabold text-slate-500 uppercase">
                 {activeRouteObj?.route || "Transport"}
               </span>
             </div>
@@ -549,6 +564,373 @@ export function AdminOverviewAnalytics({
               </button>
             );
           })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export interface BudgetMonthPoint {
+  monthKey: string;
+  label: string;
+  income: number;
+  expense: number;
+  net: number;
+}
+
+export interface BudgetOverviewData {
+  activeSession: string;
+  currentMonthLabel: string;
+  todayIncome: number;
+  todayExpense: number;
+  monthIncome: number;
+  monthExpense: number;
+  sessionIncome: number;
+  sessionExpense: number;
+  cashIncome: number;
+  onlineIncome: number;
+  monthlyTrend: BudgetMonthPoint[];
+  topExpenseCategories: Array<{ category: string; amount: number }>;
+}
+
+function fmtInr(n: number): string {
+  const abs = Math.abs(Math.round(n));
+  return `${n < 0 ? "-" : ""}₹${abs.toLocaleString("en-IN")}`;
+}
+
+export function AdminBudgetOverviewCard({
+  budget,
+}: {
+  budget: BudgetOverviewData;
+}) {
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(
+    budget.monthlyTrend[budget.monthlyTrend.length - 1]?.monthKey || ""
+  );
+
+  const selectedMonth =
+    budget.monthlyTrend.find((m) => m.monthKey === selectedMonthKey) ||
+    budget.monthlyTrend[budget.monthlyTrend.length - 1] ||
+    null;
+
+  const monthNet = budget.monthIncome - budget.monthExpense;
+  const sessionNet = budget.sessionIncome - budget.sessionExpense;
+  const totalVol = budget.monthIncome + budget.monthExpense;
+  const incomeSharePct =
+    totalVol > 0 ? Math.round((budget.monthIncome / totalVol) * 100) : 0;
+  const expenseSharePct = totalVol > 0 ? 100 - incomeSharePct : 0;
+
+  const maxBarAmount = Math.max(
+    1,
+    ...budget.monthlyTrend.map((m) => Math.max(m.income, m.expense))
+  );
+  const maxCategoryAmount = Math.max(
+    1,
+    ...budget.topExpenseCategories.map((c) => c.amount)
+  );
+
+  return (
+    <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
+            <Wallet className="h-4.5 w-4.5" />
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                School Budget &amp; Finance Snapshot
+              </h2>
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                <Eye className="h-3 w-3 text-[#0F2942]" />
+                Read-Only Overview
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Live cashflow, 6-month income vs expense trend &amp; top spending heads ({budget.currentMonthLabel})
+            </p>
+          </div>
+        </div>
+
+        <Link
+          href="/admin/finance?hub=budget"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 shadow-2xs transition hover:bg-[#173D61]"
+        >
+          <span>Manage in Fees &amp; Budget</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      {/* Top 4 Executive Summary Tiles */}
+      <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-3">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] font-extrabold tracking-wide text-emerald-800 uppercase">
+              Month Income
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-emerald-600" />
+          </div>
+          <p className="font-heading mt-1 text-lg font-black text-emerald-900 sm:text-xl">
+            {fmtInr(budget.monthIncome)}
+          </p>
+          <p className="mt-0.5 text-[10.5px] font-semibold text-emerald-700">
+            Today: {fmtInr(budget.todayIncome)}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-rose-200/80 bg-rose-50/60 p-3">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] font-extrabold tracking-wide text-rose-800 uppercase">
+              Month Expense
+            </span>
+            <ArrowDownRight className="h-3.5 w-3.5 text-rose-600" />
+          </div>
+          <p className="font-heading mt-1 text-lg font-black text-rose-900 sm:text-xl">
+            {fmtInr(budget.monthExpense)}
+          </p>
+          <p className="mt-0.5 text-[10.5px] font-semibold text-rose-700">
+            Today: {fmtInr(budget.todayExpense)}
+          </p>
+        </div>
+
+        <div
+          className={`rounded-2xl border p-3 ${
+            monthNet >= 0
+              ? "border-slate-200 bg-slate-50/80"
+              : "border-amber-200 bg-amber-50/70"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] font-extrabold tracking-wide text-slate-600 uppercase">
+              Month Net Balance
+            </span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-extrabold ${
+                monthNet >= 0
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-rose-100 text-rose-800"
+              }`}
+            >
+              {monthNet >= 0 ? "Surplus" : "Deficit"}
+            </span>
+          </div>
+          <p
+            className={`font-heading mt-1 text-lg font-black sm:text-xl ${
+              monthNet >= 0 ? "text-[#0F2942]" : "text-rose-700"
+            }`}
+          >
+            {fmtInr(monthNet)}
+          </p>
+          <p className="mt-0.5 text-[10.5px] font-semibold text-slate-500">
+            {totalVol > 0
+              ? `${incomeSharePct}% In • ${expenseSharePct}% Out`
+              : "No entries this month yet"}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-[#0F2942]/15 bg-[#0F2942]/[0.04] p-3">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] font-extrabold tracking-wide text-[#0F2942] uppercase">
+              Session {budget.activeSession}
+            </span>
+            <TrendingUp className="h-3.5 w-3.5 text-amber-600" />
+          </div>
+          <p
+            className={`font-heading mt-1 text-lg font-black sm:text-xl ${
+              sessionNet >= 0 ? "text-[#0F2942]" : "text-rose-700"
+            }`}
+          >
+            {fmtInr(sessionNet)}
+          </p>
+          <p className="mt-0.5 truncate text-[10.5px] font-semibold text-slate-600">
+            In {fmtInr(budget.sessionIncome)} • Out {fmtInr(budget.sessionExpense)}
+          </p>
+        </div>
+      </div>
+
+      {/* Bottom 2-Column Data Visualization: 6-Month Bar Chart + Breakdown */}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* LEFT (7/12): Interactive 6-Month Income vs Expense Grouped Bar Chart */}
+        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 sm:p-4 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-extrabold text-[#0F2942]">
+                6-Month Income vs Expense Trend
+              </p>
+              <p className="text-[10.5px] text-slate-500">
+                Tap any month to view exact income, expense &amp; net balance
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-[10.5px] font-bold">
+              <span className="inline-flex items-center gap-1 text-emerald-700">
+                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
+                Income
+              </span>
+              <span className="inline-flex items-center gap-1 text-rose-700">
+                <span className="h-2.5 w-2.5 rounded-sm bg-rose-500" />
+                Expense
+              </span>
+            </div>
+          </div>
+
+          {selectedMonth && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px]">
+              <span className="font-extrabold text-[#0F2942]">
+                {selectedMonth.label}
+              </span>
+              <div className="flex flex-wrap items-center gap-3 font-bold">
+                <span className="text-emerald-700">
+                  In: {fmtInr(selectedMonth.income)}
+                </span>
+                <span className="text-rose-700">
+                  Out: {fmtInr(selectedMonth.expense)}
+                </span>
+                <span
+                  className={`rounded-md px-1.5 py-0.5 font-extrabold ${
+                    selectedMonth.net >= 0
+                      ? "bg-emerald-50 text-emerald-800"
+                      : "bg-rose-50 text-rose-800"
+                  }`}
+                >
+                  Net: {fmtInr(selectedMonth.net)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Grouped Vertical Bars */}
+          <div className="mt-3 grid grid-cols-6 items-end gap-2 border-b border-slate-200 pt-2 pb-1.5 h-36">
+            {budget.monthlyTrend.map((m) => {
+              const incH =
+                m.income > 0
+                  ? Math.max(8, Math.round((m.income / maxBarAmount) * 100))
+                  : 3;
+              const expH =
+                m.expense > 0
+                  ? Math.max(8, Math.round((m.expense / maxBarAmount) * 100))
+                  : 3;
+              const isSel = selectedMonth?.monthKey === m.monthKey;
+              return (
+                <button
+                  key={m.monthKey}
+                  type="button"
+                  onClick={() => setSelectedMonthKey(m.monthKey)}
+                  className={`flex h-full flex-col items-center justify-end gap-1 rounded-xl px-1 py-1 transition-all ${
+                    isSel
+                      ? "bg-amber-50/90 ring-1 ring-amber-300"
+                      : "hover:bg-white"
+                  }`}
+                >
+                  <div className="flex w-full flex-1 items-end justify-center gap-1">
+                    <div
+                      style={{ height: `${incH}%` }}
+                      className={`w-2.5 sm:w-3.5 rounded-t-md transition-all duration-500 ${
+                        m.income > 0 ? "bg-emerald-500" : "bg-slate-200"
+                      }`}
+                    />
+                    <div
+                      style={{ height: `${expH}%` }}
+                      className={`w-2.5 sm:w-3.5 rounded-t-md transition-all duration-500 ${
+                        m.expense > 0 ? "bg-rose-500" : "bg-slate-200"
+                      }`}
+                    />
+                  </div>
+                  <span
+                    className={`truncate text-[10px] font-extrabold ${
+                      isSel ? "text-[#0F2942]" : "text-slate-500"
+                    }`}
+                  >
+                    {m.label.split(" ")[0]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* RIGHT (5/12): Ratio Meter, Cash/UPI Split & Top Expense Categories */}
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 sm:p-4 lg:col-span-5">
+          {/* Income vs Expense Ratio Meter */}
+          <div>
+            <div className="flex items-center justify-between text-[11px] font-extrabold text-[#0F2942]">
+              <span>Monthly Cashflow Split</span>
+              <span className="text-slate-500">
+                {totalVol > 0 ? `${incomeSharePct}% In / ${expenseSharePct}% Out` : "₹0 Activity"}
+              </span>
+            </div>
+            <div className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+              {totalVol > 0 && (
+                <>
+                  <div
+                    style={{ width: `${incomeSharePct}%` }}
+                    className="h-full bg-emerald-500 transition-all duration-500"
+                  />
+                  <div
+                    style={{ width: `${expenseSharePct}%` }}
+                    className="h-full bg-rose-500 transition-all duration-500"
+                  />
+                </>
+              )}
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2 text-[11px]">
+              <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
+                <p className="text-[9.5px] font-bold text-slate-400 uppercase">
+                  Cash Received
+                </p>
+                <p className="font-extrabold text-[#0F2942]">
+                  {fmtInr(budget.cashIncome)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
+                <p className="text-[9.5px] font-bold text-slate-400 uppercase">
+                  UPI / Bank
+                </p>
+                <p className="font-extrabold text-[#0F2942]">
+                  {fmtInr(budget.onlineIncome)}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Top Expense Categories */}
+          <div className="border-t border-slate-200/80 pt-2.5">
+            <p className="text-[11px] font-extrabold text-[#0F2942]">
+              Top Spending Heads ({budget.currentMonthLabel})
+            </p>
+            {budget.topExpenseCategories.length === 0 ? (
+              <p className="mt-2 rounded-xl border border-dashed border-slate-200 bg-white px-3 py-3 text-center text-[11px] font-medium text-slate-500">
+                No expenses logged for {budget.currentMonthLabel} yet.
+              </p>
+            ) : (
+              <div className="mt-2 space-y-2">
+                {budget.topExpenseCategories.slice(0, 4).map((cat) => {
+                  const pct = Math.max(
+                    8,
+                    Math.round((cat.amount / maxCategoryAmount) * 100)
+                  );
+                  return (
+                    <div key={cat.category} className="space-y-0.5">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="truncate font-bold text-slate-700">
+                          {cat.category}
+                        </span>
+                        <span className="shrink-0 font-extrabold text-rose-700">
+                          {fmtInr(cat.amount)}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          style={{ width: `${pct}%` }}
+                          className="h-full rounded-full bg-rose-500 transition-all duration-500"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>
