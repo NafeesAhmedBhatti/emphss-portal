@@ -110,8 +110,8 @@ export async function GET() {
 
     // Compute live Fee Pending Balance across ALL active school students
     // so Record Section (Mr. Khalid) can verify fee clearance for ANY student —
-    // even if that student has NOT submitted a certificate request!
-    const [activeStudents, allBills, allPayments] = await Promise.all([
+    // AND accurately distinguish "Fee Not Set" from "Fee Cleared ✓"!
+    const [activeStudents, allBills, allPayments, allRates] = await Promise.all([
       prisma.student.findMany({
         where: { status: "Active" },
         orderBy: [{ currentClass: "asc" }, { rollNumber: "asc" }, { studentName: "asc" }],
@@ -122,6 +122,8 @@ export async function GET() {
           fatherName: true,
           currentClass: true,
           rollNumber: true,
+          transportMode: true,
+          vehicleRoute: true,
         },
       }),
       prisma.feeBill.findMany({
@@ -131,27 +133,33 @@ export async function GET() {
         where: { status: "CONFIRMED" },
         select: { studentId: true, amount: true },
       }),
+      prisma.studentFeeRate.findMany({
+        select: { studentId: true },
+      }),
     ]);
 
     const billedByStu = new Map<string, number>();
+    const billCountByStu = new Map<string, number>();
     for (const b of allBills) {
       const net = Math.max(0, (b.totalAmount || 0) - (b.concessionAmount || 0));
-      billedByStu.set(
-        b.studentId,
-        (billedByStu.get(b.studentId) || 0) + net
-      );
+      billedByStu.set(b.studentId, (billedByStu.get(b.studentId) || 0) + net);
+      billCountByStu.set(b.studentId, (billCountByStu.get(b.studentId) || 0) + 1);
     }
 
     const paidByStu = new Map<string, number>();
     for (const p of allPayments) {
-      paidByStu.set(
-        p.studentId,
-        (paidByStu.get(p.studentId) || 0) + (p.amount || 0)
-      );
+      paidByStu.set(p.studentId, (paidByStu.get(p.studentId) || 0) + (p.amount || 0));
     }
+
+    const rateStuSet = new Set(allRates.map((r) => r.studentId));
 
     const getPendingFor = (sid: string) =>
       Math.max(0, (billedByStu.get(sid) || 0) - (paidByStu.get(sid) || 0));
+
+    const hasFeeSetupFor = (sid: string) =>
+      rateStuSet.has(sid) ||
+      (billCountByStu.get(sid) || 0) > 0 ||
+      (paidByStu.get(sid) || 0) > 0;
 
     const studentFeeRoster = activeStudents.map((s) => ({
       studentId: s.id,
@@ -160,6 +168,11 @@ export async function GET() {
       fatherName: s.fatherName,
       className: s.currentClass,
       rollNumber: s.rollNumber,
+      transportMode: s.transportMode,
+      vehicleRoute: s.vehicleRoute || "",
+      hasFeeSetup: hasFeeSetupFor(s.id),
+      totalBilled: billedByStu.get(s.id) || 0,
+      totalPaid: paidByStu.get(s.id) || 0,
       dueAmount: getPendingFor(s.id),
     }));
 

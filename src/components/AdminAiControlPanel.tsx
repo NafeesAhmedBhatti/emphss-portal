@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, CheckCircle2, Loader2, ShieldAlert, Sparkles, Volume2 } from "lucide-react";
+import { Bot, CheckCircle2, Loader2, ShieldAlert, Volume2 } from "lucide-react";
 
 interface AiControlData {
   settings: {
@@ -60,65 +60,38 @@ export function AdminAiControlPanel() {
   if (!data) {
     return (
       <div className="flex items-center gap-2 p-6 text-sm text-slate-500">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading EMPHSS AI Control Panel...
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading AI Assistant settings...
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] to-[#0B2034] p-5 text-white shadow-sm">
-        <div className="flex items-center gap-2 text-xs font-bold text-amber-300 uppercase">
-          <Sparkles className="h-4 w-4" />
-          ₹0 Free-Tier AI Engine
-        </div>
-        <h1 className="font-heading mt-1 text-xl font-extrabold sm:text-2xl">
-          EMPHSS AI Control Panel
+    <div className="space-y-4">
+      {/* Clean Plain-English Header */}
+      <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] to-[#0B2034] p-4 text-white shadow-sm sm:p-5">
+        <h1 className="font-heading text-lg font-extrabold sm:text-xl">
+          School AI Assistant
         </h1>
-        <p className="mt-1 text-xs text-slate-300">
-          Manage AI availability, voice assistant, security audit logs, and free-tier usage.
+        <p className="mt-0.5 text-xs text-slate-300">
+          Turn the website helper chatbot on or off for students, parents, and teachers.
         </p>
       </div>
 
-      {/* KPI Stats */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-bold text-slate-500">Total AI Queries</p>
-          <p className="font-heading mt-1 text-2xl font-extrabold text-[#0F2942]">
-            {data.stats.totalRequests}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-bold text-slate-500">Zero-Cost Direct</p>
-          <p className="font-heading mt-1 text-2xl font-extrabold text-emerald-700">
-            {data.stats.deterministicRequests}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-bold text-slate-500">Gemini Flash-Lite</p>
-          <p className="font-heading mt-1 text-2xl font-extrabold text-sky-700">
-            {data.stats.llmRequests}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-bold text-slate-500">Blocked Security</p>
-          <p className="font-heading mt-1 text-2xl font-extrabold text-rose-700">
-            {data.stats.blockedRequests}
-          </p>
-        </div>
-      </div>
-
-      {/* Controls */}
+      {/* Simple On / Off Controls */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex items-center gap-3">
-            <Bot className="h-5 w-5 text-[#0F2942]" />
-            <div>
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
+              <Bot className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
               <p className="text-sm font-extrabold text-[#0F2942]">
-                EMPHSS AI Assistant
+                Website AI Helper
               </p>
               <p className="text-xs text-slate-500">
-                {data.settings.enabled ? "Active across portal" : "Paused"}
+                {data.settings.enabled
+                  ? "Visible to students & parents on the portal"
+                  : "Currently hidden from the portal"}
               </p>
             </div>
           </div>
@@ -126,23 +99,27 @@ export function AdminAiControlPanel() {
             type="button"
             disabled={saving}
             onClick={() => updateSetting({ enabled: !data.settings.enabled })}
-            className={`rounded-xl px-4 py-2 text-xs font-extrabold text-white ${
-              data.settings.enabled ? "bg-emerald-600" : "bg-slate-400"
+            className={`shrink-0 rounded-xl px-4 py-2 text-xs font-extrabold text-white transition-colors ${
+              data.settings.enabled
+                ? "bg-emerald-600 hover:bg-emerald-700"
+                : "bg-slate-400 hover:bg-slate-500"
             }`}
           >
-            {data.settings.enabled ? "Enabled" : "Disabled"}
+            {data.settings.enabled ? "On" : "Off"}
           </button>
         </div>
 
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex items-center gap-3">
-            <Volume2 className="h-5 w-5 text-amber-600" />
-            <div>
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+              <Volume2 className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
               <p className="text-sm font-extrabold text-[#0F2942]">
-                Voice Input &amp; Speech
+                Voice Questions
               </p>
               <p className="text-xs text-slate-500">
-                Browser-native Web Speech API (₹0)
+                Allow speaking questions using microphone
               </p>
             </div>
           </div>
@@ -152,8 +129,10 @@ export function AdminAiControlPanel() {
             onClick={() =>
               updateSetting({ voiceEnabled: !data.settings.voiceEnabled })
             }
-            className={`rounded-xl px-4 py-2 text-xs font-extrabold text-white ${
-              data.settings.voiceEnabled ? "bg-emerald-600" : "bg-slate-400"
+            className={`shrink-0 rounded-xl px-4 py-2 text-xs font-extrabold text-white transition-colors ${
+              data.settings.voiceEnabled
+                ? "bg-emerald-600 hover:bg-emerald-700"
+                : "bg-slate-400 hover:bg-slate-500"
             }`}
           >
             {data.settings.voiceEnabled ? "On" : "Off"}
@@ -161,53 +140,59 @@ export function AdminAiControlPanel() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs shadow-xs">
-        <p className="font-bold text-[#0F2942]">
-          Provider Status:{" "}
-          {data.hasGeminiKey ? (
-            <span className="text-emerald-700">
-              Gemini Free Tier ({data.settings.modelName}) Connected + Rule Fallback Active
-            </span>
-          ) : (
-            <span className="text-amber-700">
-              Built-in ₹0 Deterministic + Live-DB Engine Active (Add GEMINI_API_KEY in Vercel to enable Gemini Flash-Lite)
-            </span>
-          )}
-        </p>
+      {/* Simple Summary Numbers */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-center shadow-2xs">
+          <p className="text-[11px] font-bold text-slate-500">Total Questions</p>
+          <p className="font-heading mt-0.5 text-xl font-extrabold text-[#0F2942]">
+            {data.stats.totalRequests}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-center shadow-2xs">
+          <p className="text-[11px] font-bold text-emerald-700">Answered</p>
+          <p className="font-heading mt-0.5 text-xl font-extrabold text-emerald-700">
+            {Math.max(0, data.stats.totalRequests - data.stats.blockedRequests)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-center shadow-2xs">
+          <p className="text-[11px] font-bold text-rose-700">Blocked</p>
+          <p className="font-heading mt-0.5 text-xl font-extrabold text-rose-700">
+            {data.stats.blockedRequests}
+          </p>
+        </div>
       </div>
 
-      {/* Privacy-Preserving Audit Log */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-        <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-          Recent AI Activity &amp; Security Audit Log
+      {/* Recent Questions */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+        <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+          Recent Questions Activity
         </h2>
-        <div className="mt-3 divide-y divide-slate-100">
+        <div className="mt-2.5 divide-y divide-slate-100">
           {data.recentLogs.length === 0 ? (
-            <p className="py-4 text-xs text-slate-500">No AI queries logged yet.</p>
+            <p className="py-4 text-xs text-slate-500">
+              No questions asked yet.
+            </p>
           ) : (
-            data.recentLogs.map((log) => (
+            data.recentLogs.slice(0, 15).map((log) => (
               <div
                 key={log.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                className="flex items-center justify-between gap-2 py-2.5 text-xs"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   {log.wasBlocked ? (
-                    <ShieldAlert className="h-4 w-4 text-rose-600" />
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600" />
                   ) : (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                   )}
-                  <span className="font-extrabold text-[#0F2942] uppercase">
+                  <span className="font-extrabold text-[#0F2942] capitalize">
                     {log.userRole}
                   </span>
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
-                    {log.intent}
-                  </span>
-                  <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 uppercase">
-                    {log.language}
+                  <span className="truncate rounded bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600">
+                    {log.intent.replace(/_/g, " ")}
                   </span>
                 </div>
-                <span className="text-[11px] text-slate-400">
-                  {log.latencyMs}ms • {log.usedLlm ? "Gemini" : "Direct ₹0"}
+                <span className="shrink-0 text-[10.5px] font-bold text-slate-400 uppercase">
+                  {log.language}
                 </span>
               </div>
             ))

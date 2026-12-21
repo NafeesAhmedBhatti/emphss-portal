@@ -855,7 +855,7 @@ export function AdminSchoolPulseHub({
               {activeModal === "other_pending" && (
                 <div className="space-y-2.5">
                   <Link
-                    href="/admin/settings"
+                    href="/admin/settings?tab=corrections"
                     className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50/50 p-3.5 text-xs font-bold text-[#0F2942] hover:bg-rose-50"
                   >
                     <div>

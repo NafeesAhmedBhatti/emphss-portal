@@ -4,14 +4,15 @@ import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronRight,
   Clock,
-  FileCheck2,
   Loader2,
   Printer,
   Send,
   XCircle,
 } from "lucide-react";
 import { StudentCertificateModal } from "@/components/StudentCertificateModal";
+import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
 
 interface QueueItem {
   id: string;
@@ -55,6 +56,7 @@ export default function RecordCertificateQueuePanel() {
   const [refMap, setRefMap] = useState<Record<string, string>>({});
   const [remarkMap, setRemarkMap] = useState<Record<string, string>>({});
   const [previewItem, setPreviewItem] = useState<QueueItem | null>(null);
+  const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
   const [feeSearch, setFeeSearch] = useState("");
   const [stuFeeList, setStuFeeList] = useState<
     Array<{
@@ -64,6 +66,11 @@ export default function RecordCertificateQueuePanel() {
       refId: string;
       className: string;
       rollNumber?: number;
+      transportMode?: string;
+      vehicleRoute?: string;
+      hasFeeSetup?: boolean;
+      totalBilled?: number;
+      totalPaid?: number;
       dueAmount: number;
     }>
   >([]);
@@ -115,14 +122,14 @@ export default function RecordCertificateQueuePanel() {
 
   return (
     <div className="space-y-4">
-      {/* Clean, Neat Certificates Header (No Clunky Square Icon Box!) */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 shadow-2xs sm:px-5">
+      {/* Crisp Single-Line Certificate Desk Header */}
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 shadow-2xs sm:px-5">
         <div className="min-w-0">
-          <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-            Certificates &amp; Fee Clearance
+          <h2 className="font-heading truncate text-base font-extrabold text-[#0F2942] sm:text-lg">
+            Certificate Desk
           </h2>
-          <p className="mt-0.5 text-[11px] text-slate-500">
-            Verify any student&apos;s dues and manage certificate requests
+          <p className="mt-0.5 truncate text-[11px] text-slate-500">
+            Student fee clearance &amp; certificate requests
           </p>
         </div>
         <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900">
@@ -130,7 +137,7 @@ export default function RecordCertificateQueuePanel() {
         </span>
       </div>
 
-      {/* Any-Student Instant Fee Clearance Lookup (Works even if student has NO certificate request!) */}
+      {/* Any-Student Instant Fee Clearance Lookup — Tap Any Student for Deep Fee & 360° Details */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -138,7 +145,7 @@ export default function RecordCertificateQueuePanel() {
               Student Fee Clearance Check
             </h3>
             <p className="text-[11px] text-slate-500">
-              Search any student ({stuFeeList.length} active) — no request needed
+              Search any student ({stuFeeList.length} active) &amp; tap name for full fee details
             </p>
           </div>
           <input
@@ -164,29 +171,48 @@ export default function RecordCertificateQueuePanel() {
             );
           }
           return (
-            <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto rounded-2xl border border-slate-200/80 bg-slate-50/40 px-3">
+            <div className="max-h-72 space-y-1.5 overflow-y-auto pt-1">
               {matched.slice(0, 15).map((s) => (
-                <div
+                <button
                   key={s.studentId}
-                  className="flex items-center justify-between gap-2 py-2.5 text-xs"
+                  type="button"
+                  onClick={() => setDrawerStudentId(s.studentId)}
+                  className="group flex w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200/90 bg-slate-50/50 px-3 py-2.5 text-left transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-2xs active:scale-[0.99]"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate font-extrabold text-[#0F2942]">{s.name}</p>
-                    <p className="truncate text-[11px] text-slate-500">
-                      Class {s.className}
-                      {s.rollNumber ? ` • Roll #${s.rollNumber}` : ""} • {s.refId}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-xs font-extrabold text-[#0F2942] group-hover:underline">
+                        {s.name}
+                      </p>
+                      <span className="shrink-0 rounded bg-slate-200/70 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-600">
+                        {s.refId}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-slate-600">
+                      {s.fatherName ? `S/D of ${s.fatherName} • ` : ""}Class {s.className}
+                      {s.rollNumber ? ` • Roll #${s.rollNumber}` : ""}
+                      {s.transportMode === "School Transport"
+                        ? ` • Van${s.vehicleRoute ? ` (${s.vehicleRoute})` : ""}`
+                        : " • Local"}
                     </p>
                   </div>
-                  {s.dueAmount === 0 ? (
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-800">
-                      Fee Cleared ✓
-                    </span>
-                  ) : (
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-800">
-                      Due: ₹{s.dueAmount.toLocaleString("en-IN")}
-                    </span>
-                  )}
-                </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {!s.hasFeeSetup ? (
+                      <span className="whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
+                        Fee Not Set
+                      </span>
+                    ) : s.dueAmount === 0 ? (
+                      <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                        Fee Cleared ✓
+                      </span>
+                    ) : (
+                      <span className="whitespace-nowrap rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-800">
+                        Due: ₹{s.dueAmount.toLocaleString("en-IN")}
+                      </span>
+                    )}
+                    <ChevronRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                  </div>
+                </button>
               ))}
             </div>
           );
@@ -393,6 +419,11 @@ export default function RecordCertificateQueuePanel() {
           onClose={() => setPreviewItem(null)}
         />
       )}
+      <AdminStudent360Drawer
+        studentId={drawerStudentId}
+        initialTab="fees"
+        onClose={() => setDrawerStudentId(null)}
+      />
     </div>
   );
 }

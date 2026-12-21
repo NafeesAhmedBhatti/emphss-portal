@@ -439,9 +439,32 @@ export function TeacherLeavePanel({
         </div>
       )}
 
-      {/* Principal / Admin Leave Approvals Collapsible Dropdown */}
+      {/* Principal / Admin Leave Approvals — Always Open Directly in Admin Mode (No Double Click!) */}
       {(mode === "admin" || (canApprove && activeSubTab === "approvals")) && (
         <div className="rounded-3xl border border-slate-200 bg-white shadow-xs">
+          {mode === "admin" ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4 sm:p-5">
+              <div>
+                <h1 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-xl">
+                  Teacher Leave Approvals
+                </h1>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Review, approve, or reject staff leave applications directly.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {pendingApprovalsCount > 0 ? (
+                  <span className="rounded-full bg-rose-600 px-3 py-1 text-xs font-extrabold text-white">
+                    {pendingApprovalsCount} Pending
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">
+                    All Reviewed ({allLeaves.length})
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
           <button
             type="button"
             onClick={() => setApprovalsExpanded((prev) => !prev)}
@@ -474,8 +497,9 @@ export function TeacherLeavePanel({
               />
             </span>
           </button>
+          )}
 
-          {approvalsExpanded && (
+          {(mode === "admin" || approvalsExpanded) && (
             <div className="border-t border-slate-100 p-4 pt-3 sm:p-6 sm:pt-4">
               {loading ? (
                 <div className="flex items-center gap-2 text-xs text-slate-500">

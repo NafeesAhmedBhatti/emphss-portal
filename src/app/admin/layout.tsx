@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { getCachedPublicSettings } from "@/lib/public-settings";
@@ -14,5 +15,11 @@ export default async function AdminLayout({
   }
 
   const settings = await getCachedPublicSettings();
-  return <AdminShell currentSession={settings.currentSession}>{children}</AdminShell>;
+  return (
+    <Suspense fallback={null}>
+      <AdminShell currentSession={settings.currentSession}>
+        {children}
+      </AdminShell>
+    </Suspense>
+  );
 }

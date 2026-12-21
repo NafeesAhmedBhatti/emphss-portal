@@ -2,18 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
   Banknote,
   Bell,
+  Bot,
   CalendarCheck2,
   ClipboardList,
+  Edit3,
   LayoutDashboard,
   Loader2,
   LogOut,
   Menu,
   Search,
+  SlidersHorizontal,
   TrendingUp,
   UserCheck,
   UserPlus,
@@ -28,22 +31,40 @@ import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", shortLabel: "Home", icon: LayoutDashboard },
   { href: "/admin/students", label: "Students", shortLabel: "Students", icon: Users },
+  { href: "/admin/settings?tab=corrections", label: "Corrections", shortLabel: "Fixes", icon: Edit3 },
   { href: "/admin/admissions", label: "Admissions", shortLabel: "Admit", icon: UserPlus },
   { href: "/admin/teachers", label: "Teachers", shortLabel: "Teachers", icon: UserCheck },
   { href: "/admin/leaves", label: "Teacher Leaves", shortLabel: "Leaves", icon: CalendarCheck2 },
   { href: "/admin/award-rolls", label: "Award Rolls", shortLabel: "Results", icon: ClipboardList },
+  { href: "/admin/promotion", label: "Class Promotion", shortLabel: "Promote", icon: TrendingUp },
   { href: "/admin/finance", label: "Fees & Budget", shortLabel: "Fees", icon: Wallet },
   { href: "/admin/salary", label: "School Payroll", shortLabel: "Payroll", icon: Banknote },
-  { href: "/admin/settings", label: "Notices & Alerts", shortLabel: "Notices", icon: Bell },
-  { href: "/admin/promotion", label: "Class Promotion", shortLabel: "Promote", icon: TrendingUp },
+  { href: "/admin/settings?tab=notices", label: "Notices & Alerts", shortLabel: "Notices", icon: Bell },
+  { href: "/admin/settings?tab=controls", label: "Portal Controls", shortLabel: "Controls", icon: SlidersHorizontal },
+  { href: "/admin/ai-control", label: "AI Assistant", shortLabel: "AI", icon: Bot },
+];
+
+const NAV_GROUPS = [
+  {
+    title: "Command Center",
+    items: [NAV_ITEMS[0], NAV_ITEMS[1], NAV_ITEMS[2], NAV_ITEMS[3]],
+  },
+  {
+    title: "Faculty & Academics",
+    items: [NAV_ITEMS[4], NAV_ITEMS[5], NAV_ITEMS[6], NAV_ITEMS[7]],
+  },
+  {
+    title: "Finance & Controls",
+    items: [NAV_ITEMS[8], NAV_ITEMS[9], NAV_ITEMS[10], NAV_ITEMS[11], NAV_ITEMS[12]],
+  },
 ];
 
 // Bottom bar: the 4 most-used pages + a "More" button that opens the full menu
 const MOBILE_BOTTOM_TABS = [
   NAV_ITEMS[0], // Overview
   NAV_ITEMS[1], // Students
-  NAV_ITEMS[6], // Fees & Budget
-  NAV_ITEMS[2], // Admissions
+  NAV_ITEMS[8], // Fees & Budget
+  NAV_ITEMS[11], // Portal Controls
 ];
 
 export function AdminShell({
@@ -54,7 +75,27 @@ export function AdminShell({
   currentSession?: string;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
+  const currentTabParam = searchParams.get("tab") || "";
+  const fullCurrentKey = currentTabParam ? `${pathname}?tab=${currentTabParam}` : pathname;
+
+  function isNavActive(href: string): boolean {
+    if (showDeveloperProfile) return false;
+    if (pendingHref) return pendingHref === href;
+    if (href.includes("?tab=")) {
+      const [base, q] = href.split("?tab=");
+      if (pathname !== base) return false;
+      if (q === "notices" && (currentTabParam === "notices" || currentTabParam === "alerts")) {
+        return true;
+      }
+      if (q === "controls" && !currentTabParam) {
+        return true;
+      }
+      return currentTabParam === q;
+    }
+    return pathname === href;
+  }
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showDeveloperProfile, setShowDeveloperProfile] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
@@ -128,10 +169,10 @@ export function AdminShell({
     };
   }, [cmdOpen, cmdQuery]);
 
-  // Clear pending navigation highlight as soon as the new route renders
-  const [previousPath, setPreviousPath] = useState(pathname);
-  if (previousPath !== pathname) {
-    setPreviousPath(pathname);
+  // Clear pending navigation highlight as soon as the new route or tab renders
+  const [previousKey, setPreviousKey] = useState(fullCurrentKey);
+  if (previousKey !== fullCurrentKey) {
+    setPreviousKey(fullCurrentKey);
     setPendingHref(null);
   }
 
@@ -246,52 +287,61 @@ export function AdminShell({
           </div>
         </div>
 
-        {/* Mobile Clean Drawer Menu */}
+        {/* Mobile Clean Grouped Drawer Menu */}
         {mobileMenuOpen && (
           <div className="max-h-[calc(100vh-70px)] overflow-y-auto border-t border-white/10 bg-[#0B2034] px-4 py-3 shadow-xl md:hidden">
-            <div className="flex flex-col gap-1">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = !showDeveloperProfile && pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => {
-                      setShowDeveloperProfile(false);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
-                      active
-                        ? "bg-amber-500 text-[#0F2942]"
-                        : "text-slate-200 hover:bg-white/10"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-              <Link
-                href="/"
-                target="_blank"
-                onClick={() => setMobileMenuOpen(false)}
-                className="mt-1 flex items-center gap-2.5 rounded-xl border border-white/15 px-3.5 py-2.5 text-sm font-semibold text-slate-200"
-              >
-                <ArrowUpRight className="h-4 w-4 text-amber-300" />
-                Open Public Site
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  handleLogout();
-                }}
-                className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold text-slate-200 hover:bg-white/10 hover:text-white"
-              >
-                <LogOut className="h-4 w-4" />
-                Sign Out
-              </button>
+            <div className="space-y-3">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.title} className="space-y-1">
+                  <p className="px-3 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">
+                    {group.title}
+                  </p>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = isNavActive(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => {
+                          setShowDeveloperProfile(false);
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
+                          active
+                            ? "bg-amber-500 text-[#0F2942]"
+                            : "text-slate-200 hover:bg-white/10"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              ))}
+              <div className="flex items-center gap-2 border-t border-white/10 pt-2.5">
+                <Link
+                  href="/"
+                  target="_blank"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+                >
+                  <ArrowUpRight className="h-3.5 w-3.5 text-amber-300" />
+                  Public Site
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-400/25"
+                >
+                  <LogOut className="h-3.5 w-3.5 text-amber-300" />
+                  Sign Out
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -449,35 +499,20 @@ export function AdminShell({
       <div className="flex w-full items-start">
         <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 md:flex">
           <nav className="space-y-4">
-            {[
-              {
-                title: "Command Center",
-                items: NAV_ITEMS.slice(0, 3),
-              },
-              {
-                title: "Faculty & Academics",
-                items: [NAV_ITEMS[3], NAV_ITEMS[4], NAV_ITEMS[5], NAV_ITEMS[9]],
-              },
-              {
-                title: "Finance & System",
-                items: [NAV_ITEMS[6], NAV_ITEMS[7], NAV_ITEMS[8]],
-              },
-            ].map((group) => (
+            {NAV_GROUPS.map((group) => (
               <div key={group.title} className="space-y-1">
                 <p className="mb-1.5 px-3 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">
                   {group.title}
                 </p>
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const active =
-                    !showDeveloperProfile &&
-                    (pendingHref ? pendingHref === item.href : pathname === item.href);
+                  const active = isNavActive(item.href);
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       onClick={() => {
-                        if (pathname !== item.href) setPendingHref(item.href);
+                        if (fullCurrentKey !== item.href) setPendingHref(item.href);
                         setShowDeveloperProfile(false);
                         setMobileMenuOpen(false);
                       }}
@@ -555,9 +590,7 @@ export function AdminShell({
         <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           {MOBILE_BOTTOM_TABS.map((item) => {
             const Icon = item.icon;
-            const active =
-              !showDeveloperProfile &&
-              (pendingHref ? pendingHref === item.href : pathname === item.href);
+            const active = isNavActive(item.href);
             return (
               <Link
                 key={item.href}

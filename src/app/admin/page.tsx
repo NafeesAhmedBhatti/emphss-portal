@@ -710,7 +710,11 @@ export default async function AdminOverviewPage() {
           </Link>
 
           <Link
-            href="/admin/settings"
+            href={
+              pendingCorrectionsCount > 0
+                ? "/admin/settings?tab=corrections"
+                : "/admin/settings?tab=notices"
+            }
             className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs"
           >
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-[#0F2942]">

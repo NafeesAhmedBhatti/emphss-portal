@@ -5,11 +5,24 @@ import { AdminSettingsClient } from "@/components/AdminSettingsClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminSettingsPage() {
+export default async function AdminSettingsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tab?: string }>;
+}) {
   const session = await getSession();
   if (!session || session.role !== "admin") {
     redirect("/login?tab=admin");
   }
+  const sp = (await searchParams) || {};
+  const rawTab = (sp.tab || "").toLowerCase();
+  const initialTab =
+    rawTab === "controls" ||
+    rawTab === "notices" ||
+    rawTab === "alerts" ||
+    rawTab === "corrections"
+      ? rawTab
+      : "controls";
 
   const [settings, notices, corrections, students, teachers, sentAlerts] =
     await Promise.all([
@@ -98,6 +111,7 @@ export default async function AdminSettingsPage() {
 
   return (
     <AdminSettingsClient
+      initialTab={initialTab}
       initialNotices={serializedNotices}
       hasTeacherPasscode={Boolean(settings?.teacherAccessHash)}
       initialCurrentSession={settings?.currentSession ?? "2026-27"}

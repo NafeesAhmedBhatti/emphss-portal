@@ -360,9 +360,9 @@ export function AdmissionsManagerClient({
         </div>
       )}
 
-      {/* Filter & Search Bar — Strictly 1 Single Row for All / Pending / Approved / Rejected */}
+      {/* Filter & Search Bar — Crisp Evenly-Spaced Single-Row Buttons */}
       <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 sm:w-auto sm:min-w-[330px]">
+        <div className="flex items-center justify-between gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1 sm:justify-start">
           {(
             [
               { key: "ALL", label: `All (${counts.total})` },
@@ -375,7 +375,7 @@ export function AdmissionsManagerClient({
               key={tab.key}
               type="button"
               onClick={() => setStatusFilter(tab.key)}
-              className={`whitespace-nowrap rounded-lg px-1.5 py-1.5 text-center text-[10.5px] sm:text-xs font-extrabold transition-colors ${
+              className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-center text-[11px] sm:px-3 sm:text-xs font-extrabold transition-colors ${
                 statusFilter === tab.key
                   ? "bg-[#0F2942] text-amber-300"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"

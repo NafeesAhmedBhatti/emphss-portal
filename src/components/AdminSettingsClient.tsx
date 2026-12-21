@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Bell,
   BellRing,
+  Bot,
   Check,
   CheckCircle2,
-  ChevronDown,
   Edit3,
   KeyRound,
   Loader2,
@@ -16,6 +17,7 @@ import {
   Pin,
   Plus,
   Send,
+  Settings,
   Trash2,
   Unlock,
   X,
@@ -72,16 +74,24 @@ interface SentAlertRecord {
   createdAt: string;
 }
 
-type CollapsibleDrawer =
-  | "publish_notice"
-  | "send_alert"
-  | "corrections"
-  | "notices"
-  | "alerts"
-  | "password"
-  | null;
+export type AdminSettingsTab = "controls" | "notices" | "alerts" | "corrections";
+
+const VALID_TABS: AdminSettingsTab[] = [
+  "controls",
+  "notices",
+  "alerts",
+  "corrections",
+];
+
+function parseTabParam(raw: string | null): AdminSettingsTab | null {
+  if (raw && (VALID_TABS as string[]).includes(raw)) {
+    return raw as AdminSettingsTab;
+  }
+  return null;
+}
 
 export function AdminSettingsClient({
+  initialTab = "controls",
   initialNotices,
   hasTeacherPasscode,
   initialCurrentSession = "2026-27",
@@ -94,6 +104,7 @@ export function AdminSettingsClient({
   teacherOptions = [],
   initialSentAlerts = [],
 }: {
+  initialTab?: AdminSettingsTab;
   initialNotices: NoticeRecord[];
   hasTeacherPasscode?: boolean;
   initialCurrentSession?: string;
@@ -114,8 +125,26 @@ export function AdminSettingsClient({
   }[];
   initialSentAlerts?: SentAlertRecord[];
 }) {
-  // Collapsible drawers — closed by default so the page looks clean, balanced, and never overcrowded
-  const [openDrawer, setOpenDrawer] = useState<CollapsibleDrawer>("publish_notice");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlTab = parseTabParam(searchParams.get("tab"));
+  const [activeTab, setActiveTab] = useState<AdminSettingsTab>(
+    urlTab ?? initialTab
+  );
+  const [corrFilter, setCorrFilter] = useState<
+    "All" | "Pending" | "Approved" | "Rejected"
+  >("All");
+
+  useEffect(() => {
+    if (urlTab && urlTab !== activeTab) {
+      setActiveTab(urlTab);
+    }
+  }, [urlTab, activeTab]);
+
+  function handleSelectTab(nextTab: AdminSettingsTab) {
+    setActiveTab(nextTab);
+    router.replace(`/admin/settings?tab=${nextTab}`, { scroll: false });
+  }
 
   const [notices, setNotices] = useState<NoticeRecord[]>(initialNotices);
   const [title, setTitle] = useState("");
@@ -258,10 +287,6 @@ export function AdminSettingsClient({
       img.src = String(reader.result || "");
     };
     reader.readAsDataURL(file);
-  }
-
-  function toggleDrawer(drawer: Exclude<CollapsibleDrawer, null>) {
-    setOpenDrawer((prev) => (prev === drawer ? null : drawer));
   }
 
   async function handleToggleRegistration() {
@@ -453,1065 +478,391 @@ export function AdminSettingsClient({
   }
 
   const pendingCount = corrections.filter((c) => c.status === "Pending").length;
+  const filteredCorrections =
+    corrFilter === "All"
+      ? corrections
+      : corrections.filter((c) => c.status === corrFilter);
+
+  const HEADER_META: Record<
+    AdminSettingsTab,
+    { badge: string; title: string; subtitle: string }
+  > = {
+    controls: {
+      badge: "Portal Controls",
+      title: "Session, Forms & Access Controls",
+      subtitle:
+        "Switch the active academic session, open or close public forms, and manage first-time staff access.",
+    },
+    notices: {
+      badge: "Notice Board",
+      title: "Public Notice Board Manager",
+      subtitle:
+        "Publish circulars, exam date sheets, and pin or remove active notices shown on the school home page.",
+    },
+    alerts: {
+      badge: "Push Alerts",
+      title: "Live Popup & Push Alerts",
+      subtitle:
+        "Send targeted instant popups and phone push alerts to the whole school, a class, or an individual.",
+    },
+    corrections: {
+      badge: "Student Requests",
+      title: "Student Correction Requests",
+      subtitle:
+        "Review and approve student profile or photo correction requests with side-by-side comparison.",
+    },
+  };
+
+  const activeHeader = HEADER_META[activeTab];
 
   return (
-    <div className="space-y-6">
-      {/* Executive Navy Header + Portal Controls Bar */}
-      <div className="space-y-4">
+    <div className="space-y-5">
+      {/* Compact Navy Header + 4-Tab Workspace Switcher */}
+      <div className="space-y-3">
         <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:p-6">
           <span className="rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
-            Communications &amp; Controls
+            {activeHeader.badge}
           </span>
           <h1 className="font-heading mt-1.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
-            Notices, Live Alerts &amp; Portal Controls
+            {activeHeader.title}
           </h1>
           <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
-            Publish Notice Board updates, dispatch live popup/push alerts to
-            students or teachers, and control public forms.
+            {activeHeader.subtitle}
           </p>
         </div>
 
-        {/* Central Academic Session + 4-Column Portal Open/Close Controls */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 space-y-3.5">
-          {/* Active Academic Session Control Row */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="text-[10px] font-extrabold tracking-wider text-amber-800 uppercase">
-                Active Academic Session
-              </p>
-              <p className="mt-0.5 text-xs font-semibold text-slate-700">
-                Switch active session manually when ready — previous session records, marks cards &amp; Hall of Fame toppers stay safely preserved.
-              </p>
-              {sessionFeedback && (
-                <p className="mt-1 text-[11px] font-bold text-emerald-700">
-                  {sessionFeedback}
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <select
-                aria-label="Active Academic Session"
-                disabled={savingSession}
-                value={currentSession}
-                onChange={(e) => void handleChangeSession(e.target.value)}
-                className="h-9 rounded-xl border border-amber-300 bg-white px-3 text-xs font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942] disabled:opacity-60"
-              >
-                {sessionChoices.map((s) => (
-                  <option key={s} value={s}>
-                    Session {s}
-                  </option>
-                ))}
-              </select>
-              {savingSession && <Loader2 className="h-4 w-4 animate-spin text-[#0F2942]" />}
-            </div>
-          </div>
-
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Student Registration Toggle */}
-          <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              {registrationOpen ? (
-                <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
-              ) : (
-                <Lock className="h-4 w-4 shrink-0 text-rose-600" />
-              )}
-              <div>
-                <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
-                  Student Form
-                </p>
-                <p
-                  className={`text-[11px] font-extrabold ${
-                    registrationOpen ? "text-emerald-700" : "text-rose-700"
-                  }`}
-                >
-                  {registrationOpen ? "OPEN" : "CLOSED"}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={togglingReg}
-              onClick={handleToggleRegistration}
-              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                registrationOpen
-                  ? "bg-rose-600 hover:bg-rose-700"
-                  : "bg-emerald-600 hover:bg-emerald-700"
-              }`}
-            >
-              {togglingReg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {registrationOpen ? "Close" : "Open"}
-            </button>
-          </div>
-
-          {/* New Admissions Toggle */}
-          <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              {admissionsOpen ? (
-                <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
-              ) : (
-                <Lock className="h-4 w-4 shrink-0 text-rose-600" />
-              )}
-              <div>
-                <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
-                  Admissions
-                </p>
-                <p
-                  className={`text-[11px] font-extrabold ${
-                    admissionsOpen ? "text-emerald-700" : "text-rose-700"
-                  }`}
-                >
-                  {admissionsOpen ? "OPEN" : "CLOSED"}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={togglingAdmissions}
-              onClick={handleToggleAdmissions}
-              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                admissionsOpen
-                  ? "bg-rose-600 hover:bg-rose-700"
-                  : "bg-emerald-600 hover:bg-emerald-700"
-              }`}
-            >
-              {togglingAdmissions && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              )}
-              {admissionsOpen ? "Close" : "Open"}
-            </button>
-          </div>
-
-          {/* Digital Fee Card Toggle */}
-          <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              {feeCardOpen ? (
-                <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
-              ) : (
-                <Lock className="h-4 w-4 shrink-0 text-rose-600" />
-              )}
-              <div>
-                <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
-                  Fee Card
-                </p>
-                <p
-                  className={`text-[11px] font-extrabold ${
-                    feeCardOpen ? "text-emerald-700" : "text-rose-700"
-                  }`}
-                >
-                  {feeCardOpen ? "OPEN" : "CLOSED"}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={togglingFeeCard}
-              onClick={handleToggleFeeCard}
-              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                feeCardOpen
-                  ? "bg-rose-600 hover:bg-rose-700"
-                  : "bg-emerald-600 hover:bg-emerald-700"
-              }`}
-            >
-              {togglingFeeCard && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              )}
-              {feeCardOpen ? "Close" : "Open"}
-            </button>
-          </div>
-
-          {/* Teacher Registration Toggle */}
-          <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              {teacherRegistrationOpen ? (
-                <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
-              ) : (
-                <Lock className="h-4 w-4 shrink-0 text-rose-600" />
-              )}
-              <div>
-                <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
-                  New Teacher Sign-Up
-                </p>
-                <p
-                  className={`text-[11px] font-extrabold ${
-                    teacherRegistrationOpen
-                      ? "text-emerald-700"
-                      : "text-rose-700"
-                  }`}
-                >
-                  {teacherRegistrationOpen ? "OPEN" : "CLOSED (PIN ONLY)"}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={togglingTeacherReg}
-              onClick={handleToggleTeacherRegistration}
-              className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                teacherRegistrationOpen
-                  ? "bg-rose-600 hover:bg-rose-700"
-                  : "bg-emerald-600 hover:bg-emerald-700"
-              }`}
-            >
-              {togglingTeacherReg && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              )}
-              {teacherRegistrationOpen ? "Close" : "Open"}
-            </button>
-          </div>
-        </div>
-        </div>
-      </div>
-
-      {/* Main 2-Column Equal-Height Compose Cards: Left = Notice Board | Right = Live Push & Popup Alert */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-        {/* LEFT CARD: Publish Notice to Home Page Notice Board (Collapsible Dropdown) */}
-        <div className="rounded-3xl border border-slate-200 bg-white shadow-xs">
+        {/* Clean 4-Tab Bar */}
+        <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs sm:grid-cols-4">
           <button
             type="button"
-            onClick={() =>
-              setOpenDrawer((prev) =>
-                prev === "publish_notice" ? null : "publish_notice"
-              )
-            }
-            className="flex w-full items-center justify-between gap-3 p-5 text-left sm:p-6"
+            onClick={() => handleSelectTab("controls")}
+            className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
+              activeTab === "controls"
+                ? "bg-[#0F2942] text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+            }`}
           >
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                <Bell className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-                  Publish Notice to Home Page
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Tap to open form &amp; post on the public Digital Notice Board.
-                </p>
-              </div>
-            </div>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
-              <ChevronDown
-                className={`h-5 w-5 transition-transform duration-200 ${
-                  openDrawer === "publish_notice" ? "rotate-180" : ""
-                }`}
-              />
+            <Settings
+              className={`h-4 w-4 shrink-0 ${
+                activeTab === "controls" ? "text-amber-400" : "text-slate-400"
+              }`}
+            />
+            <span className="truncate">Portal Controls</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab("notices")}
+            className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
+              activeTab === "notices"
+                ? "bg-[#0F2942] text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+            }`}
+          >
+            <Bell
+              className={`h-4 w-4 shrink-0 ${
+                activeTab === "notices" ? "text-amber-400" : "text-slate-400"
+              }`}
+            />
+            <span className="truncate">Notice Board</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                activeTab === "notices"
+                  ? "bg-white/15 text-amber-300"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {notices.length}
             </span>
           </button>
 
-          {openDrawer === "publish_notice" && (
-          <form onSubmit={handlePublishNotice} className="space-y-3.5 border-t border-slate-100 p-5 pt-4 sm:p-6 sm:pt-4">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Notice Title *
-              </label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Summer School Timings Effective Monday"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold outline-none focus:border-[#0F2942] sm:text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Category
-                </label>
-                <CustomSelect
-                  ariaLabel="Notice Category"
-                  value={category}
-                  onChange={setCategory}
-                  size="sm"
-                  options={NOTICE_CATEGORIES.map((cat) => ({
-                    value: cat,
-                    label: cat,
-                  }))}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Auto-Delete After
-                </label>
-                <CustomSelect
-                  ariaLabel="Auto-Delete After"
-                  value={String(expireDays)}
-                  onChange={(val) => setExpireDays(Number(val))}
-                  size="sm"
-                  align="right"
-                  options={[
-                    { value: "7", label: "7 Days" },
-                    {
-                      value: "15",
-                      label: "15 Days",
-                      badge: "Default",
-                    },
-                    { value: "30", label: "30 Days" },
-                    { value: "0", label: "Keep Forever" },
-                  ]}
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Notice Details *
-                </label>
-                {category === "Exam" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!title.trim()) {
-                        setTitle("Date Sheet for Examination");
-                      }
-                      setContent(
-                        `Timing: 09:00 AM\n\nCLASS LKG\n10-12-2026 (Thursday) – Math\n11-12-2026 (Friday) – Science\n\nCLASS UKG\n10-12-2026 (Thursday) – Science\n11-12-2026 (Friday) – English`
-                      );
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100"
-                  >
-                    + Insert Exam Date Sheet Format
-                  </button>
-                )}
-              </div>
-              <textarea
-                rows={parseDateSheetContent(content) ? 8 : 3}
-                required
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Write notice details — or click '+ Insert Colorful Date Sheet Format' to publish a neat class-wise Date Sheet table automatically..."
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
-              />
-              {(() => {
-                const parsed = parseDateSheetContent(content);
-                if (!parsed) return null;
-                return (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-900">
-                    <span>
-                      ✓ Colorful Date Sheet Detected ({parsed.classes.length} Classes •{" "}
-                      {parsed.dates.length} Exam Dates • Timing: {parsed.timing})
-                    </span>
-                    <span className="text-emerald-700">
-                      Will publish as colorful interactive table!
-                    </span>
-                  </div>
-                );
-              })()}
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Attach Official Order / Holiday Notice / Circular Photo (Optional)
-              </label>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleNoticeAttachmentChange}
-                    className="hidden"
-                  />
-                  <span>
-                    {attachmentData ? "Change Photo" : "Upload Notice / Circular Photo"}
-                  </span>
-                </label>
-                {attachmentData && (
-                  <div className="flex items-center gap-2">
-                    <span className="max-w-[160px] truncate text-xs font-semibold text-emerald-700">
-                      ✓ {attachmentName || "Photo Attached"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAttachmentData(null);
-                        setAttachmentName("");
-                      }}
-                      className="rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-col justify-between gap-3 pt-1 sm:flex-row sm:items-center">
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={isPinned}
-                  onChange={(e) => setIsPinned(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300"
-                />
-                Pin Notice to Top
-              </label>
-
-              <button
-                type="submit"
-                disabled={publishing}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#163B5E] disabled:opacity-60"
-              >
-                {publishing ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Plus className="h-4 w-4 text-amber-400" />
-                )}
-                Publish Notice
-              </button>
-            </div>
-          </form>
-          )}
-        </div>
-
-        {/* RIGHT CARD: Send Targeted Live Popup & Phone Push Alert (Collapsible Dropdown) */}
-        <div className="rounded-3xl border border-slate-200 bg-white shadow-xs">
           <button
             type="button"
-            onClick={() =>
-              setOpenDrawer((prev) =>
-                prev === "send_alert" ? null : "send_alert"
-              )
-            }
-            className="flex w-full items-center justify-between gap-3 p-5 text-left sm:p-6"
+            onClick={() => handleSelectTab("alerts")}
+            className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
+              activeTab === "alerts"
+                ? "bg-[#0F2942] text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+            }`}
           >
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
-                <BellRing className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-                  Send Targeted Popup &amp; Push Alert
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Tap to open form &amp; send a live popup or phone push alert.
-                </p>
-              </div>
-            </div>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
-              <ChevronDown
-                className={`h-5 w-5 transition-transform duration-200 ${
-                  openDrawer === "send_alert" ? "rotate-180" : ""
-                }`}
-              />
+            <BellRing
+              className={`h-4 w-4 shrink-0 ${
+                activeTab === "alerts" ? "text-amber-400" : "text-slate-400"
+              }`}
+            />
+            <span className="truncate">Push Alerts</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                activeTab === "alerts"
+                  ? "bg-white/15 text-amber-300"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {sentAlerts.length}
             </span>
           </button>
 
-          {openDrawer === "send_alert" && (
-          <form onSubmit={handleSendAlert} className="space-y-3.5 border-t border-slate-100 p-5 pt-4 sm:p-6 sm:pt-4">
-            <div
-              className={
-                alertTargetType === "CLASS" ||
-                alertTargetType === "STUDENT" ||
-                alertTargetType === "TEACHER"
-                  ? "grid grid-cols-1 gap-3 sm:grid-cols-2"
-                  : ""
-              }
-            >
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Target Recipient *
-                </label>
-                <CustomSelect
-                  ariaLabel="Notification Target Audience"
-                  value={alertTargetType}
-                  size="sm"
-                  onChange={(val) => {
-                    setAlertTargetType(val);
-                    if (val === "CLASS") {
-                      setAlertTargetValue(CLASS_ORDER[0]);
-                    } else if (val === "STUDENT") {
-                      setAlertTargetValue(
-                        studentOptions[0]?.referenceId || ""
-                      );
-                    } else if (val === "TEACHER") {
-                      setAlertTargetValue(
-                        teacherOptions[0]?.teacherCode || ""
-                      );
-                    } else {
-                      setAlertTargetValue("");
-                    }
-                  }}
-                  options={[
-                    {
-                      value: "ALL",
-                      label: "Entire School",
-                      badge: "All",
-                    },
-                    {
-                      value: "STUDENTS_ALL",
-                      label: "All Students Only",
-                      badge: "Students",
-                    },
-                    {
-                      value: "TEACHERS_ALL",
-                      label: "All Teachers & Staff",
-                      badge: "Faculty",
-                    },
-                    {
-                      value: "CLASS",
-                      label: "Specific Class",
-                      badge: "Class",
-                    },
-                    {
-                      value: "STUDENT",
-                      label: "Specific Student",
-                      badge: "1 Student",
-                    },
-                    {
-                      value: "TEACHER",
-                      label: "Specific Teacher",
-                      badge: "1 Teacher",
-                    },
-                  ]}
-                />
-              </div>
-
-              {alertTargetType === "CLASS" && (
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Select Class *
-                  </label>
-                  <CustomSelect
-                    ariaLabel="Select Target Class"
-                    value={alertTargetValue}
-                    onChange={setAlertTargetValue}
-                    size="sm"
-                    align="right"
-                    options={CLASS_ORDER.map((c) => ({
-                      value: c,
-                      label:
-                        c === "Nursery" || c === "LKG" || c.startsWith("UKG")
-                          ? c
-                          : `Class ${c}`,
-                    }))}
-                  />
-                </div>
-              )}
-
-              {alertTargetType === "STUDENT" && (
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Select Student *
-                  </label>
-                  <CustomSelect
-                    ariaLabel="Select Target Student"
-                    value={alertTargetValue}
-                    onChange={setAlertTargetValue}
-                    size="sm"
-                    align="right"
-                    placeholder="Choose Student"
-                    options={studentOptions.map((s) => ({
-                      value: s.referenceId,
-                      label: `${s.studentName} (${s.currentClass})`,
-                      badge: s.referenceId,
-                    }))}
-                  />
-                </div>
-              )}
-
-              {alertTargetType === "TEACHER" && (
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Select Teacher *
-                  </label>
-                  <CustomSelect
-                    ariaLabel="Select Target Teacher"
-                    value={alertTargetValue}
-                    onChange={setAlertTargetValue}
-                    size="sm"
-                    align="right"
-                    placeholder="Choose Teacher"
-                    options={teacherOptions.map((t) => ({
-                      value: t.teacherCode,
-                      label: t.fullName,
-                      badge: t.teacherCode,
-                    }))}
-                  />
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Alert Title *
-              </label>
-              <input
-                type="text"
-                required
-                value={alertTitle}
-                onChange={(e) => setAlertTitle(e.target.value)}
-                placeholder="e.g., Important Exam Notice / Office Verification"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold outline-none focus:border-[#0F2942] sm:text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Alert Message *
-              </label>
-              <textarea
-                rows={3}
-                required
-                value={alertMessage}
-                onChange={(e) => setAlertMessage(e.target.value)}
-                placeholder="Write concise message that will slide down on the recipient's screen..."
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
-              />
-            </div>
-
-            {alertFeedback && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span>{alertFeedback}</span>
-              </div>
+          <button
+            type="button"
+            onClick={() => handleSelectTab("corrections")}
+            className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
+              activeTab === "corrections"
+                ? "bg-[#0F2942] text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+            }`}
+          >
+            <Edit3
+              className={`h-4 w-4 shrink-0 ${
+                activeTab === "corrections" ? "text-amber-400" : "text-slate-400"
+              }`}
+            />
+            <span className="truncate">Corrections</span>
+            {pendingCount > 0 ? (
+              <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
+                {pendingCount}
+              </span>
+            ) : (
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                  activeTab === "corrections"
+                    ? "bg-white/15 text-slate-200"
+                    : "bg-slate-100 text-slate-500"
+                }`}
+              >
+                {corrections.length}
+              </span>
             )}
-
-            <div className="flex justify-end pt-1">
-              <button
-                type="submit"
-                disabled={sendingAlert}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#163B5E] disabled:opacity-60 sm:w-auto"
-              >
-                {sendingAlert ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-3.5 w-3.5 text-amber-400" />
-                )}
-                Send Live Alert Now
-              </button>
-            </div>
-          </form>
-          )}
+          </button>
         </div>
       </div>
 
-      {/* Clean Collapsible Dropdown Drawers (Only Expand When Clicked!) */}
-      <div className="space-y-3">
-        {/* DRAWER 1: Student Correction Requests */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-          <button
-            type="button"
-            onClick={() => toggleDrawer("corrections")}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 sm:px-5"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-                <Edit3 className="h-5 w-5" />
-              </div>
+      {/* TAB 1: PORTAL CONTROLS */}
+      {activeTab === "controls" && (
+        <div className="space-y-5">
+          {/* Central Academic Session + 4-Column Portal Open/Close Controls */}
+          <div className="space-y-3.5 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+            {/* Active Academic Session Control Row */}
+            <div className="flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  Student Correction Requests
-                </h2>
-                <p className="truncate text-xs text-slate-500">
-                  Tap to view &amp; approve profile correction requests from
-                  students
+                <p className="text-[10px] font-extrabold tracking-wider text-amber-800 uppercase">
+                  Active Academic Session
                 </p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-700">
+                  Switch active session manually when ready — previous session records, marks cards &amp; Hall of Fame toppers stay safely preserved.
+                </p>
+                {sessionFeedback && (
+                  <p className="mt-1 text-[11px] font-bold text-emerald-700">
+                    {sessionFeedback}
+                  </p>
+                )}
               </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
-              <span
-                className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
-                  pendingCount > 0
-                    ? "bg-amber-100 text-amber-900"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {pendingCount > 0
-                  ? `${pendingCount} Pending`
-                  : `${corrections.length} Total`}
-              </span>
-              <span
-                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
-                  openDrawer === "corrections"
-                    ? "rotate-180 bg-[#0F2942] text-amber-400"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                <ChevronDown className="h-4 w-4" />
-              </span>
-            </div>
-          </button>
-
-          {openDrawer === "corrections" && (
-            <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
-              {corrError && (
-                <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-800">
-                  ⚠️ {corrError}
-                </div>
-              )}
-              {corrections.length === 0 ? (
-                <p className="text-center text-xs text-slate-500">
-                  No correction requests submitted by students yet.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {corrections.map((c) => (
-                    <div
-                      key={c.id}
-                      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 text-xs shadow-2xs"
-                    >
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
-                              {c.studentName}
-                            </span>
-                            {c.studentClass && (
-                              <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">
-                                Class {c.studentClass}
-                                {c.studentRoll ? ` • Roll #${c.studentRoll}` : ""}
-                              </span>
-                            )}
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-600">
-                              {c.referenceId}
-                            </span>
-                          </div>
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
-                              c.status === "Approved"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : c.status === "Rejected"
-                                ? "bg-rose-100 text-rose-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {c.status}
-                          </span>
-                        </div>
-
-                        <p className="mt-2 text-[11px] font-extrabold text-amber-800">
-                          Field:{" "}
-                          <span className="text-[#0F2942]">
-                            {CORRECTION_FIELD_LABELS[c.fieldToCorrect] || c.fieldToCorrect}
-                          </span>
-                        </p>
-
-                        <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <div className="rounded-xl border border-rose-200/70 bg-rose-50/50 p-2.5">
-                            <p className="text-[10px] font-bold tracking-wider text-rose-700 uppercase">
-                              Old / Current Detail
-                            </p>
-                            {c.fieldToCorrect === "photoData" ? (
-                              c.currentValue &&
-                              (c.currentValue.startsWith("data:image/") ||
-                                c.currentValue.startsWith("/api/media/")) ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={c.currentValue}
-                                  alt="Old student photo"
-                                  className="mt-1.5 h-24 w-20 rounded-xl border border-rose-200 object-cover object-top"
-                                />
-                              ) : (
-                                <p className="mt-1 text-xs font-semibold text-slate-500">
-                                  No previous photo
-                                </p>
-                              )
-                            ) : (
-                              <p className="mt-0.5 font-bold text-slate-700">
-                                {c.currentValue || "—"}
-                              </p>
-                            )}
-                          </div>
-                          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-2.5">
-                            <p className="text-[10px] font-bold tracking-wider text-emerald-700 uppercase">
-                              New Requested Detail
-                            </p>
-                            {c.fieldToCorrect === "photoData" &&
-                            (c.requestedValue.startsWith("data:image/") ||
-                              c.requestedValue.startsWith("/api/media/")) ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={c.requestedValue}
-                                alt="New requested student photo"
-                                className="mt-1.5 h-24 w-20 rounded-xl border border-emerald-300 object-cover object-top"
-                              />
-                            ) : (
-                              <p className="mt-0.5 font-extrabold text-[#0F2942]">
-                                {c.requestedValue}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        {c.reason && (
-                          <p className="mt-2 text-[11px] text-slate-500">
-                            <strong className="text-slate-600">Reason:</strong>{" "}
-                            {c.reason}
-                          </p>
-                        )}
-                      </div>
-
-                      {c.status === "Pending" && (
-                        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5">
-                          <button
-                            type="button"
-                            disabled={processingCorrId === c.id}
-                            onClick={() =>
-                              handleCorrectionAction(c.id, "Approve")
-                            }
-                            className="inline-flex h-8 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 text-xs font-bold whitespace-nowrap text-white hover:bg-emerald-700"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            <span>Approve Change</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={processingCorrId === c.id}
-                            onClick={() =>
-                              handleCorrectionAction(c.id, "Reject")
-                            }
-                            className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold whitespace-nowrap text-rose-700 hover:bg-rose-100"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                            <span>Reject</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <select
+                  aria-label="Active Academic Session"
+                  disabled={savingSession}
+                  value={currentSession}
+                  onChange={(e) => void handleChangeSession(e.target.value)}
+                  className="h-9 rounded-xl border border-amber-300 bg-white px-3 text-xs font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942] disabled:opacity-60"
+                >
+                  {sessionChoices.map((s) => (
+                    <option key={s} value={s}>
+                      Session {s}
+                    </option>
                   ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* DRAWER 2: Active Home Page Notices */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-          <button
-            type="button"
-            onClick={() => toggleDrawer("notices")}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 sm:px-5"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                <Bell className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  Active Home Page Notices
-                </h2>
-                <p className="truncate text-xs text-slate-500">
-                  Tap to view, pin, or delete published Notice Board
-                  announcements
-                </p>
+                </select>
+                {savingSession && (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#0F2942]" />
+                )}
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942]">
-                {notices.length} Active
-              </span>
-              <span
-                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
-                  openDrawer === "notices"
-                    ? "rotate-180 bg-[#0F2942] text-amber-400"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                <ChevronDown className="h-4 w-4" />
-              </span>
-            </div>
-          </button>
-
-          {openDrawer === "notices" && (
-            <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
-              {notices.length === 0 ? (
-                <p className="text-center text-xs text-slate-500">
-                  No active notices published yet.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {notices.map((n) => (
-                    <div
-                      key={n.id}
-                      className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {/* Student Registration Toggle */}
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
+                <div className="flex items-center gap-2">
+                  {registrationOpen ? (
+                    <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Lock className="h-4 w-4 shrink-0 text-rose-600" />
+                  )}
+                  <div>
+                    <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
+                      Student Form
+                    </p>
+                    <p
+                      className={`text-[11px] font-extrabold ${
+                        registrationOpen ? "text-emerald-700" : "text-rose-700"
+                      }`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5 font-bold text-[#0F2942]">
-                            {n.category}
-                          </span>
-                          {n.isPinned && (
-                            <span className="rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-900">
-                              Pinned
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1.5 text-sm font-bold text-[#0F2942]">
-                          {n.title}
-                        </p>
-                        <p className="mt-0.5 line-clamp-3 text-xs text-slate-600">
-                          {n.content}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePin(n)}
-                          className={`rounded-xl border p-2 ${
-                            n.isPinned
-                              ? "border-amber-300 bg-amber-50 text-amber-700"
-                              : "border-slate-200 bg-slate-50 text-slate-500"
-                          }`}
-                          title="Toggle Pin"
-                        >
-                          <Pin className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteNotice(n.id)}
-                          className="rounded-xl border border-rose-200 bg-rose-50/70 p-2 text-rose-600 hover:bg-rose-100"
-                          title="Delete Notice"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                      {registrationOpen ? "OPEN" : "CLOSED"}
+                    </p>
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
-        </div>
 
-        {/* DRAWER 3: Recent Sent Popup & Push Notifications */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-          <button
-            type="button"
-            onClick={() => toggleDrawer("alerts")}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 sm:px-5"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
-                <BellRing className="h-5 w-5" />
+                <button
+                  type="button"
+                  disabled={togglingReg}
+                  onClick={handleToggleRegistration}
+                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                    registrationOpen
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
+                  }`}
+                >
+                  {togglingReg && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  {registrationOpen ? "Close" : "Open"}
+                </button>
               </div>
-              <div className="min-w-0">
-                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  Sent Popup &amp; Push Notifications History
-                </h2>
-                <p className="truncate text-xs text-slate-500">
-                  Tap to view or remove sent personal, class, and faculty alerts
-                </p>
-              </div>
-            </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
-                {sentAlerts.length} Sent
-              </span>
-              <span
-                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
-                  openDrawer === "alerts"
-                    ? "rotate-180 bg-[#0F2942] text-amber-400"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                <ChevronDown className="h-4 w-4" />
-              </span>
-            </div>
-          </button>
-
-          {openDrawer === "alerts" && (
-            <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
-              {sentAlerts.length === 0 ? (
-                <p className="text-center text-xs text-slate-500">
-                  No custom notifications dispatched yet.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {sentAlerts.map((a) => (
-                    <div
-                      key={a.id}
-                      className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-xs shadow-2xs"
+              {/* New Admissions Toggle */}
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
+                <div className="flex items-center gap-2">
+                  {admissionsOpen ? (
+                    <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Lock className="h-4 w-4 shrink-0 text-rose-600" />
+                  )}
+                  <div>
+                    <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
+                      Admissions
+                    </p>
+                    <p
+                      className={`text-[11px] font-extrabold ${
+                        admissionsOpen ? "text-emerald-700" : "text-rose-700"
+                      }`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                            {a.targetType === "ALL"
-                              ? "Entire School"
-                              : a.targetType === "STUDENTS_ALL"
-                              ? "All Students"
-                              : a.targetType === "TEACHERS_ALL"
-                              ? "All Teachers"
-                              : `${a.targetType}: ${a.targetValue}`}
-                          </span>
-                          <span className="text-[10.5px] text-slate-400">
-                            From: {a.senderName}
-                          </span>
-                        </div>
-                        <p className="mt-1.5 font-bold text-[#0F2942]">
-                          {a.title}
-                        </p>
-                        <p className="mt-0.5 text-slate-600">{a.message}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteAlert(a.id)}
-                        className="shrink-0 rounded-xl border border-rose-200 bg-rose-50/70 p-2 text-rose-600 hover:bg-rose-100"
-                        title="Delete Notification"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ))}
+                      {admissionsOpen ? "OPEN" : "CLOSED"}
+                    </p>
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
-        </div>
 
-        {/* DRAWER 4: First-Time Teacher Access Password */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-          <button
-            type="button"
-            onClick={() => toggleDrawer("password")}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-50 sm:px-5"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
-                <KeyRound className="h-5 w-5 text-amber-600" />
+                <button
+                  type="button"
+                  disabled={togglingAdmissions}
+                  onClick={handleToggleAdmissions}
+                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                    admissionsOpen
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
+                  }`}
+                >
+                  {togglingAdmissions && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  {admissionsOpen ? "Close" : "Open"}
+                </button>
               </div>
-              <div className="min-w-0">
-                <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  First-Time Teacher Access Password
-                </h2>
-                <p className="truncate text-xs text-slate-500">
-                  Tap to view status or update the one-time password for new
-                  teachers
-                </p>
+
+              {/* Digital Fee Card Toggle */}
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
+                <div className="flex items-center gap-2">
+                  {feeCardOpen ? (
+                    <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Lock className="h-4 w-4 shrink-0 text-rose-600" />
+                  )}
+                  <div>
+                    <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
+                      Fee Card
+                    </p>
+                    <p
+                      className={`text-[11px] font-extrabold ${
+                        feeCardOpen ? "text-emerald-700" : "text-rose-700"
+                      }`}
+                    >
+                      {feeCardOpen ? "OPEN" : "CLOSED"}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={togglingFeeCard}
+                  onClick={handleToggleFeeCard}
+                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                    feeCardOpen
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
+                  }`}
+                >
+                  {togglingFeeCard && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  {feeCardOpen ? "Close" : "Open"}
+                </button>
+              </div>
+
+              {/* Teacher Registration Toggle */}
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
+                <div className="flex items-center gap-2">
+                  {teacherRegistrationOpen ? (
+                    <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Lock className="h-4 w-4 shrink-0 text-rose-600" />
+                  )}
+                  <div>
+                    <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
+                      New Teacher Sign-Up
+                    </p>
+                    <p
+                      className={`text-[11px] font-extrabold ${
+                        teacherRegistrationOpen
+                          ? "text-emerald-700"
+                          : "text-rose-700"
+                      }`}
+                    >
+                      {teacherRegistrationOpen ? "OPEN" : "CLOSED (PIN ONLY)"}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={togglingTeacherReg}
+                  onClick={handleToggleTeacherRegistration}
+                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                    teacherRegistrationOpen
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
+                  }`}
+                >
+                  {togglingTeacherReg && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  {teacherRegistrationOpen ? "Close" : "Open"}
+                </button>
               </div>
             </div>
+          </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
-                {hasTeacherPasscode ? "Active" : "Set"}
-              </span>
-              <span
-                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-transform ${
-                  openDrawer === "password"
-                    ? "rotate-180 bg-[#0F2942] text-amber-400"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                <ChevronDown className="h-4 w-4" />
-              </span>
-            </div>
-          </button>
+          {/* Bottom 2-Column Row: First-Time Teacher Password + AI Assistant Shortcut */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 lg:col-span-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
+                    <KeyRound className="h-5 w-5 text-amber-600" />
+                  </div>
+                  <div>
+                    <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                      First-Time Teacher Access Password
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      One-time onboarding password for newly hired teachers creating their Teacher ID
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+                  {hasTeacherPasscode ? "Active" : "Set"}
+                </span>
+              </div>
 
-          {openDrawer === "password" && (
-            <div className="border-t border-slate-100 bg-slate-50/50 p-4 sm:p-5">
-              <div className="mx-auto max-w-lg space-y-4">
+              <div className="mt-4 space-y-3.5 border-t border-slate-100 pt-4">
                 <p className="text-xs leading-relaxed text-slate-600">
                   Used <strong>only once</strong> when a new teacher visits{" "}
-                  <strong>/login</strong> for the first-ever time to set their
-                  Personal PIN and create their Teacher ID. After that,
-                  returning teachers sign in using only their Personal PIN.
+                  <strong>/login</strong> for the first time to set their Personal PIN. Returning teachers always sign in using their Personal PIN.
                 </p>
 
                 <form
@@ -1556,9 +907,747 @@ export function AdminSettingsClient({
                 </Link>
               </div>
             </div>
-          )}
+
+            <div className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+              <div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                  <Bot className="h-5 w-5" />
+                </div>
+                <h2 className="font-heading mt-3 text-sm font-extrabold text-[#0F2942] sm:text-base">
+                  School AI Assistant
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                  Turn the website AI helper or voice input on/off and view recent parent &amp; student questions.
+                </p>
+              </div>
+              <Link
+                href="/admin/ai-control"
+                className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] transition-colors hover:bg-amber-400"
+              >
+                <span>Open AI Assistant Settings</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* TAB 2: NOTICE BOARD (Side-by-Side Compose + Active Notices) */}
+      {activeTab === "notices" && (
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+          {/* LEFT CARD: Publish Notice to Home Page */}
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                <Bell className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+                  Publish Notice to Home Page
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Posts immediately on the public Digital Notice Board.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handlePublishNotice} className="mt-4 space-y-3.5">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Notice Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g., Summer School Timings Effective Monday"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold outline-none focus:border-[#0F2942] sm:text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Category
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Notice Category"
+                    value={category}
+                    onChange={setCategory}
+                    size="sm"
+                    options={NOTICE_CATEGORIES.map((cat) => ({
+                      value: cat,
+                      label: cat,
+                    }))}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Auto-Delete After
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Auto-Delete After"
+                    value={String(expireDays)}
+                    onChange={(val) => setExpireDays(Number(val))}
+                    size="sm"
+                    align="right"
+                    options={[
+                      { value: "7", label: "7 Days" },
+                      {
+                        value: "15",
+                        label: "15 Days",
+                        badge: "Default",
+                      },
+                      { value: "30", label: "30 Days" },
+                      { value: "0", label: "Keep Forever" },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Notice Details *
+                  </label>
+                  {category === "Exam" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!title.trim()) {
+                          setTitle("Date Sheet for Examination");
+                        }
+                        setContent(
+                          `Timing: 09:00 AM\n\nCLASS LKG\n10-12-2026 (Thursday) – Math\n11-12-2026 (Friday) – Science\n\nCLASS UKG\n10-12-2026 (Thursday) – Science\n11-12-2026 (Friday) – English`
+                        );
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100"
+                    >
+                      + Insert Exam Date Sheet Format
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  rows={parseDateSheetContent(content) ? 8 : 3}
+                  required
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  placeholder="Write notice details — or choose Exam category to insert a class-wise Date Sheet table..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
+                />
+                {(() => {
+                  const parsed = parseDateSheetContent(content);
+                  if (!parsed) return null;
+                  return (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-900">
+                      <span>
+                        ✓ Colorful Date Sheet Detected ({parsed.classes.length} Classes •{" "}
+                        {parsed.dates.length} Exam Dates • Timing: {parsed.timing})
+                      </span>
+                      <span className="text-emerald-700">
+                        Will publish as colorful interactive table!
+                      </span>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Attach Official Order / Circular Photo (Optional)
+                </label>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleNoticeAttachmentChange}
+                      className="hidden"
+                    />
+                    <span>
+                      {attachmentData ? "Change Photo" : "Upload Circular Photo"}
+                    </span>
+                  </label>
+                  {attachmentData && (
+                    <div className="flex items-center gap-2">
+                      <span className="max-w-[160px] truncate text-xs font-semibold text-emerald-700">
+                        ✓ {attachmentName || "Photo Attached"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAttachmentData(null);
+                          setAttachmentName("");
+                        }}
+                        className="rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 pt-1 sm:flex-row sm:items-center">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={isPinned}
+                    onChange={(e) => setIsPinned(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                  Pin Notice to Top
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={publishing}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#163B5E] disabled:opacity-60"
+                >
+                  {publishing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Plus className="h-4 w-4 text-amber-400" />
+                  )}
+                  Publish Notice
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* RIGHT CARD: Active Home Page Notices */}
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+                  Active Home Page Notices
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Pin important notices to the top or remove expired circulars.
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942]">
+                {notices.length} Active
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {notices.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-xs font-medium text-slate-500">
+                  No active notices published yet.
+                </p>
+              ) : (
+                notices.map((n) => (
+                  <div
+                    key={n.id}
+                    className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="rounded-md bg-white px-2 py-0.5 font-bold text-[#0F2942] ring-1 ring-slate-200">
+                          {n.category}
+                        </span>
+                        {n.isPinned && (
+                          <span className="rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-900">
+                            Pinned
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-sm font-bold text-[#0F2942]">
+                        {n.title}
+                      </p>
+                      <p className="mt-0.5 line-clamp-3 text-xs text-slate-600">
+                        {n.content}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePin(n)}
+                        className={`rounded-xl border p-2 ${
+                          n.isPinned
+                            ? "border-amber-300 bg-amber-50 text-amber-700"
+                            : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100"
+                        }`}
+                        title="Toggle Pin"
+                      >
+                        <Pin className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteNotice(n.id)}
+                        className="rounded-xl border border-rose-200 bg-rose-50/70 p-2 text-rose-600 hover:bg-rose-100"
+                        title="Delete Notice"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: PUSH ALERTS (Side-by-Side Compose + Sent Alerts History) */}
+      {activeTab === "alerts" && (
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+          {/* LEFT CARD: Send Targeted Popup & Push Alert */}
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
+                <BellRing className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+                  Send Targeted Popup &amp; Push Alert
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Slides down live on recipient screens and sends phone push alerts.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSendAlert} className="mt-4 space-y-3.5">
+              <div
+                className={
+                  alertTargetType === "CLASS" ||
+                  alertTargetType === "STUDENT" ||
+                  alertTargetType === "TEACHER"
+                    ? "grid grid-cols-1 gap-3 sm:grid-cols-2"
+                    : ""
+                }
+              >
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Target Recipient *
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Notification Target Audience"
+                    value={alertTargetType}
+                    size="sm"
+                    onChange={(val) => {
+                      setAlertTargetType(val);
+                      if (val === "CLASS") {
+                        setAlertTargetValue(CLASS_ORDER[0]);
+                      } else if (val === "STUDENT") {
+                        setAlertTargetValue(
+                          studentOptions[0]?.referenceId || ""
+                        );
+                      } else if (val === "TEACHER") {
+                        setAlertTargetValue(
+                          teacherOptions[0]?.teacherCode || ""
+                        );
+                      } else {
+                        setAlertTargetValue("");
+                      }
+                    }}
+                    options={[
+                      {
+                        value: "ALL",
+                        label: "Entire School",
+                        badge: "All",
+                      },
+                      {
+                        value: "STUDENTS_ALL",
+                        label: "All Students Only",
+                        badge: "Students",
+                      },
+                      {
+                        value: "TEACHERS_ALL",
+                        label: "All Teachers & Staff",
+                        badge: "Faculty",
+                      },
+                      {
+                        value: "CLASS",
+                        label: "Specific Class",
+                        badge: "Class",
+                      },
+                      {
+                        value: "STUDENT",
+                        label: "Specific Student",
+                        badge: "1 Student",
+                      },
+                      {
+                        value: "TEACHER",
+                        label: "Specific Teacher",
+                        badge: "1 Teacher",
+                      },
+                    ]}
+                  />
+                </div>
+
+                {alertTargetType === "CLASS" && (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Select Class *
+                    </label>
+                    <CustomSelect
+                      ariaLabel="Select Target Class"
+                      value={alertTargetValue}
+                      onChange={setAlertTargetValue}
+                      size="sm"
+                      align="right"
+                      options={CLASS_ORDER.map((c) => ({
+                        value: c,
+                        label:
+                          c === "Nursery" || c === "LKG" || c.startsWith("UKG")
+                            ? c
+                            : `Class ${c}`,
+                      }))}
+                    />
+                  </div>
+                )}
+
+                {alertTargetType === "STUDENT" && (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Select Student *
+                    </label>
+                    <CustomSelect
+                      ariaLabel="Select Target Student"
+                      value={alertTargetValue}
+                      onChange={setAlertTargetValue}
+                      size="sm"
+                      align="right"
+                      placeholder="Choose Student"
+                      options={studentOptions.map((s) => ({
+                        value: s.referenceId,
+                        label: `${s.studentName} (${s.currentClass})`,
+                        badge: s.referenceId,
+                      }))}
+                    />
+                  </div>
+                )}
+
+                {alertTargetType === "TEACHER" && (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Select Teacher *
+                    </label>
+                    <CustomSelect
+                      ariaLabel="Select Target Teacher"
+                      value={alertTargetValue}
+                      onChange={setAlertTargetValue}
+                      size="sm"
+                      align="right"
+                      placeholder="Choose Teacher"
+                      options={teacherOptions.map((t) => ({
+                        value: t.teacherCode,
+                        label: t.fullName,
+                        badge: t.teacherCode,
+                      }))}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Alert Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={alertTitle}
+                  onChange={(e) => setAlertTitle(e.target.value)}
+                  placeholder="e.g., Important Exam Notice / Office Verification"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold outline-none focus:border-[#0F2942] sm:text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Alert Message *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={alertMessage}
+                  onChange={(e) => setAlertMessage(e.target.value)}
+                  placeholder="Write concise message that will slide down on the recipient's screen..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
+                />
+              </div>
+
+              {alertFeedback && (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-900">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>{alertFeedback}</span>
+                </div>
+              )}
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={sendingAlert}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#163B5E] disabled:opacity-60 sm:w-auto"
+                >
+                  {sendingAlert ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5 text-amber-400" />
+                  )}
+                  Send Live Alert Now
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* RIGHT CARD: Sent Alerts History */}
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+                  Sent Alerts History
+                </h2>
+                <p className="text-xs text-slate-500">
+                  View or clear recently sent school, class, and personal alerts.
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+                {sentAlerts.length} Sent
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {sentAlerts.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-xs font-medium text-slate-500">
+                  No custom alerts dispatched yet.
+                </p>
+              ) : (
+                sentAlerts.map((a) => (
+                  <div
+                    key={a.id}
+                    className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                          {a.targetType === "ALL"
+                            ? "Entire School"
+                            : a.targetType === "STUDENTS_ALL"
+                            ? "All Students"
+                            : a.targetType === "TEACHERS_ALL"
+                            ? "All Teachers"
+                            : `${a.targetType}: ${a.targetValue}`}
+                        </span>
+                        <span className="text-[10.5px] text-slate-400">
+                          From: {a.senderName}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 font-bold text-[#0F2942]">
+                        {a.title}
+                      </p>
+                      <p className="mt-0.5 text-slate-600">{a.message}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAlert(a.id)}
+                      className="shrink-0 rounded-xl border border-rose-200 bg-rose-50/70 p-2 text-rose-600 hover:bg-rose-100"
+                      title="Delete Notification"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: STUDENT CORRECTION REQUESTS (Zero Scroll-Hunting!) */}
+      {activeTab === "corrections" && (
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <Edit3 className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+                  Correction Queue
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {pendingCount > 0
+                    ? `${pendingCount} request${pendingCount > 1 ? "s" : ""} waiting for Admin approval`
+                    : "All student profile correction requests are up to date."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["All", "Pending", "Approved", "Rejected"] as const).map(
+                (st) => {
+                  const cnt =
+                    st === "All"
+                      ? corrections.length
+                      : corrections.filter((c) => c.status === st).length;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setCorrFilter(st)}
+                      className={`rounded-full px-3 py-1.5 text-[11px] font-extrabold transition-colors ${
+                        corrFilter === st
+                          ? "bg-[#0F2942] text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {st} ({cnt})
+                    </button>
+                  );
+                }
+              )}
+            </div>
+          </div>
+
+          {corrError && (
+            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-800">
+              ⚠️ {corrError}
+            </div>
+          )}
+
+          <div className="mt-4">
+            {filteredCorrections.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-xs font-medium text-slate-500">
+                {corrFilter === "All"
+                  ? "No correction requests submitted by students yet."
+                  : `No ${corrFilter.toLowerCase()} correction requests found.`}
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                {filteredCorrections.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/40 p-4 text-xs shadow-2xs"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                            {c.studentName}
+                          </span>
+                          {c.studentClass && (
+                            <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">
+                              Class {c.studentClass}
+                              {c.studentRoll ? ` • Roll #${c.studentRoll}` : ""}
+                            </span>
+                          )}
+                          <span className="rounded-md bg-white px-2 py-0.5 text-[10.5px] font-bold text-slate-600 ring-1 ring-slate-200">
+                            {c.referenceId}
+                          </span>
+                        </div>
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[10.5px] font-bold ${
+                            c.status === "Approved"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : c.status === "Rejected"
+                              ? "bg-rose-100 text-rose-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {c.status}
+                        </span>
+                      </div>
+
+                      <p className="mt-2 text-[11px] font-extrabold text-amber-800">
+                        Field:{" "}
+                        <span className="text-[#0F2942]">
+                          {CORRECTION_FIELD_LABELS[c.fieldToCorrect] ||
+                            c.fieldToCorrect}
+                        </span>
+                      </p>
+
+                      <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div className="rounded-xl border border-rose-200/70 bg-rose-50/50 p-2.5">
+                          <p className="text-[10px] font-bold tracking-wider text-rose-700 uppercase">
+                            Old / Current Detail
+                          </p>
+                          {c.fieldToCorrect === "photoData" ? (
+                            c.currentValue &&
+                            (c.currentValue.startsWith("data:image/") ||
+                              c.currentValue.startsWith("/api/media/")) ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={c.currentValue}
+                                alt="Old student photo"
+                                className="mt-1.5 h-24 w-20 rounded-xl border border-rose-200 object-cover object-top"
+                              />
+                            ) : (
+                              <p className="mt-1 text-xs font-semibold text-slate-500">
+                                No previous photo
+                              </p>
+                            )
+                          ) : (
+                            <p className="mt-0.5 font-bold text-slate-700">
+                              {c.currentValue || "—"}
+                            </p>
+                          )}
+                        </div>
+                        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-2.5">
+                          <p className="text-[10px] font-bold tracking-wider text-emerald-700 uppercase">
+                            New Requested Detail
+                          </p>
+                          {c.fieldToCorrect === "photoData" &&
+                          (c.requestedValue.startsWith("data:image/") ||
+                            c.requestedValue.startsWith("/api/media/")) ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={c.requestedValue}
+                              alt="New requested student photo"
+                              className="mt-1.5 h-24 w-20 rounded-xl border border-emerald-300 object-cover object-top"
+                            />
+                          ) : (
+                            <p className="mt-0.5 font-extrabold text-[#0F2942]">
+                              {c.requestedValue}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {c.reason && (
+                        <p className="mt-2 text-[11px] text-slate-500">
+                          <strong className="text-slate-600">Reason:</strong>{" "}
+                          {c.reason}
+                        </p>
+                      )}
+                    </div>
+
+                    {c.status === "Pending" && (
+                      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200/70 pt-2.5">
+                        <button
+                          type="button"
+                          disabled={processingCorrId === c.id}
+                          onClick={() =>
+                            handleCorrectionAction(c.id, "Approve")
+                          }
+                          className="inline-flex h-8 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 text-xs font-bold whitespace-nowrap text-white hover:bg-emerald-700"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          <span>Approve Change</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={processingCorrId === c.id}
+                          onClick={() => handleCorrectionAction(c.id, "Reject")}
+                          className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold whitespace-nowrap text-rose-700 hover:bg-rose-100"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          <span>Reject</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
