@@ -1,125 +1,298 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  ALL_AWARD_TRACKS,
   computeClassTop3ByTrack,
   computeDisciplineSummary,
+  evaluateParticipation,
+  getWingForClass,
   isClassInTrack,
-  isSeniorClass,
-  tallyVotes,
+  scoreAndRankRound,
+  validateDisciplineEntry,
 } from "../src/lib/discipline-awards.ts";
 
-test("separates 11th–12th Senior Farewell Track from Nursery–10th Main Track cleanly", () => {
-  assert.equal(isSeniorClass("11th (Medical)"), true);
-  assert.equal(isSeniorClass("12th (Arts)"), true);
-  assert.equal(isSeniorClass("10th"), false);
-  assert.equal(isSeniorClass("Nursery"), false);
-
-  assert.equal(isClassInTrack("12th (Medical)", "SENIOR_11_12"), true);
-  assert.equal(isClassInTrack("12th (Medical)", "MAIN_N_10"), false);
-  assert.equal(isClassInTrack("8th (Section A)", "MAIN_N_10"), true);
-  assert.equal(isClassInTrack("8th (Section A)", "SENIOR_11_12"), false);
-});
-
-test("computes accurate discipline summary across 4 pillars (1-5 scale)", () => {
-  const summary = computeDisciplineSummary([
-    {
-      studentId: "s1",
-      className: "10th",
-      monthKey: "2026-12",
-      uniform: 5,
-      behavior: 5,
-      discipline: 4,
-      regularity: 4,
-      totalScore: 18,
-      note: "Always punctual",
-    },
-    {
-      studentId: "s1",
-      className: "10th",
-      monthKey: "2027-01",
-      uniform: 5,
-      behavior: 5,
-      discipline: 5,
-      regularity: 5,
-      totalScore: 20,
-      note: "",
-    },
+test("separates all 3 independent wings cleanly (Junior N–3rd, Middle 4th–10th, Senior 11th–12th)", () => {
+  assert.deepEqual(ALL_AWARD_TRACKS, [
+    "JUNIOR_N_3",
+    "MIDDLE_4_10",
+    "SENIOR_11_12",
   ]);
+  assert.equal(getWingForClass("Nursery"), "JUNIOR_N_3");
+  assert.equal(getWingForClass("LKG"), "JUNIOR_N_3");
+  assert.equal(getWingForClass("UKG (Section A)"), "JUNIOR_N_3");
+  assert.equal(getWingForClass("UKG (Section B)"), "JUNIOR_N_3");
+  assert.equal(getWingForClass("1st"), "JUNIOR_N_3");
+  assert.equal(getWingForClass("2nd (Section A)"), "JUNIOR_N_3");
+  assert.equal(getWingForClass("3rd (Section B)"), "JUNIOR_N_3");
 
-  assert.equal(summary.hasRatings, true);
-  assert.equal(summary.pct, 95); // 38/40
-  assert.equal(summary.uniformPct, 100);
-  assert.equal(summary.behaviorPct, 100);
-  assert.equal(summary.disciplinePct, 90);
-  assert.equal(summary.regularityPct, 90);
-  assert.equal(summary.badge.label, "Exemplary");
-  assert.equal(summary.latestNote, "Always punctual");
+  assert.equal(getWingForClass("4th"), "MIDDLE_4_10");
+  assert.equal(getWingForClass("8th"), "MIDDLE_4_10");
+  assert.equal(getWingForClass("10th"), "MIDDLE_4_10");
+
+  assert.equal(getWingForClass("11th (Arts)"), "SENIOR_11_12");
+  assert.equal(getWingForClass("11th (Medical)"), "SENIOR_11_12");
+  assert.equal(getWingForClass("12th (Medical)"), "SENIOR_11_12");
+
+  assert.equal(isClassInTrack("3rd (Section A)", "JUNIOR_N_3"), true);
+  assert.equal(isClassInTrack("3rd (Section A)", "MIDDLE_4_10"), false);
+  assert.equal(isClassInTrack("4th", "MIDDLE_4_10"), true);
+  assert.equal(isClassInTrack("12th (Arts)", "SENIOR_11_12"), true);
 });
 
-test("applies dynamic 60% months rule so single-month 2026-27 Farewell works AND multi-month blocks 1-month flukes", () => {
-  const students = [
-    { id: "a", referenceId: "EMPHSS-001", studentName: "A", fatherName: "F1", currentClass: "12th (Arts)", rollNumber: 1, photoData: null },
-    { id: "b", referenceId: "EMPHSS-002", studentName: "B", fatherName: "F2", currentClass: "12th (Arts)", rollNumber: 2, photoData: null },
-    { id: "c", referenceId: "EMPHSS-003", studentName: "C", fatherName: "F3", currentClass: "12th (Arts)", rollNumber: 3, photoData: null },
-    { id: "d", referenceId: "EMPHSS-004", studentName: "D", fatherName: "F4", currentClass: "12th (Arts)", rollNumber: 4, photoData: null },
-  ];
+test("enforces explicit 4-criteria discipline validation and mandatory remarks for low ratings (1 or 2)", () => {
+  // Partial rating must be rejected (no auto-defaults!)
+  const partial = validateDisciplineEntry({
+    studentId: "s1",
+    uniform: 4,
+    behavior: null,
+    discipline: 4,
+    regularity: 4,
+    note: "",
+  });
+  assert.equal(partial.valid, false);
 
-  // Single-month scenario (Dec 2026 before Farewell)
-  const singleMonthRatings = [
-    { studentId: "a", className: "12th (Arts)", monthKey: "2026-12", uniform: 5, behavior: 5, discipline: 5, regularity: 5, totalScore: 20 },
-    { studentId: "b", className: "12th (Arts)", monthKey: "2026-12", uniform: 4, behavior: 5, discipline: 5, regularity: 5, totalScore: 19 },
-    { studentId: "c", className: "12th (Arts)", monthKey: "2026-12", uniform: 4, behavior: 4, discipline: 5, regularity: 5, totalScore: 18 },
-    { studentId: "d", className: "12th (Arts)", monthKey: "2026-12", uniform: 3, behavior: 3, discipline: 4, regularity: 4, totalScore: 14 },
-  ];
+  // Out-of-range rating rejected
+  const invalidNum = validateDisciplineEntry({
+    studentId: "s1",
+    uniform: 6,
+    behavior: 4,
+    discipline: 4,
+    regularity: 4,
+  });
+  assert.equal(invalidNum.valid, false);
 
-  const oneMonthGroups = computeClassTop3ByTrack(students, singleMonthRatings, "SENIOR_11_12");
-  assert.equal(oneMonthGroups.length, 1);
-  assert.deepEqual(oneMonthGroups[0].top3.map((x) => x.studentId), ["a", "b", "c"]);
+  // Rating 1 or 2 WITHOUT explanatory remark rejected
+  const lowNoNote = validateDisciplineEntry({
+    studentId: "s1",
+    uniform: 2,
+    behavior: 4,
+    discipline: 4,
+    regularity: 4,
+    note: "short",
+  });
+  assert.equal(lowNoNote.valid, false);
 
-  // Multi-month scenario (3 months rated: student d only has 1 perfect month -> blocked by 60% = 2 months rule!)
-  const threeMonthRatings = [
-    { studentId: "a", className: "12th (Arts)", monthKey: "2026-12", uniform: 5, behavior: 5, discipline: 4, regularity: 4, totalScore: 18 },
-    { studentId: "a", className: "12th (Arts)", monthKey: "2027-01", uniform: 5, behavior: 5, discipline: 4, regularity: 4, totalScore: 18 },
-    { studentId: "a", className: "12th (Arts)", monthKey: "2027-02", uniform: 5, behavior: 5, discipline: 4, regularity: 4, totalScore: 18 },
-    { studentId: "b", className: "12th (Arts)", monthKey: "2026-12", uniform: 4, behavior: 4, discipline: 4, regularity: 4, totalScore: 16 },
-    { studentId: "b", className: "12th (Arts)", monthKey: "2027-01", uniform: 4, behavior: 4, discipline: 4, regularity: 4, totalScore: 16 },
-    { studentId: "d", className: "12th (Arts)", monthKey: "2027-02", uniform: 5, behavior: 5, discipline: 5, regularity: 5, totalScore: 20 },
-  ];
+  // Rating 1 or 2 WITH proper remark accepted
+  const lowWithNote = validateDisciplineEntry({
+    studentId: "s1",
+    uniform: 2,
+    behavior: 4,
+    discipline: 4,
+    regularity: 4,
+    note: "Repeatedly came without school tie despite 3 reminders.",
+  });
+  assert.equal(lowWithNote.valid, true);
+  assert.equal(lowWithNote.normalized?.totalScore, 14);
 
-  const multiGroups = computeClassTop3ByTrack(students, threeMonthRatings, "SENIOR_11_12");
-  assert.deepEqual(multiGroups[0].top3.map((x) => x.studentId), ["a", "b"]);
+  // Normal explicit ratings 3–5 accepted without remark
+  const good = validateDisciplineEntry({
+    studentId: "s1",
+    uniform: 5,
+    behavior: 4,
+    discipline: 5,
+    regularity: 4,
+  });
+  assert.equal(good.valid, true);
+  assert.equal(good.normalized?.totalScore, 18);
 });
 
-test("weights Teacher votes as 3 pts vs Student votes as 1 pt and breaks ties by Discipline %", () => {
-  const disciplineMap = new Map([
-    ["s1", 92],
-    ["s2", 96],
-    ["s3", 88],
-    ["s4", 90],
+test("computes mathematically normalized fair scoring (50% Disc, 25% Acad, 15% Stu, 10% Tch) and prevents popularity alone from winning", () => {
+  // Merit Student: 95% Discipline, 92% Academic, 10 Student Votes (50% of max), 4 Teacher Votes (100% of max)
+  // Popular Student: 60% Discipline, 65% Academic, 20 Student Votes (100% of max), 0 Teacher Votes (0% of max)
+  const metrics = new Map([
+    ["merit", { disciplinePct: 95, academicPct: 92 }],
+    ["popular", { disciplinePct: 60, academicPct: 65 }],
   ]);
 
   const votes = [
-    // s1 gets 3 student votes = 3 pts
-    { nomineeStudentId: "s1", voterType: "STUDENT", weight: 1 },
-    { nomineeStudentId: "s1", voterType: "STUDENT", weight: 1 },
-    { nomineeStudentId: "s1", voterType: "STUDENT", weight: 1 },
-    // s2 gets 1 teacher vote = 3 pts (ties s1 on points, wins tie-breaker via 96% > 92% discipline!)
-    { nomineeStudentId: "s2", voterType: "TEACHER", weight: 3 },
-    // s3 gets 2 teacher votes + 1 student vote = 7 pts -> #1
-    { nomineeStudentId: "s3", voterType: "TEACHER", weight: 3 },
-    { nomineeStudentId: "s3", voterType: "TEACHER", weight: 3 },
-    { nomineeStudentId: "s3", voterType: "STUDENT", weight: 1 },
-    // s4 gets 1 student vote = 1 pt -> #4 (eliminated in Round 1)
-    { nomineeStudentId: "s4", voterType: "STUDENT", weight: 1 },
+    ...Array.from({ length: 10 }, () => ({
+      nomineeStudentId: "merit",
+      voterType: "STUDENT",
+    })),
+    ...Array.from({ length: 4 }, () => ({
+      nomineeStudentId: "merit",
+      voterType: "TEACHER",
+    })),
+    ...Array.from({ length: 20 }, () => ({
+      nomineeStudentId: "popular",
+      voterType: "STUDENT",
+    })),
   ];
 
-  const ranked = tallyVotes(["s1", "s2", "s3", "s4"], votes, disciplineMap);
-  assert.deepEqual(
-    ranked.map((r) => r.studentId),
-    ["s3", "s2", "s1", "s4"]
-  );
-  assert.equal(ranked[0].totalPoints, 7);
-  assert.equal(ranked[1].totalPoints, 3);
-  assert.equal(ranked[2].totalPoints, 3);
-  assert.equal(ranked[3].totalPoints, 1);
+  const res = scoreAndRankRound(["popular", "merit"], votes, metrics);
+  assert.equal(res.ranked[0].studentId, "merit");
+  assert.equal(res.unresolvedTieAtTop, false);
+
+  // Exact math check:
+  // merit = 0.50*95 (47.5) + 0.25*92 (23.0) + 0.15*50 (7.5) + 0.10*100 (10.0) = 88.00
+  // popular = 0.50*60 (30.0) + 0.25*65 (16.25) + 0.15*100 (15.0) + 0.10*0 (0.0) = 61.25
+  assert.ok(Math.abs(res.ranked[0].compositeScore - 88.0) < 1e-6);
+  assert.ok(Math.abs(res.ranked[1].compositeScore - 61.25) < 1e-6);
+});
+
+test("never treats missing published academic results as zero — scales active weights fairly to 100%", () => {
+  const metrics = new Map([
+    ["s1", { disciplinePct: 90, academicPct: null }],
+    ["s2", { disciplinePct: 80, academicPct: null }],
+  ]);
+  const votes = [
+    { nomineeStudentId: "s1", voterType: "STUDENT" },
+    { nomineeStudentId: "s1", voterType: "TEACHER" },
+    { nomineeStudentId: "s2", voterType: "STUDENT" },
+  ];
+
+  const res = scoreAndRankRound(["s1", "s2"], votes, metrics);
+  // s1 has 90% disc, 100% stu, 100% tch over activeWeight 75 -> (90*50 + 100*15 + 100*10)/75 = 7000/75 = 93.3333...
+  assert.equal(res.ranked[0].academicMissingNotPenalized, true);
+  assert.ok(Math.abs(res.ranked[0].compositeScore - 7000 / 75) < 1e-6);
+});
+
+test("enforces exact tie-breaking hierarchy (Discipline -> Academic -> Teacher Votes) and flags unresolved ties instead of using roll/ID/alphabet", () => {
+  // Case A: Identical composite score, broken by higher precise Discipline %
+  const metricsA = new Map([
+    ["a_first_alpha", { disciplinePct: 80, academicPct: 100 }], // 40 + 25 = 65
+    ["z_last_alpha", { disciplinePct: 90, academicPct: 80 }], // 45 + 20 = 65
+  ]);
+  const resA = scoreAndRankRound(["a_first_alpha", "z_last_alpha"], [], metricsA);
+  assert.equal(resA.ranked[0].studentId, "z_last_alpha");
+  assert.equal(resA.unresolvedTieAtTop, false);
+
+  // Case B: Identical composite, discipline, academic, AND teacher votes -> MUST flag unresolvedTieAtTop!
+  const metricsB = new Map([
+    ["stu_1", { disciplinePct: 90, academicPct: 85 }],
+    ["stu_2", { disciplinePct: 90, academicPct: 85 }],
+  ]);
+  const votesB = [
+    { nomineeStudentId: "stu_1", voterType: "STUDENT" },
+    { nomineeStudentId: "stu_2", voterType: "STUDENT" },
+    { nomineeStudentId: "stu_1", voterType: "TEACHER" },
+    { nomineeStudentId: "stu_2", voterType: "TEACHER" },
+  ];
+  const resB = scoreAndRankRound(["stu_1", "stu_2"], votesB, metricsB);
+  assert.equal(resB.unresolvedTieAtTop, true);
+  assert.equal(resB.tiedTopIds.length, 2);
+  assert.equal(resB.ranked[0].rank, 1);
+  assert.equal(resB.ranked[1].rank, 1);
+});
+
+test("enforces minimum voting participation — blocks 0 votes or under-turnout closures", () => {
+  const zero = evaluateParticipation({
+    eligibleVoters: 400,
+    actualUniqueVoters: 0,
+    minParticipationPct: 25,
+    minTotalVotes: 15,
+  });
+  assert.equal(zero.meetsParticipation, false);
+
+  const lowVotes = evaluateParticipation({
+    eligibleVoters: 40,
+    actualUniqueVoters: 10,
+    minParticipationPct: 25,
+    minTotalVotes: 15,
+  });
+  assert.equal(lowVotes.meetsParticipation, false);
+
+  const lowPct = evaluateParticipation({
+    eligibleVoters: 400,
+    actualUniqueVoters: 50,
+    minParticipationPct: 25,
+    minTotalVotes: 15,
+  });
+  assert.equal(lowPct.meetsParticipation, false);
+
+  const valid = evaluateParticipation({
+    eligibleVoters: 400,
+    actualUniqueVoters: 105,
+    minParticipationPct: 25,
+    minTotalVotes: 15,
+  });
+  assert.equal(valid.meetsParticipation, true);
+  assert.ok(valid.participationPct > 26);
+});
+
+test("applies fair 60% eligibility accounting for mid-session admissions, approved exceptions, and incomplete drafts", () => {
+  const students = [
+    {
+      id: "full_year",
+      referenceId: "EMPHSS-101",
+      studentName: "Full Year Student",
+      fatherName: "Father A",
+      currentClass: "3rd (Section A)",
+      rollNumber: 1,
+      photoData: null,
+      admittedAt: "2026-04-01T00:00:00Z",
+    },
+    {
+      id: "mid_session",
+      referenceId: "EMPHSS-102",
+      studentName: "Mid Session Student",
+      fatherName: "Father B",
+      currentClass: "3rd (Section A)",
+      rollNumber: 2,
+      photoData: null,
+      admittedAt: "2026-12-01T00:00:00Z", // Joined in December!
+    },
+    {
+      id: "medical_excused",
+      referenceId: "EMPHSS-103",
+      studentName: "Medical Excused Student",
+      fatherName: "Father C",
+      currentClass: "3rd (Section A)",
+      rollNumber: 3,
+      photoData: null,
+      admittedAt: "2026-04-01T00:00:00Z",
+    },
+    {
+      id: "one_month_fluke",
+      referenceId: "EMPHSS-104",
+      studentName: "One Month Fluke",
+      fatherName: "Father D",
+      currentClass: "3rd (Section A)",
+      rollNumber: 4,
+      photoData: null,
+      admittedAt: "2026-04-01T00:00:00Z",
+    },
+  ];
+
+  // Official finalized calendar has 3 months: Oct, Nov, Dec 2026
+  const officialMonthsByClass = new Map([
+    ["3rd (Section A)", ["2026-10", "2026-11", "2026-12"]],
+  ]);
+  // Medical student excused for 2 months -> only needs 1 month!
+  const excusedMonthsByStudent = new Map([["medical_excused", 2]]);
+
+  const ratings = [
+    // full_year rated 3/3 months (85%)
+    { studentId: "full_year", className: "3rd (Section A)", monthKey: "2026-10", uniform: 4, behavior: 4, discipline: 4, regularity: 5, totalScore: 17 },
+    { studentId: "full_year", className: "3rd (Section A)", monthKey: "2026-11", uniform: 4, behavior: 4, discipline: 4, regularity: 5, totalScore: 17 },
+    { studentId: "full_year", className: "3rd (Section A)", monthKey: "2026-12", uniform: 4, behavior: 4, discipline: 4, regularity: 5, totalScore: 17 },
+    // mid_session joined in Dec -> rated 1/1 applicable months (95%) -> MUST QUALIFY!
+    { studentId: "mid_session", className: "3rd (Section A)", monthKey: "2026-12", uniform: 5, behavior: 5, discipline: 5, regularity: 4, totalScore: 19 },
+    // medical_excused rated 1 month with 2 excused -> MUST QUALIFY!
+    { studentId: "medical_excused", className: "3rd (Section A)", monthKey: "2026-12", uniform: 4, behavior: 5, discipline: 4, regularity: 5, totalScore: 18 },
+    // one_month_fluke joined in April, no exception, rated only 1/3 months (100%) -> MUST NOT QUALIFY!
+    { studentId: "one_month_fluke", className: "3rd (Section A)", monthKey: "2026-12", uniform: 5, behavior: 5, discipline: 5, regularity: 5, totalScore: 20 },
+  ];
+
+  const groups = computeClassTop3ByTrack(students, ratings, "JUNIOR_N_3", {
+    officialMonthsByClass,
+    excusedMonthsByStudent,
+  });
+
+  assert.equal(groups.length, 1);
+  const ids = groups[0].top3.map((x) => x.studentId);
+  assert.deepEqual(ids, ["mid_session", "medical_excused", "full_year"]);
+  assert.equal(ids.includes("one_month_fluke"), false);
+});
+
+test("computeDisciplineSummary preserves full floating-point precision", () => {
+  const sum = computeDisciplineSummary([
+    { studentId: "s1", className: "10th", monthKey: "2026-10", uniform: 5, behavior: 4, discipline: 4, regularity: 4, totalScore: 17 },
+    { studentId: "s1", className: "10th", monthKey: "2026-11", uniform: 5, behavior: 5, discipline: 4, regularity: 4, totalScore: 18 },
+    { studentId: "s1", className: "10th", monthKey: "2026-12", uniform: 5, behavior: 5, discipline: 5, regularity: 4, totalScore: 19 },
+  ]);
+  // 54 / 60 = 90%
+  assert.equal(sum.hasRatings, true);
+  assert.equal(sum.precisePct, 90);
+  assert.equal(sum.badge.label, "Exemplary");
 });

@@ -77,21 +77,21 @@ export function AdminHomeworkMonitorClient() {
   }, [items, classFilter, search]);
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:p-6">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+    <div className="space-y-3.5">
+      <div className="rounded-2xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-3.5 text-white shadow-sm sm:rounded-3xl sm:p-5">
+        <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-amber-300 uppercase">
           <BookOpen className="h-3 w-3" />
           Academics Monitor
         </span>
-        <h1 className="font-heading mt-1.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+        <h1 className="font-heading mt-1 text-lg font-extrabold tracking-tight text-white sm:text-xl">
           School Homework Diary ({items.length})
         </h1>
-        <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
-          Inspect daily homework assigned by faculty across all classes and track student completion counts.
+        <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
+          Inspect daily homework assigned across all classes and track student completion counts.
         </p>
       </div>
 
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs sm:flex-row sm:items-center sm:p-3">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input

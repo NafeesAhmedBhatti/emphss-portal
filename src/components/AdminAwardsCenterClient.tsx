@@ -2,15 +2,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  AlertTriangle,
+  Archive,
   Award,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   Crown,
+  History,
   Loader2,
   Lock,
   Play,
-  RotateCcw,
+  PlusCircle,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -19,84 +22,185 @@ import {
   Vote,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
-import { CLASS_ORDER } from "@/lib/constants";
 import { TeacherDisciplineDesk } from "@/components/TeacherDisciplineDesk";
-import type { AwardTrack } from "@/lib/discipline-awards";
+import { CLASS_ORDER } from "@/lib/constants";
+import type {
+  AwardTrack,
+  CompositeScoreBreakdown,
+  ParticipationReport,
+} from "@/lib/discipline-awards";
 
-interface StudentCardBrief {
+interface AdminStudentCard {
   id: string;
   referenceId: string;
   studentName: string;
-  fatherName: string;
   currentClass: string;
   rollNumber: number;
   photoData: string | null;
   disciplinePct: number;
+  academicPct: number | null;
   badge: { label: string; tone: string };
 }
 
-interface TallyEntry {
-  studentId: string;
-  studentVotes: number;
-  teacherVotes: number;
-  totalVotes: number;
-  totalPoints: number;
-  disciplinePct: number;
-  student: StudentCardBrief | null;
+interface ScoreTallyRow extends CompositeScoreBreakdown {
+  student: AdminStudentCard | null;
 }
 
-interface TrackManagePayload {
+interface ArchivedCampaignItem {
+  id: string;
+  archiveSequence: number;
+  title: string;
+  status: string;
+  archivedAt: string | null;
+  archivedBy: string;
+  archiveReason: string;
+  winnerName: string | null;
+  winnerClass: string | null;
+  announcedAt: string | null;
+}
+
+interface AuditLogItem {
+  id: string;
+  action: string;
+  actorName: string;
+  actorRole: string;
+  reason: string;
+  createdAt: string;
+}
+
+interface CampaignTrackData {
   track: AwardTrack;
   label: string;
   shortLabel: string;
   description: string;
   badgeLabel: string;
+  defaultSampleClass: string;
   title: string;
-  status:
-    | "DRAFT"
-    | "ROUND1_OPEN"
-    | "ROUND1_CLOSED"
-    | "ROUND2_OPEN"
-    | "ROUND2_CLOSED"
-    | "CROWNED";
+  status: string;
   round1ClosesAt: string | null;
   round2ClosesAt: string | null;
   allowTeacherVotes: boolean;
-  teacherVoteWeight: number;
+  minParticipationPct: number;
+  minTotalVotes: number;
+  frozenAt: string | null;
+  frozenEligibleVoters: number;
   autoQualifiedCount: number;
+  autoQualifiedPreview: Array<{
+    studentId: string;
+    studentName: string;
+    currentClass: string;
+    disciplinePct: number;
+    academicPct: number | null;
+    monthsRated: number;
+    requiredMonths: number;
+  }>;
   classesWithRatings: number;
   totalClassesInTrack: number;
   round1NomineeCount: number;
   round1TotalVoters: number;
-  round1Tally: TallyEntry[];
-  round2Finalists: StudentCardBrief[];
+  round1Participation: ParticipationReport;
+  round1Tally: ScoreTallyRow[];
+  round2Finalists: AdminStudentCard[];
   round2TotalVoters: number;
-  round2Tally: TallyEntry[];
-  winner: StudentCardBrief | null;
-  runnerUps: StudentCardBrief[];
+  round2Participation: ParticipationReport;
+  round2Tally: ScoreTallyRow[];
+  unresolvedTie: boolean;
+  tiedStudents: AdminStudentCard[];
+  tieResolutionNote: string;
+  winner: AdminStudentCard | null;
+  runnerUps: AdminStudentCard[];
   announcedAt: string | null;
+  archives: ArchivedCampaignItem[];
+  auditLogs: AuditLogItem[];
 }
 
 interface ClassLeaderboardGroup {
   className: string;
+  wing: AwardTrack;
   totalStudents: number;
   ratedStudents: number;
-  maxMonthsInClass: number;
+  pendingStudents: number;
+  officialMonthsCount: number;
+  lockedRatingsCount: number;
+  isMonthLocked: boolean;
+  completionPct: number;
   top3: Array<{
     studentId: string;
     referenceId: string;
     studentName: string;
-    fatherName: string;
     currentClass: string;
     rollNumber: number;
-    photoData: string | null;
     disciplinePct: number;
     academicPct: number | null;
     monthsRated: number;
-    badge: { label: string; tone: string };
+    requiredMonths: number;
     rankInClass: number;
   }>;
 }
+
+interface QuizLeaderRow {
+  studentId: string;
+  referenceId: string;
+  studentName: string;
+  currentClass: string;
+  points: number;
+  correctCount: number;
+  attemptedCount: number;
+}
+
+const STATUS_META: Record<
+  string,
+  { label: string; short: string; pill: string; dot: string }
+> = {
+  DRAFT: {
+    label: "Ready",
+    short: "Ready",
+    pill: "bg-slate-100 text-slate-700",
+    dot: "bg-slate-400",
+  },
+  ROUND1_OPEN: {
+    label: "Round 1 Live",
+    short: "R1 Live",
+    pill: "bg-emerald-100 text-emerald-800",
+    dot: "bg-emerald-500",
+  },
+  ROUND1_INSUFFICIENT: {
+    label: "R1 Low Votes",
+    short: "Low Votes",
+    pill: "bg-amber-100 text-amber-900",
+    dot: "bg-amber-500",
+  },
+  ROUND1_CLOSED: {
+    label: "Top-3 Ready",
+    short: "Top-3",
+    pill: "bg-sky-100 text-sky-900",
+    dot: "bg-sky-500",
+  },
+  ROUND2_OPEN: {
+    label: "Finale Live",
+    short: "Finale",
+    pill: "bg-emerald-100 text-emerald-800",
+    dot: "bg-emerald-500",
+  },
+  ROUND2_INSUFFICIENT: {
+    label: "R2 Low Votes",
+    short: "Low Votes",
+    pill: "bg-amber-100 text-amber-900",
+    dot: "bg-amber-500",
+  },
+  ROUND2_CLOSED: {
+    label: "Winner Ready",
+    short: "Ready",
+    pill: "bg-amber-100 text-amber-900",
+    dot: "bg-amber-500",
+  },
+  CROWNED: {
+    label: "Published",
+    short: "Crowned",
+    pill: "bg-[#0F2942] text-amber-300",
+    dot: "bg-amber-400",
+  },
+};
 
 function formatRemaining(iso: string | null): string {
   if (!iso) return "";
@@ -110,33 +214,6 @@ function formatRemaining(iso: string | null): string {
   return `${hrs}h ${mins}m left`;
 }
 
-const STATUS_META: Record<
-  TrackManagePayload["status"],
-  { label: string; pill: string }
-> = {
-  DRAFT: { label: "Not Started", pill: "bg-slate-100 text-slate-600" },
-  ROUND1_OPEN: {
-    label: "Round 1 LIVE",
-    pill: "bg-emerald-100 text-emerald-800",
-  },
-  ROUND1_CLOSED: {
-    label: "Top 3 Selected",
-    pill: "bg-amber-100 text-amber-900",
-  },
-  ROUND2_OPEN: {
-    label: "Final Voting LIVE",
-    pill: "bg-emerald-100 text-emerald-800",
-  },
-  ROUND2_CLOSED: {
-    label: "Winner Calculated",
-    pill: "bg-amber-100 text-amber-900",
-  },
-  CROWNED: {
-    label: "Crowned in Hall of Fame",
-    pill: "bg-[#0F2942] text-amber-300",
-  },
-};
-
 export function AdminAwardsCenterClient({
   readOnly = false,
 }: {
@@ -145,39 +222,54 @@ export function AdminAwardsCenterClient({
   const [activeTab, setActiveTab] = useState<
     "voting" | "leaderboard" | "rate" | "quiz"
   >("voting");
-  const [sessionYear, setSessionYear] = useState("2026-27");
-  const [tracks, setTracks] = useState<TrackManagePayload[]>([]);
-  const [canManage, setCanManage] = useState(!readOnly);
-  const [loading, setLoading] = useState(true);
-  const [busyTrack, setBusyTrack] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
-
-  // Admin Direct Rate Class state
+  const [selectedWing, setSelectedWing] = useState<AwardTrack>("JUNIOR_N_3");
   const [adminRateClass, setAdminRateClass] = useState<string>("12th (Arts)");
-
-  // Weekly Quiz Winners state
-  const [quizLeaders, setQuizLeaders] = useState<
-    Array<{
-      studentId: string;
-      referenceId: string;
-      studentName: string;
-      currentClass: string;
-      points: number;
-      correctCount: number;
-      attemptedCount: number;
-    }>
-  >([]);
+  const [quizLeaders, setQuizLeaders] = useState<QuizLeaderRow[]>([]);
   const [quizLoading, setQuizLoading] = useState(false);
 
-  // Per-track voting duration controls
-  const [durationByTrack, setDurationByTrack] = useState<Record<AwardTrack, string>>({
+  const [sessionYear, setSessionYear] = useState("2026-27");
+  const [tracks, setTracks] = useState<CampaignTrackData[]>([]);
+  const [canManage, setCanManage] = useState(!readOnly);
+  const [loading, setLoading] = useState(true);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+
+  // Per-wing configurable schedule & minimum participation
+  const [durationByTrack, setDurationByTrack] = useState<
+    Record<AwardTrack, string>
+  >({
+    JUNIOR_N_3: "2",
+    MIDDLE_4_10: "2",
     SENIOR_11_12: "2",
-    MAIN_N_10: "2",
+  });
+  const [minPctByTrack, setMinPctByTrack] = useState<
+    Record<AwardTrack, string>
+  >({
+    JUNIOR_N_3: "25",
+    MIDDLE_4_10: "25",
+    SENIOR_11_12: "25",
+  });
+  const [minVotesByTrack, setMinVotesByTrack] = useState<
+    Record<AwardTrack, string>
+  >({
+    JUNIOR_N_3: "15",
+    MIDDLE_4_10: "15",
+    SENIOR_11_12: "15",
   });
 
-  // Leaderboard state
+  // Safe modals/inline panels for Preview, Archive, Tie Resolution, Publish Consent, History
+  const [showPreviewNominees, setShowPreviewNominees] = useState(false);
+  const [showArchiveBox, setShowArchiveBox] = useState(false);
+  const [archiveReason, setArchiveReason] = useState("");
+  const [showHistoryBox, setShowHistoryBox] = useState(false);
+  const [publishConsent, setPublishConsent] = useState(false);
+  const [tieSelectedId, setTieSelectedId] = useState("");
+  const [tieNote, setTieNote] = useState("");
+
+  // Leaderboard & Class Completion state
   const [lbTrack, setLbTrack] = useState<string>("ALL");
   const [lbMonth, setLbMonth] = useState<string>("ALL");
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
@@ -187,7 +279,9 @@ export function AdminAwardsCenterClient({
   const loadCampaigns = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/awards/campaigns?manage=1", { cache: "no-store" });
+      const res = await fetch("/api/awards/campaigns?manage=1", {
+        cache: "no-store",
+      });
       if (res.ok) {
         const data = await res.json();
         setSessionYear(data.session || "2026-27");
@@ -245,24 +339,10 @@ export function AdminAwardsCenterClient({
 
   async function runAction(
     track: AwardTrack,
-    action:
-      | "open_round1"
-      | "close_round1"
-      | "open_round2"
-      | "close_round2"
-      | "crown_winner"
-      | "reset_track"
+    action: string,
+    extraPayload: Record<string, unknown> = {}
   ) {
-    if (action === "reset_track") {
-      if (
-        !window.confirm(
-          "Reset this voting track back to Draft? All votes recorded for this track in this session will be cleared."
-        )
-      ) {
-        return;
-      }
-    }
-    setBusyTrack(`${track}:${action}`);
+    setBusyAction(`${track}:${action}`);
     setFeedback(null);
     try {
       const res = await fetch("/api/awards/campaigns", {
@@ -272,497 +352,927 @@ export function AdminAwardsCenterClient({
           track,
           action,
           durationDays: Number(durationByTrack[track] || "2"),
+          minParticipationPct: Number(minPctByTrack[track] || "25"),
+          minTotalVotes: Number(minVotesByTrack[track] || "15"),
           allowTeacherVotes: true,
-          teacherVoteWeight: 3,
+          ...extraPayload,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setFeedback({ type: "err", text: data.error || "Unable to perform action." });
+        setFeedback({
+          type: "err",
+          text: data.error || "Unable to complete action.",
+        });
         return;
       }
-      const actionLabels: Record<string, string> = {
-        open_round1: "Voting is now LIVE in Hall of Fame (logged-in students & teachers only)!",
-        close_round1: data.directWinner
-          ? "Voting closed — clear #1 Winner calculated directly! Click Publish & Crown Winner below."
-          : data.tieDetected
-            ? "Exact tie detected for #1! Open Tie-Breaker Runoff Voting below for the tied students."
-            : "Round 1 closed — Top 3 School Finalists calculated automatically!",
-        open_round2: "Runoff / Grand Finale Voting is now LIVE in Hall of Fame!",
-        close_round2: "Final Voting closed — #1 Winner calculated automatically!",
-        crown_winner: "Winner officially crowned in Hall of Fame & school notified!",
-        reset_track: "Track reset back to Draft.",
+
+      const labels: Record<string, string> = {
+        open_round1:
+          "Round 1 is now LIVE in Hall of Fame! Nominees & scores are frozen.",
+        extend_round: "Voting window extended safely without losing votes.",
+        close_round1: data.unresolvedTie
+          ? "Round 1 closed with a tie at Top-3 cutoff — documented review required."
+          : "Round 1 closed! Top 3 Finalists calculated using the fair normalized formula.",
+        open_round2: "Round 2 Grand Finale is now LIVE in Hall of Fame!",
+        close_round2: data.unresolvedTie
+          ? "Round 2 closed with an exact tie for #1 — documented review required."
+          : "Round 2 closed! Review the breakdown and confirm consent to publish.",
+        resolve_tie: "Tie resolved and logged in the official audit trail.",
+        crown_winner:
+          "Official winner published in Hall of Fame & school notified!",
+        archive_campaign:
+          "Campaign safely archived (history preserved) — wing is ready for a fresh round.",
       };
-      setFeedback({ type: "ok", text: actionLabels[action] || "Updated!" });
+
+      setArchiveReason("");
+      setShowArchiveBox(false);
+      setPublishConsent(false);
+      setTieSelectedId("");
+      setTieNote("");
+      setFeedback({ type: "ok", text: labels[action] || "Updated!" });
       await loadCampaigns();
     } catch {
       setFeedback({ type: "err", text: "Network error. Please try again." });
     } finally {
-      setBusyTrack(null);
+      setBusyAction(null);
     }
   }
 
+  const activeWingData =
+    tracks.find((t) => t.track === selectedWing) || tracks[0] || null;
+
+  const activeTally = activeWingData
+    ? activeWingData.status === "ROUND2_OPEN" ||
+      activeWingData.status === "ROUND2_INSUFFICIENT" ||
+      activeWingData.status === "ROUND2_CLOSED" ||
+      activeWingData.status === "CROWNED"
+      ? activeWingData.round2Tally
+      : activeWingData.round1Tally
+    : [];
+
+  const activeParticipation = activeWingData
+    ? activeWingData.status === "ROUND2_OPEN" ||
+      activeWingData.status === "ROUND2_INSUFFICIENT" ||
+      activeWingData.status === "ROUND2_CLOSED" ||
+      activeWingData.status === "CROWNED"
+      ? activeWingData.round2Participation
+      : activeWingData.round1Participation
+    : null;
+
   return (
-    <div className="space-y-5">
-      {/* Executive Navy Hero */}
-      <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
-              <Trophy className="h-3 w-3" />
-              Session {sessionYear} • Private Admin &amp; Principal Desk
-            </span>
-            <h1 className="font-heading mt-1.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
-              Discipline Leaderboard &amp; Student of the Year
-            </h1>
-            <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
-              Track class-wise discipline standings and control school voting — Direct 1-Round #1 Winner (with tie-breaker runoff if tied) for 11th–12th Farewell, and 2-Round voting for Nursery–10th.
-            </p>
-          </div>
-          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold text-amber-200">
-            Teacher Vote = 3 pts • Student Vote = 1 pt
+    <div className="space-y-3.5">
+      {/* Compact Executive Navy Header (Role-Accurate Label!) */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-3.5 text-white shadow-sm sm:rounded-3xl sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+            <Trophy className="h-3 w-3" />
+            {readOnly
+              ? `Session ${sessionYear} • Principal Desk (View Only)`
+              : `Session ${sessionYear} • Admin Awards Desk`}
+          </span>
+          <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-slate-200">
+            50% Disc • 25% Acad • 15% Stu • 10% Tch
           </span>
         </div>
+        <h1 className="font-heading mt-1.5 text-lg font-extrabold tracking-tight text-white sm:text-xl">
+          Discipline &amp; Student of the Year
+        </h1>
+        <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
+          Three independent wings (Junior N–3rd, Middle 4th–10th, Senior 11th–12th) with fair normalized scoring and audited archival.
+        </p>
       </div>
 
-      {/* Clean Multi-Tab Switcher (Responsive 2x2 on Mobile, Single Row on Desktop) */}
+      {/* Compact Responsive Tab Switcher */}
       <div
-        className={`grid gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs ${
+        className={`grid gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs ${
           canManage ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
         }`}
       >
         <button
           type="button"
           onClick={() => setActiveTab("voting")}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-all ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11.5px] font-extrabold transition sm:text-xs ${
             activeTab === "voting"
-              ? "bg-[#0F2942] text-white shadow-xs"
+              ? "bg-[#0F2942] text-white shadow-2xs"
               : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
           }`}
         >
           <Vote
-            className={`h-4 w-4 shrink-0 ${
+            className={`h-3.5 w-3.5 shrink-0 ${
               activeTab === "voting" ? "text-amber-400" : "text-slate-400"
             }`}
           />
-          <span className="truncate">Voting Controls</span>
+          <span>Voting</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("leaderboard")}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-all ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11.5px] font-extrabold transition sm:text-xs ${
             activeTab === "leaderboard"
-              ? "bg-[#0F2942] text-white shadow-xs"
+              ? "bg-[#0F2942] text-white shadow-2xs"
               : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
           }`}
         >
           <ShieldCheck
-            className={`h-4 w-4 shrink-0 ${
+            className={`h-3.5 w-3.5 shrink-0 ${
               activeTab === "leaderboard" ? "text-amber-400" : "text-slate-400"
             }`}
           />
-          <span className="truncate">Class Top-3</span>
+          <span>Class Top-3</span>
         </button>
         {canManage && (
           <button
             type="button"
             onClick={() => setActiveTab("rate")}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-all ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11.5px] font-extrabold transition sm:text-xs ${
               activeTab === "rate"
-                ? "bg-[#0F2942] text-white shadow-xs"
+                ? "bg-[#0F2942] text-white shadow-2xs"
                 : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
             }`}
           >
             <ClipboardCheck
-              className={`h-4 w-4 shrink-0 ${
+              className={`h-3.5 w-3.5 shrink-0 ${
                 activeTab === "rate" ? "text-amber-400" : "text-slate-400"
               }`}
             />
-            <span className="truncate">Rate Class</span>
+            <span>Rate Class</span>
           </button>
         )}
         <button
           type="button"
           onClick={() => setActiveTab("quiz")}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-all ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11.5px] font-extrabold transition sm:text-xs ${
             activeTab === "quiz"
-              ? "bg-[#0F2942] text-white shadow-xs"
+              ? "bg-[#0F2942] text-white shadow-2xs"
               : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
           }`}
         >
           <Sparkles
-            className={`h-4 w-4 shrink-0 ${
+            className={`h-3.5 w-3.5 shrink-0 ${
               activeTab === "quiz" ? "text-amber-400" : "text-slate-400"
             }`}
           />
-          <span className="truncate">Quiz Winners</span>
+          <span>Quiz Leaders</span>
         </button>
       </div>
 
       {feedback && (
         <div
-          className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold ${
+          className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold ${
             feedback.type === "ok"
               ? "border-emerald-200 bg-emerald-50 text-emerald-900"
               : "border-rose-200 bg-rose-50 text-rose-800"
           }`}
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          {feedback.type === "ok" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+          )}
           <span>{feedback.text}</span>
         </div>
       )}
 
-      {/* TAB 1: 2-TRACK VOTING CONTROLS (11th–12th Farewell | Nursery–10th Student of the Year) */}
-      {activeTab === "voting" && (
-        loading ? (
-          <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white p-10 text-xs font-semibold text-slate-500">
+      {/* TAB 1: 3-WING VOTING CONTROLS (Clean Wing Switcher — Compact & Ergonomic on Mobile!) */}
+      {activeTab === "voting" &&
+        (loading ? (
+          <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-xs font-semibold text-slate-500">
             <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
-            Loading voting campaigns...
+            Loading 3 voting wings...
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            {tracks.map((tr) => {
-              const stMeta = STATUS_META[tr.status] || STATUS_META.DRAFT;
-              const activeTally =
-                tr.status === "ROUND2_OPEN" ||
-                tr.status === "ROUND2_CLOSED" ||
-                tr.status === "CROWNED"
-                  ? tr.round2Tally
-                  : tr.round1Tally;
-
-              return (
-                <div
-                  key={tr.track}
-                  className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-4"
-                >
-                  <div className="space-y-3.5">
-                    {/* Track Header */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10px] font-extrabold text-amber-300 uppercase">
-                          {tr.badgeLabel}
-                        </span>
-                        <h2 className="font-heading mt-1.5 text-base font-extrabold text-[#0F2942]">
-                          {tr.title}
-                        </h2>
-                        <p className="mt-0.5 text-[11.5px] text-slate-500">
-                          {tr.description}
-                        </p>
-                      </div>
+          <div className="space-y-3">
+            {/* Compact 3-Wing Selector Strip */}
+            <div className="grid grid-cols-3 gap-1.5">
+              {tracks.map((tr) => {
+                const st = STATUS_META[tr.status] || STATUS_META.DRAFT;
+                const active = selectedWing === tr.track;
+                return (
+                  <button
+                    key={tr.track}
+                    type="button"
+                    onClick={() => {
+                      setSelectedWing(tr.track);
+                      setShowPreviewNominees(false);
+                      setShowArchiveBox(false);
+                      setShowHistoryBox(false);
+                      setPublishConsent(false);
+                    }}
+                    className={`flex flex-col items-start rounded-2xl border px-2.5 py-2 text-left transition sm:px-3.5 sm:py-2.5 ${
+                      active
+                        ? "border-[#0F2942] bg-[#0F2942] text-white shadow-xs"
+                        : "border-slate-200 bg-white text-[#0F2942] hover:border-[#0F2942]/40"
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${stMeta.pill}`}
+                        className={`text-[11px] font-extrabold sm:text-xs ${
+                          active ? "text-amber-300" : "text-[#0F2942]"
+                        }`}
                       >
-                        {stMeta.label}
+                        {tr.track === "JUNIOR_N_3"
+                          ? "Junior"
+                          : tr.track === "MIDDLE_4_10"
+                            ? "Middle"
+                            : "Senior"}
+                      </span>
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${st.dot}`} />
+                    </div>
+                    <span
+                      className={`mt-0.5 text-[10px] font-semibold ${
+                        active ? "text-slate-200" : "text-slate-500"
+                      }`}
+                    >
+                      {tr.badgeLabel}
+                    </span>
+                    <span
+                      className={`mt-1 rounded px-1.5 py-0.5 text-[9px] font-extrabold ${
+                        active ? "bg-white/15 text-white" : st.pill
+                      }`}
+                    >
+                      {st.short}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Selected Wing Management Card */}
+            {activeWingData && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-3 sm:rounded-3xl sm:p-5">
+                {/* Header */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="rounded bg-[#0F2942] px-2 py-0.5 text-[9.5px] font-extrabold text-amber-300 uppercase">
+                      {activeWingData.badgeLabel}
+                    </span>
+                    <h2 className="font-heading mt-1 text-base font-extrabold text-[#0F2942]">
+                      {activeWingData.title}
+                    </h2>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {activeWingData.description}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                      (STATUS_META[activeWingData.status] || STATUS_META.DRAFT)
+                        .pill
+                    }`}
+                  >
+                    {
+                      (STATUS_META[activeWingData.status] || STATUS_META.DRAFT)
+                        .label
+                    }
+                  </span>
+                </div>
+
+                {/* Compact 4-Stat Strip */}
+                <div className="grid grid-cols-4 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 py-2 text-center">
+                  <div className="px-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">
+                      Nominees
+                    </p>
+                    <p className="font-heading text-sm font-black text-[#0F2942]">
+                      {activeWingData.status === "DRAFT"
+                        ? activeWingData.autoQualifiedCount
+                        : activeWingData.round1NomineeCount}
+                    </p>
+                  </div>
+                  <div className="px-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">
+                      Eligible
+                    </p>
+                    <p className="font-heading text-sm font-black text-[#0F2942]">
+                      {activeWingData.frozenEligibleVoters}
+                    </p>
+                  </div>
+                  <div className="px-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">
+                      R1 Votes
+                    </p>
+                    <p className="font-heading text-sm font-black text-emerald-700">
+                      {activeWingData.round1TotalVoters}
+                    </p>
+                  </div>
+                  <div className="px-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">
+                      R2 Votes
+                    </p>
+                    <p className="font-heading text-sm font-black text-amber-700">
+                      {activeWingData.round2TotalVoters}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Participation Meter (Visible when voting is active or closed) */}
+                {activeWingData.status !== "DRAFT" && activeParticipation && (
+                  <div
+                    className={`rounded-xl border px-3 py-2 text-[11px] ${
+                      activeParticipation.meetsParticipation
+                        ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                        : "border-amber-200 bg-amber-50/80 text-amber-950"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 font-extrabold">
+                      <span>
+                        Participation: {activeParticipation.actualUniqueVoters}/
+                        {activeParticipation.eligibleVoters} (
+                        {activeParticipation.participationPct.toFixed(1)}%)
+                      </span>
+                      <span>
+                        Min: {activeParticipation.requiredMinPct}% /{" "}
+                        {activeParticipation.requiredMinVotes} votes
                       </span>
                     </div>
-
-                    {/* Readiness Summary Strip */}
-                    <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-slate-50 py-2.5 text-center text-xs">
-                      <div className="px-1">
-                        <p className="text-[9.5px] font-bold text-slate-400 uppercase">
-                          Class Top-3
-                        </p>
-                        <p className="font-heading mt-0.5 text-base font-black text-[#0F2942]">
-                          {tr.status === "DRAFT"
-                            ? tr.autoQualifiedCount
-                            : tr.round1NomineeCount}
-                        </p>
-                      </div>
-                      <div className="px-1">
-                        <p className="text-[9.5px] font-bold text-slate-400 uppercase">
-                          R1 Voters
-                        </p>
-                        <p className="font-heading mt-0.5 text-base font-black text-[#0F2942]">
-                          {tr.round1TotalVoters}
-                        </p>
-                      </div>
-                      <div className="px-1">
-                        <p className="text-[9.5px] font-bold text-slate-400 uppercase">
-                          Final Voters
-                        </p>
-                        <p className="font-heading mt-0.5 text-base font-black text-amber-700">
-                          {tr.round2TotalVoters}
-                        </p>
-                      </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-black/10">
+                      <div
+                        style={{
+                          width: `${Math.min(100, activeParticipation.participationPct)}%`,
+                        }}
+                        className={`h-full rounded-full ${
+                          activeParticipation.meetsParticipation
+                            ? "bg-emerald-600"
+                            : "bg-amber-500"
+                        }`}
+                      />
                     </div>
-
-                    {/* Countdown Notice if Open */}
-                    {(tr.status === "ROUND1_OPEN" || tr.status === "ROUND2_OPEN") && (
-                      <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Clock className="h-3.5 w-3.5 text-emerald-600" />
-                          {tr.status === "ROUND1_OPEN"
-                            ? "Round 1 Active in Hall of Fame"
-                            : "Grand Finale Active in Hall of Fame"}
-                        </span>
-                        <span>
-                          {formatRemaining(
-                            tr.status === "ROUND1_OPEN"
-                              ? tr.round1ClosesAt
-                              : tr.round2ClosesAt
-                          )}
-                        </span>
-                      </div>
+                    {(activeWingData.status === "ROUND1_OPEN" ||
+                      activeWingData.status === "ROUND2_OPEN") && (
+                      <p className="mt-1 flex items-center gap-1 text-[10.5px] font-semibold">
+                        <Clock className="h-3 w-3" />
+                        {formatRemaining(
+                          activeWingData.status === "ROUND1_OPEN"
+                            ? activeWingData.round1ClosesAt
+                            : activeWingData.round2ClosesAt
+                        )}
+                      </p>
                     )}
+                  </div>
+                )}
 
-                    {/* Crowned Winner Spotlight */}
-                    {tr.status === "CROWNED" && tr.winner && (
-                      <div className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 to-white p-3.5">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-400 bg-[#0F2942] text-amber-300">
-                          {tr.winner.photoData ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={tr.winner.photoData}
-                              alt={tr.winner.studentName}
-                              className="h-full w-full object-cover object-top"
-                            />
-                          ) : (
-                            <Crown className="h-5 w-5" />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-700 uppercase">
-                            <Crown className="h-3 w-3" /> Official Winner Crowned
-                          </span>
-                          <p className="truncate font-heading text-sm font-black text-[#0F2942]">
-                            {tr.winner.studentName}
-                          </p>
-                          <p className="text-[11px] font-semibold text-slate-600">
-                            Class {tr.winner.currentClass} • Discipline {tr.winner.disciplinePct}%
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Private Live Vote Standings (Admin & Principal Only!) */}
-                    {activeTally.length > 0 && (
-                      <div className="space-y-1.5">
-                        <p className="text-[10.5px] font-extrabold tracking-wider text-slate-400 uppercase">
-                          {tr.status === "ROUND2_OPEN" ||
-                          tr.status === "ROUND2_CLOSED" ||
-                          tr.status === "CROWNED"
-                            ? "Grand Finale Top-3 Standings (Private)"
-                            : "Round 1 Top Leaders (Private)"}
-                        </p>
-                        <div className="space-y-1.5">
-                          {activeTally.slice(0, 5).map((row, idx) => (
+                {/* Preview Eligible Nominees Toggle (Before Opening Round 1) */}
+                {activeWingData.status === "DRAFT" &&
+                  activeWingData.autoQualifiedCount > 0 && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setShowPreviewNominees((v) => !v)}
+                        className="text-[11px] font-extrabold text-[#0F2942] underline"
+                      >
+                        {showPreviewNominees
+                          ? "Hide eligible nominees preview"
+                          : `Preview ${activeWingData.autoQualifiedCount} eligible Class Top-3 nominees →`}
+                      </button>
+                      {showPreviewNominees && (
+                        <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
+                          {activeWingData.autoQualifiedPreview.map((n) => (
                             <div
-                              key={row.studentId}
-                              className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
-                                idx < 3
-                                  ? "border-amber-200/80 bg-amber-50/40"
-                                  : "border-slate-100 bg-slate-50/60"
-                              }`}
+                              key={n.studentId}
+                              className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 text-[11px]"
                             >
-                              <div className="flex min-w-0 items-center gap-2">
-                                <span
-                                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-black ${
-                                    idx === 0
-                                      ? "bg-amber-400 text-[#0F2942]"
-                                      : idx < 3
-                                        ? "bg-[#0F2942] text-amber-300"
-                                        : "bg-slate-200 text-slate-600"
-                                  }`}
-                                >
-                                  #{idx + 1}
-                                </span>
-                                <div className="min-w-0">
-                                  <p className="truncate font-extrabold text-[#0F2942]">
-                                    {row.student?.studentName || "Student"}
-                                  </p>
-                                  <p className="text-[10px] font-semibold text-slate-500">
-                                    Class {row.student?.currentClass} • Disc {row.disciplinePct}%
-                                  </p>
-                                </div>
+                              <div className="min-w-0">
+                                <p className="truncate font-extrabold text-[#0F2942]">
+                                  {n.studentName}
+                                </p>
+                                <p className="text-[10px] text-slate-500">
+                                  Class {n.currentClass} • {n.monthsRated}m rated
+                                </p>
                               </div>
-                              <div className="shrink-0 text-right">
-                                <p className="font-heading text-sm font-black text-[#0F2942]">
-                                  {row.totalPoints} pts
-                                </p>
-                                <p className="text-[9.5px] font-semibold text-slate-500">
-                                  {row.studentVotes} Stu • {row.teacherVotes} Tch
-                                </p>
+                              <div className="shrink-0 text-right font-bold">
+                                <span className="text-emerald-700">
+                                  Disc {n.disciplinePct.toFixed(1)}%
+                                </span>
+                                <span className="ml-1.5 text-slate-500">
+                                  {n.academicPct !== null
+                                    ? `Acad ${n.academicPct.toFixed(1)}%`
+                                    : "Acad N/A"}
+                                </span>
                               </div>
                             </div>
                           ))}
                         </div>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
+                  )}
 
-                  {/* Admin Action Controls */}
-                  {canManage && (
-                    <div className="space-y-2.5 border-t border-slate-100 pt-3.5">
-                      {(tr.status === "DRAFT" || tr.status === "ROUND1_CLOSED") && (
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold text-slate-600">
-                            Voting Window:
-                          </span>
-                          <div className="w-36">
-                            <CustomSelect
-                              ariaLabel="Voting Duration"
-                              value={durationByTrack[tr.track]}
-                              onChange={(val) =>
-                                setDurationByTrack((prev) => ({
-                                  ...prev,
-                                  [tr.track]: val,
-                                }))
-                              }
-                              size="sm"
-                              align="right"
-                              options={[
-                                { value: "1", label: "1 Day" },
-                                { value: "2", label: "2 Days", badge: "Best" },
-                                { value: "3", label: "3 Days" },
-                                { value: "5", label: "5 Days" },
-                              ]}
-                            />
+                {/* Crowned Winner Banner */}
+                {activeWingData.status === "CROWNED" && activeWingData.winner && (
+                  <div className="flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50/70 p-3">
+                    <Crown className="h-6 w-6 shrink-0 text-amber-600" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[10px] font-extrabold text-amber-800 uppercase">
+                        Officially Published Winner
+                      </p>
+                      <p className="truncate text-sm font-black text-[#0F2942]">
+                        {activeWingData.winner.studentName} (Class{" "}
+                        {activeWingData.winner.currentClass})
+                      </p>
+                      {activeWingData.runnerUps.length > 0 && (
+                        <p className="truncate text-[10.5px] font-semibold text-slate-600">
+                          Runner-Ups:{" "}
+                          {activeWingData.runnerUps
+                            .map((r) => r.studentName)
+                            .join(", ")}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Transparent Normalized Score Breakdown (Admin & Principal ONLY!) */}
+                {activeTally.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+                      Fair Score Breakdown (Private — Admin &amp; Principal)
+                    </p>
+                    <div className="space-y-1.5">
+                      {activeTally.slice(0, 6).map((row) => (
+                        <div
+                          key={row.studentId}
+                          className={`rounded-xl border px-2.5 py-2 text-[11px] ${
+                            row.rank === 1
+                              ? "border-amber-300 bg-amber-50/50"
+                              : "border-slate-100 bg-slate-50/70"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-black ${
+                                  row.rank === 1
+                                    ? "bg-amber-400 text-[#0F2942]"
+                                    : row.rank <= 3
+                                      ? "bg-[#0F2942] text-amber-300"
+                                      : "bg-slate-200 text-slate-600"
+                                }`}
+                              >
+                                #{row.rank}
+                              </span>
+                              <p className="truncate font-extrabold text-[#0F2942]">
+                                {row.student?.studentName || "Student"}{" "}
+                                <span className="font-semibold text-slate-500">
+                                  ({row.student?.currentClass})
+                                </span>
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-heading text-xs font-black text-[#0F2942]">
+                              {row.compositeScore.toFixed(2)} / 100
+                            </span>
                           </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-semibold text-slate-600">
+                            <span>
+                              Disc: {row.disciplinePct.toFixed(1)}% (+
+                              {row.disciplineContribution.toFixed(1)})
+                            </span>
+                            <span>
+                              Acad:{" "}
+                              {row.academicPct !== null
+                                ? `${row.academicPct.toFixed(1)}% (+${row.academicContribution.toFixed(1)})`
+                                : "N/A (scaled)"}
+                            </span>
+                            <span>
+                              Stu: {row.studentVotes} (+
+                              {row.studentVoteContribution.toFixed(1)})
+                            </span>
+                            <span>
+                              Tch: {row.teacherVotes} (+
+                              {row.teacherVoteContribution.toFixed(1)})
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Documented Tie Review Panel (Only when exact merit tie remains unresolved!) */}
+                {canManage &&
+                  activeWingData.unresolvedTie &&
+                  activeWingData.tiedStudents.length > 0 && (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">
+                      <p className="text-xs font-extrabold text-amber-950">
+                        Unresolved Exact Merit Tie — Documented Review Required
+                      </p>
+                      <p className="text-[11px] text-amber-900">
+                        Candidates remain tied after Discipline %, Academic %, and Teacher Voting %. Select the verified candidate and document the review reason:
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {activeWingData.tiedStudents.map((ts) => (
+                          <button
+                            key={ts.id}
+                            type="button"
+                            onClick={() => setTieSelectedId(ts.id)}
+                            className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold ${
+                              tieSelectedId === ts.id
+                                ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                                : "border-amber-300 bg-white text-[#0F2942]"
+                            }`}
+                          >
+                            {ts.studentName} ({ts.currentClass})
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        value={tieNote}
+                        onChange={(e) => setTieNote(e.target.value)}
+                        placeholder="Documented committee / Principal review reason (min 12 chars)..."
+                        className="w-full rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs text-[#0F2942] outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          Boolean(busyAction) ||
+                          !tieSelectedId ||
+                          tieNote.trim().length < 12
+                        }
+                        onClick={() =>
+                          void runAction(activeWingData.track, "resolve_tie", {
+                            selectedStudentId: tieSelectedId,
+                            tieResolutionNote: tieNote.trim(),
+                          })
+                        }
+                        className="rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 disabled:opacity-50"
+                      >
+                        Record Tie Resolution
+                      </button>
+                    </div>
+                  )}
+
+                {/* Admin Action Controls */}
+                {canManage && (
+                  <div className="space-y-2.5 border-t border-slate-100 pt-3">
+                    {/* Zero Ratings Helper */}
+                    {activeWingData.status === "DRAFT" &&
+                      activeWingData.autoQualifiedCount === 0 && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-950">
+                          No discipline ratings yet for {activeWingData.badgeLabel}.{" "}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminRateClass(
+                                activeWingData.defaultSampleClass
+                              );
+                              setActiveTab("rate");
+                            }}
+                            className="font-extrabold text-[#0F2942] underline"
+                          >
+                            Rate a class →
+                          </button>
                         </div>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        {tr.status === "DRAFT" && tr.autoQualifiedCount === 0 && (
-                          <div className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-950">
-                            No discipline ratings submitted yet for {tr.badgeLabel}.{" "}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAdminRateClass(
-                                  tr.track === "SENIOR_11_12" ? "12th (Arts)" : "10th"
-                                );
-                                setActiveTab("rate");
-                              }}
-                              className="font-extrabold text-[#0F2942] underline"
-                            >
-                              Rate a class now →
-                            </button>{" "}
-                            (or ask Form Teachers to submit from their Discipline tab).
-                          </div>
-                        )}
-                        {tr.status === "DRAFT" && (
-                          <button
-                            type="button"
-                            disabled={Boolean(busyTrack) || tr.autoQualifiedCount === 0}
-                            onClick={() => void runAction(tr.track, "open_round1")}
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-xs transition hover:bg-[#163B5E] disabled:opacity-50"
-                          >
-                            {busyTrack === `${tr.track}:open_round1` ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Unlock className="h-3.5 w-3.5" />
-                            )}
-                            {tr.track === "SENIOR_11_12"
-                              ? `Open Farewell Voting (${tr.autoQualifiedCount} Nominees)`
-                              : `Open Round 1 Voting (${tr.autoQualifiedCount} Nominees)`}
-                          </button>
-                        )}
-
-                        {tr.status === "ROUND1_OPEN" && (
-                          <button
-                            type="button"
-                            disabled={Boolean(busyTrack)}
-                            onClick={() => void runAction(tr.track, "close_round1")}
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-50"
-                          >
-                            {busyTrack === `${tr.track}:close_round1` ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Lock className="h-3.5 w-3.5" />
-                            )}
-                            {tr.track === "SENIOR_11_12"
-                              ? "Close Voting & Calculate #1 Winner"
-                              : "Close Round 1 & Calculate Top 3"}
-                          </button>
-                        )}
-
-                        {tr.status === "ROUND1_CLOSED" && (
-                          <button
-                            type="button"
-                            disabled={Boolean(busyTrack)}
-                            onClick={() => void runAction(tr.track, "open_round2")}
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
-                          >
-                            {busyTrack === `${tr.track}:open_round2` ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Play className="h-3.5 w-3.5" />
-                            )}
-                            {tr.track === "SENIOR_11_12"
-                              ? `Open Tie-Breaker Runoff (${tr.round2Finalists.length} Tied)`
-                              : "Open Final Voting (Top 3 Finalists)"}
-                          </button>
-                        )}
-
-                        {tr.status === "ROUND2_OPEN" && (
-                          <button
-                            type="button"
-                            disabled={Boolean(busyTrack)}
-                            onClick={() => void runAction(tr.track, "close_round2")}
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-50"
-                          >
-                            {busyTrack === `${tr.track}:close_round2` ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Lock className="h-3.5 w-3.5" />
-                            )}
-                            Close Final Voting &amp; Calculate #1
-                          </button>
-                        )}
-
-                        {tr.status === "ROUND2_CLOSED" && (
-                          <button
-                            type="button"
-                            disabled={Boolean(busyTrack)}
-                            onClick={() => void runAction(tr.track, "crown_winner")}
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition hover:bg-amber-300 disabled:opacity-50"
-                          >
-                            {busyTrack === `${tr.track}:crown_winner` ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Crown className="h-4 w-4" />
-                            )}
-                            Publish &amp; Crown Winner in Hall of Fame
-                          </button>
-                        )}
-
-                        {tr.status !== "DRAFT" && (
-                          <button
-                            type="button"
-                            disabled={Boolean(busyTrack)}
-                            onClick={() => void runAction(tr.track, "reset_track")}
-                            title="Reset Track"
-                            className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            Reset
-                          </button>
-                        )}
+                    {/* Configurable Schedule & Minimum Participation (Before opening R1 or R2) */}
+                    {(activeWingData.status === "DRAFT" ||
+                      activeWingData.status === "ROUND1_CLOSED") && (
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <div>
+                          <label className="block text-[9.5px] font-bold text-slate-500 uppercase mb-1">
+                            Window
+                          </label>
+                          <CustomSelect
+                            ariaLabel="Voting Window"
+                            value={durationByTrack[activeWingData.track]}
+                            onChange={(v) =>
+                              setDurationByTrack((p) => ({
+                                ...p,
+                                [activeWingData.track]: v,
+                              }))
+                            }
+                            size="sm"
+                            options={[
+                              { value: "1", label: "1 Day" },
+                              { value: "2", label: "2 Days" },
+                              { value: "3", label: "3 Days" },
+                              { value: "5", label: "5 Days" },
+                            ]}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[9.5px] font-bold text-slate-500 uppercase mb-1">
+                            Min Turnout
+                          </label>
+                          <CustomSelect
+                            ariaLabel="Minimum Participation Percentage"
+                            value={minPctByTrack[activeWingData.track]}
+                            onChange={(v) =>
+                              setMinPctByTrack((p) => ({
+                                ...p,
+                                [activeWingData.track]: v,
+                              }))
+                            }
+                            size="sm"
+                            options={[
+                              { value: "10", label: "10%" },
+                              { value: "20", label: "20%" },
+                              { value: "25", label: "25%" },
+                              { value: "35", label: "35%" },
+                              { value: "50", label: "50%" },
+                            ]}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[9.5px] font-bold text-slate-500 uppercase mb-1">
+                            Min Votes
+                          </label>
+                          <CustomSelect
+                            ariaLabel="Minimum Total Votes"
+                            value={minVotesByTrack[activeWingData.track]}
+                            onChange={(v) =>
+                              setMinVotesByTrack((p) => ({
+                                ...p,
+                                [activeWingData.track]: v,
+                              }))
+                            }
+                            size="sm"
+                            options={[
+                              { value: "5", label: "5+" },
+                              { value: "10", label: "10+" },
+                              { value: "15", label: "15+" },
+                              { value: "25", label: "25+" },
+                              { value: "50", label: "50+" },
+                            ]}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )
-      )}
+                    )}
 
-      {/* TAB 2: CLASS-BY-CLASS TOP 3 DISCIPLINE STANDINGS (Private to Admin & Principal!) */}
+                    {/* Manual Publish Consent Checkbox before Crowning */}
+                    {activeWingData.status === "ROUND2_CLOSED" &&
+                      !activeWingData.unresolvedTie && (
+                        <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-[11px] font-semibold text-[#0F2942] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={publishConsent}
+                            onChange={(e) => setPublishConsent(e.target.checked)}
+                            className="mt-0.5 h-3.5 w-3.5 accent-[#0F2942]"
+                          />
+                          <span>
+                            I have verified the score breakdown and confirm approval to publicly publish{" "}
+                            <strong>{activeWingData.winner?.studentName}</strong> in Hall of Fame.
+                          </span>
+                        </label>
+                      )}
+
+                    {/* Primary + Secondary Compact Action Buttons */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {activeWingData.status === "DRAFT" && (
+                        <button
+                          type="button"
+                          disabled={
+                            Boolean(busyAction) ||
+                            activeWingData.autoQualifiedCount === 0
+                          }
+                          onClick={() =>
+                            void runAction(activeWingData.track, "open_round1")
+                          }
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E] disabled:opacity-50"
+                        >
+                          <Unlock className="h-3.5 w-3.5" />
+                          Open Round 1 ({activeWingData.autoQualifiedCount})
+                        </button>
+                      )}
+
+                      {(activeWingData.status === "ROUND1_OPEN" ||
+                        activeWingData.status === "ROUND1_INSUFFICIENT") && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={Boolean(busyAction)}
+                            onClick={() =>
+                              void runAction(
+                                activeWingData.track,
+                                "extend_round",
+                                { extraDays: 1 }
+                              )
+                            }
+                            className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            <PlusCircle className="h-3.5 w-3.5" />
+                            Extend +1d
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(busyAction)}
+                            onClick={() =>
+                              void runAction(
+                                activeWingData.track,
+                                "close_round1"
+                              )
+                            }
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-rose-700 disabled:opacity-50"
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                            Close R1 &amp; Pick Top 3
+                          </button>
+                        </>
+                      )}
+
+                      {activeWingData.status === "ROUND1_CLOSED" && (
+                        <button
+                          type="button"
+                          disabled={
+                            Boolean(busyAction) || activeWingData.unresolvedTie
+                          }
+                          onClick={() =>
+                            void runAction(activeWingData.track, "open_round2")
+                          }
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          <Play className="h-3.5 w-3.5" />
+                          Open Round 2 Finale (Top 3)
+                        </button>
+                      )}
+
+                      {(activeWingData.status === "ROUND2_OPEN" ||
+                        activeWingData.status === "ROUND2_INSUFFICIENT") && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={Boolean(busyAction)}
+                            onClick={() =>
+                              void runAction(
+                                activeWingData.track,
+                                "extend_round",
+                                { extraDays: 1 }
+                              )
+                            }
+                            className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            <PlusCircle className="h-3.5 w-3.5" />
+                            Extend +1d
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(busyAction)}
+                            onClick={() =>
+                              void runAction(
+                                activeWingData.track,
+                                "close_round2"
+                              )
+                            }
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-rose-700 disabled:opacity-50"
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                            Close Finale &amp; Calculate #1
+                          </button>
+                        </>
+                      )}
+
+                      {activeWingData.status === "ROUND2_CLOSED" && (
+                        <button
+                          type="button"
+                          disabled={
+                            Boolean(busyAction) ||
+                            activeWingData.unresolvedTie ||
+                            !publishConsent
+                          }
+                          onClick={() =>
+                            void runAction(
+                              activeWingData.track,
+                              "crown_winner",
+                              { publishConsentVerified: publishConsent }
+                            )
+                          }
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] hover:bg-amber-300 disabled:opacity-50"
+                        >
+                          <Crown className="h-3.5 w-3.5" />
+                          Publish Official Winner
+                        </button>
+                      )}
+
+                      {activeWingData.status !== "DRAFT" && (
+                        <button
+                          type="button"
+                          onClick={() => setShowArchiveBox((v) => !v)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-bold text-slate-600 hover:bg-amber-50 hover:text-[#0F2942]"
+                        >
+                          <Archive className="h-3.5 w-3.5" />
+                          Archive
+                        </button>
+                      )}
+
+                      {(activeWingData.archives.length > 0 ||
+                        activeWingData.auditLogs.length > 0) && (
+                        <button
+                          type="button"
+                          onClick={() => setShowHistoryBox((v) => !v)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
+                        >
+                          <History className="h-3.5 w-3.5" />
+                          History
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Safe Archival Reset Box (Requires Documented Reason — Zero Data Deletion!) */}
+                    {showArchiveBox && activeWingData.status !== "DRAFT" && (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 space-y-2">
+                        <p className="text-[11px] font-bold text-amber-950">
+                          Safe Archival Reset — preserves all existing votes &amp; results in History, then opens a clean slate for this wing:
+                        </p>
+                        <div className="flex flex-col gap-1.5 sm:flex-row">
+                          <input
+                            type="text"
+                            value={archiveReason}
+                            onChange={(e) => setArchiveReason(e.target.value)}
+                            placeholder="Documented reason (min 10 chars)..."
+                            className="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-[#0F2942] outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={
+                              Boolean(busyAction) ||
+                              archiveReason.trim().length < 10
+                            }
+                            onClick={() =>
+                              void runAction(
+                                activeWingData.track,
+                                "archive_campaign",
+                                { reason: archiveReason.trim() }
+                              )
+                            }
+                            className="rounded-lg bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold text-amber-300 disabled:opacity-50"
+                          >
+                            Confirm Archive
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Archives & Action History Drawer (Accessible to both Admin & Principal!) */}
+                {(showHistoryBox || (!canManage && (activeWingData.archives.length > 0 || activeWingData.auditLogs.length > 0))) && (
+                  <div className="space-y-2 border-t border-slate-100 pt-2.5 text-[11px]">
+                    {activeWingData.archives.length > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-extrabold text-slate-400 uppercase">
+                          Archived Campaigns ({activeWingData.archives.length})
+                        </p>
+                        {activeWingData.archives.map((a) => (
+                          <div
+                            key={a.id}
+                            className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5"
+                          >
+                            <p className="font-bold text-[#0F2942]">
+                              Archive #{a.archiveSequence} • {a.status}
+                              {a.winnerName ? ` • Winner: ${a.winnerName}` : ""}
+                            </p>
+                            <p className="text-[10px] text-slate-500">
+                              Reason: {a.archiveReason}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {activeWingData.auditLogs.length > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-extrabold text-slate-400 uppercase">
+                          Action Audit Log
+                        </p>
+                        {activeWingData.auditLogs.slice(0, 6).map((l) => (
+                          <div
+                            key={l.id}
+                            className="flex items-start justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10.5px]"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-extrabold text-[#0F2942]">
+                                {l.action}
+                              </span>{" "}
+                              <span className="text-slate-600">— {l.reason}</span>
+                            </div>
+                            <span className="shrink-0 text-[9.5px] text-slate-400">
+                              {new Date(l.createdAt).toLocaleDateString("en-GB")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+
+      {/* TAB 2: CLASS-WISE TOP-3 & ASSESSMENT COMPLETION REPORT (Admin & Principal!) */}
       {activeTab === "leaderboard" && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-            <div className="flex flex-wrap items-center gap-1.5">
+        <div className="space-y-3">
+          <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-1">
               {[
-                { key: "ALL", label: "All Classes" },
-                { key: "SENIOR_11_12", label: "11th–12th Senior" },
-                { key: "MAIN_N_10", label: "Nursery–10th Main" },
+                { key: "ALL", label: "All Wings" },
+                { key: "JUNIOR_N_3", label: "Junior (N–3rd)" },
+                { key: "MIDDLE_4_10", label: "Middle (4th–10th)" },
+                { key: "SENIOR_11_12", label: "Senior (11th–12th)" },
               ].map((t) => (
                 <button
                   key={t.key}
                   type="button"
                   onClick={() => setLbTrack(t.key)}
-                  className={`rounded-full px-3 py-1.5 text-[11px] font-extrabold transition ${
+                  className={`rounded-full px-2.5 py-1 text-[10.5px] font-extrabold transition ${
                     lbTrack === t.key
                       ? "bg-[#0F2942] text-amber-300"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -773,7 +1283,7 @@ export function AdminAwardsCenterClient({
               ))}
             </div>
 
-            <div className="w-full sm:w-52">
+            <div className="w-full sm:w-44">
               <CustomSelect
                 ariaLabel="Filter Period"
                 value={lbMonth}
@@ -789,54 +1299,57 @@ export function AdminAwardsCenterClient({
           </div>
 
           {lbLoading ? (
-            <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white p-10 text-xs font-semibold text-slate-500">
+            <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-xs font-semibold text-slate-500">
               <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
-              Calculating class Top-3 discipline standings...
-            </div>
-          ) : classGroups.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center text-xs font-semibold text-slate-500">
-              No discipline ratings submitted yet. Form Teachers can submit ratings from their <strong>Discipline</strong> tab.
+              Calculating completion &amp; Top-3 standings...
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
               {classGroups.map((grp) => (
                 <div
                   key={grp.className}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+                  className="rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs"
                 >
-                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
-                        <Users className="h-4 w-4" />
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0F2942] text-amber-300">
+                        <Users className="h-3.5 w-3.5" />
                       </span>
-                      <div>
-                        <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                      <div className="min-w-0">
+                        <h3 className="font-heading truncate text-xs font-extrabold text-[#0F2942] sm:text-sm">
                           Class {grp.className}
                         </h3>
-                        <p className="text-[10.5px] font-semibold text-slate-500">
-                          {grp.ratedStudents} / {grp.totalStudents} students rated
+                        <p className="text-[10px] font-semibold text-slate-500">
+                          {grp.ratedStudents} rated • {grp.pendingStudents} pending ({grp.completionPct}%)
                         </p>
                       </div>
                     </div>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
-                      Top {grp.top3.length}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {grp.isMonthLocked && (
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9.5px] font-extrabold text-emerald-800">
+                          Locked
+                        </span>
+                      )}
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9.5px] font-bold text-slate-600">
+                        Top {grp.top3.length}
+                      </span>
+                    </div>
                   </div>
 
                   {grp.top3.length === 0 ? (
-                    <p className="py-5 text-center text-xs text-slate-400">
-                      Awaiting Form Teacher ratings for Class {grp.className}.
+                    <p className="py-3.5 text-center text-[11px] text-slate-400">
+                      Awaiting Form Teacher ratings.
                     </p>
                   ) : (
-                    <div className="mt-3 space-y-2">
+                    <div className="mt-2 space-y-1.5">
                       {grp.top3.map((stu) => (
                         <div
                           key={stu.studentId}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-2.5 py-1.5 text-[11px]"
                         >
-                          <div className="flex min-w-0 items-center gap-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
                             <span
-                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-black ${
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-black ${
                                 stu.rankInClass === 1
                                   ? "bg-amber-400 text-[#0F2942]"
                                   : stu.rankInClass === 2
@@ -846,24 +1359,19 @@ export function AdminAwardsCenterClient({
                             >
                               {stu.rankInClass}
                             </span>
-                            <div className="min-w-0">
-                              <p className="truncate font-extrabold text-[#0F2942]">
-                                {stu.studentName}
-                              </p>
-                              <p className="truncate text-[10px] text-slate-500">
-                                Roll #{stu.rollNumber} • {stu.referenceId}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 px-2 py-0.5 text-[10.5px] font-extrabold text-emerald-800">
-                              <Award className="h-3 w-3" />
-                              Disc {stu.disciplinePct}%
+                            <span className="truncate font-extrabold text-[#0F2942]">
+                              {stu.studentName}
                             </span>
-                            <span className="rounded-lg bg-white px-2 py-0.5 text-[10.5px] font-bold text-slate-600 ring-1 ring-slate-200">
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <span className="inline-flex items-center gap-0.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                              <Award className="h-2.5 w-2.5" />
+                              {stu.disciplinePct}%
+                            </span>
+                            <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-200">
                               {stu.academicPct !== null
-                                ? `Marks ${stu.academicPct}%`
-                                : "Marks —"}
+                                ? `${stu.academicPct}%`
+                                : "—"}
                             </span>
                           </div>
                         </div>
@@ -876,19 +1384,20 @@ export function AdminAwardsCenterClient({
           )}
         </div>
       )}
+
       {/* TAB 3: ADMIN DIRECT CLASS RATING OVERRIDE */}
       {activeTab === "rate" && canManage && (
-        <div className="space-y-4">
-          <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-            <div>
+        <div className="space-y-3">
+          <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <p className="text-xs font-extrabold text-[#0F2942]">
-                Select Any Class to Rate Directly (Admin Access)
+                Select Class to Rate (Admin Override)
               </p>
-              <p className="text-[11px] text-slate-500">
-                Useful if a Form Teacher is on leave or unassigned — updates the same official monthly discipline records.
+              <p className="text-[10.5px] text-slate-500">
+                Updates the official monthly assessment records for the chosen class.
               </p>
             </div>
-            <div className="w-full sm:w-56">
+            <div className="w-full sm:w-52">
               <CustomSelect
                 ariaLabel="Select Class to Rate"
                 value={adminRateClass}
@@ -910,72 +1419,68 @@ export function AdminAwardsCenterClient({
             key={adminRateClass}
             formTeacherClass={adminRateClass}
             sessionYear={sessionYear}
+            isAdminMode
           />
         </div>
       )}
 
-      {/* TAB 4: WEEKLY QUIZ WINNERS LEADERBOARD */}
+      {/* TAB 4: COMPACT MOBILE-FIRST WEEKLY QUIZ LEADERS */}
       {activeTab === "quiz" && (
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
-            <div>
-              <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                Weekly Daily Learning Quiz Leaders
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2.5">
+            <div className="min-w-0">
+              <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942]">
+                Weekly Quiz Leaders
               </h2>
-              <p className="text-xs text-slate-500">
-                Live leaderboard of students actively answering daily portal quiz questions.
+              <p className="truncate text-[10.5px] text-slate-500">
+                Live daily portal quiz standings
               </p>
             </div>
-            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-900">
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-900">
               {quizLeaders.length} Active
             </span>
           </div>
 
           {quizLoading ? (
-            <div className="flex items-center justify-center py-10 text-xs font-semibold text-slate-500">
+            <div className="flex items-center justify-center py-8 text-xs font-semibold text-slate-500">
               <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
-              Loading quiz leaderboard...
+              Loading quiz leaders...
             </div>
           ) : quizLeaders.length === 0 ? (
-            <p className="py-10 text-center text-xs font-medium text-slate-500">
+            <p className="py-8 text-center text-xs font-medium text-slate-500">
               No weekly quiz scores recorded yet.
             </p>
           ) : (
-            <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            <div className="divide-y divide-slate-100">
               {quizLeaders.slice(0, 20).map((q, idx) => (
                 <div
                   key={q.studentId}
-                  className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-slate-50/70"
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
                     <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-xs font-black ${
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10.5px] font-black ${
                         idx === 0
                           ? "bg-amber-400 text-[#0F2942]"
                           : idx < 3
                             ? "bg-[#0F2942] text-amber-300"
-                            : "bg-slate-200 text-slate-600"
+                            : "bg-slate-100 text-slate-600"
                       }`}
                     >
-                      #{idx + 1}
+                      {idx + 1}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate font-extrabold text-[#0F2942]">
+                      <p className="truncate text-xs font-extrabold text-[#0F2942]">
                         {q.studentName}
                       </p>
-                      <p className="truncate text-[10.5px] text-slate-500">
-                        Class {q.currentClass} • {q.referenceId}
+                      <p className="truncate text-[10px] font-medium text-slate-500">
+                        Class {q.currentClass} • {q.correctCount}/{q.attemptedCount} correct
                       </p>
                     </div>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <p className="font-heading text-sm font-black text-[#0F2942]">
-                      {q.points} pts
-                    </p>
-                    <p className="text-[10px] font-semibold text-emerald-700">
-                      {q.correctCount}/{q.attemptedCount} correct
-                    </p>
-                  </div>
+                  <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#0F2942]/8 px-2 py-0.5 font-heading text-xs font-black text-[#0F2942]">
+                    {q.points} pts
+                  </span>
                 </div>
               ))}
             </div>

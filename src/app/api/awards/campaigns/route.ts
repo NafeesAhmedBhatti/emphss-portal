@@ -5,104 +5,240 @@ import { getAuthorizedTeacher, isPrincipalRole } from "@/lib/teacher-authz";
 import { getCachedPublicSettings } from "@/lib/public-settings";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 import {
+  ALL_AWARD_TRACKS,
   AWARD_TRACKS,
+  SCORING_WEIGHTS,
   computeClassTop3ByTrack,
   computeDisciplineSummary,
+  evaluateParticipation,
+  isValidAwardTrack,
+  parseFrozenSnapshotJson,
   parseStringArrayJson,
-  tallyVotes,
+  scoreAndRankRound,
   type AwardTrack,
+  type FrozenCampaignSnapshot,
+  type FrozenNomineeSnapshot,
 } from "@/lib/discipline-awards";
 
 export const dynamic = "force-dynamic";
 
-const ALL_TRACKS: AwardTrack[] = ["SENIOR_11_12", "MAIN_N_10"];
+async function computePublishedAcademicPctMap(
+  sessionYear: string
+): Promise<Map<string, number | null>> {
+  const awardRolls = await prisma.awardRoll.findMany({
+    where: { session: sessionYear },
+    select: { marksJson: true, maxMarksPerSubject: true },
+  });
 
-async function autoCloseExpiredCampaigns(sessionYear: string) {
+  const totals = new Map<string, { obt: number; max: number }>();
+  for (const roll of awardRolls) {
+    try {
+      const parsed = JSON.parse(roll.marksJson || "{}");
+      const maxPerSub = roll.maxMarksPerSubject || 20;
+      for (const [stuId, subjMap] of Object.entries(parsed)) {
+        if (!subjMap || typeof subjMap !== "object") continue;
+        const acc = totals.get(stuId) || { obt: 0, max: 0 };
+        for (const val of Object.values(subjMap as Record<string, unknown>)) {
+          const num = Number(val);
+          if (
+            val !== "" &&
+            val !== null &&
+            val !== undefined &&
+            !Number.isNaN(num)
+          ) {
+            acc.obt += num;
+            acc.max += maxPerSub;
+          }
+        }
+        totals.set(stuId, acc);
+      }
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+
+  const out = new Map<string, number | null>();
+  for (const [stuId, acc] of totals.entries()) {
+    out.set(stuId, acc.max > 0 ? (acc.obt / acc.max) * 100 : null);
+  }
+  return out;
+}
+
+function buildMetricsFromSnapshot(
+  snapshot: FrozenCampaignSnapshot | null,
+  fallbackDiscipline: Map<string, number>,
+  fallbackAcademic: Map<string, number | null>
+): Map<string, { disciplinePct: number; academicPct: number | null }> {
+  const map = new Map<
+    string,
+    { disciplinePct: number; academicPct: number | null }
+  >();
+  if (snapshot) {
+    for (const [id, nom] of Object.entries(snapshot.nominees)) {
+      map.set(id, {
+        disciplinePct: nom.disciplinePct,
+        academicPct: nom.academicPct ?? null,
+      });
+    }
+  }
+  for (const [id, disc] of fallbackDiscipline.entries()) {
+    if (!map.has(id)) {
+      map.set(id, {
+        disciplinePct: disc,
+        academicPct: fallbackAcademic.get(id) ?? null,
+      });
+    }
+  }
+  return map;
+}
+
+/**
+ * Enforces server-side deadlines cleanly:
+ * - NEVER auto-selects finalists or winners with 0 or insufficient participation!
+ * - Transitions expired under-participated rounds to ROUND1_INSUFFICIENT / ROUND2_INSUFFICIENT
+ *   so Admin can extend voting without losing recorded votes.
+ */
+async function handleExpiredCampaignDeadlines(sessionYear: string) {
   const now = new Date();
   const openCampaigns = await prisma.studentOfYearCampaign.findMany({
     where: {
       session: sessionYear,
+      isArchived: false,
       status: { in: ["ROUND1_OPEN", "ROUND2_OPEN"] },
     },
   });
 
+  if (openCampaigns.length === 0) return;
+
   for (const camp of openCampaigns) {
-    if (camp.status === "ROUND1_OPEN" && camp.round1ClosesAt && camp.round1ClosesAt <= now) {
-      const nomineeIds = parseStringArrayJson(camp.round1NomineesJson);
-      const [votes, ratings] = await Promise.all([
-        prisma.studentOfYearVote.findMany({
-          where: { session: sessionYear, track: camp.track, round: 1 },
+    const isR1 = camp.status === "ROUND1_OPEN";
+    const closesAt = isR1 ? camp.round1ClosesAt : camp.round2ClosesAt;
+    if (!closesAt || closesAt > now) continue;
+
+    const round = isR1 ? 1 : 2;
+    const nomineeIds = parseStringArrayJson(
+      isR1 ? camp.round1NomineesJson : camp.round2FinalistsJson
+    );
+    const snapshot = parseFrozenSnapshotJson(camp.frozenSnapshotJson);
+    const votes = await prisma.studentOfYearVote.findMany({
+      where: { campaignId: camp.id, round },
+      select: { nomineeStudentId: true, voterType: true },
+    });
+
+    const eligibleVoters = Math.max(
+      1,
+      camp.frozenEligibleVoters || snapshot?.eligibleVotersCount || 1
+    );
+    const participation = evaluateParticipation({
+      eligibleVoters,
+      actualUniqueVoters: votes.length,
+      minParticipationPct: camp.minParticipationPct,
+      minTotalVotes: camp.minTotalVotes,
+    });
+
+    if (!participation.meetsParticipation) {
+      await prisma.$transaction([
+        prisma.studentOfYearCampaign.update({
+          where: { id: camp.id },
+          data: {
+            status: isR1 ? "ROUND1_INSUFFICIENT" : "ROUND2_INSUFFICIENT",
+          },
         }),
-        prisma.studentDisciplineRating.findMany({
-          where: { session: sessionYear, studentId: { in: nomineeIds } },
+        prisma.awardCampaignAuditLog.create({
+          data: {
+            campaignId: camp.id,
+            session: sessionYear,
+            track: camp.track,
+            action: isR1 ? "DEADLINE_R1_INSUFFICIENT" : "DEADLINE_R2_INSUFFICIENT",
+            actorName: "System Scheduler",
+            actorRole: "system",
+            reason: participation.reason,
+            detailsJson: JSON.stringify(participation),
+          },
         }),
       ]);
-      const pctMap = new Map<string, number>();
-      for (const id of nomineeIds) {
-        pctMap.set(id, computeDisciplineSummary(ratings.filter((r) => r.studentId === id)).pct);
-      }
-      const ranked = tallyVotes(nomineeIds, votes, pctMap);
-      if (camp.track === "SENIOR_11_12" && ranked.length > 0) {
-        const topPts = ranked[0].totalPoints;
-        const tiedTop = ranked.filter((r) => r.totalPoints === topPts);
-        if (tiedTop.length === 1) {
-          await prisma.studentOfYearCampaign.update({
-            where: { id: camp.id },
-            data: {
-              status: "ROUND2_CLOSED",
-              winnerStudentId: ranked[0].studentId,
-              runnerUpIdsJson: JSON.stringify(ranked.slice(1, 3).map((r) => r.studentId)),
-              round2FinalistsJson: JSON.stringify(ranked.slice(0, 3).map((r) => r.studentId)),
-            },
-          });
-        } else {
-          await prisma.studentOfYearCampaign.update({
-            where: { id: camp.id },
-            data: {
-              status: "ROUND1_CLOSED",
-              round2FinalistsJson: JSON.stringify(tiedTop.map((r) => r.studentId)),
-            },
-          });
-        }
-      } else {
-        const top3Ids = ranked.slice(0, 3).map((r) => r.studentId);
-        await prisma.studentOfYearCampaign.update({
+      continue;
+    }
+
+    const metricsMap = buildMetricsFromSnapshot(
+      snapshot,
+      new Map(),
+      new Map()
+    );
+    const evalRes = scoreAndRankRound(nomineeIds, votes, metricsMap);
+
+    if (isR1) {
+      const top3Ids = evalRes.ranked.slice(0, 3).map((r) => r.studentId);
+      await prisma.$transaction([
+        prisma.studentOfYearCampaign.update({
           where: { id: camp.id },
           data: {
             status: "ROUND1_CLOSED",
+            round1ResultJson: JSON.stringify(evalRes.ranked),
             round2FinalistsJson: JSON.stringify(top3Ids),
+            unresolvedTie: evalRes.unresolvedTieAtCutoff3,
+            tiedStudentIdsJson: JSON.stringify(evalRes.tiedCutoffIds),
           },
-        });
-      }
-    } else if (
-      camp.status === "ROUND2_OPEN" &&
-      camp.round2ClosesAt &&
-      camp.round2ClosesAt <= now
-    ) {
-      const finalistIds = parseStringArrayJson(camp.round2FinalistsJson);
-      const [votes, ratings] = await Promise.all([
-        prisma.studentOfYearVote.findMany({
-          where: { session: sessionYear, track: camp.track, round: 2 },
         }),
-        prisma.studentDisciplineRating.findMany({
-          where: { session: sessionYear, studentId: { in: finalistIds } },
+        prisma.awardCampaignAuditLog.create({
+          data: {
+            campaignId: camp.id,
+            session: sessionYear,
+            track: camp.track,
+            action: "AUTO_CLOSE_ROUND1",
+            actorName: "System Scheduler",
+            actorRole: "system",
+            reason: evalRes.unresolvedTieAtCutoff3
+              ? "Round 1 deadline ended with an unresolved tie at Top-3 cutoff — Admin review required."
+              : "Round 1 deadline ended with valid participation — Top 3 Finalists calculated.",
+            detailsJson: JSON.stringify({
+              participation,
+              top3Ids,
+              unresolvedTie: evalRes.unresolvedTieAtCutoff3,
+            }),
+          },
         }),
       ]);
-      const pctMap = new Map<string, number>();
-      for (const id of finalistIds) {
-        pctMap.set(id, computeDisciplineSummary(ratings.filter((r) => r.studentId === id)).pct);
-      }
-      const ranked = tallyVotes(finalistIds, votes, pctMap);
-      const winnerId = ranked[0]?.studentId || null;
-      const runnerUps = ranked.slice(1, 3).map((r) => r.studentId);
-      await prisma.studentOfYearCampaign.update({
-        where: { id: camp.id },
-        data: {
-          status: "ROUND2_CLOSED",
-          winnerStudentId: winnerId,
-          runnerUpIdsJson: JSON.stringify(runnerUps),
-        },
-      });
+    } else {
+      const winnerId = evalRes.unresolvedTieAtTop
+        ? null
+        : evalRes.ranked[0]?.studentId || null;
+      const runnerUps = evalRes.unresolvedTieAtTop
+        ? []
+        : evalRes.ranked.slice(1, 3).map((r) => r.studentId);
+
+      await prisma.$transaction([
+        prisma.studentOfYearCampaign.update({
+          where: { id: camp.id },
+          data: {
+            status: "ROUND2_CLOSED",
+            round2ResultJson: JSON.stringify(evalRes.ranked),
+            winnerStudentId: winnerId,
+            runnerUpIdsJson: JSON.stringify(runnerUps),
+            unresolvedTie: evalRes.unresolvedTieAtTop,
+            tiedStudentIdsJson: JSON.stringify(evalRes.tiedTopIds),
+          },
+        }),
+        prisma.awardCampaignAuditLog.create({
+          data: {
+            campaignId: camp.id,
+            session: sessionYear,
+            track: camp.track,
+            action: "AUTO_CLOSE_ROUND2",
+            actorName: "System Scheduler",
+            actorRole: "system",
+            reason: evalRes.unresolvedTieAtTop
+              ? "Round 2 deadline ended with an exact unresolved tie for #1 — Admin documented review required."
+              : "Round 2 deadline ended with valid participation — #1 Winner calculated (awaiting manual publish).",
+            detailsJson: JSON.stringify({
+              participation,
+              winnerId,
+              runnerUps,
+              unresolvedTie: evalRes.unresolvedTieAtTop,
+            }),
+          },
+        }),
+      ]);
     }
   }
 }
@@ -111,9 +247,13 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const manageMode = searchParams.get("manage") === "1";
   const settings = await getCachedPublicSettings();
-  const activeSession = (searchParams.get("session") || settings.currentSession || "2026-27").trim();
+  const activeSession = (
+    searchParams.get("session") ||
+    settings.currentSession ||
+    "2026-27"
+  ).trim();
 
-  await autoCloseExpiredCampaigns(activeSession);
+  await handleExpiredCampaignDeadlines(activeSession);
 
   const [staffSession, stuSession] = await Promise.all([
     getSession(),
@@ -121,7 +261,8 @@ export async function GET(request: Request) {
   ]);
 
   const isAdmin = staffSession?.role === "admin";
-  let teacherInfo: { id: string; fullName: string; roleSummary: string } | null = null;
+  let teacherInfo: { id: string; fullName: string; roleSummary: string } | null =
+    null;
   if (!isAdmin && staffSession?.role === "teacher") {
     const authz = await getAuthorizedTeacher(staffSession);
     if (authz?.teacher) {
@@ -132,18 +273,23 @@ export async function GET(request: Request) {
       };
     }
   }
-  const isPrincipal = Boolean(teacherInfo && isPrincipalRole(teacherInfo.roleSummary));
+  const isPrincipal = Boolean(
+    teacherInfo && isPrincipalRole(teacherInfo.roleSummary)
+  );
 
-  let activeStudent: { id: string; referenceId: string; studentName: string; currentClass: string } | null = null;
+  let activeStudent: {
+    id: string;
+    studentName: string;
+    currentClass: string;
+  } | null = null;
   if (!isAdmin && !teacherInfo && stuSession?.studentId) {
     const stu = await prisma.student.findUnique({
       where: { id: stuSession.studentId },
-      select: { id: true, referenceId: true, studentName: true, currentClass: true, status: true },
+      select: { id: true, studentName: true, currentClass: true, status: true },
     });
     if (stu && stu.status === "Active") {
       activeStudent = {
         id: stu.id,
-        referenceId: stu.referenceId,
         studentName: stu.studentName,
         currentClass: stu.currentClass,
       };
@@ -151,11 +297,27 @@ export async function GET(request: Request) {
   }
 
   if (manageMode && !isAdmin && !isPrincipal) {
-    return privateJson({ error: "Access restricted to Admin & Principal." }, { status: 403 });
+    return privateJson(
+      { error: "Access restricted to Admin & Principal." },
+      { status: 403 }
+    );
   }
 
-  const [campaigns, allActiveStudents, allSessionRatings, allSessionVotes] = await Promise.all([
-    prisma.studentOfYearCampaign.findMany({ where: { session: activeSession } }),
+  const [
+    allCampaigns,
+    allActiveStudents,
+    activeTeachersCount,
+    allSessionRatings,
+    allSessionVotes,
+    academicPctByStudent,
+    monthLocks,
+    exceptions,
+    auditLogs,
+  ] = await Promise.all([
+    prisma.studentOfYearCampaign.findMany({
+      where: { session: activeSession },
+      orderBy: [{ isArchived: "asc" }, { archiveSequence: "desc" }],
+    }),
     prisma.student.findMany({
       where: { status: "Active" },
       orderBy: [{ currentClass: "asc" }, { rollNumber: "asc" }],
@@ -167,19 +329,45 @@ export async function GET(request: Request) {
         currentClass: true,
         rollNumber: true,
         photoData: true,
+        createdAt: true,
       },
     }),
+    prisma.teacher.count({ where: { isActive: true } }),
     prisma.studentDisciplineRating.findMany({
       where: { session: activeSession },
     }),
     prisma.studentOfYearVote.findMany({
       where: { session: activeSession },
+      select: {
+        campaignId: true,
+        track: true,
+        round: true,
+        voterType: true,
+        voterId: true,
+        nomineeStudentId: true,
+      },
     }),
+    manageMode ? computePublishedAcademicPctMap(activeSession) : Promise.resolve(new Map<string, number | null>()),
+    manageMode
+      ? prisma.disciplineMonthLock.findMany({ where: { session: activeSession } })
+      : Promise.resolve([]),
+    manageMode
+      ? prisma.disciplineEligibilityException.findMany({ where: { session: activeSession } })
+      : Promise.resolve([]),
+    manageMode
+      ? prisma.awardCampaignAuditLog.findMany({
+          where: { session: activeSession },
+          orderBy: { createdAt: "desc" },
+          take: 40,
+        })
+      : Promise.resolve([]),
   ]);
 
   const cleanStudents = allActiveStudents.map((s) => ({
     ...s,
-    photoData: s.photoData && !s.photoData.startsWith("data:") ? s.photoData : null,
+    photoData:
+      s.photoData && !s.photoData.startsWith("data:") ? s.photoData : null,
+    admittedAt: s.createdAt,
   }));
   const studentById = new Map(cleanStudents.map((s) => [s.id, s]));
 
@@ -191,87 +379,164 @@ export async function GET(request: Request) {
   }
 
   const disciplinePctByStudent = new Map<string, number>();
-  const summaryByStudent = new Map<string, ReturnType<typeof computeDisciplineSummary>>();
+  const summaryByStudent = new Map<
+    string,
+    ReturnType<typeof computeDisciplineSummary>
+  >();
   for (const s of cleanStudents) {
     const summary = computeDisciplineSummary(ratingsByStudent.get(s.id) || []);
-    disciplinePctByStudent.set(s.id, summary.pct);
+    disciplinePctByStudent.set(s.id, summary.precisePct);
     summaryByStudent.set(s.id, summary);
   }
 
-  const campaignByTrack = new Map(campaigns.map((c) => [c.track as AwardTrack, c]));
+  const officialMonthsByClass = new Map<string, string[]>();
+  for (const ml of monthLocks) {
+    if (ml.isOfficialMonth && ml.isLocked) {
+      const arr = officialMonthsByClass.get(ml.className) || [];
+      arr.push(ml.monthKey);
+      officialMonthsByClass.set(ml.className, arr);
+    }
+  }
+  const excusedMonthsByStudent = new Map<string, number>(
+    exceptions.map((e) => [e.studentId, e.excusedMonths])
+  );
+
+  const activeCampaignByTrack = new Map<
+    AwardTrack,
+    (typeof allCampaigns)[number]
+  >();
+  const archivedByTrack = new Map<AwardTrack, typeof allCampaigns>();
+  for (const c of allCampaigns) {
+    if (!isValidAwardTrack(c.track)) continue;
+    if (!c.isArchived && !activeCampaignByTrack.has(c.track)) {
+      activeCampaignByTrack.set(c.track, c);
+    } else if (c.isArchived) {
+      const arr = archivedByTrack.get(c.track) || [];
+      arr.push(c);
+      archivedByTrack.set(c.track, arr);
+    }
+  }
 
   const isAuthenticatedVoter = Boolean(activeStudent || teacherInfo);
   const voterType = teacherInfo ? "TEACHER" : activeStudent ? "STUDENT" : null;
   const voterId = teacherInfo?.id || activeStudent?.id || null;
 
-  const trackPayloads = ALL_TRACKS.map((track) => {
+  const trackPayloads = ALL_AWARD_TRACKS.map((track) => {
     const meta = AWARD_TRACKS[track];
-    const camp = campaignByTrack.get(track);
+    const camp = activeCampaignByTrack.get(track);
     const status = camp?.status || "DRAFT";
+    const snapshot = parseFrozenSnapshotJson(camp?.frozenSnapshotJson);
     const r1Ids = parseStringArrayJson(camp?.round1NomineesJson);
     const r2Ids = parseStringArrayJson(camp?.round2FinalistsJson);
     const runnerUpIds = parseStringArrayJson(camp?.runnerUpIdsJson);
+    const tiedStudentIds = parseStringArrayJson(camp?.tiedStudentIdsJson);
 
-    const buildStudentCard = (id: string) => {
+    // STRICT PRIVACY: Public Guest Card (ZERO referenceId, ZERO fatherName, ZERO rollNumber, ZERO private discipline scores!)
+    const buildPublicWinnerCard = (id: string) => {
+      const snap = snapshot?.nominees[id];
       const stu = studentById.get(id);
-      if (!stu) return null;
-      const sum = summaryByStudent.get(id);
+      if (!snap && !stu) return null;
       return {
-        id: stu.id,
-        referenceId: stu.referenceId,
-        studentName: stu.studentName,
-        fatherName: stu.fatherName,
-        currentClass: stu.currentClass,
-        rollNumber: stu.rollNumber,
-        photoData: stu.photoData,
-        disciplinePct: sum?.pct ?? 0,
-        uniformPct: sum?.uniformPct ?? 0,
-        behaviorPct: sum?.behaviorPct ?? 0,
-        disciplinePillarPct: sum?.disciplinePct ?? 0,
-        regularityPct: sum?.regularityPct ?? 0,
-        badge: sum?.badge ?? { label: "Good", tone: "amber" as const },
+        id,
+        studentName: snap?.studentName || stu!.studentName,
+        currentClass: snap?.currentClass || stu!.currentClass,
+        photoData: snap?.photoData ?? stu?.photoData ?? null,
       };
     };
 
-    // Public guests NEVER see voting rounds or nominees — ONLY officially CROWNED winners!
+    // STRICT PRIVACY: Authenticated Voter Card (ONLY name, class, photo, non-numeric conduct badge — NO referenceId, NO fatherName, NO rollNumber, NO raw discipline %, NO vote counts!)
+    const buildVoterNomineeCard = (id: string) => {
+      const snap = snapshot?.nominees[id];
+      const stu = studentById.get(id);
+      if (!snap && !stu) return null;
+      const sum = summaryByStudent.get(id);
+      return {
+        id,
+        studentName: snap?.studentName || stu!.studentName,
+        currentClass: snap?.currentClass || stu!.currentClass,
+        photoData: snap?.photoData ?? stu?.photoData ?? null,
+        badge: snap?.badge ?? sum?.badge ?? { label: "Good", tone: "amber" as const },
+      };
+    };
+
+    // Authorized Admin & Principal Card (includes full frozen metrics for transparent audit)
+    const buildAdminCard = (id: string) => {
+      const snap = snapshot?.nominees[id];
+      const stu = studentById.get(id);
+      if (!snap && !stu) return null;
+      const sum = summaryByStudent.get(id);
+      return {
+        id,
+        referenceId: stu?.referenceId || "",
+        studentName: snap?.studentName || stu!.studentName,
+        currentClass: snap?.currentClass || stu!.currentClass,
+        rollNumber: stu?.rollNumber ?? 0,
+        photoData: snap?.photoData ?? stu?.photoData ?? null,
+        disciplinePct: Number(
+          (snap?.disciplinePct ?? sum?.precisePct ?? 0).toFixed(2)
+        ),
+        academicPct:
+          snap?.academicPct !== undefined
+            ? snap.academicPct !== null
+              ? Number(snap.academicPct.toFixed(2))
+              : null
+            : academicPctByStudent.get(id) !== null &&
+                academicPctByStudent.get(id) !== undefined
+              ? Number((academicPctByStudent.get(id) as number).toFixed(2))
+              : null,
+        badge: snap?.badge ?? sum?.badge ?? { label: "Good", tone: "amber" as const },
+      };
+    };
+
+    // 1. PUBLIC GUEST VIEW — ONLY officially CROWNED winners with approved minimal public info!
     if (!manageMode && !isAuthenticatedVoter && !isAdmin) {
+      const canShowWinner = status === "CROWNED" && Boolean(camp?.winnerStudentId);
       return {
         track,
         title: camp?.title || meta.defaultTitle,
         badgeLabel: meta.badgeLabel,
-        status: status === "CROWNED" ? "CROWNED" : "HIDDEN",
-        winner: status === "CROWNED" && camp?.winnerStudentId ? buildStudentCard(camp.winnerStudentId) : null,
-        runnerUps:
-          status === "CROWNED"
-            ? runnerUpIds.map(buildStudentCard).filter(Boolean)
-            : [],
-        announcedAt: status === "CROWNED" ? camp?.announcedAt?.toISOString() || null : null,
+        status: canShowWinner ? "CROWNED" : "HIDDEN",
+        winner: canShowWinner ? buildPublicWinnerCard(camp!.winnerStudentId!) : null,
+        runnerUps: canShowWinner
+          ? runnerUpIds.map(buildPublicWinnerCard).filter(Boolean)
+          : [],
+        announcedAt: canShowWinner ? camp?.announcedAt?.toISOString() || null : null,
       };
     }
 
-    const trackVotes = allSessionVotes.filter((v) => v.track === track);
-    const r1Votes = trackVotes.filter((v) => v.round === 1);
-    const r2Votes = trackVotes.filter((v) => v.round === 2);
+    const campVotes = camp
+      ? allSessionVotes.filter((v) => v.campaignId === camp.id)
+      : [];
+    const r1Votes = campVotes.filter((v) => v.round === 1);
+    const r2Votes = campVotes.filter((v) => v.round === 2);
 
     const myRound1Vote =
       voterType && voterId
-        ? r1Votes.find((v) => v.voterType === voterType && v.voterId === voterId)?.nomineeStudentId || null
+        ? r1Votes.find(
+            (v) => v.voterType === voterType && v.voterId === voterId
+          )?.nomineeStudentId || null
         : null;
     const myRound2Vote =
       voterType && voterId
-        ? r2Votes.find((v) => v.voterType === voterType && v.voterId === voterId)?.nomineeStudentId || null
+        ? r2Votes.find(
+            (v) => v.voterType === voterType && v.voterId === voterId
+          )?.nomineeStudentId || null
         : null;
 
-    // For authenticated voters (Hall of Fame Live Voting Arena — NO live vote counts shown!)
+    // 2. AUTHENTICATED VOTER VIEW (Hall of Fame Live Voting Arena — ZERO live vote counts, ZERO private PII!)
     if (!manageMode) {
       const activeRound =
         status === "ROUND1_OPEN" ? 1 : status === "ROUND2_OPEN" ? 2 : null;
-      const activeIds = activeRound === 1 ? r1Ids : activeRound === 2 ? r2Ids : [];
+      const activeIds =
+        activeRound === 1 ? r1Ids : activeRound === 2 ? r2Ids : [];
       return {
         track,
         title: camp?.title || meta.defaultTitle,
         badgeLabel: meta.badgeLabel,
-        status,
+        status:
+          status === "ROUND1_INSUFFICIENT" || status === "ROUND2_INSUFFICIENT"
+            ? "PAUSED"
+            : status,
         activeRound,
         closesAt:
           activeRound === 1
@@ -280,34 +545,119 @@ export async function GET(request: Request) {
               ? camp?.round2ClosesAt?.toISOString() || null
               : null,
         allowTeacherVotes: camp?.allowTeacherVotes ?? true,
-        teacherVoteWeight: camp?.teacherVoteWeight ?? 3,
         canVote: Boolean(
           activeRound &&
-            (voterType === "STUDENT" || (voterType === "TEACHER" && (camp?.allowTeacherVotes ?? true)))
+            (voterType === "STUDENT" ||
+              (voterType === "TEACHER" && (camp?.allowTeacherVotes ?? true)))
         ),
-        myVotedNomineeId: activeRound === 1 ? myRound1Vote : activeRound === 2 ? myRound2Vote : null,
-        nominees: activeIds.map(buildStudentCard).filter(Boolean),
-        winner: status === "CROWNED" && camp?.winnerStudentId ? buildStudentCard(camp.winnerStudentId) : null,
+        myVotedNomineeId:
+          activeRound === 1
+            ? myRound1Vote
+            : activeRound === 2
+              ? myRound2Vote
+              : null,
+        nominees: activeIds.map(buildVoterNomineeCard).filter(Boolean),
+        winner:
+          status === "CROWNED" && camp?.winnerStudentId
+            ? buildPublicWinnerCard(camp.winnerStudentId)
+            : null,
         runnerUps:
           status === "CROWNED"
-            ? runnerUpIds.map(buildStudentCard).filter(Boolean)
+            ? runnerUpIds.map(buildPublicWinnerCard).filter(Boolean)
             : [],
         announcedAt: camp?.announcedAt?.toISOString() || null,
       };
     }
 
-    // For Admin & Principal Management View: Full Live Tallies + Auto-Qualified Class Top 3 Preview
-    const classTop3Groups = computeClassTop3ByTrack(cleanStudents, allSessionRatings, track);
-    const autoQualifiedIds = classTop3Groups.flatMap((g) => g.top3.map((t) => t.studentId));
+    // 3. ADMIN & PRINCIPAL MANAGEMENT VIEW (Full Normalized Breakdown, Participation, Completion, Archives)
+    const classTop3Groups = computeClassTop3ByTrack(
+      cleanStudents,
+      allSessionRatings,
+      track,
+      {
+        officialMonthsByClass:
+          officialMonthsByClass.size > 0 ? officialMonthsByClass : undefined,
+        excusedMonthsByStudent,
+        academicPctByStudent,
+      }
+    );
+    const autoQualifiedNominees = classTop3Groups.flatMap((g) =>
+      g.top3.map((t) => ({
+        studentId: t.studentId,
+        studentName: t.studentName,
+        currentClass: t.currentClass,
+        disciplinePct: Number(t.preciseDisciplinePct.toFixed(2)),
+        academicPct:
+          t.academicPct !== null ? Number(t.academicPct.toFixed(2)) : null,
+        monthsRated: t.monthsRated,
+        requiredMonths: t.requiredMonths,
+      }))
+    );
 
-    const r1Tally = tallyVotes(r1Ids, r1Votes, disciplinePctByStudent).map((t) => ({
-      ...t,
-      student: buildStudentCard(t.studentId),
-    }));
-    const r2Tally = tallyVotes(r2Ids, r2Votes, disciplinePctByStudent).map((t) => ({
-      ...t,
-      student: buildStudentCard(t.studentId),
-    }));
+    const currentEligibleVoters =
+      cleanStudents.length +
+      ((camp?.allowTeacherVotes ?? true) ? activeTeachersCount : 0);
+    const frozenEligibleVoters =
+      camp?.frozenEligibleVoters ||
+      snapshot?.eligibleVotersCount ||
+      currentEligibleVoters;
+
+    const minParticipationPct = camp?.minParticipationPct ?? 25;
+    const minTotalVotes = camp?.minTotalVotes ?? 15;
+
+    const r1Participation = evaluateParticipation({
+      eligibleVoters: frozenEligibleVoters,
+      actualUniqueVoters: r1Votes.length,
+      minParticipationPct,
+      minTotalVotes,
+    });
+    const r2Participation = evaluateParticipation({
+      eligibleVoters: frozenEligibleVoters,
+      actualUniqueVoters: r2Votes.length,
+      minParticipationPct,
+      minTotalVotes,
+    });
+
+    const metricsMap = buildMetricsFromSnapshot(
+      snapshot,
+      disciplinePctByStudent,
+      academicPctByStudent
+    );
+
+    const r1Eval = scoreAndRankRound(r1Ids, r1Votes, metricsMap);
+    const r2Eval = scoreAndRankRound(r2Ids, r2Votes, metricsMap);
+
+    const archivedCampaigns = (archivedByTrack.get(track) || []).map((ac) => {
+      const aSnap = parseFrozenSnapshotJson(ac.frozenSnapshotJson);
+      const aWinner = ac.winnerStudentId
+        ? aSnap?.nominees[ac.winnerStudentId] ||
+          studentById.get(ac.winnerStudentId)
+        : null;
+      return {
+        id: ac.id,
+        archiveSequence: ac.archiveSequence,
+        title: ac.title,
+        status: ac.status,
+        archivedAt: ac.archivedAt?.toISOString() || null,
+        archivedBy: ac.archivedBy || "",
+        archiveReason: ac.archiveReason || "",
+        winnerName: aWinner?.studentName || null,
+        winnerClass: aWinner?.currentClass || null,
+        announcedAt: ac.announcedAt?.toISOString() || null,
+      };
+    });
+
+    const trackAuditLogs = auditLogs
+      .filter((l) => l.track === track)
+      .slice(0, 12)
+      .map((l) => ({
+        id: l.id,
+        action: l.action,
+        actorName: l.actorName,
+        actorRole: l.actorRole,
+        reason: l.reason,
+        createdAt: l.createdAt.toISOString(),
+      }));
 
     return {
       track,
@@ -315,33 +665,64 @@ export async function GET(request: Request) {
       shortLabel: meta.shortLabel,
       description: meta.description,
       badgeLabel: meta.badgeLabel,
+      defaultSampleClass: meta.defaultSampleClass,
       title: camp?.title || meta.defaultTitle,
       status,
       round1ClosesAt: camp?.round1ClosesAt?.toISOString() || null,
       round2ClosesAt: camp?.round2ClosesAt?.toISOString() || null,
       allowTeacherVotes: camp?.allowTeacherVotes ?? true,
-      teacherVoteWeight: camp?.teacherVoteWeight ?? 3,
-      autoQualifiedCount: autoQualifiedIds.length,
-      classesWithRatings: classTop3Groups.filter((g) => g.top3.length > 0).length,
+      minParticipationPct,
+      minTotalVotes,
+      frozenAt: snapshot?.frozenAt || null,
+      frozenEligibleVoters,
+      scoringWeights: snapshot?.weights || SCORING_WEIGHTS,
+      autoQualifiedCount: autoQualifiedNominees.length,
+      autoQualifiedPreview: autoQualifiedNominees,
+      classesWithRatings: classTop3Groups.filter((g) => g.top3.length > 0)
+        .length,
       totalClassesInTrack: classTop3Groups.length,
       round1NomineeCount: r1Ids.length,
       round1TotalVoters: r1Votes.length,
-      round1Tally: r1Tally,
-      round2Finalists: r2Ids.map(buildStudentCard).filter(Boolean),
+      round1Participation: r1Participation,
+      round1Tally: r1Eval.ranked.map((r) => ({
+        ...r,
+        student: buildAdminCard(r.studentId),
+      })),
+      round2Finalists: r2Ids.map(buildAdminCard).filter(Boolean),
       round2TotalVoters: r2Votes.length,
-      round2Tally: r2Tally,
-      winner: camp?.winnerStudentId ? buildStudentCard(camp.winnerStudentId) : null,
-      runnerUps: runnerUpIds.map(buildStudentCard).filter(Boolean),
+      round2Participation: r2Participation,
+      round2Tally: r2Eval.ranked.map((r) => ({
+        ...r,
+        student: buildAdminCard(r.studentId),
+      })),
+      unresolvedTie: Boolean(camp?.unresolvedTie),
+      tiedStudents: tiedStudentIds.map(buildAdminCard).filter(Boolean),
+      tieResolutionNote: camp?.tieResolutionNote || "",
+      winner: camp?.winnerStudentId
+        ? buildAdminCard(camp.winnerStudentId)
+        : null,
+      runnerUps: runnerUpIds.map(buildAdminCard).filter(Boolean),
       announcedAt: camp?.announcedAt?.toISOString() || null,
+      archives: archivedCampaigns,
+      auditLogs: trackAuditLogs,
     };
   });
 
   return privateJson({
     session: activeSession,
-    viewerRole: isAdmin ? "admin" : isPrincipal ? "principal" : teacherInfo ? "teacher" : activeStudent ? "student" : "guest",
+    viewerRole: isAdmin
+      ? "admin"
+      : isPrincipal
+        ? "principal"
+        : teacherInfo
+          ? "teacher"
+          : activeStudent
+            ? "student"
+            : "guest",
     viewerId: voterId,
     viewerName: activeStudent?.studentName || teacherInfo?.fullName || null,
     canManage: isAdmin,
+    eligibleVotersSchoolWide: cleanStudents.length + activeTeachersCount,
     tracks: trackPayloads,
   });
 }
@@ -353,7 +734,10 @@ export async function POST(request: Request) {
 
   const session = await getSession();
   if (!session || session.role !== "admin") {
-    return privateJson({ error: "Only Admin can control voting rounds." }, { status: 403 });
+    return privateJson(
+      { error: "Only Admin can control voting rounds." },
+      { status: 403 }
+    );
   }
 
   const settings = await getCachedPublicSettings();
@@ -361,21 +745,57 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const track: AwardTrack =
-      body.track === "SENIOR_11_12" ? "SENIOR_11_12" : "MAIN_N_10";
+    if (!isValidAwardTrack(body.track)) {
+      return privateJson(
+        { error: "Invalid voting wing specified." },
+        { status: 400 }
+      );
+    }
+    const track: AwardTrack = body.track;
     const action = typeof body.action === "string" ? body.action.trim() : "";
     const meta = AWARD_TRACKS[track];
 
-    const durationDays = Math.max(1, Math.min(10, Number(body.durationDays) || 2));
+    const durationDays = Math.max(
+      1,
+      Math.min(10, Number(body.durationDays) || 2)
+    );
     const allowTeacherVotes = body.allowTeacherVotes !== false;
-    const teacherVoteWeight = Number(body.teacherVoteWeight) === 1 ? 1 : 3;
+    const minParticipationPct = Math.max(
+      5,
+      Math.min(100, Number(body.minParticipationPct) || 25)
+    );
+    const minTotalVotes = Math.max(
+      1,
+      Math.min(500, Number(body.minTotalVotes) || 15)
+    );
     const customTitle =
       typeof body.title === "string" && body.title.trim().length >= 3
         ? body.title.trim().slice(0, 80)
         : meta.defaultTitle;
 
+    // 1. OPEN ROUND 1 (Freezes nominees, discipline %, academic %, eligible voter count & scoring weights!)
     if (action === "open_round1") {
-      const [students, ratings] = await Promise.all([
+      const existingActive = await prisma.studentOfYearCampaign.findFirst({
+        where: { session: activeSession, track, isArchived: false },
+      });
+      if (existingActive && existingActive.status !== "DRAFT") {
+        return privateJson(
+          {
+            error:
+              "An active campaign already exists for this wing. Complete it or archive it with a reason before starting a new one.",
+          },
+          { status: 409 }
+        );
+      }
+
+      const [
+        students,
+        activeTeachersCount,
+        ratings,
+        academicPctByStudent,
+        monthLocks,
+        exceptions,
+      ] = await Promise.all([
         prisma.student.findMany({
           where: { status: "Active" },
           orderBy: [{ currentClass: "asc" }, { rollNumber: "asc" }],
@@ -387,53 +807,149 @@ export async function POST(request: Request) {
             currentClass: true,
             rollNumber: true,
             photoData: true,
+            createdAt: true,
           },
         }),
+        prisma.teacher.count({ where: { isActive: true } }),
         prisma.studentDisciplineRating.findMany({
+          where: { session: activeSession },
+        }),
+        computePublishedAcademicPctMap(activeSession),
+        prisma.disciplineMonthLock.findMany({
+          where: { session: activeSession },
+        }),
+        prisma.disciplineEligibilityException.findMany({
           where: { session: activeSession },
         }),
       ]);
 
-      const classGroups = computeClassTop3ByTrack(students, ratings, track);
-      const nomineeIds = classGroups.flatMap((g) => g.top3.map((t) => t.studentId));
+      const officialMonthsByClass = new Map<string, string[]>();
+      for (const ml of monthLocks) {
+        if (ml.isOfficialMonth && ml.isLocked) {
+          const arr = officialMonthsByClass.get(ml.className) || [];
+          arr.push(ml.monthKey);
+          officialMonthsByClass.set(ml.className, arr);
+        }
+      }
+      const excusedMonthsByStudent = new Map<string, number>(
+        exceptions.map((e) => [e.studentId, e.excusedMonths])
+      );
 
-      if (nomineeIds.length === 0) {
+      const cleanStudents = students.map((s) => ({
+        ...s,
+        photoData:
+          s.photoData && !s.photoData.startsWith("data:") ? s.photoData : null,
+        admittedAt: s.createdAt,
+      }));
+
+      const classGroups = computeClassTop3ByTrack(cleanStudents, ratings, track, {
+        officialMonthsByClass:
+          officialMonthsByClass.size > 0 ? officialMonthsByClass : undefined,
+        excusedMonthsByStudent,
+        academicPctByStudent,
+      });
+
+      const qualifiedNominees = classGroups.flatMap((g) => g.top3);
+      if (qualifiedNominees.length === 0) {
         return privateJson(
           {
-            error: `No rated students found yet in ${meta.label}. Ask Form Teachers to submit Discipline Ratings first.`,
+            error: `No eligible rated students found yet in ${meta.label}. Submit explicit discipline ratings first.`,
           },
           { status: 400 }
         );
       }
 
+      const nomineeIds = qualifiedNominees.map((n) => n.studentId);
+      const frozenNominees: Record<string, FrozenNomineeSnapshot> = {};
+      for (const n of qualifiedNominees) {
+        frozenNominees[n.studentId] = {
+          studentId: n.studentId,
+          studentName: n.studentName,
+          currentClass: n.currentClass,
+          photoData: n.photoData,
+          disciplinePct: n.preciseDisciplinePct,
+          academicPct: n.academicPct,
+          uniformPct: n.uniformPct,
+          behaviorPct: n.behaviorPct,
+          disciplinePillarPct: n.disciplinePillarPct,
+          regularityPct: n.regularityPct,
+          badge: n.badge,
+        };
+      }
+
+      const eligibleVotersCount =
+        cleanStudents.length + (allowTeacherVotes ? activeTeachersCount : 0);
+
+      const frozenSnapshot: FrozenCampaignSnapshot = {
+        frozenAt: new Date().toISOString(),
+        eligibleVotersCount,
+        eligibleStudentsCount: cleanStudents.length,
+        eligibleTeachersCount: allowTeacherVotes ? activeTeachersCount : 0,
+        weights: SCORING_WEIGHTS,
+        nominees: frozenNominees,
+      };
+
       const closesAt = new Date(Date.now() + durationDays * 24 * 3600 * 1000);
 
-      await prisma.studentOfYearCampaign.upsert({
-        where: { session_track: { session: activeSession, track } },
-        create: {
+      const camp = existingActive
+        ? await prisma.studentOfYearCampaign.update({
+            where: { id: existingActive.id },
+            data: {
+              title: customTitle,
+              status: "ROUND1_OPEN",
+              round1ClosesAt: closesAt,
+              allowTeacherVotes,
+              teacherVoteWeight: 1,
+              minParticipationPct,
+              minTotalVotes,
+              frozenEligibleVoters: eligibleVotersCount,
+              frozenSnapshotJson: JSON.stringify(frozenSnapshot),
+              round1NomineesJson: JSON.stringify(nomineeIds),
+              unresolvedTie: false,
+              tiedStudentIdsJson: "[]",
+            },
+          })
+        : await prisma.studentOfYearCampaign.create({
+            data: {
+              session: activeSession,
+              track,
+              title: customTitle,
+              status: "ROUND1_OPEN",
+              round1ClosesAt: closesAt,
+              allowTeacherVotes,
+              teacherVoteWeight: 1,
+              minParticipationPct,
+              minTotalVotes,
+              frozenEligibleVoters: eligibleVotersCount,
+              frozenSnapshotJson: JSON.stringify(frozenSnapshot),
+              round1NomineesJson: JSON.stringify(nomineeIds),
+              isArchived: false,
+              archiveSequence: 0,
+            },
+          });
+
+      await prisma.awardCampaignAuditLog.create({
+        data: {
+          campaignId: camp.id,
           session: activeSession,
           track,
-          title: customTitle,
-          status: "ROUND1_OPEN",
-          round1ClosesAt: closesAt,
-          allowTeacherVotes,
-          teacherVoteWeight,
-          round1NomineesJson: JSON.stringify(nomineeIds),
-        },
-        update: {
-          title: customTitle,
-          status: "ROUND1_OPEN",
-          round1ClosesAt: closesAt,
-          allowTeacherVotes,
-          teacherVoteWeight,
-          round1NomineesJson: JSON.stringify(nomineeIds),
+          action: "OPEN_ROUND1",
+          actorName: "School Admin",
+          actorRole: "admin",
+          reason: `Opened Round 1 with ${nomineeIds.length} frozen nominees (${durationDays}d window, min ${minParticipationPct}% / ${minTotalVotes} votes).`,
+          detailsJson: JSON.stringify({
+            nomineeCount: nomineeIds.length,
+            eligibleVotersCount,
+            minParticipationPct,
+            minTotalVotes,
+            closesAt: closesAt.toISOString(),
+          }),
         },
       });
 
-      // Announce to logged-in students & teachers
       createNotificationAndDispatchPush({
         title: `🏆 ${customTitle} — Round 1 Voting is LIVE!`,
-        message: `Vote for the most disciplined & punctual students (${meta.badgeLabel}) in Hall of Fame. Voting closes in ${durationDays} day${durationDays > 1 ? "s" : ""}!`,
+        message: `Cast your authenticated vote (${meta.badgeLabel}) in Hall of Fame. Voting closes in ${durationDays} day${durationDays > 1 ? "s" : ""}!`,
         category: "Awards",
         targetType: "ALL",
         targetValue: "",
@@ -445,116 +961,224 @@ export async function POST(request: Request) {
         success: true,
         status: "ROUND1_OPEN",
         nomineeCount: nomineeIds.length,
+        eligibleVotersCount,
         closesAt: closesAt.toISOString(),
       });
     }
 
-    if (action === "close_round1") {
-      const camp = await prisma.studentOfYearCampaign.findUnique({
-        where: { session_track: { session: activeSession, track } },
+    // 2. EXTEND VOTING WINDOW (Works for OPEN or INSUFFICIENT rounds without losing votes!)
+    if (action === "extend_round") {
+      const camp = await prisma.studentOfYearCampaign.findFirst({
+        where: { session: activeSession, track, isArchived: false },
       });
       if (!camp) {
-        return privateJson({ error: "Campaign not found." }, { status: 404 });
+        return privateJson({ error: "Active campaign not found." }, { status: 404 });
       }
-      const nomineeIds = parseStringArrayJson(camp.round1NomineesJson);
-      const [votes, ratings] = await Promise.all([
-        prisma.studentOfYearVote.findMany({
-          where: { session: activeSession, track, round: 1 },
+      const isR1 =
+        camp.status === "ROUND1_OPEN" || camp.status === "ROUND1_INSUFFICIENT";
+      const isR2 =
+        camp.status === "ROUND2_OPEN" || camp.status === "ROUND2_INSUFFICIENT";
+      if (!isR1 && !isR2) {
+        return privateJson(
+          { error: "Only an active or paused voting round can be extended." },
+          { status: 400 }
+        );
+      }
+
+      const extraDays = Math.max(1, Math.min(7, Number(body.extraDays) || 1));
+      const baseTime = Math.max(
+        Date.now(),
+        (isR1 ? camp.round1ClosesAt : camp.round2ClosesAt)?.getTime() || 0
+      );
+      const newClosesAt = new Date(baseTime + extraDays * 24 * 3600 * 1000);
+
+      await prisma.$transaction([
+        prisma.studentOfYearCampaign.update({
+          where: { id: camp.id },
+          data: isR1
+            ? { status: "ROUND1_OPEN", round1ClosesAt: newClosesAt }
+            : { status: "ROUND2_OPEN", round2ClosesAt: newClosesAt },
         }),
-        prisma.studentDisciplineRating.findMany({
-          where: { session: activeSession, studentId: { in: nomineeIds } },
+        prisma.awardCampaignAuditLog.create({
+          data: {
+            campaignId: camp.id,
+            session: activeSession,
+            track,
+            action: isR1 ? "EXTEND_ROUND1" : "EXTEND_ROUND2",
+            actorName: "School Admin",
+            actorRole: "admin",
+            reason:
+              typeof body.reason === "string" && body.reason.trim()
+                ? body.reason.trim().slice(0, 200)
+                : `Extended ${isR1 ? "Round 1" : "Round 2"} voting by +${extraDays} day(s).`,
+            detailsJson: JSON.stringify({
+              extraDays,
+              newClosesAt: newClosesAt.toISOString(),
+            }),
+          },
         }),
       ]);
-      const pctMap = new Map<string, number>();
-      for (const id of nomineeIds) {
-        pctMap.set(id, computeDisciplineSummary(ratings.filter((r) => r.studentId === id)).pct);
-      }
-      const ranked = tallyVotes(nomineeIds, votes, pctMap);
 
-      // Senior Wing (11th-12th Farewell): Direct #1 Winner in 1 Round, automatic Tie-Breaker Runoff ONLY if top 2+ tie!
-      if (track === "SENIOR_11_12" && ranked.length > 0) {
-        const topPts = ranked[0].totalPoints;
-        const tiedTop = ranked.filter((r) => r.totalPoints === topPts);
-        if (tiedTop.length === 1) {
-          await prisma.studentOfYearCampaign.update({
-            where: { id: camp.id },
-            data: {
-              status: "ROUND2_CLOSED",
-              round1ClosesAt: new Date(),
-              winnerStudentId: ranked[0].studentId,
-              runnerUpIdsJson: JSON.stringify(ranked.slice(1, 3).map((r) => r.studentId)),
-              round2FinalistsJson: JSON.stringify(ranked.slice(0, 3).map((r) => r.studentId)),
-            },
-          });
-          return privateJson({
-            success: true,
-            status: "ROUND2_CLOSED",
-            directWinner: true,
-            winnerStudentId: ranked[0].studentId,
-          });
-        }
-        const tiedIds = tiedTop.map((r) => r.studentId);
-        await prisma.studentOfYearCampaign.update({
+      return privateJson({
+        success: true,
+        status: isR1 ? "ROUND1_OPEN" : "ROUND2_OPEN",
+        closesAt: newClosesAt.toISOString(),
+      });
+    }
+
+    // 3. CLOSE ROUND 1 (Enforces minimum participation + frozen snapshot fair scoring + tie detection!)
+    if (action === "close_round1") {
+      const camp = await prisma.studentOfYearCampaign.findFirst({
+        where: { session: activeSession, track, isArchived: false },
+      });
+      if (
+        !camp ||
+        (camp.status !== "ROUND1_OPEN" && camp.status !== "ROUND1_INSUFFICIENT")
+      ) {
+        return privateJson(
+          { error: "Round 1 is not currently open for this wing." },
+          { status: 400 }
+        );
+      }
+
+      const nomineeIds = parseStringArrayJson(camp.round1NomineesJson);
+      const snapshot = parseFrozenSnapshotJson(camp.frozenSnapshotJson);
+      const votes = await prisma.studentOfYearVote.findMany({
+        where: { campaignId: camp.id, round: 1 },
+        select: { nomineeStudentId: true, voterType: true },
+      });
+
+      const eligibleVoters = Math.max(
+        1,
+        camp.frozenEligibleVoters || snapshot?.eligibleVotersCount || 1
+      );
+      const participation = evaluateParticipation({
+        eligibleVoters,
+        actualUniqueVoters: votes.length,
+        minParticipationPct: camp.minParticipationPct,
+        minTotalVotes: camp.minTotalVotes,
+      });
+
+      if (!participation.meetsParticipation) {
+        return privateJson(
+          {
+            error: participation.reason,
+            participation,
+            canExtend: true,
+          },
+          { status: 400 }
+        );
+      }
+
+      const metricsMap = buildMetricsFromSnapshot(snapshot, new Map(), new Map());
+      const evalRes = scoreAndRankRound(nomineeIds, votes, metricsMap);
+      const top3Ids = evalRes.ranked.slice(0, 3).map((r) => r.studentId);
+
+      await prisma.$transaction([
+        prisma.studentOfYearCampaign.update({
           where: { id: camp.id },
           data: {
             status: "ROUND1_CLOSED",
             round1ClosesAt: new Date(),
-            round2FinalistsJson: JSON.stringify(tiedIds),
+            round1ResultJson: JSON.stringify(evalRes.ranked),
+            round2FinalistsJson: JSON.stringify(top3Ids),
+            unresolvedTie: evalRes.unresolvedTieAtCutoff3,
+            tiedStudentIdsJson: JSON.stringify(evalRes.tiedCutoffIds),
           },
-        });
-        return privateJson({
-          success: true,
-          status: "ROUND1_CLOSED",
-          tieDetected: true,
-          finalistIds: tiedIds,
-        });
-      }
-
-      const top3Ids = ranked.slice(0, 3).map((r) => r.studentId);
-
-      await prisma.studentOfYearCampaign.update({
-        where: { id: camp.id },
-        data: {
-          status: "ROUND1_CLOSED",
-          round1ClosesAt: new Date(),
-          round2FinalistsJson: JSON.stringify(top3Ids),
-        },
-      });
+        }),
+        prisma.awardCampaignAuditLog.create({
+          data: {
+            campaignId: camp.id,
+            session: activeSession,
+            track,
+            action: "CLOSE_ROUND1",
+            actorName: "School Admin",
+            actorRole: "admin",
+            reason: evalRes.unresolvedTieAtCutoff3
+              ? "Round 1 closed with an unresolved tie at Top-3 cutoff — documented review required."
+              : `Round 1 closed with ${votes.length} votes (${participation.participationPct.toFixed(1)}%) — Top 3 Finalists selected.`,
+            detailsJson: JSON.stringify({
+              participation,
+              top3Ids,
+              unresolvedTie: evalRes.unresolvedTieAtCutoff3,
+            }),
+          },
+        }),
+      ]);
 
       return privateJson({
         success: true,
         status: "ROUND1_CLOSED",
         finalistIds: top3Ids,
+        unresolvedTie: evalRes.unresolvedTieAtCutoff3,
+        tiedStudentIds: evalRes.tiedCutoffIds,
+        participation,
       });
     }
 
+    // 4. OPEN ROUND 2 (Grand Finale Voting for Top 3 Finalists)
     if (action === "open_round2") {
-      const camp = await prisma.studentOfYearCampaign.findUnique({
-        where: { session_track: { session: activeSession, track } },
+      const camp = await prisma.studentOfYearCampaign.findFirst({
+        where: { session: activeSession, track, isArchived: false },
       });
-      if (!camp) {
-        return privateJson({ error: "Open and complete Round 1 first." }, { status: 400 });
+      if (!camp || camp.status !== "ROUND1_CLOSED") {
+        return privateJson(
+          { error: "Complete Round 1 before opening Round 2 Grand Finale." },
+          { status: 400 }
+        );
       }
+      if (camp.unresolvedTie) {
+        return privateJson(
+          {
+            error:
+              "Resolve the documented tie at the Top-3 cutoff before opening Round 2.",
+          },
+          { status: 400 }
+        );
+      }
+
       const finalistIds = parseStringArrayJson(camp.round2FinalistsJson);
       if (finalistIds.length === 0) {
-        return privateJson({ error: "No Top 3 Finalists calculated yet." }, { status: 400 });
+        return privateJson(
+          { error: "No Top 3 Finalists calculated yet." },
+          { status: 400 }
+        );
       }
 
       const closesAt = new Date(Date.now() + durationDays * 24 * 3600 * 1000);
 
-      await prisma.studentOfYearCampaign.update({
-        where: { id: camp.id },
-        data: {
-          status: "ROUND2_OPEN",
-          round2ClosesAt: closesAt,
-          allowTeacherVotes,
-          teacherVoteWeight,
-        },
-      });
+      await prisma.$transaction([
+        prisma.studentOfYearCampaign.update({
+          where: { id: camp.id },
+          data: {
+            status: "ROUND2_OPEN",
+            round2ClosesAt: closesAt,
+            minParticipationPct,
+            minTotalVotes,
+            unresolvedTie: false,
+            tiedStudentIdsJson: "[]",
+          },
+        }),
+        prisma.awardCampaignAuditLog.create({
+          data: {
+            campaignId: camp.id,
+            session: activeSession,
+            track,
+            action: "OPEN_ROUND2",
+            actorName: "School Admin",
+            actorRole: "admin",
+            reason: `Opened Round 2 Grand Finale for ${finalistIds.length} finalists (${durationDays}d window, min ${minParticipationPct}% / ${minTotalVotes} votes).`,
+            detailsJson: JSON.stringify({
+              finalistIds,
+              closesAt: closesAt.toISOString(),
+            }),
+          },
+        }),
+      ]);
 
       createNotificationAndDispatchPush({
         title: `👑 Grand Finale Voting LIVE — ${camp.title}!`,
-        message: `Top 3 Finalists are ready! Cast your final vote in Hall of Fame to choose the winner. Closes in ${durationDays} day${durationDays > 1 ? "s" : ""}.`,
+        message: `Top ${finalistIds.length} Finalists are ready! Cast your final vote in Hall of Fame. Closes in ${durationDays} day${durationDays > 1 ? "s" : ""}.`,
         category: "Awards",
         targetType: "ALL",
         targetValue: "",
@@ -569,68 +1193,287 @@ export async function POST(request: Request) {
       });
     }
 
+    // 5. CLOSE ROUND 2 (Enforces minimum participation + frozen snapshot fair scoring + tie detection!)
     if (action === "close_round2") {
-      const camp = await prisma.studentOfYearCampaign.findUnique({
-        where: { session_track: { session: activeSession, track } },
+      const camp = await prisma.studentOfYearCampaign.findFirst({
+        where: { session: activeSession, track, isArchived: false },
       });
-      if (!camp) {
-        return privateJson({ error: "Campaign not found." }, { status: 404 });
+      if (
+        !camp ||
+        (camp.status !== "ROUND2_OPEN" && camp.status !== "ROUND2_INSUFFICIENT")
+      ) {
+        return privateJson(
+          { error: "Round 2 is not currently open for this wing." },
+          { status: 400 }
+        );
       }
+
       const finalistIds = parseStringArrayJson(camp.round2FinalistsJson);
-      const [votes, ratings] = await Promise.all([
-        prisma.studentOfYearVote.findMany({
-          where: { session: activeSession, track, round: 2 },
+      const snapshot = parseFrozenSnapshotJson(camp.frozenSnapshotJson);
+      const votes = await prisma.studentOfYearVote.findMany({
+        where: { campaignId: camp.id, round: 2 },
+        select: { nomineeStudentId: true, voterType: true },
+      });
+
+      const eligibleVoters = Math.max(
+        1,
+        camp.frozenEligibleVoters || snapshot?.eligibleVotersCount || 1
+      );
+      const participation = evaluateParticipation({
+        eligibleVoters,
+        actualUniqueVoters: votes.length,
+        minParticipationPct: camp.minParticipationPct,
+        minTotalVotes: camp.minTotalVotes,
+      });
+
+      if (!participation.meetsParticipation) {
+        return privateJson(
+          {
+            error: participation.reason,
+            participation,
+            canExtend: true,
+          },
+          { status: 400 }
+        );
+      }
+
+      const metricsMap = buildMetricsFromSnapshot(snapshot, new Map(), new Map());
+      const evalRes = scoreAndRankRound(finalistIds, votes, metricsMap);
+      const winnerId = evalRes.unresolvedTieAtTop
+        ? null
+        : evalRes.ranked[0]?.studentId || null;
+      const runnerUps = evalRes.unresolvedTieAtTop
+        ? []
+        : evalRes.ranked.slice(1, 3).map((r) => r.studentId);
+
+      await prisma.$transaction([
+        prisma.studentOfYearCampaign.update({
+          where: { id: camp.id },
+          data: {
+            status: "ROUND2_CLOSED",
+            round2ClosesAt: new Date(),
+            round2ResultJson: JSON.stringify(evalRes.ranked),
+            winnerStudentId: winnerId,
+            runnerUpIdsJson: JSON.stringify(runnerUps),
+            unresolvedTie: evalRes.unresolvedTieAtTop,
+            tiedStudentIdsJson: JSON.stringify(evalRes.tiedTopIds),
+          },
         }),
-        prisma.studentDisciplineRating.findMany({
-          where: { session: activeSession, studentId: { in: finalistIds } },
+        prisma.awardCampaignAuditLog.create({
+          data: {
+            campaignId: camp.id,
+            session: activeSession,
+            track,
+            action: "CLOSE_ROUND2",
+            actorName: "School Admin",
+            actorRole: "admin",
+            reason: evalRes.unresolvedTieAtTop
+              ? "Round 2 closed with an exact unresolved tie for #1 — Admin documented review required."
+              : `Round 2 closed with ${votes.length} votes (${participation.participationPct.toFixed(1)}%) — #1 Winner calculated.`,
+            detailsJson: JSON.stringify({
+              participation,
+              winnerId,
+              runnerUps,
+              unresolvedTie: evalRes.unresolvedTieAtTop,
+            }),
+          },
         }),
       ]);
-      const pctMap = new Map<string, number>();
-      for (const id of finalistIds) {
-        pctMap.set(id, computeDisciplineSummary(ratings.filter((r) => r.studentId === id)).pct);
-      }
-      const ranked = tallyVotes(finalistIds, votes, pctMap);
-      const winnerId = ranked[0]?.studentId || null;
-      const runnerUps = ranked.slice(1, 3).map((r) => r.studentId);
-
-      await prisma.studentOfYearCampaign.update({
-        where: { id: camp.id },
-        data: {
-          status: "ROUND2_CLOSED",
-          round2ClosesAt: new Date(),
-          winnerStudentId: winnerId,
-          runnerUpIdsJson: JSON.stringify(runnerUps),
-        },
-      });
 
       return privateJson({
         success: true,
         status: "ROUND2_CLOSED",
         winnerStudentId: winnerId,
+        unresolvedTie: evalRes.unresolvedTieAtTop,
+        tiedStudentIds: evalRes.tiedTopIds,
+        participation,
       });
     }
 
-    if (action === "crown_winner") {
-      const camp = await prisma.studentOfYearCampaign.findUnique({
-        where: { session_track: { session: activeSession, track } },
+    // 6. DOCUMENTED TIE RESOLUTION (Only when an exact unresolved tie remains after all merit tie-breakers!)
+    if (action === "resolve_tie") {
+      const camp = await prisma.studentOfYearCampaign.findFirst({
+        where: { session: activeSession, track, isArchived: false },
       });
-      if (!camp || !camp.winnerStudentId) {
+      if (!camp || !camp.unresolvedTie) {
         return privateJson(
-          { error: "Close Round 2 first so the #1 Winner is calculated." },
+          { error: "There is no unresolved tie on this wing." },
           { status: 400 }
         );
       }
 
-      const winnerStu = await prisma.student.findUnique({
-        where: { id: camp.winnerStudentId },
-        select: { studentName: true, currentClass: true },
-      });
+      const tiedIds = parseStringArrayJson(camp.tiedStudentIdsJson);
+      const selectedStudentId =
+        typeof body.selectedStudentId === "string"
+          ? body.selectedStudentId.trim()
+          : "";
+      const note =
+        typeof body.tieResolutionNote === "string"
+          ? body.tieResolutionNote.trim().slice(0, 300)
+          : "";
 
-      await prisma.studentOfYearCampaign.update({
-        where: { id: camp.id },
+      if (!tiedIds.includes(selectedStudentId)) {
+        return privateJson(
+          { error: "Selected student must be one of the officially tied candidates." },
+          { status: 400 }
+        );
+      }
+      if (note.length < 12) {
+        return privateJson(
+          {
+            error:
+              "Please enter a documented review reason (at least 12 characters) for tie resolution.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (camp.status === "ROUND2_CLOSED") {
+        const finalists = parseStringArrayJson(camp.round2FinalistsJson);
+        const runnerUps = finalists.filter((id) => id !== selectedStudentId).slice(0, 2);
+        await prisma.$transaction([
+          prisma.studentOfYearCampaign.update({
+            where: { id: camp.id },
+            data: {
+              winnerStudentId: selectedStudentId,
+              runnerUpIdsJson: JSON.stringify(runnerUps),
+              unresolvedTie: false,
+              tiedStudentIdsJson: "[]",
+              tieResolutionNote: note,
+            },
+          }),
+          prisma.awardCampaignAuditLog.create({
+            data: {
+              campaignId: camp.id,
+              session: activeSession,
+              track,
+              action: "RESOLVE_TIE_WINNER",
+              actorName: "School Admin",
+              actorRole: "admin",
+              reason: note,
+              detailsJson: JSON.stringify({ tiedIds, selectedStudentId }),
+            },
+          }),
+        ]);
+      } else if (camp.status === "ROUND1_CLOSED") {
+        const currentFinalists = parseStringArrayJson(camp.round2FinalistsJson);
+        const nonTied = currentFinalists.filter((id) => !tiedIds.includes(id));
+        const resolvedFinalists = [...nonTied, selectedStudentId].slice(0, 3);
+        await prisma.$transaction([
+          prisma.studentOfYearCampaign.update({
+            where: { id: camp.id },
+            data: {
+              round2FinalistsJson: JSON.stringify(resolvedFinalists),
+              unresolvedTie: false,
+              tiedStudentIdsJson: "[]",
+              tieResolutionNote: note,
+            },
+          }),
+          prisma.awardCampaignAuditLog.create({
+            data: {
+              campaignId: camp.id,
+              session: activeSession,
+              track,
+              action: "RESOLVE_TIE_CUTOFF",
+              actorName: "School Admin",
+              actorRole: "admin",
+              reason: note,
+              detailsJson: JSON.stringify({
+                tiedIds,
+                selectedStudentId,
+                resolvedFinalists,
+              }),
+            },
+          }),
+        ]);
+      }
+
+      return privateJson({ success: true });
+    }
+
+    // 7. CROWN / PUBLISH WINNER (Atomic single-publish guard + manual consent verification!)
+    if (action === "crown_winner") {
+      const consentConfirmed = body.publishConsentVerified === true;
+      if (!consentConfirmed) {
+        return privateJson(
+          {
+            error:
+              "Please confirm winner review & public announcement consent before publishing.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const camp = await prisma.studentOfYearCampaign.findFirst({
+        where: { session: activeSession, track, isArchived: false },
+      });
+      if (!camp) {
+        return privateJson({ error: "Campaign not found." }, { status: 404 });
+      }
+      if (camp.status === "CROWNED" || camp.announcedAt) {
+        return privateJson(
+          { error: "Winner has already been published for this campaign." },
+          { status: 409 }
+        );
+      }
+      if (camp.status !== "ROUND2_CLOSED" || !camp.winnerStudentId || camp.unresolvedTie) {
+        return privateJson(
+          {
+            error:
+              "Close Round 2 (and resolve any tie) before publishing the official winner.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const now = new Date();
+      // Atomic conditional update prevents repeated/concurrent winner publication!
+      const updated = await prisma.studentOfYearCampaign.updateMany({
+        where: {
+          id: camp.id,
+          status: "ROUND2_CLOSED",
+          announcedAt: null,
+        },
         data: {
           status: "CROWNED",
-          announcedAt: new Date(),
+          publishConsentVerified: true,
+          announcedAt: now,
+        },
+      });
+
+      if (updated.count === 0) {
+        return privateJson(
+          { error: "Winner has already been published." },
+          { status: 409 }
+        );
+      }
+
+      const snapshot = parseFrozenSnapshotJson(camp.frozenSnapshotJson);
+      const winnerSnap = snapshot?.nominees[camp.winnerStudentId];
+      const winnerStu = winnerSnap
+        ? {
+            studentName: winnerSnap.studentName,
+            currentClass: winnerSnap.currentClass,
+          }
+        : await prisma.student.findUnique({
+            where: { id: camp.winnerStudentId },
+            select: { studentName: true, currentClass: true },
+          });
+
+      await prisma.awardCampaignAuditLog.create({
+        data: {
+          campaignId: camp.id,
+          session: activeSession,
+          track,
+          action: "CROWN_WINNER",
+          actorName: "School Admin",
+          actorRole: "admin",
+          reason: "Manually verified and published official winner in Hall of Fame.",
+          detailsJson: JSON.stringify({
+            winnerStudentId: camp.winnerStudentId,
+            winnerName: winnerStu?.studentName,
+            announcedAt: now.toISOString(),
+          }),
         },
       });
 
@@ -649,16 +1492,70 @@ export async function POST(request: Request) {
       return privateJson({ success: true, status: "CROWNED" });
     }
 
-    if (action === "reset_track") {
+    // 8. SAFE ARCHIVAL RESET (NEVER permanently deletes campaigns or votes — requires documented reason!)
+    if (action === "archive_campaign" || action === "reset_track") {
+      const reason =
+        typeof body.reason === "string" ? body.reason.trim().slice(0, 260) : "";
+      if (reason.length < 10) {
+        return privateJson(
+          {
+            error:
+              "A documented reason (at least 10 characters) is required to archive and reset this campaign.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const camp = await prisma.studentOfYearCampaign.findFirst({
+        where: { session: activeSession, track, isArchived: false },
+      });
+      if (!camp) {
+        return privateJson(
+          { error: "No active campaign to archive for this wing." },
+          { status: 404 }
+        );
+      }
+
+      const maxSeqRow = await prisma.studentOfYearCampaign.aggregate({
+        where: { session: activeSession, track },
+        _max: { archiveSequence: true },
+      });
+      const nextSeq = (maxSeqRow._max.archiveSequence || 0) + 1;
+
       await prisma.$transaction([
-        prisma.studentOfYearVote.deleteMany({
-          where: { session: activeSession, track },
+        prisma.studentOfYearCampaign.update({
+          where: { id: camp.id },
+          data: {
+            isArchived: true,
+            archiveSequence: nextSeq,
+            archivedAt: new Date(),
+            archivedBy: "School Admin",
+            archiveReason: reason,
+          },
         }),
-        prisma.studentOfYearCampaign.deleteMany({
-          where: { session: activeSession, track },
+        prisma.awardCampaignAuditLog.create({
+          data: {
+            campaignId: camp.id,
+            session: activeSession,
+            track,
+            action: "ARCHIVE_RESET",
+            actorName: "School Admin",
+            actorRole: "admin",
+            reason,
+            detailsJson: JSON.stringify({
+              previousStatus: camp.status,
+              archiveSequence: nextSeq,
+              winnerStudentId: camp.winnerStudentId,
+            }),
+          },
         }),
       ]);
-      return privateJson({ success: true, status: "DRAFT" });
+
+      return privateJson({
+        success: true,
+        status: "DRAFT",
+        archivedSequence: nextSeq,
+      });
     }
 
     return privateJson({ error: "Unknown action." }, { status: 400 });

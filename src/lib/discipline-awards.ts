@@ -1,7 +1,8 @@
-const CLASS_ORDER = [
+export const SCHOOL_CLASSES = [
   "Nursery",
   "LKG",
-  "UKG",
+  "UKG (Section A)",
+  "UKG (Section B)",
   "1st",
   "2nd (Section A)",
   "2nd (Section B)",
@@ -11,8 +12,7 @@ const CLASS_ORDER = [
   "5th",
   "6th",
   "7th",
-  "8th (Section A)",
-  "8th (Section B)",
+  "8th",
   "9th",
   "10th",
   "11th (Arts)",
@@ -21,7 +21,64 @@ const CLASS_ORDER = [
   "12th (Medical)",
 ] as const;
 
-export type AwardTrack = "SENIOR_11_12" | "MAIN_N_10";
+export type AwardTrack = "JUNIOR_N_3" | "MIDDLE_4_10" | "SENIOR_11_12";
+
+export const ALL_AWARD_TRACKS: AwardTrack[] = [
+  "JUNIOR_N_3",
+  "MIDDLE_4_10",
+  "SENIOR_11_12",
+];
+
+export const SCORING_WEIGHTS = {
+  discipline: 50,
+  academic: 25,
+  studentVote: 15,
+  teacherVote: 10,
+} as const;
+
+export const RATING_GUIDELINES: Array<{
+  score: 1 | 2 | 3 | 4 | 5;
+  short: string;
+  label: string;
+  description: string;
+  requiresRemark: boolean;
+}> = [
+  {
+    score: 1,
+    short: "Poor",
+    label: "Needs Immediate Attention",
+    description: "Frequent misconduct or severe non-compliance (remark required)",
+    requiresRemark: true,
+  },
+  {
+    score: 2,
+    short: "Below Avg",
+    label: "Below Expectation",
+    description: "Repeated reminders needed in class or uniform (remark required)",
+    requiresRemark: true,
+  },
+  {
+    score: 3,
+    short: "Satisfactory",
+    label: "Satisfactory",
+    description: "Meets basic school rules with occasional reminders",
+    requiresRemark: false,
+  },
+  {
+    score: 4,
+    short: "Very Good",
+    label: "Very Good",
+    description: "Consistently polite, punctual, and well-behaved",
+    requiresRemark: false,
+  },
+  {
+    score: 5,
+    short: "Excellent",
+    label: "Excellent / Exemplary",
+    description: "Role model for peers in uniform, respect, and regularity",
+    requiresRemark: false,
+  },
+];
 
 export const AWARD_TRACKS: Record<
   AwardTrack,
@@ -32,36 +89,77 @@ export const AWARD_TRACKS: Record<
     defaultTitle: string;
     badgeLabel: string;
     description: string;
+    defaultSampleClass: string;
   }
 > = {
+  JUNIOR_N_3: {
+    key: "JUNIOR_N_3",
+    label: "Junior Wing (Nursery – Class 3rd)",
+    shortLabel: "Junior (N–3rd)",
+    defaultTitle: "Junior Wing Student of the Year",
+    badgeLabel: "Nursery – 3rd",
+    description:
+      "Independent 2-round award for Nursery, LKG, UKG, 1st, 2nd & 3rd — 50% Discipline, 25% Academics, 15% Student Votes & 10% Teacher Votes.",
+    defaultSampleClass: "3rd (Section A)",
+  },
+  MIDDLE_4_10: {
+    key: "MIDDLE_4_10",
+    label: "Middle Wing (Class 4th – 10th)",
+    shortLabel: "Middle (4th–10th)",
+    defaultTitle: "Middle Wing Student of the Year",
+    badgeLabel: "Class 4th – 10th",
+    description:
+      "Independent 2-round award for Class 4th to 10th — 50% Discipline, 25% Academics, 15% Student Votes & 10% Teacher Votes.",
+    defaultSampleClass: "10th",
+  },
   SENIOR_11_12: {
     key: "SENIOR_11_12",
     label: "Senior Wing (Class 11th & 12th)",
-    shortLabel: "11th–12th Farewell",
-    defaultTitle: "Senior Wing Star of the Batch",
-    badgeLabel: "Class 11th & 12th • Direct Winner",
+    shortLabel: "Senior (11th–12th)",
+    defaultTitle: "Senior Wing Student of the Year",
+    badgeLabel: "Class 11th & 12th",
     description:
-      "Direct 1-Round Farewell Voting for Class 11th & 12th — selects #1 Winner directly (automatic tie-breaker runoff only if Top 2 tie).",
-  },
-  MAIN_N_10: {
-    key: "MAIN_N_10",
-    label: "Main School (Nursery – Class 10th)",
-    shortLabel: "Nursery–10th Annual",
-    defaultTitle: "EMPHSS Student of the Year",
-    badgeLabel: "Nursery – Class 10th",
-    description:
-      "Annual Student of the Year Track for Nursery to Class 10th — open before Result Day (all students including 11th–12th & teachers can vote).",
+      "Independent 2-round Farewell award for Class 11th & 12th — 50% Discipline, 25% Academics, 15% Student Votes & 10% Teacher Votes.",
+    defaultSampleClass: "12th (Arts)",
   },
 };
 
+export function isValidAwardTrack(value: unknown): value is AwardTrack {
+  return (
+    value === "JUNIOR_N_3" ||
+    value === "MIDDLE_4_10" ||
+    value === "SENIOR_11_12"
+  );
+}
+
+export function isJuniorClass(className: string): boolean {
+  const c = (className || "").trim().toLowerCase();
+  return (
+    c === "nursery" ||
+    c === "lkg" ||
+    c.startsWith("ukg") ||
+    c === "1st" ||
+    c.startsWith("1st ") ||
+    c === "2nd" ||
+    c.startsWith("2nd ") ||
+    c === "3rd" ||
+    c.startsWith("3rd ")
+  );
+}
+
 export function isSeniorClass(className: string): boolean {
-  const c = (className || "").trim();
+  const c = (className || "").trim().toLowerCase();
   return c.startsWith("11th") || c.startsWith("12th");
 }
 
+export function getWingForClass(className: string): AwardTrack {
+  if (isJuniorClass(className)) return "JUNIOR_N_3";
+  if (isSeniorClass(className)) return "SENIOR_11_12";
+  return "MIDDLE_4_10";
+}
+
 export function isClassInTrack(className: string, track: AwardTrack): boolean {
-  if (track === "SENIOR_11_12") return isSeniorClass(className);
-  return !isSeniorClass(className);
+  return getWingForClass(className) === track;
 }
 
 export function getDisciplineBadge(pct: number): {
@@ -84,11 +182,13 @@ export interface DisciplineRatingRow {
   regularity: number;
   totalScore: number;
   note?: string;
+  isLocked?: boolean;
 }
 
 export interface DisciplineSummary {
   hasRatings: boolean;
-  pct: number;
+  precisePct: number; // full floating-point precision for fair tie-breaking
+  pct: number; // rounded integer for compact badges
   uniformPct: number;
   behaviorPct: number;
   disciplinePct: number;
@@ -105,6 +205,7 @@ export function computeDisciplineSummary(
   if (!rows || rows.length === 0) {
     return {
       hasRatings: false,
+      precisePct: 0,
       pct: 0,
       uniformPct: 0,
       behaviorPct: 0,
@@ -133,16 +234,19 @@ export function computeDisciplineSummary(
   }
 
   const n = sorted.length;
-  const avgScore = Number((sumTotal / n).toFixed(1));
-  const pct = Math.round((sumTotal / (n * 20)) * 100);
+  const precisePct = (sumTotal / (n * 20)) * 100;
+  const avgScore = Number((sumTotal / n).toFixed(2));
+  const pct = Math.round(precisePct);
   const uniformPct = Math.round((sumUniform / (n * 5)) * 100);
   const behaviorPct = Math.round((sumBehavior / (n * 5)) * 100);
   const disciplinePct = Math.round((sumDiscipline / (n * 5)) * 100);
   const regularityPct = Math.round((sumRegularity / (n * 5)) * 100);
-  const latestNote = sorted.find((r) => (r.note || "").trim())?.note?.trim() || "";
+  const latestNote =
+    sorted.find((r) => (r.note || "").trim())?.note?.trim() || "";
 
   return {
     hasRatings: true,
+    precisePct,
     pct,
     uniformPct,
     behaviorPct,
@@ -150,8 +254,96 @@ export function computeDisciplineSummary(
     regularityPct,
     avgScore,
     monthsRated: n,
-    badge: getDisciplineBadge(pct),
+    badge: getDisciplineBadge(precisePct),
     latestNote,
+  };
+}
+
+export function validateDisciplineEntry(entry: {
+  studentId?: unknown;
+  uniform?: unknown;
+  behavior?: unknown;
+  discipline?: unknown;
+  regularity?: unknown;
+  note?: unknown;
+}): {
+  valid: boolean;
+  error?: string;
+  normalized?: {
+    studentId: string;
+    uniform: number;
+    behavior: number;
+    discipline: number;
+    regularity: number;
+    totalScore: number;
+    note: string;
+  };
+} {
+  const studentId =
+    typeof entry.studentId === "string" ? entry.studentId.trim() : "";
+  if (!studentId) {
+    return { valid: false, error: "Missing student ID." };
+  }
+
+  const fields = ["uniform", "behavior", "discipline", "regularity"] as const;
+  const nums: Record<(typeof fields)[number], number> = {
+    uniform: 0,
+    behavior: 0,
+    discipline: 0,
+    regularity: 0,
+  };
+
+  for (const f of fields) {
+    const raw = entry[f];
+    if (
+      raw === null ||
+      raw === undefined ||
+      raw === "" ||
+      typeof raw === "boolean"
+    ) {
+      return {
+        valid: false,
+        error: `All four criteria (Uniform, Behavior, Discipline, Regularity) must be explicitly rated (1–5). Missing: ${f}.`,
+      };
+    }
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 1 || n > 5) {
+      return {
+        valid: false,
+        error: `Invalid rating for ${f}. Expected an explicit integer from 1 to 5.`,
+      };
+    }
+    nums[f] = n;
+  }
+
+  const note =
+    typeof entry.note === "string" ? entry.note.trim().slice(0, 240) : "";
+  const lowest = Math.min(
+    nums.uniform,
+    nums.behavior,
+    nums.discipline,
+    nums.regularity
+  );
+  if (lowest <= 2 && note.length < 10) {
+    return {
+      valid: false,
+      error:
+        "An explanatory remark (at least 10 characters) is required whenever any criterion is rated 1 or 2.",
+    };
+  }
+
+  return {
+    valid: true,
+    normalized: {
+      studentId,
+      uniform: nums.uniform,
+      behavior: nums.behavior,
+      discipline: nums.discipline,
+      regularity: nums.regularity,
+      totalScore:
+        nums.uniform + nums.behavior + nums.discipline + nums.regularity,
+      note,
+    },
   };
 }
 
@@ -163,6 +355,7 @@ export interface SimpleStudentInfo {
   currentClass: string;
   rollNumber: number;
   photoData: string | null;
+  admittedAt?: Date | string | null;
 }
 
 export interface RankedDisciplineStudent {
@@ -174,8 +367,11 @@ export interface RankedDisciplineStudent {
   rollNumber: number;
   photoData: string | null;
   disciplinePct: number;
+  preciseDisciplinePct: number;
+  academicPct: number | null;
   avgScore: number;
   monthsRated: number;
+  requiredMonths: number;
   uniformPct: number;
   behaviorPct: number;
   disciplinePillarPct: number;
@@ -185,96 +381,218 @@ export interface RankedDisciplineStudent {
   qualified: boolean;
 }
 
+function toMonthKey(d: Date | string | null | undefined): string | null {
+  if (!d) return null;
+  const dt = d instanceof Date ? d : new Date(d);
+  if (Number.isNaN(dt.getTime())) return null;
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+const EPS = 1e-9;
+
+export interface EligibilityOptions {
+  /** Official completed assessment calendar months per class (YYYY-MM). */
+  officialMonthsByClass?: Map<string, string[]>;
+  /** Approved excused months per studentId (medical / exceptional circumstances). */
+  excusedMonthsByStudent?: Map<string, number>;
+  /** Published academic percentage (0–100 full float precision) per studentId, or null if unavailable. */
+  academicPctByStudent?: Map<string, number | null>;
+}
+
 /**
- * Computes Class-wise Top 3 Disciplined Students for a given track (or all classes).
- * Uses dynamic 60% rule against the max months rated in that class so Session 2026-27
- * (Dec/Jan/Feb) works immediately even with 1–3 months of ratings!
+ * Computes Class-wise Top 3 Disciplined Students for a wing (or all wings).
+ * Fair eligibility rules:
+ * - Official calendar months per class = months where >= 50% of active students were assessed (or explicitly finalized/locked), preventing incomplete teacher drafts from penalizing students.
+ * - Mid-session admissions only count official months on/after the student's admission month.
+ * - Approved exceptional circumstances reduce the denominator via excusedMonthsByStudent.
+ * - Missing months are NEVER treated as 0.
+ * - Ties at the Top-3 boundary are NEVER broken by roll number, student ID, or alphabetical order — tied merit students are preserved together.
  */
 export function computeClassTop3ByTrack(
   students: SimpleStudentInfo[],
   ratings: DisciplineRatingRow[],
-  track?: AwardTrack
+  track?: AwardTrack,
+  options?: EligibilityOptions
 ): Array<{
   className: string;
+  wing: AwardTrack;
   totalStudents: number;
   ratedStudents: number;
-  maxMonthsInClass: number;
+  pendingStudents: number;
+  officialMonthsCount: number;
   top3: RankedDisciplineStudent[];
 }> {
   const byStudent = new Map<string, DisciplineRatingRow[]>();
+  const byClassMonth = new Map<string, Map<string, Set<string>>>();
+
   for (const r of ratings) {
     const arr = byStudent.get(r.studentId) || [];
     arr.push(r);
     byStudent.set(r.studentId, arr);
+
+    let monthMap = byClassMonth.get(r.className);
+    if (!monthMap) {
+      monthMap = new Map();
+      byClassMonth.set(r.className, monthMap);
+    }
+    let stuSet = monthMap.get(r.monthKey);
+    if (!stuSet) {
+      stuSet = new Set();
+      monthMap.set(r.monthKey, stuSet);
+    }
+    stuSet.add(r.studentId);
   }
 
-  const classesToScan = CLASS_ORDER.filter((cls) =>
+  // Include all canonical school classes plus any extra class present in active roster
+  const classSet = new Set<string>(SCHOOL_CLASSES);
+  for (const s of students) {
+    if (s.currentClass) classSet.add(s.currentClass);
+  }
+  const orderedClasses = Array.from(classSet).filter((cls) =>
     track ? isClassInTrack(cls, track) : true
   );
 
   const output: Array<{
     className: string;
+    wing: AwardTrack;
     totalStudents: number;
     ratedStudents: number;
-    maxMonthsInClass: number;
+    pendingStudents: number;
+    officialMonthsCount: number;
     top3: RankedDisciplineStudent[];
   }> = [];
 
-  for (const cls of classesToScan) {
+  for (const cls of orderedClasses) {
     const classStudents = students.filter((s) => s.currentClass === cls);
     if (classStudents.length === 0) continue;
 
-    let maxMonthsInClass = 0;
+    // Determine official assessment calendar months for this class:
+    // Use provided officialMonthsByClass if present; otherwise count months where >= 50% of active students were rated
+    // (fallback to all rated months if a class only has partial ratings so teachers still see preview).
+    let officialMonths: string[] = [];
+    const provided = options?.officialMonthsByClass?.get(cls);
+    if (provided && provided.length > 0) {
+      officialMonths = Array.from(new Set(provided)).sort();
+    } else {
+      const mMap = byClassMonth.get(cls);
+      if (mMap) {
+        const minClassCoverage = Math.max(1, Math.ceil(classStudents.length * 0.5));
+        const validMonths: string[] = [];
+        const allClassMonths: string[] = [];
+        for (const [mKey, set] of mMap.entries()) {
+          allClassMonths.push(mKey);
+          if (set.size >= minClassCoverage) {
+            validMonths.push(mKey);
+          }
+        }
+        officialMonths = (validMonths.length > 0 ? validMonths : allClassMonths).sort();
+      }
+    }
+
     const scored = classStudents
       .map((stu) => {
         const rows = byStudent.get(stu.id) || [];
-        if (rows.length > maxMonthsInClass) maxMonthsInClass = rows.length;
         const summary = computeDisciplineSummary(rows);
-        return { stu, summary };
+        const admittedMonth = toMonthKey(stu.admittedAt);
+        const applicableMonths =
+          admittedMonth && officialMonths.length > 0
+            ? officialMonths.filter((m) => m >= admittedMonth)
+            : officialMonths;
+        const excused = Math.max(
+          0,
+          options?.excusedMonthsByStudent?.get(stu.id) ?? 0
+        );
+        const effectiveDenom = Math.max(
+          0,
+          applicableMonths.length - excused
+        );
+        const requiredMonths =
+          effectiveDenom > 0 ? Math.max(1, Math.ceil(effectiveDenom * 0.6)) : 1;
+        const academicPct = options?.academicPctByStudent?.get(stu.id) ?? null;
+        return {
+          stu,
+          summary,
+          requiredMonths,
+          academicPct,
+          qualified:
+            summary.hasRatings && summary.monthsRated >= requiredMonths,
+        };
       })
       .filter((x) => x.summary.hasRatings);
 
-    const minMonthsRequired =
-      maxMonthsInClass > 0 ? Math.max(1, Math.ceil(maxMonthsInClass * 0.6)) : 1;
-
     const qualified = scored
-      .filter((x) => x.summary.monthsRated >= minMonthsRequired)
+      .filter((x) => x.qualified)
       .sort((a, b) => {
-        if (b.summary.pct !== a.summary.pct) return b.summary.pct - a.summary.pct;
-        if (b.summary.avgScore !== a.summary.avgScore)
-          return b.summary.avgScore - a.summary.avgScore;
-        if (b.summary.monthsRated !== a.summary.monthsRated)
+        if (Math.abs(b.summary.precisePct - a.summary.precisePct) > EPS) {
+          return b.summary.precisePct - a.summary.precisePct;
+        }
+        const aAcad = a.academicPct ?? -1;
+        const bAcad = b.academicPct ?? -1;
+        if (aAcad >= 0 && bAcad >= 0 && Math.abs(bAcad - aAcad) > EPS) {
+          return bAcad - aAcad;
+        }
+        if (b.summary.monthsRated !== a.summary.monthsRated) {
           return b.summary.monthsRated - a.summary.monthsRated;
-        return a.stu.rollNumber - b.stu.rollNumber;
+        }
+        return 0; // NEVER break merit ties by roll number, student ID, or alphabet!
       });
 
-    const top3: RankedDisciplineStudent[] = qualified
-      .slice(0, 3)
-      .map((item, idx) => ({
-        studentId: item.stu.id,
-        referenceId: item.stu.referenceId,
-        studentName: item.stu.studentName,
-        fatherName: item.stu.fatherName,
-        currentClass: item.stu.currentClass,
-        rollNumber: item.stu.rollNumber,
-        photoData: item.stu.photoData,
-        disciplinePct: item.summary.pct,
-        avgScore: item.summary.avgScore,
-        monthsRated: item.summary.monthsRated,
-        uniformPct: item.summary.uniformPct,
-        behaviorPct: item.summary.behaviorPct,
-        disciplinePillarPct: item.summary.disciplinePct,
-        regularityPct: item.summary.regularityPct,
-        badge: item.summary.badge,
-        rankInClass: idx + 1,
-        qualified: true,
-      }));
+    // Include top 3 — plus any exact merit tie at position 3 so no student is excluded arbitrarily!
+    const selected: typeof qualified = [];
+    for (let i = 0; i < qualified.length; i++) {
+      const item = qualified[i];
+      if (selected.length < 3) {
+        selected.push(item);
+      } else {
+        const third = selected[2];
+        const sameDisc =
+          Math.abs(item.summary.precisePct - third.summary.precisePct) <= EPS;
+        const sameAcad =
+          item.academicPct === null || third.academicPct === null
+            ? true
+            : Math.abs(item.academicPct - third.academicPct) <= EPS;
+        const sameMonths =
+          item.summary.monthsRated === third.summary.monthsRated;
+        if (sameDisc && sameAcad && sameMonths) {
+          selected.push(item);
+        } else {
+          break;
+        }
+      }
+    }
+
+    const top3: RankedDisciplineStudent[] = selected.map((item, idx) => ({
+      studentId: item.stu.id,
+      referenceId: item.stu.referenceId,
+      studentName: item.stu.studentName,
+      fatherName: item.stu.fatherName,
+      currentClass: item.stu.currentClass,
+      rollNumber: item.stu.rollNumber,
+      photoData: item.stu.photoData,
+      disciplinePct: item.summary.pct,
+      preciseDisciplinePct: item.summary.precisePct,
+      academicPct: item.academicPct,
+      avgScore: item.summary.avgScore,
+      monthsRated: item.summary.monthsRated,
+      requiredMonths: item.requiredMonths,
+      uniformPct: item.summary.uniformPct,
+      behaviorPct: item.summary.behaviorPct,
+      disciplinePillarPct: item.summary.disciplinePct,
+      regularityPct: item.summary.regularityPct,
+      badge: item.summary.badge,
+      rankInClass: idx + 1,
+      qualified: true,
+    }));
 
     output.push({
       className: cls,
+      wing: getWingForClass(cls),
       totalStudents: classStudents.length,
       ratedStudents: scored.length,
-      maxMonthsInClass,
+      pendingStudents: Math.max(0, classStudents.length - scored.length),
+      officialMonthsCount: officialMonths.length,
       top3,
     });
   }
@@ -282,52 +600,318 @@ export function computeClassTop3ByTrack(
   return output;
 }
 
-export interface VoteTallyItem {
+export interface FrozenNomineeSnapshot {
+  studentId: string;
+  studentName: string;
+  currentClass: string;
+  photoData: string | null;
+  disciplinePct: number; // full float precision (0..100)
+  academicPct: number | null; // full float precision (0..100) or null if no published exams
+  uniformPct: number;
+  behaviorPct: number;
+  disciplinePillarPct: number;
+  regularityPct: number;
+  badge: { label: string; tone: "emerald" | "blue" | "amber" | "rose" };
+}
+
+export interface FrozenCampaignSnapshot {
+  frozenAt: string;
+  eligibleVotersCount: number;
+  eligibleStudentsCount: number;
+  eligibleTeachersCount: number;
+  weights: typeof SCORING_WEIGHTS;
+  nominees: Record<string, FrozenNomineeSnapshot>;
+}
+
+export interface CompositeScoreBreakdown {
   studentId: string;
   studentVotes: number;
   teacherVotes: number;
   totalVotes: number;
-  totalPoints: number;
+  // Normalized 0..100 components (full floating-point precision)
   disciplinePct: number;
+  academicPct: number | null;
+  studentVotePct: number;
+  teacherVotePct: number;
+  // Weighted contributions summing to compositeScore (0..100)
+  disciplineContribution: number;
+  academicContribution: number;
+  studentVoteContribution: number;
+  teacherVoteContribution: number;
+  academicMissingNotPenalized: boolean;
+  compositeScore: number;
+  rank: number;
+  tiedWithNext: boolean;
 }
 
-export function tallyVotes(
+export interface RoundEvaluationResult {
+  ranked: CompositeScoreBreakdown[];
+  unresolvedTieAtTop: boolean;
+  tiedTopIds: string[];
+  unresolvedTieAtCutoff3: boolean;
+  tiedCutoffIds: string[];
+  totalStudentVotes: number;
+  totalTeacherVotes: number;
+  totalUniqueVotes: number;
+}
+
+function compareNomineeMerit(
+  a: CompositeScoreBreakdown,
+  b: CompositeScoreBreakdown
+): number {
+  // 1. Higher precise composite score
+  if (Math.abs(b.compositeScore - a.compositeScore) > EPS) {
+    return b.compositeScore - a.compositeScore;
+  }
+  // 2. Higher precise discipline percentage
+  if (Math.abs(b.disciplinePct - a.disciplinePct) > EPS) {
+    return b.disciplinePct - a.disciplinePct;
+  }
+  // 3. Higher precise academic percentage (when both have published results)
+  if (
+    a.academicPct !== null &&
+    b.academicPct !== null &&
+    Math.abs(b.academicPct - a.academicPct) > EPS
+  ) {
+    return b.academicPct - a.academicPct;
+  }
+  // 4. Higher precise teacher voting percentage
+  if (Math.abs(b.teacherVotePct - a.teacherVotePct) > EPS) {
+    return b.teacherVotePct - a.teacherVotePct;
+  }
+  // 5. Unresolved tie — NEVER break by roll number, ID, or alphabetical order!
+  return 0;
+}
+
+/**
+ * Mathematically normalized fair winner calculation:
+ * - Discipline Performance: 50%
+ * - Academic Performance: 25% (missing published exams are NEVER treated as 0; remaining active weights normalize to 100%)
+ * - Student Voting: 15% (normalized 0..100 relative to highest student-voted nominee in round)
+ * - Teacher Voting: 10% (normalized 0..100 relative to highest teacher-voted nominee in round — ZERO double-weighting)
+ */
+export function scoreAndRankRound(
   nomineeIds: string[],
   votes: Array<{
     nomineeStudentId: string;
     voterType: string;
-    weight: number;
   }>,
-  disciplinePctByStudent: Map<string, number>
-): VoteTallyItem[] {
-  const map = new Map<string, VoteTallyItem>();
+  metricsByStudent: Map<
+    string,
+    { disciplinePct: number; academicPct: number | null }
+  >
+): RoundEvaluationResult {
+  const stuVoteCount = new Map<string, number>();
+  const tchVoteCount = new Map<string, number>();
   for (const id of nomineeIds) {
-    map.set(id, {
-      studentId: id,
-      studentVotes: 0,
-      teacherVotes: 0,
-      totalVotes: 0,
-      totalPoints: 0,
-      disciplinePct: disciplinePctByStudent.get(id) ?? 0,
-    });
+    stuVoteCount.set(id, 0);
+    tchVoteCount.set(id, 0);
   }
+
+  let totalStudentVotes = 0;
+  let totalTeacherVotes = 0;
 
   for (const v of votes) {
-    const entry = map.get(v.nomineeStudentId);
-    if (!entry) continue;
-    if (v.voterType === "TEACHER") entry.teacherVotes += 1;
-    else entry.studentVotes += 1;
-    entry.totalVotes += 1;
-    entry.totalPoints += v.weight || 1;
+    if (!stuVoteCount.has(v.nomineeStudentId)) continue;
+    if (v.voterType === "TEACHER") {
+      tchVoteCount.set(
+        v.nomineeStudentId,
+        (tchVoteCount.get(v.nomineeStudentId) || 0) + 1
+      );
+      totalTeacherVotes += 1;
+    } else {
+      stuVoteCount.set(
+        v.nomineeStudentId,
+        (stuVoteCount.get(v.nomineeStudentId) || 0) + 1
+      );
+      totalStudentVotes += 1;
+    }
   }
 
-  return Array.from(map.values()).sort((a, b) => {
-    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
-    if (b.disciplinePct !== a.disciplinePct)
-      return b.disciplinePct - a.disciplinePct;
-    if (b.teacherVotes !== a.teacherVotes) return b.teacherVotes - a.teacherVotes;
-    return b.studentVotes - a.studentVotes;
+  let maxStuVotes = 0;
+  let maxTchVotes = 0;
+  for (const id of nomineeIds) {
+    const sv = stuVoteCount.get(id) || 0;
+    const tv = tchVoteCount.get(id) || 0;
+    if (sv > maxStuVotes) maxStuVotes = sv;
+    if (tv > maxTchVotes) maxTchVotes = tv;
+  }
+
+  const rows: CompositeScoreBreakdown[] = nomineeIds.map((id) => {
+    const sv = stuVoteCount.get(id) || 0;
+    const tv = tchVoteCount.get(id) || 0;
+    const metric = metricsByStudent.get(id) || {
+      disciplinePct: 0,
+      academicPct: null,
+    };
+    const disciplinePct = Math.max(0, Math.min(100, metric.disciplinePct));
+    const academicPct =
+      metric.academicPct !== null && metric.academicPct !== undefined
+        ? Math.max(0, Math.min(100, metric.academicPct))
+        : null;
+
+    const studentVotePct = maxStuVotes > 0 ? (sv / maxStuVotes) * 100 : 0;
+    const teacherVotePct = maxTchVotes > 0 ? (tv / maxTchVotes) * 100 : 0;
+
+    const hasAcademic = academicPct !== null;
+    const activeWeightSum =
+      SCORING_WEIGHTS.discipline +
+      (hasAcademic ? SCORING_WEIGHTS.academic : 0) +
+      SCORING_WEIGHTS.studentVote +
+      SCORING_WEIGHTS.teacherVote;
+
+    const disciplineContribution =
+      (disciplinePct * SCORING_WEIGHTS.discipline) / activeWeightSum;
+    const academicContribution = hasAcademic
+      ? (academicPct * SCORING_WEIGHTS.academic) / activeWeightSum
+      : 0;
+    const studentVoteContribution =
+      (studentVotePct * SCORING_WEIGHTS.studentVote) / activeWeightSum;
+    const teacherVoteContribution =
+      (teacherVotePct * SCORING_WEIGHTS.teacherVote) / activeWeightSum;
+
+    const compositeScore =
+      disciplineContribution +
+      academicContribution +
+      studentVoteContribution +
+      teacherVoteContribution;
+
+    return {
+      studentId: id,
+      studentVotes: sv,
+      teacherVotes: tv,
+      totalVotes: sv + tv,
+      disciplinePct,
+      academicPct,
+      studentVotePct,
+      teacherVotePct,
+      disciplineContribution,
+      academicContribution,
+      studentVoteContribution,
+      teacherVoteContribution,
+      academicMissingNotPenalized: !hasAcademic,
+      compositeScore,
+      rank: 1,
+      tiedWithNext: false,
+    };
   });
+
+  rows.sort(compareNomineeMerit);
+
+  // Assign competition ranks (1, 1, 3...) and detect unresolved ties accurately
+  for (let i = 0; i < rows.length; i++) {
+    if (i === 0) {
+      rows[i].rank = 1;
+    } else {
+      const cmpPrev = compareNomineeMerit(rows[i - 1], rows[i]);
+      rows[i].rank = cmpPrev === 0 ? rows[i - 1].rank : i + 1;
+    }
+    if (i < rows.length - 1) {
+      rows[i].tiedWithNext = compareNomineeMerit(rows[i], rows[i + 1]) === 0;
+    }
+  }
+
+  const tiedTop = rows.filter((r) => r.rank === 1);
+  const unresolvedTieAtTop = tiedTop.length > 1;
+  const tiedTopIds = unresolvedTieAtTop ? tiedTop.map((r) => r.studentId) : [];
+
+  // Detect unresolved tie crossing the Top-3 Finalists cutoff (index 2 vs index 3)
+  let unresolvedTieAtCutoff3 = false;
+  let tiedCutoffIds: string[] = [];
+  if (rows.length > 3 && compareNomineeMerit(rows[2], rows[3]) === 0) {
+    unresolvedTieAtCutoff3 = true;
+    const cutoffRank = rows[2].rank;
+    tiedCutoffIds = rows
+      .filter((r) => r.rank === cutoffRank)
+      .map((r) => r.studentId);
+  }
+
+  return {
+    ranked: rows,
+    unresolvedTieAtTop,
+    tiedTopIds,
+    unresolvedTieAtCutoff3,
+    tiedCutoffIds,
+    totalStudentVotes,
+    totalTeacherVotes,
+    totalUniqueVotes: totalStudentVotes + totalTeacherVotes,
+  };
+}
+
+export interface ParticipationReport {
+  eligibleVoters: number;
+  actualUniqueVoters: number;
+  participationPct: number;
+  requiredMinVotes: number;
+  requiredMinPct: number;
+  meetsParticipation: boolean;
+  reason: string;
+}
+
+export function evaluateParticipation(params: {
+  eligibleVoters: number;
+  actualUniqueVoters: number;
+  minParticipationPct: number;
+  minTotalVotes: number;
+}): ParticipationReport {
+  const eligibleVoters = Math.max(0, Math.floor(params.eligibleVoters));
+  const actualUniqueVoters = Math.max(0, Math.floor(params.actualUniqueVoters));
+  const requiredMinPct = Math.max(1, Math.min(100, Math.floor(params.minParticipationPct || 25)));
+  const requiredMinVotes = Math.max(
+    1,
+    Math.min(
+      Math.max(1, eligibleVoters),
+      Math.floor(params.minTotalVotes || 15)
+    )
+  );
+  const participationPct =
+    eligibleVoters > 0 ? (actualUniqueVoters / eligibleVoters) * 100 : 0;
+
+  if (actualUniqueVoters === 0) {
+    return {
+      eligibleVoters,
+      actualUniqueVoters,
+      participationPct,
+      requiredMinVotes,
+      requiredMinPct,
+      meetsParticipation: false,
+      reason: `0 votes cast so far. At least ${requiredMinVotes} votes (${requiredMinPct}% participation) are required before finalizing.`,
+    };
+  }
+
+  if (actualUniqueVoters < requiredMinVotes) {
+    return {
+      eligibleVoters,
+      actualUniqueVoters,
+      participationPct,
+      requiredMinVotes,
+      requiredMinPct,
+      meetsParticipation: false,
+      reason: `Only ${actualUniqueVoters} of ${requiredMinVotes} minimum votes cast (${participationPct.toFixed(1)}%). Extend voting to reach minimum participation.`,
+    };
+  }
+
+  if (participationPct + EPS < requiredMinPct) {
+    return {
+      eligibleVoters,
+      actualUniqueVoters,
+      participationPct,
+      requiredMinVotes,
+      requiredMinPct,
+      meetsParticipation: false,
+      reason: `Participation is ${participationPct.toFixed(1)}% (${actualUniqueVoters}/${eligibleVoters}), below the required ${requiredMinPct}%. Extend voting instead of closing early.`,
+    };
+  }
+
+  return {
+    eligibleVoters,
+    actualUniqueVoters,
+    participationPct,
+    requiredMinVotes,
+    requiredMinPct,
+    meetsParticipation: true,
+    reason: `Participation threshold met (${actualUniqueVoters}/${eligibleVoters} — ${participationPct.toFixed(1)}%).`,
+  };
 }
 
 export function parseStringArrayJson(raw: string | null | undefined): string[] {
@@ -339,5 +923,25 @@ export function parseStringArrayJson(raw: string | null | undefined): string[] {
       : [];
   } catch {
     return [];
+  }
+}
+
+export function parseFrozenSnapshotJson(
+  raw: string | null | undefined
+): FrozenCampaignSnapshot | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.nominees &&
+      typeof parsed.nominees === "object"
+    ) {
+      return parsed as FrozenCampaignSnapshot;
+    }
+    return null;
+  } catch {
+    return null;
   }
 }

@@ -3,7 +3,11 @@ import { getSession, getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { getCachedPublicSettings } from "@/lib/public-settings";
-import { parseStringArrayJson, type AwardTrack } from "@/lib/discipline-awards";
+import {
+  isValidAwardTrack,
+  parseStringArrayJson,
+  type AwardTrack,
+} from "@/lib/discipline-awards";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +24,7 @@ export async function POST(request: Request) {
 
   const activeSession = settings.currentSession || "2026-27";
 
-  // Identify authenticated voter (Active Student OR Active Teacher — NEVER guests!)
+  // Identify authenticated voter (Active Student OR Active Teacher — NEVER guests or Admin!)
   let voterType: "STUDENT" | "TEACHER" | null = null;
   let voterId: string | null = null;
 
@@ -45,7 +49,7 @@ export async function POST(request: Request) {
     return privateJson(
       {
         error:
-          "Only logged-in EMPHSS students and faculty members can cast a vote. Please sign in first.",
+          "Only logged-in active EMPHSS students and faculty members can cast a vote. Please sign in first.",
       },
       { status: 401 }
     );
@@ -53,92 +57,132 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const track: AwardTrack =
-      body.track === "SENIOR_11_12" ? "SENIOR_11_12" : "MAIN_N_10";
+    if (!isValidAwardTrack(body.track)) {
+      return privateJson(
+        { error: "Invalid voting wing selected." },
+        { status: 400 }
+      );
+    }
+    const track: AwardTrack = body.track;
     const nomineeStudentId =
-      typeof body.nomineeStudentId === "string" ? body.nomineeStudentId.trim() : "";
+      typeof body.nomineeStudentId === "string"
+        ? body.nomineeStudentId.trim()
+        : "";
 
     if (!nomineeStudentId) {
-      return privateJson({ error: "Please choose a student to vote for." }, { status: 400 });
-    }
-
-    const camp = await prisma.studentOfYearCampaign.findUnique({
-      where: { session_track: { session: activeSession, track } },
-    });
-
-    if (!camp || (camp.status !== "ROUND1_OPEN" && camp.status !== "ROUND2_OPEN")) {
       return privateJson(
-        { error: "Voting is currently closed for this track." },
+        { error: "Please choose a student to vote for." },
         { status: 400 }
       );
     }
 
-    const round = camp.status === "ROUND1_OPEN" ? 1 : 2;
-    const closesAt = round === 1 ? camp.round1ClosesAt : camp.round2ClosesAt;
-    if (closesAt && closesAt <= new Date()) {
-      return privateJson(
-        { error: "Voting window has closed." },
-        { status: 400 }
+    // Transaction-safe concurrent vote validation & insertion
+    const txResult = await prisma.$transaction(async (tx) => {
+      const camp = await tx.studentOfYearCampaign.findFirst({
+        where: { session: activeSession, track, isArchived: false },
+      });
+
+      if (
+        !camp ||
+        (camp.status !== "ROUND1_OPEN" && camp.status !== "ROUND2_OPEN")
+      ) {
+        return {
+          ok: false as const,
+          status: 400,
+          error: "Voting is currently closed for this wing.",
+        };
+      }
+
+      const round = camp.status === "ROUND1_OPEN" ? 1 : 2;
+      const closesAt = round === 1 ? camp.round1ClosesAt : camp.round2ClosesAt;
+      if (closesAt && closesAt <= new Date()) {
+        return {
+          ok: false as const,
+          status: 400,
+          error: "Voting window has expired.",
+        };
+      }
+
+      if (voterType === "TEACHER" && !camp.allowTeacherVotes) {
+        return {
+          ok: false as const,
+          status: 403,
+          error: "Teacher voting is disabled for this round.",
+        };
+      }
+
+      if (voterType === "STUDENT" && voterId === nomineeStudentId) {
+        return {
+          ok: false as const,
+          status: 400,
+          error:
+            "You cannot vote for yourself. Please support another deserving classmate or schoolmate!",
+        };
+      }
+
+      const validNominees = parseStringArrayJson(
+        round === 1 ? camp.round1NomineesJson : camp.round2FinalistsJson
       );
-    }
+      if (!validNominees.includes(nomineeStudentId)) {
+        return {
+          ok: false as const,
+          status: 400,
+          error:
+            "Selected student is not in this round's frozen official nominee list.",
+        };
+      }
 
-    if (voterType === "TEACHER" && !camp.allowTeacherVotes) {
-      return privateJson(
-        { error: "Teacher voting is disabled for this round." },
-        { status: 403 }
-      );
-    }
-
-    if (voterType === "STUDENT" && voterId === nomineeStudentId) {
-      return privateJson(
-        { error: "You cannot vote for yourself. Please support another deserving classmate or schoolmate!" },
-        { status: 400 }
-      );
-    }
-
-    const validNominees = parseStringArrayJson(
-      round === 1 ? camp.round1NomineesJson : camp.round2FinalistsJson
-    );
-    if (!validNominees.includes(nomineeStudentId)) {
-      return privateJson(
-        { error: "Selected student is not in this round's official nominee list." },
-        { status: 400 }
-      );
-    }
-
-    const weight = voterType === "TEACHER" ? camp.teacherVoteWeight || 3 : 1;
-
-    try {
-      await prisma.studentOfYearVote.create({
+      // Every vote is recorded with weight = 1 (Student Voting = 15% normalized, Teacher Voting = 10% normalized — zero double-weighting!)
+      await tx.studentOfYearVote.create({
         data: {
+          campaignId: camp.id,
           session: activeSession,
           track,
           round,
-          voterType,
-          voterId,
+          voterType: voterType!,
+          voterId: voterId!,
           nomineeStudentId,
-          weight,
+          weight: 1,
         },
       });
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code;
-      if (code === "P2002") {
-        return privateJson(
-          { error: "You have already cast your vote for this round." },
-          { status: 409 }
-        );
-      }
-      throw err;
+
+      return {
+        ok: true as const,
+        round,
+        track,
+        nomineeStudentId,
+      };
+    });
+
+    if (!txResult.ok) {
+      return privateJson(
+        { error: txResult.error },
+        { status: txResult.status }
+      );
     }
 
     return privateJson({
       success: true,
-      round,
-      track,
-      nomineeStudentId,
+      round: txResult.round,
+      track: txResult.track,
+      nomineeStudentId: txResult.nomineeStudentId,
     });
-  } catch (error) {
-    console.error("Cast Student of Year vote error:", error);
-    return privateJson({ error: "Unable to record your vote right now." }, { status: 500 });
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code;
+    if (code === "P2002") {
+      return privateJson(
+        { error: "You have already cast your vote for this round." },
+        { status: 409 }
+      );
+    }
+    console.error("Cast Student of Year vote error:", errorMessage(err));
+    return privateJson(
+      { error: "Unable to record your vote right now." },
+      { status: 500 }
+    );
   }
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }

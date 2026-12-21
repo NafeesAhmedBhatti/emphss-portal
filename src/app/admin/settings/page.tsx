@@ -71,6 +71,7 @@ export default async function AdminSettingsPage({
         take: 15,
       }),
       prisma.studentOfYearCampaign.findMany({
+        where: { isArchived: false },
         select: { session: true, track: true, status: true, title: true },
       }),
     ]);
@@ -120,11 +121,14 @@ export default async function AdminSettingsPage({
   }));
 
   const activeSession = settings?.currentSession ?? "2026-27";
+  const juniorCamp = campaigns.find(
+    (c) => c.session === activeSession && c.track === "JUNIOR_N_3"
+  );
+  const middleCamp = campaigns.find(
+    (c) => c.session === activeSession && c.track === "MIDDLE_4_10"
+  );
   const seniorCamp = campaigns.find(
     (c) => c.session === activeSession && c.track === "SENIOR_11_12"
-  );
-  const mainCamp = campaigns.find(
-    (c) => c.session === activeSession && c.track === "MAIN_N_10"
   );
 
   return (
@@ -132,13 +136,14 @@ export default async function AdminSettingsPage({
       initialTab={initialTab}
       initialNotices={serializedNotices}
       hasTeacherPasscode={Boolean(settings?.teacherAccessHash)}
-      initialCurrentSession={settings?.currentSession ?? "2026-27"}
+      initialCurrentSession={activeSession}
       initialRegistrationOpen={settings?.registrationOpen ?? true}
       initialTeacherRegistrationOpen={settings?.teacherRegistrationOpen ?? true}
       initialAdmissionsOpen={settings?.admissionsOpen ?? false}
       initialFeeCardOpen={settings?.feeCardOpen ?? false}
+      initialJuniorVotingStatus={juniorCamp?.status ?? "DRAFT"}
+      initialMiddleVotingStatus={middleCamp?.status ?? "DRAFT"}
       initialSeniorVotingStatus={seniorCamp?.status ?? "DRAFT"}
-      initialMainVotingStatus={mainCamp?.status ?? "DRAFT"}
       initialCorrections={serializedCorrections}
       studentOptions={activeStudents}
       teacherOptions={teachers}

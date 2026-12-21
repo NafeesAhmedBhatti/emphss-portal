@@ -33,27 +33,27 @@ export function AdminAwardRollsClient({
   );
 
   return (
-    <div className="space-y-5">
-      <div className="no-print rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-4 text-white shadow-sm sm:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-3.5">
+      <div className="no-print rounded-2xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-3.5 text-white shadow-sm sm:rounded-3xl sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+            <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-amber-300 uppercase">
               Examinations &amp; Results
             </span>
-            <h1 className="font-heading mt-1.5 text-lg font-extrabold tracking-tight text-white sm:text-2xl">
+            <h1 className="font-heading mt-1 text-base font-extrabold tracking-tight text-white sm:text-xl">
               Award Rolls, Marks Cards &amp; Hall of Fame
             </h1>
-            <p className="mt-1 text-xs text-slate-300 sm:text-sm">
-              Enter class exam marks, print official Marks Cards, or review live Hall of Fame toppers.
+            <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
+              Enter exam marks, print official Marks Cards, or review live Hall of Fame toppers.
             </p>
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center lg:shrink-0">
-            <div className="grid h-10.5 grid-cols-3 gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:shrink-0">
+            <div className="grid h-9.5 grid-cols-3 gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
               <button
                 type="button"
                 onClick={() => setViewMode("award-roll")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-extrabold whitespace-nowrap transition-all sm:px-3 ${
+                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition-all sm:px-3 sm:text-xs ${
                   viewMode === "award-roll"
                     ? "bg-amber-400 text-[#0F2942] shadow-2xs"
                     : "text-white hover:bg-white/15"
@@ -65,26 +65,26 @@ export function AdminAwardRollsClient({
               <button
                 type="button"
                 onClick={() => setViewMode("marks-cards")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-extrabold whitespace-nowrap transition-all sm:px-3 ${
+                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition-all sm:px-3 sm:text-xs ${
                   viewMode === "marks-cards"
                     ? "bg-amber-400 text-[#0F2942] shadow-2xs"
                     : "text-white hover:bg-white/15"
                 }`}
               >
                 <Award className="h-3.5 w-3.5 shrink-0" />
-                <span>Marks Cards</span>
+                <span>Marks</span>
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode("hall-of-fame")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-extrabold whitespace-nowrap transition-all sm:px-3 ${
+                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition-all sm:px-3 sm:text-xs ${
                   viewMode === "hall-of-fame"
                     ? "bg-amber-400 text-[#0F2942] shadow-2xs"
                     : "text-white hover:bg-white/15"
                 }`}
               >
                 <Trophy className="h-3.5 w-3.5 shrink-0" />
-                <span>Hall of Fame</span>
+                <span>Toppers</span>
               </button>
             </div>
 

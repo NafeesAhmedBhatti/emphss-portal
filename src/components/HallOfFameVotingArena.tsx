@@ -7,7 +7,6 @@ import {
   Crown,
   Loader2,
   Search,
-  ShieldCheck,
   Sparkles,
   Trophy,
   User,
@@ -16,20 +15,15 @@ import {
 } from "lucide-react";
 import type { AwardTrack } from "@/lib/discipline-awards";
 
-interface NomineeCard {
+interface SafeWinnerCard {
   id: string;
-  referenceId: string;
   studentName: string;
-  fatherName: string;
   currentClass: string;
-  rollNumber: number;
   photoData: string | null;
-  disciplinePct: number;
-  uniformPct: number;
-  behaviorPct: number;
-  disciplinePillarPct: number;
-  regularityPct: number;
-  badge: { label: string; tone: string };
+}
+
+interface SafeNomineeCard extends SafeWinnerCard {
+  badge?: { label: string; tone: string };
 }
 
 interface TrackPublicPayload {
@@ -41,29 +35,29 @@ interface TrackPublicPayload {
   closesAt?: string | null;
   canVote?: boolean;
   myVotedNomineeId?: string | null;
-  nominees?: NomineeCard[];
-  winner?: NomineeCard | null;
-  runnerUps?: NomineeCard[];
+  nominees?: SafeNomineeCard[];
+  winner?: SafeWinnerCard | null;
+  runnerUps?: SafeWinnerCard[];
   announcedAt?: string | null;
 }
 
 function formatCountdown(iso?: string | null): string {
   if (!iso) return "";
   const ms = new Date(iso).getTime() - Date.now();
-  if (ms <= 0) return "Voting Closed";
+  if (ms <= 0) return "Closing";
   const hrs = Math.floor(ms / 3600000);
   const days = Math.floor(hrs / 24);
   const remHrs = hrs % 24;
-  if (days > 0) return `Ends in ${days}d ${remHrs}h`;
+  if (days > 0) return `${days}d ${remHrs}h left`;
   const mins = Math.floor((ms % 3600000) / 60000);
-  return `Ends in ${hrs}h ${mins}m`;
+  return `${hrs}h ${mins}m left`;
 }
 
 /**
- * Hall of Fame Student of the Year Arena:
- * - Public guests ONLY see officially CROWNED Winners (zero voting race UI!)
- * - Logged-in Active Students & Teachers see Live Voting Arena when Round 1 or Round 2 is OPEN!
- * - Zero month start dates or live vote counts shown to voters (100% fair & anti-bandwagon).
+ * Hall of Fame 3-Wing Student of the Year Arena:
+ * - Public guests ONLY see officially CROWNED Winners (name, class, photo — ZERO fatherName, referenceId, rollNumber, or private discipline scores!)
+ * - Logged-in Active Students & Teachers see Live Voting Arena across all 3 Wings (Junior N–3rd, Middle 4th–10th, Senior 11th–12th).
+ * - ZERO live vote counts or private scores exposed to voters (100% confidential & fair).
  */
 export function HallOfFameVotingArena() {
   const [sessionYear, setSessionYear] = useState("2026-27");
@@ -72,13 +66,17 @@ export function HallOfFameVotingArena() {
   const [tracks, setTracks] = useState<TrackPublicPayload[]>([]);
   const [loaded, setLoaded] = useState(false);
 
-  const [classFilterByTrack, setClassFilterByTrack] = useState<Record<string, string>>({});
-  const [searchByTrack, setSearchByTrack] = useState<Record<string, string>>({});
+  const [classFilterByTrack, setClassFilterByTrack] = useState<
+    Record<string, string>
+  >({});
+  const [searchByTrack, setSearchByTrack] = useState<Record<string, string>>(
+    {}
+  );
   const [confirmTarget, setConfirmTarget] = useState<{
     track: AwardTrack;
     trackTitle: string;
     round: number;
-    nominee: NomineeCard;
+    nominee: SafeNomineeCard;
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [voteFeedback, setVoteFeedback] = useState<{
@@ -147,7 +145,7 @@ export function HallOfFameVotingArena() {
       }
       setVoteFeedback({
         type: "ok",
-        text: `Your vote for ${confirmTarget.nominee.studentName} has been safely recorded!`,
+        text: `Your confidential vote for ${confirmTarget.nominee.studentName} has been recorded!`,
       });
       setConfirmTarget(null);
       await loadData();
@@ -180,12 +178,16 @@ export function HallOfFameVotingArena() {
   }
 
   return (
-    <div id="voting" className="space-y-6 scroll-mt-24">
-      {/* 1. OFFICIAL CROWNED WINNERS (Visible to Everyone on Hall of Fame!) */}
+    <div id="voting" className="space-y-5 scroll-mt-24">
+      {/* 1. OFFICIAL CROWNED WINNERS (Strict Privacy: Name, Class, Photo & Award Title Only!) */}
       {crownedTracks.length > 0 && (
         <div
-          className={`grid gap-4 ${
-            crownedTracks.length > 1 ? "md:grid-cols-2" : "grid-cols-1"
+          className={`grid gap-3.5 ${
+            crownedTracks.length === 3
+              ? "md:grid-cols-3"
+              : crownedTracks.length === 2
+                ? "md:grid-cols-2"
+                : "grid-cols-1"
           }`}
         >
           {crownedTracks.map((tr) => {
@@ -193,20 +195,20 @@ export function HallOfFameVotingArena() {
             return (
               <div
                 key={`crowned-${tr.track}`}
-                className="relative overflow-hidden rounded-3xl border-2 border-amber-400/80 bg-gradient-to-br from-[#0F2942] via-[#133556] to-[#0B2034] p-5 text-white shadow-lg sm:p-6"
+                className="relative overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-gradient-to-br from-[#0F2942] via-[#133556] to-[#0B2034] p-4 text-white shadow-md sm:rounded-3xl sm:p-5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1 text-[10.5px] font-black tracking-wider text-[#0F2942] uppercase">
-                    <Crown className="h-3.5 w-3.5" />
-                    {tr.title} • {sessionYear}
-                  </span>
-                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#0F2942] uppercase">
+                    <Crown className="h-3 w-3" />
                     {tr.badgeLabel}
+                  </span>
+                  <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                    {sessionYear}
                   </span>
                 </div>
 
-                <div className="mt-4 flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
-                  <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-3xl border-3 border-amber-400 bg-white/10 shadow-md">
+                <div className="mt-3.5 flex items-center gap-3.5">
+                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400 bg-white/10 shadow-sm sm:h-20 sm:w-20">
                     {w.photoData ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -216,32 +218,38 @@ export function HallOfFameVotingArena() {
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-amber-300">
-                        <Trophy className="h-10 w-10" />
+                        <Trophy className="h-7 w-7" />
                       </div>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h2 className="font-heading text-xl font-black tracking-tight text-white sm:text-2xl">
+                    <p className="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+                      {tr.title}
+                    </p>
+                    <h2 className="font-heading mt-0.5 truncate text-base font-black text-white sm:text-lg">
                       {w.studentName}
                     </h2>
-                    <p className="mt-0.5 text-xs font-semibold text-amber-200">
-                      Class {w.currentClass} • Roll #{w.rollNumber} • S/D of {w.fatherName}
+                    <p className="text-xs font-semibold text-slate-200">
+                      Class {w.currentClass}
                     </p>
-                    <div className="mt-2.5 flex flex-wrap justify-center gap-2 sm:justify-start">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-3 py-1 text-[11px] font-extrabold text-emerald-200">
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        Discipline Score: {w.disciplinePct}% ({w.badge.label})
-                      </span>
-                    </div>
                   </div>
                 </div>
+
+                {tr.runnerUps && tr.runnerUps.length > 0 && (
+                  <div className="mt-3 border-t border-white/10 pt-2.5 text-[11px] text-slate-200">
+                    <span className="font-bold text-amber-300">Runner-Ups: </span>
+                    {tr.runnerUps
+                      .map((r) => `${r.studentName} (${r.currentClass})`)
+                      .join(" • ")}
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
       )}
 
-      {/* 2. LIVE AUTHENTICATED VOTING ARENA (STRICTLY Logged-In Students & Teachers Only!) */}
+      {/* 2. LIVE AUTHENTICATED VOTING ARENA (Logged-In Students & Teachers Only!) */}
       {liveVotingTracks.map((tr) => {
         const isFinale = tr.activeRound === 2;
         const nominees = tr.nominees || [];
@@ -273,59 +281,59 @@ export function HallOfFameVotingArena() {
         return (
           <section
             key={`live-${tr.track}`}
-            className="overflow-hidden rounded-3xl border-2 border-amber-300/80 bg-white shadow-md"
+            className="overflow-hidden rounded-2xl border-2 border-amber-300/80 bg-white shadow-sm sm:rounded-3xl"
           >
-            {/* Royal Navy Arena Banner */}
-            <div className="bg-gradient-to-br from-[#0F2942] via-[#143758] to-[#0B2034] p-5 text-white sm:p-6">
+            {/* Compact Royal Navy Arena Banner */}
+            <div className="bg-gradient-to-br from-[#0F2942] via-[#143758] to-[#0B2034] p-4 text-white sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3 py-0.5 text-[10.5px] font-black tracking-wider text-[#0F2942] uppercase">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#0F2942] uppercase">
                     {isFinale ? (
                       <>
-                        <Crown className="h-3.5 w-3.5" /> Grand Finale Voting
+                        <Crown className="h-3 w-3" /> Round 2 Finale
                       </>
                     ) : (
                       <>
-                        <Sparkles className="h-3.5 w-3.5" /> Round 1 School Voting
+                        <Sparkles className="h-3 w-3" /> Round 1 Voting
                       </>
                     )}
                   </span>
-                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-200">
+                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-slate-200">
                     {tr.badgeLabel}
                   </span>
                 </div>
                 {tr.closesAt && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-[11px] font-extrabold text-emerald-200">
-                    <Clock className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-200">
+                    <Clock className="h-3 w-3" />
                     {formatCountdown(tr.closesAt)}
                   </span>
                 )}
               </div>
 
-              <h2 className="font-heading mt-2 text-lg font-black text-white sm:text-2xl">
+              <h2 className="font-heading mt-1.5 text-base font-black text-white sm:text-xl">
                 {tr.title}
               </h2>
-              <p className="mt-1 text-xs text-slate-300 sm:text-sm">
+              <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
                 {isFinale
-                  ? "Vote for 1 of the Top 3 Finalists to crown the official winner! Every verified vote counts."
-                  : "Vote for the most disciplined, punctual & well-behaved student to advance to the Top 3 Grand Finale."}
+                  ? "Vote for 1 of the Top 3 Finalists. All votes are confidential and combined fairly with Discipline & Academics."
+                  : "Vote for 1 deserving nominee to advance to the Top 3 Grand Finale. Every student & teacher has 1 confidential vote per wing."}
               </p>
 
               {votedNominee && (
-                <div className="mt-3 inline-flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/20 px-3.5 py-2 text-xs font-extrabold text-emerald-100">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+                <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-3 py-1.5 text-[11px] font-extrabold text-emerald-100">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
                   <span>
-                    Vote Recorded: You supported {votedNominee.studentName} (Class{" "}
+                    Vote Recorded: {votedNominee.studentName} (Class{" "}
                     {votedNominee.currentClass})
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="space-y-4 p-4 sm:p-6">
+            <div className="space-y-3 p-3.5 sm:p-5">
               {voteFeedback && (
                 <div
-                  className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold ${
+                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${
                     voteFeedback.type === "ok"
                       ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                       : "border-rose-200 bg-rose-50 text-rose-800"
@@ -336,11 +344,11 @@ export function HallOfFameVotingArena() {
                 </div>
               )}
 
-              {/* Round 1 Search + Class Filter Pills */}
+              {/* Search + Class Filter Pills */}
               {!isFinale && nominees.length > 6 && (
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   <div className="relative">
-                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                     <input
                       type="text"
                       value={search}
@@ -350,8 +358,8 @@ export function HallOfFameVotingArena() {
                           [tr.track]: e.target.value,
                         }))
                       }
-                      placeholder="Search nominee by student name or class..."
-                      className="w-full rounded-xl border border-slate-300 py-2 pr-3 pl-9 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
+                      placeholder="Search nominee by name or class..."
+                      className="w-full rounded-xl border border-slate-300 py-1.5 pr-3 pl-8 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
                     />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -363,7 +371,7 @@ export function HallOfFameVotingArena() {
                           [tr.track]: "All",
                         }))
                       }
-                      className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
+                      className={`rounded-full px-2.5 py-1 text-[10.5px] font-extrabold transition ${
                         classFilter === "All"
                           ? "bg-[#0F2942] text-amber-300"
                           : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -381,7 +389,7 @@ export function HallOfFameVotingArena() {
                             [tr.track]: cls,
                           }))
                         }
-                        className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
+                        className={`rounded-full px-2.5 py-1 text-[10.5px] font-extrabold transition ${
                           classFilter === cls
                             ? "bg-[#0F2942] text-amber-300"
                             : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -394,9 +402,9 @@ export function HallOfFameVotingArena() {
                 </div>
               )}
 
-              {/* Nominee / Finalist Cards Grid */}
+              {/* Compact Nominee Cards (Zero PII, Zero Raw Discipline Scores, Zero Vote Counts!) */}
               <div
-                className={`grid gap-3.5 ${
+                className={`grid gap-2.5 ${
                   isFinale
                     ? "grid-cols-1 md:grid-cols-3"
                     : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
@@ -404,91 +412,66 @@ export function HallOfFameVotingArena() {
               >
                 {filteredNominees.map((nom) => {
                   const isMyVote = tr.myVotedNomineeId === nom.id;
-                  const isSelf = viewerRole === "student" && viewerId === nom.id;
+                  const isSelf =
+                    viewerRole === "student" && viewerId === nom.id;
                   const canClickVote =
                     Boolean(tr.canVote) && !tr.myVotedNomineeId && !isSelf;
 
                   return (
                     <div
                       key={nom.id}
-                      className={`flex flex-col justify-between rounded-2xl border p-4 transition-all ${
+                      className={`flex flex-col justify-between rounded-2xl border p-3 transition-all ${
                         isMyVote
                           ? "border-emerald-400 bg-emerald-50/40 ring-1 ring-emerald-300"
                           : isFinale
-                            ? "border-amber-300 bg-gradient-to-b from-amber-50/50 to-white shadow-xs"
+                            ? "border-amber-300 bg-gradient-to-b from-amber-50/50 to-white shadow-2xs"
                             : "border-slate-200 bg-slate-50/40 hover:border-[#0F2942]/35 hover:bg-white"
                       }`}
                     >
-                      <div>
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 bg-[#0F2942] text-amber-300 ${
-                              isFinale
-                                ? "h-16 w-16 border-amber-400"
-                                : "h-12 w-12 border-slate-200"
-                            }`}
-                          >
-                            {nom.photoData ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={nom.photoData}
-                                alt={nom.studentName}
-                                className="h-full w-full object-cover object-top"
-                              />
-                            ) : (
-                              <User className="h-6 w-6" />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <span className="inline-block rounded-md bg-[#0F2942] px-2 py-0.5 text-[10px] font-extrabold text-amber-300">
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 bg-[#0F2942] text-amber-300 ${
+                            isFinale
+                              ? "h-12 w-12 border-amber-400"
+                              : "h-11 w-11 border-slate-200"
+                          }`}
+                        >
+                          {nom.photoData ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={nom.photoData}
+                              alt={nom.studentName}
+                              className="h-full w-full object-cover object-top"
+                            />
+                          ) : (
+                            <User className="h-5 w-5" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="inline-block rounded bg-[#0F2942] px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-300">
                               Class {nom.currentClass}
                             </span>
-                            <h3 className="font-heading mt-1 truncate text-sm font-extrabold text-[#0F2942]">
-                              {nom.studentName}
-                            </h3>
-                            <p className="truncate text-[10.5px] font-medium text-slate-500">
-                              S/D of {nom.fatherName}
-                            </p>
+                            {nom.badge?.label && (
+                              <span className="inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-800">
+                                {nom.badge.label}
+                              </span>
+                            )}
                           </div>
-                        </div>
-
-                        {/* Discipline Score Bar (Zero month labels!) */}
-                        <div className="mt-3 rounded-xl border border-slate-200/80 bg-white px-3 py-2">
-                          <div className="flex items-center justify-between text-[11px] font-extrabold">
-                            <span className="inline-flex items-center gap-1 text-slate-600">
-                              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                              Discipline Score
-                            </span>
-                            <span className="text-[#0F2942]">
-                              {nom.disciplinePct}% • {nom.badge.label}
-                            </span>
-                          </div>
-                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              style={{ width: `${nom.disciplinePct}%` }}
-                              className="h-full rounded-full bg-gradient-to-r from-[#0F2942] to-amber-500"
-                            />
-                          </div>
-
-                          {isFinale && (
-                            <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-2 text-[10px] font-bold text-slate-600">
-                              <span>Uniform: {nom.uniformPct}%</span>
-                              <span>Behavior: {nom.behaviorPct}%</span>
-                              <span>Discipline: {nom.disciplinePillarPct}%</span>
-                              <span>Regularity: {nom.regularityPct}%</span>
-                            </div>
-                          )}
+                          <h3 className="font-heading mt-1 truncate text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                            {nom.studentName}
+                          </h3>
                         </div>
                       </div>
 
-                      <div className="mt-3">
+                      <div className="mt-2.5">
                         {isMyVote ? (
-                          <div className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 text-xs font-extrabold text-white">
-                            <CheckCircle2 className="h-4 w-4" />
+                          <div className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-1.5 text-xs font-extrabold text-white">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
                             Voted ✓
                           </div>
                         ) : isSelf ? (
-                          <div className="rounded-xl border border-slate-200 bg-slate-100 py-2 text-center text-[11px] font-bold text-slate-500">
+                          <div className="rounded-xl border border-slate-200 bg-slate-100 py-1.5 text-center text-[11px] font-bold text-slate-500">
                             Your Own Nomination
                           </div>
                         ) : canClickVote ? (
@@ -502,16 +485,16 @@ export function HallOfFameVotingArena() {
                                 nominee: nom,
                               })
                             }
-                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] py-2.5 text-xs font-extrabold text-amber-300 shadow-2xs transition hover:bg-[#163B5E] active:scale-[0.99]"
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] py-2 text-xs font-extrabold text-amber-300 shadow-2xs transition hover:bg-[#163B5E] active:scale-[0.99]"
                           >
                             <Vote className="h-3.5 w-3.5" />
-                            {isFinale ? "Cast Final Vote" : "Vote for Student"}
+                            {isFinale ? "Cast Final Vote" : "Vote"}
                           </button>
                         ) : (
-                          <div className="rounded-xl border border-slate-200 bg-slate-100 py-2 text-center text-[11px] font-bold text-slate-400">
+                          <div className="rounded-xl border border-slate-200 bg-slate-100 py-1.5 text-center text-[11px] font-bold text-slate-400">
                             {tr.myVotedNomineeId
-                              ? "Vote Already Cast"
-                              : "Viewing as Admin"}
+                              ? "Vote Recorded"
+                              : "Admin Preview"}
                           </div>
                         )}
                       </div>
@@ -531,7 +514,7 @@ export function HallOfFameVotingArena() {
           onClick={() => !submitting && setConfirmTarget(null)}
         >
           <div
-            className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2">
@@ -539,7 +522,7 @@ export function HallOfFameVotingArena() {
                 <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900 uppercase">
                   Confirm Round {confirmTarget.round} Vote
                 </span>
-                <h3 className="font-heading mt-1.5 text-base font-extrabold text-[#0F2942]">
+                <h3 className="font-heading mt-1 text-base font-extrabold text-[#0F2942]">
                   Vote for {confirmTarget.nominee.studentName}?
                 </h3>
               </div>
@@ -547,26 +530,27 @@ export function HallOfFameVotingArena() {
                 type="button"
                 disabled={submitting}
                 onClick={() => setConfirmTarget(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-slate-600">
-              You are voting for{" "}
+              You are casting your confidential vote for{" "}
               <strong className="text-[#0F2942]">
                 {confirmTarget.nominee.studentName} (Class{" "}
                 {confirmTarget.nominee.currentClass})
               </strong>{" "}
-              in <strong>{confirmTarget.trackTitle}</strong>. Each student/teacher can cast{" "}
-              <strong>1 vote per round</strong> and votes cannot be changed later.
+              in <strong>{confirmTarget.trackTitle}</strong>. You may cast only{" "}
+              <strong>1 vote per round per wing</strong> and votes cannot be
+              changed once submitted.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 disabled={submitting}
                 onClick={() => setConfirmTarget(null)}
-                className="rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100"
+                className="rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100"
               >
                 Cancel
               </button>
@@ -574,7 +558,7 @@ export function HallOfFameVotingArena() {
                 type="button"
                 disabled={submitting}
                 onClick={() => void handleConfirmVote()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
               >
                 {submitting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -592,15 +576,15 @@ export function HallOfFameVotingArena() {
 }
 
 /**
- * Compact 1-tap banner shown inside Student Corner ONLY when Round 1 or Round 2 voting is LIVE.
- * Renders nothing (0px) when voting is closed.
+ * Compact 1-tap banner shown inside Student Corner ONLY when any wing has LIVE voting open.
  */
 export function StudentLiveVotingBanner() {
-  const [liveTrack, setLiveTrack] = useState<{
-    title: string;
-    activeRound: number;
-    closesAt: string | null;
-    voted: boolean;
+  const [liveInfo, setLiveInfo] = useState<{
+    openCount: number;
+    unvotedCount: number;
+    firstTitle: string;
+    firstRound: number;
+    firstClosesAt: string | null;
   } | null>(null);
 
   useEffect(() => {
@@ -618,17 +602,20 @@ export function StudentLiveVotingBanner() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active || !d || !Array.isArray(d.tracks)) return;
-        const open = d.tracks.find(
-          (t: TrackPublicPayload) =>
+        const openTracks = (d.tracks as TrackPublicPayload[]).filter(
+          (t) =>
             (t.status === "ROUND1_OPEN" || t.status === "ROUND2_OPEN") &&
             (t.nominees?.length || 0) > 0
         );
-        if (open) {
-          setLiveTrack({
-            title: open.title,
-            activeRound: open.activeRound || 1,
-            closesAt: open.closesAt || null,
-            voted: Boolean(open.myVotedNomineeId),
+        if (openTracks.length > 0) {
+          const unvoted = openTracks.filter((t) => !t.myVotedNomineeId);
+          const primary = unvoted[0] || openTracks[0];
+          setLiveInfo({
+            openCount: openTracks.length,
+            unvotedCount: unvoted.length,
+            firstTitle: primary.title,
+            firstRound: primary.activeRound || 1,
+            firstClosesAt: primary.closesAt || null,
           });
         }
       })
@@ -638,30 +625,32 @@ export function StudentLiveVotingBanner() {
     };
   }, []);
 
-  if (!liveTrack) return null;
+  if (!liveInfo) return null;
 
   return (
     <a
       href="/hall-of-fame#voting"
-      className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-amber-400/80 bg-gradient-to-r from-[#0F2942] via-[#15395B] to-[#0F2942] px-4 py-3 text-white shadow-sm transition hover:brightness-110"
+      className="no-print flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-400/80 bg-gradient-to-r from-[#0F2942] via-[#15395B] to-[#0F2942] px-3.5 py-2.5 text-white shadow-sm transition hover:brightness-110"
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
-          <Trophy className="h-4.5 w-4.5" />
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
+          <Trophy className="h-4 w-4" />
         </span>
         <div className="min-w-0">
-          <p className="truncate text-xs font-extrabold text-amber-300 sm:text-sm">
-            {liveTrack.activeRound === 2 ? "Grand Finale Voting LIVE" : "Round 1 Voting LIVE"} — {liveTrack.title}
+          <p className="truncate text-xs font-extrabold text-amber-300">
+            {liveInfo.openCount > 1
+              ? `${liveInfo.openCount} Wings Live for Voting`
+              : `${liveInfo.firstRound === 2 ? "Finale" : "Round 1"} Live — ${liveInfo.firstTitle}`}
           </p>
-          <p className="truncate text-[11px] text-slate-200">
-            {liveTrack.voted
-              ? "Your vote is recorded! Tap to view finalists in Hall of Fame."
-              : `${formatCountdown(liveTrack.closesAt)} • Tap to cast your official vote in Hall of Fame`}
+          <p className="truncate text-[10.5px] text-slate-200">
+            {liveInfo.unvotedCount === 0
+              ? "Your votes are recorded! View in Hall of Fame."
+              : `${formatCountdown(liveInfo.firstClosesAt)} • Tap to cast your official vote`}
           </p>
         </div>
       </div>
-      <span className="shrink-0 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-[#0F2942]">
-        {liveTrack.voted ? "View Arena →" : "Vote Now →"}
+      <span className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942]">
+        {liveInfo.unvotedCount === 0 ? "View →" : "Vote →"}
       </span>
     </a>
   );

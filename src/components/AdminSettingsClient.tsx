@@ -103,8 +103,9 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen = true,
   initialAdmissionsOpen = false,
   initialFeeCardOpen = false,
+  initialJuniorVotingStatus = "DRAFT",
+  initialMiddleVotingStatus = "DRAFT",
   initialSeniorVotingStatus = "DRAFT",
-  initialMainVotingStatus = "DRAFT",
   initialCorrections,
   studentOptions = [],
   teacherOptions = [],
@@ -118,8 +119,9 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen?: boolean;
   initialAdmissionsOpen?: boolean;
   initialFeeCardOpen?: boolean;
+  initialJuniorVotingStatus?: string;
+  initialMiddleVotingStatus?: string;
   initialSeniorVotingStatus?: string;
-  initialMainVotingStatus?: string;
   initialCorrections: CorrectionRecord[];
   studentOptions?: {
     referenceId: string;
@@ -616,7 +618,7 @@ export function AdminSettingsClient({
     <div className="space-y-5">
       {/* Focused Navy Header — ONLY show 2-tab switcher on Notices & Alerts (zero clutter on Corrections & Portal Controls!) */}
       <div className="space-y-3">
-        <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:p-6">
+        <div className="rounded-2xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-3.5 text-white shadow-sm sm:rounded-3xl sm:p-5">
           <span className="rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
             {activeHeader.badge}
           </span>
@@ -884,58 +886,69 @@ export function AdminSettingsClient({
               </div>
             </div>
 
-            {/* Prominent Hall of Fame Voting Controls Strip (Right Inside Portal Controls!) */}
-            <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-3.5 sm:grid-cols-2">
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/40 px-3.5 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Trophy className="h-4.5 w-4.5 shrink-0 text-amber-600" />
-                  <div className="min-w-0">
-                    <p className="truncate text-[10px] font-bold tracking-wider text-amber-900 uppercase">
-                      11th–12th Farewell Voting
-                    </p>
-                    <p className="text-xs font-extrabold text-[#0F2942]">
-                      {initialSeniorVotingStatus === "ROUND1_OPEN" ||
-                      initialSeniorVotingStatus === "ROUND2_OPEN"
-                        ? "LIVE IN HALL OF FAME"
-                        : initialSeniorVotingStatus === "CROWNED"
-                          ? "WINNER CROWNED 🏆"
-                          : "CLOSED (READY)"}
-                    </p>
-                  </div>
-                </div>
+            {/* Compact 3-Wing Student of the Year Controls Strip */}
+            <div className="space-y-2 border-t border-slate-100 pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-wider text-amber-900 uppercase">
+                  <Trophy className="h-3.5 w-3.5 text-amber-600" />
+                  Student of the Year — 3 Wings
+                </p>
                 <Link
                   href="/admin/awards"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold whitespace-nowrap text-amber-300 shadow-2xs hover:bg-[#163B5E]"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[11px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
                 >
-                  <span>Open / Manage</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <span>Manage All</span>
+                  <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
-
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/40 px-3.5 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Trophy className="h-4.5 w-4.5 shrink-0 text-amber-600" />
-                  <div className="min-w-0">
-                    <p className="truncate text-[10px] font-bold tracking-wider text-amber-900 uppercase">
-                      Nursery–10th Student of the Year
-                    </p>
-                    <p className="text-xs font-extrabold text-[#0F2942]">
-                      {initialMainVotingStatus === "ROUND1_OPEN" ||
-                      initialMainVotingStatus === "ROUND2_OPEN"
-                        ? "LIVE IN HALL OF FAME"
-                        : initialMainVotingStatus === "CROWNED"
-                          ? "WINNER CROWNED 🏆"
-                          : "CLOSED (READY)"}
-                    </p>
-                  </div>
-                </div>
-                <Link
-                  href="/admin/awards"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold whitespace-nowrap text-amber-300 shadow-2xs hover:bg-[#163B5E]"
-                >
-                  <span>Open / Manage</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {[
+                  {
+                    label: "Junior Wing (N–3rd)",
+                    status: initialJuniorVotingStatus,
+                  },
+                  {
+                    label: "Middle Wing (4th–10th)",
+                    status: initialMiddleVotingStatus,
+                  },
+                  {
+                    label: "Senior Wing (11th–12th)",
+                    status: initialSeniorVotingStatus,
+                  },
+                ].map((w) => {
+                  const isLive =
+                    w.status === "ROUND1_OPEN" || w.status === "ROUND2_OPEN";
+                  const isCrowned = w.status === "CROWNED";
+                  return (
+                    <Link
+                      key={w.label}
+                      href="/admin/awards"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-amber-50/40 px-3 py-2 transition hover:border-amber-300 hover:bg-amber-50"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[10.5px] font-extrabold text-[#0F2942]">
+                          {w.label}
+                        </p>
+                        <p
+                          className={`text-[10px] font-bold ${
+                            isLive
+                              ? "text-emerald-700"
+                              : isCrowned
+                                ? "text-amber-800"
+                                : "text-slate-500"
+                          }`}
+                        >
+                          {isLive
+                            ? "Voting Live"
+                            : isCrowned
+                              ? "Published"
+                              : "Ready"}
+                        </p>
+                      </div>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#0F2942]" />
+                    </Link>
+                  );
+                })}
               </div>
             </div>
           </div>
