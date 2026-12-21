@@ -162,6 +162,8 @@ export default function StudentProgressGraph({
     }
 
     let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
     async function load() {
       setLoading(true);
       setError("");
@@ -169,7 +171,10 @@ export default function StudentProgressGraph({
         const url = referenceId
           ? `/api/students/results?referenceId=${encodeURIComponent(referenceId)}`
           : "/api/students/results";
-        const res = await fetch(url, { cache: "no-store" });
+        const res = await fetch(url, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         const data = await res.json();
         if (cancelled) return;
         if (!res.ok) {
@@ -187,8 +192,9 @@ export default function StudentProgressGraph({
           }
         }
       } catch {
-        if (!cancelled) setError("Network error while loading progress.");
+        if (!cancelled) setError("Could not load academic progress. Please try again.");
       } finally {
+        window.clearTimeout(timeoutId);
         if (!cancelled) setLoading(false);
       }
     }
@@ -196,6 +202,8 @@ export default function StudentProgressGraph({
     load();
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [referenceId, initialExams, studentName, studentClass, rollNumber]);
 

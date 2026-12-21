@@ -5,7 +5,11 @@ import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
-import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
+import {
+  canManageAdmissions,
+  getAuthorizedTeacher,
+  isPrincipalRole,
+} from "@/lib/teacher-authz";
 import { isLocalFeeSandboxEnabled } from "@/lib/local-fee-sandbox";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
@@ -45,7 +49,12 @@ function writeLocalEnquiries(items: AdmissionEnquiryRecord[]) {
 
 async function getAdmissionsAccess(session: Awaited<ReturnType<typeof getSession>>) {
   if (!session) return { ok: false as const, status: 401 };
-  if (session.role === "admin") {
+  const authz = await getAuthorizedTeacher(session);
+  if (!authz || !canManageAdmissions(authz)) {
+    return { ok: false as const, status: 403 };
+  }
+
+  if (authz.isAdmin) {
     return {
       ok: true as const,
       actor: {
@@ -60,52 +69,19 @@ async function getAdmissionsAccess(session: Awaited<ReturnType<typeof getSession
     };
   }
 
-  // Check active teacher record for Principal role OR explicit Fee Register grant
-  if (session.teacherId) {
-    const teacher = await prisma.teacher.findUnique({
-      where: { id: session.teacherId },
-      select: { fullName: true, roleSummary: true, isActive: true },
-    });
-    if (
-      teacher?.isActive &&
-      /principal|record|office|administrative|accountant|fee/i.test(
-        teacher.roleSummary || ""
-      )
-    ) {
-      const isPrincipal = /principal/i.test(teacher.roleSummary || "");
-      return {
-        ok: true as const,
-        actor: {
-          isAdmin: false,
-          isPrincipal,
-          canApprove: true,
-          canEdit: true,
-          canDelete: isPrincipal,
-          actorName: teacher.fullName,
-          actorRole: teacher.roleSummary || "Staff",
-        },
-      };
-    }
-  }
-
-  const feeAccess = await getFeeRegisterAccess(session);
-  if (feeAccess.ok && feeAccess.actor.canRead) {
-    const isPrincipalGrant = feeAccess.actor.permission === "PRINCIPAL_READ";
-    return {
-      ok: true as const,
-      actor: {
-        isAdmin: feeAccess.actor.isAdmin,
-        isPrincipal: isPrincipalGrant,
-        canApprove: true,
-        canEdit: feeAccess.actor.isAdmin || isPrincipalGrant,
-        canDelete: feeAccess.actor.isAdmin || isPrincipalGrant,
-        actorName: feeAccess.actor.actorName,
-        actorRole: feeAccess.actor.actorRole,
-      },
-    };
-  }
-
-  return { ok: false as const, status: 403 };
+  const isPrincipal = isPrincipalRole(authz.teacher?.roleSummary);
+  return {
+    ok: true as const,
+    actor: {
+      isAdmin: false,
+      isPrincipal,
+      canApprove: true,
+      canEdit: true,
+      canDelete: isPrincipal,
+      actorName: authz.teacher?.fullName || "Office Staff",
+      actorRole: authz.teacher?.roleSummary || "Staff",
+    },
+  };
 }
 
 export async function GET() {
@@ -115,7 +91,7 @@ export async function GET() {
     return privateJson(
       {
         error:
-          "Access denied. Only Admin, Principal, Record Section, or Fee Section can view admissions.",
+          "Access denied. Only Admin, Principal, or Record Section can manage admissions.",
       },
       { status: access.status }
     );

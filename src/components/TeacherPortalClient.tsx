@@ -393,8 +393,16 @@ export function TeacherPortalClient({
   useEffect(() => {
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
+    let changed = false;
     if (url.searchParams.get("tab") !== activeTab) {
       url.searchParams.set("tab", activeTab);
+      changed = true;
+    }
+    if (activeTab !== "finance" && url.searchParams.has("hub")) {
+      url.searchParams.delete("hub");
+      changed = true;
+    }
+    if (changed) {
       window.history.replaceState(null, "", url.toString());
     }
   }, [activeTab]);
@@ -551,10 +559,40 @@ export function TeacherPortalClient({
     );
   }, [role, teachers, selectedTeacherId, verifiedTeacherId]);
 
+  const isPrincipalProfile = useMemo(() => {
+    if (!activeTeacher) return false;
+    return /\bprincipal\b/i.test(activeTeacher.roleSummary || "");
+  }, [activeTeacher]);
+
+  const canManageFinance = useMemo(() => {
+    if (!activeTeacher) return false;
+    return /accountant|fee/i.test(activeTeacher.roleSummary || "");
+  }, [activeTeacher]);
+
+  const isRecordProfile = useMemo(() => {
+    if (!activeTeacher) return false;
+    const r = (activeTeacher.roleSummary || "").trim().toLowerCase();
+    return (
+      /record|office|administrative/.test(r) &&
+      !canManageFinance &&
+      !isPrincipalProfile
+    );
+  }, [activeTeacher, canManageFinance, isPrincipalProfile]);
+
   const canAccessSchoolMonitor = useMemo(() => {
     if (!activeTeacher) return false;
-    return /principal|office|admin|record|fee|monitor/i.test(activeTeacher.roleSummary || "");
-  }, [activeTeacher]);
+    return (
+      isPrincipalProfile ||
+      isRecordProfile ||
+      /\bmonitor\b/i.test(activeTeacher.roleSummary || "")
+    );
+  }, [activeTeacher, isPrincipalProfile, isRecordProfile]);
+
+  // STRICT: Only Principal (or Admin previewing Principal) sees All Teachers' Performance.
+  const canViewAllStaffPerformance = isPrincipalProfile;
+
+  // STRICT: Only Principal & Record Section can review/approve New Admissions.
+  const canManageAdmissions = isPrincipalProfile || isRecordProfile;
 
   const resultsAccess = activeTeacher ? awardAccess(activeTeacher.roleSummary) : "none";
   const showResults = resultsAccess !== "none";
@@ -565,24 +603,15 @@ export function TeacherPortalClient({
     ? selectedAwardClass || CLASS_ORDER.find((cls) => cls === ownAwardClass) || CLASS_ORDER[0]
     : ownAwardClass === "None" ? null : ownAwardClass;
 
-  const canManageFinance = useMemo(() => {
-    if (!activeTeacher) return false;
-    return /accountant|fee/i.test(activeTeacher.roleSummary || "");
-  }, [activeTeacher]);
+  // Fee Accountant gets full Accounts & Budget; Principal gets Read-Only view.
+  // Record Section checks Student Fee Clearance cleanly right inside Student 360° & Certificates.
+  const canMonitorFinance = canManageFinance || isPrincipalProfile;
 
-  const canMonitorFinance = useMemo(() => {
-    if (!activeTeacher) return false;
-    const r = (activeTeacher.roleSummary || "").trim().toLowerCase();
-    return (
-      canManageFinance ||
-      /principal|office|admin|record/i.test(r)
-    );
-  }, [activeTeacher, canManageFinance]);
+  // Payroll tab for Fee Accountant (Full) & Principal (Read-Only).
+  // Record Section marks Late/Early/Absent via the 1-tap button on their Desk.
+  const canViewSchoolPayroll = canManageFinance || isPrincipalProfile;
 
-  const canAccessCertificates = useMemo(() => {
-    if (!activeTeacher) return false;
-    return /record|office|administrative/i.test(activeTeacher.roleSummary || "");
-  }, [activeTeacher]);
+  const canAccessCertificates = isRecordProfile;
 
   // Silently warm up lazy tab chunks in the background after initial paint so switching tabs is instant
   useEffect(() => {
@@ -618,15 +647,19 @@ export function TeacherPortalClient({
       const nextSummary = (target.roleSummary || "").toLowerCase();
       if (
         (activeTab === "certificates" &&
-          !/record|office|administrative/.test(nextSummary)) ||
+          (!/record|office|administrative/.test(nextSummary) ||
+            /principal|accountant|fee/.test(nextSummary))) ||
         (activeTab === "monitoring" &&
-          !/principal|office|admin|record|fee|monitor/i.test(nextSummary)) ||
+          !/principal|record|office|administrative|monitor/i.test(nextSummary)) ||
+        (activeTab === "admissions" &&
+          (!/principal|record|office|administrative/i.test(nextSummary) ||
+            /accountant|fee/.test(nextSummary))) ||
         (activeTab === "finance" &&
-          !/accountant|fee|principal|office|admin|record/i.test(nextSummary)) ||
+          !/accountant|fee|principal/i.test(nextSummary)) ||
         (activeTab === "payroll" &&
-          !/principal|office|admin|record|fee|accountant/i.test(nextSummary)) ||
+          !/principal|fee|accountant/i.test(nextSummary)) ||
         (activeTab === "staff-performance" &&
-          !/principal|office|admin|record|fee|accountant/i.test(nextSummary))
+          !/\bprincipal\b/i.test(nextSummary))
       ) {
         setActiveTab("profile");
       }
@@ -1157,10 +1190,10 @@ export function TeacherPortalClient({
                 type="button"
                 onClick={() => setStu360SearchOpen(true)}
                 aria-label="Search Student 360"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-white/20 sm:px-3 sm:text-xs"
+                className="hidden items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-white/20 sm:inline-flex"
               >
                 <Search className="h-3.5 w-3.5 text-amber-300" />
-                <span className="hidden sm:inline">Student 360°</span>
+                <span>Student 360°</span>
               </button>
             )}
             <NotificationBellButton variant="dark" />
@@ -1382,57 +1415,10 @@ export function TeacherPortalClient({
                         }`}
                       >
                         <BarChart3 className="h-3.5 w-3.5" />
-                        School Monitoring ({students.length})
+                        {isRecordProfile ? "Record Desk" : "School Monitoring"} ({students.length})
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab("admissions");
-                        setOfficeMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
-                        activeTab === "admissions"
-                          ? "bg-[#0F2942] text-amber-300"
-                          : "hover:bg-slate-100"
-                      }`}
-                    >
-                      <UserPlus className="h-3.5 w-3.5" />
-                      Admissions
-                    </button>
-                    {canMonitorFinance && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab("finance");
-                          setOfficeMenuOpen(false);
-                        }}
-                        className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
-                          activeTab === "finance"
-                            ? "bg-[#0F2942] text-amber-300"
-                            : "hover:bg-slate-100"
-                        }`}
-                      >
-                        <Wallet className="h-3.5 w-3.5" />
-                        {canManageFinance ? "Accounts & Budget" : "Finance Monitor"}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab("payroll");
-                        setOfficeMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
-                        activeTab === "payroll"
-                          ? "bg-[#0F2942] text-amber-300"
-                          : "hover:bg-slate-100"
-                      }`}
-                    >
-                      <Banknote className="h-3.5 w-3.5" />
-                      School Payroll
-                    </button>
-                    {canAccessSchoolMonitor && (
+                    {canViewAllStaffPerformance && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1449,6 +1435,57 @@ export function TeacherPortalClient({
                         Staff Performance
                       </button>
                     )}
+                    {canManageAdmissions && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("admissions");
+                          setOfficeMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                          activeTab === "admissions"
+                            ? "bg-[#0F2942] text-amber-300"
+                            : "hover:bg-slate-100"
+                        }`}
+                      >
+                        <UserPlus className="h-3.5 w-3.5" />
+                        Admissions
+                      </button>
+                    )}
+                    {canMonitorFinance && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("finance");
+                          setOfficeMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                          activeTab === "finance"
+                            ? "bg-[#0F2942] text-amber-300"
+                            : "hover:bg-slate-100"
+                        }`}
+                      >
+                        <Wallet className="h-3.5 w-3.5" />
+                        {canManageFinance ? "Accounts & Budget" : "Fees & Budget (View)"}
+                      </button>
+                    )}
+                    {canViewSchoolPayroll && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("payroll");
+                          setOfficeMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                          activeTab === "payroll"
+                            ? "bg-[#0F2942] text-amber-300"
+                            : "hover:bg-slate-100"
+                        }`}
+                      >
+                        <Banknote className="h-3.5 w-3.5" />
+                        {canManageFinance ? "School Payroll" : "School Payroll (View)"}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -1456,277 +1493,345 @@ export function TeacherPortalClient({
           </div>
         </div>
 
-        {/* Mobile Drawer Menu */}
+        {/* Compact Grouped Mobile Drawer Menu (Zero Duplicates, Strictly Role-Scoped!) */}
         {mobileMenuOpen && (
-          <div className="border-t border-white/10 bg-[#0B2034] px-4 py-3 md:hidden">
-            <div className="flex flex-col gap-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("profile");
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                  activeTab === "profile"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-slate-200 hover:bg-white/10"
-                }`}
-              >
-                <LayoutDashboard className="h-4 w-4" />
-                Dashboard
-              </button>
-              {canAccessSchoolMonitor && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("monitoring");
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                    activeTab === "monitoring"
-                      ? "bg-amber-500 text-[#0F2942]"
-                      : "text-amber-300 hover:bg-white/10"
-                  }`}
-                >
-                  <BarChart3 className="h-4 w-4" />
-                  School Monitoring ({students.length})
-                </button>
+          <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-[#0B2034] px-3.5 py-3 shadow-2xl md:hidden">
+            <div className="space-y-3">
+              {/* Group 1: School & Office (Only for Principal, Record Section, Fee Section) */}
+              {(canAccessSchoolMonitor || canMonitorFinance) && (
+                <div>
+                  <p className="px-2.5 pb-1 text-[10px] font-extrabold tracking-widest text-amber-300/80 uppercase">
+                    {isPrincipalProfile
+                      ? "Principal Office"
+                      : isRecordProfile
+                        ? "Record Office"
+                        : "Accounts Office"}
+                  </p>
+                  <div className="grid grid-cols-1 gap-0.5">
+                    {canAccessSchoolMonitor && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("monitoring");
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                          activeTab === "monitoring"
+                            ? "bg-amber-500 text-[#0F2942]"
+                            : "text-amber-200 hover:bg-white/10"
+                        }`}
+                      >
+                        <BarChart3 className="h-4 w-4 shrink-0" />
+                        <span>
+                          {isRecordProfile ? "Record Desk" : "School Monitor"} ({students.length})
+                        </span>
+                      </button>
+                    )}
+                    {canViewAllStaffPerformance && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("staff-performance");
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                          activeTab === "staff-performance"
+                            ? "bg-amber-500 text-[#0F2942]"
+                            : "text-amber-200 hover:bg-white/10"
+                        }`}
+                      >
+                        <TrendingUp className="h-4 w-4 shrink-0" />
+                        <span>Staff Performance</span>
+                      </button>
+                    )}
+                    {canAccessCertificates && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("certificates");
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                          activeTab === "certificates"
+                            ? "bg-amber-500 text-[#0F2942]"
+                            : "text-amber-200 hover:bg-white/10"
+                        }`}
+                      >
+                        <FileCheck2 className="h-4 w-4 shrink-0" />
+                        <span>Certificates Queue</span>
+                      </button>
+                    )}
+                    {canManageAdmissions && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("admissions");
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                          activeTab === "admissions"
+                            ? "bg-amber-500 text-[#0F2942]"
+                            : "text-amber-200 hover:bg-white/10"
+                        }`}
+                      >
+                        <UserPlus className="h-4 w-4 shrink-0" />
+                        <span>New Admissions</span>
+                      </button>
+                    )}
+                    {canMonitorFinance && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("finance");
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                          activeTab === "finance"
+                            ? "bg-amber-500 text-[#0F2942]"
+                            : "text-emerald-300 hover:bg-white/10"
+                        }`}
+                      >
+                        <Wallet className="h-4 w-4 shrink-0" />
+                        <span>
+                          {canManageFinance ? "Fees & Budget" : "Fees & Budget (View)"}
+                        </span>
+                      </button>
+                    )}
+                    {canViewSchoolPayroll && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("payroll");
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                          activeTab === "payroll"
+                            ? "bg-amber-500 text-[#0F2942]"
+                            : "text-amber-200 hover:bg-white/10"
+                        }`}
+                      >
+                        <Banknote className="h-4 w-4 shrink-0" />
+                        <span>
+                          {canManageFinance ? "School Payroll" : "School Payroll (View)"}
+                        </span>
+                      </button>
+                    )}
+                    {showResults && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("award-roll");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "award-roll"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-slate-200 hover:bg-white/10"
+                          }`}
+                        >
+                          <ClipboardList className="h-4 w-4 shrink-0" />
+                          <span>Award Rolls {monitorResults ? "(View)" : ""}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("marks-cards");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "marks-cards"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-slate-200 hover:bg-white/10"
+                          }`}
+                        >
+                          <Award className="h-4 w-4 shrink-0" />
+                          <span>Marks Cards</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("approvals");
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                  activeTab === "approvals"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-slate-200 hover:bg-white/10"
-                }`}
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                Pending Approvals ({pendingForMyClass.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("students");
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                  activeTab === "students"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-slate-200 hover:bg-white/10"
-                }`}
-              >
-                <Search className="h-4 w-4" />
-                Student Lookup ({assignedStudentsCount})
-              </button>
-              {showResults && (
-                <>
+
+              {/* Group 2: My Personal Desk */}
+              <div>
+                <p className="px-2.5 pb-1 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">
+                  My Personal Desk
+                </p>
+                <div className="grid grid-cols-1 gap-0.5">
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTab("award-roll");
+                      setActiveTab("profile");
                       setMobileMenuOpen(false);
                     }}
-                    className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                      activeTab === "award-roll"
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                      activeTab === "profile"
                         ? "bg-amber-500 text-[#0F2942]"
                         : "text-slate-200 hover:bg-white/10"
                     }`}
                   >
-                    <ClipboardList className="h-4 w-4" />
-                    Award Roll
-                    {!monitorResults && activeTeacher?.formTeacherClass
-                      ? ` (${activeTeacher.formTeacherClass})`
-                      : ""}
+                    <LayoutDashboard className="h-4 w-4 shrink-0" />
+                    <span>Home (My Profile)</span>
+                  </button>
+                  {!canAccessSchoolMonitor && !canMonitorFinance && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("students");
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                          activeTab === "students"
+                            ? "bg-amber-500 text-[#0F2942]"
+                            : "text-slate-200 hover:bg-white/10"
+                        }`}
+                      >
+                        <Search className="h-4 w-4 shrink-0" />
+                        <span>My Class Students ({assignedStudentsCount})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("approvals");
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                          activeTab === "approvals"
+                            ? "bg-amber-500 text-[#0F2942]"
+                            : "text-slate-200 hover:bg-white/10"
+                        }`}
+                      >
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span>ID Approvals ({pendingForMyClass.length})</span>
+                      </button>
+                      {showResults && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab("award-roll");
+                              setMobileMenuOpen(false);
+                            }}
+                            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                              activeTab === "award-roll"
+                                ? "bg-amber-500 text-[#0F2942]"
+                                : "text-slate-200 hover:bg-white/10"
+                            }`}
+                          >
+                            <ClipboardList className="h-4 w-4 shrink-0" />
+                            <span>Award Roll</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab("marks-cards");
+                              setMobileMenuOpen(false);
+                            }}
+                            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                              activeTab === "marks-cards"
+                                ? "bg-amber-500 text-[#0F2942]"
+                                : "text-slate-200 hover:bg-white/10"
+                            }`}
+                          >
+                            <Award className="h-4 w-4 shrink-0" />
+                            <span>Marks Cards</span>
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("homework");
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                      activeTab === "homework"
+                        ? "bg-amber-500 text-[#0F2942]"
+                        : "text-slate-200 hover:bg-white/10"
+                    }`}
+                  >
+                    <BookOpen className="h-4 w-4 shrink-0" />
+                    <span>Homework</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTab("marks-cards");
+                      setActiveTab("leave");
                       setMobileMenuOpen(false);
                     }}
-                    className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                      activeTab === "marks-cards"
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                      activeTab === "leave"
                         ? "bg-amber-500 text-[#0F2942]"
-                        : "text-amber-300 hover:bg-white/10"
+                        : "text-slate-200 hover:bg-white/10"
                     }`}
                   >
-                    <Award className="h-4 w-4" />
-                    Marks Cards
+                    <CalendarCheck2 className="h-4 w-4 shrink-0" />
+                    <span>{isPrincipalProfile ? "Leave & Approvals" : "My Leave"}</span>
+                    {pendingLeavesCount > 0 && isPrincipalProfile && (
+                      <span className="ml-auto rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                        {pendingLeavesCount}
+                      </span>
+                    )}
                   </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("homework");
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                  activeTab === "homework"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-slate-200 hover:bg-white/10"
-                }`}
-              >
-                <BookOpen className="h-4 w-4" />
-                Homework
-              </button>
-              {canAccessCertificates && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("certificates");
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                    activeTab === "certificates"
-                      ? "bg-amber-500 text-[#0F2942]"
-                      : "text-slate-200 hover:bg-white/10"
-                  }`}
-                >
-                  <FileCheck2 className="h-4 w-4" />
-                  Certificates
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("leave");
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                  activeTab === "leave"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-slate-200 hover:bg-white/10"
-                }`}
-              >
-                <CalendarCheck2 className="h-4 w-4" />
-                Leave
-                {pendingLeavesCount > 0 && (
-                  <span className="ml-auto rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                    {pendingLeavesCount}
-                  </span>
-                )}
-              </button>
-              {(canAccessSchoolMonitor || canMonitorFinance) && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("admissions")}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                  activeTab === "admissions"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-amber-200 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                Admissions
-              </button>
-            )}
-            {canMonitorFinance && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("finance");
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                    activeTab === "finance"
-                      ? "bg-amber-500 text-[#0F2942]"
-                      : "text-emerald-300 hover:bg-white/10"
-                  }`}
-                >
-                  <Wallet className="h-4 w-4" />
-                  {canManageFinance ? "Accounts & Budget" : "Finance Monitor"}
-                </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("salary");
-                setMobileMenuOpen(false);
-              }}
-              className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                activeTab === "salary"
-                  ? "bg-amber-500 text-[#0F2942]"
-                  : "text-slate-200 hover:bg-white/10"
-              }`}
-            >
-              <Banknote className="h-4 w-4" />
-              My Salary
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("performance");
-                setMobileMenuOpen(false);
-              }}
-              className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                activeTab === "performance"
-                  ? "bg-amber-500 text-[#0F2942]"
-                  : "text-slate-200 hover:bg-white/10"
-              }`}
-            >
-              <TrendingUp className="h-4 w-4" />
-              My Performance
-            </button>
-            {(canAccessSchoolMonitor || canMonitorFinance) && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("payroll");
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                    activeTab === "payroll"
-                      ? "bg-amber-500 text-[#0F2942]"
-                      : "text-amber-200 hover:bg-white/10"
-                  }`}
-                >
-                  <Banknote className="h-4 w-4" />
-                  School Payroll
-                </button>
-                {canAccessSchoolMonitor && (
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTab("staff-performance");
+                      setActiveTab("salary");
                       setMobileMenuOpen(false);
                     }}
-                    className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold ${
-                      activeTab === "staff-performance"
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                      activeTab === "salary"
                         ? "bg-amber-500 text-[#0F2942]"
-                        : "text-amber-200 hover:bg-white/10"
+                        : "text-slate-200 hover:bg-white/10"
                     }`}
                   >
-                    <TrendingUp className="h-4 w-4" />
-                    Staff Performance
+                    <Banknote className="h-4 w-4 shrink-0" />
+                    <span>My Salary Slip</span>
                   </button>
-                )}
-              </>
-            )}
-              <Link
-                href="/"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-2.5 rounded-xl border border-white/15 px-3.5 py-2.5 text-left text-sm font-semibold text-slate-200 hover:bg-white/10"
-              >
-                <ArrowUpRight className="h-4 w-4 text-amber-300" />
-                Student / Main Website
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  handleLogout();
-                }}
-                className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold text-slate-200 hover:bg-white/10 hover:text-white"
-              >
-                <LogOut className="h-4 w-4" />
-                Sign Out
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("performance");
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                      activeTab === "performance"
+                        ? "bg-amber-500 text-[#0F2942]"
+                        : "text-slate-200 hover:bg-white/10"
+                    }`}
+                  >
+                    <TrendingUp className="h-4 w-4 shrink-0" />
+                    <span>My Performance</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 border-t border-white/10 pt-2.5">
+                <Link
+                  href="/"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+                >
+                  <ArrowUpRight className="h-3.5 w-3.5 text-amber-300" />
+                  Main Site
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-500/20 px-3 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/30"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign Out
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1901,137 +2006,9 @@ export function TeacherPortalClient({
                 const classStudentCount = ownClass
                   ? students.filter((s) => s.currentClass.trim() === ownClass).length
                   : students.length;
-                const quickTiles: {
-                  key: string;
-                  label: string;
-                  sub: string;
-                  icon: typeof BookOpen;
-                  color: string;
-                  onClick: () => void;
-                }[] = [
-                  {
-                    key: "students",
-                    label: "Students",
-                    sub: ownClass
-                      ? `Class ${ownClass} (${classStudentCount}) • View & search profiles`
-                      : "Search & view student profiles",
-                    icon: Search,
-                    color: "bg-[#0F2942] text-amber-400",
-                    onClick: () => setActiveTab("students"),
-                  },
-                  {
-                    key: "award-roll",
-                    label: "Award Roll",
-                    sub: monitorResults ? "View marks by class and exam" : "Enter & submit class exam marks",
-                    icon: ClipboardList,
-                    color: "bg-indigo-600 text-white",
-                    onClick: () => setActiveTab("award-roll"),
-                  },
-                  {
-                    key: "marks-cards",
-                    label: "Marks Cards",
-                    sub: "Generate & print report cards",
-                    icon: Award,
-                    color: "bg-amber-500 text-[#0F2942]",
-                    onClick: () => setActiveTab("marks-cards"),
-                  },
-                  {
-                    key: "homework",
-                    label: "Daily Homework",
-                    sub: "Post class work & assignments",
-                    icon: BookOpen,
-                    color: "bg-emerald-600 text-white",
-                    onClick: () => setActiveTab("homework"),
-                  },
-                  {
-                    key: "salary",
-                    label: "My Salary & Slip",
-                    sub: "Monthly pay, cuts & payslip",
-                    icon: Wallet,
-                    color: "bg-teal-600 text-white",
-                    onClick: () => setActiveTab("salary"),
-                  },
-                  {
-                    key: "performance",
-                    label: "My Performance",
-                    sub: "Exam results & punctuality",
-                    icon: TrendingUp,
-                    color: "bg-sky-700 text-white",
-                    onClick: () => setActiveTab("performance"),
-                  },
-                  {
-                    key: "leave",
-                    label: "Leave Desk",
-                    sub: "Apply for leave or track status",
-                    icon: CalendarCheck2,
-                    color: "bg-rose-600 text-white",
-                    onClick: () => setActiveTab("leave"),
-                  },
-                ];
 
-                if (canAccessCertificates) {
-                  quickTiles.push({
-                    key: "certificates",
-                    label: "Certificates",
-                    sub: "Verify & issue student certificates",
-                    icon: FileCheck2,
-                    color: "bg-purple-600 text-white",
-                    onClick: () => setActiveTab("certificates"),
-                  });
-                }
-                if (canAccessSchoolMonitor || canMonitorFinance) {
-                  quickTiles.push({
-                    key: "admissions",
-                    label: "Admissions",
-                    sub: "Review & approve new forms",
-                    icon: UserPlus,
-                    color: "bg-cyan-600 text-white",
-                    onClick: () => setActiveTab("admissions"),
-                  });
-                }
-                if (canMonitorFinance) {
-                  quickTiles.push({
-                    key: "finance",
-                    label: "Fees & Budget",
-                    sub: canManageFinance
-                      ? "Collect fees & manage expenses"
-                      : "Monitor accounts & fee status",
-                    icon: Banknote,
-                    color: "bg-amber-600 text-white",
-                    onClick: () => setActiveTab("finance"),
-                  });
-                }
-                if (canAccessSchoolMonitor || canMonitorFinance) {
-                  quickTiles.push({
-                    key: "payroll",
-                    label: "Staff Payroll",
-                    sub: canManageFinance
-                      ? "Set salaries, half-day & pay sheet"
-                      : "Mark half-day & view pay sheet",
-                    icon: Wallet,
-                    color: "bg-emerald-700 text-white",
-                    onClick: () => setActiveTab("payroll"),
-                  });
-                }
-                if (canAccessSchoolMonitor) {
-                  quickTiles.push({
-                    key: "monitoring",
-                    label: "School Monitor",
-                    sub: "Live school strength & logs",
-                    icon: BarChart3,
-                    color: "bg-blue-700 text-white",
-                    onClick: () => setActiveTab("monitoring"),
-                  });
-                  quickTiles.push({
-                    key: "staff-performance",
-                    label: "Staff Performance",
-                    sub: "Teacher results & punctuality",
-                    icon: TrendingUp,
-                    color: "bg-indigo-700 text-white",
-                    onClick: () => setActiveTab("staff-performance"),
-                  });
-                }
-
+                // Keep Home Tab strictly personal & clutter-free for every role!
+                // Office/Monitor modules live cleanly in their dedicated tabs (no 12-button rush on Home).
                 return (
                   <>
                     <div className="no-print grid grid-cols-2 gap-2.5 lg:grid-cols-4">
@@ -2042,7 +2019,7 @@ export function TeacherPortalClient({
                       >
                         <div className="flex w-full items-center justify-between gap-2">
                           <span className="text-[11px] font-semibold text-slate-500">
-                            {ownClass ? "My Class" : "Classes"}
+                            {ownClass ? "My Class" : "My Classes"}
                           </span>
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
                             <BookOpen className="h-3.5 w-3.5" />
@@ -2051,7 +2028,7 @@ export function TeacherPortalClient({
                         <p className="mt-1.5 truncate text-sm font-extrabold text-[#0F2942]">
                           {ownClass
                             ? `Class ${ownClass}`
-                            : activeTeacher.classesTaught || "All Classes"}
+                            : activeTeacher.classesTaught || "Assigned"}
                         </p>
                         <p className="mt-0.5 text-[11px] font-bold text-sky-700">
                           {classStudentCount} Students →
@@ -2060,26 +2037,22 @@ export function TeacherPortalClient({
 
                       <button
                         type="button"
-                        onClick={() => setActiveTab("approvals")}
+                        onClick={() => setActiveTab("performance")}
                         className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
                         <div className="flex w-full items-center justify-between gap-2">
                           <span className="text-[11px] font-semibold text-slate-500">
-                            Approvals
+                            My Performance
                           </span>
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
+                            <TrendingUp className="h-3.5 w-3.5" />
                           </span>
                         </div>
                         <p className="mt-1.5 text-sm font-extrabold text-[#0F2942]">
-                          {pendingStudents.length} Pending
+                          Marks &amp; Punctuality
                         </p>
-                        <p
-                          className={`mt-0.5 text-[11px] font-bold ${
-                            pendingStudents.length > 0 ? "text-amber-700" : "text-emerald-700"
-                          }`}
-                        >
-                          {pendingStudents.length > 0 ? "Review Requests →" : "All Clear ✓"}
+                        <p className="mt-0.5 text-[11px] font-bold text-indigo-700">
+                          View Progress →
                         </p>
                       </button>
 
@@ -2118,7 +2091,7 @@ export function TeacherPortalClient({
                           </span>
                         </div>
                         <p className="mt-1.5 text-sm font-extrabold text-[#0F2942]">
-                          {pendingLeavesCount > 0
+                          {isPrincipalProfile && pendingLeavesCount > 0
                             ? `${pendingLeavesCount} To Approve`
                             : "Apply / Status"}
                         </p>
@@ -2128,46 +2101,60 @@ export function TeacherPortalClient({
                       </button>
                     </div>
 
-                    {/* Quick Workspace Modules */}
-                    <div className="no-print rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-                      <div className="mb-3">
-                        <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                          Quick Workspace
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Tap any tool below to open it directly
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                        {quickTiles.map((tile) => {
-                          if (!showResults && (tile.key === "award-roll" || tile.key === "marks-cards")) return null;
-                          const Icon = tile.icon;
-                          return (
-                            <button
-                              key={tile.key}
-                              type="button"
-                              onClick={tile.onClick}
-                              className="group flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 text-left transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-xs active:scale-[0.99]"
-                            >
-                              <span
-                                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl shadow-2xs ${tile.color}`}
-                              >
-                                <Icon className="h-5 w-5" />
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <p className="text-sm font-extrabold text-[#0F2942]">
-                                  {tile.label}
-                                </p>
-                                <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
-                                  {tile.sub}
-                                </p>
-                              </div>
-                              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
-                            </button>
-                          );
-                        })}
-                      </div>
+                    {/* Clean Personal Shortcuts (Max 4 items — Zero Office Clutter!) */}
+                    <div className="no-print grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      {ownClass && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("approvals")}
+                          className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]/40"
+                        >
+                          <span className="flex items-center gap-2">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                            <span>ID Approvals</span>
+                          </span>
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                            {pendingForMyClass.length}
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("homework")}
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]/40"
+                      >
+                        <span className="flex items-center gap-2">
+                          <BookOpen className="h-4 w-4 text-emerald-600" />
+                          <span>Homework</span>
+                        </span>
+                        <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                      </button>
+                      {showResults && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("award-roll")}
+                          className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]/40"
+                        >
+                          <span className="flex items-center gap-2">
+                            <ClipboardList className="h-4 w-4 text-indigo-600" />
+                            <span>Award Roll</span>
+                          </span>
+                          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                        </button>
+                      )}
+                      {canAccessSchoolMonitor && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("monitoring")}
+                          className="flex items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-left text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-amber-100"
+                        >
+                          <span className="flex items-center gap-2">
+                            <BarChart3 className="h-4 w-4 text-amber-700" />
+                            <span>{isRecordProfile ? "Record Desk" : "School Monitor"}</span>
+                          </span>
+                          <ChevronRight className="h-3.5 w-3.5 text-amber-700" />
+                        </button>
+                      )}
                     </div>
                   </>
                 );
@@ -2939,11 +2926,10 @@ export function TeacherPortalClient({
         </>
       )}
 
-      {/* TAB: School Accounts, Fees & Daily Budget (Accountant + Principal/Office Monitoring) */}
-      {activeTab === "admissions" &&
-        (canAccessSchoolMonitor || canMonitorFinance) && (
-          <AdmissionsManagerClient />
-        )}
+      {/* TAB: New Admissions (Principal & Record Section ONLY — Never Normal Teachers or Fee Accountant!) */}
+      {activeTab === "admissions" && canManageAdmissions && (
+        <AdmissionsManagerClient />
+      )}
 
       {activeTab === "finance" && canMonitorFinance && (
         <AdminFeesBudgetHub readOnly={!canManageFinance} />
@@ -2958,17 +2944,16 @@ export function TeacherPortalClient({
         </div>
       )}
 
-      {activeTab === "payroll" &&
-        (canAccessSchoolMonitor || canMonitorFinance) && (
-          <div className="mb-20">
-            <TeacherSalaryPanel
-              mode="manage"
-              previewRoleSummary={
-                role === "admin" ? activeTeacher?.roleSummary : undefined
-              }
-            />
-          </div>
-        )}
+      {activeTab === "payroll" && canViewSchoolPayroll && (
+        <div className="mb-20">
+          <TeacherSalaryPanel
+            mode="manage"
+            previewRoleSummary={
+              role === "admin" ? activeTeacher?.roleSummary : undefined
+            }
+          />
+        </div>
+      )}
 
       {activeTab === "performance" && (
         <div className="mb-20">
@@ -2979,7 +2964,7 @@ export function TeacherPortalClient({
         </div>
       )}
 
-      {activeTab === "staff-performance" && canAccessSchoolMonitor && (
+      {activeTab === "staff-performance" && canViewAllStaffPerformance && (
         <div className="mb-20">
           <TeacherPerformanceDashboard mode="manage" />
         </div>
@@ -4138,164 +4123,227 @@ export function TeacherPortalClient({
         readOnly={role !== "admin"}
       />
 
-      {/* Mobile Native-Style Bottom Navigation Bar */}
+      {/* Role-Specific Mobile Native Bottom Navigation Bar (Zero Double-Highlight, Zero Rush!) */}
       <nav
         aria-label="Teacher Mobile Navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-1.5 pt-1.5 pb-2 shadow-[0_-4px_20px_rgba(15,41,66,0.08)] backdrop-blur-md md:hidden"
       >
-        <div className={`mx-auto grid max-w-md gap-1 ${showResults ? "grid-cols-5" : "grid-cols-4"}`}>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("profile");
-              setMobileMenuOpen(false);
-            }}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
-              activeTab === "profile"
-                ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                : "text-slate-500 active:bg-slate-100"
-            }`}
-          >
-            <LayoutDashboard className={`h-4 w-4 ${activeTab === "profile" ? "text-amber-400" : "text-slate-500"}`} />
-            <span className="truncate">Home</span>
-          </button>
+        {(() => {
+          type BottomTabItem = {
+            id: string;
+            label: string;
+            icon: typeof LayoutDashboard;
+            active: boolean;
+            badge?: number;
+            onClick: () => void;
+          };
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab(canAccessSchoolMonitor ? "monitoring" : "students");
-              setMobileMenuOpen(false);
-            }}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
-              activeTab === "monitoring" || activeTab === "students"
-                ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                : "text-slate-500 active:bg-slate-100"
-            }`}
-          >
-            {canAccessSchoolMonitor ? (
-              <BarChart3
-                className={`h-4 w-4 ${
-                  activeTab === "monitoring" ? "text-amber-400" : "text-slate-500"
-                }`}
-              />
-            ) : (
-              <Search
-                className={`h-4 w-4 ${
-                  activeTab === "students" ? "text-amber-400" : "text-slate-500"
-                }`}
-              />
-            )}
-            <span className="truncate">
-              {canAccessSchoolMonitor ? "Monitor" : "Students"}
-            </span>
-          </button>
-
-          {canMonitorFinance ? (
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("finance");
+          const navTabs: BottomTabItem[] = [
+            {
+              id: "home",
+              label: "Home",
+              icon: LayoutDashboard,
+              active: activeTab === "profile",
+              onClick: () => {
+                setActiveTab("profile");
                 setMobileMenuOpen(false);
-              }}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
-                activeTab === "finance"
-                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "text-slate-500 active:bg-slate-100"
-              }`}
-            >
-              <Wallet
-                className={`h-4 w-4 ${activeTab === "finance" ? "text-amber-400" : "text-slate-500"}`}
-              />
-              <span className="truncate">Accounts</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("approvals");
-                setMobileMenuOpen(false);
-              }}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
-                activeTab === "approvals"
-                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "text-slate-500 active:bg-slate-100"
-              }`}
-            >
-              <CheckCircle2
-                className={`h-4 w-4 ${activeTab === "approvals" ? "text-amber-400" : "text-slate-500"}`}
-              />
-              <span className="truncate">Approvals</span>
-              {pendingForMyClass.length > 0 && (
-                <span className="absolute top-0.5 right-2 rounded-full bg-amber-500 px-1 text-[9px] font-extrabold text-[#0F2942]">
-                  {pendingForMyClass.length}
-                </span>
-              )}
-            </button>
-          )}
+              },
+            },
+          ];
 
-          {showResults && (
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("award-roll");
-                setMobileMenuOpen(false);
-              }}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
-                activeTab === "award-roll" || activeTab === "marks-cards"
-                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "text-slate-500 active:bg-slate-100"
-              }`}
-            >
-              <ClipboardList
-                className={`h-4 w-4 ${
-                  activeTab === "award-roll" || activeTab === "marks-cards"
-                    ? "text-amber-400"
-                    : "text-slate-500"
-                }`}
-              />
-              <span className="truncate">Results</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            data-more-toggle="true"
-            onClick={() => {
-              const willOpen = !mobileMenuOpen;
-              setMobileMenuOpen(willOpen);
-              if (willOpen) {
-                window.scrollTo({ top: 0, behavior: "smooth" });
+          if (isPrincipalProfile) {
+            navTabs.push(
+              {
+                id: "monitor",
+                label: "Monitor",
+                icon: BarChart3,
+                active: activeTab === "monitoring",
+                onClick: () => {
+                  setActiveTab("monitoring");
+                  setMobileMenuOpen(false);
+                },
+              },
+              {
+                id: "staff",
+                label: "Staff",
+                icon: TrendingUp,
+                active: activeTab === "staff-performance",
+                onClick: () => {
+                  setActiveTab("staff-performance");
+                  setMobileMenuOpen(false);
+                },
+              },
+              {
+                id: "results",
+                label: "Results",
+                icon: ClipboardList,
+                active: activeTab === "award-roll" || activeTab === "marks-cards",
+                onClick: () => {
+                  setActiveTab("award-roll");
+                  setMobileMenuOpen(false);
+                },
               }
-            }}
-            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
-              mobileMenuOpen ||
-              activeTab === "homework" ||
-              activeTab === "leave" ||
-              activeTab === "admissions" ||
-              activeTab === "monitoring"
-                ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                : "text-slate-500 active:bg-slate-100"
-            }`}
-          >
-            <Menu
-              className={`h-4 w-4 ${
-                mobileMenuOpen ||
-                activeTab === "homework" ||
-                activeTab === "leave" ||
-                activeTab === "admissions" ||
-                activeTab === "monitoring"
-                  ? "text-amber-400"
-                  : "text-slate-500"
-              }`}
-            />
-            <span className="truncate">More</span>
-            {pendingLeavesCount > 0 && (
-              <span className="absolute top-0.5 right-2 rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
-                {pendingLeavesCount}
-              </span>
-            )}
-          </button>
-        </div>
+            );
+          } else if (isRecordProfile) {
+            navTabs.push(
+              {
+                id: "records",
+                label: "Records",
+                icon: BarChart3,
+                active: activeTab === "monitoring",
+                onClick: () => {
+                  setActiveTab("monitoring");
+                  setMobileMenuOpen(false);
+                },
+              },
+              {
+                id: "certificates",
+                label: "Certs",
+                icon: FileCheck2,
+                active: activeTab === "certificates",
+                onClick: () => {
+                  setActiveTab("certificates");
+                  setMobileMenuOpen(false);
+                },
+              },
+              {
+                id: "admissions",
+                label: "Admissions",
+                icon: UserPlus,
+                active: activeTab === "admissions",
+                onClick: () => {
+                  setActiveTab("admissions");
+                  setMobileMenuOpen(false);
+                },
+              }
+            );
+          } else if (canManageFinance) {
+            navTabs.push(
+              {
+                id: "accounts",
+                label: "Accounts",
+                icon: Wallet,
+                active: activeTab === "finance",
+                onClick: () => {
+                  setActiveTab("finance");
+                  setMobileMenuOpen(false);
+                },
+              },
+              {
+                id: "payroll",
+                label: "Payroll",
+                icon: Banknote,
+                active: activeTab === "payroll",
+                onClick: () => {
+                  setActiveTab("payroll");
+                  setMobileMenuOpen(false);
+                },
+              }
+            );
+          } else {
+            navTabs.push(
+              {
+                id: "students",
+                label: "Students",
+                icon: Search,
+                active: activeTab === "students",
+                onClick: () => {
+                  setActiveTab("students");
+                  setMobileMenuOpen(false);
+                },
+              },
+              {
+                id: "approvals",
+                label: "Approvals",
+                icon: CheckCircle2,
+                active: activeTab === "approvals",
+                badge: pendingForMyClass.length > 0 ? pendingForMyClass.length : undefined,
+                onClick: () => {
+                  setActiveTab("approvals");
+                  setMobileMenuOpen(false);
+                },
+              }
+            );
+            if (showResults) {
+              navTabs.push({
+                id: "results",
+                label: "Results",
+                icon: ClipboardList,
+                active: activeTab === "award-roll" || activeTab === "marks-cards",
+                onClick: () => {
+                  setActiveTab("award-roll");
+                  setMobileMenuOpen(false);
+                },
+              });
+            }
+          }
+
+          const anyPrimaryActive = navTabs.some((t) => t.active);
+          const moreActive = mobileMenuOpen || !anyPrimaryActive;
+          const colsClass =
+            navTabs.length + 1 === 5 ? "grid-cols-5" : "grid-cols-4";
+
+          return (
+            <div className={`mx-auto grid max-w-md gap-1 ${colsClass}`}>
+              {navTabs.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={item.onClick}
+                    className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+                      item.active
+                        ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                        : "text-slate-500 active:bg-slate-100"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 ${
+                        item.active ? "text-amber-400" : "text-slate-500"
+                      }`}
+                    />
+                    <span className="truncate">{item.label}</span>
+                    {item.badge !== undefined && (
+                      <span className="absolute top-0.5 right-2 rounded-full bg-amber-500 px-1 text-[9px] font-extrabold text-[#0F2942]">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                data-more-toggle="true"
+                onClick={() => {
+                  const willOpen = !mobileMenuOpen;
+                  setMobileMenuOpen(willOpen);
+                  if (willOpen) {
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                }}
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+                  moreActive
+                    ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                    : "text-slate-500 active:bg-slate-100"
+                }`}
+              >
+                <Menu
+                  className={`h-4 w-4 ${
+                    moreActive ? "text-amber-400" : "text-slate-500"
+                  }`}
+                />
+                <span className="truncate">More</span>
+                {isPrincipalProfile && pendingLeavesCount > 0 && (
+                  <span className="absolute top-0.5 right-2 rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
+                    {pendingLeavesCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          );
+        })()}
       </nav>
       {showResults && progressStudent && (
         <StudentProgressModal

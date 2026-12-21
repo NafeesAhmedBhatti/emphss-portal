@@ -2,8 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson } from "@/lib/http";
 import {
+  canViewAllStaffPerformance,
   getAuthorizedTeacher,
-  hasSchoolWideMonitoringAccess,
 } from "@/lib/teacher-authz";
 import { computeTeachersPerformance } from "@/lib/teacher-performance";
 
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const canViewAll = hasSchoolWideMonitoringAccess(authz);
+  const canViewAll = canViewAllStaffPerformance(authz);
   const { searchParams } = new URL(request.url);
   const rawMonth = (searchParams.get("month") || "").trim();
   const billingMonth = /^\d{4}-\d{2}$/.test(rawMonth)

@@ -138,11 +138,17 @@ export async function GET(
         const subjectRows = subjects.map((sub) => {
           const raw = stuMarks[sub] ?? "";
           const num = Number(raw);
-          if (!Number.isNaN(num) && raw !== "") {
+          const hasNum = !Number.isNaN(num) && raw.trim() !== "";
+          if (hasNum) {
             obtained += num;
             maxTotal += roll.maxMarksPerSubject;
           }
-          return { subject: sub, marks: raw || "—" };
+          return {
+            subject: sub,
+            marks: raw || "—",
+            numericMark: hasNum ? num : null,
+            maxMarks: roll.maxMarksPerSubject,
+          };
         });
         const pct = maxTotal > 0 ? Math.round((obtained / maxTotal) * 100) : 0;
         return {
@@ -150,6 +156,7 @@ export async function GET(
           examName: roll.examName,
           session: roll.session,
           isPublished: roll.isPublished,
+          maxMarksPerSubject: roll.maxMarksPerSubject,
           obtained,
           maxTotal,
           pct,

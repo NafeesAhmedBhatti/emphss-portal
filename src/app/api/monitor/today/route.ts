@@ -13,11 +13,9 @@ function todayIst(): string {
   return ist.toISOString().slice(0, 10);
 }
 
-// 30-second in-memory cache: several monitor users refreshing together
-// share one set of queries instead of each burning server CPU.
 let todayCache: { ts: number; date: string; payload: unknown } | null = null;
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await getSession();
   if (!session) {
     return privateJson({ error: "Unauthorized." }, { status: 401 });
@@ -27,10 +25,19 @@ export async function GET() {
     return privateJson({ error: "Monitor access required." }, { status: 403 });
   }
 
+  const { searchParams } = new URL(request.url);
+  const bypassCache = searchParams.get("fresh") === "1";
+
   const date = todayIst();
-  if (todayCache && todayCache.date === date && Date.now() - todayCache.ts < 30_000) {
+  if (
+    !bypassCache &&
+    todayCache &&
+    todayCache.date === date &&
+    Date.now() - todayCache.ts < 30_000
+  ) {
     return privateJson(todayCache.payload);
   }
+
   const [teachers, approvedLeaves, adjustments, pendingLeaves, pendingStudentsCount] =
     await Promise.all([
       prisma.teacher.findMany({
@@ -63,24 +70,45 @@ export async function GET() {
       detail: `Approved ${lv.leaveType} (${lv.totalDays}d)`,
     });
   }
-  const lateOrHalf: { teacherId: string; teacherName: string; kind: string; detail: string }[] = [];
+
+  const late: { teacherId: string; teacherName: string; kind: string; detail: string }[] = [];
+  const early: { teacherId: string; teacherName: string; kind: string; detail: string }[] = [];
   for (const adj of adjustments) {
     const teacherName = nameById.get(adj.teacherId) || "Staff Member";
     if (adj.kind === "FULL_DAY") {
       if (!absentMap.has(adj.teacherId)) {
-        absentMap.set(adj.teacherId, { teacherId: adj.teacherId, teacherName, detail: "Marked Full-Day Absent" });
+        absentMap.set(adj.teacherId, {
+          teacherId: adj.teacherId,
+          teacherName,
+          detail: "Marked Full-Day Absent",
+        });
       }
+    } else if (adj.kind === "LATE_ENTRY") {
+      late.push({
+        teacherId: adj.teacherId,
+        teacherName,
+        kind: adj.kind,
+        detail: adj.departureTime || "Late",
+      });
     } else {
-      lateOrHalf.push({ teacherId: adj.teacherId, teacherName, kind: adj.kind, detail: adj.departureTime || "" });
+      early.push({
+        teacherId: adj.teacherId,
+        teacherName,
+        kind: adj.kind,
+        detail: adj.departureTime || "Early Exit",
+      });
     }
   }
+
   const absent = Array.from(absentMap.values());
   const payload = {
     date,
     totalTeachers: teachers.length,
     presentCount: Math.max(0, teachers.length - absent.length),
     absent,
-    lateOrHalf,
+    late,
+    early,
+    lateOrHalf: [...late, ...early],
     pendingLeaves,
     pendingStudentsCount,
   };

@@ -209,8 +209,7 @@ export function TeacherPerformanceDashboard({
       if (filter === "with_results" && !t.hasExamData) return false;
       if (
         filter === "attention" &&
-        t.tier !== "Needs Attention" &&
-        t.tier !== "Satisfactory"
+        t.tier !== "Needs Attention"
       ) {
         return false;
       }
@@ -1061,10 +1060,7 @@ export function TeacherPerformanceDashboard({
               },
               {
                 id: "attention",
-                label: `Needs Attention (${
-                  overview.tierCounts.Satisfactory +
-                  overview.tierCounts["Needs Attention"]
-                })`,
+                label: `Needs Attention (${overview.tierCounts["Needs Attention"]})`,
               },
             ] as const
           ).map((tab) => (

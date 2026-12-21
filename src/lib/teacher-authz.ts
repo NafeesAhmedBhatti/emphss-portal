@@ -69,6 +69,54 @@ export async function getAuthorizedTeacher(
   return { isAdmin: false, teacher };
 }
 
+export function isPrincipalRole(roleSummary?: string | null): boolean {
+  const role = (roleSummary || "").trim().toLowerCase();
+  return /\bprincipal\b/.test(role);
+}
+
+export function isFeeAccountantRole(roleSummary?: string | null): boolean {
+  const role = (roleSummary || "").trim().toLowerCase();
+  return role.includes("fee") || role.includes("accountant");
+}
+
+export function isRecordSectionRole(roleSummary?: string | null): boolean {
+  const role = (roleSummary || "").trim().toLowerCase();
+  return (
+    (role.includes("record") ||
+      role.includes("office") ||
+      role.includes("administrative")) &&
+    !isFeeAccountantRole(roleSummary) &&
+    !isPrincipalRole(roleSummary)
+  );
+}
+
+/**
+ * STRICT: Only Admin & Principal can view All Teachers' Performance.
+ * Record Section, Fee Accountant, and regular teachers ONLY ever view their own performance.
+ */
+export function canViewAllStaffPerformance(
+  authz: AuthorizedTeacherContext
+): boolean {
+  if (authz.isAdmin) return true;
+  if (!authz.teacher) return false;
+  return isPrincipalRole(authz.teacher.roleSummary);
+}
+
+/**
+ * STRICT: Only Admin, Principal, and Record Section can view/approve New Admissions.
+ * Normal teachers and Fee/Accountants have ZERO admissions approval access.
+ */
+export function canManageAdmissions(
+  authz: AuthorizedTeacherContext
+): boolean {
+  if (authz.isAdmin) return true;
+  if (!authz.teacher) return false;
+  return (
+    isPrincipalRole(authz.teacher.roleSummary) ||
+    isRecordSectionRole(authz.teacher.roleSummary)
+  );
+}
+
 export function hasSchoolWideMonitoringAccess(
   authz: AuthorizedTeacherContext
 ): boolean {

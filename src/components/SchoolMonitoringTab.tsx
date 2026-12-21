@@ -1,24 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Award,
   Bus,
   Calendar,
-  CheckCircle2,
+  CalendarCheck2,
   ChevronDown,
   Clock,
-  GraduationCap,
   Home,
-  LayoutGrid,
+  LogOut,
   MapPin,
   Phone,
+  Plus,
   Search,
   ShieldCheck,
+  TrendingUp,
   User,
   UserCheck,
   UserX,
-  CalendarCheck2,
   Users,
   X,
 } from "lucide-react";
@@ -26,13 +26,68 @@ import { CLASS_ORDER, formatDobDisplay, TRANSPORT_ROUTES } from "@/lib/constants
 import { CustomSelect } from "@/components/CustomSelect";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
+import { QuickStaffEntryModal } from "@/components/QuickStaffEntryModal";
 import type {
   PendingStudentItem,
   TeacherRecord,
   TeacherStudentLookupItem,
 } from "@/components/TeacherPortalClient";
 
-type MonitorSection = "faculty" | "transport" | "students" | null;
+type MonitorSection = "students" | null;
+
+interface TodayStaffEvent {
+  teacherId: string;
+  teacherName: string;
+  kind?: string;
+  detail: string;
+}
+
+interface TodayData {
+  date: string;
+  totalTeachers: number;
+  presentCount: number;
+  absent: TodayStaffEvent[];
+  late?: TodayStaffEvent[];
+  early?: TodayStaffEvent[];
+  lateOrHalf?: TodayStaffEvent[];
+  pendingLeaves: {
+    id: string;
+    teacherName: string;
+    leaveType: string;
+    fromDate: string;
+    toDate: string;
+  }[];
+  pendingStudentsCount: number;
+}
+
+interface StaffPerfSummaryItem {
+  teacherId: string;
+  fullName: string;
+  teacherCode: string;
+  roleSummary: string;
+  overallScore: number;
+  tier: string;
+  punctualityScore: number;
+  lateCount: number;
+  earlyCount: number;
+  totalFullDayLeaves: number;
+  resultPassPct: number | null;
+  resultAvgPct: number | null;
+}
+
+function scoreBarColor(score: number): string {
+  if (score >= 90) return "bg-emerald-500";
+  if (score >= 75) return "bg-[#0F2942]";
+  if (score >= 60) return "bg-amber-500";
+  return "bg-rose-500";
+}
+
+function tierBadgeStyle(tier: string): string {
+  if (tier === "Excellent") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (tier === "Strong") return "bg-slate-100 text-[#0F2942] border-slate-200";
+  if (tier === "Satisfactory") return "bg-amber-50 text-amber-800 border-amber-200";
+  return "bg-rose-50 text-rose-700 border-rose-200";
+}
 
 export function SchoolMonitoringTab({
   viewerName,
@@ -53,58 +108,143 @@ export function SchoolMonitoringTab({
   isAdminViewer?: boolean;
   activeTeacherId?: string;
   onSelectTeacher?: (id: string) => void;
-  onNavigate?: (tab: "leave" | "leave-approvals" | "payroll" | "approvals" | "staff-performance") => void;
+  onNavigate?: (
+    tab:
+      | "leave"
+      | "leave-approvals"
+      | "payroll"
+      | "approvals"
+      | "staff-performance"
+      | "certificates"
+      | "admissions"
+      | "finance"
+  ) => void;
 }) {
-  // Accordion drawer state — all closed by default so the screen fits cleanly on mobile without endless scrolling
   const [openSection, setOpenSection] = useState<MonitorSection>(null);
   const [donutFocus, setDonutFocus] = useState<"transport" | "local" | null>(null);
   const [donutAnimated, setDonutAnimated] = useState(false);
   const donutRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     const el = donutRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
-      const t = setTimeout(() => setDonutAnimated(true), 250);
+      const t = setTimeout(() => setDonutAnimated(true), 200);
       return () => clearTimeout(t);
     }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setTimeout(() => setDonutAnimated(true), 200);
+          setTimeout(() => setDonutAnimated(true), 150);
           observer.disconnect();
         }
       },
-      { threshold: 0.35 }
+      { threshold: 0.3 }
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
-  // Top Universal Instant Search Bar (Searches Any Student or Teacher across the Entire School)
-  const [universalQuery, setUniversalQuery] = useState<string>("");
+  const [universalQuery, setUniversalQuery] = useState("");
+  const [searchLimit, setSearchLimit] = useState(8);
+  const [dirLimit, setDirLimit] = useState(20);
+  const [selectedClass, setSelectedClass] = useState("All");
+  const [selectedTransport, setSelectedTransport] = useState("All");
+  const [selectedRoute, setSelectedRoute] = useState("All");
 
-  const [selectedClass, setSelectedClass] = useState<string>("All");
+  const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
+  const [drawerInitialTab, setDrawerInitialTab] = useState<
+    "profile" | "fees" | "progress" | "results"
+  >("profile");
   const [reportCardStudent, setReportCardStudent] = useState<{
     referenceId: string;
     studentName: string;
   } | null>(null);
-  const [selectedTransport, setSelectedTransport] = useState<string>("All");
-  const [selectedRoute, setSelectedRoute] = useState<string>("All");
+  const [selectedTeacherId, setSelectedTeacherId] = useState<string | null>(null);
+  const [staffEntryOpen, setStaffEntryOpen] = useState(false);
 
-  const isPrincipalViewer =
-    /\bprincipal\b/i.test(viewerRole) && !/\bvice\s*principal\b/i.test(viewerRole);
+  const isPrincipalViewer = /\bprincipal\b/i.test(viewerRole || "");
+  const isRecordViewer =
+    /(record|office|administrative)/i.test(viewerRole || "") &&
+    !/(fee|accountant)/i.test(viewerRole || "") &&
+    !isPrincipalViewer;
+  const canViewAllStaffPerf = isAdminViewer || isPrincipalViewer;
+
   const deskTitle = isPrincipalViewer
     ? "Principal Monitoring Desk"
-    : /record/i.test(viewerRole)
-      ? "Record Desk"
+    : isRecordViewer
+      ? "Record Office Desk"
       : /fee|account/i.test(viewerRole)
-        ? "Fee Desk"
-        : "Office Monitoring Desk";
+        ? "Fee & Accounts Desk"
+        : "School Monitoring Desk";
 
-  function toggleSection(sec: Exclude<MonitorSection, null>) {
-    setOpenSection((prev) => (prev === sec ? null : sec));
-  }
+  const [today, setToday] = useState<TodayData | null>(null);
+  const [todayError, setTodayError] = useState(false);
+  const [perfList, setPerfList] = useState<StaffPerfSummaryItem[]>([]);
+  const [perfOverview, setPerfOverview] = useState<{
+    avgOverallScore: number;
+    tierCounts: Record<string, number>;
+  } | null>(null);
 
-  // Core KPI Counts
+  const loadToday = useCallback((fresh = false) => {
+    fetch(fresh ? "/api/monitor/today?fresh=1" : "/api/monitor/today", {
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("today"))))
+      .then((data) => {
+        setToday(data);
+        setTodayError(false);
+      })
+      .catch(() => setTodayError(true));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/monitor/today", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("today"))))
+      .then((data) => {
+        if (!cancelled) {
+          setToday(data);
+          setTodayError(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setTodayError(true);
+      });
+
+    // STRICT: Only Principal & Admin load school-wide teacher performance
+    if (canViewAllStaffPerf) {
+      fetch("/api/teacher-performance", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (cancelled || !data) return;
+          if (Array.isArray(data.teachers)) {
+            setPerfList(data.teachers);
+          }
+          if (data.overview) {
+            setPerfOverview({
+              avgOverallScore: data.overview.avgOverallScore ?? 100,
+              tierCounts: data.overview.tierCounts || {},
+            });
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canViewAllStaffPerf]);
+
+  const perfById = useMemo(() => {
+    const map: Record<string, StaffPerfSummaryItem> = {};
+    for (const p of perfList) map[p.teacherId] = p;
+    return map;
+  }, [perfList]);
+
+  const selectedTeacher = selectedTeacherId
+    ? teachers.find((t) => t.id === selectedTeacherId) ?? null
+    : null;
+
   const totalActiveStudents = students.length;
   const totalPendingStudents = pendingStudents.length;
   const localStudentsCount = useMemo(
@@ -115,59 +255,7 @@ export function SchoolMonitoringTab({
     () => students.filter((s) => s.transportMode === "School Transport").length,
     [students]
   );
-  const activeFacultyCount = useMemo(
-    () => teachers.filter((t) => t.isActive).length,
-    [teachers]
-  );
-  const pinVerifiedFacultyCount = useMemo(
-    () => teachers.filter((t) => t.hasPin).length,
-    [teachers]
-  );
 
-
-  const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
-  const [selectedTeacherId, setSelectedTeacherId] = useState<string | null>(null);
-  const [today, setToday] = useState<{
-    date: string;
-    totalTeachers: number;
-    presentCount: number;
-    absent: { teacherId: string; teacherName: string; detail: string }[];
-    lateOrHalf: { teacherId: string; teacherName: string; kind: string; detail: string }[];
-    pendingLeaves: { id: string; teacherName: string; leaveType: string; fromDate: string; toDate: string }[];
-    pendingStudentsCount: number;
-  } | null>(null);
-  const [todayError, setTodayError] = useState(false);
-  const [teacherPerf, setTeacherPerf] = useState<Record<string, {
-    overallScore: number; tier: string; punctualityScore: number;
-    lateCount: number; earlyCount: number; totalFullDayLeaves: number;
-    resultPassPct: number | null; resultAvgPct: number | null;
-  }>>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/monitor/today", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("today"))))
-      .then((data) => { if (!cancelled) setToday(data); })
-      .catch(() => { if (!cancelled) setTodayError(true); });
-    fetch("/api/teacher-performance", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (cancelled || !data?.teachers) return;
-        const map: typeof teacherPerf = {};
-        for (const t of data.teachers) map[t.teacherId] = t;
-        setTeacherPerf(map);
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const selectedTeacher = selectedTeacherId
-    ? teachers.find((t) => t.id === selectedTeacherId) ?? null
-    : null;
-
-
-  // Transport route counts
   const routeBreakdown = useMemo(() => {
     const map = new Map<string, number>();
     for (const s of students) {
@@ -176,11 +264,10 @@ export function SchoolMonitoringTab({
         map.set(key, (map.get(key) ?? 0) + 1);
       }
     }
-    const official = TRANSPORT_ROUTES.map((r) => ({
+    return TRANSPORT_ROUTES.map((r) => ({
       route: r,
       count: map.get(r.toUpperCase()) ?? 0,
     }));
-    return official;
   }, [students]);
 
   const activeRoutesCount = useMemo(
@@ -188,7 +275,6 @@ export function SchoolMonitoringTab({
     [routeBreakdown]
   );
 
-  // Top Universal Instant Search Results (Matches Student Name, ID, DOB, Father/Mother Name, Mobile, Village, Class, Roll, or Teacher Name/ID/Subject)
   const universalResults = useMemo(() => {
     const q = universalQuery.trim().toLowerCase();
     if (!q) return { matchedStudents: [], matchedTeachers: [] };
@@ -214,32 +300,26 @@ export function SchoolMonitoringTab({
       );
     });
 
-    const matchedTeachers = teachers.filter((t) => {
-      return (
+    const matchedTeachers = teachers.filter(
+      (t) =>
         t.fullName.toLowerCase().includes(q) ||
         t.teacherCode.toLowerCase().includes(q) ||
         t.mobileNumber.includes(q) ||
         t.subjects.toLowerCase().includes(q) ||
         t.classesTaught.toLowerCase().includes(q) ||
         (t.formTeacherClass || "").toLowerCase().includes(q) ||
-        (t.roleSummary || "").toLowerCase().includes(q) ||
-        (t.address || "").toLowerCase().includes(q)
-      );
-    });
+        (t.roleSummary || "").toLowerCase().includes(q)
+    );
 
     return { matchedStudents, matchedTeachers };
   }, [universalQuery, students, teachers]);
 
-  // Filtered students for directory drawer (strictly class & transport dropdowns — no duplicate search bar inside drawer)
   const filteredDirectory = useMemo(() => {
     return students.filter((s) => {
       if (selectedClass !== "All" && s.currentClass !== selectedClass) {
         return false;
       }
-      if (
-        selectedTransport !== "All" &&
-        s.transportMode !== selectedTransport
-      ) {
+      if (selectedTransport !== "All" && s.transportMode !== selectedTransport) {
         return false;
       }
       if (
@@ -253,64 +333,93 @@ export function SchoolMonitoringTab({
     });
   }, [students, selectedClass, selectedTransport, selectedRoute]);
 
+  function openStudent360(
+    id: string,
+    tab: "profile" | "fees" | "progress" | "results" = "profile"
+  ) {
+    setDrawerInitialTab(tab);
+    setDrawerStudentId(id);
+  }
+
   function jumpToFilteredStudents(opts: {
     cls?: string;
     transport?: string;
     route?: string;
-    query?: string;
   }) {
-    if (opts.query) {
-      setUniversalQuery(opts.query);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
     setSelectedClass(opts.cls ?? "All");
     setSelectedTransport(opts.transport ?? "All");
     setSelectedRoute(opts.route ?? "All");
+    setDirLimit(20);
     setOpenSection("students");
   }
 
+  const todayLate = useMemo(() => {
+    if (!today) return [];
+    if (Array.isArray(today.late)) return today.late;
+    return (today.lateOrHalf || []).filter((x) => x.kind === "LATE_ENTRY");
+  }, [today]);
+
+  const todayEarly = useMemo(() => {
+    if (!today) return [];
+    if (Array.isArray(today.early)) return today.early;
+    return (today.lateOrHalf || []).filter((x) => x.kind !== "LATE_ENTRY");
+  }, [today]);
+
+  const perfPreview = useMemo(() => {
+    if (!perfList.length) return [];
+    const attention = perfList.filter((t) => t.tier === "Needs Attention").slice(0, 2);
+    const top = perfList
+      .filter((t) => !attention.some((a) => a.teacherId === t.teacherId))
+      .slice(0, 4 - attention.length);
+    return [...attention, ...top].slice(0, 4);
+  }, [perfList]);
+
   return (
-    <div className="mx-auto max-w-6xl min-w-0 overflow-x-hidden space-y-4">
-      {/* 1. Compact Mobile-First Executive Header + Admin Quick Teacher Switcher */}
+    <div className="mx-auto max-w-6xl min-w-0 space-y-4 overflow-x-hidden">
+      {/* 1. Compact Executive Header + Direct 1-Tap Staff Entry Action */}
       <div
         className={`overflow-hidden rounded-3xl border p-4 text-white shadow-md sm:p-5 ${
           isPrincipalViewer
-            ? "border-amber-400/70 bg-gradient-to-r from-[#061423] via-[#0F2942] to-[#3B2806]"
-            : "border-amber-400/40 bg-gradient-to-r from-[#081A2C] via-[#0F2942] to-[#163B5E]"
+            ? "border-amber-400/60 bg-gradient-to-r from-[#061423] via-[#0F2942] to-[#2C2008]"
+            : "border-amber-400/35 bg-gradient-to-r from-[#081A2C] via-[#0F2942] to-[#163B5E]"
         }`}
       >
-        <div className="flex items-start justify-between gap-2.5 sm:items-center">
-          <div className="min-w-0 flex-1">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-300 uppercase">
-              {isPrincipalViewer ? (
-                <Award className="h-3 w-3 shrink-0 text-amber-400" />
-              ) : (
-                <ShieldCheck className="h-3 w-3 shrink-0 text-amber-400" />
-              )}
-              <span>School Monitor</span>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-300 uppercase">
+                {isPrincipalViewer ? (
+                  <Award className="h-3 w-3 shrink-0 text-amber-400" />
+                ) : (
+                  <ShieldCheck className="h-3 w-3 shrink-0 text-amber-400" />
+                )}
+                <span>{viewerName}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Live
+              </span>
             </div>
-            <h1 className="font-heading mt-2 text-xl leading-tight font-extrabold text-white sm:text-2xl">
+            <h1 className="font-heading mt-1.5 text-lg leading-tight font-extrabold text-white sm:text-2xl">
               {deskTitle}
             </h1>
           </div>
 
-          <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-            </span>
-            <span className="text-[11px] font-extrabold tracking-wide text-emerald-200">
-              Live Sync · Active
-            </span>
-          </span>
+          <button
+            type="button"
+            onClick={() => setStaffEntryOpen(true)}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-4 text-xs font-extrabold text-[#0F2942] shadow-sm transition-all hover:bg-amber-300 active:scale-[0.98]"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            <span>Mark Staff Late / Early / Absent</span>
+          </button>
         </div>
 
-        {/* If Admin is previewing a teacher's Monitoring Desk, show a sleek Teacher Switcher right inside the header */}
+        {/* Admin Preview Mode Switcher */}
         {isAdminViewer && onSelectTeacher && teachers.length > 1 && (
-          <div className="mt-3.5 flex flex-col gap-1.5 border-t border-white/15 pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-3 flex flex-col gap-1.5 border-t border-white/15 pt-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-[11px] font-bold text-amber-300">
-              Admin Preview Mode — Switch Faculty Profile:
+              Admin Preview — Switch Staff Role:
             </span>
             <div className="w-full sm:w-64">
               <CustomSelect
@@ -331,140 +440,206 @@ export function SchoolMonitoringTab({
         )}
       </div>
 
-      {/* Today at School — at a glance (marked exceptions only) */}
+      {/* 2. TODAY AT SCHOOL — 4 Crystal-Clear Live Status Cards (Present / Absent / Late / Early Exit) */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-            Today at School
-          </h2>
+          <div>
+            <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+              Today at School
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Live faculty attendance, late arrivals &amp; early exits
+            </p>
+          </div>
           <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-900">
             {today ? today.date : "Today"}
           </span>
         </div>
+
         {todayError && (
           <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">
-            Today's information could not be loaded. Please refresh the page.
+            Could not load today&apos;s attendance. Please refresh.
           </p>
         )}
         {!today && !todayError && (
-          <p className="mt-3 text-xs font-semibold text-slate-500">Loading…</p>
+          <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="h-20 animate-pulse rounded-2xl bg-slate-100" />
+            ))}
+          </div>
         )}
+
         {today && (
           <>
             <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-              {[
-                {
-                  label: "Teachers Present",
-                  icon: UserCheck,
-                  chip: "bg-emerald-50 text-emerald-700",
-                  main: `${today.presentCount} / ${today.totalTeachers}`,
-                  footer: today.absent.length === 0 ? "All Present ✓" : "View Teachers →",
-                  footerColor: "text-emerald-700",
-                  onClick: () => setOpenSection("faculty"),
-                },
-                {
-                  label: "Marked Absent / On Leave",
-                  icon: UserX,
-                  chip: "bg-rose-50 text-rose-700",
-                  main: `${today.absent.length} Absent`,
-                  footer: today.absent.length === 0 ? "All Clear ✓" : "View Names Below ↓",
-                  footerColor: today.absent.length === 0 ? "text-emerald-700" : "text-rose-700",
-                  onClick: () => setOpenSection("faculty"),
-                },
-                {
-                  label: "Late / Half-Day Today",
-                  icon: Clock,
-                  chip: "bg-amber-50 text-amber-700",
-                  main: `${today.lateOrHalf.length} Today`,
-                  footer: today.lateOrHalf.length === 0 ? "All on Time ✓" : "View in Payroll →",
-                  footerColor: today.lateOrHalf.length === 0 ? "text-emerald-700" : "text-amber-700",
-                  onClick: () => onNavigate?.("payroll"),
-                },
-                {
-                  label: "Leave Approval Pending",
-                  icon: CalendarCheck2,
-                  chip: "bg-sky-50 text-sky-700",
-                  main: `${today.pendingLeaves.length} Pending`,
-                  footer:
-                    today.pendingLeaves.length === 0 && today.pendingStudentsCount === 0
-                      ? "All Clear ✓"
-                      : `Open Leave Approvals →`,
-                  footerColor:
-                    today.pendingLeaves.length === 0 && today.pendingStudentsCount === 0
-                      ? "text-emerald-700"
-                      : "text-sky-700",
-                  onClick: () => onNavigate?.("leave-approvals"),
-                },
-              ].map((card) => (
-                <button
-                  key={card.label}
-                  type="button"
-                  onClick={card.onClick}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#0F2942]/40 hover:shadow-sm active:scale-[0.98]"
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-slate-500">{card.label}</span>
-                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${card.chip}`}>
-                      <card.icon className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
-                  <p className="mt-1.5 truncate text-sm font-extrabold text-[#0F2942]">{card.main}</p>
-                  <p className={`mt-0.5 text-[11px] font-bold ${card.footerColor}`}>{card.footer}</p>
-                </button>
-              ))}
+              <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-bold text-emerald-800">
+                    Present Today
+                  </span>
+                  <UserCheck className="h-4 w-4 text-emerald-600" />
+                </div>
+                <p className="font-heading mt-1 text-xl font-extrabold text-[#0F2942]">
+                  {today.presentCount}
+                  <span className="text-xs font-bold text-slate-400">
+                    /{today.totalTeachers}
+                  </span>
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-rose-200/80 bg-rose-50/40 p-3">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-bold text-rose-800">
+                    Absent / Leave
+                  </span>
+                  <UserX className="h-4 w-4 text-rose-600" />
+                </div>
+                <p className="font-heading mt-1 text-xl font-extrabold text-rose-700">
+                  {today.absent.length}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-amber-200/80 bg-amber-50/40 p-3">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-bold text-amber-900">
+                    Late Arrivals
+                  </span>
+                  <Clock className="h-4 w-4 text-amber-600" />
+                </div>
+                <p className="font-heading mt-1 text-xl font-extrabold text-amber-800">
+                  {todayLate.length}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-sky-200/80 bg-sky-50/40 p-3">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-bold text-sky-900">
+                    Early Exits
+                  </span>
+                  <LogOut className="h-4 w-4 text-sky-600" />
+                </div>
+                <p className="font-heading mt-1 text-xl font-extrabold text-sky-800">
+                  {todayEarly.length}
+                </p>
+              </div>
             </div>
-            {(today.absent.length > 0 || today.lateOrHalf.length > 0 || today.pendingLeaves.length > 0) && (
-              <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-3">
+
+            {/* Compact Live Exception Pills (Shows WHO is Absent / Late / Early without long scrolling!) */}
+            {(today.absent.length > 0 ||
+              todayLate.length > 0 ||
+              todayEarly.length > 0) && (
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {today.absent.length > 0 && (
-                  <div className="rounded-2xl bg-rose-50/70 p-3">
-                    <p className="text-xs font-extrabold text-rose-800">Absent / Approved Leave</p>
-                    {today.absent.map((a) => (
-                      <button key={a.teacherId + a.detail} type="button" onClick={() => setSelectedTeacherId(a.teacherId)} className="mt-1 block text-left text-xs font-semibold text-slate-700 hover:underline">
-                        {a.teacherName} — {a.detail}
-                      </button>
-                    ))}
+                  <div className="rounded-2xl border border-rose-100 bg-rose-50/60 p-3">
+                    <p className="text-[10.5px] font-extrabold tracking-wide text-rose-800 uppercase">
+                      Absent / On Leave
+                    </p>
+                    <div className="mt-1.5 space-y-1">
+                      {today.absent.map((a) => (
+                        <button
+                          key={a.teacherId + a.detail}
+                          type="button"
+                          onClick={() => setSelectedTeacherId(a.teacherId)}
+                          className="block w-full truncate text-left text-xs font-bold text-[#0F2942] hover:text-rose-700"
+                        >
+                          {a.teacherName}{" "}
+                          <span className="font-medium text-slate-500">
+                            • {a.detail}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
-                {today.lateOrHalf.length > 0 && (
-                  <div className="rounded-2xl bg-amber-50/80 p-3">
-                    <p className="text-xs font-extrabold text-amber-900">Late / Half-Day</p>
-                    {today.lateOrHalf.map((a) => (
-                      <button key={a.teacherId + a.kind} type="button" onClick={() => setSelectedTeacherId(a.teacherId)} className="mt-1 block text-left text-xs font-semibold text-slate-700 hover:underline">
-                        {a.teacherName} — {a.kind === "LATE_ENTRY" ? "Late" : "Half-Day"} {a.detail}
-                      </button>
-                    ))}
+
+                {todayLate.length > 0 && (
+                  <div className="rounded-2xl border border-amber-100 bg-amber-50/60 p-3">
+                    <p className="text-[10.5px] font-extrabold tracking-wide text-amber-900 uppercase">
+                      Late Today
+                    </p>
+                    <div className="mt-1.5 space-y-1">
+                      {todayLate.map((a) => (
+                        <button
+                          key={a.teacherId + a.detail}
+                          type="button"
+                          onClick={() => setSelectedTeacherId(a.teacherId)}
+                          className="block w-full truncate text-left text-xs font-bold text-[#0F2942] hover:text-amber-700"
+                        >
+                          {a.teacherName}{" "}
+                          <span className="font-medium text-slate-500">
+                            • {a.detail}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
-                {today.pendingLeaves.length > 0 && (
-                  <div className="rounded-2xl bg-slate-100/80 p-3">
-                    <p className="text-xs font-extrabold text-[#0F2942]">Leave Approval Pending</p>
-                    {today.pendingLeaves.map((l) => (
-                      <p key={l.id} className="mt-1 text-xs font-semibold text-slate-700">
-                        {l.teacherName} — {l.leaveType} ({l.fromDate} to {l.toDate})
-                      </p>
-                    ))}
+
+                {todayEarly.length > 0 && (
+                  <div className="rounded-2xl border border-sky-100 bg-sky-50/60 p-3">
+                    <p className="text-[10.5px] font-extrabold tracking-wide text-sky-900 uppercase">
+                      Early Exit Today
+                    </p>
+                    <div className="mt-1.5 space-y-1">
+                      {todayEarly.map((a) => (
+                        <button
+                          key={a.teacherId + a.detail}
+                          type="button"
+                          onClick={() => setSelectedTeacherId(a.teacherId)}
+                          className="block w-full truncate text-left text-xs font-bold text-[#0F2942] hover:text-sky-700"
+                        >
+                          {a.teacherName}{" "}
+                          <span className="font-medium text-slate-500">
+                            • {a.detail}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
             )}
-            {today.absent.length === 0 && today.lateOrHalf.length === 0 && today.pendingLeaves.length === 0 && (
-              <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-800">
-                No absences, late arrivals or pending leave are marked today — all is well.
-              </p>
+
+            {/* Pending Leave Banner (Principal / Admin only) */}
+            {canViewAllStaffPerf && today.pendingLeaves.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate?.("leave-approvals")}
+                className="mt-3 flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-left text-xs font-bold text-[#0F2942] transition-colors hover:bg-amber-100"
+              >
+                <span className="flex items-center gap-2">
+                  <CalendarCheck2 className="h-4 w-4 text-amber-700" />
+                  <span>
+                    {today.pendingLeaves.length} Teacher Leave Request
+                    {today.pendingLeaves.length === 1 ? "" : "s"} Pending
+                    Approval
+                  </span>
+                </span>
+                <span className="shrink-0 font-extrabold text-amber-800">
+                  Review →
+                </span>
+              </button>
             )}
           </>
         )}
       </div>
 
-      {/* 2. HIGHLIGHTED UNIVERSAL SEARCH BAR */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-3">
+      {/* 3. SINGLE UNIFIED SEARCH BAR (Student 360° with Fees/Progress/Marks + Teacher Lookup) */}
+      <div className="rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4">
         <div className="relative flex items-center">
           <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#0F2942]" />
           <input
             type="text"
             value={universalQuery}
-            onChange={(e) => setUniversalQuery(e.target.value)}
-            placeholder="Search student or teacher by name, ID or roll number"
+            onChange={(e) => {
+              setUniversalQuery(e.target.value);
+              setSearchLimit(8);
+            }}
+            placeholder={
+              isRecordViewer
+                ? "Search student to check Fee Dues & 360° Record..."
+                : "Search student or teacher (name, ID, class)..."
+            }
             className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pr-9 pl-10 text-xs font-bold text-[#0F2942] placeholder:font-medium placeholder:text-slate-400 focus:border-[#0F2942]/40 focus:bg-white focus:outline-none sm:text-sm"
           />
           {universalQuery && (
@@ -479,127 +654,137 @@ export function SchoolMonitoringTab({
           )}
         </div>
 
-        {/* Live Universal Search Results */}
+        {/* Compact Paginated Search Results (Max 8 at a time — never a 173-card wall!) */}
         {universalQuery.trim() !== "" && (
           <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-[#0F2942]">
-                {universalResults.matchedStudents.length} students
+                Found {universalResults.matchedStudents.length} student
+                {universalResults.matchedStudents.length === 1 ? "" : "s"}
                 {universalResults.matchedTeachers.length > 0
                   ? ` · ${universalResults.matchedTeachers.length} staff`
                   : ""}
               </span>
-              <button
-                type="button"
-                onClick={() => setUniversalQuery("")}
-                className="text-[11px] font-extrabold text-rose-600 hover:underline"
-              >
-                Clear
-              </button>
             </div>
 
             {universalResults.matchedStudents.length === 0 &&
               universalResults.matchedTeachers.length === 0 && (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-xs text-slate-500">
-                  No student or teacher found matching &ldquo;{universalQuery}
-                  &rdquo;.
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
+                  No match for &ldquo;{universalQuery}&rdquo;.
                 </div>
               )}
 
-            {/* Matched Students */}
             {universalResults.matchedStudents.length > 0 && (
               <div className="space-y-2">
-                <p className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
-                  Students ({universalResults.matchedStudents.length})
-                </p>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {universalResults.matchedStudents.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setDrawerStudentId(s.id)}
-                      className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-2xs transition-all hover:border-[#0F2942]/40 hover:shadow-xs"
-                    >
-                      <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-slate-400">
-                        {s.photoData ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={s.photoData} alt={s.studentName} className="h-full w-full object-cover" />
-                        ) : (
-                          <User className="h-6 w-6" />
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="font-heading block truncate text-[15px] font-extrabold text-[#0F2942]">{s.studentName}</span>
-                        <span className="mt-0.5 block truncate text-[13px] font-semibold text-slate-600">Father: {s.fatherName}</span>
-                        <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-full bg-[#0F2942] px-2 py-0.5 text-[11px] font-bold text-amber-300">Class {s.currentClass}{s.rollNumber ? ` · Roll ${s.rollNumber}` : ""}</span>
-                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${s.transportMode === "School Transport" ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"}`}>
-                            {s.transportMode === "School Transport" ? (s.vehicleRoute || "School Transport") : "Local"}
-                          </span>
-                          <span className="text-[11px] font-bold text-slate-400">{s.referenceId}</span>
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-xs font-extrabold text-amber-700">View →</span>
-                    </button>
-                  ))}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {universalResults.matchedStudents
+                    .slice(0, searchLimit)
+                    .map((s) => (
+                      <div
+                        key={s.id}
+                        className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/60 p-3 transition-colors hover:border-[#0F2942]/40 hover:bg-white"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openStudent360(
+                              s.id,
+                              isRecordViewer ? "fees" : "profile"
+                            )
+                          }
+                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                        >
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-[#0F2942] text-amber-300">
+                            {s.photoData ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={s.photoData}
+                                alt={s.studentName}
+                                loading="lazy"
+                                className="h-full w-full object-cover object-top"
+                              />
+                            ) : (
+                              <span className="font-heading text-xs font-extrabold">
+                                {s.studentName.slice(0, 2).toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-heading truncate text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                              {s.studentName}
+                            </p>
+                            <p className="truncate text-[11px] font-medium text-slate-500">
+                              F: {s.fatherName}
+                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-1">
+                              <span className="rounded bg-[#0F2942] px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                                {s.currentClass}
+                                {s.rollNumber ? ` • R${s.rollNumber}` : ""}
+                              </span>
+                              <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                                {s.referenceId}
+                              </span>
+                            </div>
+                          </div>
+                        </button>
+
+                        <div className="flex shrink-0 flex-col gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openStudent360(s.id, "fees")}
+                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-800 hover:bg-emerald-100"
+                          >
+                            Fees
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openStudent360(s.id, "progress")}
+                            className="rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                          >
+                            Progress
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                 </div>
+
+                {universalResults.matchedStudents.length > searchLimit && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchLimit((n) => n + 10)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100"
+                  >
+                    Show more ({universalResults.matchedStudents.length - searchLimit} remaining)
+                  </button>
+                )}
               </div>
             )}
 
-            {/* Matched Teachers */}
             {universalResults.matchedTeachers.length > 0 && (
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <p className="text-[10.5px] font-extrabold tracking-wider text-slate-400 uppercase">
-                  Teachers &amp; Staff (
-                  {universalResults.matchedTeachers.length})
+                  Teachers ({universalResults.matchedTeachers.length})
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {universalResults.matchedTeachers.map((t) => (
-                    <div
+                  {universalResults.matchedTeachers.slice(0, 6).map((t) => (
+                    <button
                       key={t.id}
-                      className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 shadow-2xs"
+                      type="button"
+                      onClick={() => setSelectedTeacherId(t.id)}
+                      className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5 text-left hover:border-[#0F2942]/40 hover:bg-white"
                     >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-400">
-                          {t.photoData ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={t.photoData}
-                              alt={t.fullName}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <User className="h-5 w-5" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <span className="rounded bg-[#0F2942] px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300">
-                              {t.teacherCode}
-                            </span>
-                            <span className="rounded bg-white px-1.5 py-0.5 text-[9.5px] font-bold text-slate-700">
-                              {t.roleSummary || "Faculty"}
-                            </span>
-                          </div>
-                          <button type="button" onClick={() => setSelectedTeacherId(t.id)} className="font-heading mt-0.5 block text-left text-xs font-extrabold text-[#0F2942] hover:text-amber-700 hover:underline sm:text-sm">
-                            {t.fullName}
-                          </button>
-                          <p className="text-[10.5px] text-slate-600">
-                            {t.formTeacherClass
-                              ? `Form Teacher: Class ${t.formTeacherClass} • `
-                              : ""}
-                            {t.subjects}
-                          </p>
-                        </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                          {t.fullName}
+                        </p>
+                        <p className="truncate text-[11px] text-slate-500">
+                          {t.teacherCode} • {t.roleSummary || "Faculty"}
+                        </p>
                       </div>
-                      <a
-                        href={`tel:${t.mobileNumber}`}
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                        title={`Call ${t.fullName}`}
-                      >
-                        <Phone className="h-3.5 w-3.5" />
-                      </a>
-                    </div>
+                      <span className="shrink-0 text-[11px] font-extrabold text-amber-700">
+                        View →
+                      </span>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -608,540 +793,403 @@ export function SchoolMonitoringTab({
         )}
       </div>
 
-      {/* 3. Interactive 2x2 Summary KPI Grid (Tapping any KPI directly opens its drawer!) */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-        <button
-          type="button"
-          onClick={() => jumpToFilteredStudents({})}
-          className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-2xs transition-all ${
-            openSection === "students" &&
-            selectedTransport === "All" &&
-            selectedClass === "All"
-              ? "border-[#0F2942] bg-[#0F2942] text-white"
-              : "border-slate-200 bg-white hover:border-[#0F2942]/40"
-          }`}
-        >
-          <div className="flex w-full items-center justify-between">
-            <span
-              className={`text-[11px] font-bold ${
-                openSection === "students" &&
-                selectedTransport === "All" &&
-                selectedClass === "All"
-                  ? "text-amber-300"
-                  : "text-slate-500"
-              }`}
+      {/* 4. PRINCIPAL-ONLY LIVE TEACHER PERFORMANCE PROGRESS BARS */}
+      {canViewAllStaffPerf && perfList.length > 0 && (
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                <TrendingUp className="h-4.5 w-4.5" />
+              </div>
+              <div>
+                <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                  Teacher Performance Snapshot
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  60% Exam Results + 40% Punctuality • School Avg:{" "}
+                  <strong className="text-[#0F2942]">
+                    {perfOverview?.avgOverallScore ?? 0}%
+                  </strong>
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate?.("staff-performance")}
+              className="rounded-xl bg-[#0F2942] px-3.5 py-2 text-[11.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
             >
-              Total Students
-            </span>
-            <Users
-              className={`h-4 w-4 ${
-                openSection === "students" &&
-                selectedTransport === "All" &&
-                selectedClass === "All"
-                  ? "text-amber-400"
-                  : "text-[#0F2942]"
-              }`}
-            />
+              All {perfList.length} Staff →
+            </button>
           </div>
-          <p className="font-heading mt-1.5 text-2xl font-extrabold">
-            {totalActiveStudents}
-          </p>
-          <p
-            className={`mt-0.5 text-[10.5px] font-semibold ${
+
+          <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {perfPreview.map((t) => (
+              <button
+                key={t.teacherId}
+                type="button"
+                onClick={() => setSelectedTeacherId(t.teacherId)}
+                className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-3 text-left transition-colors hover:border-[#0F2942]/35 hover:bg-white"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                    {t.fullName}
+                  </p>
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${tierBadgeStyle(
+                      t.tier
+                    )}`}
+                  >
+                    {t.overallScore}% • {t.tier}
+                  </span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/80">
+                  <div
+                    className={`h-full rounded-full ${scoreBarColor(t.overallScore)}`}
+                    style={{
+                      width: `${Math.min(100, Math.max(4, t.overallScore))}%`,
+                    }}
+                  />
+                </div>
+                <p className="mt-1.5 text-[10.5px] font-semibold text-slate-500">
+                  Punctuality {t.punctualityScore}% •{" "}
+                  {t.resultPassPct !== null
+                    ? `Pass ${t.resultPassPct}%`
+                    : "Awaiting Exam"}
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 5. SCHOOL STRENGTH & TRANSPORT VISUAL OVERVIEW (No Contradictory Teacher Count!) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        {/* 3 Clean Student Strength Cards */}
+        <div className="grid grid-cols-3 gap-2.5 lg:col-span-2 lg:grid-cols-1">
+          <button
+            type="button"
+            onClick={() => jumpToFilteredStudents({})}
+            className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-2xs transition-all ${
               openSection === "students" &&
               selectedTransport === "All" &&
               selectedClass === "All"
-                ? "text-slate-200"
-                : "text-amber-700"
+                ? "border-[#0F2942] bg-[#0F2942] text-white"
+                : "border-slate-200 bg-white hover:border-[#0F2942]/40"
             }`}
           >
-            {totalPendingStudents > 0
-              ? `+${totalPendingStudents} pending`
-              : "Tap to view list →"}
-          </p>
-        </button>
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold opacity-75">
+                Total Students
+              </span>
+              <Users className="h-4 w-4 text-amber-500" />
+            </div>
+            <p className="font-heading mt-1 text-2xl font-extrabold">
+              {totalActiveStudents}
+            </p>
+            <p className="text-[10.5px] font-semibold opacity-75">
+              {totalPendingStudents > 0
+                ? `+${totalPendingStudents} pending`
+                : "Browse list →"}
+            </p>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => jumpToFilteredStudents({ transport: "School Transport" })}
-          className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-2xs transition-all ${
-            openSection === "students" && selectedTransport === "School Transport"
-              ? "border-[#0F2942] bg-[#0F2942] text-white"
-              : "border-slate-200 bg-white hover:border-[#0F2942]/40"
-          }`}
-        >
-          <div className="flex w-full items-center justify-between">
-            <span
-              className={`text-[11px] font-bold ${
-                openSection === "students" && selectedTransport === "School Transport" ? "text-amber-300" : "text-slate-500"
-              }`}
-            >
-              On Transport
-            </span>
-            <Bus
-              className={`h-4 w-4 ${
-                openSection === "students" && selectedTransport === "School Transport" ? "text-amber-400" : "text-amber-600"
-              }`}
-            />
-          </div>
-          <p
-            className={`font-heading mt-1.5 text-2xl font-extrabold ${
-              openSection === "students" && selectedTransport === "School Transport" ? "text-white" : "text-amber-700"
+          <button
+            type="button"
+            onClick={() =>
+              jumpToFilteredStudents({ transport: "School Transport" })
+            }
+            className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-2xs transition-all ${
+              openSection === "students" &&
+              selectedTransport === "School Transport"
+                ? "border-[#0F2942] bg-[#0F2942] text-white"
+                : "border-slate-200 bg-white hover:border-[#0F2942]/40"
             }`}
           >
-            {transportStudentsCount}
-          </p>
-          <p
-            className={`mt-0.5 text-[10.5px] font-semibold ${
-              openSection === "students" && selectedTransport === "School Transport" ? "text-slate-200" : "text-slate-500"
-            }`}
-          >
-            {activeRoutesCount} van route(s) →
-          </p>
-        </button>
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold opacity-75">
+                School Van
+              </span>
+              <Bus className="h-4 w-4 text-amber-600" />
+            </div>
+            <p className="font-heading mt-1 text-2xl font-extrabold">
+              {transportStudentsCount}
+            </p>
+            <p className="text-[10.5px] font-semibold opacity-75">
+              {activeRoutesCount} routes →
+            </p>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => jumpToFilteredStudents({ transport: "Local" })}
-          className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-2xs transition-all ${
-            openSection === "students" && selectedTransport === "Local"
-              ? "border-[#0F2942] bg-[#0F2942] text-white"
-              : "border-slate-200 bg-white hover:border-[#0F2942]/40"
-          }`}
-        >
-          <div className="flex w-full items-center justify-between">
-            <span
-              className={`text-[11px] font-bold ${
-                openSection === "students" && selectedTransport === "Local"
-                  ? "text-amber-300"
-                  : "text-slate-500"
-              }`}
-            >
-              Local Students
-            </span>
-            <Home
-              className={`h-4 w-4 ${
-                openSection === "students" && selectedTransport === "Local"
-                  ? "text-amber-400"
-                  : "text-emerald-600"
-              }`}
-            />
-          </div>
-          <p
-            className={`font-heading mt-1.5 text-2xl font-extrabold ${
+          <button
+            type="button"
+            onClick={() => jumpToFilteredStudents({ transport: "Local" })}
+            className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-2xs transition-all ${
               openSection === "students" && selectedTransport === "Local"
-                ? "text-white"
-                : "text-emerald-700"
+                ? "border-[#0F2942] bg-[#0F2942] text-white"
+                : "border-slate-200 bg-white hover:border-[#0F2942]/40"
             }`}
           >
-            {localStudentsCount}
-          </p>
-          <p
-            className={`mt-0.5 text-[10.5px] font-semibold ${
-              openSection === "students" && selectedTransport === "Local"
-                ? "text-slate-200"
-                : "text-slate-500"
-            }`}
-          >
-            Self / Walking →
-          </p>
-        </button>
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold opacity-75">Local</span>
+              <Home className="h-4 w-4 text-emerald-600" />
+            </div>
+            <p className="font-heading mt-1 text-2xl font-extrabold">
+              {localStudentsCount}
+            </p>
+            <p className="text-[10.5px] font-semibold opacity-75">
+              Self / Walk →
+            </p>
+          </button>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => toggleSection("faculty")}
-          className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-2xs transition-all ${
-            openSection === "faculty"
-              ? "border-[#0F2942] bg-[#0F2942] text-white"
-              : "border-slate-200 bg-white hover:border-[#0F2942]/40"
-          }`}
-        >
-          <div className="flex w-full items-center justify-between">
-            <span
-              className={`text-[11px] font-bold ${
-                openSection === "faculty" ? "text-amber-300" : "text-slate-500"
-              }`}
-            >
-              Teachers Active
-            </span>
-            <UserCheck
-              className={`h-4 w-4 ${
-                openSection === "faculty" ? "text-amber-400" : "text-[#0F2942]"
-              }`}
-            />
-          </div>
-          <p className="font-heading mt-1.5 text-2xl font-extrabold">
-            {pinVerifiedFacultyCount}/{activeFacultyCount}
-          </p>
-          <p
-            className={`mt-0.5 text-[10.5px] font-semibold ${
-              openSection === "faculty" ? "text-slate-200" : "text-emerald-700"
-            }`}
+        {/* Transport vs Local Animated Donut */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:col-span-3">
+          <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+            Transport vs Local Breakdown
+          </h3>
+          <div
+            ref={donutRef}
+            className="mt-3 flex flex-col items-center gap-4 sm:flex-row"
           >
-            Tap to view staff →
-          </p>
-        </button>
+            {(() => {
+              const pct = totalActiveStudents
+                ? Math.round(
+                    (transportStudentsCount / totalActiveStudents) * 100
+                  )
+                : 0;
+              const localPct = totalActiveStudents ? 100 - pct : 0;
+              const r = 50;
+              const c = 2 * Math.PI * r;
+              const shown = donutAnimated ? pct : 0;
+              const shownLocal = donutAnimated ? localPct : 0;
+              return (
+                <button
+                  type="button"
+                  aria-label="View students on school transport"
+                  onClick={() =>
+                    jumpToFilteredStudents({ transport: "School Transport" })
+                  }
+                  onMouseEnter={() => setDonutFocus("transport")}
+                  onMouseLeave={() => setDonutFocus(null)}
+                  className="relative h-34 w-34 shrink-0 rounded-full transition-transform hover:scale-[1.03]"
+                >
+                  <svg viewBox="0 0 132 132" className="h-full w-full -rotate-90">
+                    <circle
+                      cx="66"
+                      cy="66"
+                      r={r}
+                      fill="none"
+                      stroke="#E2E8F0"
+                      strokeWidth={donutFocus === "local" ? 18 : 15}
+                      strokeDasharray={`${(shownLocal / 100) * c} ${c}`}
+                      strokeDashoffset={-(shown / 100) * c}
+                      style={{
+                        transition:
+                          "stroke-dasharray 1.2s cubic-bezier(0.22,1,0.36,1)",
+                      }}
+                    />
+                    <circle
+                      cx="66"
+                      cy="66"
+                      r={r}
+                      fill="none"
+                      stroke="#F59E0B"
+                      strokeWidth={donutFocus === "transport" ? 18 : 15}
+                      strokeLinecap="round"
+                      strokeDasharray={`${(shown / 100) * c} ${c}`}
+                      style={{
+                        transition:
+                          "stroke-dasharray 1.2s cubic-bezier(0.22,1,0.36,1)",
+                      }}
+                    />
+                  </svg>
+                  <span className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="font-heading text-xl font-extrabold text-[#0F2942]">
+                      {donutFocus === "local" ? `${localPct}%` : `${pct}%`}
+                    </span>
+                    <span className="text-[10.5px] font-bold text-slate-500">
+                      {donutFocus === "local" ? "local" : "on van"}
+                    </span>
+                  </span>
+                </button>
+              );
+            })()}
+            <div className="w-full min-w-0 flex-1 space-y-2 text-xs">
+              <button
+                type="button"
+                onMouseEnter={() => setDonutFocus("transport")}
+                onMouseLeave={() => setDonutFocus(null)}
+                onClick={() =>
+                  jumpToFilteredStudents({ transport: "School Transport" })
+                }
+                className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-left hover:border-amber-300 hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-2 font-bold text-[#0F2942]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                  School Van ({activeRoutesCount} routes)
+                </span>
+                <span className="font-extrabold text-[#0F2942]">
+                  {transportStudentsCount} →
+                </span>
+              </button>
+              <button
+                type="button"
+                onMouseEnter={() => setDonutFocus("local")}
+                onMouseLeave={() => setDonutFocus(null)}
+                onClick={() => jumpToFilteredStudents({ transport: "Local" })}
+                className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-left hover:border-slate-300 hover:bg-white"
+              >
+                <span className="inline-flex items-center gap-2 font-bold text-[#0F2942]">
+                  <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                  Local Students
+                </span>
+                <span className="font-extrabold text-[#0F2942]">
+                  {localStudentsCount} →
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* 4. Single Active Panel View — Only Shows the Exact Section Tapped Above (Zero Duplicate Clutter!) */}
-      <div className="space-y-3">
-        {/* DRAWER 1: Faculty & Staff Login Roster */}
-        {openSection === "faculty" && (
-        <div className="overflow-hidden rounded-2xl border-2 border-[#0F2942]/20 bg-white shadow-sm">
-          <button
-            type="button"
-            onClick={() => toggleSection("faculty")}
-            className="flex w-full items-center justify-between gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-slate-50 sm:px-4 sm:py-3.5"
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400 sm:h-10 sm:w-10">
-                <GraduationCap className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-heading text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-base">
-                  Teachers &amp; Staff Login List
-                </h2>
-                <p className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
-                  {pinVerifiedFacultyCount} of {activeFacultyCount} teachers
-                  logged in &amp; PIN set
-                </p>
-              </div>
+      {/* 6. COLLAPSIBLE, PAGINATED STUDENT DIRECTORY (Only Opens When Tapped!) */}
+      {openSection === "students" && (
+        <div className="overflow-hidden rounded-3xl border-2 border-[#0F2942]/20 bg-white shadow-sm">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+            <div>
+              <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                Student Directory ({filteredDirectory.length})
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Tap any student to open Fees, Progress Bar &amp; Marks
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setOpenSection(null)}
+              className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-200"
+            >
+              <ChevronDown className="h-3.5 w-3.5 rotate-180" />
+              Hide
+            </button>
+          </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap text-emerald-800 sm:px-2.5 sm:py-1 sm:text-[11px]">
-                {teachers.length} Staff
-              </span>
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform ${
-                  openSection === "faculty"
-                    ? "rotate-180 bg-[#0F2942] text-amber-400"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                <ChevronDown className="h-4 w-4" />
-              </span>
-            </div>
-          </button>
+          <div className="space-y-3 bg-slate-50/50 p-3.5 sm:p-4">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <CustomSelect
+                ariaLabel="Filter by Class"
+                value={selectedClass}
+                onChange={(v) => {
+                  setSelectedClass(v);
+                  setDirLimit(20);
+                }}
+                size="sm"
+                options={[
+                  { value: "All", label: "All Classes" },
+                  ...CLASS_ORDER.map((cls) => ({
+                    value: cls,
+                    label:
+                      cls === "Nursery" ||
+                      cls === "LKG" ||
+                      cls.startsWith("UKG")
+                        ? cls
+                        : `Class ${cls}`,
+                  })),
+                ]}
+              />
 
-          {openSection === "faculty" && (
-            <div className="border-t border-slate-100 bg-slate-50/50 p-3.5 sm:p-4">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {teachers.map((t) => {
-                  const isPrin =
-                    /\bprincipal\b/i.test(t.roleSummary || "") &&
-                    !/\bvice\s*principal\b/i.test(t.roleSummary || "");
-                  return (
-                    <div
-                      key={t.id}
-                      className={`flex items-center justify-between gap-3 rounded-2xl border bg-white p-3 shadow-2xs ${
-                        isPrin ? "border-amber-300" : "border-slate-200/80"
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
-                          {t.photoData ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={t.photoData}
-                              alt={t.fullName}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <User className="h-5 w-5" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <span className="rounded bg-[#0F2942] px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300">
-                              {t.teacherCode}
-                            </span>
-                            <span
-                              className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9.5px] font-bold ${
-                                t.hasPin
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-amber-100 text-amber-800"
-                              }`}
-                            >
-                              {t.hasPin ? (
-                                <>
-                                  <CheckCircle2 className="h-2.5 w-2.5" />
-                                  PIN Set
-                                </>
-                              ) : (
-                                <>
-                                  <Clock className="h-2.5 w-2.5" />
-                                  Pending
-                                </>
-                              )}
-                            </span>
-                          </div>
-                          <button type="button" onClick={() => setSelectedTeacherId(t.id)} className="font-heading mt-0.5 block text-left text-xs font-extrabold text-[#0F2942] hover:text-amber-700 hover:underline sm:text-sm">
-                            {t.fullName}
-                          </button>
-                          <p className="text-[10.5px] font-semibold text-slate-500">
-                            {t.formTeacherClass
-                              ? `Form Teacher: Class ${t.formTeacherClass}`
-                              : t.roleSummary || "Teaching Faculty"}
-                          </p>
-                        </div>
-                      </div>
-
-                      <a
-                        href={`tel:${t.mobileNumber}`}
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                        title={`Call ${t.fullName}`}
-                      >
-                        <Phone className="h-3.5 w-3.5" />
-                      </a>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-        )}
-
-        {/* DRAWER 2: Transport Route Summary */}
-        {openSection === "students" && selectedTransport === "School Transport" && (
-        <div className="overflow-hidden rounded-2xl border-2 border-[#0F2942]/20 bg-white shadow-sm">
-          <button
-            type="button"
-            onClick={() => jumpToFilteredStudents({ transport: "School Transport" })}
-            className="flex w-full items-center justify-between gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-slate-50 sm:px-4 sm:py-3.5"
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 sm:h-10 sm:w-10">
-                <Bus className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-heading text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-base">
-                  Transport Routes Summary
-                </h2>
-                <p className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
-                  {transportStudentsCount} on school van • {localStudentsCount}{" "}
-                  local students
-                </p>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5">
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap text-amber-900 sm:px-2.5 sm:py-1 sm:text-[11px]">
-                {transportStudentsCount} Van
-              </span>
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform ${
-                  openSection === "students" && selectedTransport === "School Transport"
-                    ? "rotate-180 bg-[#0F2942] text-amber-400"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                <ChevronDown className="h-4 w-4" />
-              </span>
-            </div>
-          </button>
-
-          {openSection === "students" && selectedTransport === "School Transport" && (
-            <div className="border-t border-slate-100 bg-slate-50/50 p-3.5 sm:p-4">
-              {/* Van Routes */}
-              <div>
-                <p className="mb-2 text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
-                  School Van / Bus Routes (Tap to view students)
-                </p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {routeBreakdown.map(({ route, count }) => (
-                    <button
-                      key={route}
-                      type="button"
-                      onClick={() =>
-                        jumpToFilteredStudents({
-                          transport: "School Transport",
-                          route,
-                        })
-                      }
-                      className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]"
-                    >
-                      <span>{route}</span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
-                          count > 0
-                            ? "bg-[#0F2942] text-amber-300"
-                            : "bg-slate-100 text-slate-500"
-                        }`}
-                      >
-                        {count} student{count === 1 ? "" : "s"}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-        )}
-
-        {/* DRAWER 4: Browse Student Records by Class & Transport (No Redundant Search Bar Inside) */}
-        {openSection === "students" && (
-        <div className="overflow-hidden rounded-2xl border-2 border-[#0F2942]/20 bg-white shadow-sm">
-          <button
-            type="button"
-            onClick={() => toggleSection("students")}
-            className="flex w-full items-center justify-between gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-slate-50 sm:px-4 sm:py-3.5"
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 sm:h-10 sm:w-10">
-                <Users className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-heading text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-base">
-                  All Student Records Directory
-                </h2>
-                <p className="mt-0.5 text-[11px] leading-tight text-slate-500 sm:text-xs">
-                  Filter students by class or school transport route
-                </p>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5">
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap text-emerald-800 sm:px-2.5 sm:py-1 sm:text-[11px]">
-                {filteredDirectory.length} Shown
-              </span>
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform ${
-                  openSection === "students"
-                    ? "rotate-180 bg-[#0F2942] text-amber-400"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                <ChevronDown className="h-4 w-4" />
-              </span>
-            </div>
-          </button>
-
-          {openSection === "students" && (
-            <div className="space-y-3.5 border-t border-slate-100 bg-slate-50/50 p-3.5 sm:p-4">
-              {/* 2-Column Class & Transport Filter Bar (No Search Input Inside Drawer) */}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <CustomSelect
-                  ariaLabel="Filter by Class"
-                  value={selectedClass}
-                  onChange={setSelectedClass}
-                  size="sm"
-                  options={[
-                    { value: "All", label: "All Classes" },
-                    ...CLASS_ORDER.map((cls) => ({
-                      value: cls,
-                      label:
-                        cls === "Nursery" || cls === "LKG" || cls.startsWith("UKG")
-                          ? cls
-                          : `Class ${cls}`,
-                    })),
-                  ]}
-                />
-
-                <CustomSelect
-                  ariaLabel="Filter by Transport"
-                  value={
-                    selectedRoute !== "All"
-                      ? `ROUTE:${selectedRoute}`
-                      : selectedTransport
+              <CustomSelect
+                ariaLabel="Filter by Transport"
+                value={
+                  selectedRoute !== "All"
+                    ? `ROUTE:${selectedRoute}`
+                    : selectedTransport
+                }
+                onChange={(val) => {
+                  if (val.startsWith("ROUTE:")) {
+                    setSelectedTransport("School Transport");
+                    setSelectedRoute(val.replace("ROUTE:", ""));
+                  } else {
+                    setSelectedTransport(val);
+                    setSelectedRoute("All");
                   }
-                  onChange={(val) => {
-                    if (val.startsWith("ROUTE:")) {
-                      setSelectedTransport("School Transport");
-                      setSelectedRoute(val.replace("ROUTE:", ""));
-                    } else {
-                      setSelectedTransport(val);
-                      setSelectedRoute("All");
-                    }
-                  }}
-                  size="sm"
-                  align="right"
-                  options={[
-                    { value: "All", label: "All Transport & Local" },
-                    { value: "Local", label: "Local Students Only" },
-                    {
-                      value: "School Transport",
-                      label: "All School Van Students",
-                    },
-                    ...TRANSPORT_ROUTES.map((r) => ({
-                      value: `ROUTE:${r}`,
-                      label: `Van Route: ${r}`,
-                    })),
-                  ]}
-                />
+                  setDirLimit(20);
+                }}
+                size="sm"
+                align="right"
+                options={[
+                  { value: "All", label: "All Transport & Local" },
+                  { value: "Local", label: "Local Students Only" },
+                  { value: "School Transport", label: "All School Van Students" },
+                  ...TRANSPORT_ROUTES.map((r) => ({
+                    value: `ROUTE:${r}`,
+                    label: `Van Route: ${r}`,
+                  })),
+                ]}
+              />
+            </div>
+
+            {filteredDirectory.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-500">
+                No students match this filter.
               </div>
-
-              {(selectedClass !== "All" ||
-                selectedTransport !== "All" ||
-                selectedRoute !== "All") && (
-                <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs">
-                  <span className="font-semibold text-amber-900">
-                    Showing {filteredDirectory.length} filtered student(s)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedClass("All");
-                      setSelectedTransport("All");
-                      setSelectedRoute("All");
-                    }}
-                    className="font-extrabold text-[#0F2942] underline"
-                  >
-                    Clear Filters
-                  </button>
-                </div>
-              )}
-
-              {filteredDirectory.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-500">
-                  No students match the selected filter.
-                </div>
-              ) : (
+            ) : (
+              <>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {filteredDirectory.map((s) => (
+                  {filteredDirectory.slice(0, dirLimit).map((s) => (
                     <div
                       key={s.id}
-                      style={{ contentVisibility: "auto", containIntrinsicSize: "170px" }}
-                      className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs"
+                      className="rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs"
                     >
-                      {/* Top Row: Photo + Full-Width Student Name & Parent Details (Never Squeezed) */}
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
+                      <div className="flex items-start gap-2.5">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-[#0F2942] text-amber-300">
                           {s.photoData ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={s.photoData}
                               alt={s.studentName}
                               loading="lazy"
-                              className="h-full w-full object-cover"
+                              className="h-full w-full object-cover object-top"
                             />
                           ) : (
-                            <User className="h-5 w-5" />
+                            <span className="font-heading text-xs font-extrabold">
+                              {s.studentName.slice(0, 2).toUpperCase()}
+                            </span>
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                          <p className="font-heading truncate text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                            {s.studentName}
+                          </p>
+                          <p className="truncate text-[11px] text-slate-500">
+                            F: {s.fatherName}
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            <span className="rounded bg-[#0F2942] px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
                               {s.currentClass}
-                              {s.rollNumber ? ` • Roll ${s.rollNumber}` : ""}
+                              {s.rollNumber ? ` • R${s.rollNumber}` : ""}
                             </span>
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-[#0F2942]">
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
                               {s.referenceId}
                             </span>
                           </div>
-                          <p className="font-heading mt-1.5 text-sm font-extrabold text-[#0F2942] sm:text-base">
-                            {s.studentName}
-                          </p>
-                          <p className="mt-0.5 text-xs font-medium text-slate-600">
-                            F: {s.fatherName}
-                          </p>
                         </div>
                       </div>
 
-                      {/* Clean 2-Button Action Bar */}
-                      <div className="mt-3 grid grid-cols-2 gap-2 border-y border-slate-100 py-2.5">
+                      <div className="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-slate-100 pt-2.5">
+                        <button
+                          type="button"
+                          onClick={() => openStudent360(s.id, "fees")}
+                          className="h-8 rounded-lg border border-emerald-200 bg-emerald-50 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-100"
+                        >
+                          Fees
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openStudent360(s.id, "progress")}
+                          className="h-8 rounded-lg bg-[#0F2942] text-[11px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                        >
+                          Progress
+                        </button>
                         <button
                           type="button"
                           onClick={() =>
@@ -1150,173 +1198,215 @@ export function SchoolMonitoringTab({
                               studentName: s.studentName,
                             })
                           }
-                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 active:scale-95"
-                          title="View Student Marks Card"
+                          className="h-8 rounded-lg border border-amber-200 bg-amber-50 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100"
                         >
-                          <Award className="h-4 w-4 text-amber-600" />
-                          <span>Marks Card</span>
+                          Marks Card
                         </button>
-                        <a
-                          href={`tel:${s.mobileNumber}`}
-                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 active:scale-95"
-                          title={`Call ${s.mobileNumber}`}
-                        >
-                          <Phone className="h-3.5 w-3.5 text-emerald-600" />
-                          <span className="truncate">{s.mobileNumber}</span>
-                        </a>
                       </div>
 
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-2 text-[10.5px]">
-                        <div className="flex flex-wrap items-center gap-2 font-semibold text-slate-600">
-                          {s.dateOfBirth && (
-                            <span className="inline-flex items-center gap-0.5">
-                              <Calendar className="h-3 w-3 text-[#0F2942]" />
-                              {formatDobDisplay(s.dateOfBirth)}
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-0.5">
-                            <MapPin className="h-3 w-3 text-amber-600" />
-                            {s.address}
-                          </span>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-md px-2 py-0.5 font-bold ${
-                            s.transportMode === "School Transport"
-                              ? "bg-amber-100 text-amber-900"
-                              : "bg-slate-100 text-slate-700"
-                          }`}
-                        >
-                          {s.transportMode === "School Transport"
-                            ? `Van: ${s.vehicleRoute || "Transport"}`
-                            : "Local"}
+                      <div className="mt-2 flex items-center justify-between gap-2 text-[10.5px] text-slate-500">
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <MapPin className="h-3 w-3 shrink-0 text-amber-600" />
+                          {s.address || "—"}
                         </span>
+                        {s.dateOfBirth && (
+                          <span className="inline-flex shrink-0 items-center gap-1">
+                            <Calendar className="h-3 w-3" />
+                            {formatDobDisplay(s.dateOfBirth)}
+                          </span>
+                        )}
                       </div>
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
-          )}
-        </div>
-        )}
-      </div>
 
-      {/* Transport vs Local — animated statistical overview */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-        <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">Transport vs Local Students</h3>
-        <div ref={donutRef} className="mt-3 flex flex-col items-center gap-5 sm:flex-row">
-          {(() => {
-            const pct = totalActiveStudents ? Math.round((transportStudentsCount / totalActiveStudents) * 100) : 0;
-            const localPct = totalActiveStudents ? 100 - pct : 0;
-            const r = 52; const c = 2 * Math.PI * r;
-            const shown = donutAnimated ? pct : 0;
-            const shownLocal = donutAnimated ? localPct : 0;
-            return (
-              <button
-                type="button"
-                aria-label="View students on school transport"
-                onClick={() => jumpToFilteredStudents({ transport: "School Transport" })}
-                onMouseEnter={() => setDonutFocus("transport")}
-                onMouseLeave={() => setDonutFocus(null)}
-                className="group relative h-[148px] w-[148px] shrink-0 rounded-full transition-transform duration-300 hover:scale-[1.04] active:scale-[0.98]"
-              >
-                <svg viewBox="0 0 132 132" className="h-full w-full -rotate-90">
-                  <circle cx="66" cy="66" r={r} fill="none" stroke="#E2E8F0" strokeWidth={donutFocus === "local" ? 20 : 16} strokeDasharray={`${(shownLocal / 100) * c} ${c}`} strokeDashoffset={-(shown / 100) * c} style={{ transition: "stroke-dasharray 1.8s cubic-bezier(0.22,1,0.36,1), stroke-width 0.25s ease" }} />
-                  <circle cx="66" cy="66" r={r} fill="none" stroke="#F59E0B" strokeWidth={donutFocus === "transport" ? 20 : 16} strokeLinecap="round" strokeDasharray={`${(shown / 100) * c} ${c}`} style={{ transition: "stroke-dasharray 1.8s cubic-bezier(0.22,1,0.36,1), stroke-width 0.25s ease" }} />
-                </svg>
-                <span className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="font-heading text-2xl font-extrabold text-[#0F2942]">{donutFocus === "local" ? `${localPct}%` : `${pct}%`}</span>
-                  <span className="text-[11px] font-bold text-slate-500">{donutFocus === "local" ? "local students" : "on transport"}</span>
-                  <span className="mt-0.5 text-[10px] font-extrabold text-amber-700 opacity-0 transition-opacity group-hover:opacity-100">Tap to view →</span>
-                </span>
-              </button>
-            );
-          })()}
-          <div className="w-full min-w-0 flex-1 space-y-2.5 text-sm">
-            <button type="button" onMouseEnter={() => setDonutFocus("transport")} onMouseLeave={() => setDonutFocus(null)} onClick={() => jumpToFilteredStudents({ transport: "School Transport" })} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-sm active:scale-[0.99]">
-              <span className="inline-flex items-center gap-2 font-bold text-[#0F2942]"><span className="h-3 w-3 rounded-full bg-amber-500" />On Transport</span>
-              <span className="font-heading font-extrabold text-[#0F2942]">{transportStudentsCount} <span className="text-[11px] font-bold text-amber-700">View →</span></span>
-            </button>
-            <button type="button" onMouseEnter={() => setDonutFocus("local")} onMouseLeave={() => setDonutFocus(null)} onClick={() => jumpToFilteredStudents({ transport: "Local" })} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm active:scale-[0.99]">
-              <span className="inline-flex items-center gap-2 font-bold text-[#0F2942]"><span className="h-3 w-3 rounded-full bg-slate-300" />Local Students</span>
-              <span className="font-heading font-extrabold text-[#0F2942]">{localStudentsCount} <span className="text-[11px] font-bold text-slate-500">View →</span></span>
-            </button>
-            <p className="px-1 text-xs font-semibold text-slate-500">Total {totalActiveStudents} students · {activeRoutesCount} van routes</p>
+                {filteredDirectory.length > dirLimit && (
+                  <button
+                    type="button"
+                    onClick={() => setDirLimit((n) => n + 20)}
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50"
+                  >
+                    Load 20 More ({filteredDirectory.length - dirLimit} left)
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Teacher detail drawer: biodata + performance (no salary) */}
+      {/* Teacher Detail Drawer (Performance shown ONLY to Principal & Admin!) */}
       {selectedTeacher && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-xs sm:items-center sm:p-6">
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-6">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-xs sm:items-center sm:p-6"
+          onClick={() => setSelectedTeacherId(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-slate-400">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-[#0F2942] text-amber-300">
                   {selectedTeacher.photoData ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={selectedTeacher.photoData} alt={selectedTeacher.fullName} className="h-full w-full object-cover" />
-                  ) : (<User className="h-6 w-6" />)}
+                    <img
+                      src={selectedTeacher.photoData}
+                      alt={selectedTeacher.fullName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <User className="h-5 w-5" />
+                  )}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-heading truncate text-base font-extrabold text-[#0F2942]">{selectedTeacher.fullName}</h3>
-                  <p className="text-xs font-semibold text-slate-500">{selectedTeacher.teacherCode} • {selectedTeacher.roleSummary || "Teaching Faculty"}</p>
+                  <h3 className="font-heading truncate text-base font-extrabold text-[#0F2942]">
+                    {selectedTeacher.fullName}
+                  </h3>
+                  <p className="text-xs font-semibold text-slate-500">
+                    {selectedTeacher.teacherCode} •{" "}
+                    {selectedTeacher.roleSummary || "Teaching Faculty"}
+                  </p>
                 </div>
               </div>
-              <button type="button" onClick={() => setSelectedTeacherId(null)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200"><X className="h-4 w-4" /></button>
+              <button
+                type="button"
+                aria-label="Close Teacher Profile"
+                onClick={() => setSelectedTeacherId(null)}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <div className="mt-4 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2 sm:text-[13px]">
+
+            {/* Principal/Admin Only: Teacher Progress Bar right at the TOP! */}
+            {canViewAllStaffPerf && perfById[selectedTeacher.id] && (
+              <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                    Performance Progress
+                  </p>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${tierBadgeStyle(
+                      perfById[selectedTeacher.id].tier
+                    )}`}
+                  >
+                    {perfById[selectedTeacher.id].overallScore}% •{" "}
+                    {perfById[selectedTeacher.id].tier}
+                  </span>
+                </div>
+                <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white">
+                  <div
+                    className={`h-full rounded-full ${scoreBarColor(
+                      perfById[selectedTeacher.id].overallScore
+                    )}`}
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.max(4, perfById[selectedTeacher.id].overallScore)
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <div className="mt-2.5 grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="rounded-xl bg-white px-3 py-2">
+                    <span className="text-slate-500">Punctuality (40%)</span>
+                    <p className="font-extrabold text-[#0F2942]">
+                      {perfById[selectedTeacher.id].punctualityScore}%{" "}
+                      <span className="font-medium text-slate-500">
+                        (L:{perfById[selectedTeacher.id].lateCount} • E:
+                        {perfById[selectedTeacher.id].earlyCount})
+                      </span>
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white px-3 py-2">
+                    <span className="text-slate-500">Exam Marks (60%)</span>
+                    <p className="font-extrabold text-[#0F2942]">
+                      {perfById[selectedTeacher.id].resultPassPct !== null
+                        ? `${perfById[selectedTeacher.id].resultPassPct}% Pass`
+                        : "Awaiting Exam"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-3.5 grid grid-cols-2 gap-2 text-xs">
               {[
                 ["Subjects", selectedTeacher.subjects || "—"],
                 ["Classes", selectedTeacher.classesTaught || "—"],
-                ["Form Teacher", selectedTeacher.formTeacherClass ? `Class ${selectedTeacher.formTeacherClass}` : "—"],
-                ["Qualification", selectedTeacher.qualification || "—"],
+                [
+                  "Form Teacher",
+                  selectedTeacher.formTeacherClass
+                    ? `Class ${selectedTeacher.formTeacherClass}`
+                    : "—",
+                ],
                 ["Mobile", selectedTeacher.mobileNumber || "—"],
-                ["Address", selectedTeacher.address || "—"],
-                ["Father", selectedTeacher.fatherName || "—"],
-                ["Mother", selectedTeacher.motherName || "—"],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[11px] font-extrabold tracking-wide text-slate-400 uppercase">{k}</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">
+                    {k}
+                  </p>
                   <p className="mt-0.5 font-bold text-[#0F2942]">{v}</p>
                 </div>
               ))}
             </div>
-            {teacherPerf[selectedTeacher.id] ? (
-              <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                <p className="font-heading text-sm font-extrabold text-[#0F2942]">
-                  Performance — {teacherPerf[selectedTeacher.id].overallScore}/100 ({teacherPerf[selectedTeacher.id].tier})
-                </p>
-                <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-white">
-                  <div className="h-full rounded-full bg-amber-400" style={{ width: `${Math.min(100, Math.max(0, teacherPerf[selectedTeacher.id].overallScore))}%` }} />
-                </div>
-                <p className="mt-2 text-xs leading-relaxed font-semibold text-slate-600">
-                  Punctuality {teacherPerf[selectedTeacher.id].punctualityScore}/100 • Late {teacherPerf[selectedTeacher.id].lateCount} • Half-day {teacherPerf[selectedTeacher.id].earlyCount} • Full-day leave {teacherPerf[selectedTeacher.id].totalFullDayLeaves}
-                  {teacherPerf[selectedTeacher.id].resultPassPct !== null ? ` • Result pass ${teacherPerf[selectedTeacher.id].resultPassPct}%` : ""}
-                  {teacherPerf[selectedTeacher.id].resultAvgPct !== null ? ` • Average ${teacherPerf[selectedTeacher.id].resultAvgPct}%` : ""}
-                </p>
-              </div>
-            ) : (
-              <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs font-semibold text-slate-500">Performance information is loading or is not available yet.</p>
-            )}
+
             <div className="mt-4 flex flex-wrap gap-2">
-              <a href={`tel:${selectedTeacher.mobileNumber}`} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-400"><Phone className="h-4 w-4" /> Call Teacher</a>
-              <button type="button" onClick={() => { setSelectedTeacherId(null); onNavigate?.("staff-performance"); }} className="inline-flex h-10 items-center rounded-xl border border-slate-200 px-4 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50">Full Staff Performance →</button>
+              <a
+                href={`tel:${selectedTeacher.mobileNumber}`}
+                className="inline-flex h-9.5 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300"
+              >
+                <Phone className="h-3.5 w-3.5" /> Call Teacher
+              </a>
+              {canViewAllStaffPerf && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTeacherId(null);
+                    onNavigate?.("staff-performance");
+                  }}
+                  className="inline-flex h-9.5 items-center rounded-xl border border-slate-200 px-4 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50"
+                >
+                  Full Staff Performance →
+                </button>
+              )}
             </div>
           </div>
         </div>
       )}
 
+      {/* 1-Tap Staff Attendance Entry Modal */}
+      <QuickStaffEntryModal
+        open={staffEntryOpen}
+        onClose={() => setStaffEntryOpen(false)}
+        teachers={teachers.map((t) => ({
+          id: t.id,
+          fullName: t.fullName,
+          teacherCode: t.teacherCode,
+          roleSummary: t.roleSummary,
+        }))}
+        onSaved={() => loadToday(true)}
+      />
+
       {/* Student Marks Card Modal */}
       {reportCardStudent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-6">
-          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-4 shadow-2xl sm:p-6">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-6"
+          onClick={() => setReportCardStudent(null)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-4 shadow-2xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                Marks Card — {reportCardStudent.studentName} ({reportCardStudent.referenceId})
+                Marks Card — {reportCardStudent.studentName} (
+                {reportCardStudent.referenceId})
               </h3>
               <button
                 type="button"
+                aria-label="Close Marks Card"
                 onClick={() => setReportCardStudent(null)}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200"
               >
@@ -1327,8 +1417,11 @@ export function SchoolMonitoringTab({
           </div>
         </div>
       )}
+
+      {/* Upgraded Student 360° Drawer (Profile, Fees + Clearance, Progress Graph, Marks) */}
       <AdminStudent360Drawer
         studentId={drawerStudentId}
+        initialTab={drawerInitialTab}
         onClose={() => setDrawerStudentId(null)}
         readOnly={true}
       />
