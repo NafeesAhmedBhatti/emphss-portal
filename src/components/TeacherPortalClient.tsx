@@ -586,9 +586,10 @@ export function TeacherPortalClient({
     return (
       isPrincipalProfile ||
       isRecordProfile ||
+      canManageFinance ||
       /\bmonitor\b/i.test(activeTeacher.roleSummary || "")
     );
-  }, [activeTeacher, isPrincipalProfile, isRecordProfile]);
+  }, [activeTeacher, isPrincipalProfile, isRecordProfile, canManageFinance]);
 
   // STRICT: Only Principal (or Admin previewing Principal) sees All Teachers' Performance.
   const canViewAllStaffPerformance = isPrincipalProfile;
@@ -4203,6 +4204,16 @@ export function TeacherPortalClient({
             );
           } else if (canManageFinance) {
             navTabs.push(
+              {
+                id: "monitor",
+                label: "Monitor",
+                icon: BarChart3,
+                active: activeTab === "monitoring",
+                onClick: () => {
+                  setActiveTab("monitoring");
+                  setMobileMenuOpen(false);
+                },
+              },
               {
                 id: "accounts",
                 label: "Accounts",

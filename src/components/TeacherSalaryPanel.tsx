@@ -559,6 +559,7 @@ export default function TeacherSalaryPanel({
   );
   const [downloadingSheet, setDownloadingSheet] = useState(false);
   const [downloadingPunctuality, setDownloadingPunctuality] = useState(false);
+  const [showManualEntryForm, setShowManualEntryForm] = useState(false);
   const [editingCutId, setEditingCutId] = useState<string | null>(null);
   const [editingCutVal, setEditingCutVal] = useState("");
 
@@ -1808,7 +1809,7 @@ export default function TeacherSalaryPanel({
                 : "text-slate-600 hover:bg-white"
             }`}
           >
-            {caps.canSetSalary ? "Half-Day / Late" : "Punctuality Sheet"}
+            {caps.canSetSalary ? "Punctuality" : "Punctuality Sheet"}
           </button>
           {caps.canPayPayroll && (
             <button
@@ -2261,11 +2262,26 @@ export default function TeacherSalaryPanel({
         </div>
       ) : subTab === "halfday" ? (
         <div className="space-y-4">
-          {/* For Principal / Read-Only Monitors: show the clean downloadable Punctuality Table FIRST (they use 1-tap Mark Staff Late/Early on Monitor Desk!) */}
-          {!caps.canSetSalary && punctualityTableCard}
+          {/* Monthly Punctuality & Leave Sheet RIGHT AT THE TOP (with Download JPEG & Print/PDF for Aaqib Sir, Principal & Admin!) */}
+          {punctualityTableCard}
 
-          {/* Add Half-Day / Extra Leave Form — Shown ONLY for Admin & Fee Section (caps.canSetSalary) */}
+          {/* Optional Collapsible Manual Entry Toggle for Admin / Fee Section (Since Monitor Desk has the 1-tap Mark Staff Late/Early button!) */}
           {caps.canSetSalary && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+                <span className="text-xs font-bold text-slate-600">
+                  Need to log a past Late / Early / Full-Day entry here?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowManualEntryForm((v) => !v)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-[11px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{showManualEntryForm ? "Hide Form" : "Record Entry"}</span>
+                </button>
+              </div>
+              {showManualEntryForm && (
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -2546,6 +2562,8 @@ export default function TeacherSalaryPanel({
               </button>
             </div>
           </form>
+              )}
+            </div>
           )}
 
           {/* Compact Grouped & Filterable Recorded Entries (No endless scroll on mobile!) */}
@@ -2734,8 +2752,6 @@ export default function TeacherSalaryPanel({
             );
           })()}
 
-          {/* Monthly Punctuality & Leave Table (Shown below entries for Admin/Accountant; already shown at top for Principal/Monitors) */}
-          {caps.canSetSalary && punctualityTableCard}
         </div>
       ) : subTab === "cash" && caps.canPayPayroll ? (
         /* TAB: DEDICATED BY-HAND CASH / ADVANCE DESK (Mr. Aaqib Sir) */
@@ -2990,9 +3006,6 @@ export default function TeacherSalaryPanel({
                 ))
             )}
           </div>
-
-          {/* Monthly Punctuality & Leave Table */}
-          {punctualityTableCard}
         </div>
       ) : (
         /* TAB 3: CONSOLIDATED MONTHLY SALARY INVOICE SHEET + 1-CLICK PAY ALL (Mr. Aaqib Sir Desk) */

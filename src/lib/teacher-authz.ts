@@ -124,10 +124,9 @@ export function hasSchoolWideMonitoringAccess(
   if (!authz.teacher) return false;
   const role = (authz.teacher.roleSummary || "").trim().toLowerCase();
   return (
-    role === "principal" ||
-    role.includes("principal") ||
+    isPrincipalRole(authz.teacher.roleSummary) ||
+    isFeeAccountantRole(authz.teacher.roleSummary) ||
     role.includes("record") ||
-    role.includes("fee") ||
     role.includes("office") ||
     role.includes("monitor")
   );
