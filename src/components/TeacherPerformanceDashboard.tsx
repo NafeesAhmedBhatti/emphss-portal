@@ -334,66 +334,76 @@ export function TeacherPerformanceDashboard({
       );
     }
 
+    const totalAppeared = self.subjectResults.reduce((s, r) => s + r.appeared, 0);
+    const totalPassed = self.subjectResults.reduce((s, r) => s + r.passed, 0);
+    const totalDistinctions = self.subjectResults.reduce(
+      (s, r) => s + r.distinctions,
+      0
+    );
+
     return (
       <div className="space-y-4">
-        {/* Top Banner */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Compact Executive Top Summary Card (Fits cleanly on 390px mobile & 1280px desktop) */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-4 text-white shadow-sm sm:p-5">
+          {/* Row 1: Identity + Tier Badge + Overall Ring */}
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
-                  <Sparkles className="h-3 w-3" /> Personal Performance
-                </span>
-                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10.5px] font-semibold text-slate-200">
-                  Results + Punctuality
-                </span>
-              </div>
-              <h2 className="font-heading mt-2 text-lg font-extrabold tracking-tight text-white sm:text-xl">
+              <h2 className="font-heading truncate text-base font-extrabold tracking-tight text-white sm:text-lg">
                 {self.fullName}
               </h2>
-              <p className="mt-0.5 text-xs text-slate-300">
-                {formatMonthLabel(data.billingMonth)} • Session{" "}
-                {data.overview.currentSession}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3 self-start sm:self-auto">
-              <div className="w-44">
-                <CustomSelect
-                  value={selectedMonth || data.billingMonth}
-                  onChange={setSelectedMonth}
-                  options={monthOptions}
-                  size="sm"
-                  ariaLabel="Select performance month"
-                />
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-slate-300">
+                  Session {data.overview.currentSession}
+                </span>
+                <span className="text-slate-500">•</span>
+                <span className="inline-flex items-center rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-200 ring-1 ring-amber-300/30">
+                  {self.tier}
+                </span>
               </div>
-              <ScoreDonut score={self.overallScore} size={58} strokeWidth={5.5} darkBg />
+            </div>
+            <ScoreDonut score={self.overallScore} size={54} strokeWidth={5} darkBg />
+          </div>
+
+          {/* Row 2: Compact Month Picker Bar */}
+          <div className="mt-3 flex items-center justify-between gap-2.5">
+            <span className="text-[11px] font-bold tracking-wide text-slate-300 uppercase">
+              Month
+            </span>
+            <div className="w-44 sm:w-48">
+              <CustomSelect
+                value={selectedMonth || data.billingMonth}
+                onChange={setSelectedMonth}
+                options={monthOptions}
+                size="sm"
+                ariaLabel="Select performance month"
+              />
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2.5">
-            <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5">
-              <p className="text-[10px] font-bold tracking-wider text-slate-300 uppercase">
+          {/* Row 3: Crisp 3-Column Divider Strip (Zero text clipping or line wrapping!) */}
+          <div className="mt-3 grid grid-cols-3 divide-x divide-white/15 rounded-2xl border border-white/12 bg-white/8 py-2.5 text-center">
+            <div className="px-1.5">
+              <p className="whitespace-nowrap text-[10px] font-bold text-slate-300 uppercase">
                 Punctuality
               </p>
               <p className="mt-0.5 text-base font-extrabold text-emerald-300 sm:text-lg">
                 {self.punctualityScore}%
               </p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5">
-              <p className="text-[10px] font-bold tracking-wider text-slate-300 uppercase">
-                Exam Pass %
+            <div className="px-1.5">
+              <p className="whitespace-nowrap text-[10px] font-bold text-slate-300 uppercase">
+                Exam Pass
               </p>
               <p className="mt-0.5 text-base font-extrabold text-amber-300 sm:text-lg">
-                {self.resultPassPct !== null ? `${self.resultPassPct}%` : "Awaiting"}
+                {self.resultPassPct !== null ? `${self.resultPassPct}%` : "Pending"}
               </p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5">
-              <p className="text-[10px] font-bold tracking-wider text-slate-300 uppercase">
-                Standing
+            <div className="px-1.5">
+              <p className="whitespace-nowrap text-[10px] font-bold text-slate-300 uppercase">
+                Avg Marks
               </p>
-              <p className="mt-0.5 truncate text-sm font-extrabold text-white sm:text-base">
-                {self.tier}
+              <p className="mt-0.5 text-base font-extrabold text-sky-300 sm:text-lg">
+                {self.resultAvgPct !== null ? `${self.resultAvgPct}%` : "—"}
               </p>
             </div>
           </div>
@@ -408,12 +418,12 @@ export function TeacherPerformanceDashboard({
           {/* Punctuality Breakdown */}
           <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                   <Clock className="h-4 w-4" />
                 </span>
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0F2942]">
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-extrabold text-[#0F2942]">
                     Punctuality &amp; Leaves
                   </h3>
                   <p className="text-[11px] text-slate-500">
@@ -421,13 +431,13 @@ export function TeacherPerformanceDashboard({
                   </p>
                 </div>
               </div>
-              <span className="rounded-xl bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-emerald-700">
+              <span className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-emerald-700">
                 {self.punctualityScore}%
               </span>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-slate-50 px-2 py-2.5">
+            <div className="mt-3.5 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-slate-50 px-2 py-2">
                 <p className="text-[10px] font-bold text-slate-500 uppercase">
                   Leaves
                 </p>
@@ -435,7 +445,7 @@ export function TeacherPerformanceDashboard({
                   {self.totalFullDayLeaves}
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 px-2 py-2.5">
+              <div className="rounded-xl bg-slate-50 px-2 py-2">
                 <p className="text-[10px] font-bold text-slate-500 uppercase">
                   Late / Early
                 </p>
@@ -443,7 +453,7 @@ export function TeacherPerformanceDashboard({
                   {self.lateCount + self.earlyCount}
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 px-2 py-2.5">
+              <div className="rounded-xl bg-slate-50 px-2 py-2">
                 <p className="text-[10px] font-bold text-slate-500 uppercase">
                   Missed Mins
                 </p>
@@ -453,7 +463,7 @@ export function TeacherPerformanceDashboard({
               </div>
             </div>
 
-            <div className="mt-3.5 space-y-2">
+            <div className="mt-3 space-y-2">
               {self.punctualityEvents.length === 0 ? (
                 <div className="flex items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2.5 text-xs font-semibold text-emerald-800">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
@@ -483,96 +493,130 @@ export function TeacherPerformanceDashboard({
           {/* Academic Result Breakdown */}
           <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
                   <Award className="h-4 w-4" />
                 </span>
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#0F2942]">
-                    Exam Result Outcomes
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-extrabold text-[#0F2942]">
+                    Exam Results
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Award Roll Marks ({data.overview.currentSession})
+                    Award Rolls ({data.overview.currentSession})
                   </p>
                 </div>
               </div>
               {self.resultPassPct !== null ? (
-                <span className="rounded-xl bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-800">
+                <span className="shrink-0 whitespace-nowrap rounded-xl bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-800">
                   {self.resultPassPct}% Pass
                 </span>
               ) : (
-                <span className="rounded-xl bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">
-                  Awaiting Exam
+                <span className="shrink-0 whitespace-nowrap rounded-xl bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
+                  Pending
                 </span>
               )}
             </div>
 
             {!self.hasExamData ? (
-              <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center">
-                <BookOpen className="mx-auto h-6 w-6 text-slate-400" />
-                <p className="mt-2 text-xs font-bold text-slate-700">
-                  No Exam Marks Entered Yet
+              <div className="mt-3.5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center">
+                <BookOpen className="mx-auto h-5 w-5 text-slate-400" />
+                <p className="mt-1.5 text-xs font-bold text-slate-700">
+                  No Exam Results Yet ({data.overview.currentSession})
                 </p>
                 <p className="mt-0.5 text-[11px] text-slate-500">
-                  Once Award Roll marks are entered for your assigned classes &amp;
-                  subjects, pass rates and averages will calculate automatically.
+                  Class &amp; subject pass rates and averages will appear here
+                  automatically once Award Roll marks are entered.
                 </p>
               </div>
             ) : (
-              <div className="mt-4 space-y-2.5">
-                {self.subjectResults.map((sr) => (
-                  <div
-                    key={`${sr.rollId}-${sr.subject}`}
-                    className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-[#0F2942]">
-                          {sr.className} • {sr.subject}
-                        </p>
-                        <p className="text-[10.5px] text-slate-500">
-                          {sr.examName} • {sr.passed}/{sr.appeared} Passed •{" "}
-                          {sr.distinctions} Distinctions (75%+)
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          sr.isPublished
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        {sr.isPublished ? "Published" : "Draft"}
-                      </span>
-                    </div>
-                    <div className="mt-2 grid grid-cols-2 gap-2.5">
-                      <div>
-                        <div className="flex justify-between text-[10px] font-bold text-slate-600">
-                          <span>Pass Rate</span>
-                          <span>{sr.passPct}%</span>
-                        </div>
-                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                          <div
-                            className="h-full rounded-full bg-emerald-500 transition-all duration-700"
-                            style={{ width: `${Math.min(100, sr.passPct)}%` }}
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <div className="flex justify-between text-[10px] font-bold text-slate-600">
-                          <span>Avg Marks</span>
-                          <span>{sr.avgPct}%</span>
-                        </div>
-                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                          <div
-                            className="h-full rounded-full bg-amber-500 transition-all duration-700"
-                            style={{ width: `${Math.min(100, sr.avgPct)}%` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
+              <div className="mt-3.5 space-y-3">
+                {/* At-a-Glance Exam Totals */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-slate-50 px-2 py-2">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">
+                      Appeared
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-[#0F2942]">
+                      {totalAppeared}
+                    </p>
                   </div>
-                ))}
+                  <div className="rounded-xl bg-emerald-50/70 px-2 py-2">
+                    <p className="text-[10px] font-bold text-emerald-700 uppercase">
+                      Passed
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-emerald-800">
+                      {totalPassed}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-amber-50/70 px-2 py-2">
+                    <p className="text-[10px] font-bold text-amber-800 uppercase">
+                      75%+ Dist.
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-amber-900">
+                      {totalDistinctions}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Per-Class & Subject Result Cards */}
+                <div className="space-y-2">
+                  {self.subjectResults.map((sr) => (
+                    <div
+                      key={`${sr.rollId}-${sr.subject}`}
+                      className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                            Class {sr.className} • {sr.subject}
+                          </p>
+                          <p className="mt-0.5 text-[10.5px] font-medium text-slate-500">
+                            {sr.examName} Exam • {sr.passed}/{sr.appeared} Passed
+                            {sr.distinctions > 0
+                              ? ` • ${sr.distinctions} Dist.`
+                              : ""}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            sr.isPublished
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {sr.isPublished ? "Published" : "Draft"}
+                        </span>
+                      </div>
+
+                      <div className="mt-2.5 grid grid-cols-2 gap-3">
+                        <div>
+                          <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-600">
+                            <span>Pass Rate</span>
+                            <span className="text-emerald-700">{sr.passPct}%</span>
+                          </div>
+                          <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                            <div
+                              className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                              style={{ width: `${Math.min(100, sr.passPct)}%` }}
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-600">
+                            <span>Class Avg</span>
+                            <span className="text-[#0F2942]">{sr.avgPct}%</span>
+                          </div>
+                          <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                            <div
+                              className="h-full rounded-full bg-amber-500 transition-all duration-700"
+                              style={{ width: `${Math.min(100, sr.avgPct)}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>

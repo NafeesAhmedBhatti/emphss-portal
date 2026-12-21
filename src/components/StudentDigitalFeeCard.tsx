@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Download, Loader2, Wallet } from "lucide-react";
-import { formatDateDMY } from "@/lib/constants";
+import {
+  formatDateDMY,
+  getCurrentAcademicSession,
+  getSessionMonths,
+} from "@/lib/constants";
 
 interface BillRow {
   id: string;
@@ -67,19 +71,19 @@ export interface ParentCardData {
   receipts: PaymentRow[];
 }
 
-const SESSION_MONTHS = [
-  { ym: "2026-03", label: "March" },
-  { ym: "2026-04", label: "April" },
-  { ym: "2026-05", label: "May" },
-  { ym: "2026-06", label: "June" },
-  { ym: "2026-07", label: "July" },
-  { ym: "2026-08", label: "August" },
-  { ym: "2026-09", label: "September" },
-  { ym: "2026-10", label: "October" },
-  { ym: "2026-11", label: "November" },
-  { ym: "2026-12", label: "December" },
-  { ym: "2027-01", label: "January" },
-  { ym: "2027-02", label: "February" },
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
 function fmt(n: number): string {
@@ -88,8 +92,13 @@ function fmt(n: number): string {
 
 function formatMonthTag(m: string): string {
   if (m === "PREVIOUS-BALANCE") return "Previous Balance (Arrears)";
-  const found = SESSION_MONTHS.find((s) => s.ym === m);
-  return found ? `${found.label} ${m.slice(0, 4)}` : m;
+  if (m === "ADMISSION-FEE") return "Admission Fee";
+  const match = String(m || "").match(/^(\d{4})-(\d{2})$/);
+  if (match) {
+    const idx = Number.parseInt(match[2], 10) - 1;
+    if (idx >= 0 && idx < 12) return `${MONTH_NAMES[idx]} ${match[1]}`;
+  }
+  return m;
 }
 
 async function downloadReceiptJpg(
@@ -272,6 +281,9 @@ export function StudentDigitalFeeCard({
   }
 
   const billByMonth = new Map(data.bills.map((b) => [b.billingMonth, b]));
+  const sessionMonths = getSessionMonths(
+    data.student.academicYear || getCurrentAcademicSession()
+  );
   const prev = data.previousBalance;
   const adm = data.admissionFee;
 
@@ -410,7 +422,7 @@ export function StudentDigitalFeeCard({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {SESSION_MONTHS.map((m) => {
+              {sessionMonths.map((m) => {
                 const bill = billByMonth.get(m.ym);
                 const isPaid = bill?.status === "PAID";
                 const isPartial = bill?.status === "PARTIAL";

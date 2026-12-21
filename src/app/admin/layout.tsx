@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { getCachedPublicSettings } from "@/lib/public-settings";
 import { AdminShell } from "@/components/AdminShell";
 
 export default async function AdminLayout({
@@ -12,5 +13,6 @@ export default async function AdminLayout({
     redirect("/login?tab=admin");
   }
 
-  return <AdminShell currentSession="2026-27">{children}</AdminShell>;
+  const settings = await getCachedPublicSettings();
+  return <AdminShell currentSession={settings.currentSession}>{children}</AdminShell>;
 }

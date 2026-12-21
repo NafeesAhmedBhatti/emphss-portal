@@ -897,7 +897,7 @@ export function AdminSchoolPulseHub({
                 <div className="space-y-3">
                   {awardRolls.length === 0 ? (
                     <p className="rounded-2xl bg-slate-50 p-4 text-center text-xs font-semibold text-slate-500">
-                      No classes have published or entered marks yet for session 2026-27.
+                      No classes have published or entered marks yet for the current session.
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

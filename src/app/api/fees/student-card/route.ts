@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getStudentSession } from "@/lib/auth";
 import { privateJson } from "@/lib/http";
 import { resolveEffectiveFeeRate } from "@/lib/fee-setup";
+import { getCurrentIstMonth } from "@/lib/constants";
 import {
   isLocalFeeSandboxEnabled,
   readSandbox,
@@ -22,8 +23,7 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const asOfMonth =
-    (searchParams.get("asOfMonth") || "").trim() ||
-    new Date().toISOString().slice(0, 7);
+    (searchParams.get("asOfMonth") || "").trim() || getCurrentIstMonth();
 
   if (isLocalFeeSandboxEnabled()) {
     const sb = readSandbox();

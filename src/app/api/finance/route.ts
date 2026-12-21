@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { getCurrentAcademicSession } from "@/lib/constants";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
@@ -127,7 +128,9 @@ export async function POST(request: Request) {
   const paymentMode = String(body.paymentMode || "Offline (Cash)").trim();
   const entryDate = String(body.entryDate || "").trim();
   const billingMonth = String(body.billingMonth || entryDate.slice(0, 7)).trim();
-  const sessionYear = String(body.sessionYear || "2026-27").trim();
+  const sessionYear = String(
+    body.sessionYear || getCurrentAcademicSession()
+  ).trim();
   const description = String(body.description || "").trim().slice(0, 500);
 
   if (entryType !== "INCOME" && entryType !== "EXPENSE") {

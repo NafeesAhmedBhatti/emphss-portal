@@ -85,6 +85,58 @@ export function formatFullClassName(
 }
 
 /**
+ * Returns live current IST "YYYY-MM" (e.g. "2026-12", "2027-01", "2027-03").
+ * Automatically rolls over every month and year without manual updates.
+ */
+export function getCurrentIstMonth(now: Date = new Date()): string {
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+/**
+ * Returns the active EMPHSS March–February academic session string
+ * (e.g. Mar 2026 – Feb 2027 -> "2026-27"; Mar 2027 – Feb 2028 -> "2027-28").
+ */
+export function getCurrentAcademicSession(now: Date = new Date()): string {
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  const y = ist.getUTCFullYear();
+  const m = ist.getUTCMonth() + 1; // 1..12
+  const startYear = m >= 3 ? y : y - 1;
+  return `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
+}
+
+/**
+ * Generates the 12 March–February billing months for any academic session
+ * (e.g. "2026-27" -> 2026-03..2027-02; "2027-28" -> 2027-03..2028-02).
+ */
+export function getSessionMonths(
+  sessionYear: string
+): Array<{ ym: string; label: string }> {
+  const match = String(sessionYear || "").match(/^(\d{4})-/);
+  const fallbackSession = getCurrentAcademicSession();
+  const startYear = match
+    ? Number.parseInt(match[1], 10)
+    : Number.parseInt(fallbackSession.slice(0, 4), 10);
+  const endYear = startYear + 1;
+  return [
+    { ym: `${startYear}-03`, label: "March" },
+    { ym: `${startYear}-04`, label: "April" },
+    { ym: `${startYear}-05`, label: "May" },
+    { ym: `${startYear}-06`, label: "June" },
+    { ym: `${startYear}-07`, label: "July" },
+    { ym: `${startYear}-08`, label: "August" },
+    { ym: `${startYear}-09`, label: "September" },
+    { ym: `${startYear}-10`, label: "October" },
+    { ym: `${startYear}-11`, label: "November" },
+    { ym: `${startYear}-12`, label: "December" },
+    { ym: `${endYear}-01`, label: "January" },
+    { ym: `${endYear}-02`, label: "February" },
+  ];
+}
+
+/**
  * Formats any ISO date string ("YYYY-MM-DD", ISO timestamp) or Date object into
  * Indian standard "DD-MM-YYYY" (Date-Month-Year) for all visible UI, attendance,
  * payroll, fee receipts, leaves, and printable sheets.

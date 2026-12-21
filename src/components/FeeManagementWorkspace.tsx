@@ -376,7 +376,7 @@ export function FeeManagementWorkspace({
     setLoading(true);
     setAccessError("");
     try {
-      const res = await fetch("/api/fees/student-card?asOfMonth=2026-12", {
+      const res = await fetch("/api/fees/student-card", {
         cache: "no-store",
       });
       const data = await res.json();

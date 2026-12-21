@@ -19,7 +19,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { CLASS_ORDER } from "@/lib/constants";
+import { CLASS_ORDER, getCurrentAcademicSession } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 import { SchoolFinanceVisuals } from "@/components/SchoolFinanceVisuals";
 
@@ -75,16 +75,17 @@ const EXPENSE_CATEGORIES = [
 
 const PAYMENT_MODES = ["Offline (Cash)", "Online (UPI / Bank)"];
 
-const ACADEMIC_SESSIONS = [
-  "2026-27",
-  "2025-26",
-  "2024-25",
-  "2023-24",
-  "2022-23",
-  "2021-22",
-  "2020-21",
-  "2019-20",
-];
+function buildAcademicSessions(): string[] {
+  const active = getCurrentAcademicSession();
+  const activeStart = Number.parseInt(active.slice(0, 4), 10) || 2026;
+  const list: string[] = [];
+  for (let y = activeStart + 1; y >= 2019; y--) {
+    list.push(`${y}-${String((y + 1) % 100).padStart(2, "0")}`);
+  }
+  return list;
+}
+
+const ACADEMIC_SESSIONS = buildAcademicSessions();
 
 function getTodayISO(): string {
   const now = new Date();
@@ -123,18 +124,21 @@ const MONTH_NAMES = [
   "December",
 ];
 
-function buildMonthOptions(count = 24): { value: string; label: string }[] {
+function buildMonthOptions(): { value: string; label: string }[] {
   const options: { value: string; label: string }[] = [];
-  // Start from March 2027 (Session 2027-28 onwards, no 2026 months)
-  for (let i = 0; i < count; i++) {
-    const d = new Date(2027, 2 + i, 1);
-    const y = d.getFullYear();
-    const m = d.getMonth();
+  const now = new Date();
+  const start = new Date(2026, 11, 1); // December 2026 launch onwards
+  const end = new Date(now.getFullYear(), now.getMonth() + 12, 1);
+  const cur = new Date(start.getTime());
+  while (cur <= end) {
+    const y = cur.getFullYear();
+    const m = cur.getMonth();
     const val = `${y}-${String(m + 1).padStart(2, "0")}`;
     options.push({
       value: val,
       label: `${MONTH_NAMES[m]} ${y}`,
     });
+    cur.setMonth(cur.getMonth() + 1);
   }
   return options;
 }
@@ -148,7 +152,7 @@ export function SchoolFinancePanel({
 }) {
   const today = getTodayISO();
   const currentMonth = today.slice(0, 7);
-  const monthOptions = useMemo(() => buildMonthOptions(24), []);
+  const monthOptions = useMemo(() => buildMonthOptions(), []);
 
   const [loading, setLoading] = useState(true);
   const [canManage, setCanManage] = useState(false);
@@ -179,7 +183,9 @@ export function SchoolFinancePanel({
   const [paymentMode, setPaymentMode] = useState<string>(PAYMENT_MODES[0]);
   const [entryDate, setEntryDate] = useState<string>(today);
   const [billingMonth, setBillingMonth] = useState<string>(currentMonth);
-  const [sessionYear, setSessionYear] = useState<string>("2026-27");
+  const [sessionYear, setSessionYear] = useState<string>(() =>
+    getCurrentAcademicSession()
+  );
   const [description, setDescription] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);

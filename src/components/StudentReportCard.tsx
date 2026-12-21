@@ -15,7 +15,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { generateQrSvgDataUrl } from "@/lib/qr-code";
-import { formatDobDisplay } from "@/lib/constants";
+import { formatDobDisplay, getCurrentAcademicSession } from "@/lib/constants";
 import type { ExamReportCard } from "@/app/api/students/results/route";
 
 interface ReportCardStudent {
@@ -726,7 +726,7 @@ export function StudentReportCard({
 }) {
   const [loading, setLoading] = useState(true);
   const [student, setStudent] = useState<ReportCardStudent | null>(null);
-  const [session, setSession] = useState("2026-27");
+  const [session, setSession] = useState(() => getCurrentAcademicSession());
   const [defaultSubjects, setDefaultSubjects] = useState<string[]>([]);
   const [isStaffViewer, setIsStaffViewer] = useState(false);
   const [exams, setExams] = useState<ExamReportCard[]>([]);
@@ -753,7 +753,7 @@ export function StudentReportCard({
         if (!active) return;
         if (data.student) {
           setStudent(data.student);
-          setSession(data.session || "2026-27");
+          setSession(data.session || getCurrentAcademicSession());
           setDefaultSubjects(data.defaultSubjects || []);
           setIsStaffViewer(Boolean(data.isStaffViewer));
           const allowedCodes = new Set(EXAM_TABS.map((t) => t.code));

@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { prisma, withFastFallback } from "@/lib/prisma";
+import { getCurrentAcademicSession } from "@/lib/constants";
 
 export interface PublicSchoolSettings {
   currentSession: string;
@@ -8,15 +9,18 @@ export interface PublicSchoolSettings {
   teacherRegistrationOpen: boolean;
 }
 
-const DEFAULT_SETTINGS: PublicSchoolSettings = {
-  currentSession: "2026-27",
-  feeCardOpen: false,
-  admissionsOpen: false,
-  teacherRegistrationOpen: true,
-};
+function getDefaultSettings(): PublicSchoolSettings {
+  return {
+    currentSession: getCurrentAcademicSession(),
+    feeCardOpen: false,
+    admissionsOpen: false,
+    teacherRegistrationOpen: true,
+  };
+}
 
 export const getCachedPublicSettings = unstable_cache(
   async (): Promise<PublicSchoolSettings> => {
+    const fallback = getDefaultSettings();
     const row = await withFastFallback(
       prisma.schoolSettings.findUnique({
         where: { id: "main" },
@@ -31,9 +35,9 @@ export const getCachedPublicSettings = unstable_cache(
       null
     );
 
-    if (!row) return DEFAULT_SETTINGS;
+    if (!row) return fallback;
     return {
-      currentSession: row.currentSession || DEFAULT_SETTINGS.currentSession,
+      currentSession: row.currentSession || fallback.currentSession,
       feeCardOpen: Boolean(row.feeCardOpen),
       admissionsOpen: Boolean(row.admissionsOpen),
       teacherRegistrationOpen: Boolean(row.teacherRegistrationOpen),

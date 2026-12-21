@@ -14,7 +14,7 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { parseClassSelection } from "@/lib/constants";
+import { getCurrentAcademicSession, parseClassSelection } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 
 const SCHOOL_NAME = "English Medium Public Higher Secondary School, Bawli";
@@ -63,7 +63,9 @@ export function AwardRollClient({
   const [maxMarksInput, setMaxMarksInput] = useState("50");
   const [passMarks, setPassMarks] = useState(17);
   const [passMarksInput, setPassMarksInput] = useState("17");
-  const [sessionName, setSessionName] = useState("2026-27");
+  const [sessionName, setSessionName] = useState(() =>
+    getCurrentAcademicSession()
+  );
   const [availableSubjects, setAvailableSubjects] = useState<string[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [students, setStudents] = useState<AwardRollStudent[]>([]);
@@ -198,7 +200,7 @@ export function AwardRollClient({
         const loadedMax = Number(data.maxMarksPerSubject) || 50;
         const loadedPass =
           Number(data.passMarksPerSubject) || Math.ceil(loadedMax * 0.33);
-        setSessionName(data.session || "2026-27");
+        setSessionName(data.session || getCurrentAcademicSession());
         setSection(data.section || "A");
         setMaxMarks(loadedMax);
         setMaxMarksInput(String(loadedMax));

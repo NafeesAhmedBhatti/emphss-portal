@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { CLASS_ORDER, TRANSPORT_ROUTES } from "@/lib/constants";
+import { CLASS_ORDER, getCurrentAcademicSession, TRANSPORT_ROUTES } from "@/lib/constants";
+import { getCachedPublicSettings } from "@/lib/public-settings";
 import { AdminRatingsDrawer } from "@/components/AdminRatingsDrawer";
 import { AdminOverviewAnalytics } from "@/components/AdminOverviewVisuals";
 import {
@@ -49,6 +50,8 @@ function getIstDates() {
 export const getAdminOverviewData = unstable_cache(
   async () => {
     const { todayIso, currentMonth, todayLabel, monthLabel } = getIstDates();
+    const publicSettings = await getCachedPublicSettings();
+    const activeSession = publicSettings.currentSession || getCurrentAcademicSession();
 
     const [
       classGroupCounts,
@@ -186,7 +189,7 @@ export const getAdminOverviewData = unstable_cache(
         _sum: { amount: true },
       }),
       prisma.awardRoll.findMany({
-        where: { session: "2026-27" },
+        where: { session: activeSession },
         select: { className: true, examName: true, isPublished: true, marksJson: true },
       }),
       prisma.feePayment.findMany({
