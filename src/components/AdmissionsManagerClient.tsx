@@ -51,9 +51,11 @@ interface ActorInfo {
 export function AdmissionsManagerClient({
   initialAdmissionsOpen = false,
   admissionSession = "2027-28",
+  allowOpenClose,
 }: {
   initialAdmissionsOpen?: boolean;
   admissionSession?: string;
+  allowOpenClose?: boolean;
 }) {
   const [items, setItems] = useState<AdmissionItem[]>([]);
   const [actor, setActor] = useState<ActorInfo | null>(null);
@@ -248,6 +250,11 @@ export function AdmissionsManagerClient({
     });
   }, [items, statusFilter, search]);
 
+  const canShowToggle =
+    typeof allowOpenClose === "boolean"
+      ? allowOpenClose && Boolean(actor?.canToggleOpen)
+      : Boolean(actor?.canToggleOpen);
+
   return (
     <div className="space-y-5">
       {/* Sleek Compact Admissions Header (Open/Close restricted strictly to Admin & Principal) */}
@@ -279,7 +286,7 @@ export function AdmissionsManagerClient({
           </div>
 
           {/* Open / Close Toggle — Visible ONLY to Admin & Principal (NEVER Khalid Sir / Record Section) */}
-          {actor?.canToggleOpen && (
+          {canShowToggle && (
             <button
               type="button"
               disabled={togglingOpen}
@@ -407,7 +414,9 @@ export function AdmissionsManagerClient({
           <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
             {admissionsOpen
               ? "New admission forms submitted by parents will appear right here for approval."
-              : "Admissions are currently CLOSED. Click 'Open Admissions' above whenever you are ready to accept new forms."}
+              : canShowToggle
+              ? "Admissions are currently CLOSED. Click 'Open Admissions' above whenever you are ready to accept new forms."
+              : "Admissions are currently CLOSED by the school administration."}
           </p>
         </div>
       ) : (

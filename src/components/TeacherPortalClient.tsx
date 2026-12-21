@@ -2907,9 +2907,9 @@ export function TeacherPortalClient({
         </>
       )}
 
-      {/* TAB: New Admissions (Principal & Record Section ONLY — Never Normal Teachers or Fee Accountant!) */}
+      {/* TAB: New Admissions (Principal & Record Section ONLY — Open/Close strictly Principal & Admin) */}
       {activeTab === "admissions" && canManageAdmissions && (
-        <AdmissionsManagerClient />
+        <AdmissionsManagerClient allowOpenClose={isPrincipalProfile} />
       )}
 
       {activeTab === "finance" && canMonitorFinance && (
