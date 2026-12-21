@@ -3,10 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ChevronRight,
+  Bell,
+  Building2,
+  CreditCard,
+  FolderOpen,
+  GraduationCap,
+  Home,
   LogOut,
   Menu,
   ShieldCheck,
+  Trophy,
+  UserCheck,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -33,25 +41,25 @@ const MOBILE_GROUPS = [
   {
     heading: "School",
     items: [
-      { href: "/", label: "Home", prefetch: true },
-      { href: "/about", label: "About School", prefetch: true },
-      { href: "/principal", label: "Principal's Desk", prefetch: true },
-      { href: "/#notices", label: "Notices", prefetch: false },
-      { href: "/hall-of-fame", label: "Hall of Fame", prefetch: true },
+      { href: "/", label: "Home", icon: Home, prefetch: true },
+      { href: "/about", label: "About School", icon: Building2, prefetch: true },
+      { href: "/principal", label: "Principal's Desk", icon: UserCheck, prefetch: true },
+      { href: "/#notices", label: "Notices", icon: Bell, prefetch: false },
+      { href: "/hall-of-fame", label: "Hall of Fame", icon: Trophy, prefetch: true },
     ],
   },
   {
     heading: "Students & Admissions",
     items: [
-      { href: "/student", label: "Student Corner", prefetch: true },
-      { href: "/admissions", label: "Admissions", prefetch: true },
-      { href: "/register", label: "Student Registration", prefetch: true },
+      { href: "/student", label: "Student Corner", icon: CreditCard, prefetch: true },
+      { href: "/admissions", label: "Admissions", icon: GraduationCap, prefetch: true },
+      { href: "/register", label: "Student Registration", icon: UserPlus, prefetch: true },
     ],
   },
   {
     heading: "Office",
     items: [
-      { href: "/record-office", label: "Record Office", prefetch: true },
+      { href: "/record-office", label: "Record Office", icon: FolderOpen, prefetch: true },
     ],
   },
 ];
@@ -211,13 +219,13 @@ export function Navbar() {
         ref={headerRef}
         className="no-print sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md"
       >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:h-15 sm:px-6">
           {/* Brand Identity */}
           <Link
             href="/"
             className="group flex min-w-0 shrink-0 items-center gap-2.5"
           >
-            <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full sm:h-10 sm:w-10">
+            <div className="relative h-8.5 w-8.5 shrink-0 overflow-hidden rounded-full sm:h-9.5 sm:w-9.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/emphss-crest-v3.png?v=5"
@@ -229,7 +237,7 @@ export function Navbar() {
               <span className="font-heading block text-[15px] font-extrabold tracking-tight whitespace-nowrap text-[#0F2942] sm:text-base">
                 EMPHSS Bawli
               </span>
-              <p className="text-[11px] font-medium whitespace-nowrap text-slate-500">
+              <p className="text-[10.5px] font-medium whitespace-nowrap text-slate-500 sm:text-[11px]">
                 Nursery – Class 12th
               </p>
             </div>
@@ -247,7 +255,7 @@ export function Navbar() {
                   key={item.href}
                   href={item.href}
                   prefetch={item.prefetch}
-                  className={`relative rounded-lg px-2.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors xl:px-3 ${
+                  className={`relative rounded-lg px-2.5 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors xl:px-3 ${
                     active
                       ? "bg-[#0F2942]/[0.06] font-bold text-[#0F2942]"
                       : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
@@ -255,7 +263,7 @@ export function Navbar() {
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute right-2.5 bottom-0.5 left-2.5 h-[2px] rounded-full bg-amber-500" />
+                    <span className="absolute right-2.5 bottom-0 left-2.5 h-[2px] rounded-full bg-amber-500" />
                   )}
                 </Link>
               );
@@ -268,7 +276,7 @@ export function Navbar() {
             <Link
               href="/login"
               prefetch={false}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-bold whitespace-nowrap transition-all active:scale-[0.98] ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[13px] font-bold whitespace-nowrap transition-all active:scale-[0.98] ${
                 isPortalActive
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
                   : "bg-[#0F2942] text-white shadow-xs hover:bg-[#163B5E]"
@@ -288,16 +296,16 @@ export function Navbar() {
               onClick={() => setOpen((prev) => !prev)}
               aria-label="Toggle Menu"
               aria-expanded={open}
-              className={`flex h-10 items-center justify-center gap-1.5 rounded-xl border transition-colors active:scale-95 ${
+              className={`flex h-9.5 items-center justify-center gap-1.5 rounded-xl border transition-colors active:scale-95 ${
                 open
-                  ? "w-10 border-[#0F2942] bg-[#0F2942] text-white"
+                  ? "w-9.5 border-[#0F2942] bg-[#0F2942] text-white"
                   : activeStudent?.photoData
-                  ? "border-slate-200 bg-slate-50 pr-2.5 pl-1.5 text-[#0F2942] hover:bg-slate-100"
-                  : "w-10 border-slate-200 bg-white text-[#0F2942] hover:bg-slate-50"
+                  ? "border-slate-200 bg-slate-50 pr-2.5 pl-1 text-[#0F2942] hover:bg-slate-100"
+                  : "w-9.5 border-slate-200 bg-white text-[#0F2942] hover:bg-slate-50"
               }`}
             >
               {open ? (
-                <X className="h-5 w-5" />
+                <X className="h-4.5 w-4.5" />
               ) : activeStudent?.photoData ? (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -309,23 +317,24 @@ export function Navbar() {
                   <Menu className="h-4 w-4 text-[#0F2942]" />
                 </>
               ) : (
-                <Menu className="h-5 w-5" />
+                <Menu className="h-4.5 w-4.5" />
               )}
             </button>
           </div>
         </div>
 
-        {/* Clean Structured Mobile Drawer */}
+        {/* Compact, Clean Mobile Drawer with Topic Icons */}
         {open && (
-          <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-slate-100 bg-white px-4 pt-3 pb-4 shadow-xl lg:hidden">
-            <div className="space-y-4">
+          <div className="max-h-[calc(100vh-3.5rem)] overflow-y-auto border-t border-slate-100 bg-white px-3.5 py-2.5 shadow-xl lg:hidden">
+            <div className="space-y-2.5">
               {MOBILE_GROUPS.map((group) => (
                 <div key={group.heading}>
-                  <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">
+                  <p className="px-2.5 pb-0.5 text-[9.5px] font-extrabold tracking-widest text-slate-400 uppercase">
                     {group.heading}
                   </p>
                   <div className="space-y-0.5">
                     {group.items.map((item) => {
+                      const Icon = item.icon;
                       const active = isActive(item.href);
                       return (
                         <Link
@@ -333,19 +342,22 @@ export function Navbar() {
                           href={item.href}
                           prefetch={item.prefetch}
                           onClick={() => setOpen(false)}
-                          className={`flex min-h-11 items-center justify-between rounded-xl px-3 py-2 text-[14px] transition-colors active:scale-[0.99] ${
+                          className={`flex min-h-9 items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13.5px] transition-colors active:scale-[0.99] ${
                             active
                               ? "bg-[#0F2942]/[0.07] font-bold text-[#0F2942]"
-                              : "font-medium text-slate-700 hover:bg-slate-50 hover:text-[#0F2942]"
+                              : "font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#0F2942]"
                           }`}
                         >
-                          <span className="flex items-center gap-2.5">
-                            {active && (
-                              <span className="h-4 w-1 rounded-full bg-amber-500" />
-                            )}
-                            <span>{item.label}</span>
+                          <span
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                              active
+                                ? "bg-[#0F2942] text-amber-300"
+                                : "bg-amber-50 text-amber-700"
+                            }`}
+                          >
+                            <Icon className="h-3.5 w-3.5" />
                           </span>
-                          <ChevronRight className="h-4 w-4 text-slate-300" />
+                          <span>{item.label}</span>
                         </Link>
                       );
                     })}
@@ -353,31 +365,31 @@ export function Navbar() {
                 </div>
               ))}
 
-              <div className="border-t border-slate-100 pt-3 space-y-2.5">
+              <div className="space-y-2 border-t border-slate-100 pt-2.5">
                 <Link
                   href="/login"
                   prefetch={false}
                   onClick={() => setOpen(false)}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#163B5E] active:scale-[0.99]"
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 text-[13px] font-bold text-white shadow-xs transition-colors hover:bg-[#163B5E] active:scale-[0.99]"
                 >
                   <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
                   <span>Faculty &amp; Staff Portal</span>
                 </Link>
 
                 {activeStudent && (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-extrabold text-[#0F2942]">
                         {activeStudent.studentName}
                       </p>
-                      <p className="text-[11px] font-medium text-slate-500">
+                      <p className="text-[10.5px] font-medium text-slate-500">
                         Signed in • {activeStudent.referenceId}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={handleStudentSignOutFromNavbar}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 active:scale-95"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11.5px] font-bold text-slate-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 active:scale-95"
                     >
                       <LogOut className="h-3.5 w-3.5 shrink-0" />
                       <span>Sign Out</span>

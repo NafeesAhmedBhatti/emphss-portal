@@ -519,12 +519,12 @@ export function StudentPortalClient({
     ];
 
     return (
-      <div className="mx-auto max-w-3xl space-y-5">
-        {/* Clean Student Profile Hero Banner */}
-        <div className="no-print overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B1E30] via-[#0F2942] to-[#173B5E] p-4 text-white shadow-md sm:p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-white/10 shadow-sm">
+      <div className="mx-auto max-w-3xl space-y-4">
+        {/* Compact Royal Navy Student Profile Banner */}
+        <div className="no-print overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B1E30] via-[#0F2942] to-[#173B5E] p-3.5 text-white shadow-sm sm:rounded-3xl sm:p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-amber-400/80 bg-white/10 shadow-xs">
                 {student.photoData ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -533,25 +533,25 @@ export function StudentPortalClient({
                     className="h-full w-full object-cover object-top"
                   />
                 ) : (
-                  <span className="font-heading text-base font-extrabold text-amber-300">
+                  <span className="font-heading text-sm font-extrabold text-amber-300">
                     {student.studentName.slice(0, 2).toUpperCase()}
                   </span>
                 )}
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-md bg-amber-400/20 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">
+                  <span className="rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
                     {student.referenceId}
                   </span>
-                  <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10.5px] font-bold text-slate-200">
+                  <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
                     Class {student.currentClass}
                     {student.rollNumber ? ` • Roll ${student.rollNumber}` : ""}
                   </span>
                 </div>
-                <h1 className="font-heading mt-1 truncate text-lg font-extrabold tracking-tight text-white sm:text-xl">
+                <h1 className="font-heading mt-0.5 truncate text-base font-extrabold tracking-tight text-white sm:text-lg">
                   {student.studentName}
                 </h1>
-                <p className="text-[11.5px] font-medium text-slate-300">
+                <p className="text-[11px] font-medium text-slate-300">
                   Session {student.academicYear}
                   {student.transportMode === "School Transport" && student.vehicleRoute
                     ? ` • Bus: ${student.vehicleRoute}`
@@ -567,7 +567,7 @@ export function StudentPortalClient({
                   setShowCorrection((prev) => !prev);
                   setCorrMsg(null);
                 }}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-400/15 px-3.5 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/25 active:scale-[0.98]"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-400/15 px-3 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/25 active:scale-[0.98]"
               >
                 <Edit3 className="h-3.5 w-3.5 shrink-0" />
                 <span>Correction</span>
@@ -575,7 +575,7 @@ export function StudentPortalClient({
               <button
                 type="button"
                 onClick={handleLogoutStudent}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-bold text-white transition-colors hover:bg-white/20 active:scale-[0.98]"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20 active:scale-[0.98]"
               >
                 <LogOut className="h-3.5 w-3.5 shrink-0" />
                 <span>Switch ID</span>
@@ -584,14 +584,14 @@ export function StudentPortalClient({
           </div>
         </div>
 
-        {/* Clean, Spacious, Kids-Friendly Section Navigation */}
+        {/* Sleek, Compact, Uniform Student Navigation Pills */}
         {!fixedMode && (
           <div
             role="tablist"
             aria-label="Student Corner Sections"
-            className="no-print rounded-2xl border border-slate-200/90 bg-white p-2 shadow-xs"
+            className="no-print rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-xs"
           >
-            {/* Mobile: Clean 3 + 2 Roomy Tile Grid (Large, Easy-to-Tap Labels) */}
+            {/* Mobile: Uniform 3 + 2 Sleek Horizontal Pills (All Equal Height) */}
             <div className="space-y-1.5 sm:hidden">
               <div className="grid grid-cols-3 gap-1.5">
                 {STUDENT_TABS.slice(0, 3).map((t) => {
@@ -604,14 +604,14 @@ export function StudentPortalClient({
                       role="tab"
                       aria-selected={active}
                       onClick={() => handleSelectStudentTab(t.id)}
-                      className={`flex flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-extrabold transition-all active:scale-[0.97] ${
+                      className={`flex h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-[11.5px] font-bold whitespace-nowrap transition-all active:scale-[0.97] ${
                         active
-                          ? "bg-[#0F2942] text-white shadow-sm"
-                          : "bg-slate-50/90 text-slate-700 hover:bg-slate-100"
+                          ? "bg-[#0F2942] text-white shadow-xs"
+                          : "bg-slate-50 text-slate-700 hover:bg-slate-100"
                       }`}
                     >
                       <Icon
-                        className={`h-4.5 w-4.5 shrink-0 ${
+                        className={`h-3.5 w-3.5 shrink-0 ${
                           active ? "text-amber-400" : "text-[#0F2942]/70"
                         }`}
                       />
@@ -631,14 +631,14 @@ export function StudentPortalClient({
                       role="tab"
                       aria-selected={active}
                       onClick={() => handleSelectStudentTab(t.id)}
-                      className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all active:scale-[0.97] ${
+                      className={`flex h-9 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[11.5px] font-bold whitespace-nowrap transition-all active:scale-[0.97] ${
                         active
-                          ? "bg-[#0F2942] text-white shadow-sm"
-                          : "bg-slate-50/90 text-slate-700 hover:bg-slate-100"
+                          ? "bg-[#0F2942] text-white shadow-xs"
+                          : "bg-slate-50 text-slate-700 hover:bg-slate-100"
                       }`}
                     >
                       <Icon
-                        className={`h-4 w-4 shrink-0 ${
+                        className={`h-3.5 w-3.5 shrink-0 ${
                           active ? "text-amber-400" : "text-[#0F2942]/70"
                         }`}
                       />
@@ -649,7 +649,7 @@ export function StudentPortalClient({
               </div>
             </div>
 
-            {/* Tablet & Desktop: Crisp Single-Row 5-Tab Bar */}
+            {/* Tablet & Desktop: Sleek Single-Row 5-Pill Bar */}
             <div className="hidden grid-cols-5 gap-1.5 sm:grid">
               {STUDENT_TABS.map((t) => {
                 const Icon = t.icon;
@@ -661,14 +661,14 @@ export function StudentPortalClient({
                     role="tab"
                     aria-selected={active}
                     onClick={() => handleSelectStudentTab(t.id)}
-                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold whitespace-nowrap transition-all active:scale-[0.98] ${
+                    className={`flex h-9.5 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-bold whitespace-nowrap transition-all active:scale-[0.98] ${
                       active
-                        ? "bg-[#0F2942] text-white shadow-sm"
+                        ? "bg-[#0F2942] text-white shadow-xs"
                         : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
                     }`}
                   >
                     <Icon
-                      className={`h-4 w-4 shrink-0 ${
+                      className={`h-3.5 w-3.5 shrink-0 ${
                         active ? "text-amber-400" : "text-slate-400"
                       }`}
                     />
@@ -1041,40 +1041,6 @@ export function StudentPortalClient({
               </div>
             )}
           </>
-        )}
-
-        {corrections.length > 0 && (
-          <div className="no-print rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <h3 className="font-heading text-xs font-bold text-[#0F2942] uppercase">
-              Your Correction Requests
-            </h3>
-            <div className="mt-2.5 space-y-2">
-              {corrections.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs"
-                >
-                  <div>
-                    <span className="font-bold text-[#0F2942]">
-                      {c.fieldToCorrect}:
-                    </span>{" "}
-                    <span className="text-slate-700">{c.requestedValue}</span>
-                  </div>
-                  <span
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                      c.status === "Approved"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : c.status === "Rejected"
-                        ? "bg-rose-100 text-rose-800"
-                        : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
-                    {c.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
         )}
       </div>
     );
