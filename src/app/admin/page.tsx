@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { unstable_cache } from "next/cache";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import {
   ArrowRight,
   Bell,
@@ -9,7 +9,6 @@ import {
   ClipboardList,
   Download,
   Home,
-  Phone,
   TrendingUp,
   User,
   UserCheck,
@@ -29,7 +28,6 @@ import {
 import {
   AdminOverviewLivePanel,
   type OverviewActivityItem,
-  type OverviewPendingLeaveItem,
 } from "@/components/AdminOverviewLivePanel";
 
 export const dynamic = "force-dynamic";

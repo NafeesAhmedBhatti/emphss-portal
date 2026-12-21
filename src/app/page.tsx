@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import {
@@ -23,12 +23,7 @@ import { HeroSlider } from "@/components/HeroSlider";
 import { ApprovedIdBanner } from "@/components/ApprovedIdBanner";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
-const DailyLearningCorner = dynamic(
-  () =>
-    import("@/components/DailyLearningCorner").then(
-      (m) => m.DailyLearningCorner
-    )
-);
+import { DailyLearningSection } from "@/components/DailyLearningSection";
 const AcademicWingsShowcase = dynamic(
   () =>
     import("@/components/AcademicWingsShowcase").then(
@@ -106,7 +101,6 @@ export default async function HomePage() {
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
             <Link
               href="/results"
-              prefetch={true}
               className="group flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs active:scale-[0.99] sm:p-4"
             >
               <div className="flex items-center justify-between gap-2">
@@ -127,7 +121,6 @@ export default async function HomePage() {
 
             <Link
               href="/student"
-              prefetch={true}
               className="group flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs active:scale-[0.99] sm:p-4"
             >
               <div className="flex items-center justify-between gap-2">
@@ -148,7 +141,6 @@ export default async function HomePage() {
 
             <Link
               href="/register"
-              prefetch={true}
               className="group flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs active:scale-[0.99] sm:p-4"
             >
               <div className="flex items-center justify-between gap-2">
@@ -413,7 +405,6 @@ export default async function HomePage() {
 
               <Link
                 href="/principal"
-                prefetch={true}
                 className="group relative inline-flex shrink-0 items-center gap-2 self-start overflow-hidden rounded-xl border-2 border-[#0F2942] bg-white px-5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F2942] hover:text-amber-300 hover:shadow-md active:scale-95 md:self-center"
               >
                 <span className="relative z-10">Read Full Message</span>
@@ -427,7 +418,7 @@ export default async function HomePage() {
 
         {/* 4. Student Daily Learning Corner & Live Quiz Champions (High-Engagement Daily Position Below Principal's Desk) */}
         <ScrollReveal variant="right" delayMs={50}>
-          <DailyLearningCorner />
+          <DailyLearningSection />
         </ScrollReveal>
 
         {/* 5. Single-Card Animated Academic Wings & Campus Showcase (Space-Saving on Mobile) */}

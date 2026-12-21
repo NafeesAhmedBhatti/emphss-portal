@@ -274,6 +274,7 @@ export default function StudentHomeworkPanel() {
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
+                      loading="lazy" decoding="async" fetchPriority="low"
                       src={hw.photoData}
                       alt={hw.topic}
                       className="max-h-52 w-full object-cover transition group-hover:scale-[1.02]"

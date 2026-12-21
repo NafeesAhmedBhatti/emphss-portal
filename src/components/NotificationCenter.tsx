@@ -454,48 +454,12 @@ export function GlobalNotificationWatcher() {
 
   useEffect(() => {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      // Registration checks for updates. The worker claims clients itself and
+      // only caches static assets. Reloading here repeats every initial request
+      // and can interrupt a form or a navigation already in progress.
       navigator.serviceWorker
         .register("/sw.js", { updateViaCache: "none" })
-        .then((reg) => {
-          reg
-            .update()
-            .then(() => {
-              if (reg.waiting) {
-                reg.waiting.postMessage({ type: "SKIP_WAITING" });
-              }
-            })
-            .catch(() => {});
-          reg.addEventListener("updatefound", () => {
-            const newWorker = reg.installing;
-            if (!newWorker) return;
-            newWorker.addEventListener("statechange", () => {
-              if (
-                newWorker.state === "installed" &&
-                navigator.serviceWorker.controller
-              ) {
-                newWorker.postMessage({ type: "SKIP_WAITING" });
-              }
-            });
-          });
-        })
         .catch(() => {});
-
-      const handleSwMessage = (event: MessageEvent) => {
-        if (event.data && event.data.type === "EMPHSS_SW_UPDATED") {
-          const v = String(event.data.version || "");
-          const lastReloadedVersion = window.sessionStorage.getItem(
-            "emphss_sw_reloaded_version"
-          );
-          if (v && lastReloadedVersion !== v) {
-            window.sessionStorage.setItem("emphss_sw_reloaded_version", v);
-            window.location.reload();
-          }
-        }
-      };
-      navigator.serviceWorker.addEventListener("message", handleSwMessage);
-      return () => {
-        navigator.serviceWorker.removeEventListener("message", handleSwMessage);
-      };
     }
   }, []);
 

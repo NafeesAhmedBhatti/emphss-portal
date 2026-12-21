@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { ArrowRight, CheckCircle2, CreditCard } from "lucide-react";
 
 interface ApprovedStudentMini {
@@ -56,7 +56,6 @@ export function ApprovedIdBanner() {
 
         <Link
           href="/student"
-          prefetch={true}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-xs transition-colors hover:bg-[#163B5E]"
         >
           <CreditCard className="h-3.5 w-3.5" />

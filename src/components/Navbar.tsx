@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { usePathname } from "next/navigation";
 import {
   Bell,
@@ -28,38 +28,38 @@ interface ActiveStudentBadge {
 }
 
 const DESKTOP_LINKS = [
-  { href: "/", label: "Home", prefetch: true },
-  { href: "/about", label: "About", prefetch: true, matchAlso: ["/principal"] },
-  { href: "/admissions", label: "Admissions", prefetch: true, matchAlso: ["/register"] },
-  { href: "/student", label: "Student Corner", prefetch: true, matchAlso: ["/results"] },
-  { href: "/#notices", label: "Notices", prefetch: false },
-  { href: "/hall-of-fame", label: "Hall of Fame", prefetch: true },
-  { href: "/record-office", label: "Record Office", prefetch: true },
+  { href: "/", label: "Home" },
+  { href: "/about", label: "About", matchAlso: ["/principal"] },
+  { href: "/admissions", label: "Admissions", matchAlso: ["/register"] },
+  { href: "/student", label: "Student Corner", matchAlso: ["/results"] },
+  { href: "/#notices", label: "Notices" },
+  { href: "/hall-of-fame", label: "Hall of Fame" },
+  { href: "/record-office", label: "Record Office" },
 ];
 
 const MOBILE_GROUPS = [
   {
     heading: "School",
     items: [
-      { href: "/", label: "Home", icon: Home, prefetch: true },
-      { href: "/about", label: "About School", icon: Building2, prefetch: true },
-      { href: "/principal", label: "Principal's Desk", icon: UserCheck, prefetch: true },
-      { href: "/#notices", label: "Notices", icon: Bell, prefetch: false },
-      { href: "/hall-of-fame", label: "Hall of Fame", icon: Trophy, prefetch: true },
+      { href: "/", label: "Home", icon: Home },
+      { href: "/about", label: "About School", icon: Building2 },
+      { href: "/principal", label: "Principal's Desk", icon: UserCheck },
+      { href: "/#notices", label: "Notices", icon: Bell },
+      { href: "/hall-of-fame", label: "Hall of Fame", icon: Trophy },
     ],
   },
   {
     heading: "Students & Admissions",
     items: [
-      { href: "/student", label: "Student Corner", icon: CreditCard, prefetch: true },
-      { href: "/admissions", label: "Admissions", icon: GraduationCap, prefetch: true },
-      { href: "/register", label: "Student Registration", icon: UserPlus, prefetch: true },
+      { href: "/student", label: "Student Corner", icon: CreditCard },
+      { href: "/admissions", label: "Admissions", icon: GraduationCap },
+      { href: "/register", label: "Student Registration", icon: UserPlus },
     ],
   },
   {
     heading: "Office",
     items: [
-      { href: "/record-office", label: "Record Office", icon: FolderOpen, prefetch: true },
+      { href: "/record-office", label: "Record Office", icon: FolderOpen },
     ],
   },
 ];
@@ -254,7 +254,6 @@ export function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  prefetch={item.prefetch}
                   className={`relative rounded-lg px-2.5 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors xl:px-3 ${
                     active
                       ? "bg-[#0F2942]/[0.06] font-bold text-[#0F2942]"
@@ -275,7 +274,6 @@ export function Navbar() {
             {activeStudent && <NotificationBellButton variant="light" />}
             <Link
               href="/login"
-              prefetch={false}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[13px] font-bold whitespace-nowrap transition-all active:scale-[0.98] ${
                 isPortalActive
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
@@ -340,7 +338,6 @@ export function Navbar() {
                         <Link
                           key={item.href}
                           href={item.href}
-                          prefetch={item.prefetch}
                           onClick={() => setOpen(false)}
                           className={`flex min-h-9 items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13.5px] transition-colors active:scale-[0.99] ${
                             active
@@ -368,7 +365,6 @@ export function Navbar() {
               <div className="space-y-2 border-t border-slate-100 pt-2.5">
                 <Link
                   href="/login"
-                  prefetch={false}
                   onClick={() => setOpen(false)}
                   className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 text-[13px] font-bold text-white shadow-xs transition-colors hover:bg-[#163B5E] active:scale-[0.99]"
                 >

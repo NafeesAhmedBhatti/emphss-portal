@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Banknote,
   Bell,
-  Bot,
   CalendarCheck2,
   ClipboardList,
   LayoutDashboard,
@@ -100,16 +99,14 @@ export function AdminShell({
   useEffect(() => {
     if (!cmdOpen) return;
     const q = cmdQuery.trim();
-    if (q.length < 2) {
-      setCmdResults({ students: [], teachers: [] });
-      setCmdLoading(false);
-      return;
-    }
+    if (q.length < 2) return;
+    const controller = new AbortController();
     let active = true;
-    setCmdLoading(true);
     const timer = window.setTimeout(async () => {
       try {
-        const res = await fetch(`/api/admin/quick-search?q=${encodeURIComponent(q)}`);
+        const res = await fetch(`/api/admin/quick-search?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+        });
         if (!res.ok || !active) return;
         const data = await res.json();
         if (active) {
@@ -126,14 +123,17 @@ export function AdminShell({
     }, 180);
     return () => {
       active = false;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [cmdOpen, cmdQuery]);
 
   // Clear pending navigation highlight as soon as the new route renders
-  useEffect(() => {
+  const [previousPath, setPreviousPath] = useState(pathname);
+  if (previousPath !== pathname) {
+    setPreviousPath(pathname);
     setPendingHref(null);
-  }, [pathname]);
+  }
 
   // Automatically close mobile burger menu when tapping anywhere outside the header
   useEffect(() => {
@@ -257,7 +257,6 @@ export function AdminShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    prefetch={false}
                     onClick={() => {
                       setShowDeveloperProfile(false);
                       setMobileMenuOpen(false);
@@ -314,7 +313,11 @@ export function AdminShell({
                 type="text"
                 autoFocus
                 value={cmdQuery}
-                onChange={(e) => setCmdQuery(e.target.value)}
+                onChange={(e) => {
+                  setCmdQuery(e.target.value);
+                  setCmdResults({ students: [], teachers: [] });
+                  setCmdLoading(e.target.value.trim().length >= 2);
+                }}
                 placeholder="Search student name, ID, class, or teacher..."
                 className="w-full text-sm font-semibold text-[#0F2942] outline-none placeholder:text-slate-400"
               />
@@ -374,6 +377,7 @@ export function AdminShell({
                           onClick={() => {
                             setCmdOpen(false);
                             setCmdQuery("");
+                            setCmdLoading(false);
                             router.push(`/teacher/dashboard?teacherId=${t.id}`);
                           }}
                           className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs hover:bg-slate-100"
@@ -406,6 +410,7 @@ export function AdminShell({
                           onClick={() => {
                             setCmdOpen(false);
                             setCmdQuery("");
+                            setCmdLoading(false);
                             setDrawerStudentId(s.id);
                           }}
                           className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs hover:bg-slate-100"
@@ -471,7 +476,6 @@ export function AdminShell({
                     <Link
                       key={item.href}
                       href={item.href}
-                      prefetch={false}
                       onClick={() => {
                         if (pathname !== item.href) setPendingHref(item.href);
                         setShowDeveloperProfile(false);
@@ -558,7 +562,6 @@ export function AdminShell({
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={false}
                 onClick={() => {
                   if (pathname !== item.href) setPendingHref(item.href);
                   setShowDeveloperProfile(false);

@@ -1,9 +1,11 @@
 "use client";
 
+import { useDirectoryBatch } from "./useDirectoryBatch";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { awardAccess } from "@/lib/award-access";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -584,31 +586,6 @@ export function TeacherPortalClient({
     return /record|office|administrative/i.test(activeTeacher.roleSummary || "");
   }, [activeTeacher]);
 
-  // Silently warm up lazy tab chunks in the background after initial paint so switching tabs is instant
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void import("@/components/IdCardPreview");
-      void import("@/components/TeacherLeavePanel");
-      void import("@/components/TeacherSalaryPanel");
-      void import("@/components/TeacherHomeworkPanel");
-      void import("@/components/AwardRollClient");
-      void import("@/components/ClassMarksCardsPanel");
-      if (canAccessCertificates) {
-        void import("@/components/RecordCertificateQueuePanel");
-      }
-      if (canAccessSchoolMonitor) {
-        void import("@/components/SchoolMonitoringTab");
-      }
-      if (canMonitorFinance) {
-        void import("@/components/AdminFeesBudgetHub");
-      }
-      if (canAccessSchoolMonitor || canMonitorFinance) {
-        void import("@/components/AdmissionsManagerClient");
-      }
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [canAccessCertificates, canAccessSchoolMonitor, canMonitorFinance]);
-
   function selectActiveTeacher(id: string) {
     const target = teachers.find((t) => t.id === id);
     if (!target) return;
@@ -774,6 +751,11 @@ export function TeacherPortalClient({
       );
     });
   }, [students, studentQuery, studentClassFilter, assignedClassSet]);
+
+  const lookup = useDirectoryBatch(
+    filteredStudents,
+    JSON.stringify([activeTab, activeTeacher?.id, studentQuery, studentClassFilter])
+  );
 
   function toggleClass(cls: string) {
     setForm((prev) => {
@@ -1167,7 +1149,6 @@ export function TeacherPortalClient({
             {role === "admin" && (
               <Link
                 href="/admin"
-                prefetch={true}
                 className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap text-[#0F2942] shadow-2xs hover:bg-amber-300 sm:px-3 sm:text-xs"
               >
                 <span>← Admin</span>
@@ -3129,6 +3110,7 @@ export function TeacherPortalClient({
                         {stu.photoData ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
+                            loading="lazy" decoding="async" fetchPriority="low"
                             src={stu.photoData}
                             alt={stu.studentName}
                             className="h-full w-full object-cover"
@@ -3384,7 +3366,7 @@ export function TeacherPortalClient({
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredStudents.map((s) => (
+              {lookup.visible.map((s) => (
                 <div
                   key={s.id}
                   className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 shadow-xs transition-all hover:border-slate-300"
@@ -3395,6 +3377,7 @@ export function TeacherPortalClient({
                         {s.photoData ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
+                            loading="lazy" decoding="async" fetchPriority="low"
                             src={s.photoData}
                             alt={s.studentName}
                             className="h-full w-full object-cover"
@@ -3580,6 +3563,7 @@ export function TeacherPortalClient({
               ))}
             </div>
           )}
+          {lookup.more}
         </div>
       )}
 

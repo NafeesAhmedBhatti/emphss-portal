@@ -1,5 +1,7 @@
 "use client";
 
+import { useDirectoryBatch } from "./useDirectoryBatch";
+
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -15,7 +17,6 @@ import {
   Phone,
   Search,
   Trash2,
-  User,
   X,
 } from "lucide-react";
 import {
@@ -88,26 +89,27 @@ export function AdminStudentsClient({
   const [certStudent, setCertStudent] = useState<StudentRecord | null>(null);
   const [editRollInput, setEditRollInput] = useState<string>("1");
   const [idCardStudent, setIdCardStudent] = useState<StudentRecord | null>(null);
-  const [loadingPhotoId, setLoadingPhotoId] = useState<string | null>(null);
 
   async function handleOpenIdCard(student: StudentRecord) {
     setIdCardStudent(student);
     if (!student.photoData) {
-      setLoadingPhotoId(student.id);
       try {
         const res = await fetch(`/api/admin/students/${student.id}`);
         const data = await res.json();
         if (data.photoData) {
-          const withPhoto = { ...student, photoData: data.photoData };
           setStudents((prev) =>
-            prev.map((s) => (s.id === student.id ? withPhoto : s))
+            prev.map((s) => s.id === student.id && !s.photoData
+              ? { ...s, photoData: data.photoData }
+              : s)
           );
-          setIdCardStudent(withPhoto);
+          setIdCardStudent((current) =>
+            current?.id === student.id && !current.photoData
+              ? { ...current, photoData: data.photoData }
+              : current
+          );
         }
       } catch {
         // ignore
-      } finally {
-        setLoadingPhotoId(null);
       }
     }
   }
@@ -117,21 +119,23 @@ export function AdminStudentsClient({
     setEditRollInput(String(student.rollNumber ?? 1));
     setError("");
     if (!student.photoData) {
-      setLoadingPhotoId(student.id);
       try {
         const res = await fetch(`/api/admin/students/${student.id}`);
         const data = await res.json();
         if (data.photoData) {
-          const withPhoto = { ...student, photoData: data.photoData };
           setStudents((prev) =>
-            prev.map((s) => (s.id === student.id ? withPhoto : s))
+            prev.map((s) => s.id === student.id && !s.photoData
+              ? { ...s, photoData: data.photoData }
+              : s)
           );
-          setEditing(withPhoto);
+          setEditing((current) =>
+            current?.id === student.id && !current.photoData
+              ? { ...current, photoData: data.photoData }
+              : current
+          );
         }
       } catch {
         // ignore
-      } finally {
-        setLoadingPhotoId(null);
       }
     }
   }
@@ -181,6 +185,11 @@ export function AdminStudentsClient({
     genderFilter,
   ]);
 
+  const register = useDirectoryBatch(
+    filtered,
+    JSON.stringify([search, classFilter, transportFilter, routeFilter, statusFilter, genderFilter])
+  );
+
   const pendingInFiltered = useMemo(
     () => filtered.filter((s) => s.status === "Pending"),
     [filtered]
@@ -190,7 +199,7 @@ export function AdminStudentsClient({
     if (pendingInFiltered.length === 0) return;
     if (
       !window.confirm(
-        `Approve all ${pendingInFiltered.length} pending student(s) currently shown? Each student will receive their official ID Card approval notification.`
+        `Approve all ${pendingInFiltered.length} pending student(s) matching the current filters, including any below the loaded rows? Each student will receive their official ID Card approval notification.`
       )
     ) {
       return;
@@ -454,7 +463,7 @@ export function AdminStudentsClient({
         <>
           {/* Mobile Cards View */}
           <div className="space-y-3.5 md:hidden">
-            {filtered.map((s) => (
+            {register.visible.map((s) => (
               <div
                 key={s.id}
                 className={`overflow-hidden rounded-3xl border bg-white p-4 shadow-xs transition-all ${
@@ -661,7 +670,7 @@ export function AdminStudentsClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filtered.map((s) => (
+                {register.visible.map((s) => (
                   <tr key={s.id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-3">
@@ -796,6 +805,7 @@ export function AdminStudentsClient({
             </table>
           </div>
         </div>
+        {register.more}
         </>
       )}
 

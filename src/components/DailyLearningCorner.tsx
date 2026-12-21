@@ -832,10 +832,10 @@ export function DailyLearningCorner() {
   );
   const [studentClass, setStudentClass] = useState<string | null>(null);
   const classLevel = useMemo(() => getClassLevel(studentClass), [studentClass]);
-  const [gkPool, setGkPool] = useState<GkQuestion[]>(GK_QUESTIONS);
-  const [urduPool, setUrduPool] = useState<GkQuestion[]>(URDU_QUIZ_QUESTIONS);
-  const [seenGk, setSeenGk] = useState<string[]>([]);
-  const [seenUrdu, setSeenUrdu] = useState<string[]>([]);
+  const [gkPool, setGkPool] = useState<GkQuestion[]>(() => shuffleArray(GK_QUESTIONS).map(shuffleQuestionOptions));
+  const [urduPool, setUrduPool] = useState<GkQuestion[]>(() => shuffleArray(URDU_QUIZ_QUESTIONS).map(shuffleQuestionOptions));
+  const [seenGk, setSeenGk] = useState<string[]>(() => readSeenList(SEEN_GK_STORAGE_KEY));
+  const [seenUrdu, setSeenUrdu] = useState<string[]>(() => readSeenList(SEEN_URDU_STORAGE_KEY));
   const [gkFallbackIdx, setGkFallbackIdx] = useState(0);
   const [urduFallbackIdx, setUrduFallbackIdx] = useState(0);
 
@@ -862,12 +862,12 @@ export function DailyLearningCorner() {
     return () => clearStageTimer();
   }, [classLevel]);
 
-  const fetchMoreLiveGk = useCallback(async () => {
+  const fetchMoreLiveGk = useCallback(async (level: ReturnType<typeof getClassLevel>) => {
     if (fetchingMoreRef.current) return;
     fetchingMoreRef.current = true;
     try {
       const levelParam =
-        classLevel !== "all" ? `?level=${encodeURIComponent(classLevel)}` : "";
+        level !== "all" ? `?level=${encodeURIComponent(level)}` : "";
       const res = await fetch(`/api/daily-quiz${levelParam}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
@@ -885,7 +885,7 @@ export function DailyLearningCorner() {
     } finally {
       fetchingMoreRef.current = false;
     }
-  }, [classLevel]);
+  }, []);
 
   const fetchMoreLiveUrdu = useCallback(async () => {
     if (fetchingUrduRef.current) return;
@@ -932,32 +932,33 @@ export function DailyLearningCorner() {
     }
   }
 
-  // Hydrate seen questions from localStorage + shuffle local pools + detect student's class level + fetch live questions
   useEffect(() => {
-    setSeenGk(readSeenList(SEEN_GK_STORAGE_KEY));
-    setSeenUrdu(readSeenList(SEEN_URDU_STORAGE_KEY));
-    setGkPool((prev) => shuffleArray(prev).map(shuffleQuestionOptions));
-    setUrduPool((prev) => shuffleArray(prev).map(shuffleQuestionOptions));
-    refreshLeaderboard();
-    fetchMoreLiveGk();
-
+    // Load the class before requesting questions to avoid fetching both
+    // the generic pool and the student's level on the same visit.
+    let cancelled = false;
     const savedToken =
       typeof window !== "undefined"
         ? window.localStorage.getItem("emphss_student_token")
         : null;
-    if (savedToken) {
-      cachedFetchJson<{ student?: { currentClass?: string } }>("/api/students/me", {
-        ttlMs: 15_000,
-        headers: { "x-emphss-student-token": savedToken },
-      })
-        .then((d) => {
-          if (d?.student?.currentClass) {
-            setStudentClass(String(d.student.currentClass));
-          }
+    const profile = savedToken
+      ? cachedFetchJson<{ student?: { currentClass?: string } }>("/api/students/me", {
+          ttlMs: 15_000,
+          headers: { "x-emphss-student-token": savedToken },
         })
-        .catch(() => {});
-    }
-  }, [fetchMoreLiveGk, fetchMoreLiveUrdu]);
+      : Promise.resolve(null);
+
+    void profile.then((data) => {
+      if (cancelled) return;
+      const cls = data?.student?.currentClass ?? null;
+      setStudentClass(cls);
+      void fetchMoreLiveGk(getClassLevel(cls));
+    });
+    const frame = requestAnimationFrame(() => void refreshLeaderboard());
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [fetchMoreLiveGk]);
 
   // Pick strictly UNSEEN question matching student's class level first, then any unseen in pool
   const currentGkQuestion = useMemo(() => {
@@ -1075,7 +1076,7 @@ export function DailyLearningCorner() {
       const seenSet = new Set(updated);
       const remainingUnseen = gkPool.filter((q) => !seenSet.has(questionSignature(q))).length;
       if (remainingUnseen < 8) {
-        fetchMoreLiveGk();
+        fetchMoreLiveGk(classLevel);
       }
     }
 
@@ -1094,7 +1095,6 @@ export function DailyLearningCorner() {
 
   return (
     <section
-      id="daily-learning"
       className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-5 pb-2 sm:px-6 sm:pt-6"
     >
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">

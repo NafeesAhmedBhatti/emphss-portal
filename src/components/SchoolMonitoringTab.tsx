@@ -1,5 +1,7 @@
 "use client";
 
+import { useDirectoryBatch } from "./useDirectoryBatch";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Award,
@@ -10,7 +12,6 @@ import {
   Clock,
   GraduationCap,
   Home,
-  LayoutGrid,
   MapPin,
   Phone,
   Search,
@@ -35,7 +36,6 @@ import type {
 type MonitorSection = "faculty" | "transport" | "students" | null;
 
 export function SchoolMonitoringTab({
-  viewerName,
   viewerRole,
   teachers,
   students,
@@ -159,7 +159,6 @@ export function SchoolMonitoringTab({
       })
       .catch(() => {});
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const selectedTeacher = selectedTeacherId
@@ -253,6 +252,12 @@ export function SchoolMonitoringTab({
     });
   }, [students, selectedClass, selectedTransport, selectedRoute]);
 
+  const matches = useDirectoryBatch(universalResults.matchedStudents, universalQuery);
+  const directory = useDirectoryBatch(
+    filteredDirectory,
+    JSON.stringify([openSection, selectedClass, selectedTransport, selectedRoute])
+  );
+
   function jumpToFilteredStudents(opts: {
     cls?: string;
     transport?: string;
@@ -343,7 +348,7 @@ export function SchoolMonitoringTab({
         </div>
         {todayError && (
           <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">
-            Today's information could not be loaded. Please refresh the page.
+            Today&apos;s information could not be loaded. Please refresh the page.
           </p>
         )}
         {!today && !todayError && (
@@ -513,7 +518,7 @@ export function SchoolMonitoringTab({
                   Students ({universalResults.matchedStudents.length})
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {universalResults.matchedStudents.map((s) => (
+                  {matches.visible.map((s) => (
                     <button
                       key={s.id}
                       type="button"
@@ -523,7 +528,7 @@ export function SchoolMonitoringTab({
                       <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-slate-400">
                         {s.photoData ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={s.photoData} alt={s.studentName} className="h-full w-full object-cover" />
+                          <img loading="lazy" decoding="async" fetchPriority="low" src={s.photoData} alt={s.studentName} className="h-full w-full object-cover" />
                         ) : (
                           <User className="h-6 w-6" />
                         )}
@@ -543,6 +548,7 @@ export function SchoolMonitoringTab({
                     </button>
                   ))}
                 </div>
+                {matches.more}
               </div>
             )}
 
@@ -564,6 +570,7 @@ export function SchoolMonitoringTab({
                           {t.photoData ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
+                              loading="lazy" decoding="async" fetchPriority="low"
                               src={t.photoData}
                               alt={t.fullName}
                               className="h-full w-full object-cover"
@@ -843,6 +850,7 @@ export function SchoolMonitoringTab({
                           {t.photoData ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
+                              loading="lazy" decoding="async" fetchPriority="low"
                               src={t.photoData}
                               alt={t.fullName}
                               className="h-full w-full object-cover"
@@ -1005,7 +1013,7 @@ export function SchoolMonitoringTab({
 
             <div className="flex shrink-0 items-center gap-1.5">
               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-extrabold whitespace-nowrap text-emerald-800 sm:px-2.5 sm:py-1 sm:text-[11px]">
-                {filteredDirectory.length} Shown
+                {filteredDirectory.length} Found
               </span>
               <span
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform ${
@@ -1100,7 +1108,7 @@ export function SchoolMonitoringTab({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {filteredDirectory.map((s) => (
+                  {directory.visible.map((s) => (
                     <div
                       key={s.id}
                       style={{ contentVisibility: "auto", containIntrinsicSize: "170px" }}
@@ -1195,6 +1203,7 @@ export function SchoolMonitoringTab({
                   ))}
                 </div>
               )}
+              {directory.more}
             </div>
           )}
         </div>
