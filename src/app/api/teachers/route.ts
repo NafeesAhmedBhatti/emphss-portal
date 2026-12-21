@@ -139,6 +139,9 @@ export async function POST(request: Request) {
     const qualification = cleanText(body.qualification).toUpperCase();
     const formTeacherClass = cleanText(body.formTeacherClass);
     const roleSummary = cleanText(body.roleSummary) || "Teaching Faculty";
+    if (session.role !== "admin" && roleSummary !== "Teaching Faculty") {
+      return privateJson({ error: "Only the school admin can assign staff roles." }, { status: 403 });
+    }
     const isNonTeachingOrAdminRole =
       /principal|accountant|fee|record|office|admin/i.test(roleSummary);
 

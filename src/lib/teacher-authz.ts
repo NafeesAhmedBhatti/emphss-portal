@@ -1,3 +1,4 @@
+import { awardAccess } from "@/lib/award-access";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/auth";
 
@@ -95,6 +96,20 @@ export function canAccessClass(
   const baseTarget = className.split("(")[0].trim();
   return parseClassList(authz.teacher.classesTaught).some(
     (c) => c === className || c === baseTarget
+  );
+}
+
+export function canReadAwardRoll(authz: AuthorizedTeacherContext, className: string) {
+  if (authz.isAdmin) return true;
+  if (!authz.teacher) return false;
+  const access = awardAccess(authz.teacher.roleSummary);
+  return access === "monitor" || (access === "assigned" && canAccessClass(authz, className));
+}
+
+export function canWriteAwardRoll(authz: AuthorizedTeacherContext, className: string) {
+  return authz.isAdmin || Boolean(
+    authz.teacher && awardAccess(authz.teacher.roleSummary) === "assigned" &&
+    canAccessClass(authz, className)
   );
 }
 

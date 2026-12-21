@@ -7,9 +7,8 @@ import {
 import { privateJson } from "@/lib/http";
 import { LOCAL_DEMO_EXAMS, LOCAL_DEMO_STUDENT } from "@/lib/local-demo";
 import {
-  canAccessClass,
+  canReadAwardRoll,
   getAuthorizedTeacher,
-  hasSchoolWideMonitoringAccess,
 } from "@/lib/teacher-authz";
 
 export interface SubjectMarkItem {
@@ -225,14 +224,10 @@ export async function GET(request: Request) {
 
   // Enforce strict class-level authorization for teacher viewers:
   // Regular teachers can ONLY view students in their assigned classes;
-  // Admin, Principal, Record Section, and Fee Section have school-wide access.
+  // Only academic monitors and admins have school-wide results access.
   if (staffSession && staffSession.role === "teacher") {
     const authz = await getAuthorizedTeacher(staffSession);
-    if (
-      !authz ||
-      (!hasSchoolWideMonitoringAccess(authz) &&
-        !canAccessClass(authz, student.currentClass))
-    ) {
+    if (!authz || !canReadAwardRoll(authz, student.currentClass)) {
       return privateJson(
         { error: "You can only view progress for students in your assigned class." },
         { status: 403 }

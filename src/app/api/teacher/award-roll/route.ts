@@ -7,12 +7,17 @@ import {
 } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import {
-  canAccessClass,
+  canReadAwardRoll,
+  canWriteAwardRoll,
   canEditSubject,
   getAuthorizedTeacher,
 } from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
+
+function classSection(className: string) {
+  return className.match(/\(Section ([AB])\)$/)?.[1];
+}
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -39,7 +44,7 @@ export async function GET(request: Request) {
     );
   }
 
-  if (!canAccessClass(authz, className)) {
+  if (!canReadAwardRoll(authz, className)) {
     return privateJson(
       { error: "You are not assigned to this class Award Roll." },
       { status: 403 }
@@ -176,7 +181,7 @@ export async function GET(request: Request) {
     session: currentSession,
     className,
     examName,
-    section,
+    section: classSection(className) || section,
     maxMarksPerSubject,
     passMarksPerSubject,
     subjects,
@@ -216,10 +221,10 @@ export async function POST(request: Request) {
       typeof body.examName === "string" && body.examName.trim()
         ? body.examName.trim().slice(0, 30)
         : "T1";
-    const section =
+    const section = classSection(className) || (
       typeof body.section === "string" && body.section.trim()
         ? body.section.trim().slice(0, 10)
-        : "A";
+        : "A");
     const maxMarksPerSubject = Math.max(
       1,
       Math.min(1000, Number(body.maxMarksPerSubject) || 50)
@@ -237,7 +242,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!canAccessClass(authz, className)) {
+    if (!canWriteAwardRoll(authz, className)) {
       return privateJson(
         { error: "You are not assigned to edit this class Award Roll." },
         { status: 403 }
@@ -468,7 +473,7 @@ export async function PUT(request: Request) {
     if (!CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
       return privateJson({ error: "Valid class name is required." }, { status: 400 });
     }
-    if (!canAccessClass(authz, className)) {
+    if (!canWriteAwardRoll(authz, className)) {
       return privateJson(
         { error: "You are not assigned to edit this class Award Roll." },
         { status: 403 }
@@ -502,7 +507,7 @@ export async function PUT(request: Request) {
 
     const record = manualDbId
       ? await prisma.manualAwardStudent.update({
-          where: { id: manualDbId },
+          where: { id: manualDbId, className, session: currentSession },
           data: { rollNumber, studentName, fatherName },
         })
       : await prisma.manualAwardStudent.create({
@@ -569,7 +574,7 @@ export async function DELETE(request: Request) {
     if (!existing) {
       return privateJson({ error: "Manual student entry not found." }, { status: 404 });
     }
-    if (!canAccessClass(authz, existing.className)) {
+    if (!canWriteAwardRoll(authz, existing.className)) {
       return privateJson(
         { error: "You are not assigned to this class." },
         { status: 403 }

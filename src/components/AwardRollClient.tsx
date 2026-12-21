@@ -14,7 +14,11 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
+import { parseClassSelection } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
+
+const SCHOOL_NAME = "English Medium Public Higher Secondary School, Bawli";
+const SCHOOL_CREST = "/emphss-crest-v3.png?v=5";
 
 function escapeHtml(val: string | number | null | undefined): string {
   return String(val ?? "")
@@ -45,9 +49,14 @@ function getExamOptionsForSession(session: string): string[] {
 
 export function AwardRollClient({
   formTeacherClass,
+  readOnly = false,
 }: {
   formTeacherClass: string;
+  readOnly?: boolean;
 }) {
+  const { baseClass, subOption } = parseClassSelection(formTeacherClass);
+  const fixedSection = subOption.startsWith("Section ");
+  const classLabel = fixedSection ? baseClass : formTeacherClass;
   const [examName, setExamName] = useState("U3");
   const [section, setSection] = useState("A");
   const [maxMarks, setMaxMarks] = useState(50);
@@ -168,6 +177,9 @@ export function AwardRollClient({
     let active = true;
     async function loadRoll() {
       setLoading(true);
+      setStudents([]);
+      setMarks({});
+      setAvailableSubjects([]);
       setError("");
       setSavedMsg("");
       try {
@@ -487,10 +499,22 @@ export function AwardRollClient({
       padding-bottom: 6px;
       margin-bottom: 10px;
     }
+    .school-name {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    .school-name img {
+      width: 54px;
+      height: 54px;
+      object-fit: contain;
+      filter: grayscale(100%);
+    }
     .sheet-header h1 {
-      font-size: 15px;
-      font-weight: 800;
-      letter-spacing: 0.4px;
+      font: bold 23px/1.15 Georgia, "Times New Roman", serif;
+      white-space: nowrap;
+      letter-spacing: 0.45px;
       text-transform: uppercase;
     }
     .meta-row {
@@ -604,13 +628,16 @@ export function AwardRollClient({
 </head>
 <body>
   <div class="sheet-header">
-    <h1>ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI</h1>
+    <div class="school-name">
+      <img src="${escapeHtml(new URL(SCHOOL_CREST, window.location.origin).href)}" alt="EMPHSS" />
+      <h1>${escapeHtml(SCHOOL_NAME)}</h1>
+    </div>
     <div class="meta-row">
       <span>EXAMINATION: ${escapeHtml(examName)}</span>
       <span>MAXIMUM MARKS: ${escapeHtml(maxMarks)}</span>
       <span>PASS MARKS: ${escapeHtml(passMarks)}</span>
       <span>SESSION: ${escapeHtml(sessionName)}</span>
-      <span>CLASS: ${escapeHtml(formTeacherClass)} &bull; SECTION: ${escapeHtml(section)}</span>
+      <span>CLASS: ${escapeHtml(classLabel)} &bull; SECTION: ${escapeHtml(section)}</span>
       <span class="award-tag">AWARD ROLL</span>
     </div>
   </div>
@@ -680,7 +707,12 @@ export function AwardRollClient({
               <CustomSelect
                 ariaLabel="Examination"
                 value={examName}
-                onChange={setExamName}
+                onChange={(exam) => {
+                  if (exam !== examName) {
+                    setLoading(true);
+                    setExamName(exam);
+                  }
+                }}
                 size="sm"
                 options={getExamOptionsForSession(sessionName).map((ex) => ({
                   value: ex,
@@ -695,6 +727,7 @@ export function AwardRollClient({
               </label>
               <input
                 type="text"
+                readOnly={readOnly || fixedSection}
                 value={section}
                 onChange={(e) => setSection(e.target.value.toUpperCase())}
                 className="h-10 w-full rounded-xl border border-slate-300 bg-white px-2.5 text-center text-xs font-bold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942]"
@@ -708,6 +741,7 @@ export function AwardRollClient({
               <input
                 type="text"
                 inputMode="numeric"
+                readOnly={readOnly}
                 value={maxMarksInput}
                 onChange={(e) => {
                   const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
@@ -744,6 +778,7 @@ export function AwardRollClient({
               <input
                 type="text"
                 inputMode="numeric"
+                readOnly={readOnly}
                 value={passMarksInput}
                 onChange={(e) => {
                   const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
@@ -795,89 +830,95 @@ export function AwardRollClient({
 
         {/* Clean Action Toolbar — Spaced & Non-Cramped on Both Mobile & Laptop */}
         <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-            <button
-              type="button"
-              onClick={() => {
-                setEditingManualId("");
-                setManualName("");
-                setManualFather("");
-                setManualRoll(suggestNextRollNumber(students));
-                setShowManualForm((prev) => !prev);
-              }}
-              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-extrabold whitespace-nowrap shadow-2xs transition-colors ${
-                showManualForm
-                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                  : "border-amber-300 bg-amber-50 text-[#0F2942] hover:bg-amber-100"
-              }`}
-            >
-              <UserPlus className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-              <span>+ Add Student</span>
-            </button>
-
-            <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-100">
-              <input
-                type="checkbox"
-                checked={blankPrintMode}
-                onChange={(e) => setBlankPrintMode(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300"
-              />
-              <span>Blank Sheet</span>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-            <button
-              type="button"
-              disabled={saving || publishing || students.length === 0}
-              onClick={() => handleSaveDraft()}
-              className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold whitespace-nowrap text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50 sm:col-span-1"
-            >
-              {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Save className="h-3.5 w-3.5 text-amber-600" />
-              )}
-              <span>Save Draft</span>
-            </button>
-
-            {isPublished ? (
+          {!readOnly && (
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <button
                 type="button"
-                disabled={saving || publishing || students.length === 0}
-                onClick={() => handleSaveDraft("unpublish")}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 text-xs font-extrabold whitespace-nowrap text-amber-900 shadow-2xs hover:bg-amber-100 disabled:opacity-50"
-                title="Hide result from students while making edits"
+                onClick={() => {
+                  setEditingManualId("");
+                  setManualName("");
+                  setManualFather("");
+                  setManualRoll(suggestNextRollNumber(students));
+                  setShowManualForm((prev) => !prev);
+                }}
+                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-extrabold whitespace-nowrap shadow-2xs transition-colors ${
+                  showManualForm
+                    ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                    : "border-amber-300 bg-amber-50 text-[#0F2942] hover:bg-amber-100"
+                }`}
               >
-                {publishing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <EyeOff className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-                )}
-                <span>Unpublish (Hide)</span>
+                <UserPlus className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <span>+ Add Student</span>
               </button>
-            ) : (
-              <button
-                type="button"
-                disabled={saving || publishing || students.length === 0}
-                onClick={() => handleSaveDraft("publish")}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-extrabold whitespace-nowrap text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50"
-                title="Save and publish Marks Card to students"
-              >
-                {publishing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+
+              <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-100">
+                <input
+                  type="checkbox"
+                  checked={blankPrintMode}
+                  onChange={(e) => setBlankPrintMode(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300"
+                />
+                <span>Blank Sheet</span>
+              </label>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            {!readOnly && (
+              <>
+                <button
+                  type="button"
+                  disabled={saving || publishing || students.length === 0}
+                  onClick={() => handleSaveDraft()}
+                  className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold whitespace-nowrap text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50 sm:col-span-1"
+                >
+                  {saving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5 text-amber-600" />
+                  )}
+                  <span>Save Draft</span>
+                </button>
+
+                {isPublished ? (
+                  <button
+                    type="button"
+                    disabled={saving || publishing || students.length === 0}
+                    onClick={() => handleSaveDraft("unpublish")}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 text-xs font-extrabold whitespace-nowrap text-amber-900 shadow-2xs hover:bg-amber-100 disabled:opacity-50"
+                    title="Hide result from students while making edits"
+                  >
+                    {publishing ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <EyeOff className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                    )}
+                    <span>Unpublish (Hide)</span>
+                  </button>
                 ) : (
-                  <Award className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                  <button
+                    type="button"
+                    disabled={saving || publishing || students.length === 0}
+                    onClick={() => handleSaveDraft("publish")}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-extrabold whitespace-nowrap text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50"
+                    title="Save and publish Marks Card to students"
+                  >
+                    {publishing ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Award className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    )}
+                    <span>Publish Result</span>
+                  </button>
                 )}
-                <span>Publish Result</span>
-              </button>
+              </>
             )}
 
             <button
               type="button"
               disabled={students.length === 0}
               onClick={handlePrintAwardRoll}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-bold whitespace-nowrap text-white shadow-2xs hover:bg-[#163B5E] disabled:opacity-50"
+              className={`${readOnly ? "col-span-2 " : ""}inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-bold whitespace-nowrap text-white shadow-2xs hover:bg-[#163B5E] disabled:opacity-50`}
             >
               <Printer className="h-3.5 w-3.5 shrink-0 text-amber-400" />
               <span>Print / PDF</span>
@@ -886,7 +927,7 @@ export function AwardRollClient({
         </div>
 
         {/* Mobile-Friendly Subject Selector for This Class / Exam */}
-        {availableSubjects.length > 0 && (
+        {!readOnly && availableSubjects.length > 0 && (
           <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -959,7 +1000,7 @@ export function AwardRollClient({
         )}
 
         {/* Inline Manual Student Entry Form (For Unregistered Students Without Online ID) */}
-        {showManualForm && (
+        {!readOnly && showManualForm && (
           <form
             onSubmit={handleSaveManualStudent}
             className="mt-3 rounded-2xl border border-amber-300 bg-amber-50/60 p-3.5 sm:p-4"
@@ -1055,32 +1096,47 @@ export function AwardRollClient({
           <p>
             No students listed in <strong>Class {formTeacherClass}</strong> yet.
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setManualRoll("1");
-              setShowManualForm(true);
-            }}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-black px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-neutral-800"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>+ Add Student Manually to Start Award Roll</span>
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                setManualRoll("1");
+                setShowManualForm(true);
+              }}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-black px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-neutral-800"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>+ Add Student Manually to Start Award Roll</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border-2 border-black bg-white p-4 text-black shadow-xs sm:p-6">
           {/* Official Pure Black & White Sheet Header */}
           <div className="border-b-2 border-black pb-3 text-center text-black">
-            <h2 className="font-heading text-base font-extrabold tracking-wide text-black uppercase sm:text-lg">
-              ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI
-            </h2>
-            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-xs font-bold text-black">
+            <div className="mx-auto flex max-w-[990px] flex-col items-center justify-center gap-2 lg:flex-row lg:gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={SCHOOL_CREST} alt="EMPHSS" width={56} height={56}
+                className="size-12 shrink-0 object-contain grayscale sm:size-14" />
+              <div className="@container flex w-full min-w-0 max-w-[910px] justify-center">
+                <h2
+                  className="shrink-0 scale-x-[0.74] text-[min(20px,3.5cqw)] @min-[560px]:text-[min(24px,2.63cqw)] whitespace-nowrap font-bold uppercase leading-tight text-black @min-[560px]:scale-x-100"
+                  style={{
+                    fontFamily: '"Times New Roman", Times, serif',
+                    letterSpacing: "0.012em",
+                  }}
+                >
+                  {SCHOOL_NAME}
+                </h2>
+              </div>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[11px] font-bold text-black sm:text-xs">
               <span>EXAMINATION: {examName}</span>
               <span>MAXIMUM MARKS: {maxMarks}</span>
               <span>PASS MARKS: {passMarks}</span>
               <span>SESSION: {sessionName}</span>
               <span>
-                CLASS: {formTeacherClass} • SECTION: {section}
+                CLASS: {classLabel} • SECTION: {section}
               </span>
               <span className="font-extrabold text-black underline">AWARD ROLL</span>
             </div>
@@ -1159,7 +1215,7 @@ export function AwardRollClient({
                               </span>
                             )}
                           </div>
-                          {stu.isManual && (
+                          {!readOnly && stu.isManual && (
                             <div className="no-print flex shrink-0 items-center gap-1">
                               <button
                                 type="button"
@@ -1197,6 +1253,8 @@ export function AwardRollClient({
                         >
                           {blankPrintMode ? (
                             <div className="h-6 w-full" />
+                          ) : readOnly ? (
+                            <span className="font-bold">{marks[stu.id]?.[sub] || "—"}</span>
                           ) : (
                             <input
                               type="text"

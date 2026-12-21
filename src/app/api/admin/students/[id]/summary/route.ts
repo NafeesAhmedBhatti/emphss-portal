@@ -1,35 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { canReadAwardRoll, getAuthorizedTeacher, hasSchoolWideMonitoringAccess } from "@/lib/teacher-authz";
 import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
-
-async function isAuthorizedMonitor(): Promise<boolean> {
-  const session = await getSession();
-  if (!session) return false;
-  if (session.role === "admin") return true;
-  if (session.role === "teacher" && session.teacherId) {
-    const teacher = await prisma.teacher.findUnique({
-      where: { id: session.teacherId },
-      select: { isActive: true, roleSummary: true, pinVersion: true },
-    });
-    if (
-      teacher &&
-      teacher.isActive &&
-      teacher.pinVersion === session.tv &&
-      /principal|office|admin|record|fee/i.test(teacher.roleSummary || "")
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
 
 export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  if (!(await isAuthorizedMonitor())) {
+  const session = await getSession();
+  const authz = session && await getAuthorizedTeacher(session);
+  if (!authz || !hasSchoolWideMonitoringAccess(authz)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -63,6 +45,7 @@ export async function GET(
     return NextResponse.json({ error: "Student not found" }, { status: 404 });
   }
 
+  const canViewResults = canReadAwardRoll(authz, student.currentClass);
   const [bills, payments, awardRolls] = await Promise.all([
     prisma.feeBill.findMany({
       where: { studentId: student.id },
@@ -88,7 +71,7 @@ export async function GET(
         paymentDate: true,
       },
     }),
-    prisma.awardRoll.findMany({
+    canViewResults ? prisma.awardRoll.findMany({
       where: { className: student.currentClass },
       orderBy: { updatedAt: "desc" },
       select: {
@@ -100,7 +83,7 @@ export async function GET(
         marksJson: true,
         isPublished: true,
       },
-    }),
+    }) : [],
   ]);
 
   let totalBilled = 0;
@@ -194,6 +177,7 @@ export async function GET(
       bills,
       payments,
     },
+    canViewResults,
     exams,
   });
 }

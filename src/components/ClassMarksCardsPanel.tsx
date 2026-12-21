@@ -35,23 +35,13 @@ export function ClassMarksCardsPanel({
       ? defaultClass
       : availableClasses[0] || "";
 
-  const [selectedClass, setSelectedClass] = useState(initialCls);
+  const [choice, setSelectedClass] = useState(initialCls);
+  const selectedClass = availableClasses.includes(choice) ? choice : initialCls;
   const [roster, setRoster] = useState<MarksRosterStudent[]>([]);
   const [selectedRefId, setSelectedRefId] = useState<string>("");
   const [searchText, setSearchText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (defaultClass && availableClasses.includes(defaultClass)) {
-      setSelectedClass(defaultClass);
-    } else if (
-      availableClasses.length > 0 &&
-      !availableClasses.includes(selectedClass)
-    ) {
-      setSelectedClass(availableClasses[0]);
-    }
-  }, [defaultClass, availableClasses, selectedClass]);
 
   useEffect(() => {
     if (!selectedClass) return;
@@ -60,6 +50,8 @@ export function ClassMarksCardsPanel({
       setLoading(true);
       setError("");
       setSelectedRefId("");
+      setSearchText("");
+      setRoster([]);
       try {
         const res = await fetch(
           `/api/teacher/award-roll?className=${encodeURIComponent(

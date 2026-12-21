@@ -49,6 +49,7 @@ export async function PATCH(
 
   try {
     const { id } = await context.params;
+    const body = await request.json();
     if (session.role === "teacher") {
       const authz = await getAuthorizedTeacher(session);
       if (!authz || authz.teacher?.id !== id) {
@@ -57,9 +58,11 @@ export async function PATCH(
           { status: 403 }
         );
       }
+      if (body.roleSummary !== undefined && cleanText(body.roleSummary) !== authz.teacher.roleSummary) {
+        return privateJson({ error: "Only the school admin can change staff roles." }, { status: 403 });
+      }
+      body.roleSummary = authz.teacher.roleSummary;
     }
-
-    const body = await request.json();
 
     // Admin-only action: directly set or change a teacher's Personal PIN
     if (body.action === "set_pin") {
@@ -180,7 +183,7 @@ export async function PATCH(
           ? formTeacherClass
           : null,
       subjects,
-      roleSummary,
+      ...(session.role === "admin" ? { roleSummary } : {}),
     };
 
     if (session.role === "admin" && typeof body.isActive === "boolean") {

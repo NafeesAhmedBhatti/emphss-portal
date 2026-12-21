@@ -3,9 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Award,
   Bus,
-  CreditCard,
   Loader2,
   Phone,
   User,
@@ -60,6 +58,7 @@ interface Student360Data {
       paymentDate: string;
     }[];
   };
+  canViewResults: boolean;
   exams: {
     id: string;
     examName: string;
@@ -72,27 +71,28 @@ interface Student360Data {
   }[];
 }
 
-export function AdminStudent360Drawer({
-  studentId,
-  onClose,
-  readOnly = false,
-}: {
+interface DrawerProps {
   studentId: string | null;
   onClose: () => void;
   readOnly?: boolean;
-}) {
-  const [loading, setLoading] = useState(false);
+}
+
+export function AdminStudent360Drawer(props: DrawerProps) {
+  if (!props.studentId) return null;
+  return <StudentDetails key={props.studentId} {...props} studentId={props.studentId} />;
+}
+
+function StudentDetails({
+  studentId,
+  onClose,
+  readOnly = false,
+}: DrawerProps & { studentId: string }) {
+  const [loading, setLoading] = useState(true);
   const [data, setData] = useState<Student360Data | null>(null);
   const [tab, setTab] = useState<"profile" | "fees" | "results">("profile");
 
   useEffect(() => {
-    if (!studentId) {
-      setData(null);
-      return;
-    }
     let active = true;
-    setLoading(true);
-    setTab("profile");
     fetch(`/api/admin/students/${studentId}/summary`)
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
@@ -107,7 +107,6 @@ export function AdminStudent360Drawer({
     };
   }, [studentId]);
 
-  if (!studentId) return null;
 
   return (
     <div
@@ -118,7 +117,12 @@ export function AdminStudent360Drawer({
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {loading || !data ? (
+        {!loading && !data ? (
+          <div className="p-6 text-sm" role="alert">
+            Student record unavailable.
+            <button type="button" className="ml-3 underline" onClick={onClose}>Close</button>
+          </div>
+        ) : !data ? (
           <div className="flex h-64 flex-col items-center justify-center gap-2 text-xs font-bold text-slate-500">
             <Loader2 className="h-6 w-6 animate-spin text-[#0F2942]" />
             <span>Loading full student record...</span>
@@ -181,7 +185,7 @@ export function AdminStudent360Drawer({
             <div className="space-y-5 p-5 sm:p-6">
 
             {/* 3 Tabs */}
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-extrabold">
+            <div className={`grid ${data.canViewResults ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-xl bg-slate-100 p-1 text-xs font-extrabold`}>
               <button
                 type="button"
                 onClick={() => setTab("profile")}
@@ -204,17 +208,19 @@ export function AdminStudent360Drawer({
               >
                 Fee Card
               </button>
-              <button
-                type="button"
-                onClick={() => setTab("results")}
-                className={`rounded-lg py-2 transition-colors ${
-                  tab === "results"
-                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                    : "text-slate-600 hover:text-[#0F2942]"
-                }`}
-              >
-                Award Rolls ({data.exams.length})
-              </button>
+              {data.canViewResults && (
+                <button
+                  type="button"
+                  onClick={() => setTab("results")}
+                  className={`rounded-lg py-2 transition-colors ${
+                    tab === "results"
+                      ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                      : "text-slate-600 hover:text-[#0F2942]"
+                  }`}
+                >
+                  Award Rolls ({data.exams.length})
+                </button>
+              )}
             </div>
 
             {/* TAB 1: PROFILE */}
@@ -361,7 +367,7 @@ export function AdminStudent360Drawer({
             )}
 
             {/* TAB 3: RESULTS & MARKS */}
-            {tab === "results" && (
+            {data.canViewResults && tab === "results" && (
               <div className="space-y-3 text-xs">
                 {data.exams.length === 0 ? (
                   <p className="rounded-2xl bg-slate-50 p-4 text-slate-500">
