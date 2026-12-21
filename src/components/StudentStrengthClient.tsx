@@ -127,8 +127,8 @@ export function StudentStrengthClient({
       <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <span className="rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
-              Session {data.session} • Live Strength &amp; Movement
+            <span className="inline-flex items-center whitespace-nowrap rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+              Session {data.session} • Live Strength
             </span>
             <h1 className="font-heading mt-1.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
               Student Strength Register
@@ -184,7 +184,7 @@ export function StudentStrengthClient({
         </div>
       </div>
 
-      {/* 3-Tab Switcher */}
+      {/* 3-Tab Switcher (Clean Full Labels on Desktop, Crisp Short Labels on Mobile — Zero Ellipses) */}
       <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
         <button
           type="button"
@@ -192,18 +192,19 @@ export function StudentStrengthClient({
             setTab("classes");
             setSearch("");
           }}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition ${
+          className={`inline-flex items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-[11.5px] font-extrabold whitespace-nowrap transition sm:gap-1.5 sm:px-3 sm:text-xs ${
             tab === "classes"
               ? "bg-[#0F2942] text-white shadow-xs"
               : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
           }`}
         >
           <Users
-            className={`h-4 w-4 shrink-0 ${
+            className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
               tab === "classes" ? "text-amber-400" : "text-slate-400"
             }`}
           />
-          <span className="truncate">Class Strength</span>
+          <span className="sm:hidden">Classes</span>
+          <span className="hidden sm:inline">Class Strength</span>
         </button>
 
         <button
@@ -212,18 +213,19 @@ export function StudentStrengthClient({
             setTab("left");
             setSearch("");
           }}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition ${
+          className={`inline-flex items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-[11.5px] font-extrabold whitespace-nowrap transition sm:gap-1.5 sm:px-3 sm:text-xs ${
             tab === "left"
               ? "bg-[#0F2942] text-white shadow-xs"
               : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
           }`}
         >
           <UserMinus
-            className={`h-4 w-4 shrink-0 ${
+            className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
               tab === "left" ? "text-amber-400" : "text-slate-400"
             }`}
           />
-          <span className="truncate">Left / TC ({data.totals.leftCount})</span>
+          <span className="sm:hidden">Left ({data.totals.leftCount})</span>
+          <span className="hidden sm:inline">Left / TC ({data.totals.leftCount})</span>
         </button>
 
         <button
@@ -232,18 +234,19 @@ export function StudentStrengthClient({
             setTab("admissions");
             setSearch("");
           }}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition ${
+          className={`inline-flex items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-[11.5px] font-extrabold whitespace-nowrap transition sm:gap-1.5 sm:px-3 sm:text-xs ${
             tab === "admissions"
               ? "bg-[#0F2942] text-white shadow-xs"
               : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
           }`}
         >
           <UserPlus
-            className={`h-4 w-4 shrink-0 ${
+            className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
               tab === "admissions" ? "text-amber-400" : "text-slate-400"
             }`}
           />
-          <span className="truncate">
+          <span className="sm:hidden">New ({data.recentAdmissions.length})</span>
+          <span className="hidden sm:inline">
             Admissions ({data.recentAdmissions.length})
           </span>
         </button>
@@ -268,34 +271,34 @@ export function StudentStrengthClient({
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
+            <table className="w-full text-left text-[11.5px] sm:text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[10px] font-extrabold tracking-wider text-slate-500 uppercase sm:text-[10.5px]">
                 <tr>
-                  <th className="px-4 py-3">Class</th>
-                  <th className="px-4 py-3 text-center">Active</th>
-                  <th className="px-4 py-3 text-center">School Van</th>
-                  <th className="px-4 py-3 text-center">Local</th>
-                  <th className="px-4 py-3 text-center">Left / Removed</th>
+                  <th className="px-2.5 py-2.5 sm:px-4 sm:py-3">Class</th>
+                  <th className="px-1.5 py-2.5 text-center sm:px-4 sm:py-3">Active</th>
+                  <th className="px-1.5 py-2.5 text-center sm:px-4 sm:py-3">Van</th>
+                  <th className="px-1.5 py-2.5 text-center sm:px-4 sm:py-3">Local</th>
+                  <th className="px-2 py-2.5 text-center sm:px-4 sm:py-3">Left</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {data.classBreakdown.map((row) => (
                   <tr key={row.className} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-extrabold text-[#0F2942]">
+                    <td className="px-2.5 py-2.5 font-extrabold text-[#0F2942] sm:px-4 sm:py-3">
                       {row.className}
                     </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className="rounded-lg bg-[#0F2942]/10 px-2.5 py-0.5 font-extrabold text-[#0F2942]">
+                    <td className="px-1.5 py-2.5 text-center sm:px-4 sm:py-3">
+                      <span className="rounded-lg bg-[#0F2942]/10 px-2 py-0.5 font-extrabold text-[#0F2942] sm:px-2.5">
                         {row.active}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-center font-bold text-amber-800">
+                    <td className="px-1.5 py-2.5 text-center font-bold text-amber-800 sm:px-4 sm:py-3">
                       {row.van}
                     </td>
-                    <td className="px-4 py-3 text-center font-bold text-emerald-700">
+                    <td className="px-1.5 py-2.5 text-center font-bold text-emerald-700 sm:px-4 sm:py-3">
                       {row.local}
                     </td>
-                    <td className="px-4 py-3 text-center font-bold text-slate-500">
+                    <td className="px-2 py-2.5 text-center font-bold text-slate-500 sm:px-4 sm:py-3">
                       {row.left > 0 ? row.left : "—"}
                     </td>
                   </tr>

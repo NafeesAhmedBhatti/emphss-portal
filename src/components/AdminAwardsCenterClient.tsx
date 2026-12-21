@@ -316,7 +316,7 @@ export function AdminAwardsCenterClient({
               Discipline Leaderboard &amp; Student of the Year
             </h1>
             <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
-              Track class-wise discipline standings and control 2-round school voting separately for 11th–12th Farewell and Nursery–10th Annual Awards.
+              Track class-wise discipline standings and control school voting — Direct 1-Round #1 Winner (with tie-breaker runoff if tied) for 11th–12th Farewell, and 2-Round voting for Nursery–10th.
             </p>
           </div>
           <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold text-amber-200">

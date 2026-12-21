@@ -39,9 +39,9 @@ export const AWARD_TRACKS: Record<
     label: "Senior Wing (Class 11th & 12th)",
     shortLabel: "11th–12th Farewell",
     defaultTitle: "Senior Wing Star of the Batch",
-    badgeLabel: "Class 11th & 12th",
+    badgeLabel: "Class 11th & 12th • Direct Winner",
     description:
-      "Separate Farewell Track for Class 11th & 12th — open before Farewell so the entire school can vote.",
+      "Direct 1-Round Farewell Voting for Class 11th & 12th — selects #1 Winner directly (automatic tie-breaker runoff only if Top 2 tie).",
   },
   MAIN_N_10: {
     key: "MAIN_N_10",
