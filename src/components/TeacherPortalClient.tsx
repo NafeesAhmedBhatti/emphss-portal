@@ -1381,7 +1381,7 @@ export function TeacherPortalClient({
                   Office &amp; Monitor ▾
                 </button>
                 {officeMenuOpen && (
-                  <div className="absolute right-0 top-full z-50 mt-1.5 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 text-[#0F2942] shadow-xl">
+                  <div className="absolute left-0 top-full z-50 mt-1.5 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 text-[#0F2942] shadow-xl">
                     {canAccessSchoolMonitor && (
                       <button
                         type="button"

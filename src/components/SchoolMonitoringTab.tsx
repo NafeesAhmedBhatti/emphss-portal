@@ -167,7 +167,8 @@ export function SchoolMonitoringTab({
     /(record|office|administrative)/i.test(viewerRole || "") &&
     !/(fee|accountant)/i.test(viewerRole || "") &&
     !isPrincipalViewer;
-  const canViewAllStaffPerf = isAdminViewer || isPrincipalViewer;
+  // STRICT: Only Principal desks show school-wide teacher performance (never Record Office or Fee Desk, even in Admin preview!)
+  const canViewAllStaffPerf = isPrincipalViewer;
 
   const deskTitle = isPrincipalViewer
     ? "Principal Monitoring Desk"
