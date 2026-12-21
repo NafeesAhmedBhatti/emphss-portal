@@ -110,7 +110,7 @@ export async function POST(request: Request) {
     return privateJson({ error: "Unauthorized access." }, { status: 401 });
   }
 
-  if (session.role !== "admin") {
+  if (session.role !== "admin" && session.viaInvite !== true) {
     const settings = await prisma.schoolSettings.findUnique({
       where: { id: "main" },
       select: { teacherRegistrationOpen: true },

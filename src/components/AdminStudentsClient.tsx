@@ -363,8 +363,8 @@ export function AdminStudentsClient({
       </div>
 
       {/* Filters Bar */}
-      <div className="grid grid-cols-2 gap-2.5 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs sm:grid-cols-3 sm:gap-3 sm:p-4 lg:grid-cols-7">
-        <div className="relative col-span-2 sm:col-span-3 lg:col-span-2">
+      <div className="grid grid-cols-2 gap-2.5 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs sm:grid-cols-3 sm:gap-3 sm:p-4 lg:grid-cols-12">
+        <div className="relative col-span-2 sm:col-span-3 lg:col-span-3">
           <Search className="absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
@@ -375,71 +375,79 @@ export function AdminStudentsClient({
           />
         </div>
 
-        <CustomSelect
-          ariaLabel="Filter by Class"
-          value={classFilter}
-          onChange={setClassFilter}
-          size="sm"
-          options={[
-            { value: "All", label: "All Classes" },
-            ...CLASS_ORDER.map((cls) => ({
-              value: cls,
-              label:
-                cls === "Nursery" || cls === "LKG" || cls.startsWith("UKG")
-                  ? cls
-                  : `Class ${cls}`,
-            })),
-            { value: PASSED_OUT_STATUS, label: "Passed Out" },
-          ]}
-        />
+        <div className="lg:col-span-2">
+          <CustomSelect
+            ariaLabel="Filter by Class"
+            value={classFilter}
+            onChange={setClassFilter}
+            size="sm"
+            options={[
+              { value: "All", label: "All Classes" },
+              ...CLASS_ORDER.map((cls) => ({
+                value: cls,
+                label:
+                  cls === "Nursery" || cls === "LKG" || cls.startsWith("UKG")
+                    ? cls
+                    : `Class ${cls}`,
+              })),
+              { value: PASSED_OUT_STATUS, label: "Passed Out" },
+            ]}
+          />
+        </div>
 
-        <CustomSelect
-          ariaLabel="Filter by Transport Mode"
-          value={transportFilter}
-          onChange={(val) => {
-            setTransportFilter(val);
-            if (val === "Local") setRouteFilter("All");
-          }}
-          size="sm"
-          options={[
-            { value: "All", label: "All Transport" },
-            { value: "Local", label: "Local" },
-            { value: "School Transport", label: "School Transport" },
-          ]}
-        />
+        <div className="lg:col-span-2">
+          <CustomSelect
+            ariaLabel="Filter by Transport Mode"
+            value={transportFilter}
+            onChange={(val) => {
+              setTransportFilter(val);
+              if (val === "Local") setRouteFilter("All");
+            }}
+            size="sm"
+            options={[
+              { value: "All", label: "All Transport" },
+              { value: "Local", label: "Local" },
+              { value: "School Transport", label: "School Transport" },
+            ]}
+          />
+        </div>
 
-        <CustomSelect
-          ariaLabel="Filter by Bus"
-          value={routeFilter}
-          onChange={(val) => {
-            setRouteFilter(val);
-            if (val !== "All") {
-              setTransportFilter("School Transport");
-            }
-          }}
-          size="sm"
-          options={[
-            { value: "All", label: "Buses" },
-            ...TRANSPORT_ROUTES.map((r) => ({
-              value: r,
-              label: `Bus: ${r}`,
-            })),
-          ]}
-        />
+        <div className="lg:col-span-2">
+          <CustomSelect
+            ariaLabel="Filter by Bus"
+            value={routeFilter}
+            onChange={(val) => {
+              setRouteFilter(val);
+              if (val !== "All") {
+                setTransportFilter("School Transport");
+              }
+            }}
+            size="sm"
+            options={[
+              { value: "All", label: "All Buses" },
+              ...TRANSPORT_ROUTES.map((r) => ({
+                value: r,
+                label: `Bus: ${r}`,
+              })),
+            ]}
+          />
+        </div>
 
-        <CustomSelect
-          ariaLabel="Filter by Status"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          size="sm"
-          options={[
-            { value: "All", label: "All Status" },
-            { value: "Active", label: "Active" },
-            { value: "Pending", label: "Pending" },
-          ]}
-        />
+        <div className="lg:col-span-2">
+          <CustomSelect
+            ariaLabel="Filter by Status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            size="sm"
+            options={[
+              { value: "All", label: "All Status" },
+              { value: "Active", label: "Active" },
+              { value: "Pending", label: "Pending" },
+            ]}
+          />
+        </div>
 
-        <div className="col-span-2 sm:col-span-1">
+        <div className="col-span-2 sm:col-span-1 lg:col-span-1">
           <CustomSelect
             ariaLabel="Filter by Gender"
             value={genderFilter}
@@ -703,7 +711,7 @@ export function AdminStudentsClient({
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
-                      <span className="inline-flex rounded-lg bg-[#0F2942]/10 px-2.5 py-1 text-xs font-bold text-[#0F2942]">
+                      <span className="inline-flex whitespace-nowrap rounded-lg bg-[#0F2942]/10 px-2.5 py-1 text-xs font-bold text-[#0F2942]">
                         {s.currentClass}
                         {s.rollNumber ? ` • Roll ${s.rollNumber}` : ""}
                       </span>

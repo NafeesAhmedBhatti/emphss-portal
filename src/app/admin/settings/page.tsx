@@ -24,9 +24,10 @@ export default async function AdminSettingsPage({
       ? rawTab
       : "controls";
 
-  const [settings, notices, corrections, students, teachers, sentAlerts] =
+  const [settings, aiSettings, notices, corrections, students, teachers, sentAlerts] =
     await Promise.all([
       prisma.schoolSettings.findUnique({ where: { id: "main" } }),
+      prisma.aiSettings.findUnique({ where: { id: "main" } }),
       prisma.notice.findMany({
         orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
       }),
@@ -119,6 +120,8 @@ export default async function AdminSettingsPage({
       initialTeacherRegistrationOpen={settings?.teacherRegistrationOpen ?? true}
       initialAdmissionsOpen={settings?.admissionsOpen ?? false}
       initialFeeCardOpen={settings?.feeCardOpen ?? false}
+      initialAiEnabled={aiSettings?.enabled ?? true}
+      initialVoiceEnabled={aiSettings?.voiceEnabled ?? true}
       initialCorrections={serializedCorrections}
       studentOptions={activeStudents}
       teacherOptions={teachers}

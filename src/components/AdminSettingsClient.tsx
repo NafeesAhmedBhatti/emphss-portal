@@ -10,16 +10,21 @@ import {
   Bot,
   Check,
   CheckCircle2,
+  Copy,
   Edit3,
   KeyRound,
+  Link2,
   Loader2,
   Lock,
+  Mic,
   Pin,
   Plus,
+  RefreshCw,
   Send,
-  Settings,
+  Share2,
   Trash2,
   Unlock,
+  UserPlus,
   X,
 } from "lucide-react";
 import { CLASS_ORDER, NOTICE_CATEGORIES } from "@/lib/constants";
@@ -99,6 +104,8 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen = true,
   initialAdmissionsOpen = false,
   initialFeeCardOpen = false,
+  initialAiEnabled = true,
+  initialVoiceEnabled = true,
   initialCorrections,
   studentOptions = [],
   teacherOptions = [],
@@ -112,6 +119,8 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen?: boolean;
   initialAdmissionsOpen?: boolean;
   initialFeeCardOpen?: boolean;
+  initialAiEnabled?: boolean;
+  initialVoiceEnabled?: boolean;
   initialCorrections: CorrectionRecord[];
   studentOptions?: {
     referenceId: string;
@@ -135,15 +144,124 @@ export function AdminSettingsClient({
     "All" | "Pending" | "Approved" | "Rejected"
   >("All");
 
+  // Sync ONLY when URL ?tab=... changes (never snap back during local click transitions!)
   useEffect(() => {
-    if (urlTab && urlTab !== activeTab) {
+    if (urlTab) {
       setActiveTab(urlTab);
     }
-  }, [urlTab, activeTab]);
+  }, [urlTab]);
 
   function handleSelectTab(nextTab: AdminSettingsTab) {
     setActiveTab(nextTab);
     router.replace(`/admin/settings?tab=${nextTab}`, { scroll: false });
+  }
+
+  // AI Assistant Controls (synced with /api/admin/ai-settings)
+  const [aiEnabled, setAiEnabled] = useState(initialAiEnabled);
+  const [voiceEnabled, setVoiceEnabled] = useState(initialVoiceEnabled);
+  const [togglingAi, setTogglingAi] = useState(false);
+  const [togglingVoice, setTogglingVoice] = useState(false);
+
+  async function handleToggleAi() {
+    setTogglingAi(true);
+    try {
+      const next = !aiEnabled;
+      const res = await fetch("/api/admin/ai-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: next }),
+      });
+      if (res.ok) setAiEnabled(next);
+    } finally {
+      setTogglingAi(false);
+    }
+  }
+
+  async function handleToggleVoice() {
+    setTogglingVoice(true);
+    try {
+      const next = !voiceEnabled;
+      const res = await fetch("/api/admin/ai-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voiceEnabled: next }),
+      });
+      if (res.ok) setVoiceEnabled(next);
+    } finally {
+      setTogglingVoice(false);
+    }
+  }
+
+  // Personal New Teacher Invite Link state
+  const [inviteTeacherName, setInviteTeacherName] = useState("");
+  const [inviteExpiryHours, setInviteExpiryHours] = useState<string>("72");
+  const [generatingInvite, setGeneratingInvite] = useState(false);
+  const [revokingInvites, setRevokingInvites] = useState(false);
+  const [generatedInviteUrl, setGeneratedInviteUrl] = useState("");
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [inviteMessage, setInviteMessage] = useState("");
+
+  async function handleGenerateTeacherInvite(e: React.FormEvent) {
+    e.preventDefault();
+    setGeneratingInvite(true);
+    setInviteMessage("");
+    setInviteCopied(false);
+    try {
+      const res = await fetch("/api/admin/teacher-invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teacherName: inviteTeacherName.trim(),
+          expiryHours: Number(inviteExpiryHours),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.inviteUrl) {
+        setGeneratedInviteUrl(data.inviteUrl);
+        setInviteMessage(
+          `Personal invite link ready! Share it with ${inviteTeacherName.trim() || "the new teacher"} so they can set their PIN & create their Teacher ID.`
+        );
+      } else {
+        setInviteMessage(data.error || "Unable to generate invite link.");
+      }
+    } finally {
+      setGeneratingInvite(false);
+    }
+  }
+
+  async function handleCopyInvite() {
+    if (!generatedInviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(generatedInviteUrl);
+      setInviteCopied(true);
+      window.setTimeout(() => setInviteCopied(false), 2500);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleRevokeAllInvites() {
+    if (
+      !window.confirm(
+        "Revoke all previously shared Teacher Invite Links? Any unused old link will stop working immediately."
+      )
+    ) {
+      return;
+    }
+    setRevokingInvites(true);
+    setInviteMessage("");
+    try {
+      const res = await fetch("/api/admin/teacher-invite", { method: "DELETE" });
+      const data = await res.json();
+      if (res.ok) {
+        setGeneratedInviteUrl("");
+        setInviteMessage(
+          data.message || "All old teacher invite links have been revoked."
+        );
+      }
+    } finally {
+      setRevokingInvites(false);
+    }
   }
 
   const [notices, setNotices] = useState<NoticeRecord[]>(initialNotices);
@@ -517,7 +635,7 @@ export function AdminSettingsClient({
 
   return (
     <div className="space-y-5">
-      {/* Compact Navy Header + 4-Tab Workspace Switcher */}
+      {/* Focused Navy Header — ONLY show 2-tab switcher on Notices & Alerts (zero clutter on Corrections & Portal Controls!) */}
       <div className="space-y-3">
         <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:p-6">
           <span className="rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
@@ -531,118 +649,70 @@ export function AdminSettingsClient({
           </p>
         </div>
 
-        {/* Clean 4-Tab Bar */}
-        <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs sm:grid-cols-4">
-          <button
-            type="button"
-            onClick={() => handleSelectTab("controls")}
-            className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
-              activeTab === "controls"
-                ? "bg-[#0F2942] text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
-            }`}
-          >
-            <Settings
-              className={`h-4 w-4 shrink-0 ${
-                activeTab === "controls" ? "text-amber-400" : "text-slate-400"
-              }`}
-            />
-            <span className="truncate">Portal Controls</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelectTab("notices")}
-            className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
-              activeTab === "notices"
-                ? "bg-[#0F2942] text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
-            }`}
-          >
-            <Bell
-              className={`h-4 w-4 shrink-0 ${
-                activeTab === "notices" ? "text-amber-400" : "text-slate-400"
-              }`}
-            />
-            <span className="truncate">Notice Board</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+        {(activeTab === "notices" || activeTab === "alerts") && (
+          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => handleSelectTab("notices")}
+              className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
                 activeTab === "notices"
-                  ? "bg-white/15 text-amber-300"
-                  : "bg-slate-100 text-slate-600"
+                  ? "bg-[#0F2942] text-white shadow-xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
               }`}
             >
-              {notices.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelectTab("alerts")}
-            className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
-              activeTab === "alerts"
-                ? "bg-[#0F2942] text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
-            }`}
-          >
-            <BellRing
-              className={`h-4 w-4 shrink-0 ${
-                activeTab === "alerts" ? "text-amber-400" : "text-slate-400"
-              }`}
-            />
-            <span className="truncate">Push Alerts</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
-                activeTab === "alerts"
-                  ? "bg-white/15 text-amber-300"
-                  : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {sentAlerts.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelectTab("corrections")}
-            className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
-              activeTab === "corrections"
-                ? "bg-[#0F2942] text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
-            }`}
-          >
-            <Edit3
-              className={`h-4 w-4 shrink-0 ${
-                activeTab === "corrections" ? "text-amber-400" : "text-slate-400"
-              }`}
-            />
-            <span className="truncate">Corrections</span>
-            {pendingCount > 0 ? (
-              <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
-                {pendingCount}
-              </span>
-            ) : (
+              <Bell
+                className={`h-4 w-4 shrink-0 ${
+                  activeTab === "notices" ? "text-amber-400" : "text-slate-400"
+                }`}
+              />
+              <span className="truncate">Public &amp; Staff Notice Board</span>
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
-                  activeTab === "corrections"
-                    ? "bg-white/15 text-slate-200"
-                    : "bg-slate-100 text-slate-500"
+                  activeTab === "notices"
+                    ? "bg-white/15 text-amber-300"
+                    : "bg-slate-100 text-slate-600"
                 }`}
               >
-                {corrections.length}
+                {notices.length}
               </span>
-            )}
-          </button>
-        </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectTab("alerts")}
+              className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
+                activeTab === "alerts"
+                  ? "bg-[#0F2942] text-white shadow-xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+              }`}
+            >
+              <BellRing
+                className={`h-4 w-4 shrink-0 ${
+                  activeTab === "alerts" ? "text-amber-400" : "text-slate-400"
+                }`}
+              />
+              <span className="truncate">Live Push &amp; Popup Alerts</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                  activeTab === "alerts"
+                    ? "bg-white/15 text-amber-300"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {sentAlerts.length}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* TAB 1: PORTAL CONTROLS */}
+      {/* VIEW 1: PORTAL CONTROLS */}
       {activeTab === "controls" && (
         <div className="space-y-5">
-          {/* Central Academic Session + 4-Column Portal Open/Close Controls */}
-          <div className="space-y-3.5 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+          {/* Central Academic Session (CustomSelect!) + 6 Complete Portal Open/Close Switches */}
+          <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
             {/* Active Academic Session Control Row */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/50 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="text-[10px] font-extrabold tracking-wider text-amber-800 uppercase">
                   Active Academic Session
@@ -656,41 +726,44 @@ export function AdminSettingsClient({
                   </p>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <select
-                  aria-label="Active Academic Session"
-                  disabled={savingSession}
-                  value={currentSession}
-                  onChange={(e) => void handleChangeSession(e.target.value)}
-                  className="h-9 rounded-xl border border-amber-300 bg-white px-3 text-xs font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942] disabled:opacity-60"
-                >
-                  {sessionChoices.map((s) => (
-                    <option key={s} value={s}>
-                      Session {s}
-                    </option>
-                  ))}
-                </select>
+              <div className="flex shrink-0 items-center gap-2 sm:w-48">
+                <div className="w-full">
+                  <CustomSelect
+                    ariaLabel="Active Academic Session"
+                    value={currentSession}
+                    onChange={(val) => void handleChangeSession(val)}
+                    size="sm"
+                    align="right"
+                    disabled={savingSession}
+                    options={sessionChoices.map((s) => ({
+                      value: s,
+                      label: `Session ${s}`,
+                      badge: s === currentSession ? "Active" : undefined,
+                    }))}
+                  />
+                </div>
                 {savingSession && (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#0F2942]" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#0F2942]" />
                 )}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-              {/* Student Registration Toggle */}
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
-                <div className="flex items-center gap-2">
+            {/* All 6 Portal Open/Close Switches in One Unified Grid */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {/* 1. Student Registration Toggle */}
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
                   {registrationOpen ? (
                     <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
                   ) : (
                     <Lock className="h-4 w-4 shrink-0 text-rose-600" />
                   )}
-                  <div>
-                    <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
-                      Student Form
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                      Student Registration Form
                     </p>
                     <p
-                      className={`text-[11px] font-extrabold ${
+                      className={`text-xs font-extrabold ${
                         registrationOpen ? "text-emerald-700" : "text-rose-700"
                       }`}
                     >
@@ -698,12 +771,11 @@ export function AdminSettingsClient({
                     </p>
                   </div>
                 </div>
-
                 <button
                   type="button"
                   disabled={togglingReg}
                   onClick={handleToggleRegistration}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                     registrationOpen
                       ? "bg-rose-600 hover:bg-rose-700"
                       : "bg-emerald-600 hover:bg-emerald-700"
@@ -716,20 +788,20 @@ export function AdminSettingsClient({
                 </button>
               </div>
 
-              {/* New Admissions Toggle */}
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
-                <div className="flex items-center gap-2">
+              {/* 2. New Admissions Toggle */}
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
                   {admissionsOpen ? (
                     <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
                   ) : (
                     <Lock className="h-4 w-4 shrink-0 text-rose-600" />
                   )}
-                  <div>
-                    <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
-                      Admissions
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                      New Admissions Portal
                     </p>
                     <p
-                      className={`text-[11px] font-extrabold ${
+                      className={`text-xs font-extrabold ${
                         admissionsOpen ? "text-emerald-700" : "text-rose-700"
                       }`}
                     >
@@ -737,12 +809,11 @@ export function AdminSettingsClient({
                     </p>
                   </div>
                 </div>
-
                 <button
                   type="button"
                   disabled={togglingAdmissions}
                   onClick={handleToggleAdmissions}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                     admissionsOpen
                       ? "bg-rose-600 hover:bg-rose-700"
                       : "bg-emerald-600 hover:bg-emerald-700"
@@ -755,20 +826,20 @@ export function AdminSettingsClient({
                 </button>
               </div>
 
-              {/* Digital Fee Card Toggle */}
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
-                <div className="flex items-center gap-2">
+              {/* 3. Digital Fee Card Toggle */}
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
                   {feeCardOpen ? (
                     <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
                   ) : (
                     <Lock className="h-4 w-4 shrink-0 text-rose-600" />
                   )}
-                  <div>
-                    <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
-                      Fee Card
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                      Student Digital Fee Card
                     </p>
                     <p
-                      className={`text-[11px] font-extrabold ${
+                      className={`text-xs font-extrabold ${
                         feeCardOpen ? "text-emerald-700" : "text-rose-700"
                       }`}
                     >
@@ -776,12 +847,11 @@ export function AdminSettingsClient({
                     </p>
                   </div>
                 </div>
-
                 <button
                   type="button"
                   disabled={togglingFeeCard}
                   onClick={handleToggleFeeCard}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                     feeCardOpen
                       ? "bg-rose-600 hover:bg-rose-700"
                       : "bg-emerald-600 hover:bg-emerald-700"
@@ -794,35 +864,34 @@ export function AdminSettingsClient({
                 </button>
               </div>
 
-              {/* Teacher Registration Toggle */}
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
-                <div className="flex items-center gap-2">
+              {/* 4. Public Teacher Self Sign-Up Toggle */}
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
                   {teacherRegistrationOpen ? (
                     <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
                   ) : (
                     <Lock className="h-4 w-4 shrink-0 text-rose-600" />
                   )}
-                  <div>
-                    <p className="text-[9.5px] font-bold tracking-wider text-slate-400 uppercase">
-                      New Teacher Sign-Up
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                      Public Teacher Sign-Up
                     </p>
                     <p
-                      className={`text-[11px] font-extrabold ${
+                      className={`text-xs font-extrabold ${
                         teacherRegistrationOpen
                           ? "text-emerald-700"
                           : "text-rose-700"
                       }`}
                     >
-                      {teacherRegistrationOpen ? "OPEN" : "CLOSED (PIN ONLY)"}
+                      {teacherRegistrationOpen ? "OPEN" : "INVITE LINK ONLY"}
                     </p>
                   </div>
                 </div>
-
                 <button
                   type="button"
                   disabled={togglingTeacherReg}
                   onClick={handleToggleTeacherRegistration}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                     teacherRegistrationOpen
                       ? "bg-rose-600 hover:bg-rose-700"
                       : "bg-emerald-600 hover:bg-emerald-700"
@@ -834,70 +903,297 @@ export function AdminSettingsClient({
                   {teacherRegistrationOpen ? "Close" : "Open"}
                 </button>
               </div>
-            </div>
-          </div>
 
-          {/* Bottom 2-Column Row: First-Time Teacher Password + AI Assistant Shortcut */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 lg:col-span-2">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
-                    <KeyRound className="h-5 w-5 text-amber-600" />
-                  </div>
-                  <div>
-                    <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                      First-Time Teacher Access Password
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      One-time onboarding password for newly hired teachers creating their Teacher ID
+              {/* 5. Website AI Helper Toggle */}
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Bot
+                    className={`h-4 w-4 shrink-0 ${
+                      aiEnabled ? "text-emerald-600" : "text-slate-400"
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                      Website AI Helper
+                    </p>
+                    <p
+                      className={`text-xs font-extrabold ${
+                        aiEnabled ? "text-emerald-700" : "text-slate-500"
+                      }`}
+                    >
+                      {aiEnabled ? "ON" : "OFF"}
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
-                  {hasTeacherPasscode ? "Active" : "Set"}
+                <button
+                  type="button"
+                  disabled={togglingAi}
+                  onClick={handleToggleAi}
+                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                    aiEnabled
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
+                  }`}
+                >
+                  {togglingAi && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  {aiEnabled ? "Turn Off" : "Turn On"}
+                </button>
+              </div>
+
+              {/* 6. AI Voice Questions Toggle */}
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Mic
+                    className={`h-4 w-4 shrink-0 ${
+                      voiceEnabled ? "text-emerald-600" : "text-slate-400"
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                      AI Voice Questions
+                    </p>
+                    <p
+                      className={`text-xs font-extrabold ${
+                        voiceEnabled ? "text-emerald-700" : "text-slate-500"
+                      }`}
+                    >
+                      {voiceEnabled ? "ON" : "OFF"}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={togglingVoice}
+                  onClick={handleToggleVoice}
+                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                    voiceEnabled
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
+                  }`}
+                >
+                  {togglingVoice && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  {voiceEnabled ? "Turn Off" : "Turn On"}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Admin Personal New Teacher Invite Link + First-Time Password */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {/* LEFT: Personal New Teacher Invite Link (Works Even When Public Sign-Up is Closed!) */}
+            <div
+              id="teacher-invite"
+              className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                    <UserPlus className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                      Personal New Teacher Invite Link
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Share a private onboarding link when a new teacher joins EMPHSS
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[10.5px] font-extrabold text-amber-900">
+                  Admin Only
                 </span>
               </div>
 
-              <div className="mt-4 space-y-3.5 border-t border-slate-100 pt-4">
+              <form
+                onSubmit={handleGenerateTeacherInvite}
+                className="mt-4 space-y-3 border-t border-slate-100 pt-4"
+              >
                 <p className="text-xs leading-relaxed text-slate-600">
-                  Used <strong>only once</strong> when a new teacher visits{" "}
-                  <strong>/login</strong> for the first time to set their Personal PIN. Returning teachers always sign in using their Personal PIN.
+                  Even when Public Teacher Sign-Up is <strong>CLOSED</strong>, a newly hired teacher can open your personal link to set their Personal PIN and create their official Teacher ID. After that, they sign in normally via Faculty &amp; Staff Portal.
                 </p>
 
-                <form
-                  onSubmit={handleUpdatePasscode}
-                  className="flex flex-col gap-2.5 sm:flex-row"
-                >
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    maxLength={128}
-                    placeholder="Enter new first-time teacher password (min 6 chars)"
-                    value={teacherPasscode}
-                    onChange={(e) => setTeacherPasscode(e.target.value)}
-                    className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs font-bold text-[#0F2942] outline-none focus:border-[#0F2942]"
-                  />
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
+                  <div className="sm:col-span-3">
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                      New Teacher Name (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={inviteTeacherName}
+                      onChange={(e) => setInviteTeacherName(e.target.value)}
+                      placeholder="e.g., Miss Ayesha Khan"
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                      Link Valid For
+                    </label>
+                    <CustomSelect
+                      ariaLabel="Invite Link Expiry"
+                      value={inviteExpiryHours}
+                      onChange={setInviteExpiryHours}
+                      size="sm"
+                      align="right"
+                      options={[
+                        { value: "24", label: "24 Hours" },
+                        { value: "72", label: "3 Days", badge: "Best" },
+                        { value: "168", label: "7 Days" },
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="submit"
-                    disabled={savingPass}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
+                    disabled={generatingInvite}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-xs transition hover:bg-[#163B5E] disabled:opacity-60"
                   >
-                    {savingPass && (
+                    {generatingInvite ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Link2 className="h-3.5 w-3.5" />
                     )}
-                    Update Password
+                    Generate Personal Link
                   </button>
-                </form>
 
-                {passMessage && (
-                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <span>{passMessage}</span>
+                  <button
+                    type="button"
+                    disabled={revokingInvites}
+                    onClick={handleRevokeAllInvites}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                  >
+                    {revokingInvites ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    )}
+                    Revoke Old Links
+                  </button>
+                </div>
+
+                {generatedInviteUrl && (
+                  <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
+                    <p className="text-[10.5px] font-extrabold text-emerald-900 uppercase">
+                      Ready to Share (Personal Invite Link)
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        value={generatedInviteUrl}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="min-w-0 flex-1 rounded-xl border border-emerald-200 bg-white px-2.5 py-2 font-mono text-[11px] font-semibold text-[#0F2942] outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCopyInvite}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-bold text-white hover:bg-[#163B5E]"
+                      >
+                        {inviteCopied ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5 text-amber-300" />
+                            Copy
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(
+                        `Welcome to EMPHSS Bawli!${inviteTeacherName.trim() ? ` (${inviteTeacherName.trim()})` : ""} Open this personal link to set your Personal PIN and create your official Teacher ID: ${generatedInviteUrl}`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-emerald-700"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      Share on WhatsApp
+                    </a>
                   </div>
                 )}
 
+                {inviteMessage && !generatedInviteUrl && (
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>{inviteMessage}</span>
+                  </div>
+                )}
+              </form>
+            </div>
+
+            {/* RIGHT: First-Time Teacher Access Password */}
+            <div className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
+                      <KeyRound className="h-5 w-5 text-amber-600" />
+                    </div>
+                    <div>
+                      <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                        Backup School Teacher Password
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Only used if you temporarily open Public Teacher Sign-Up
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+                    {hasTeacherPasscode ? "Active" : "Set"}
+                  </span>
+                </div>
+
+                <div className="mt-4 space-y-3.5 border-t border-slate-100 pt-4">
+                  <p className="text-xs leading-relaxed text-slate-600">
+                    Recommended: keep <strong>Public Teacher Sign-Up CLOSED</strong> and use the <strong>Personal Invite Link</strong> on the left whenever a new teacher joins.
+                  </p>
+
+                  <form
+                    onSubmit={handleUpdatePasscode}
+                    className="flex flex-col gap-2.5 sm:flex-row"
+                  >
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      maxLength={128}
+                      placeholder="New backup teacher password (min 6 chars)"
+                      value={teacherPasscode}
+                      onChange={(e) => setTeacherPasscode(e.target.value)}
+                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs font-bold text-[#0F2942] outline-none focus:border-[#0F2942]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingPass}
+                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] disabled:opacity-60"
+                    >
+                      {savingPass && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      Update Password
+                    </button>
+                  </form>
+
+                  {passMessage && (
+                    <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span>{passMessage}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                 <Link
                   href="/admin/teachers"
                   className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0F2942] hover:underline"
@@ -905,28 +1201,14 @@ export function AdminSettingsClient({
                   <span>Manage Individual Teacher PINs</span>
                   <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
                 </Link>
+                <Link
+                  href="/admin/ai-control"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#0F2942] hover:underline"
+                >
+                  <span>AI Activity Logs</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
-            </div>
-
-            <div className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-              <div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                  <Bot className="h-5 w-5" />
-                </div>
-                <h2 className="font-heading mt-3 text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  School AI Assistant
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                  Turn the website AI helper or voice input on/off and view recent parent &amp; student questions.
-                </p>
-              </div>
-              <Link
-                href="/admin/ai-control"
-                className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] transition-colors hover:bg-amber-400"
-              >
-                <span>Open AI Assistant Settings</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
             </div>
           </div>
         </div>
@@ -1005,6 +1287,15 @@ export function AdminSettingsClient({
                   />
                 </div>
               </div>
+
+              {category === "Staff Only" && (
+                <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-950">
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                  <span>
+                    Staff Only Notice — Will appear ONLY on Teachers&apos; Staff Notice Board (hidden from the public home page).
+                  </span>
+                </div>
+              )}
 
               <div>
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">

@@ -542,7 +542,7 @@ export function AdminPromotionClient({
                   <strong>{fromClass}</strong>. Select another class above.
                 </div>
               ) : (
-                <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
                   {filteredClassStudents.map((s) => {
                     const isSelected = !excludedSet.has(s.id);
                     return (

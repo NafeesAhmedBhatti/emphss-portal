@@ -5,6 +5,7 @@ import {
   signSessionToken,
   signTeacherDeviceToken,
   TEACHER_DEVICE_COOKIE_NAME,
+  verifyTeacherInviteToken,
 } from "@/lib/auth";
 import { checkRateLimit, getClientIp, resetRateLimit } from "@/lib/rate-limit";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -226,6 +227,68 @@ export async function POST(request: Request) {
           secure: process.env.NODE_ENV === "production",
           path: "/",
           maxAge: 60 * 60 * 24 * 365,
+        });
+
+        return response;
+      }
+
+      // CASE A2: Admin Personal Invite Link -> Set Personal PIN directly (works even when public signup is CLOSED!)
+      if (step === "invite_setup_pin") {
+        const inviteToken =
+          typeof body.inviteToken === "string" ? body.inviteToken.trim() : "";
+        const verifiedInvite = inviteToken
+          ? await verifyTeacherInviteToken(inviteToken)
+          : null;
+        if (!verifiedInvite || verifiedInvite.sv !== settings.sessionVersion) {
+          return privateJson(
+            {
+              error:
+                "This Personal Teacher Invite Link has expired or been revoked. Please ask the School Admin for a new link.",
+            },
+            { status: 403 }
+          );
+        }
+        if (newPin.length < 4 || newPin.length > 32) {
+          return privateJson(
+            {
+              error:
+                "Please create a Personal Teacher PIN between 4 and 32 characters.",
+            },
+            { status: 400 }
+          );
+        }
+        if (newPin !== confirmPin) {
+          return privateJson(
+            {
+              error:
+                "Set PIN and Confirm PIN do not match. Please enter the exact same PIN in both boxes.",
+            },
+            { status: 400 }
+          );
+        }
+
+        await Promise.all([resetRateLimit(ipKey), resetRateLimit(modeKey)]);
+
+        const pendingPinHash = await bcrypt.hash(newPin, 10);
+        const token = await signSessionToken({
+          role: "teacher",
+          v: settings.sessionVersion,
+          pendingPinHash,
+          viaInvite: true,
+        });
+
+        const response = privateJson({
+          success: true,
+          role: "teacher",
+          redirectTo: "/teacher/dashboard",
+        });
+
+        response.cookies.set(SESSION_COOKIE_NAME, token, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 30,
         });
 
         return response;

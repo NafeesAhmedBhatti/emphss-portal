@@ -25,14 +25,20 @@ export interface KnownTeacherInfo {
 export function StaffLoginForm({
   initialKnownTeacher = null,
   teacherRegistrationOpen = true,
+  validInviteToken = null,
+  inviteTeacherName = null,
+  inviteExpired = false,
 }: {
   initialKnownTeacher?: KnownTeacherInfo | null;
   teacherRegistrationOpen?: boolean;
+  validInviteToken?: string | null;
+  inviteTeacherName?: string | null;
+  inviteExpired?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab =
-    searchParams.get("tab") === "admin" ? "admin" : "teacher";
+    !validInviteToken && searchParams.get("tab") === "admin" ? "admin" : "teacher";
 
   const [mode, setMode] = useState<"teacher" | "admin">(initialTab);
   const [knownTeacher, setKnownTeacher] = useState<KnownTeacherInfo | null>(
@@ -40,12 +46,18 @@ export function StaffLoginForm({
   );
 
   // Teacher flow states:
+  // - If validInviteToken -> jump directly to "set_pin" (Admin personal invite link!)
   // - If knownTeacher exists in DB -> "known_pin" (asks ONLY for Personal PIN!)
-  // - If teacherRegistrationOpen is false -> default directly to "other_device_pin" (Mobile/ID + Personal PIN) so registered teachers sign in seamlessly while new signups are locked
-  // - If first-ever time and registration open -> "first_password" -> then "set_pin"
+  // - Otherwise -> "other_device_pin" (Mobile/ID + Personal PIN)
   const [teacherStep, setTeacherStep] = useState<
     "known_pin" | "first_password" | "set_pin" | "other_device_pin"
-  >(initialKnownTeacher ? "known_pin" : "other_device_pin");
+  >(
+    validInviteToken
+      ? "set_pin"
+      : initialKnownTeacher
+        ? "known_pin"
+        : "other_device_pin"
+  );
 
   const [schoolPassword, setSchoolPassword] = useState("");
   const [newPin, setNewPin] = useState("");
@@ -186,13 +198,23 @@ export function StaffLoginForm({
         const res = await fetch("/api/auth/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mode: "teacher",
-            step: "setup_pin",
-            password: schoolPassword.trim(),
-            newPin: newPin.trim(),
-            confirmPin: confirmPin.trim(),
-          }),
+          body: JSON.stringify(
+            validInviteToken
+              ? {
+                  mode: "teacher",
+                  step: "invite_setup_pin",
+                  inviteToken: validInviteToken,
+                  newPin: newPin.trim(),
+                  confirmPin: confirmPin.trim(),
+                }
+              : {
+                  mode: "teacher",
+                  step: "setup_pin",
+                  password: schoolPassword.trim(),
+                  newPin: newPin.trim(),
+                  confirmPin: confirmPin.trim(),
+                }
+          ),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -458,11 +480,14 @@ export function StaffLoginForm({
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   <div>
                     <p className="font-bold">
-                      Teacher Password Verified! Now Create Your Personal PIN
+                      {validInviteToken
+                        ? `Personal Faculty Invite${inviteTeacherName ? ` — Welcome, ${inviteTeacherName}!` : " Verified!"}`
+                        : "Teacher Password Verified! Now Create Your Personal PIN"}
                     </p>
                     <p className="mt-0.5 text-emerald-800">
-                      Set a private PIN below. Next time you sign in, you will
-                      only need this Personal PIN (never the school password).
+                      Set your private PIN below to create your official EMPHSS
+                      Teacher ID. From next time onwards, sign in normally using
+                      only this Personal PIN.
                     </p>
                   </div>
                 </div>
@@ -523,6 +548,15 @@ export function StaffLoginForm({
             {/* VIEW 4: Existing Teacher on a New Phone -> Mobile/Teacher ID + Personal PIN */}
             {teacherStep === "other_device_pin" && (
               <>
+                {inviteExpired && (
+                  <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <span>
+                      This teacher invite link has expired or was revoked. Please
+                      ask the School Admin for a fresh Personal Invite Link.
+                    </span>
+                  </div>
+                )}
                 <div>
                   <label className="mb-1.5 block text-xs font-bold text-slate-700 uppercase">
                     Registered Mobile Number or Teacher ID *

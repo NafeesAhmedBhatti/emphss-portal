@@ -7,6 +7,7 @@ import {
   getSession,
   TEACHER_DEVICE_COOKIE_NAME,
   verifyTeacherDeviceToken,
+  verifyTeacherInviteToken,
 } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -14,19 +15,53 @@ import { StaffLoginForm } from "@/components/StaffLoginForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage() {
-  const [session, cookieStore, settings] = await Promise.all([
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tab?: string; invite?: string }>;
+}) {
+  const [session, cookieStore, settings, sp] = await Promise.all([
     getSession(),
     cookies(),
     getCachedPublicSettings(),
+    searchParams ? searchParams : Promise.resolve({} as { tab?: string; invite?: string }),
   ]);
 
-  if (session?.role === "admin") {
-    redirect("/admin");
+  const rawInvite = typeof sp?.invite === "string" ? sp.invite.trim() : "";
+
+  if (!rawInvite) {
+    if (session?.role === "admin") {
+      redirect("/admin");
+    }
+    if (session?.role === "teacher") {
+      if (session.teacherId || session.pendingPinHash) {
+        redirect("/teacher/dashboard");
+      }
+    }
   }
-  if (session?.role === "teacher") {
-    if (session.teacherId || session.pendingPinHash) {
-      redirect("/teacher/dashboard");
+
+  let validInviteToken: string | null = null;
+  let inviteTeacherName: string | null = null;
+  let inviteExpired = false;
+
+  if (rawInvite) {
+    const [verifiedInvite, dbSettings] = await Promise.all([
+      verifyTeacherInviteToken(rawInvite),
+      withFastFallback(
+        prisma.schoolSettings.findUnique({
+          where: { id: "main" },
+          select: { sessionVersion: true },
+        }),
+        1500,
+        null
+      ),
+    ]);
+    const currentSv = dbSettings?.sessionVersion ?? 1;
+    if (verifiedInvite && verifiedInvite.sv === currentSv) {
+      validInviteToken = rawInvite;
+      inviteTeacherName = verifiedInvite.teacherName || null;
+    } else {
+      inviteExpired = true;
     }
   }
 
@@ -75,8 +110,11 @@ export default async function LoginPage() {
       <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
         <Suspense fallback={<div className="text-sm text-slate-500">Loading...</div>}>
           <StaffLoginForm
-            initialKnownTeacher={knownTeacher}
+            initialKnownTeacher={validInviteToken ? null : knownTeacher}
             teacherRegistrationOpen={teacherRegistrationOpen}
+            validInviteToken={validInviteToken}
+            inviteTeacherName={inviteTeacherName}
+            inviteExpired={inviteExpired}
           />
         </Suspense>
       </main>

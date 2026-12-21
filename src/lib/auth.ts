@@ -17,6 +17,7 @@ export interface SessionPayload {
   tv?: number;
   pendingMobile?: string;
   pendingPinHash?: string;
+  viaInvite?: boolean;
 }
 
 export interface StudentSessionPayload {
@@ -64,6 +65,7 @@ export async function verifySessionToken(
           typeof payload.pendingPinHash === "string"
             ? payload.pendingPinHash
             : undefined,
+        viaInvite: payload.viaInvite === true ? true : undefined,
       };
     }
     return null;
@@ -235,6 +237,52 @@ export async function verifyTeacherDeviceToken(
       typeof payload.teacherId === "string"
     ) {
       return payload.teacherId;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export interface TeacherInvitePayload {
+  sv: number;
+  teacherName?: string;
+}
+
+export async function signTeacherInviteToken(opts: {
+  sessionVersion: number;
+  teacherName?: string;
+  expiryHours?: number;
+}): Promise<string> {
+  const hours = Math.min(168, Math.max(1, opts.expiryHours ?? 72));
+  const cleanName = opts.teacherName?.trim().slice(0, 80) || undefined;
+  return new SignJWT({
+    kind: "teacher_invite",
+    sv: opts.sessionVersion,
+    ...(cleanName ? { teacherName: cleanName } : {}),
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(`${hours}h`)
+    .sign(getSecretKey());
+}
+
+export async function verifyTeacherInviteToken(
+  token: string
+): Promise<TeacherInvitePayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, getSecretKey());
+    if (
+      payload.kind === "teacher_invite" &&
+      typeof payload.sv === "number"
+    ) {
+      return {
+        sv: payload.sv,
+        teacherName:
+          typeof payload.teacherName === "string"
+            ? payload.teacherName
+            : undefined,
+      };
     }
     return null;
   } catch {

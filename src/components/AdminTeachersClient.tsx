@@ -209,13 +209,22 @@ export function AdminTeachersClient({
           </p>
         </div>
 
-        <Link
-          href="/teacher/dashboard"
-          className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:w-auto"
-        >
-          <UserPlus className="h-4 w-4" />
-          Open Teacher Portal
-        </Link>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <Link
+            href="/admin/settings?tab=controls#teacher-invite"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-extrabold text-white transition-colors hover:bg-white/20 sm:w-auto"
+          >
+            <UserPlus className="h-4 w-4 text-amber-300" />
+            Invite New Teacher
+          </Link>
+          <Link
+            href="/teacher/dashboard"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:w-auto"
+          >
+            <User className="h-4 w-4" />
+            Open Teacher Portal
+          </Link>
+        </div>
       </div>
 
       {statusMessage && (
@@ -295,7 +304,7 @@ export function AdminTeachersClient({
                 key={t.id}
                 className={`flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-3.5 shadow-xs sm:p-4 ${
                   isPrincipal
-                    ? "border-amber-300 ring-1 ring-amber-200/70"
+                    ? "border-amber-200/90"
                     : "border-slate-200"
                 }`}
               >

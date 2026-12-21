@@ -72,6 +72,9 @@ export function TeacherLeavePanel({
   const [canApprove, setCanApprove] = useState(mode === "admin");
   const [myLeaves, setMyLeaves] = useState<TeacherLeaveRecord[]>([]);
   const [allLeaves, setAllLeaves] = useState<TeacherLeaveRecord[]>([]);
+  const [leaveFilter, setLeaveFilter] = useState<
+    "All" | "Pending" | "Approved" | "Rejected"
+  >("All");
   const [activeSubTab, setActiveSubTab] = useState<"apply" | "approvals">(
     initialSubTab ?? (mode === "admin" ? "approvals" : "apply")
   );
@@ -439,29 +442,94 @@ export function TeacherLeavePanel({
         </div>
       )}
 
-      {/* Principal / Admin Leave Approvals — Always Open Directly in Admin Mode (No Double Click!) */}
-      {(mode === "admin" || (canApprove && activeSubTab === "approvals")) && (
-        <div className="rounded-3xl border border-slate-200 bg-white shadow-xs">
-          {mode === "admin" ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 p-4 sm:p-5">
-              <div>
-                <h1 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-xl">
-                  Teacher Leave Approvals
-                </h1>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Review, approve, or reject staff leave applications directly.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
+      {/* Principal / Admin Leave Approvals — Executive Hero + Direct Filterable Queue in Admin Mode */}
+      {(mode === "admin" || (canApprove && activeSubTab === "approvals")) && (() => {
+        const approvedCount = allLeaves.filter((l) => l.status === "Approved").length;
+        const rejectedCount = allLeaves.filter((l) => l.status === "Rejected").length;
+        const displayedLeaves =
+          mode === "admin" && leaveFilter !== "All"
+            ? allLeaves.filter((l) => l.status === leaveFilter)
+            : allLeaves;
+
+        return (
+        <div className="space-y-4">
+          {mode === "admin" && (
+            <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <span className="rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+                    Faculty Leave Desk
+                  </span>
+                  <h1 className="font-heading mt-1.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                    Teacher Leave Approvals
+                  </h1>
+                  <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
+                    Review, approve, or reject staff leave applications directly.
+                  </p>
+                </div>
                 {pendingApprovalsCount > 0 ? (
-                  <span className="rounded-full bg-rose-600 px-3 py-1 text-xs font-extrabold text-white">
-                    {pendingApprovalsCount} Pending
+                  <span className="rounded-full bg-rose-500 px-3 py-1 text-xs font-extrabold text-white shadow-xs">
+                    {pendingApprovalsCount} Pending Action
                   </span>
                 ) : (
-                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">
-                    All Reviewed ({allLeaves.length})
+                  <span className="rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-extrabold text-emerald-200">
+                    All Reviewed ✓
                   </span>
                 )}
+              </div>
+
+              <div className="mt-4 grid grid-cols-4 gap-2">
+                <div className="rounded-2xl bg-white/10 px-3 py-2 text-center">
+                  <p className="text-[10px] font-bold text-slate-300 uppercase">Total</p>
+                  <p className="font-heading text-lg font-extrabold text-white">{allLeaves.length}</p>
+                </div>
+                <div className="rounded-2xl bg-amber-400/20 px-3 py-2 text-center">
+                  <p className="text-[10px] font-bold text-amber-200 uppercase">Pending</p>
+                  <p className="font-heading text-lg font-extrabold text-amber-300">{pendingApprovalsCount}</p>
+                </div>
+                <div className="rounded-2xl bg-emerald-400/20 px-3 py-2 text-center">
+                  <p className="text-[10px] font-bold text-emerald-200 uppercase">Approved</p>
+                  <p className="font-heading text-lg font-extrabold text-emerald-300">{approvedCount}</p>
+                </div>
+                <div className="rounded-2xl bg-rose-400/20 px-3 py-2 text-center">
+                  <p className="text-[10px] font-bold text-rose-200 uppercase">Rejected</p>
+                  <p className="font-heading text-lg font-extrabold text-rose-200">{rejectedCount}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-3xl border border-slate-200 bg-white shadow-xs">
+          {mode === "admin" ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-6">
+              <p className="text-xs font-extrabold text-[#0F2942]">
+                Leave Applications ({displayedLeaves.length})
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(["All", "Pending", "Approved", "Rejected"] as const).map((st) => {
+                  const cnt =
+                    st === "All"
+                      ? allLeaves.length
+                      : st === "Pending"
+                      ? pendingApprovalsCount
+                      : st === "Approved"
+                      ? approvedCount
+                      : rejectedCount;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setLeaveFilter(st)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition-colors ${
+                        leaveFilter === st
+                          ? "bg-[#0F2942] text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {st} ({cnt})
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ) : (
@@ -505,13 +573,15 @@ export function TeacherLeavePanel({
                 <div className="flex items-center gap-2 text-xs text-slate-500">
                   <Loader2 className="h-4 w-4 animate-spin" /> Loading teacher leave requests...
                 </div>
-              ) : allLeaves.length === 0 ? (
-                <p className="text-xs text-slate-500">
-                  No teacher leave requests submitted yet.
+              ) : displayedLeaves.length === 0 ? (
+                <p className="py-6 text-center text-xs font-medium text-slate-500">
+                  {leaveFilter === "All"
+                    ? "No teacher leave requests submitted yet."
+                    : `No ${leaveFilter.toLowerCase()} leave applications found.`}
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                  {allLeaves.map((leave) => (
+                  {displayedLeaves.map((leave) => (
                     <div
                       key={leave.id}
                       className={`flex flex-col justify-between rounded-2xl border p-4 shadow-2xs transition-shadow hover:shadow-sm sm:p-5 ${
@@ -536,8 +606,11 @@ export function TeacherLeavePanel({
                               <h3 className="font-heading truncate text-sm font-extrabold leading-snug text-[#0F2942] sm:text-base">
                                 {leave.teacherName}
                               </h3>
-                              <p className="truncate text-[11px] font-semibold text-slate-500 sm:text-xs">
-                                {leave.teacherRole} • {leave.teacherCode}
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold text-slate-500">
+                                <span>{leave.teacherRole}</span>
+                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-[#0F2942]">
+                                  {leave.teacherCode}
+                                </span>
                               </p>
                             </div>
                           </div>
@@ -648,7 +721,9 @@ export function TeacherLeavePanel({
             </div>
           )}
         </div>
-      )}
+        </div>
+        );
+      })()}
     </div>
   );
 }
