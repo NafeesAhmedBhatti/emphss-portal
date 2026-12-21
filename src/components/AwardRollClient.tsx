@@ -319,12 +319,22 @@ export function AwardRollClient({
     }
   }
 
-  const totalMaxPerStudent = subjects.length * maxMarks;
+  // In Principal / Read-Only view, show ONLY subjects that actually have marks entered
+  // (so unchecked/empty subjects like Computer never inflate Total Marks or show blank columns).
+  const displaySubjects = useMemo(() => {
+    if (!readOnly || students.length === 0) return subjects;
+    const withMarks = subjects.filter((sub) =>
+      students.some((stu) => (marks[stu.id]?.[sub] || "").trim() !== "")
+    );
+    return withMarks.length > 0 ? withMarks : subjects;
+  }, [readOnly, students, subjects, marks]);
+
+  const totalMaxPerStudent = displaySubjects.length * maxMarks;
 
   // Calculations for each student and class summary
   const summary = useMemo(() => {
     const passThreshold = passMarks;
-    const subjectStats = subjects.map((sub) => {
+    const subjectStats = displaySubjects.map((sub) => {
       let sum = 0;
       let passed = 0;
       let entered = 0;
@@ -362,7 +372,7 @@ export function AwardRollClient({
     let totalMaxAll = 0;
 
     for (const stu of students) {
-      for (const sub of subjects) {
+      for (const sub of displaySubjects) {
         const raw = (marks[stu.id]?.[sub] || "").trim().toUpperCase();
         if (raw !== "" && raw !== "AB") {
           const n = Number(raw);
@@ -397,12 +407,12 @@ export function AwardRollClient({
       bestSubject,
       lowestSubject,
     };
-  }, [students, subjects, marks, maxMarks, passMarks]);
+  }, [students, displaySubjects, marks, maxMarks, passMarks]);
 
   function handlePrintAwardRoll() {
     if (typeof window === "undefined" || students.length === 0) return;
 
-    const subjectHeadersHtml = subjects
+    const subjectHeadersHtml = displaySubjects
       .map(
         (sub) =>
           `<th class="num-col"><div>${escapeHtml(sub)}</div><div class="sub-mm">MM ${escapeHtml(maxMarks)}</div></th>`
@@ -413,7 +423,7 @@ export function AwardRollClient({
       .map((stu, idx) => {
         let rowSum = 0;
         let hasAnyMark = false;
-        for (const sub of subjects) {
+        for (const sub of displaySubjects) {
           const raw = (marks[stu.id]?.[sub] || "").trim();
           if (raw !== "" && raw !== "AB") {
             const n = Number(raw);
@@ -428,7 +438,7 @@ export function AwardRollClient({
             ? `${((rowSum / totalMaxPerStudent) * 100).toFixed(2)}%`
             : "";
 
-        const marksCells = subjects
+        const marksCells = displaySubjects
           .map((sub) => {
             const val = blankPrintMode ? "" : (marks[stu.id]?.[sub] ?? "").trim();
             return `<td class="num-col mark-cell">${escapeHtml(val)}</td>`;
@@ -704,25 +714,71 @@ export function AwardRollClient({
     <span>CHECKED BY ____________________</span>
     <span>PRINCIPAL ____________________</span>
   </div>
-  <script>
-    window.onload = function() {
-      setTimeout(function() {
-        window.focus();
-        window.print();
-      }, 150);
-    };
-  </script>
 </body>
 </html>`;
 
-    const printWin = window.open("", "_blank");
-    if (printWin) {
-      printWin.document.open();
-      printWin.document.write(html);
-      printWin.document.close();
-    } else {
+    // Popup-blocker-proof hidden iframe print engine (never falls back to broken live webpage print!)
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    iframe.style.visibility = "hidden";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    const win = iframe.contentWindow;
+    if (!doc || !win) {
+      document.body.removeChild(iframe);
       window.print();
+      return;
     }
+
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const triggerPrint = () => {
+      try {
+        win.focus();
+        win.print();
+      } finally {
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 1500);
+      }
+    };
+
+    const imgs = Array.from(doc.querySelectorAll("img"));
+    if (imgs.length === 0) {
+      setTimeout(triggerPrint, 120);
+      return;
+    }
+    let settled = false;
+    let remaining = imgs.length;
+    const doneOne = () => {
+      remaining -= 1;
+      if (remaining <= 0 && !settled) {
+        settled = true;
+        setTimeout(triggerPrint, 120);
+      }
+    };
+    imgs.forEach((img) => {
+      if (img.complete) doneOne();
+      else {
+        img.onload = doneOne;
+        img.onerror = doneOne;
+      }
+    });
+    setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        triggerPrint();
+      }
+    }, 1200);
   }
 
   if (loading) {
@@ -1153,35 +1209,34 @@ export function AwardRollClient({
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border-2 border-black bg-white p-4 text-black shadow-xs sm:p-6">
-          {/* Official Executive Monochrome Sheet Header (Full-Color School Crest + Single-Line Formal Serif Title) */}
+          {/* Official Executive Monochrome Sheet Header (Full-Color School Crest hugging right beside Single-Line Title) */}
           <div className="text-black">
-            <div className="flex items-center justify-center gap-2.5 sm:gap-3.5 border-b-[3px] border-double border-black pb-3">
-              {/* Full-color official EMPHSS Crest */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={SCHOOL_CREST}
-                alt="EMPHSS Crest"
-                width={58}
-                height={58}
-                className="h-11 w-11 sm:h-14 sm:w-14 shrink-0 object-contain"
-              />
-              <div className="@container min-w-0 flex-1 text-center">
+            <div className="@container border-b-[3px] border-double border-black pb-3 text-center">
+              <div className="inline-flex max-w-full items-center justify-center gap-2.5 sm:gap-3.5">
+                {/* Full-color official EMPHSS Crest directly beside school name */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={SCHOOL_CREST}
+                  alt="EMPHSS Crest"
+                  width={54}
+                  height={54}
+                  className="h-10 w-10 sm:h-13 sm:w-13 shrink-0 object-contain"
+                />
                 <h2
                   className="font-bold uppercase leading-tight tracking-[0.02em] text-black sm:whitespace-nowrap"
                   style={{
                     fontFamily: '"Times New Roman", Georgia, Times, serif',
-                    fontSize: "clamp(11.5px, 2.65cqw, 24px)",
+                    fontSize: "clamp(11px, 2.55cqw, 23px)",
                   }}
                 >
                   {SCHOOL_NAME}
                 </h2>
-                <div className="mt-1.5">
-                  <span className="inline-block border-[1.5px] border-black bg-white px-4 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.16em] text-black">
-                    Official Award Roll
-                  </span>
-                </div>
               </div>
-              <div className="hidden sm:block sm:w-14 shrink-0" aria-hidden="true" />
+              <div className="mt-1.5">
+                <span className="inline-block border-[1.5px] border-black bg-white px-4 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.16em] text-black">
+                  Official Award Roll
+                </span>
+              </div>
             </div>
 
             {/* Structured Pure B&W Examination Metadata Bar */}
@@ -1238,20 +1293,20 @@ export function AwardRollClient({
           </div>
 
           {/* Pure Black & White Award Roll Table */}
-          <div className="mt-4 overflow-x-auto">
+          <div className="mt-4 overflow-x-auto print:overflow-visible">
             <table className="w-full border-collapse border border-black text-xs text-black">
               <thead>
                 <tr className="bg-white text-black">
                   <th className="border border-black px-2 py-2 text-center font-extrabold text-black">
                     Roll No.
                   </th>
-                  <th className="sticky left-0 z-10 border border-black bg-white px-2.5 py-2 text-left font-extrabold text-black">
+                  <th className="sticky left-0 z-10 border border-black bg-white px-2.5 py-2 text-left font-extrabold text-black print:static">
                     Student Name
                   </th>
                   <th className="border border-black px-2.5 py-2 text-left font-extrabold text-black">
                     Parentage
                   </th>
-                  {subjects.map((sub) => (
+                  {displaySubjects.map((sub) => (
                     <th
                       key={sub}
                       className="min-w-[68px] border border-black px-2 py-2 text-center font-extrabold text-black"
@@ -1280,7 +1335,7 @@ export function AwardRollClient({
                 {students.map((stu, idx) => {
                   let rowSum = 0;
                   let hasAnyMark = false;
-                  for (const sub of subjects) {
+                  for (const sub of displaySubjects) {
                     const raw = (marks[stu.id]?.[sub] || "").trim();
                     if (raw !== "" && raw !== "AB") {
                       const n = Number(raw);
@@ -1300,7 +1355,7 @@ export function AwardRollClient({
                       <td className="border border-black px-2 py-1.5 text-center font-bold text-black">
                         {stu.rollNumber || idx + 1}
                       </td>
-                      <td className="sticky left-0 z-10 border border-black bg-white px-2.5 py-1.5 font-bold text-black">
+                      <td className="sticky left-0 z-10 border border-black bg-white px-2.5 py-1.5 font-bold text-black print:static">
                         <div className="flex items-center justify-between gap-1.5">
                           <div className="min-w-0">
                             <span>{stu.studentName}</span>
@@ -1341,7 +1396,7 @@ export function AwardRollClient({
                       <td className="border border-black px-2.5 py-1.5 font-medium text-black">
                         {stu.fatherName}
                       </td>
-                      {subjects.map((sub) => (
+                      {displaySubjects.map((sub) => (
                         <td
                           key={sub}
                           className="border border-black p-1 text-center"

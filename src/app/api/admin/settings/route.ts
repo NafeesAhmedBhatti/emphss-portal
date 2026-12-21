@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { getSession, invalidateSessionVersionCache } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export async function PATCH(request: Request) {
   if (!verifySameOrigin(request)) {
@@ -60,9 +61,11 @@ export async function PATCH(request: Request) {
     });
 
     invalidateSessionVersionCache();
+    invalidateAdminOverview();
     revalidatePath("/");
     revalidatePath("/register");
     revalidatePath("/admissions");
+    revalidatePath("/record-office");
     revalidatePath("/student");
     revalidatePath("/login");
     revalidatePath("/admin/teachers");

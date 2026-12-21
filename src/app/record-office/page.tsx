@@ -2,10 +2,10 @@ import Link from "next/link";
 import {
   ArrowRight,
   Award,
-  BookOpenCheck,
   Clock,
   FileCheck2,
   FolderKanban,
+  Lock,
   MapPin,
   Phone,
   ShieldCheck,
@@ -14,16 +14,28 @@ import {
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { PrintableAdmissionFormCard } from "@/components/PrintableAdmissionFormCard";
+import { getCachedPublicSettings } from "@/lib/public-settings";
 
 export const metadata = {
   title: "Record Section",
   description:
-    "Official Record Section of English Medium Public Higher Secondary School (EMPHSS), Bawli — Managed by Mr. Khalid Latief. Download Admission Form and view Record Section services.",
+    "Official Record Section of English Medium Public Higher Secondary School (EMPHSS), Bawli — Managed by Mr. Khalid Latief. View Record Section services and admission details.",
 };
 
-export const revalidate = 3600;
+export const revalidate = 60;
 
-export default function RecordOfficePage() {
+function getNextAdmissionSession(currentSession: string): string {
+  const match = currentSession.match(/^(\d{4})-(\d{2})$/);
+  if (!match) return currentSession;
+  const nextStart = Number.parseInt(match[1], 10) + 1;
+  return `${nextStart}-${String((nextStart + 1) % 100).padStart(2, "0")}`;
+}
+
+export default async function RecordOfficePage() {
+  const settings = await getCachedPublicSettings();
+  const admissionsOpen = settings.admissionsOpen;
+  const admissionSession = getNextAdmissionSession(settings.currentSession);
+
   return (
     <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
       <Navbar />
@@ -72,23 +84,36 @@ export default function RecordOfficePage() {
             </div>
           </div>
 
-          {/* Printable / Downloadable Official Admission Form — Right at Top! */}
-          <PrintableAdmissionFormCard />
-
-          {/* About the Record Section — Clear Explanation for Parents & Students */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                <BookOpenCheck className="h-4 w-4" />
+          {/* Official Admission Form — Only Downloadable When Admissions Are Open! */}
+          {admissionsOpen ? (
+            <PrintableAdmissionFormCard admissionSession={admissionSession} />
+          ) : (
+            <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:items-center sm:p-4.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
+                <Lock className="h-4 w-4" />
               </div>
-              <div>
-                <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-                  About the EMPHSS Record Section
+              <div className="min-w-0">
+                <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                  New Admissions Currently Closed
                 </h2>
-                <p className="text-[11px] font-medium text-slate-500">
-                  The backbone of student documentation, admissions &amp; official verification
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                  The Official Admission Form for Session {admissionSession} will be
+                  available to download once admissions are opened by the school
+                  administration.
                 </p>
               </div>
+            </div>
+          )}
+
+          {/* About the Record Section — Clean Heading (No Clunky Icon Box) */}
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
+            <div>
+              <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                About the EMPHSS Record Section
+              </h2>
+              <p className="mt-0.5 text-xs font-medium text-slate-500">
+                The backbone of student documentation, admissions &amp; official verification
+              </p>
             </div>
 
             <div className="mt-4 space-y-3 text-xs leading-relaxed text-slate-600 sm:text-sm">
@@ -157,7 +182,7 @@ export default function RecordOfficePage() {
             </div>
           </div>
 
-          {/* Office Visit & Online Admissions Strip */}
+          {/* Office Visit Strip */}
           <div className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-[#0F2942]">
@@ -165,21 +190,25 @@ export default function RecordOfficePage() {
               </div>
               <div>
                 <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  Visit the Record Office or Apply Online
+                  {admissionsOpen
+                    ? "Visit the Record Office or Apply Online"
+                    : "Visit the School Record Office"}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  EMPHSS Campus, Bawli, Saaj, Thana Mandi, Rajouri • Submit
-                  printed admission forms at the Record Section desk.
+                  EMPHSS Campus, Bawli, Saaj, Thana Mandi, Rajouri • Mon–Sat,
+                  09:00 AM – 02:00 PM.
                 </p>
               </div>
             </div>
-            <Link
-              href="/admissions"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 transition-colors hover:bg-[#163B5E]"
-            >
-              <span>New Admissions</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            {admissionsOpen && (
+              <Link
+                href="/admissions"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 transition-colors hover:bg-[#163B5E]"
+              >
+                <span>New Admissions</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
           </div>
         </div>
       </main>
