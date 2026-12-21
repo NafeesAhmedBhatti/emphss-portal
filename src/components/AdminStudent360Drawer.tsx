@@ -327,7 +327,8 @@ function StudentDetails({
                     </h3>
                     <p className="text-[11px] font-medium text-slate-200">
                       S/D of {data.student.fatherName} •{" "}
-                      {data.student.transportMode === "School Bus"
+                      {data.student.transportMode === "School Transport" ||
+                      data.student.transportMode === "School Bus"
                         ? `Van${data.student.vehicleRoute ? ` (${data.student.vehicleRoute})` : ""}`
                         : "Local"}
                     </p>
