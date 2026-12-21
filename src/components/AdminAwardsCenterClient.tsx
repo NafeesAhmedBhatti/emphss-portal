@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Award,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   Crown,
   Loader2,
@@ -11,12 +12,15 @@ import {
   Play,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Trophy,
   Unlock,
   Users,
   Vote,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
+import { CLASS_ORDER } from "@/lib/constants";
+import { TeacherDisciplineDesk } from "@/components/TeacherDisciplineDesk";
 import type { AwardTrack } from "@/lib/discipline-awards";
 
 interface StudentCardBrief {
@@ -138,7 +142,9 @@ export function AdminAwardsCenterClient({
 }: {
   readOnly?: boolean;
 }) {
-  const [activeTab, setActiveTab] = useState<"voting" | "leaderboard">("voting");
+  const [activeTab, setActiveTab] = useState<
+    "voting" | "leaderboard" | "rate" | "quiz"
+  >("voting");
   const [sessionYear, setSessionYear] = useState("2026-27");
   const [tracks, setTracks] = useState<TrackManagePayload[]>([]);
   const [canManage, setCanManage] = useState(!readOnly);
@@ -147,6 +153,23 @@ export function AdminAwardsCenterClient({
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
+
+  // Admin Direct Rate Class state
+  const [adminRateClass, setAdminRateClass] = useState<string>("12th (Arts)");
+
+  // Weekly Quiz Winners state
+  const [quizLeaders, setQuizLeaders] = useState<
+    Array<{
+      studentId: string;
+      referenceId: string;
+      studentName: string;
+      currentClass: string;
+      points: number;
+      correctCount: number;
+      attemptedCount: number;
+    }>
+  >([]);
+  const [quizLoading, setQuizLoading] = useState(false);
 
   // Per-track voting duration controls
   const [durationByTrack, setDurationByTrack] = useState<Record<AwardTrack, string>>({
@@ -206,8 +229,19 @@ export function AdminAwardsCenterClient({
   useEffect(() => {
     if (activeTab === "leaderboard") {
       void loadLeaderboard();
+    } else if (activeTab === "quiz" && quizLeaders.length === 0) {
+      setQuizLoading(true);
+      fetch("/api/quiz-leaderboard", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && Array.isArray(d.leaderboard)) {
+            setQuizLeaders(d.leaderboard);
+          }
+        })
+        .catch(() => {})
+        .finally(() => setQuizLoading(false));
     }
-  }, [activeTab, loadLeaderboard]);
+  }, [activeTab, loadLeaderboard, quizLeaders.length]);
 
   async function runAction(
     track: AwardTrack,
@@ -248,9 +282,13 @@ export function AdminAwardsCenterClient({
         return;
       }
       const actionLabels: Record<string, string> = {
-        open_round1: "Round 1 Voting is now LIVE in Hall of Fame (logged-in students & teachers only)!",
-        close_round1: "Round 1 closed — Top 3 School Finalists calculated automatically!",
-        open_round2: "Grand Finale Round 2 Voting is now LIVE for the Top 3 Finalists!",
+        open_round1: "Voting is now LIVE in Hall of Fame (logged-in students & teachers only)!",
+        close_round1: data.directWinner
+          ? "Voting closed — clear #1 Winner calculated directly! Click Publish & Crown Winner below."
+          : data.tieDetected
+            ? "Exact tie detected for #1! Open Tie-Breaker Runoff Voting below for the tied students."
+            : "Round 1 closed — Top 3 School Finalists calculated automatically!",
+        open_round2: "Runoff / Grand Finale Voting is now LIVE in Hall of Fame!",
         close_round2: "Final Voting closed — #1 Winner calculated automatically!",
         crown_winner: "Winner officially crowned in Hall of Fame & school notified!",
         reset_track: "Track reset back to Draft.",
@@ -287,39 +325,77 @@ export function AdminAwardsCenterClient({
         </div>
       </div>
 
-      {/* Clean 2-Tab Switcher */}
-      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+      {/* Clean Multi-Tab Switcher (Responsive 2x2 on Mobile, Single Row on Desktop) */}
+      <div
+        className={`grid gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs ${
+          canManage ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
+        }`}
+      >
         <button
           type="button"
           onClick={() => setActiveTab("voting")}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-all ${
             activeTab === "voting"
               ? "bg-[#0F2942] text-white shadow-xs"
               : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
           }`}
         >
           <Vote
-            className={`h-4 w-4 ${
+            className={`h-4 w-4 shrink-0 ${
               activeTab === "voting" ? "text-amber-400" : "text-slate-400"
             }`}
           />
-          <span>2-Track Voting Controls</span>
+          <span className="truncate">Voting Controls</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("leaderboard")}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-all ${
             activeTab === "leaderboard"
               ? "bg-[#0F2942] text-white shadow-xs"
               : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
           }`}
         >
           <ShieldCheck
-            className={`h-4 w-4 ${
+            className={`h-4 w-4 shrink-0 ${
               activeTab === "leaderboard" ? "text-amber-400" : "text-slate-400"
             }`}
           />
-          <span>Class Top-3 Discipline Standings</span>
+          <span className="truncate">Class Top-3</span>
+        </button>
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => setActiveTab("rate")}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-all ${
+              activeTab === "rate"
+                ? "bg-[#0F2942] text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+            }`}
+          >
+            <ClipboardCheck
+              className={`h-4 w-4 shrink-0 ${
+                activeTab === "rate" ? "text-amber-400" : "text-slate-400"
+              }`}
+            />
+            <span className="truncate">Rate Class</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setActiveTab("quiz")}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition-all ${
+            activeTab === "quiz"
+              ? "bg-[#0F2942] text-white shadow-xs"
+              : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+          }`}
+        >
+          <Sparkles
+            className={`h-4 w-4 shrink-0 ${
+              activeTab === "quiz" ? "text-amber-400" : "text-slate-400"
+            }`}
+          />
+          <span className="truncate">Quiz Winners</span>
         </button>
       </div>
 
@@ -546,6 +622,24 @@ export function AdminAwardsCenterClient({
                       )}
 
                       <div className="flex flex-wrap items-center gap-2">
+                        {tr.status === "DRAFT" && tr.autoQualifiedCount === 0 && (
+                          <div className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-950">
+                            No discipline ratings submitted yet for {tr.badgeLabel}.{" "}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAdminRateClass(
+                                  tr.track === "SENIOR_11_12" ? "12th (Arts)" : "10th"
+                                );
+                                setActiveTab("rate");
+                              }}
+                              className="font-extrabold text-[#0F2942] underline"
+                            >
+                              Rate a class now →
+                            </button>{" "}
+                            (or ask Form Teachers to submit from their Discipline tab).
+                          </div>
+                        )}
                         {tr.status === "DRAFT" && (
                           <button
                             type="button"
@@ -558,7 +652,9 @@ export function AdminAwardsCenterClient({
                             ) : (
                               <Unlock className="h-3.5 w-3.5" />
                             )}
-                            Open Round 1 Voting ({tr.autoQualifiedCount} Nominees)
+                            {tr.track === "SENIOR_11_12"
+                              ? `Open Farewell Voting (${tr.autoQualifiedCount} Nominees)`
+                              : `Open Round 1 Voting (${tr.autoQualifiedCount} Nominees)`}
                           </button>
                         )}
 
@@ -574,7 +670,9 @@ export function AdminAwardsCenterClient({
                             ) : (
                               <Lock className="h-3.5 w-3.5" />
                             )}
-                            Close Round 1 &amp; Calculate Top 3
+                            {tr.track === "SENIOR_11_12"
+                              ? "Close Voting & Calculate #1 Winner"
+                              : "Close Round 1 & Calculate Top 3"}
                           </button>
                         )}
 
@@ -590,7 +688,9 @@ export function AdminAwardsCenterClient({
                             ) : (
                               <Play className="h-3.5 w-3.5" />
                             )}
-                            Open Final Voting (Top 3 Finalists)
+                            {tr.track === "SENIOR_11_12"
+                              ? `Open Tie-Breaker Runoff (${tr.round2Finalists.length} Tied)`
+                              : "Open Final Voting (Top 3 Finalists)"}
                           </button>
                         )}
 
@@ -673,7 +773,7 @@ export function AdminAwardsCenterClient({
               ))}
             </div>
 
-            <div className="w-44">
+            <div className="w-full sm:w-52">
               <CustomSelect
                 ariaLabel="Filter Period"
                 value={lbMonth}
@@ -681,7 +781,7 @@ export function AdminAwardsCenterClient({
                 size="sm"
                 align="right"
                 options={[
-                  { value: "ALL", label: "Full Session Cumulative", badge: "All" },
+                  { value: "ALL", label: "Full Session", badge: "All" },
                   ...availableMonths.map((m) => ({ value: m, label: m })),
                 ]}
               />
@@ -770,6 +870,112 @@ export function AdminAwardsCenterClient({
                       ))}
                     </div>
                   )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {/* TAB 3: ADMIN DIRECT CLASS RATING OVERRIDE */}
+      {activeTab === "rate" && canManage && (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-extrabold text-[#0F2942]">
+                Select Any Class to Rate Directly (Admin Access)
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Useful if a Form Teacher is on leave or unassigned — updates the same official monthly discipline records.
+              </p>
+            </div>
+            <div className="w-full sm:w-56">
+              <CustomSelect
+                ariaLabel="Select Class to Rate"
+                value={adminRateClass}
+                onChange={setAdminRateClass}
+                size="sm"
+                align="right"
+                options={CLASS_ORDER.map((c) => ({
+                  value: c,
+                  label:
+                    c === "Nursery" || c === "LKG" || c.startsWith("UKG")
+                      ? c
+                      : `Class ${c}`,
+                }))}
+              />
+            </div>
+          </div>
+
+          <TeacherDisciplineDesk
+            key={adminRateClass}
+            formTeacherClass={adminRateClass}
+            sessionYear={sessionYear}
+          />
+        </div>
+      )}
+
+      {/* TAB 4: WEEKLY QUIZ WINNERS LEADERBOARD */}
+      {activeTab === "quiz" && (
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+            <div>
+              <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+                Weekly Daily Learning Quiz Leaders
+              </h2>
+              <p className="text-xs text-slate-500">
+                Live leaderboard of students actively answering daily portal quiz questions.
+              </p>
+            </div>
+            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-900">
+              {quizLeaders.length} Active
+            </span>
+          </div>
+
+          {quizLoading ? (
+            <div className="flex items-center justify-center py-10 text-xs font-semibold text-slate-500">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
+              Loading quiz leaderboard...
+            </div>
+          ) : quizLeaders.length === 0 ? (
+            <p className="py-10 text-center text-xs font-medium text-slate-500">
+              No weekly quiz scores recorded yet.
+            </p>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {quizLeaders.slice(0, 20).map((q, idx) => (
+                <div
+                  key={q.studentId}
+                  className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-xs font-black ${
+                        idx === 0
+                          ? "bg-amber-400 text-[#0F2942]"
+                          : idx < 3
+                            ? "bg-[#0F2942] text-amber-300"
+                            : "bg-slate-200 text-slate-600"
+                      }`}
+                    >
+                      #{idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-extrabold text-[#0F2942]">
+                        {q.studentName}
+                      </p>
+                      <p className="truncate text-[10.5px] text-slate-500">
+                        Class {q.currentClass} • {q.referenceId}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="font-heading text-sm font-black text-[#0F2942]">
+                      {q.points} pts
+                    </p>
+                    <p className="text-[10px] font-semibold text-emerald-700">
+                      {q.correctCount}/{q.attemptedCount} correct
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>

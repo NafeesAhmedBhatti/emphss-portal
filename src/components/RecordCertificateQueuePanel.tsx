@@ -49,8 +49,13 @@ function certLabel(type: string): string {
   return "Bonafide Certificate";
 }
 
-export default function RecordCertificateQueuePanel() {
+export default function RecordCertificateQueuePanel({
+  readOnly = false,
+}: {
+  readOnly?: boolean;
+} = {}) {
   const [items, setItems] = useState<QueueItem[]>([]);
+  const [serverReadOnly, setServerReadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [refMap, setRefMap] = useState<Record<string, string>>({});
@@ -82,6 +87,7 @@ export default function RecordCertificateQueuePanel() {
       if (res.ok) {
         const data = await res.json();
         setItems(Array.isArray(data.items) ? data.items : []);
+        setServerReadOnly(Boolean(data.readOnly));
         if (Array.isArray(data.studentFeeRoster)) {
           setStuFeeList(data.studentFeeRoster);
         }
@@ -117,6 +123,7 @@ export default function RecordCertificateQueuePanel() {
     }
   }
 
+  const effectiveReadOnly = readOnly || serverReadOnly;
   const pendingItems = items.filter((i) => i.status === "Pending");
   const processedItems = items.filter((i) => i.status !== "Pending");
 
@@ -132,9 +139,16 @@ export default function RecordCertificateQueuePanel() {
             Student fee clearance &amp; certificate requests
           </p>
         </div>
-        <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900">
-          {pendingItems.length} Pending
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {effectiveReadOnly && (
+            <span className="whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[10.5px] font-bold text-slate-600">
+              View Only
+            </span>
+          )}
+          <span className="whitespace-nowrap rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900">
+            {pendingItems.length} Pending
+          </span>
+        </div>
       </div>
 
       {/* Any-Student Instant Fee Clearance Lookup — Tap Any Student for Deep Fee & 360° Details */}
@@ -273,79 +287,83 @@ export default function RecordCertificateQueuePanel() {
                 </div>
               </div>
 
-              <div className="grid gap-2 sm:grid-cols-2">
-                <input
-                  type="text"
-                  value={refMap[item.id] ?? ""}
-                  onChange={(e) =>
-                    setRefMap((prev) => ({ ...prev, [item.id]: e.target.value }))
-                  }
-                  placeholder="Enter Ref. No. (optional, e.g. EMPHSS/BF/2026/01)"
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={remarkMap[item.id] ?? ""}
-                  onChange={(e) =>
-                    setRemarkMap((prev) => ({ ...prev, [item.id]: e.target.value }))
-                  }
-                  placeholder="Office note / rejection reason (optional)"
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
-                />
-              </div>
+              {!effectiveReadOnly && (
+                <>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      value={refMap[item.id] ?? ""}
+                      onChange={(e) =>
+                        setRefMap((prev) => ({ ...prev, [item.id]: e.target.value }))
+                      }
+                      placeholder="Enter Ref. No. (optional, e.g. EMPHSS/BF/2026/01)"
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={remarkMap[item.id] ?? ""}
+                      onChange={(e) =>
+                        setRemarkMap((prev) => ({ ...prev, [item.id]: e.target.value }))
+                      }
+                      placeholder="Office note / rejection reason (optional)"
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                    />
+                  </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={busyId === item.id}
-                  onClick={() => handleAction(item, "issue")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60"
-                >
-                  {busyId === item.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Send className="h-3.5 w-3.5" />
-                  )}
-                  <span>Approve &amp; Issue to Student ID</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={busyId === item.id}
-                  onClick={() => handleAction(item, "reject")}
-                  className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                  <span>Reject</span>
-                </button>
-                {(item.feePendingAmount ?? 0) > 0 && (
-                  <button
-                    type="button"
-                    disabled={busyId === item.id}
-                    onClick={() => {
-                      const amt = (item.feePendingAmount ?? 0).toLocaleString("en-IN");
-                      setRemarkMap((prev) => ({
-                        ...prev,
-                        [item.id]: `School fee balance of ₹${amt} is pending. Please clear dues at the Fee Section first.`,
-                      }));
-                      setTimeout(() => {
-                        fetch("/api/certificates", {
-                          method: "PATCH",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            id: item.id,
-                            action: "reject",
-                            remarks: `School fee balance of ₹${amt} is pending. Please clear dues at the Fee Section first.`,
-                          }),
-                        }).then(() => load());
-                      }, 50);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-rose-700 disabled:opacity-60"
-                  >
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    <span>Hold (Fee Pending)</span>
-                  </button>
-                )}
-              </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busyId === item.id}
+                      onClick={() => handleAction(item, "issue")}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60"
+                    >
+                      {busyId === item.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Send className="h-3.5 w-3.5" />
+                      )}
+                      <span>Approve &amp; Issue to Student ID</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === item.id}
+                      onClick={() => handleAction(item, "reject")}
+                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      <span>Reject</span>
+                    </button>
+                    {(item.feePendingAmount ?? 0) > 0 && (
+                      <button
+                        type="button"
+                        disabled={busyId === item.id}
+                        onClick={() => {
+                          const amt = (item.feePendingAmount ?? 0).toLocaleString("en-IN");
+                          setRemarkMap((prev) => ({
+                            ...prev,
+                            [item.id]: `School fee balance of ₹${amt} is pending. Please clear dues at the Fee Section first.`,
+                          }));
+                          setTimeout(() => {
+                            fetch("/api/certificates", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                id: item.id,
+                                action: "reject",
+                                remarks: `School fee balance of ₹${amt} is pending. Please clear dues at the Fee Section first.`,
+                              }),
+                            }).then(() => load());
+                          }, 50);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-rose-700 disabled:opacity-60"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        <span>Hold (Fee Pending)</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           ))}
 

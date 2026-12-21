@@ -1,0 +1,160 @@
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+import { privateJson } from "@/lib/http";
+import { CLASS_ORDER, PASSED_OUT_STATUS } from "@/lib/constants";
+import { getCachedPublicSettings } from "@/lib/public-settings";
+import {
+  getAuthorizedTeacher,
+  hasSchoolWideMonitoringAccess,
+} from "@/lib/teacher-authz";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const session = await getSession();
+  if (!session || (session.role !== "admin" && session.role !== "teacher")) {
+    return privateJson({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const isAdmin = session.role === "admin";
+  const authz = !isAdmin ? await getAuthorizedTeacher(session) : null;
+  if (!isAdmin && !authz?.teacher) {
+    return privateJson({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const roleSummary = (authz?.teacher?.roleSummary || "").toLowerCase();
+  const canAccess =
+    isAdmin ||
+    hasSchoolWideMonitoringAccess(authz!) ||
+    /accountant|fee/.test(roleSummary);
+
+  if (!canAccess) {
+    return privateJson(
+      { error: "Access restricted to Admin, Principal, Record Section & Fee Section." },
+      { status: 403 }
+    );
+  }
+
+  const settings = await getCachedPublicSettings();
+  const activeSession = settings.currentSession || "2026-27";
+
+  const [activeStudents, passedOutCount, deletedLogs, admissions] =
+    await Promise.all([
+      prisma.student.findMany({
+        where: { status: "Active" },
+        select: {
+          id: true,
+          referenceId: true,
+          studentName: true,
+          currentClass: true,
+          transportMode: true,
+          academicYear: true,
+          createdAt: true,
+        },
+      }),
+      prisma.student.count({
+        where: {
+          OR: [{ status: "Passed Out" }, { currentClass: PASSED_OUT_STATUS }],
+        },
+      }),
+      prisma.deletedStudentNotice.findMany({
+        orderBy: { deletedAt: "desc" },
+        take: 150,
+      }),
+      prisma.admissionEnquiry.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: {
+          id: true,
+          enquiryNo: true,
+          sessionYear: true,
+          studentName: true,
+          fatherName: true,
+          applyingClass: true,
+          mobileNumber: true,
+          transportNeeded: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+  const classMap = new Map<
+    string,
+    { active: number; van: number; local: number; left: number }
+  >();
+  for (const cls of CLASS_ORDER) {
+    classMap.set(cls, { active: 0, van: 0, local: 0, left: 0 });
+  }
+
+  let totalVan = 0;
+  let totalLocal = 0;
+  for (const s of activeStudents) {
+    const entry = classMap.get(s.currentClass) || {
+      active: 0,
+      van: 0,
+      local: 0,
+      left: 0,
+    };
+    entry.active += 1;
+    if (s.transportMode === "School Transport") {
+      entry.van += 1;
+      totalVan += 1;
+    } else {
+      entry.local += 1;
+      totalLocal += 1;
+    }
+    classMap.set(s.currentClass, entry);
+  }
+
+  for (const d of deletedLogs) {
+    const entry = classMap.get(d.currentClass);
+    if (entry) {
+      entry.left += 1;
+    }
+  }
+
+  const classBreakdown = CLASS_ORDER.map((cls) => {
+    const stats = classMap.get(cls) || { active: 0, van: 0, local: 0, left: 0 };
+    return {
+      className: cls,
+      ...stats,
+    };
+  }).filter((c) => c.active > 0 || c.left > 0);
+
+  const approvedAdmissionsCount = admissions.filter(
+    (a) => a.status === "Approved"
+  ).length;
+  const pendingAdmissionsCount = admissions.filter(
+    (a) => a.status === "New" || a.status === "Contacted"
+  ).length;
+
+  return privateJson({
+    session: activeSession,
+    totals: {
+      active: activeStudents.length,
+      van: totalVan,
+      local: totalLocal,
+      leftCount: deletedLogs.length,
+      passedOutCount,
+      approvedAdmissionsCount,
+      pendingAdmissionsCount,
+    },
+    classBreakdown,
+    leftStudents: deletedLogs.map((d) => ({
+      id: d.id,
+      referenceId: d.referenceId,
+      studentName: d.studentName,
+      fatherName: d.fatherName,
+      currentClass: d.currentClass,
+      rollNumber: d.rollNumber,
+      reason: d.reason,
+      deletedBy: d.deletedBy,
+      deletedAt: d.deletedAt.toISOString(),
+    })),
+    recentAdmissions: admissions.map((a) => ({
+      ...a,
+      createdAt: a.createdAt.toISOString(),
+    })),
+  });
+}

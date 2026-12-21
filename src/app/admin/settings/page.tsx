@@ -30,7 +30,7 @@ export default async function AdminSettingsPage({
     .deleteMany({ where: { createdAt: { lt: sevenDaysAgo } } })
     .catch(() => {});
 
-  const [settings, notices, corrections, students, teachers, sentAlerts] =
+  const [settings, notices, corrections, students, teachers, sentAlerts, campaigns] =
     await Promise.all([
       prisma.schoolSettings.findUnique({ where: { id: "main" } }),
       prisma.notice.findMany({
@@ -69,6 +69,9 @@ export default async function AdminSettingsPage({
         where: { createdAt: { gte: sevenDaysAgo } },
         orderBy: { createdAt: "desc" },
         take: 15,
+      }),
+      prisma.studentOfYearCampaign.findMany({
+        select: { session: true, track: true, status: true, title: true },
       }),
     ]);
 
@@ -116,6 +119,14 @@ export default async function AdminSettingsPage({
     createdAt: a.createdAt.toISOString(),
   }));
 
+  const activeSession = settings?.currentSession ?? "2026-27";
+  const seniorCamp = campaigns.find(
+    (c) => c.session === activeSession && c.track === "SENIOR_11_12"
+  );
+  const mainCamp = campaigns.find(
+    (c) => c.session === activeSession && c.track === "MAIN_N_10"
+  );
+
   return (
     <AdminSettingsClient
       initialTab={initialTab}
@@ -126,6 +137,8 @@ export default async function AdminSettingsPage({
       initialTeacherRegistrationOpen={settings?.teacherRegistrationOpen ?? true}
       initialAdmissionsOpen={settings?.admissionsOpen ?? false}
       initialFeeCardOpen={settings?.feeCardOpen ?? false}
+      initialSeniorVotingStatus={seniorCamp?.status ?? "DRAFT"}
+      initialMainVotingStatus={mainCamp?.status ?? "DRAFT"}
       initialCorrections={serializedCorrections}
       studentOptions={activeStudents}
       teacherOptions={teachers}

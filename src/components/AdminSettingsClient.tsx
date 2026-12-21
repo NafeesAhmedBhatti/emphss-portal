@@ -103,6 +103,8 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen = true,
   initialAdmissionsOpen = false,
   initialFeeCardOpen = false,
+  initialSeniorVotingStatus = "DRAFT",
+  initialMainVotingStatus = "DRAFT",
   initialCorrections,
   studentOptions = [],
   teacherOptions = [],
@@ -116,6 +118,8 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen?: boolean;
   initialAdmissionsOpen?: boolean;
   initialFeeCardOpen?: boolean;
+  initialSeniorVotingStatus?: string;
+  initialMainVotingStatus?: string;
   initialCorrections: CorrectionRecord[];
   studentOptions?: {
     referenceId: string;
@@ -877,6 +881,61 @@ export function AdminSettingsClient({
                   )}
                   {teacherRegistrationOpen ? "Close" : "Open"}
                 </button>
+              </div>
+            </div>
+
+            {/* Prominent Hall of Fame Voting Controls Strip (Right Inside Portal Controls!) */}
+            <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-3.5 sm:grid-cols-2">
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/40 px-3.5 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Trophy className="h-4.5 w-4.5 shrink-0 text-amber-600" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-bold tracking-wider text-amber-900 uppercase">
+                      11th–12th Farewell Voting
+                    </p>
+                    <p className="text-xs font-extrabold text-[#0F2942]">
+                      {initialSeniorVotingStatus === "ROUND1_OPEN" ||
+                      initialSeniorVotingStatus === "ROUND2_OPEN"
+                        ? "LIVE IN HALL OF FAME"
+                        : initialSeniorVotingStatus === "CROWNED"
+                          ? "WINNER CROWNED 🏆"
+                          : "CLOSED (READY)"}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/admin/awards"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold whitespace-nowrap text-amber-300 shadow-2xs hover:bg-[#163B5E]"
+                >
+                  <span>Open / Manage</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/40 px-3.5 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Trophy className="h-4.5 w-4.5 shrink-0 text-amber-600" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-bold tracking-wider text-amber-900 uppercase">
+                      Nursery–10th Student of the Year
+                    </p>
+                    <p className="text-xs font-extrabold text-[#0F2942]">
+                      {initialMainVotingStatus === "ROUND1_OPEN" ||
+                      initialMainVotingStatus === "ROUND2_OPEN"
+                        ? "LIVE IN HALL OF FAME"
+                        : initialMainVotingStatus === "CROWNED"
+                          ? "WINNER CROWNED 🏆"
+                          : "CLOSED (READY)"}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/admin/awards"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold whitespace-nowrap text-amber-300 shadow-2xs hover:bg-[#163B5E]"
+                >
+                  <span>Open / Manage</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
             </div>
           </div>

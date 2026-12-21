@@ -6,10 +6,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
   Banknote,
+  BarChart3,
   Bell,
+  BookOpen,
   CalendarCheck2,
   ClipboardList,
   Edit3,
+  FileCheck2,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -31,11 +34,14 @@ import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", shortLabel: "Home", icon: LayoutDashboard },
   { href: "/admin/students", label: "Students", shortLabel: "Students", icon: Users },
+  { href: "/admin/strength", label: "Student Strength", shortLabel: "Strength", icon: BarChart3 },
   { href: "/admin/settings?tab=corrections", label: "Corrections", shortLabel: "Fixes", icon: Edit3 },
   { href: "/admin/admissions", label: "Admissions", shortLabel: "Admit", icon: UserPlus },
+  { href: "/admin/certificates", label: "Certificates", shortLabel: "Certs", icon: FileCheck2 },
   { href: "/admin/teachers", label: "Teachers", shortLabel: "Teachers", icon: UserCheck },
   { href: "/admin/leaves", label: "Teacher Leaves", shortLabel: "Leaves", icon: CalendarCheck2 },
   { href: "/admin/award-rolls", label: "Award Rolls", shortLabel: "Results", icon: ClipboardList },
+  { href: "/admin/homework", label: "Homework", shortLabel: "Homework", icon: BookOpen },
   { href: "/admin/awards", label: "Discipline & Awards", shortLabel: "Awards", icon: Trophy },
   { href: "/admin/promotion", label: "Class Promotion", shortLabel: "Promote", icon: TrendingUp },
   { href: "/admin/finance", label: "Fees & Budget", shortLabel: "Fees", icon: Wallet },
@@ -47,15 +53,29 @@ const NAV_ITEMS = [
 const NAV_GROUPS = [
   {
     title: "Command Center",
-    items: [NAV_ITEMS[0], NAV_ITEMS[1], NAV_ITEMS[2], NAV_ITEMS[3]],
+    items: [
+      NAV_ITEMS[0],
+      NAV_ITEMS[1],
+      NAV_ITEMS[2],
+      NAV_ITEMS[3],
+      NAV_ITEMS[4],
+      NAV_ITEMS[5],
+    ],
   },
   {
     title: "Faculty & Academics",
-    items: [NAV_ITEMS[4], NAV_ITEMS[5], NAV_ITEMS[6], NAV_ITEMS[7], NAV_ITEMS[8]],
+    items: [
+      NAV_ITEMS[6],
+      NAV_ITEMS[7],
+      NAV_ITEMS[8],
+      NAV_ITEMS[9],
+      NAV_ITEMS[10],
+      NAV_ITEMS[11],
+    ],
   },
   {
     title: "Finance & Controls",
-    items: [NAV_ITEMS[9], NAV_ITEMS[10], NAV_ITEMS[11], NAV_ITEMS[12]],
+    items: [NAV_ITEMS[12], NAV_ITEMS[13], NAV_ITEMS[14], NAV_ITEMS[15]],
   },
 ];
 
@@ -63,8 +83,8 @@ const NAV_GROUPS = [
 const MOBILE_BOTTOM_TABS = [
   NAV_ITEMS[0], // Overview
   NAV_ITEMS[1], // Students
-  NAV_ITEMS[8], // Fees & Budget
-  NAV_ITEMS[11], // Portal Controls
+  NAV_ITEMS[12], // Fees & Budget
+  NAV_ITEMS[15], // Portal Controls
 ];
 
 export function AdminShell({

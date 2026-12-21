@@ -42,14 +42,38 @@ async function autoCloseExpiredCampaigns(sessionYear: string) {
         pctMap.set(id, computeDisciplineSummary(ratings.filter((r) => r.studentId === id)).pct);
       }
       const ranked = tallyVotes(nomineeIds, votes, pctMap);
-      const top3Ids = ranked.slice(0, 3).map((r) => r.studentId);
-      await prisma.studentOfYearCampaign.update({
-        where: { id: camp.id },
-        data: {
-          status: "ROUND1_CLOSED",
-          round2FinalistsJson: JSON.stringify(top3Ids),
-        },
-      });
+      if (camp.track === "SENIOR_11_12" && ranked.length > 0) {
+        const topPts = ranked[0].totalPoints;
+        const tiedTop = ranked.filter((r) => r.totalPoints === topPts);
+        if (tiedTop.length === 1) {
+          await prisma.studentOfYearCampaign.update({
+            where: { id: camp.id },
+            data: {
+              status: "ROUND2_CLOSED",
+              winnerStudentId: ranked[0].studentId,
+              runnerUpIdsJson: JSON.stringify(ranked.slice(1, 3).map((r) => r.studentId)),
+              round2FinalistsJson: JSON.stringify(ranked.slice(0, 3).map((r) => r.studentId)),
+            },
+          });
+        } else {
+          await prisma.studentOfYearCampaign.update({
+            where: { id: camp.id },
+            data: {
+              status: "ROUND1_CLOSED",
+              round2FinalistsJson: JSON.stringify(tiedTop.map((r) => r.studentId)),
+            },
+          });
+        }
+      } else {
+        const top3Ids = ranked.slice(0, 3).map((r) => r.studentId);
+        await prisma.studentOfYearCampaign.update({
+          where: { id: camp.id },
+          data: {
+            status: "ROUND1_CLOSED",
+            round2FinalistsJson: JSON.stringify(top3Ids),
+          },
+        });
+      }
     } else if (
       camp.status === "ROUND2_OPEN" &&
       camp.round2ClosesAt &&
@@ -446,6 +470,46 @@ export async function POST(request: Request) {
         pctMap.set(id, computeDisciplineSummary(ratings.filter((r) => r.studentId === id)).pct);
       }
       const ranked = tallyVotes(nomineeIds, votes, pctMap);
+
+      // Senior Wing (11th-12th Farewell): Direct #1 Winner in 1 Round, automatic Tie-Breaker Runoff ONLY if top 2+ tie!
+      if (track === "SENIOR_11_12" && ranked.length > 0) {
+        const topPts = ranked[0].totalPoints;
+        const tiedTop = ranked.filter((r) => r.totalPoints === topPts);
+        if (tiedTop.length === 1) {
+          await prisma.studentOfYearCampaign.update({
+            where: { id: camp.id },
+            data: {
+              status: "ROUND2_CLOSED",
+              round1ClosesAt: new Date(),
+              winnerStudentId: ranked[0].studentId,
+              runnerUpIdsJson: JSON.stringify(ranked.slice(1, 3).map((r) => r.studentId)),
+              round2FinalistsJson: JSON.stringify(ranked.slice(0, 3).map((r) => r.studentId)),
+            },
+          });
+          return privateJson({
+            success: true,
+            status: "ROUND2_CLOSED",
+            directWinner: true,
+            winnerStudentId: ranked[0].studentId,
+          });
+        }
+        const tiedIds = tiedTop.map((r) => r.studentId);
+        await prisma.studentOfYearCampaign.update({
+          where: { id: camp.id },
+          data: {
+            status: "ROUND1_CLOSED",
+            round1ClosesAt: new Date(),
+            round2FinalistsJson: JSON.stringify(tiedIds),
+          },
+        });
+        return privateJson({
+          success: true,
+          status: "ROUND1_CLOSED",
+          tieDetected: true,
+          finalistIds: tiedIds,
+        });
+      }
+
       const top3Ids = ranked.slice(0, 3).map((r) => r.studentId);
 
       await prisma.studentOfYearCampaign.update({

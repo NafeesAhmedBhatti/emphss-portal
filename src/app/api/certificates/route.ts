@@ -14,6 +14,14 @@ function isRecordOfficeOrAdmin(
   return /record|office|administrative/.test(role);
 }
 
+function isPrincipalRole(
+  authz: Awaited<ReturnType<typeof getAuthorizedTeacher>>
+): boolean {
+  if (!authz || authz.isAdmin) return false;
+  const role = (authz.teacher?.roleSummary || "").toLowerCase();
+  return /\bprincipal\b/.test(role);
+}
+
 function certLabel(type: string): string {
   if (type === "character") return "Character Certificate";
   if (type === "tc") return "Transfer Certificate (TC)";
@@ -29,12 +37,14 @@ export async function GET() {
     getStudentSession(),
   ]);
 
-  // 1. Record Section (Mr. Khalid) or Admin -> Full queue
+  // 1. Record Section (Mr. Khalid), Admin -> Full queue; Principal -> Read-Only view
   if (staffSession && (staffSession.role === "admin" || staffSession.role === "teacher")) {
     const authz = await getAuthorizedTeacher(staffSession);
-    if (!isRecordOfficeOrAdmin(authz)) {
+    const canManage = isRecordOfficeOrAdmin(authz);
+    const canView = canManage || isPrincipalRole(authz);
+    if (!canView) {
       return privateJson(
-        { error: "Only Record Section (Mr. Khalid) and Admin can access certificate requests." },
+        { error: "Only Record Section (Mr. Khalid), Principal, and Admin can access certificate requests." },
         { status: 403 }
       );
     }
@@ -49,6 +59,7 @@ export async function GET() {
       const nowIso = new Date().toISOString();
       return privateJson({
         role: staffSession.role,
+        readOnly: !canManage,
         items: [
           {
             id: "demo-cert-pending-fee",
@@ -178,6 +189,7 @@ export async function GET() {
 
     return privateJson({
       role: staffSession.role,
+      readOnly: !canManage,
       studentFeeRoster,
       items: items.map((r) => {
         const feePendingAmount = getPendingFor(r.studentId);

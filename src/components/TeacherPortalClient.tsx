@@ -82,6 +82,20 @@ const AdminAwardsCenterClient = dynamic(
   { ssr: false, loading: PanelLoader }
 );
 
+const HallOfFameClient = dynamic(
+  () =>
+    import("@/components/HallOfFameClient").then((m) => m.HallOfFameClient),
+  { ssr: false, loading: PanelLoader }
+);
+
+const StudentStrengthClient = dynamic(
+  () =>
+    import("@/components/StudentStrengthClient").then(
+      (m) => m.StudentStrengthClient
+    ),
+  { ssr: false, loading: PanelLoader }
+);
+
 const IdCardPreview = dynamic(
   () => import("@/components/IdCardPreview").then((m) => m.IdCardPreview),
   { ssr: false, loading: PanelLoader }
@@ -351,6 +365,8 @@ export function TeacherPortalClient({
     | "students"
     | "award-roll"
     | "marks-cards"
+    | "hall-of-fame"
+    | "strength"
     | "discipline"
     | "awards"
     | "homework"
@@ -369,6 +385,8 @@ export function TeacherPortalClient({
     initialTab === "students" ||
     initialTab === "award-roll" ||
     initialTab === "marks-cards" ||
+    initialTab === "hall-of-fame" ||
+    initialTab === "strength" ||
     initialTab === "discipline" ||
     initialTab === "awards" ||
     initialTab === "homework" ||
@@ -637,6 +655,7 @@ export function TeacherPortalClient({
   const canViewSchoolPayroll = canManageFinance || isPrincipalProfile;
 
   const canAccessCertificates = isRecordProfile;
+  const canViewCertificates = isRecordProfile || isPrincipalProfile;
 
   function selectActiveTeacher(id: string) {
     const target = teachers.find((t) => t.id === id);
@@ -647,10 +666,14 @@ export function TeacherPortalClient({
       const nextSummary = (target.roleSummary || "").toLowerCase();
       if (
         (activeTab === "certificates" &&
-          (!/record|office|administrative/.test(nextSummary) ||
-            /principal|accountant|fee/.test(nextSummary))) ||
+          (!/principal|record|office|administrative/.test(nextSummary) ||
+            /accountant|fee/.test(nextSummary))) ||
         (activeTab === "monitoring" &&
-          !/principal|record|office|administrative|monitor/i.test(nextSummary)) ||
+          !/principal|record|office|administrative|monitor|accountant|fee/i.test(nextSummary)) ||
+        (activeTab === "strength" &&
+          !/principal|record|office|administrative|monitor|accountant|fee/i.test(nextSummary)) ||
+        (activeTab === "hall-of-fame" &&
+          !/\bprincipal\b/i.test(nextSummary)) ||
         (activeTab === "admissions" &&
           (!/principal|record|office|administrative/i.test(nextSummary) ||
             /accountant|fee/.test(nextSummary))) ||
@@ -1411,10 +1434,14 @@ export function TeacherPortalClient({
                   onClick={() => setOfficeMenuOpen((prev) => !prev)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
                     activeTab === "monitoring" ||
+                    activeTab === "strength" ||
                     activeTab === "admissions" ||
+                    activeTab === "awards" ||
+                    activeTab === "hall-of-fame" ||
                     activeTab === "finance" ||
                     activeTab === "payroll" ||
-                    activeTab === "staff-performance"
+                    activeTab === "staff-performance" ||
+                    (isPrincipalProfile && activeTab === "certificates")
                       ? "bg-amber-500 text-[#0F2942]"
                       : "bg-white/10 text-amber-200 hover:bg-white/15 hover:text-white"
                   }`}
@@ -1425,21 +1452,38 @@ export function TeacherPortalClient({
                 {officeMenuOpen && (
                   <div className="absolute left-0 top-full z-50 mt-1.5 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 text-[#0F2942] shadow-xl">
                     {canAccessSchoolMonitor && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab("monitoring");
-                          setOfficeMenuOpen(false);
-                        }}
-                        className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
-                          activeTab === "monitoring"
-                            ? "bg-[#0F2942] text-amber-300"
-                            : "hover:bg-slate-100"
-                        }`}
-                      >
-                        <BarChart3 className="h-3.5 w-3.5" />
-                        {isRecordProfile ? "Record Desk" : "School Monitoring"} ({students.length})
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("monitoring");
+                            setOfficeMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                            activeTab === "monitoring"
+                              ? "bg-[#0F2942] text-amber-300"
+                              : "hover:bg-slate-100"
+                          }`}
+                        >
+                          <BarChart3 className="h-3.5 w-3.5" />
+                          {isRecordProfile ? "Record Desk" : "School Monitoring"} ({students.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("strength");
+                            setOfficeMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                            activeTab === "strength"
+                              ? "bg-[#0F2942] text-amber-300"
+                              : "hover:bg-slate-100"
+                          }`}
+                        >
+                          <ClipboardList className="h-3.5 w-3.5" />
+                          Student Strength
+                        </button>
+                      </>
                     )}
                     {canViewAllStaffPerformance && (
                       <button
@@ -1476,21 +1520,53 @@ export function TeacherPortalClient({
                       </button>
                     )}
                     {isPrincipalProfile && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab("awards");
-                          setOfficeMenuOpen(false);
-                        }}
-                        className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
-                          activeTab === "awards"
-                            ? "bg-[#0F2942] text-amber-300"
-                            : "hover:bg-slate-100"
-                        }`}
-                      >
-                        <Trophy className="h-3.5 w-3.5 text-amber-600" />
-                        Discipline &amp; Awards
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("awards");
+                            setOfficeMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                            activeTab === "awards"
+                              ? "bg-[#0F2942] text-amber-300"
+                              : "hover:bg-slate-100"
+                          }`}
+                        >
+                          <Trophy className="h-3.5 w-3.5 text-amber-600" />
+                          Discipline &amp; Awards
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("hall-of-fame");
+                            setOfficeMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                            activeTab === "hall-of-fame"
+                              ? "bg-[#0F2942] text-amber-300"
+                              : "hover:bg-slate-100"
+                          }`}
+                        >
+                          <Award className="h-3.5 w-3.5 text-amber-600" />
+                          Hall of Fame
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("certificates");
+                            setOfficeMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                            activeTab === "certificates"
+                              ? "bg-[#0F2942] text-amber-300"
+                              : "hover:bg-slate-100"
+                          }`}
+                        >
+                          <FileCheck2 className="h-3.5 w-3.5" />
+                          Certificates (View)
+                        </button>
+                      </>
                     )}
                     {canMonitorFinance && (
                       <button
@@ -1549,23 +1625,40 @@ export function TeacherPortalClient({
                   </p>
                   <div className="grid grid-cols-1 gap-0.5">
                     {canAccessSchoolMonitor && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab("monitoring");
-                          setMobileMenuOpen(false);
-                        }}
-                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                          activeTab === "monitoring"
-                            ? "bg-amber-500 text-[#0F2942]"
-                            : "text-amber-200 hover:bg-white/10"
-                        }`}
-                      >
-                        <BarChart3 className="h-4 w-4 shrink-0" />
-                        <span>
-                          {isRecordProfile ? "Record Desk" : "School Monitor"} ({students.length})
-                        </span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("monitoring");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "monitoring"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-amber-200 hover:bg-white/10"
+                          }`}
+                        >
+                          <BarChart3 className="h-4 w-4 shrink-0" />
+                          <span>
+                            {isRecordProfile ? "Record Desk" : "School Monitor"} ({students.length})
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("strength");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "strength"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-amber-200 hover:bg-white/10"
+                          }`}
+                        >
+                          <ClipboardList className="h-4 w-4 shrink-0" />
+                          <span>Student Strength</span>
+                        </button>
+                      </>
                     )}
                     {canViewAllStaffPerformance && (
                       <>
@@ -1599,9 +1692,24 @@ export function TeacherPortalClient({
                           <Trophy className="h-4 w-4 shrink-0" />
                           <span>Discipline &amp; Awards</span>
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("hall-of-fame");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "hall-of-fame"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-amber-200 hover:bg-white/10"
+                          }`}
+                        >
+                          <Award className="h-4 w-4 shrink-0" />
+                          <span>Hall of Fame</span>
+                        </button>
                       </>
                     )}
-                    {canAccessCertificates && (
+                    {canViewCertificates && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1615,7 +1723,9 @@ export function TeacherPortalClient({
                         }`}
                       >
                         <FileCheck2 className="h-4 w-4 shrink-0" />
-                        <span>Certificates Queue</span>
+                        <span>
+                          {isRecordProfile ? "Certificates Queue" : "Certificates (View)"}
+                        </span>
                       </button>
                     )}
                     {canManageAdmissions && (
@@ -3063,6 +3173,20 @@ export function TeacherPortalClient({
         </div>
       )}
 
+      {/* TAB: Principal Live Hall of Fame View */}
+      {activeTab === "hall-of-fame" && isPrincipalProfile && (
+        <div className="mb-20">
+          <HallOfFameClient />
+        </div>
+      )}
+
+      {/* TAB: Student Strength Register (Principal, Record Office, Fee Section) */}
+      {activeTab === "strength" && canAccessSchoolMonitor && (
+        <div className="mb-20">
+          <StudentStrengthClient />
+        </div>
+      )}
+
       {/* TAB: Class Homework Diary */}
       {activeTab === "homework" && (
         <div className="mb-20">
@@ -3082,12 +3206,12 @@ export function TeacherPortalClient({
         </div>
       )}
 
-      {/* TAB: Record Office Certificate Requests (Mr. Khalid ONLY) */}
-      {activeTab === "certificates" && canAccessCertificates && (
-          <div className="mb-20">
-            <RecordCertificateQueuePanel />
-          </div>
-        )}
+      {/* TAB: Record Office Certificate Requests (Mr. Khalid Full; Principal Read-Only) */}
+      {activeTab === "certificates" && canViewCertificates && (
+        <div className="mb-20">
+          <RecordCertificateQueuePanel readOnly={!isRecordProfile} />
+        </div>
+      )}
 
       {/* TAB: Teacher Leave & Principal Approvals */}
       {activeTab === "leave" && (
