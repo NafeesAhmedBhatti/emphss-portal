@@ -629,7 +629,7 @@ function drawFrontSide(
       22,
       "900"
     );
-    ctx.fillText(card.name.toUpperCase(), rightX, 203);
+    ctx.fillText(card.name.toUpperCase(), rightX, 203, rightMaxW);
 
     // Fine Gold + Slate Hairline under Student Name
     ctx.fillStyle = "#F59E0B";
@@ -648,7 +648,7 @@ function drawFrontSide(
 
     ctx.fillStyle = "#0B192C";
     ctx.font = fitFontSize(ctx, sd.fatherName, parentValMaxW, 24, 17, "800");
-    ctx.fillText(sd.fatherName, parentValX, 262);
+    ctx.fillText(sd.fatherName, parentValX, 262, parentValMaxW);
 
     ctx.fillStyle = "#EEF2F6";
     ctx.fillRect(rightX, 283, rightMaxW, 1.2);
@@ -661,7 +661,7 @@ function drawFrontSide(
 
     ctx.fillStyle = "#0B192C";
     ctx.font = fitFontSize(ctx, sd.motherName, parentValMaxW, 24, 17, "800");
-    ctx.fillText(sd.motherName, parentValX, 325);
+    ctx.fillText(sd.motherName, parentValX, 325, parentValMaxW);
 
     ctx.fillStyle = "#EEF2F6";
     ctx.fillRect(rightX, 346, rightMaxW, 1.2);
@@ -936,7 +936,8 @@ function drawBackSide(
     ctx.fillText(
       `${card.name.toUpperCase()}  •  ${card.primaryBadge}`,
       rx,
-      142
+      142,
+      rMaxW
     );
 
     ctx.fillStyle = "#1E293B";
@@ -951,7 +952,8 @@ function drawBackSide(
     ctx.fillText(
       `Father: ${sd.fatherName}   •   Mother: ${sd.motherName}`,
       rx,
-      171
+      171,
+      rMaxW
     );
 
     ctx.fillStyle = "#F59E0B";
@@ -1058,6 +1060,11 @@ async function renderCombinedCardDataUrl(
     qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
     loadImage("/emphss-crest-v3.png?v=5"),
   ]);
+
+  if (!qrImg) {
+    window.alert("The QR code could not be loaded. Please retry before printing.");
+    return null;
+  }
 
   ctx.save();
   ctx.translate(pad, 0);
@@ -1181,8 +1188,16 @@ export function IdCardPreview({
   const qrDataUrl = useMemo(() => generateQrSvgDataUrl(qrPayload), [qrPayload]);
   const rules = useMemo(() => getBackRules(card), [card]);
 
+  if (!qrDataUrl) {
+    return (
+      <p role="alert" className="text-sm font-semibold text-red-700">
+        The ID card details exceed the QR code limit. Please review the student or staff record before printing.
+      </p>
+    );
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 [overflow-wrap:anywhere]">
       {/* Post-Verification Approved Status Panel (Student ID Card Page Only) */}
       {showReadyStatusPanel && !isTeacher && (
         <div className="no-print flex flex-col justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-2xs sm:flex-row sm:items-center sm:px-5">
@@ -1645,17 +1660,13 @@ export function IdCardPreview({
                     : "sm:border-r sm:border-slate-100 sm:pr-6"
                 }`}
               >
-                <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 sm:h-32 sm:w-32">
-                  {qrDataUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={qrDataUrl}
-                      alt="QR Verification Code"
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    <QrCode className="h-8 w-8 text-slate-300" />
-                  )}
+                <div className="flex aspect-square w-[198px] max-w-full items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrDataUrl}
+                    alt="QR Verification Code"
+                    className="h-full w-full object-contain"
+                  />
                 </div>
                 <p
                   className={`mt-2 flex items-center gap-1 text-[10px] font-extrabold tracking-tight uppercase ${
