@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { getCachedPublicSettings } from "@/lib/public-settings";
-import { sessionForStartYear } from "@/lib/promotion";
+import { getAdmissionSessionForDate } from "@/lib/constants";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { AdmissionEnquiryForm } from "@/components/AdmissionEnquiryForm";
@@ -9,18 +9,11 @@ import { PrintableAdmissionFormCard } from "@/components/PrintableAdmissionFormC
 
 export const revalidate = 60;
 
-function getNextAdmissionSession(currentSession: string): string {
-  const match = currentSession.match(/^(\d{4})-(\d{2})$/);
-  if (!match) return "2027-28";
-  const startYear = Number.parseInt(match[1], 10);
-  return sessionForStartYear(startYear + 1);
-}
-
 export default async function AdmissionsPage() {
   const settings = await getCachedPublicSettings();
   const currentSession = settings.currentSession;
   const admissionsOpen = settings.admissionsOpen;
-  const admissionSession = getNextAdmissionSession(currentSession);
+  const admissionSession = getAdmissionSessionForDate(currentSession);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -51,9 +44,9 @@ export default async function AdmissionsPage() {
               Admissions are Currently Closed
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Online admissions for Session <strong>{admissionSession}</strong>{" "}
-              are currently closed by the school administration. Please check
-              back soon or contact the EMPHSS Bawli school office for updates.
+              Online admissions and admission form downloads for Session{" "}
+              <strong>{admissionSession}</strong> are currently closed. New
+              admissions open automatically on <strong>1st February</strong>.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2.5">
               <Link
@@ -71,12 +64,13 @@ export default async function AdmissionsPage() {
             </div>
           </div>
         ) : (
-          <AdmissionEnquiryForm admissionSession={admissionSession} />
+          <>
+            <AdmissionEnquiryForm admissionSession={admissionSession} />
+            <div className="mx-auto mt-6 max-w-3xl">
+              <PrintableAdmissionFormCard admissionSession={admissionSession} />
+            </div>
+          </>
         )}
-
-        <div className="mx-auto mt-6 max-w-3xl">
-          <PrintableAdmissionFormCard />
-        </div>
       </main>
 
       <Footer />

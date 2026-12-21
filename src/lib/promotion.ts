@@ -35,12 +35,13 @@ function getIstDateStr(): string {
 let lastAutoCheckAt = 0;
 
 /**
- * Automatically promotes all active students on or after 1st March of the
- * current academic session's ending year (e.g., 2027-03-01 for session 2026-27).
+ * Automatically opens Admissions and promotes all active students on or after
+ * 1st February of the current academic session's ending year (e.g., 2027-02-01 for 2026-27 -> 2027-28).
+ * Idempotent: runs only once per academic year once currentSession updates.
  */
-export async function ensureMarch15AnnualPromotion(): Promise<void> {
+export async function ensureFeb1AnnualRollover(): Promise<boolean> {
   const now = Date.now();
-  if (now - lastAutoCheckAt < 60 * 60_000) return;
+  if (now - lastAutoCheckAt < 60 * 60_000) return false;
   lastAutoCheckAt = now;
 
   try {
@@ -50,19 +51,25 @@ export async function ensureMarch15AnnualPromotion(): Promise<void> {
     });
     const currentSession = settings?.currentSession ?? "2026-27";
     const match = currentSession.match(/^(\d{4})-(\d{2})$/);
-    if (!match) return;
+    if (!match) return false;
 
     const startYear = Number.parseInt(match[1], 10);
-    const march1Threshold = `${startYear + 1}-03-01`;
+    const feb1Threshold = `${startYear + 1}-02-01`;
     const todayIst = getIstDateStr();
 
-    if (todayIst >= march1Threshold) {
+    if (todayIst >= feb1Threshold) {
       const nextSession = sessionForStartYear(startYear + 1);
       await runAutoPromotion(nextSession);
+      return true;
     }
+    return false;
   } catch {
-    // Non-blocking check
+    return false;
   }
+}
+
+export async function ensureMarch15AnnualPromotion(): Promise<void> {
+  await ensureFeb1AnnualRollover();
 }
 
 /**
@@ -152,7 +159,10 @@ export async function runAutoPromotion(
     ops.push(
       prisma.schoolSettings.update({
         where: { id: "main" },
-        data: { currentSession: toSession },
+        data: {
+          currentSession: toSession,
+          admissionsOpen: true,
+        },
       })
     );
   }

@@ -15,6 +15,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { PrintableAdmissionFormCard } from "@/components/PrintableAdmissionFormCard";
 import { getCachedPublicSettings } from "@/lib/public-settings";
+import { getAdmissionSessionForDate } from "@/lib/constants";
 
 export const metadata = {
   title: "Record Section",
@@ -24,17 +25,10 @@ export const metadata = {
 
 export const revalidate = 60;
 
-function getNextAdmissionSession(currentSession: string): string {
-  const match = currentSession.match(/^(\d{4})-(\d{2})$/);
-  if (!match) return currentSession;
-  const nextStart = Number.parseInt(match[1], 10) + 1;
-  return `${nextStart}-${String((nextStart + 1) % 100).padStart(2, "0")}`;
-}
-
 export default async function RecordOfficePage() {
   const settings = await getCachedPublicSettings();
   const admissionsOpen = settings.admissionsOpen;
-  const admissionSession = getNextAdmissionSession(settings.currentSession);
+  const admissionSession = getAdmissionSessionForDate(settings.currentSession);
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
@@ -97,9 +91,9 @@ export default async function RecordOfficePage() {
                   New Admissions Currently Closed
                 </h2>
                 <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                  The Official Admission Form for Session {admissionSession} will be
-                  available to download once admissions are opened by the school
-                  administration.
+                  The Official Admission Form for Session {admissionSession} will
+                  automatically unlock for download on <strong>1st February</strong>{" "}
+                  when new admissions open.
                 </p>
               </div>
             </div>

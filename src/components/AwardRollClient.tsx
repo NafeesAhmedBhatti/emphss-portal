@@ -14,7 +14,11 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { getCurrentAcademicSession, parseClassSelection } from "@/lib/constants";
+import {
+  getCurrentAcademicSession,
+  getExamOptionsForSession,
+  parseClassSelection,
+} from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 
 const SCHOOL_NAME = "English Medium Public Higher Secondary School, Bawli";
@@ -40,13 +44,6 @@ interface AwardRollStudent {
   subjects: string;
 }
 
-// Session 2026-27 has U3 & T2 remaining; from 2027-28 (starting 1 March 2027) all 5 exams appear automatically.
-function getExamOptionsForSession(session: string): string[] {
-  const match = session.match(/^(\d{4})-/);
-  const startYear = match ? Number.parseInt(match[1], 10) : 2026;
-  return startYear >= 2027 ? ["U1", "U2", "T1", "U3", "T2"] : ["U3", "T2"];
-}
-
 export function AwardRollClient({
   formTeacherClass,
   readOnly = false,
@@ -57,7 +54,10 @@ export function AwardRollClient({
   const { baseClass, subOption } = parseClassSelection(formTeacherClass);
   const fixedSection = subOption.startsWith("Section ");
   const classLabel = fixedSection ? baseClass : formTeacherClass;
-  const [examName, setExamName] = useState("U3");
+  const [examName, setExamName] = useState(() => {
+    const opts = getExamOptionsForSession(getCurrentAcademicSession());
+    return opts[0] || "U3";
+  });
   const [section, setSection] = useState("A");
   const [maxMarks, setMaxMarks] = useState(50);
   const [maxMarksInput, setMaxMarksInput] = useState("50");

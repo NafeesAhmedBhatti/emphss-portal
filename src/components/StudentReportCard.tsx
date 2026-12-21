@@ -15,7 +15,11 @@ import {
   Trophy,
 } from "lucide-react";
 import { generateQrSvgDataUrl } from "@/lib/qr-code";
-import { formatDobDisplay, getCurrentAcademicSession } from "@/lib/constants";
+import {
+  formatDobDisplay,
+  getCurrentAcademicSession,
+  getExamTabsForSession,
+} from "@/lib/constants";
 import type { ExamReportCard } from "@/app/api/students/results/route";
 
 interface ReportCardStudent {
@@ -33,12 +37,6 @@ interface ReportCardStudent {
   photoData: string | null;
   status: string;
 }
-
-// Strictly the 2 remaining examinations for Session 2026-27
-const EXAM_TABS = [
-  { code: "U3", short: "U3", label: "Unit Test 3 (U3)" },
-  { code: "T2", short: "T2", label: "Final Term 2 (T2)" },
-];
 
 function loadImg(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -730,7 +728,11 @@ export function StudentReportCard({
   const [defaultSubjects, setDefaultSubjects] = useState<string[]>([]);
   const [isStaffViewer, setIsStaffViewer] = useState(false);
   const [exams, setExams] = useState<ExamReportCard[]>([]);
-  const [selectedExamCode, setSelectedExamCode] = useState<string>("U3");
+  const examTabs = useMemo(() => getExamTabsForSession(session), [session]);
+  const [selectedExamCode, setSelectedExamCode] = useState<string>(() => {
+    const initialTabs = getExamTabsForSession(getCurrentAcademicSession());
+    return initialTabs[0]?.code || "U3";
+  });
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
@@ -753,15 +755,17 @@ export function StudentReportCard({
         if (!active) return;
         if (data.student) {
           setStudent(data.student);
-          setSession(data.session || getCurrentAcademicSession());
+          const resolvedSession = data.session || getCurrentAcademicSession();
+          setSession(resolvedSession);
           setDefaultSubjects(data.defaultSubjects || []);
           setIsStaffViewer(Boolean(data.isStaffViewer));
-          const allowedCodes = new Set(EXAM_TABS.map((t) => t.code));
+          const tabsForSession = getExamTabsForSession(resolvedSession);
+          const allowedCodes = new Set<string>(tabsForSession.map((t) => t.code));
           const list: ExamReportCard[] = (
             Array.isArray(data.exams) ? data.exams : []
           ).filter((e: ExamReportCard) => allowedCodes.has(e.examName));
           setExams(list);
-          // Automatically select the latest published exam (or default to U3)
+          // Automatically select the latest published exam (or first exam in session)
           const publishedWithMarks = [...list]
             .reverse()
             .find((e) => e.isPublished && e.enteredCount > 0);
@@ -773,7 +777,7 @@ export function StudentReportCard({
           } else if (anyWithMarks) {
             setSelectedExamCode(anyWithMarks.examName);
           } else {
-            setSelectedExamCode("U3");
+            setSelectedExamCode(tabsForSession[0]?.code || "U3");
           }
         }
       } catch {
@@ -791,7 +795,7 @@ export function StudentReportCard({
   const activeExam: ExamReportCard = useMemo(() => {
     const found = exams.find((e) => e.examName === selectedExamCode);
     if (found) return found;
-    const tabMeta = EXAM_TABS.find((t) => t.code === selectedExamCode);
+    const tabMeta = examTabs.find((t) => t.code === selectedExamCode);
     return {
       examName: selectedExamCode,
       examFullLabel: tabMeta
@@ -915,7 +919,7 @@ export function StudentReportCard({
           </span>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          {EXAM_TABS.map((tab) => {
+          {examTabs.map((tab) => {
             const match = exams.find((e) => e.examName === tab.code);
             const hasMarks = (match?.enteredCount ?? 0) > 0;
             const isSelected = selectedExamCode === tab.code;

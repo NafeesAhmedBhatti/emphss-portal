@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { getSubjectsForClass, sortSubjectsCanonically } from "@/lib/constants";
 import { privateJson } from "@/lib/http";
+import {
+  getCurrentAcademicSession,
+  getExamOptionsForSession,
+} from "@/lib/constants";
 
 export const HALL_OF_FAME_CLASSES = [
   "1st",
@@ -123,7 +127,7 @@ export async function GET(request: Request) {
     where: { id: "main" },
     select: { currentSession: true },
   });
-  const currentSession = settings?.currentSession ?? "2026-27";
+  const currentSession = settings?.currentSession ?? getCurrentAcademicSession();
 
   // Fetch all published award rolls for Classes 1st to 10th in current session
   const allPublishedRolls = await prisma.awardRoll.findMany({
@@ -140,11 +144,12 @@ export async function GET(request: Request) {
     publishedExamSet.has(ex)
   );
 
-  // Pick requestedExam if valid (strictly U3 or T2 for Session 2026-27 Hall of Fame)
+  // Pick requestedExam if valid for the active session (U3/T2 in 2026-27; all 5 U1/U2/T1/U3/T2 from 1 Feb 2027 onwards)
+  const allowedSessionExams = getExamOptionsForSession(currentSession);
   const activeExam =
-    requestedExam && ["U3", "T2"].includes(requestedExam)
+    requestedExam && allowedSessionExams.includes(requestedExam)
       ? requestedExam
-      : publishedExams[0] || "U3";
+      : publishedExams[0] || allowedSessionExams[0] || "U3";
 
   const rollsForExam = allPublishedRolls.filter(
     (r) => r.examName === activeExam

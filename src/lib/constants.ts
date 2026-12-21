@@ -96,15 +96,67 @@ export function getCurrentIstMonth(now: Date = new Date()): string {
 }
 
 /**
- * Returns the active EMPHSS March–February academic session string
- * (e.g. Mar 2026 – Feb 2027 -> "2026-27"; Mar 2027 – Feb 2028 -> "2027-28").
+ * Returns the active EMPHSS academic session string (switches automatically on 1st February:
+ * Feb 2026 – Jan 2027 -> "2026-27"; 1 Feb 2027 – Jan 2028 -> "2027-28"; etc.).
  */
 export function getCurrentAcademicSession(now: Date = new Date()): string {
   const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
   const y = ist.getUTCFullYear();
   const m = ist.getUTCMonth() + 1; // 1..12
-  const startYear = m >= 3 ? y : y - 1;
+  const startYear = m >= 2 ? y : y - 1;
   return `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
+}
+
+/**
+ * Returns the target admission session label:
+ * - Sep–Jan (preparing for upcoming session): next session (e.g. Dec 2026 -> "2027-28")
+ * - Feb–Aug (active new session from 1st Feb): current session (e.g. 1 Feb 2027 -> "2027-28")
+ */
+export function getAdmissionSessionForDate(
+  currentSession: string,
+  now: Date = new Date()
+): string {
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  const m = ist.getUTCMonth() + 1; // 1..12
+  const match = String(currentSession || "").match(/^(\d{4})-(\d{2})$/);
+  if (!match) return getCurrentAcademicSession(now);
+  const startYear = Number.parseInt(match[1], 10);
+  if (m >= 2 && m <= 8) {
+    return currentSession;
+  }
+  const nextStart = startYear + 1;
+  return `${nextStart}-${String((nextStart + 1) % 100).padStart(2, "0")}`;
+}
+
+export const ALL_EXAM_DEFINITIONS = [
+  { code: "U1", short: "U1", label: "Unit Test 1 (U1)" },
+  { code: "U2", short: "U2", label: "Unit Test 2 (U2)" },
+  { code: "T1", short: "T1", label: "Term 1 (T1)" },
+  { code: "U3", short: "U3", label: "Unit Test 3 (U3)" },
+  { code: "T2", short: "T2", label: "Final Term 2 (T2)" },
+] as const;
+
+/**
+ * Session 2026-27 has U3 & T2 remaining; from 1st February 2027 (Session 2027-28 onwards),
+ * all 5 exams (U1, U2, T1, U3, T2) appear automatically across Award Rolls, Marks Cards & Hall of Fame.
+ */
+export function getExamOptionsForSession(
+  session: string,
+  now: Date = new Date()
+): string[] {
+  const match = String(session || "").match(/^(\d{4})-/);
+  const startYear = match ? Number.parseInt(match[1], 10) : 2026;
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  const todayIso = ist.toISOString().slice(0, 10);
+  if (startYear >= 2027 || todayIso >= "2027-02-01") {
+    return ["U1", "U2", "T1", "U3", "T2"];
+  }
+  return ["U3", "T2"];
+}
+
+export function getExamTabsForSession(session: string, now: Date = new Date()) {
+  const allowed = new Set(getExamOptionsForSession(session, now));
+  return ALL_EXAM_DEFINITIONS.filter((e) => allowed.has(e.code));
 }
 
 /**

@@ -16,12 +16,10 @@ import type {
   ClassToppersGroup,
   TopperEntry,
 } from "@/app/api/hall-of-fame/route";
-
-// Strictly the 2 remaining exams for Session 2026-27 in Hall of Fame
-const EXAM_TABS = [
-  { code: "U3", short: "U3", label: "Unit Test 3 (U3)" },
-  { code: "T2", short: "T2", label: "Final Term 2 (T2)" },
-];
+import {
+  getCurrentAcademicSession,
+  getExamTabsForSession,
+} from "@/lib/constants";
 
 function getSchoolTopperStyle(rank: 1 | 2 | 3) {
   if (rank === 1) {
@@ -89,9 +87,12 @@ function getClassTopperStyle(rank: 1 | 2 | 3) {
 }
 
 export function HallOfFameClient() {
-  const [selectedExam, setSelectedExam] = useState<string>("U3");
+  const [session, setSession] = useState(() => getCurrentAcademicSession());
+  const examTabs = getExamTabsForSession(session);
+  const [selectedExam, setSelectedExam] = useState<string>(
+    () => getExamTabsForSession(getCurrentAcademicSession())[0]?.code || "U3"
+  );
   const [loading, setLoading] = useState(true);
-  const [session, setSession] = useState("2026-27");
   const [examFullLabel, setExamFullLabel] = useState("Unit Test 3 (U3)");
   const [publishedExams, setPublishedExams] = useState<string[]>([]);
   const [overallToppers, setOverallToppers] = useState<TopperEntry[]>([]);
@@ -108,7 +109,7 @@ export function HallOfFameClient() {
         );
         const data = await res.json();
         if (!active) return;
-        setSession(data.session || "2026-27");
+        setSession(data.session || getCurrentAcademicSession());
         setExamFullLabel(data.examFullLabel || `Examination (${selectedExam})`);
         setPublishedExams(
           Array.isArray(data.publishedExams) ? data.publishedExams : []
@@ -173,7 +174,7 @@ export function HallOfFameClient() {
           {/* Action + 2-Tab Exam Switcher (U3 & T2 only) */}
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/15 bg-white/8 p-1">
-              {EXAM_TABS.map((tab) => {
+              {examTabs.map((tab) => {
                 const isSelected = selectedExam === tab.code;
                 const isPublished = publishedExams.includes(tab.code);
                 return (
