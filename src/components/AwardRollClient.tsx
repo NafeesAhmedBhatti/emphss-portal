@@ -516,8 +516,8 @@ export function AwardRollClient({
       text-align: center;
     }
     .header-title-stack h1 {
-      font: 700 19.5px/1.15 Georgia, "Times New Roman", serif;
-      letter-spacing: 0.45px;
+      font: 700 21px/1.15 "Times New Roman", Georgia, serif;
+      letter-spacing: 0.4px;
       white-space: nowrap;
       text-transform: uppercase;
       color: #000000;
@@ -1161,13 +1161,14 @@ export function AwardRollClient({
                 alt="EMPHSS Crest"
                 width={58}
                 height={58}
-                className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 object-contain"
+                className="h-11 w-11 sm:h-14 sm:w-14 shrink-0 object-contain"
               />
-              <div className="min-w-0 text-center">
+              <div className="@container min-w-0 flex-1 text-center">
                 <h2
-                  className="text-[13px] sm:text-[17px] md:text-[20px] lg:text-[22px] lg:whitespace-nowrap font-bold uppercase leading-tight tracking-[0.025em] text-black"
+                  className="font-bold uppercase leading-tight tracking-[0.02em] text-black sm:whitespace-nowrap"
                   style={{
-                    fontFamily: 'Georgia, "Times New Roman", Times, serif',
+                    fontFamily: '"Times New Roman", Georgia, Times, serif',
+                    fontSize: "clamp(11.5px, 2.65cqw, 24px)",
                   }}
                 >
                   {SCHOOL_NAME}
@@ -1178,6 +1179,7 @@ export function AwardRollClient({
                   </span>
                 </div>
               </div>
+              <div className="hidden sm:block sm:w-14 shrink-0" aria-hidden="true" />
             </div>
 
             {/* Structured Pure B&W Examination Metadata Bar */}
