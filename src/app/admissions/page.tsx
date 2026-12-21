@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Lock } from "lucide-react";
-import { prisma, withFastFallback } from "@/lib/prisma";
+import { getCachedPublicSettings } from "@/lib/public-settings";
 import { sessionForStartYear } from "@/lib/promotion";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { AdmissionEnquiryForm } from "@/components/AdmissionEnquiryForm";
 import { PrintableAdmissionFormCard } from "@/components/PrintableAdmissionFormCard";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 function getNextAdmissionSession(currentSession: string): string {
   const match = currentSession.match(/^(\d{4})-(\d{2})$/);
@@ -17,17 +17,9 @@ function getNextAdmissionSession(currentSession: string): string {
 }
 
 export default async function AdmissionsPage() {
-  const settings = await withFastFallback(
-    prisma.schoolSettings.findUnique({
-      where: { id: "main" },
-      select: { currentSession: true, admissionsOpen: true },
-    }),
-    2500,
-    null
-  );
-
-  const currentSession = settings?.currentSession ?? "2026-27";
-  const admissionsOpen = settings?.admissionsOpen ?? false;
+  const settings = await getCachedPublicSettings();
+  const currentSession = settings.currentSession;
+  const admissionsOpen = settings.admissionsOpen;
   const admissionSession = getNextAdmissionSession(currentSession);
 
   return (

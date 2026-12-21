@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma, withFastFallback } from "@/lib/prisma";
+import { getCachedPublicSettings } from "@/lib/public-settings";
 import {
   getSession,
   TEACHER_DEVICE_COOKIE_NAME,
@@ -17,14 +18,7 @@ export default async function LoginPage() {
   const [session, cookieStore, settings] = await Promise.all([
     getSession(),
     cookies(),
-    withFastFallback(
-      prisma.schoolSettings.findUnique({
-        where: { id: "main" },
-        select: { teacherRegistrationOpen: true },
-      }),
-      1500,
-      null
-    ),
+    getCachedPublicSettings(),
   ]);
 
   if (session?.role === "admin") {

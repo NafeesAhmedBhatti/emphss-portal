@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { cachedFetchJson, invalidateClientFetchCache } from "@/lib/client-fetch";
 import {
   BookOpen,
   Calendar,
@@ -54,15 +55,23 @@ export default function StudentHomeworkPanel() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      setLoading(true);
       setError("");
       try {
-        const res = await fetch("/api/homework", { cache: "no-store" });
-        const data = await res.json();
+        const data = await cachedFetchJson<{
+          items?: StudentHomeworkItem[];
+          error?: string;
+        }>("/api/homework", { ttlMs: 30_000 });
         if (cancelled) return;
-        if (!res.ok) {
-          setError(data.error || "Unable to load class homework.");
-          setItems([]);
+        if (!data) {
+          const res = await fetch("/api/homework", { cache: "no-store" });
+          const fallback = await res.json().catch(() => ({}));
+          if (cancelled) return;
+          if (!res.ok) {
+            setError(fallback.error || "Unable to load class homework.");
+            setItems([]);
+          } else {
+            setItems(Array.isArray(fallback.items) ? fallback.items : []);
+          }
         } else {
           setItems(Array.isArray(data.items) ? data.items : []);
         }
@@ -104,6 +113,7 @@ export default function StudentHomeworkPanel() {
       });
       const data = await res.json();
       if (res.ok) {
+        invalidateClientFetchCache("/api/homework");
         setItems((prev) =>
           prev.map((item) =>
             item.id === hwId

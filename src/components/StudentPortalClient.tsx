@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { cachedFetchJson } from "@/lib/client-fetch";
+import { cachedFetchJson, invalidateClientFetchCache } from "@/lib/client-fetch";
 import {
   AlertCircle,
   ArrowRight,
@@ -115,6 +115,21 @@ export function StudentPortalClient({
     return "idcard";
   });
   const [resultSubTab, setResultSubTab] = useState<"marks" | "progress">("marks");
+
+  function handleSelectStudentTab(
+    next: "idcard" | "homework" | "result" | "fees" | "certificates"
+  ) {
+    setActiveStudentTab(next);
+    if (typeof window !== "undefined") {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("tab", next);
+        window.history.replaceState(null, "", url);
+      } catch {
+        // ignore URL errors
+      }
+    }
+  }
   const [initializing, setInitializing] = useState(true);
   const [lookupMode, setLookupMode] = useState<"class_roll" | "reference_id">(
     "class_roll"
@@ -335,6 +350,7 @@ export function StudentPortalClient({
 
   async function handleLogoutStudent() {
     await fetch("/api/students/lookup", { method: "DELETE" });
+    invalidateClientFetchCache();
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("emphss_has_student");
       window.localStorage.removeItem("emphss_student_token");
@@ -469,113 +485,198 @@ export function StudentPortalClient({
   }
 
   if (student) {
-    return (
-      <div className="mx-auto max-w-2xl space-y-5">
-        <div className="no-print flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            {student.photoData && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={student.photoData}
-                alt={student.studentName}
-                className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover"
-              />
-            )}
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                Active Student • {student.referenceId}
-              </p>
-              <p className="font-heading truncate text-base font-bold text-[#0F2942]">
-                {student.studentName}
-              </p>
-            </div>
-          </div>
+    const STUDENT_TABS = [
+      {
+        id: "idcard" as const,
+        label: "ID Card",
+        hint: "Official digital card",
+        icon: CreditCard,
+      },
+      {
+        id: "homework" as const,
+        label: "Homework",
+        hint: "Daily class work",
+        icon: BookOpen,
+      },
+      {
+        id: "result" as const,
+        label: "Results",
+        hint: "Marks & progress",
+        icon: Award,
+      },
+      {
+        id: "fees" as const,
+        label: "Fees",
+        hint: "Fee card & receipts",
+        icon: Wallet,
+      },
+      {
+        id: "certificates" as const,
+        label: "Certificates",
+        hint: "Bonafide, TC & more",
+        icon: FileCheck2,
+      },
+    ];
 
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setShowCorrection((prev) => !prev);
-                setCorrMsg(null);
-              }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
-            >
-              <Edit3 className="h-3.5 w-3.5 shrink-0" />
-              <span>Correction</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleLogoutStudent}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
-            >
-              <LogOut className="h-3.5 w-3.5 shrink-0" />
-              <span>Switch ID</span>
-            </button>
+    return (
+      <div className="mx-auto max-w-3xl space-y-5">
+        {/* Clean Student Profile Hero Banner */}
+        <div className="no-print overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B1E30] via-[#0F2942] to-[#173B5E] p-4 text-white shadow-md sm:p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-white/10 shadow-sm">
+                {student.photoData ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={student.photoData}
+                    alt={student.studentName}
+                    className="h-full w-full object-cover object-top"
+                  />
+                ) : (
+                  <span className="font-heading text-base font-extrabold text-amber-300">
+                    {student.studentName.slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-md bg-amber-400/20 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">
+                    {student.referenceId}
+                  </span>
+                  <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10.5px] font-bold text-slate-200">
+                    Class {student.currentClass}
+                    {student.rollNumber ? ` • Roll ${student.rollNumber}` : ""}
+                  </span>
+                </div>
+                <h1 className="font-heading mt-1 truncate text-lg font-extrabold tracking-tight text-white sm:text-xl">
+                  {student.studentName}
+                </h1>
+                <p className="text-[11.5px] font-medium text-slate-300">
+                  Session {student.academicYear}
+                  {student.transportMode === "School Transport" && student.vehicleRoute
+                    ? ` • Bus: ${student.vehicleRoute}`
+                    : " • Local"}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCorrection((prev) => !prev);
+                  setCorrMsg(null);
+                }}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-400/15 px-3.5 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/25 active:scale-[0.98]"
+              >
+                <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                <span>Correction</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleLogoutStudent}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-bold text-white transition-colors hover:bg-white/20 active:scale-[0.98]"
+              >
+                <LogOut className="h-3.5 w-3.5 shrink-0" />
+                <span>Switch ID</span>
+              </button>
+            </div>
           </div>
         </div>
 
+        {/* Clean, Spacious, Kids-Friendly Section Navigation */}
         {!fixedMode && (
-          <div className="no-print grid grid-cols-5 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
-            <button
-              type="button"
-              onClick={() => setActiveStudentTab("idcard")}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-[9.5px] sm:text-xs font-extrabold tracking-tight sm:tracking-normal whitespace-nowrap transition-colors ${
-                activeStudentTab === "idcard"
-                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-              }`}
-            >
-              <CreditCard className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
-              <span>ID Card</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveStudentTab("homework")}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-[9.5px] sm:text-xs font-extrabold tracking-tight sm:tracking-normal whitespace-nowrap transition-colors ${
-                activeStudentTab === "homework"
-                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-              }`}
-            >
-              <BookOpen className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
-              <span>Homework</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveStudentTab("result")}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-[9.5px] sm:text-xs font-extrabold tracking-tight sm:tracking-normal whitespace-nowrap transition-colors ${
-                activeStudentTab === "result"
-                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-              }`}
-            >
-              <Award className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
-              <span>Results</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveStudentTab("fees")}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-[9.5px] sm:text-xs font-extrabold tracking-tight sm:tracking-normal whitespace-nowrap transition-colors ${
-                activeStudentTab === "fees"
-                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-              }`}
-            >
-              <Wallet className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
-              <span>Fees</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveStudentTab("certificates")}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-[9.5px] sm:text-xs font-extrabold tracking-tight sm:tracking-normal whitespace-nowrap transition-colors ${
-                activeStudentTab === "certificates"
-                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-              }`}
-            >
-              <FileCheck2 className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
-              <span>Certificates</span>
-            </button>
+          <div
+            role="tablist"
+            aria-label="Student Corner Sections"
+            className="no-print rounded-2xl border border-slate-200/90 bg-white p-2 shadow-xs"
+          >
+            {/* Mobile: Clean 3 + 2 Roomy Tile Grid (Large, Easy-to-Tap Labels) */}
+            <div className="space-y-1.5 sm:hidden">
+              <div className="grid grid-cols-3 gap-1.5">
+                {STUDENT_TABS.slice(0, 3).map((t) => {
+                  const Icon = t.icon;
+                  const active = activeStudentTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => handleSelectStudentTab(t.id)}
+                      className={`flex flex-col items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-extrabold transition-all active:scale-[0.97] ${
+                        active
+                          ? "bg-[#0F2942] text-white shadow-sm"
+                          : "bg-slate-50/90 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-4.5 w-4.5 shrink-0 ${
+                          active ? "text-amber-400" : "text-[#0F2942]/70"
+                        }`}
+                      />
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {STUDENT_TABS.slice(3).map((t) => {
+                  const Icon = t.icon;
+                  const active = activeStudentTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => handleSelectStudentTab(t.id)}
+                      className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all active:scale-[0.97] ${
+                        active
+                          ? "bg-[#0F2942] text-white shadow-sm"
+                          : "bg-slate-50/90 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          active ? "text-amber-400" : "text-[#0F2942]/70"
+                        }`}
+                      />
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Tablet & Desktop: Crisp Single-Row 5-Tab Bar */}
+            <div className="hidden grid-cols-5 gap-1.5 sm:grid">
+              {STUDENT_TABS.map((t) => {
+                const Icon = t.icon;
+                const active = activeStudentTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleSelectStudentTab(t.id)}
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold whitespace-nowrap transition-all active:scale-[0.98] ${
+                      active
+                        ? "bg-[#0F2942] text-white shadow-sm"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        active ? "text-amber-400" : "text-slate-400"
+                      }`}
+                    />
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -1230,6 +1331,11 @@ export function StudentPortalClient({
               <>
                 <Award className="h-4 w-4 text-amber-400" />
                 Check My Exam Result &amp; Marks Card
+              </>
+            ) : activeStudentTab === "certificates" ? (
+              <>
+                <FileCheck2 className="h-4 w-4 text-amber-400" />
+                Continue to Certificates
               </>
             ) : (
               <>

@@ -60,8 +60,8 @@ export function TopProgressBar() {
   if (!loading) return null;
 
   return (
-    <div className="pointer-events-none fixed top-0 right-0 left-0 z-50 h-1 overflow-hidden bg-amber-200/40">
-      <div className="h-full w-1/2 animate-[pulse_0.8s_ease-in-out_infinite] rounded-r-full bg-amber-500 shadow-sm" />
+    <div className="pointer-events-none fixed top-0 right-0 left-0 z-[60] h-[3px] overflow-hidden bg-[#0F2942]/15">
+      <div className="h-full w-2/3 animate-[pulse_0.7s_ease-in-out_infinite] rounded-r-full bg-gradient-to-r from-[#0F2942] via-amber-500 to-amber-400 shadow-xs" />
     </div>
   );
 }
