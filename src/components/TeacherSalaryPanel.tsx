@@ -557,6 +557,7 @@ export default function TeacherSalaryPanel({
     "Offline (Cash)"
   );
   const [downloadingSheet, setDownloadingSheet] = useState(false);
+  const [downloadingPunctuality, setDownloadingPunctuality] = useState(false);
   const [editingCutId, setEditingCutId] = useState<string | null>(null);
   const [editingCutVal, setEditingCutVal] = useState("");
 
@@ -1321,6 +1322,429 @@ export default function TeacherSalaryPanel({
     }
   }
 
+  // Monthly Punctuality & Leave rows (computed client-side — 0 bytes saved to Neon DB or R2)
+  const punctualityRows = staff.map((r) => {
+    const lateCount = r.adjustments.filter((a) => a.kind === "LATE_ENTRY").length;
+    const earlyCount = r.adjustments.filter((a) => a.kind === "HALF_DAY").length;
+    const fullCount =
+      r.breakdown.approvedLeaveDays +
+      r.adjustments.filter((a) => a.kind === "FULL_DAY").length;
+    const missedMins = r.adjustments
+      .filter((a) => a.kind === "LATE_ENTRY" || a.kind === "HALF_DAY")
+      .reduce((sum, a) => sum + (a.missedMinutes || 0), 0);
+    return {
+      id: r.teacher.id,
+      fullName: r.teacher.fullName,
+      roleSummary: r.teacher.roleSummary || "Faculty",
+      lateCount,
+      earlyCount,
+      fullCount,
+      missedMins,
+    };
+  });
+
+  const puncTotals = punctualityRows.reduce(
+    (acc, r) => ({
+      late: acc.late + r.lateCount,
+      early: acc.early + r.earlyCount,
+      leaves: acc.leaves + r.fullCount,
+      mins: acc.mins + r.missedMins,
+    }),
+    { late: 0, early: 0, leaves: 0, mins: 0 }
+  );
+
+  async function handleDownloadPunctualitySheet() {
+    if (punctualityRows.length === 0) return;
+    setDownloadingPunctuality(true);
+    try {
+      const ROWS_PER_PAGE = 22;
+      const pageWidth = 1240;
+      const pageHeight = 1754;
+      const rowHeight = 52;
+      const totalPages = Math.max(1, Math.ceil(punctualityRows.length / ROWS_PER_PAGE));
+
+      let loadedLogo: HTMLImageElement | null = null;
+      try {
+        const logo = new Image();
+        logo.crossOrigin = "anonymous";
+        await new Promise<void>((res, rej) => {
+          logo.onload = () => res();
+          logo.onerror = () => rej();
+          logo.src = "/emphss-crest-v3.png?v=5";
+        });
+        loadedLogo = logo;
+      } catch {
+        // ignore logo load failure
+      }
+
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+        const startIdx = pageIdx * ROWS_PER_PAGE;
+        const pageRows = punctualityRows.slice(startIdx, startIdx + ROWS_PER_PAGE);
+        const isLastPage = pageIdx === totalPages - 1;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = pageWidth;
+        canvas.height = pageHeight;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        // Crisp pure white background with formal black double border (print-friendly!)
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, pageWidth, pageHeight);
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(42, 42, pageWidth - 84, pageHeight - 84);
+
+        // Full-color EMPHSS Crest on left + centered B&W formal header
+        if (loadedLogo) {
+          ctx.drawImage(loadedLogo, 76, 66, 122, 122);
+        }
+        ctx.fillStyle = "#000000";
+        ctx.textAlign = "center";
+        ctx.font = 'bold 28px Georgia, "Times New Roman", serif';
+        ctx.fillText(
+          "ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL",
+          650,
+          108,
+          890
+        );
+        ctx.font = "bold 16px Arial, sans-serif";
+        ctx.fillText("BAWLI, SAAJ • THANA MANDI • DISTT. RAJOURI (J&K)", 650, 138, 890);
+        ctx.font = "bold 20px Arial, sans-serif";
+        ctx.fillText(
+          `STAFF PUNCTUALITY & LEAVE REGISTER — ${formatMonthTitle(billingMonth).toUpperCase()}`,
+          650,
+          174,
+          890
+        );
+
+        // Double horizontal divider
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(68, 206);
+        ctx.lineTo(1172, 206);
+        ctx.stroke();
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(68, 212);
+        ctx.lineTo(1172, 212);
+        ctx.stroke();
+
+        // Meta bar
+        ctx.font = "bold 15px Arial, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(
+          `School Timings: ${formatTime12h(schoolStart)} – ${formatTime12h(schoolEnd)}   •   Total Staff: ${punctualityRows.length}`,
+          72,
+          242
+        );
+        ctx.textAlign = "right";
+        ctx.fillText(`Page ${pageIdx + 1} of ${totalPages}`, 1168, 242);
+
+        // Table Header
+        let y = 264;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(68, y, 1104, 48);
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(68, y, 1104, 48);
+
+        ctx.fillStyle = "#000000";
+        ctx.font = "bold 16px Arial, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("#   Staff Member", 84, y + 30);
+        ctx.textAlign = "center";
+        ctx.fillText("Late", 690, y + 30);
+        ctx.fillText("Early Leave", 825, y + 30);
+        ctx.fillText("Full Leaves", 965, y + 30);
+        ctx.textAlign = "right";
+        ctx.fillText("Missed Mins", 1152, y + 30);
+        y += 48;
+
+        // Rows
+        pageRows.forEach((row, idx) => {
+          const serial = startIdx + idx + 1;
+          ctx.fillStyle = idx % 2 === 0 ? "#FFFFFF" : "#F8FAFC";
+          ctx.fillRect(68, y, 1104, rowHeight);
+          ctx.strokeStyle = "#000000";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(68, y, 1104, rowHeight);
+
+          ctx.fillStyle = "#000000";
+          ctx.textAlign = "left";
+          ctx.font = "bold 16px Arial, sans-serif";
+          ctx.fillText(`${serial}. ${row.fullName.toUpperCase()}`, 84, y + 24, 520);
+          ctx.font = "500 13px Arial, sans-serif";
+          ctx.fillStyle = "#334155";
+          ctx.fillText(row.roleSummary, 108, y + 43, 500);
+
+          ctx.fillStyle = "#000000";
+          ctx.textAlign = "center";
+          ctx.font = "bold 16px Arial, sans-serif";
+          ctx.fillText(String(row.lateCount), 690, y + 32);
+          ctx.fillText(String(row.earlyCount), 825, y + 32);
+          ctx.fillText(String(row.fullCount), 965, y + 32);
+          ctx.textAlign = "right";
+          ctx.fillText(row.missedMins > 0 ? `${row.missedMins}m` : "0m", 1152, y + 32);
+          y += rowHeight;
+        });
+
+        if (isLastPage) {
+          // Totals Row
+          ctx.fillStyle = "#F1F5F9";
+          ctx.fillRect(68, y, 1104, 52);
+          ctx.strokeStyle = "#000000";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(68, y, 1104, 52);
+
+          ctx.fillStyle = "#000000";
+          ctx.textAlign = "left";
+          ctx.font = "bold 17px Arial, sans-serif";
+          ctx.fillText(`MONTHLY TOTAL (${punctualityRows.length} STAFF)`, 84, y + 32);
+          ctx.textAlign = "center";
+          ctx.fillText(String(puncTotals.late), 690, y + 32);
+          ctx.fillText(String(puncTotals.early), 825, y + 32);
+          ctx.fillText(String(puncTotals.leaves), 965, y + 32);
+          ctx.textAlign = "right";
+          ctx.fillText(`${puncTotals.mins}m`, 1152, y + 32);
+
+          // Signature Lines
+          ctx.font = "bold 16px Arial, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText("___________________________", 84, 1625);
+          ctx.fillText("Prepared / Verified By", 120, 1654);
+          ctx.textAlign = "right";
+          ctx.fillText("___________________________", 1156, 1625);
+          ctx.fillText("Principal (EMPHSS Bawli)", 1126, 1654);
+        } else {
+          ctx.fillStyle = "#000000";
+          ctx.textAlign = "right";
+          ctx.font = "bold 15px Arial, sans-serif";
+          ctx.fillText(`Continued on Page ${pageIdx + 2} of ${totalPages} →`, 1168, 1648);
+        }
+
+        const url = canvas.toDataURL("image/jpeg", 0.93);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download =
+          totalPages > 1
+            ? `EMPHSS-Punctuality-Sheet-${billingMonth}-Page-${pageIdx + 1}-of-${totalPages}.jpg`
+            : `EMPHSS-Punctuality-Sheet-${billingMonth}.jpg`;
+        a.click();
+
+        if (!isLastPage) {
+          await new Promise((rDelay) => setTimeout(rDelay, 380));
+        }
+      }
+    } finally {
+      setDownloadingPunctuality(false);
+    }
+  }
+
+  function handlePrintPunctualitySheet() {
+    if (punctualityRows.length === 0) return;
+    const esc = (v: string | number) =>
+      String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const logoUrl = `${origin}/emphss-crest-v3.png?v=5`;
+    const rowsHtml = punctualityRows
+      .map(
+        (row, idx) => `
+          <tr>
+            <td style="text-align:center;font-weight:700;">${idx + 1}</td>
+            <td>
+              <div style="font-weight:700;font-size:11.5px;">${esc(row.fullName.toUpperCase())}</div>
+              <div style="font-size:9.5px;color:#333;">${esc(row.roleSummary)}</div>
+            </td>
+            <td style="text-align:center;font-weight:700;">${row.lateCount}</td>
+            <td style="text-align:center;font-weight:700;">${row.earlyCount}</td>
+            <td style="text-align:center;font-weight:700;">${row.fullCount}</td>
+            <td style="text-align:right;font-weight:700;">${row.missedMins > 0 ? `${row.missedMins}m` : "0m"}</td>
+          </tr>
+        `
+      )
+      .join("");
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>EMPHSS Punctuality Sheet — ${formatMonthTitle(billingMonth)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #000; background: #fff; margin: 0; padding: 0; font-size: 11px; }
+    .hdr { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 10px; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 8px; }
+    .crest { width: 62px; height: 62px; object-fit: contain; }
+    .hdr-center { text-align: center; }
+    .hdr-center h1 { margin: 0; font: bold 16px/1.2 Georgia, "Times New Roman", serif; letter-spacing: 0.4px; text-transform: uppercase; color: #000; }
+    .hdr-center .loc { margin: 2px 0 0; font-size: 9.5px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; }
+    .hdr-center .doc-title { display: inline-block; margin-top: 5px; border: 1.5px solid #000; padding: 2px 12px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; }
+    .meta { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; margin-bottom: 8px; padding: 4px 6px; border: 1px solid #000; }
+    table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; }
+    thead { display: table-header-group; }
+    tr { page-break-inside: avoid; break-inside: avoid; }
+    th, td { border: 1px solid #000; padding: 5.5px 7px; color: #000; }
+    th { font-size: 10px; font-weight: 800; text-transform: uppercase; background: #f3f4f6; }
+    tfoot td { font-weight: 800; background: #f3f4f6; border-top: 2px solid #000; }
+    .sigs { margin-top: 38px; display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; page-break-inside: avoid; }
+    .sigs span { border-top: 1.5px solid #000; padding-top: 4px; min-width: 190px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <img src="${logoUrl}" alt="EMPHSS Crest" class="crest" />
+    <div class="hdr-center">
+      <h1>English Medium Public Higher Secondary School</h1>
+      <div class="loc">Bawli, Saaj &bull; Thana Mandi &bull; Distt. Rajouri (J&amp;K)</div>
+      <div class="doc-title">Staff Punctuality &amp; Leave Register</div>
+    </div>
+    <div></div>
+  </div>
+  <div class="meta">
+    <span>MONTH: ${formatMonthTitle(billingMonth).toUpperCase()}</span>
+    <span>TIMINGS: ${formatTime12h(schoolStart)} – ${formatTime12h(schoolEnd)}</span>
+    <span>TOTAL STAFF: ${punctualityRows.length}</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:36px;text-align:center;">#</th>
+        <th style="text-align:left;">Staff Member</th>
+        <th style="width:66px;text-align:center;">Late</th>
+        <th style="width:74px;text-align:center;">Early</th>
+        <th style="width:74px;text-align:center;">Leaves</th>
+        <th style="width:86px;text-align:right;">Missed Mins</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+    <tfoot>
+      <tr>
+        <td colspan="2">MONTHLY TOTAL (${punctualityRows.length} STAFF)</td>
+        <td style="text-align:center;">${puncTotals.late}</td>
+        <td style="text-align:center;">${puncTotals.early}</td>
+        <td style="text-align:center;">${puncTotals.leaves}</td>
+        <td style="text-align:right;">${puncTotals.mins}m</td>
+      </tr>
+    </tfoot>
+  </table>
+  <div class="sigs">
+    <span>Prepared / Checked By</span>
+    <span>Principal (EMPHSS Bawli)</span>
+  </div>
+  <script>
+    window.onload = function() {
+      setTimeout(function() { window.focus(); window.print(); }, 180);
+    };
+  </script>
+</body>
+</html>`;
+
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    } else {
+      window.print();
+    }
+  }
+
+  const punctualityTableCard = (
+    <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h4 className="font-heading text-xs sm:text-sm font-extrabold text-[#0F2942]">
+            Monthly Punctuality &amp; Leave Sheet — {formatMonthTitle(billingMonth)}
+          </h4>
+          <p className="text-[11px] text-slate-500">
+            Instant browser export (uses 0 DB / 0 storage space)
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+          <button
+            type="button"
+            disabled={downloadingPunctuality || punctualityRows.length === 0}
+            onClick={handleDownloadPunctualitySheet}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-[11px] sm:text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{downloadingPunctuality ? "Exporting..." : "Download"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={punctualityRows.length === 0}
+            onClick={handlePrintPunctualitySheet}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-[11px] sm:text-xs font-extrabold text-amber-300 shadow-2xs hover:bg-[#173D61] disabled:opacity-50"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Print / PDF</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Compact Monthly Totals Strip */}
+      <div className="grid grid-cols-4 gap-1.5">
+        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-2 py-1.5 text-center">
+          <p className="text-[10px] font-bold text-amber-800 uppercase">Late</p>
+          <p className="text-sm font-extrabold text-amber-900">{puncTotals.late}</p>
+        </div>
+        <div className="rounded-xl border border-orange-200 bg-orange-50/70 px-2 py-1.5 text-center">
+          <p className="text-[10px] font-bold text-orange-800 uppercase">Early</p>
+          <p className="text-sm font-extrabold text-orange-900">{puncTotals.early}</p>
+        </div>
+        <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-2 py-1.5 text-center">
+          <p className="text-[10px] font-bold text-rose-800 uppercase">Leaves</p>
+          <p className="text-sm font-extrabold text-rose-900">{puncTotals.leaves}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-center">
+          <p className="text-[10px] font-bold text-slate-600 uppercase">Mins</p>
+          <p className="text-sm font-extrabold text-[#0F2942]">{puncTotals.mins}m</p>
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-slate-200">
+        <table className="w-full table-fixed text-[11px] sm:text-xs">
+          <thead className="bg-[#0F2942] text-white">
+            <tr>
+              <th className="w-[42%] px-2 sm:px-3 py-2 text-left">Staff</th>
+              <th className="w-[13%] px-1 sm:px-2 py-2 text-center">Late</th>
+              <th className="w-[14%] px-1 sm:px-2 py-2 text-center">Early</th>
+              <th className="w-[14%] px-1 sm:px-2 py-2 text-center">Leave</th>
+              <th className="w-[17%] px-1.5 sm:px-2.5 py-2 text-right">Mins</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {punctualityRows.map((r) => (
+              <tr key={`punc-${r.id}`} className="bg-white">
+                <td className="px-2 sm:px-3 py-2 font-bold text-[#0F2942] truncate">
+                  {r.fullName}
+                </td>
+                <td className="px-1 sm:px-2 py-2 text-center font-extrabold text-amber-700">
+                  {r.lateCount}
+                </td>
+                <td className="px-1 sm:px-2 py-2 text-center font-extrabold text-orange-700">
+                  {r.earlyCount}
+                </td>
+                <td className="px-1 sm:px-2 py-2 text-center font-extrabold text-rose-700">
+                  {r.fullCount}
+                </td>
+                <td className="px-1.5 sm:px-2.5 py-2 text-right font-bold text-slate-600">
+                  {r.missedMins > 0 ? `${r.missedMins}m` : "0m"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+
   return (
     <div className="min-w-0 space-y-4 pb-4">
       {/* Top Bar */}
@@ -1386,7 +1810,7 @@ export default function TeacherSalaryPanel({
                 : "text-slate-600 hover:bg-white"
             }`}
           >
-            Half-Day / Late
+            {caps.canSetSalary ? "Half-Day / Late" : "Punctuality Sheet"}
           </button>
           {caps.canPayPayroll && (
             <button
@@ -1839,7 +2263,11 @@ export default function TeacherSalaryPanel({
         </div>
       ) : subTab === "halfday" ? (
         <div className="space-y-4">
-          {/* Add Half-Day / Extra Leave / By-Hand Cash Form */}
+          {/* For Principal / Read-Only Monitors: show the clean downloadable Punctuality Table FIRST (they use 1-tap Mark Staff Late/Early on Monitor Desk!) */}
+          {!caps.canSetSalary && punctualityTableCard}
+
+          {/* Add Half-Day / Extra Leave Form — Shown ONLY for Admin & Fee Section (caps.canSetSalary) */}
+          {caps.canSetSalary && (
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -2120,6 +2548,7 @@ export default function TeacherSalaryPanel({
               </button>
             </div>
           </form>
+          )}
 
           {/* Compact Grouped & Filterable Recorded Entries (No endless scroll on mobile!) */}
           {(() => {
@@ -2307,62 +2736,8 @@ export default function TeacherSalaryPanel({
             );
           })()}
 
-          {/* Monthly Punctuality & Leave Table (Right inside Half-Day / Late tab!) */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">
-            <h4 className="font-heading text-xs sm:text-sm font-extrabold text-[#0F2942]">
-              Monthly Punctuality &amp; Leave Table — {formatMonthTitle(billingMonth)}
-            </h4>
-            <div className="overflow-hidden rounded-xl border border-slate-200">
-              <table className="w-full table-fixed text-[11px] sm:text-xs">
-                <thead className="bg-[#0F2942] text-white">
-                  <tr>
-                    <th className="w-[42%] px-2 sm:px-3 py-2 text-left">Staff</th>
-                    <th className="w-[13%] px-1 sm:px-2 py-2 text-center">Late</th>
-                    <th className="w-[14%] px-1 sm:px-2 py-2 text-center">Early</th>
-                    <th className="w-[14%] px-1 sm:px-2 py-2 text-center">Leave</th>
-                    <th className="w-[17%] px-1.5 sm:px-2.5 py-2 text-right">Mins</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {staff.map((r) => {
-                    const lateCount = r.adjustments.filter(
-                      (a) => a.kind === "LATE_ENTRY"
-                    ).length;
-                    const earlyCount = r.adjustments.filter(
-                      (a) => a.kind === "HALF_DAY"
-                    ).length;
-                    const fullCount =
-                      r.breakdown.approvedLeaveDays +
-                      r.adjustments.filter((a) => a.kind === "FULL_DAY").length;
-                    const missedMins = r.adjustments
-                      .filter(
-                        (a) => a.kind === "LATE_ENTRY" || a.kind === "HALF_DAY"
-                      )
-                      .reduce((sum, a) => sum + (a.missedMinutes || 0), 0);
-                    return (
-                      <tr key={`punc-${r.teacher.id}`} className="bg-white">
-                        <td className="px-2 sm:px-3 py-2 font-bold text-[#0F2942] truncate">
-                          {r.teacher.fullName}
-                        </td>
-                        <td className="px-1 sm:px-2 py-2 text-center font-extrabold text-amber-700">
-                          {lateCount}
-                        </td>
-                        <td className="px-1 sm:px-2 py-2 text-center font-extrabold text-orange-700">
-                          {earlyCount}
-                        </td>
-                        <td className="px-1 sm:px-2 py-2 text-center font-extrabold text-rose-700">
-                          {fullCount}
-                        </td>
-                        <td className="px-1.5 sm:px-2.5 py-2 text-right font-bold text-slate-600">
-                          {missedMins > 0 ? `${missedMins}m` : "0m"}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          {/* Monthly Punctuality & Leave Table (Shown below entries for Admin/Accountant; already shown at top for Principal/Monitors) */}
+          {caps.canSetSalary && punctualityTableCard}
         </div>
       ) : subTab === "cash" && caps.canPayPayroll ? (
         /* TAB: DEDICATED BY-HAND CASH / ADVANCE DESK (Mr. Aaqib Sir) */
@@ -2618,62 +2993,8 @@ export default function TeacherSalaryPanel({
             )}
           </div>
 
-          {/* Monthly Punctuality & Leave Table (Right inside Half-Day / Late tab!) */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-2.5">
-            <h4 className="font-heading text-xs sm:text-sm font-extrabold text-[#0F2942]">
-              Monthly Punctuality &amp; Leave Table — {formatMonthTitle(billingMonth)}
-            </h4>
-            <div className="overflow-hidden rounded-xl border border-slate-200">
-              <table className="w-full table-fixed text-[11px] sm:text-xs">
-                <thead className="bg-[#0F2942] text-white">
-                  <tr>
-                    <th className="w-[42%] px-2 sm:px-3 py-2 text-left">Staff</th>
-                    <th className="w-[13%] px-1 sm:px-2 py-2 text-center">Late</th>
-                    <th className="w-[14%] px-1 sm:px-2 py-2 text-center">Early</th>
-                    <th className="w-[14%] px-1 sm:px-2 py-2 text-center">Leave</th>
-                    <th className="w-[17%] px-1.5 sm:px-2.5 py-2 text-right">Mins</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {staff.map((r) => {
-                    const lateCount = r.adjustments.filter(
-                      (a) => a.kind === "LATE_ENTRY"
-                    ).length;
-                    const earlyCount = r.adjustments.filter(
-                      (a) => a.kind === "HALF_DAY"
-                    ).length;
-                    const fullCount =
-                      r.breakdown.approvedLeaveDays +
-                      r.adjustments.filter((a) => a.kind === "FULL_DAY").length;
-                    const missedMins = r.adjustments
-                      .filter(
-                        (a) => a.kind === "LATE_ENTRY" || a.kind === "HALF_DAY"
-                      )
-                      .reduce((sum, a) => sum + (a.missedMinutes || 0), 0);
-                    return (
-                      <tr key={`punc-${r.teacher.id}`} className="bg-white">
-                        <td className="px-2 sm:px-3 py-2 font-bold text-[#0F2942] truncate">
-                          {r.teacher.fullName}
-                        </td>
-                        <td className="px-1 sm:px-2 py-2 text-center font-extrabold text-amber-700">
-                          {lateCount}
-                        </td>
-                        <td className="px-1 sm:px-2 py-2 text-center font-extrabold text-orange-700">
-                          {earlyCount}
-                        </td>
-                        <td className="px-1 sm:px-2 py-2 text-center font-extrabold text-rose-700">
-                          {fullCount}
-                        </td>
-                        <td className="px-1.5 sm:px-2.5 py-2 text-right font-bold text-slate-600">
-                          {missedMins > 0 ? `${missedMins}m` : "0m"}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          {/* Monthly Punctuality & Leave Table */}
+          {punctualityTableCard}
         </div>
       ) : (
         /* TAB 3: CONSOLIDATED MONTHLY SALARY INVOICE SHEET + 1-CLICK PAY ALL (Mr. Aaqib Sir Desk) */
@@ -2688,7 +3009,9 @@ export default function TeacherSalaryPanel({
                     Consolidated Salary Sheet — {formatMonthTitle(billingMonth)}
                   </p>
                   <p className="text-[11px] text-slate-600">
-                    One click pays all staff, syncs Daily Budget, &amp; sends personal Salary Slips to every teacher&apos;s ID
+                    {caps.canPayPayroll
+                      ? "One click pays all staff, syncs Daily Budget, & sends personal Salary Slips to every teacher's ID"
+                      : "Official monthly school payroll summary — view, download JPEG, or print PDF."}
                   </p>
                 </div>
               </div>

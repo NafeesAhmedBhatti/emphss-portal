@@ -1198,9 +1198,9 @@ export function TeacherPortalClient({
             <button
               type="button"
               onClick={handleLogout}
-              className="hidden items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-600 md:inline-flex"
+              className="hidden items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 md:inline-flex"
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <LogOut className="h-3.5 w-3.5 text-amber-300" />
               <span>Logout</span>
             </button>
             <button
@@ -1807,9 +1807,9 @@ export function TeacherPortalClient({
                     setMobileMenuOpen(false);
                     handleLogout();
                   }}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-500/20 px-3 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/30"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/25"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
+                  <LogOut className="h-3.5 w-3.5 text-amber-300" />
                   Sign Out
                 </button>
               </div>
@@ -1996,22 +1996,22 @@ export function TeacherPortalClient({
                       <button
                         type="button"
                         onClick={() => setActiveTab("students")}
-                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                        className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
                         <div className="flex w-full items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-slate-500">
+                          <span className="truncate text-[11px] font-bold text-slate-500">
                             {ownClass ? "My Class" : "My Classes"}
                           </span>
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
                             <BookOpen className="h-3.5 w-3.5" />
                           </span>
                         </div>
-                        <p className="mt-1.5 truncate text-sm font-extrabold text-[#0F2942]">
+                        <p className="truncate text-[13px] sm:text-sm font-extrabold text-[#0F2942]">
                           {ownClass
                             ? `Class ${ownClass}`
                             : activeTeacher.classesTaught || "Assigned"}
                         </p>
-                        <p className="mt-0.5 text-[11px] font-bold text-sky-700">
+                        <p className="truncate text-[11px] font-bold text-sky-700">
                           {classStudentCount} Students →
                         </p>
                       </button>
@@ -2019,20 +2019,20 @@ export function TeacherPortalClient({
                       <button
                         type="button"
                         onClick={() => setActiveTab("performance")}
-                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                        className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
                         <div className="flex w-full items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-slate-500">
+                          <span className="truncate text-[11px] font-bold text-slate-500">
                             My Performance
                           </span>
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
                             <TrendingUp className="h-3.5 w-3.5" />
                           </span>
                         </div>
-                        <p className="mt-1.5 text-sm font-extrabold text-[#0F2942]">
-                          Marks &amp; Punctuality
+                        <p className="truncate text-[13px] sm:text-sm font-extrabold text-[#0F2942]">
+                          Score &amp; Rating
                         </p>
-                        <p className="mt-0.5 text-[11px] font-bold text-indigo-700">
+                        <p className="truncate text-[11px] font-bold text-indigo-700">
                           View Progress →
                         </p>
                       </button>
@@ -2040,20 +2040,20 @@ export function TeacherPortalClient({
                       <button
                         type="button"
                         onClick={() => setActiveTab("salary")}
-                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                        className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
                         <div className="flex w-full items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-slate-500">
+                          <span className="truncate text-[11px] font-bold text-slate-500">
                             My Salary
                           </span>
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
                             <Wallet className="h-3.5 w-3.5" />
                           </span>
                         </div>
-                        <p className="mt-1.5 text-sm font-extrabold text-[#0F2942]">
+                        <p className="truncate text-[13px] sm:text-sm font-extrabold text-[#0F2942]">
                           Slip &amp; Attendance
                         </p>
-                        <p className="mt-0.5 text-[11px] font-bold text-teal-700">
+                        <p className="truncate text-[11px] font-bold text-teal-700">
                           Open Salary →
                         </p>
                       </button>
@@ -2061,22 +2061,22 @@ export function TeacherPortalClient({
                       <button
                         type="button"
                         onClick={() => setActiveTab("leave")}
-                        className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
+                        className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
                       >
                         <div className="flex w-full items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-slate-500">
+                          <span className="truncate text-[11px] font-bold text-slate-500">
                             Leave Desk
                           </span>
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-700">
                             <CalendarCheck2 className="h-3.5 w-3.5" />
                           </span>
                         </div>
-                        <p className="mt-1.5 text-sm font-extrabold text-[#0F2942]">
+                        <p className="truncate text-[13px] sm:text-sm font-extrabold text-[#0F2942]">
                           {isPrincipalProfile && pendingLeavesCount > 0
-                            ? `${pendingLeavesCount} To Approve`
-                            : "Apply / Status"}
+                            ? `${pendingLeavesCount} Pending`
+                            : "Apply & Status"}
                         </p>
-                        <p className="mt-0.5 text-[11px] font-bold text-rose-700">
+                        <p className="truncate text-[11px] font-bold text-rose-700">
                           Open Leaves →
                         </p>
                       </button>

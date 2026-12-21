@@ -17,7 +17,8 @@ import {
 import { parseClassSelection } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 
-const SCHOOL_NAME = "English Medium Public Higher Secondary School, Bawli";
+const SCHOOL_NAME = "English Medium Public Higher Secondary School";
+const SCHOOL_LOCATION = "Bawli, Saaj • Thana Mandi • Distt. Rajouri (J&K)";
 const SCHOOL_CREST = "/emphss-crest-v3.png?v=5";
 
 function escapeHtml(val: string | number | null | undefined): string {
@@ -494,41 +495,80 @@ export function AwardRollClient({
       line-height: 1.3;
     }
     .sheet-header {
-      text-align: center;
-      border-bottom: 2px solid #000000;
-      padding-bottom: 6px;
       margin-bottom: 10px;
     }
-    .school-name {
-      display: flex;
+    .header-top {
+      display: grid;
+      grid-template-columns: 68px 1fr 68px;
       align-items: center;
-      justify-content: center;
-      gap: 12px;
+      gap: 10px;
+      padding-bottom: 7px;
+      border-bottom: 2.5px double #000000;
     }
-    .school-name img {
-      width: 54px;
-      height: 54px;
+    .header-crest {
+      width: 64px;
+      height: 64px;
       object-fit: contain;
-      filter: grayscale(100%);
+      filter: none !important;
+      display: block;
     }
-    .sheet-header h1 {
-      font: bold 23px/1.15 Georgia, "Times New Roman", serif;
-      white-space: nowrap;
-      letter-spacing: 0.45px;
+    .header-title-stack {
+      text-align: center;
+    }
+    .header-title-stack h1 {
+      font: 700 22px/1.12 Georgia, "Times New Roman", serif;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: #000000;
+    }
+    .header-location {
+      margin-top: 3px;
+      font: 700 9.5px/1.2 "Segoe UI", Arial, Helvetica, sans-serif;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+      color: #000000;
+    }
+    .award-badge-wrap {
+      margin-top: 5px;
+      text-align: center;
+    }
+    .award-badge {
+      display: inline-block;
+      border: 1.5px solid #000000;
+      padding: 2px 16px;
+      font: 800 11px/1.25 "Segoe UI", Arial, Helvetica, sans-serif;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      background: #ffffff;
+    }
+    .meta-bar {
+      margin-top: 7px;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      border: 1.5px solid #000000;
+      background: #ffffff;
+    }
+    .meta-cell {
+      padding: 4px 6px;
+      border-right: 1px solid #000000;
+      text-align: center;
+    }
+    .meta-cell:last-child {
+      border-right: none;
+    }
+    .meta-lbl {
+      display: block;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
       text-transform: uppercase;
     }
-    .meta-row {
-      margin-top: 4px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 6px 18px;
-      font-size: 10.5px;
-      font-weight: 700;
-    }
-    .meta-row .award-tag {
-      text-decoration: underline;
+    .meta-val {
+      display: block;
+      margin-top: 1px;
+      font-size: 11px;
       font-weight: 800;
+      text-transform: uppercase;
     }
     table {
       width: 100%;
@@ -628,17 +668,24 @@ export function AwardRollClient({
 </head>
 <body>
   <div class="sheet-header">
-    <div class="school-name">
-      <img src="${escapeHtml(new URL(SCHOOL_CREST, window.location.origin).href)}" alt="EMPHSS" />
-      <h1>${escapeHtml(SCHOOL_NAME)}</h1>
+    <div class="header-top">
+      <img class="header-crest" src="${escapeHtml(new URL(SCHOOL_CREST, window.location.origin).href)}" alt="EMPHSS Crest" />
+      <div class="header-title-stack">
+        <h1>${escapeHtml(SCHOOL_NAME)}</h1>
+        <div class="header-location">${escapeHtml(SCHOOL_LOCATION)}</div>
+        <div class="award-badge-wrap">
+          <span class="award-badge">Official Award Roll</span>
+        </div>
+      </div>
+      <div></div>
     </div>
-    <div class="meta-row">
-      <span>EXAMINATION: ${escapeHtml(examName)}</span>
-      <span>MAXIMUM MARKS: ${escapeHtml(maxMarks)}</span>
-      <span>PASS MARKS: ${escapeHtml(passMarks)}</span>
-      <span>SESSION: ${escapeHtml(sessionName)}</span>
-      <span>CLASS: ${escapeHtml(classLabel)} &bull; SECTION: ${escapeHtml(section)}</span>
-      <span class="award-tag">AWARD ROLL</span>
+    <div class="meta-bar">
+      <div class="meta-cell"><span class="meta-lbl">Class</span><span class="meta-val">${escapeHtml(classLabel)}</span></div>
+      <div class="meta-cell"><span class="meta-lbl">Section</span><span class="meta-val">${escapeHtml(section)}</span></div>
+      <div class="meta-cell"><span class="meta-lbl">Examination</span><span class="meta-val">${escapeHtml(examName)}</span></div>
+      <div class="meta-cell"><span class="meta-lbl">Session</span><span class="meta-val">${escapeHtml(sessionName)}</span></div>
+      <div class="meta-cell"><span class="meta-lbl">Max Marks</span><span class="meta-val">${escapeHtml(maxMarks)}</span></div>
+      <div class="meta-cell"><span class="meta-lbl">Pass Marks</span><span class="meta-val">${escapeHtml(passMarks)}</span></div>
     </div>
   </div>
   <table>
@@ -1112,33 +1159,89 @@ export function AwardRollClient({
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border-2 border-black bg-white p-4 text-black shadow-xs sm:p-6">
-          {/* Official Pure Black & White Sheet Header */}
-          <div className="border-b-2 border-black pb-3 text-center text-black">
-            <div className="mx-auto flex max-w-[990px] flex-col items-center justify-center gap-2 lg:flex-row lg:gap-3">
+          {/* Official Executive Monochrome Sheet Header (Full-Color School Crest + Pure Black & White Print Typography) */}
+          <div className="text-black">
+            <div className="grid grid-cols-[52px_1fr] sm:grid-cols-[68px_1fr_68px] items-center gap-3 border-b-[3px] border-double border-black pb-3">
+              {/* Full-color official EMPHSS Crest */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={SCHOOL_CREST} alt="EMPHSS" width={56} height={56}
-                className="size-12 shrink-0 object-contain grayscale sm:size-14" />
-              <div className="@container flex w-full min-w-0 max-w-[910px] justify-center">
+              <img
+                src={SCHOOL_CREST}
+                alt="EMPHSS Crest"
+                width={64}
+                height={64}
+                className="h-13 w-13 sm:h-16 sm:w-16 shrink-0 object-contain"
+              />
+              <div className="min-w-0 text-center">
                 <h2
-                  className="shrink-0 scale-x-[0.74] text-[min(20px,3.5cqw)] @min-[560px]:text-[min(24px,2.63cqw)] whitespace-nowrap font-bold uppercase leading-tight text-black @min-[560px]:scale-x-100"
+                  className="text-[15px] sm:text-[21px] md:text-[24px] font-bold uppercase leading-tight tracking-[0.03em] text-black"
                   style={{
-                    fontFamily: '"Times New Roman", Times, serif',
-                    letterSpacing: "0.012em",
+                    fontFamily: 'Georgia, "Times New Roman", Times, serif',
                   }}
                 >
                   {SCHOOL_NAME}
                 </h2>
+                <p className="mt-0.5 text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-[0.12em] text-black">
+                  {SCHOOL_LOCATION}
+                </p>
+                <div className="mt-2">
+                  <span className="inline-block border-[1.5px] border-black bg-white px-4 py-0.5 text-[10.5px] sm:text-[11px] font-extrabold uppercase tracking-[0.16em] text-black">
+                    Official Award Roll
+                  </span>
+                </div>
               </div>
+              <div className="hidden sm:block" aria-hidden="true" />
             </div>
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[11px] font-bold text-black sm:text-xs">
-              <span>EXAMINATION: {examName}</span>
-              <span>MAXIMUM MARKS: {maxMarks}</span>
-              <span>PASS MARKS: {passMarks}</span>
-              <span>SESSION: {sessionName}</span>
-              <span>
-                CLASS: {classLabel} • SECTION: {section}
-              </span>
-              <span className="font-extrabold text-black underline">AWARD ROLL</span>
+
+            {/* Structured Pure B&W Examination Metadata Bar */}
+            <div className="mt-2.5 grid grid-cols-3 sm:grid-cols-6 border-[1.5px] border-black bg-white text-center text-black">
+              <div className="border-b sm:border-b-0 border-r border-black px-2 py-1.5">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                  Class
+                </span>
+                <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
+                  {classLabel}
+                </span>
+              </div>
+              <div className="border-b sm:border-b-0 border-r border-black px-2 py-1.5">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                  Section
+                </span>
+                <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
+                  {section}
+                </span>
+              </div>
+              <div className="border-b sm:border-b-0 sm:border-r border-black px-2 py-1.5">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                  Examination
+                </span>
+                <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
+                  {examName}
+                </span>
+              </div>
+              <div className="border-r border-black px-2 py-1.5">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                  Session
+                </span>
+                <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
+                  {sessionName}
+                </span>
+              </div>
+              <div className="border-r border-black px-2 py-1.5">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                  Max Marks
+                </span>
+                <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
+                  {maxMarks}
+                </span>
+              </div>
+              <div className="px-2 py-1.5">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                  Pass Marks
+                </span>
+                <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
+                  {passMarks}
+                </span>
+              </div>
             </div>
           </div>
 
