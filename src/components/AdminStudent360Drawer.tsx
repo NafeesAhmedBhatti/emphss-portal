@@ -251,7 +251,14 @@ function StudentDetails({
   const totalPendingDues = data
     ? data.feeSummary.totalDue + (data.admission?.admissionDue || 0)
     : 0;
-  const feesCleared = totalPendingDues === 0;
+  const hasFeePlan = Boolean(
+    data &&
+      (data.feeSummary.totalBilled > 0 ||
+        data.feeSummary.totalPaid > 0 ||
+        data.feeSummary.payments.length > 0 ||
+        (data.admission?.admissionDue || 0) > 0)
+  );
+  const feesCleared = hasFeePlan && totalPendingDues === 0;
   const feePaidPct =
     data && data.feeSummary.totalBilled > 0
       ? Math.min(
@@ -318,7 +325,13 @@ function StudentDetails({
                     <h3 className="font-heading mt-1 text-base leading-snug font-extrabold text-white sm:text-lg">
                       {data.student.studentName}
                     </h3>
-                    <p className="text-[11px] font-medium text-slate-300">
+                    <p className="text-[11px] font-medium text-slate-200">
+                      S/D of {data.student.fatherName} •{" "}
+                      {data.student.transportMode === "School Bus"
+                        ? `Van${data.student.vehicleRoute ? ` (${data.student.vehicleRoute})` : ""}`
+                        : "Local"}
+                    </p>
+                    <p className="text-[10.5px] font-medium text-slate-300">
                       Session {data.student.academicYear} • {data.student.status}
                     </p>
                   </div>
@@ -339,20 +352,26 @@ function StudentDetails({
                   type="button"
                   onClick={() => setTab("fees")}
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-extrabold transition-colors ${
-                    feesCleared
-                      ? "bg-emerald-400/20 text-emerald-200 hover:bg-emerald-400/30"
-                      : "bg-rose-500/25 text-rose-200 hover:bg-rose-500/35"
+                    !hasFeePlan
+                      ? "bg-white/15 text-slate-200 hover:bg-white/25"
+                      : feesCleared
+                        ? "bg-emerald-400/20 text-emerald-200 hover:bg-emerald-400/30"
+                        : "bg-rose-500/25 text-rose-200 hover:bg-rose-500/35"
                   }`}
                 >
-                  {feesCleared ? (
+                  {!hasFeePlan ? (
+                    <Wallet className="h-3.5 w-3.5 text-amber-300" />
+                  ) : feesCleared ? (
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
                   ) : (
                     <AlertCircle className="h-3.5 w-3.5 text-rose-300" />
                   )}
                   <span>
-                    {feesCleared
-                      ? "Fees Cleared (₹0 Due)"
-                      : `Pending Dues: ₹${totalPendingDues.toLocaleString("en-IN")}`}
+                    {!hasFeePlan
+                      ? "Fee Plan Not Set"
+                      : feesCleared
+                        ? "Fees Cleared (₹0 Due)"
+                        : `Pending Dues: ₹${totalPendingDues.toLocaleString("en-IN")}`}
                   </span>
                 </button>
 
@@ -456,14 +475,18 @@ function StudentDetails({
                       </div>
                       <span
                         className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
-                          feesCleared
-                            ? "bg-emerald-200/80 text-emerald-950"
-                            : "bg-rose-200/80 text-rose-950"
+                          !hasFeePlan
+                            ? "bg-slate-200 text-slate-700"
+                            : feesCleared
+                              ? "bg-emerald-200/80 text-emerald-950"
+                              : "bg-rose-200/80 text-rose-950"
                         }`}
                       >
-                        {feesCleared
-                          ? "No Pending Dues ✓"
-                          : `Due: ₹${totalPendingDues.toLocaleString("en-IN")}`}
+                        {!hasFeePlan
+                          ? "Fee Plan Not Set"
+                          : feesCleared
+                            ? "No Pending Dues ✓"
+                            : `Due: ₹${totalPendingDues.toLocaleString("en-IN")}`}
                       </span>
                     </div>
                   )}
@@ -534,27 +557,35 @@ function StudentDetails({
                 <div className="space-y-3.5 text-xs">
                   <div
                     className={`flex items-center justify-between gap-2 rounded-2xl border p-3.5 ${
-                      feesCleared
-                        ? "border-emerald-200 bg-emerald-50/75"
-                        : "border-rose-200 bg-rose-50/75"
+                      !hasFeePlan
+                        ? "border-slate-200 bg-slate-50"
+                        : feesCleared
+                          ? "border-emerald-200 bg-emerald-50/75"
+                          : "border-rose-200 bg-rose-50/75"
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      {feesCleared ? (
+                      {!hasFeePlan ? (
+                        <Wallet className="h-5 w-5 shrink-0 text-slate-500" />
+                      ) : feesCleared ? (
                         <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
                       ) : (
                         <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
                       )}
                       <div>
                         <p className="font-extrabold text-[#0F2942]">
-                          {feesCleared
-                            ? "All Fee Dues Cleared"
-                            : "Fee Dues Pending"}
+                          {!hasFeePlan
+                            ? "Fee Plan Not Set Yet"
+                            : feesCleared
+                              ? "All Fee Dues Cleared"
+                              : "Fee Dues Pending"}
                         </p>
                         <p className="text-[11px] text-slate-600">
-                          {feesCleared
-                            ? "Eligible for certificates & official clearance."
-                            : `Outstanding balance: ₹${totalPendingDues.toLocaleString("en-IN")}`}
+                          {!hasFeePlan
+                            ? "No monthly fee plan or bills have been configured for this student yet."
+                            : feesCleared
+                              ? "Eligible for certificates & official clearance."
+                              : `Outstanding balance: ₹${totalPendingDues.toLocaleString("en-IN")}`}
                         </p>
                       </div>
                     </div>
