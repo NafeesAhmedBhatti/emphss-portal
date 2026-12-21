@@ -363,19 +363,19 @@ export function AdminStudentsClient({
       </div>
 
       {/* Filters Bar */}
-      <div className="grid grid-cols-2 gap-2.5 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs sm:grid-cols-3 sm:gap-3 sm:p-4 lg:grid-cols-12">
-        <div className="relative col-span-2 sm:col-span-3 lg:col-span-3">
+      <div className="space-y-2.5 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4">
+        <div className="relative">
           <Search className="absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, ID, mobile, route..."
-            className="w-full rounded-xl border border-slate-300 py-2 pr-3 pl-9 text-xs outline-none focus:border-[#0F2942] sm:py-2.5 sm:text-sm"
+            placeholder="Search student by name, ID, father name, mobile number, or bus route..."
+            className="w-full rounded-xl border border-slate-300 py-2.5 pr-3 pl-9 text-xs outline-none focus:border-[#0F2942] sm:text-sm"
           />
         </div>
 
-        <div className="lg:col-span-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           <CustomSelect
             ariaLabel="Filter by Class"
             value={classFilter}
@@ -393,9 +393,7 @@ export function AdminStudentsClient({
               { value: PASSED_OUT_STATUS, label: "Passed Out" },
             ]}
           />
-        </div>
 
-        <div className="lg:col-span-2">
           <CustomSelect
             ariaLabel="Filter by Transport Mode"
             value={transportFilter}
@@ -410,9 +408,7 @@ export function AdminStudentsClient({
               { value: "School Transport", label: "School Transport" },
             ]}
           />
-        </div>
 
-        <div className="lg:col-span-2">
           <CustomSelect
             ariaLabel="Filter by Bus"
             value={routeFilter}
@@ -431,9 +427,7 @@ export function AdminStudentsClient({
               })),
             ]}
           />
-        </div>
 
-        <div className="lg:col-span-2">
           <CustomSelect
             ariaLabel="Filter by Status"
             value={statusFilter}
@@ -445,20 +439,20 @@ export function AdminStudentsClient({
               { value: "Pending", label: "Pending" },
             ]}
           />
-        </div>
 
-        <div className="col-span-2 sm:col-span-1 lg:col-span-1">
-          <CustomSelect
-            ariaLabel="Filter by Gender"
-            value={genderFilter}
-            onChange={setGenderFilter}
-            size="sm"
-            align="right"
-            options={[
-              { value: "All", label: "Gender" },
-              ...GENDER_OPTIONS.map((g) => ({ value: g, label: g })),
-            ]}
-          />
+          <div className="col-span-2 sm:col-span-1">
+            <CustomSelect
+              ariaLabel="Filter by Gender"
+              value={genderFilter}
+              onChange={setGenderFilter}
+              size="sm"
+              align="right"
+              options={[
+                { value: "All", label: "All Genders" },
+                ...GENDER_OPTIONS.map((g) => ({ value: g, label: g })),
+              ]}
+            />
+          </div>
         </div>
       </div>
 
