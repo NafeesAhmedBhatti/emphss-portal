@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v104 (Fast Immutable Static Asset Cache)
-const SW_VERSION = "emphss-pwa-v104";
-const STATIC_CACHE = "emphss-static-v104";
+// EMPHSS Official PWA & Push Service Worker — Version v105 (Fast Immutable Static Asset Cache)
+const SW_VERSION = "emphss-pwa-v105";
+const STATIC_CACHE = "emphss-static-v105";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -47,7 +47,16 @@ export function StudentDisciplineProgressCard({
     const qs = referenceId
       ? `&referenceId=${encodeURIComponent(referenceId)}`
       : "";
-    fetch(`/api/discipline?scope=me${qs}`, { cache: "no-store" })
+    const headers: Record<string, string> = {};
+    if (typeof window !== "undefined") {
+      try {
+        const tok = window.localStorage.getItem("emphss_student_token");
+        if (tok) headers["x-emphss-student-token"] = tok;
+      } catch {
+        // ignore storage errors
+      }
+    }
+    fetch(`/api/discipline?scope=me${qs}`, { cache: "no-store", headers })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (active) {

@@ -28,6 +28,7 @@ import { StudentDigitalFeeCard } from "@/components/StudentDigitalFeeCard";
 import StudentProgressGraph from "@/components/StudentProgressGraph";
 import StudentHomeworkPanel from "@/components/StudentHomeworkPanel";
 import StudentCertificatesSection from "@/components/StudentCertificatesSection";
+import { StudentLiveVotingBanner } from "@/components/HallOfFameVotingArena";
 import { DobPicker } from "@/components/DobPicker";
 import { CustomSelect } from "@/components/CustomSelect";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
@@ -583,6 +584,9 @@ export function StudentPortalClient({
             </div>
           </div>
         </div>
+
+        {/* Live Student of the Year Voting Banner (0px when closed) */}
+        <StudentLiveVotingBanner />
 
         {/* Sleek, Compact, Uniform Student Navigation Pills */}
         {!fixedMode && (

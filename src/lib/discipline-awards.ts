@@ -1,4 +1,25 @@
-import { CLASS_ORDER } from "@/lib/constants";
+const CLASS_ORDER = [
+  "Nursery",
+  "LKG",
+  "UKG",
+  "1st",
+  "2nd (Section A)",
+  "2nd (Section B)",
+  "3rd (Section A)",
+  "3rd (Section B)",
+  "4th",
+  "5th",
+  "6th",
+  "7th",
+  "8th (Section A)",
+  "8th (Section B)",
+  "9th",
+  "10th",
+  "11th (Arts)",
+  "11th (Medical)",
+  "12th (Arts)",
+  "12th (Medical)",
+] as const;
 
 export type AwardTrack = "SENIOR_11_12" | "MAIN_N_10";
 

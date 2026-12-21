@@ -72,8 +72,8 @@ export function HallOfFameVotingArena() {
   const [tracks, setTracks] = useState<TrackPublicPayload[]>([]);
   const [loaded, setLoaded] = useState(false);
 
-  const [classFilter, setClassFilter] = useState<string>("All");
-  const [search, setSearch] = useState<string>("");
+  const [classFilterByTrack, setClassFilterByTrack] = useState<Record<string, string>>({});
+  const [searchByTrack, setSearchByTrack] = useState<Record<string, string>>({});
   const [confirmTarget, setConfirmTarget] = useState<{
     track: AwardTrack;
     trackTitle: string;
@@ -86,9 +86,25 @@ export function HallOfFameVotingArena() {
     text: string;
   } | null>(null);
 
+  function getStudentHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {};
+    if (typeof window !== "undefined") {
+      try {
+        const tok = window.localStorage.getItem("emphss_student_token");
+        if (tok) headers["x-emphss-student-token"] = tok;
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return headers;
+  }
+
   const loadData = useCallback(async () => {
     try {
-      const res = await fetch("/api/awards/campaigns", { cache: "no-store" });
+      const res = await fetch("/api/awards/campaigns", {
+        cache: "no-store",
+        headers: getStudentHeaders(),
+      });
       if (!res.ok) return;
       const data = await res.json();
       setSessionYear(data.session || "2026-27");
@@ -111,7 +127,10 @@ export function HallOfFameVotingArena() {
     try {
       const res = await fetch("/api/awards/vote", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getStudentHeaders(),
+        },
         body: JSON.stringify({
           track: confirmTarget.track,
           nomineeStudentId: confirmTarget.nominee.id,
@@ -226,6 +245,8 @@ export function HallOfFameVotingArena() {
       {liveVotingTracks.map((tr) => {
         const isFinale = tr.activeRound === 2;
         const nominees = tr.nominees || [];
+        const classFilter = classFilterByTrack[tr.track] || "All";
+        const search = searchByTrack[tr.track] || "";
         const uniqueClasses = Array.from(
           new Set(nominees.map((n) => n.currentClass))
         );
@@ -323,7 +344,12 @@ export function HallOfFameVotingArena() {
                     <input
                       type="text"
                       value={search}
-                      onChange={(e) => setSearch(e.target.value)}
+                      onChange={(e) =>
+                        setSearchByTrack((prev) => ({
+                          ...prev,
+                          [tr.track]: e.target.value,
+                        }))
+                      }
                       placeholder="Search nominee by student name or class..."
                       className="w-full rounded-xl border border-slate-300 py-2 pr-3 pl-9 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
                     />
@@ -331,7 +357,12 @@ export function HallOfFameVotingArena() {
                   <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setClassFilter("All")}
+                      onClick={() =>
+                        setClassFilterByTrack((prev) => ({
+                          ...prev,
+                          [tr.track]: "All",
+                        }))
+                      }
                       className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
                         classFilter === "All"
                           ? "bg-[#0F2942] text-amber-300"
@@ -344,7 +375,12 @@ export function HallOfFameVotingArena() {
                       <button
                         key={cls}
                         type="button"
-                        onClick={() => setClassFilter(cls)}
+                        onClick={() =>
+                          setClassFilterByTrack((prev) => ({
+                            ...prev,
+                            [tr.track]: cls,
+                          }))
+                        }
                         className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
                           classFilter === cls
                             ? "bg-[#0F2942] text-amber-300"
@@ -552,5 +588,81 @@ export function HallOfFameVotingArena() {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Compact 1-tap banner shown inside Student Corner ONLY when Round 1 or Round 2 voting is LIVE.
+ * Renders nothing (0px) when voting is closed.
+ */
+export function StudentLiveVotingBanner() {
+  const [liveTrack, setLiveTrack] = useState<{
+    title: string;
+    activeRound: number;
+    closesAt: string | null;
+    voted: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const headers: Record<string, string> = {};
+    if (typeof window !== "undefined") {
+      try {
+        const tok = window.localStorage.getItem("emphss_student_token");
+        if (tok) headers["x-emphss-student-token"] = tok;
+      } catch {
+        // ignore
+      }
+    }
+    fetch("/api/awards/campaigns", { cache: "no-store", headers })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d || !Array.isArray(d.tracks)) return;
+        const open = d.tracks.find(
+          (t: TrackPublicPayload) =>
+            (t.status === "ROUND1_OPEN" || t.status === "ROUND2_OPEN") &&
+            (t.nominees?.length || 0) > 0
+        );
+        if (open) {
+          setLiveTrack({
+            title: open.title,
+            activeRound: open.activeRound || 1,
+            closesAt: open.closesAt || null,
+            voted: Boolean(open.myVotedNomineeId),
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!liveTrack) return null;
+
+  return (
+    <a
+      href="/hall-of-fame#voting"
+      className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-amber-400/80 bg-gradient-to-r from-[#0F2942] via-[#15395B] to-[#0F2942] px-4 py-3 text-white shadow-sm transition hover:brightness-110"
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942]">
+          <Trophy className="h-4.5 w-4.5" />
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-xs font-extrabold text-amber-300 sm:text-sm">
+            {liveTrack.activeRound === 2 ? "Grand Finale Voting LIVE" : "Round 1 Voting LIVE"} — {liveTrack.title}
+          </p>
+          <p className="truncate text-[11px] text-slate-200">
+            {liveTrack.voted
+              ? "Your vote is recorded! Tap to view finalists in Hall of Fame."
+              : `${formatCountdown(liveTrack.closesAt)} • Tap to cast your official vote in Hall of Fame`}
+          </p>
+        </div>
+      </div>
+      <span className="shrink-0 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-[#0F2942]">
+        {liveTrack.voted ? "View Arena →" : "Vote Now →"}
+      </span>
+    </a>
   );
 }
