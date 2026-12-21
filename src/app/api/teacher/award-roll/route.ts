@@ -25,7 +25,13 @@ export async function GET(request: Request) {
     return privateJson({ error: "Unauthorized." }, { status: 401 });
   }
 
-  const authz = await getAuthorizedTeacher(session);
+  const [authz, settings] = await Promise.all([
+    getAuthorizedTeacher(session),
+    prisma.schoolSettings.findUnique({
+      where: { id: "main" },
+      select: { currentSession: true },
+    }),
+  ]);
   if (!authz) {
     return privateJson(
       { error: "Please verify your Teacher Profile PIN first." },
@@ -51,9 +57,6 @@ export async function GET(request: Request) {
     );
   }
 
-  const settings = await prisma.schoolSettings.findUnique({
-    where: { id: "main" },
-  });
   const currentSession = settings?.currentSession ?? "2026-27";
 
   const [registeredStudents, manualStudents, existingRoll] = await Promise.all([
@@ -269,6 +272,7 @@ export async function POST(request: Request) {
 
     const settings = await prisma.schoolSettings.findUnique({
       where: { id: "main" },
+      select: { currentSession: true },
     });
     const currentSession = settings?.currentSession ?? "2026-27";
 

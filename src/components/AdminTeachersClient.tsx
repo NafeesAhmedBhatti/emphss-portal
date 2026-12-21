@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { useDirectoryBatch } from "./useDirectoryBatch";
+import Link from "@/components/IntentLink";
 import dynamic from "next/dynamic";
 import {
   AlertCircle,
-  Award,
   BarChart3,
   BookOpen,
   Check,
@@ -214,6 +214,15 @@ export function AdminTeachersClient({
     }
   }
 
+  const query = searchQuery.trim().toLowerCase();
+  const directory = useDirectoryBatch(
+    teachers.filter((t) => !query ||
+      [t.fullName, t.teacherCode, t.roleSummary, t.subjects, t.classesTaught]
+        .join(" ").toLowerCase().includes(query)
+    ),
+    JSON.stringify([viewTab, query])
+  );
+
   return (
     <div className="space-y-5 sm:space-y-6">
       <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:flex-row sm:items-center sm:p-6">
@@ -343,15 +352,7 @@ export function AdminTeachersClient({
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {teachers
-              .filter((t) => {
-                const q = searchQuery.trim().toLowerCase();
-                if (!q) return true;
-                return `${t.fullName} ${t.teacherCode} ${t.roleSummary} ${t.subjects} ${t.classesTaught}`
-                  .toLowerCase()
-                  .includes(q);
-              })
-              .map((t) => {
+            {directory.visible.map((t) => {
             const isExpanded = expandedId === t.id;
             const isPrincipal =
               /\bprincipal\b/i.test(t.roleSummary || "") &&
@@ -385,6 +386,7 @@ export function AdminTeachersClient({
                     {t.photoData ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
+                        loading="lazy" decoding="async" fetchPriority="low"
                         src={t.photoData}
                         alt={t.fullName}
                         className="h-full w-full object-cover"
@@ -616,6 +618,7 @@ export function AdminTeachersClient({
             );
           })}
           </div>
+          {directory.more}
         </div>
       )}
 

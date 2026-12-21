@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import { ArrowRight, Sparkles } from "lucide-react";
 
 interface HeroSliderProps {
@@ -134,7 +134,6 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
               <div className="emphss-mask-reveal-d3 mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3 lg:justify-start">
                 <Link
                   href="/student"
-                  prefetch={true}
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/25 bg-[#0F2942] px-6 py-2.5 text-sm font-extrabold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#163B5E] hover:shadow-lg active:scale-[0.98]"
                 >
                   <span>Open Student Corner</span>
@@ -143,7 +142,6 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
 
                 <Link
                   href="/school-life"
-                  prefetch={true}
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-2.5 text-sm font-extrabold text-[#0F2942] shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-300 hover:shadow-lg active:scale-[0.98]"
                 >
                   <span>Explore School Life</span>

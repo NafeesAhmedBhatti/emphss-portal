@@ -315,6 +315,7 @@ export function HallOfFameClient() {
                             {stu.photoData ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
+                                loading="lazy" decoding="async" fetchPriority="low"
                                 src={stu.photoData}
                                 alt={stu.studentName}
                                 className="h-full w-full object-cover"
@@ -475,6 +476,7 @@ export function HallOfFameClient() {
                                 {stu.photoData ? (
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <img
+                                    loading="lazy" decoding="async" fetchPriority="low"
                                     src={stu.photoData}
                                     alt={stu.studentName}
                                     className="h-full w-full object-cover"
