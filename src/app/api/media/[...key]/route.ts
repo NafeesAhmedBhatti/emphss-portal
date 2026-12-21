@@ -27,14 +27,22 @@ export async function GET(
       upstream.headers.get("content-type") || "image/jpeg";
     const contentLength = upstream.headers.get("content-length");
 
+    const isPublicNotice = key.startsWith("notices/");
+
     return new Response(upstream.body, {
       status: 200,
       headers: {
         "Content-Type": contentType,
         ...(contentLength ? { "Content-Length": contentLength } : {}),
-        // Object keys are unique per upload, so browsers may cache
-        // privately for a day; this keeps repeat views off Neon/R2.
-        "Cache-Control": "private, max-age=86400, immutable",
+        "Cache-Control": isPublicNotice
+          ? "public, max-age=604800, s-maxage=604800, stale-while-revalidate=86400"
+          : "private, max-age=86400, stale-while-revalidate=604800",
+        ...(isPublicNotice
+          ? {
+              "Vercel-CDN-Cache-Control":
+                "public, s-maxage=604800, stale-while-revalidate=86400",
+            }
+          : {}),
         "X-Content-Type-Options": "nosniff",
       },
     });

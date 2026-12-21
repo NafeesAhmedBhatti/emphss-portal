@@ -257,7 +257,7 @@ export function AdminShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    prefetch={true}
+                    prefetch={false}
                     onClick={() => {
                       setShowDeveloperProfile(false);
                       setMobileMenuOpen(false);
@@ -471,7 +471,7 @@ export function AdminShell({
                     <Link
                       key={item.href}
                       href={item.href}
-                      prefetch={true}
+                      prefetch={false}
                       onClick={() => {
                         if (pathname !== item.href) setPendingHref(item.href);
                         setShowDeveloperProfile(false);
@@ -558,7 +558,7 @@ export function AdminShell({
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={true}
+                prefetch={false}
                 onClick={() => {
                   if (pathname !== item.href) setPendingHref(item.href);
                   setShowDeveloperProfile(false);

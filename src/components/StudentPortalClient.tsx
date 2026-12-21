@@ -14,6 +14,7 @@ import {
   Clock,
   CreditCard,
   Edit3,
+  FileCheck2,
   Loader2,
   LogOut,
   RefreshCw,
@@ -103,13 +104,14 @@ export function StudentPortalClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeStudentTab, setActiveStudentTab] = useState<
-    "idcard" | "homework" | "result" | "fees"
+    "idcard" | "homework" | "result" | "fees" | "certificates"
   >(() => {
     if (fixedMode) return fixedMode;
     const t = searchParams.get("tab");
     if (t === "homework") return "homework";
     if (t === "result") return "result";
     if (t === "fees") return "fees";
+    if (t === "certificates") return "certificates";
     return "idcard";
   });
   const [resultSubTab, setResultSubTab] = useState<"marks" | "progress">("marks");
@@ -213,10 +215,14 @@ export function StudentPortalClient({
       return;
     }
     const tabParam = searchParams.get("tab");
-    if (tabParam === "result") {
+    if (tabParam === "homework") {
+      setActiveStudentTab("homework");
+    } else if (tabParam === "result") {
       setActiveStudentTab("result");
     } else if (tabParam === "fees") {
       setActiveStudentTab("fees");
+    } else if (tabParam === "certificates") {
+      setActiveStudentTab("certificates");
     } else if (tabParam === "idcard") {
       setActiveStudentTab("idcard");
     }
@@ -509,11 +515,11 @@ export function StudentPortalClient({
         </div>
 
         {!fixedMode && (
-          <div className="no-print grid grid-cols-4 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
+          <div className="no-print grid grid-cols-5 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
             <button
               type="button"
               onClick={() => setActiveStudentTab("idcard")}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1.5 py-2 sm:py-2.5 text-[10.5px] sm:text-xs font-extrabold transition-colors ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-[9.5px] sm:text-xs font-extrabold tracking-tight sm:tracking-normal whitespace-nowrap transition-colors ${
                 activeStudentTab === "idcard"
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
@@ -525,7 +531,7 @@ export function StudentPortalClient({
             <button
               type="button"
               onClick={() => setActiveStudentTab("homework")}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1.5 py-2 sm:py-2.5 text-[10.5px] sm:text-xs font-extrabold transition-colors ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-[9.5px] sm:text-xs font-extrabold tracking-tight sm:tracking-normal whitespace-nowrap transition-colors ${
                 activeStudentTab === "homework"
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
@@ -537,7 +543,7 @@ export function StudentPortalClient({
             <button
               type="button"
               onClick={() => setActiveStudentTab("result")}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1.5 py-2 sm:py-2.5 text-[10.5px] sm:text-xs font-extrabold transition-colors ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-[9.5px] sm:text-xs font-extrabold tracking-tight sm:tracking-normal whitespace-nowrap transition-colors ${
                 activeStudentTab === "result"
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
@@ -549,7 +555,7 @@ export function StudentPortalClient({
             <button
               type="button"
               onClick={() => setActiveStudentTab("fees")}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1.5 py-2 sm:py-2.5 text-[10.5px] sm:text-xs font-extrabold transition-colors ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-[9.5px] sm:text-xs font-extrabold tracking-tight sm:tracking-normal whitespace-nowrap transition-colors ${
                 activeStudentTab === "fees"
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
@@ -557,6 +563,18 @@ export function StudentPortalClient({
             >
               <Wallet className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
               <span>Fees</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveStudentTab("certificates")}
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-1 py-2 sm:px-2 sm:py-2.5 text-[9.5px] sm:text-xs font-extrabold tracking-tight sm:tracking-normal whitespace-nowrap transition-colors ${
+                activeStudentTab === "certificates"
+                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+              }`}
+            >
+              <FileCheck2 className="h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span>Certificates</span>
             </button>
           </div>
         )}
@@ -885,6 +903,8 @@ export function StudentPortalClient({
                   </p>
                 </div>
               )
+            ) : activeStudentTab === "certificates" ? (
+              <StudentCertificatesSection showRequestForm={true} />
             ) : (
               <div className="space-y-5">
                 <IdCardPreview
@@ -917,7 +937,6 @@ export function StudentPortalClient({
                     ],
                   }}
                 />
-                <StudentCertificatesSection showRequestForm={true} />
               </div>
             )}
           </>
@@ -966,9 +985,11 @@ export function StudentPortalClient({
         <div className="bg-gradient-to-r from-[#0F2942] to-[#173E63] px-6 py-6 text-center text-white">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400 text-[#0F2942] shadow-md">
             {activeStudentTab === "homework" ? (
-              <StudentHomeworkPanel />
+              <BookOpen className="h-7 w-7" />
             ) : activeStudentTab === "result" ? (
               <Award className="h-7 w-7" />
+            ) : activeStudentTab === "certificates" ? (
+              <FileCheck2 className="h-7 w-7" />
             ) : (
               <CreditCard className="h-7 w-7" />
             )}
@@ -976,11 +997,15 @@ export function StudentPortalClient({
           <h1 className="font-heading mt-3 text-xl font-bold">
             {activeStudentTab === "result"
               ? "Student Exam Result & Marks Card"
+              : activeStudentTab === "certificates"
+              ? "Official School Certificates"
               : "Student Profile & ID Card"}
           </h1>
           <p className="mt-1 text-xs text-slate-300">
             {activeStudentTab === "result"
               ? "Enter your Class & Roll No. (or Student ID) and verify your details to view & download your official EMPHSS Marks Card."
+              : activeStudentTab === "certificates"
+              ? "Verify your identity to apply for official school certificates for collection from the EMPHSS School Office."
               : "Verify your identity using Class & Roll No., Date of Birth, and Mother's Name to view your official EMPHSS ID Card."}
           </p>
         </div>

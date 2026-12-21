@@ -272,6 +272,7 @@ export async function POST(request: Request) {
       },
     });
 
+    invalidateAdminOverview();
     return privateJson(
       {
         request: {
@@ -355,15 +356,15 @@ export async function PATCH(request: Request) {
         targetValue: existing.referenceId,
         title:
           action === "issue"
-            ? `${certLabel(existing.certType)} Issued!`
+            ? `${certLabel(existing.certType)} Ready for Collection!`
             : `${certLabel(existing.certType)} Request Update`,
         message:
           action === "issue"
-            ? `Record Office has issued your ${certLabel(existing.certType)}${refNumber ? ` (Ref: ${refNumber})` : ""}. Open Student Corner → ID Card to download.`
+            ? `Your ${certLabel(existing.certType)}${refNumber ? ` (Ref: ${refNumber})` : ""} is signed and ready at the EMPHSS School Office (Record Section). Please visit school during working hours to collect your original copy.`
             : `Record Office note: ${remarks || "Please visit the Record Office for verification."}`,
         category: "GENERAL",
         senderName: reviewerName,
-        linkUrl: "/student?tab=idcard#certificates",
+        linkUrl: "/student?tab=certificates",
       });
     } catch {
       // ignore push errors
