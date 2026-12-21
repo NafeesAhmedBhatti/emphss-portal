@@ -1,5 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v84 (Auto-Updating for All Devices)
-const SW_VERSION = "emphss-pwa-v84";
+// EMPHSS Official PWA & Push Service Worker — Version v85 (Fast Immutable Static Asset Cache)
+const SW_VERSION = "emphss-pwa-v85";
+const STATIC_CACHE = "emphss-static-v85";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -10,7 +11,9 @@ self.addEventListener("activate", (event) => {
     (async () => {
       if ("caches" in self) {
         const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
+        await Promise.all(
+          keys.filter((k) => k !== STATIC_CACHE).map((k) => caches.delete(k))
+        );
       }
       await self.clients.claim();
       const windowClients = await self.clients.matchAll({
@@ -30,9 +33,32 @@ self.addEventListener("message", (event) => {
   }
 });
 
-// Required fetch handler so Chrome / Android recognizes the site as a 100% installable PWA
-self.addEventListener("fetch", () => {
-  // Always use fresh live network response so installed apps never get stuck on stale HTML
+// Cache-First ONLY for immutable Next.js static chunks & school icons so the PWA boots & switches tabs instantly.
+// All HTML pages and /api/* requests go straight to the live network (never stale data).
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  const isImmutableAsset =
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/emphss-crest") ||
+    url.pathname.endsWith(".woff2");
+
+  if (!isImmutableAsset) return;
+
+  event.respondWith(
+    caches.open(STATIC_CACHE).then(async (cache) => {
+      const cached = await cache.match(req);
+      if (cached) return cached;
+      const res = await fetch(req);
+      if (res && res.ok) {
+        cache.put(req, res.clone()).catch(() => {});
+      }
+      return res;
+    })
+  );
 });
 
 self.addEventListener("push", (event) => {

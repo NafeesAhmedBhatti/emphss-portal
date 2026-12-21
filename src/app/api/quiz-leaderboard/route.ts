@@ -1,3 +1,4 @@
+import { revalidateTag, unstable_cache } from "next/cache";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getStudentSession } from "@/lib/auth";
@@ -5,11 +6,10 @@ import { ensureCurrentQuizWeek } from "@/lib/quiz-weekly";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const weekly = await ensureCurrentQuizWeek();
-  const [stuSession, topPlayers] = await Promise.all([
-    getStudentSession(),
-    prisma.quizScore.findMany({
+const getCachedLeaderboardPublic = unstable_cache(
+  async () => {
+    const weekly = await ensureCurrentQuizWeek();
+    const topPlayers = await prisma.quizScore.findMany({
       where: { points: { gt: 0 } },
       orderBy: [{ points: "desc" }, { correctCount: "desc" }, { updatedAt: "asc" }],
       take: 15,
@@ -22,7 +22,17 @@ export async function GET() {
         attemptedCount: true,
         points: true,
       },
-    }),
+    });
+    return { weekly, topPlayers };
+  },
+  ["quiz-leaderboard-public-v1"],
+  { revalidate: 30, tags: ["quiz-leaderboard"] },
+);
+
+export async function GET() {
+  const [{ weekly, topPlayers }, stuSession] = await Promise.all([
+    getCachedLeaderboardPublic(),
+    getStudentSession(),
   ]);
 
   let myScore = null;
@@ -124,5 +134,6 @@ export async function POST(request: Request) {
     },
   });
 
+  revalidateTag("quiz-leaderboard", { expire: 0 });
   return NextResponse.json({ saved: true, myScore: updated });
 }

@@ -3,15 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Building2,
+  CalendarClock,
   CheckCircle2,
   Clock,
-  Download,
   FileCheck2,
+  Info,
   Loader2,
   Send,
   XCircle,
 } from "lucide-react";
-import { StudentCertificateModal } from "@/components/StudentCertificateModal";
 import { CustomSelect } from "@/components/CustomSelect";
 
 interface CertRequestRow {
@@ -28,7 +29,7 @@ interface CertRequestRow {
   academicYear: string;
   address: string;
   photoData: string | null;
-  certType: "bonafide" | "character" | "tc";
+  certType: "bonafide" | "character" | "tc" | "provisional" | "dob" | "nodues";
   purpose: string;
   status: "Pending" | "Issued" | "Rejected";
   refNumber: string;
@@ -46,6 +47,61 @@ function certLabel(type: string): string {
   return "Bonafide Certificate";
 }
 
+/**
+ * Computes the official school office collection date:
+ * 2 working days after the application date in IST (skipping Sundays).
+ * Example: Mon -> Wed, Fri -> Mon (skipping Sun), Sat -> Tue (skipping Sun).
+ */
+function getCollectionDateLabel(appliedIso?: string): string {
+  const baseMs = appliedIso ? Date.parse(appliedIso) : Date.now();
+  const safeMs = Number.isFinite(baseMs) ? baseMs : Date.now();
+  // Shift to IST calendar date
+  const ist = new Date(safeMs + 5.5 * 3600 * 1000);
+  const y = ist.getUTCFullYear();
+  const m = ist.getUTCMonth();
+  const d = ist.getUTCDate();
+  const cursor = new Date(Date.UTC(y, m, d));
+
+  let addedWorkingDays = 0;
+  while (addedWorkingDays < 2) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    // Skip Sunday (0)
+    if (cursor.getUTCDay() !== 0) {
+      addedWorkingDays += 1;
+    }
+  }
+
+  const weekdays = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+  ];
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+
+  const dayName = weekdays[cursor.getUTCDay()];
+  const dayNum = String(cursor.getUTCDate()).padStart(2, "0");
+  const monthName = months[cursor.getUTCMonth()];
+  const yearNum = cursor.getUTCFullYear();
+  return `${dayName}, ${dayNum} ${monthName} ${yearNum}`;
+}
+
 export default function StudentCertificatesSection({
   showRequestForm = true,
 }: {
@@ -60,8 +116,11 @@ export default function StudentCertificatesSection({
   >("bonafide");
   const [purpose, setPurpose] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
-  const [previewItem, setPreviewItem] = useState<CertRequestRow | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submittedNotice, setSubmittedNotice] = useState<{
+    certName: string;
+    pickupDate: string;
+  } | null>(null);
 
   async function load() {
     setLoading(true);
@@ -87,7 +146,8 @@ export default function StudentCertificatesSection({
   async function handleRequest(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
-    setMsg(null);
+    setErrorMsg(null);
+    setSubmittedNotice(null);
     try {
       const res = await fetch("/api/certificates", {
         method: "POST",
@@ -96,17 +156,18 @@ export default function StudentCertificatesSection({
       });
       const data = await res.json();
       if (!res.ok) {
-        setMsg({ type: "err", text: data.error || "Could not submit request." });
+        setErrorMsg(data.error || "Could not submit your application.");
       } else {
-        setMsg({
-          type: "ok",
-          text: "Request sent to Record Office (Mr. Khalid Latief)! You will be notified once issued.",
+        const createdAt = data?.request?.createdAt || new Date().toISOString();
+        setSubmittedNotice({
+          certName: certLabel(certType),
+          pickupDate: getCollectionDateLabel(createdAt),
         });
         setPurpose("");
         await load();
       }
     } catch {
-      setMsg({ type: "err", text: "Network error. Please try again." });
+      setErrorMsg("Network error. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -115,33 +176,50 @@ export default function StudentCertificatesSection({
   return (
     <section
       id="certificates"
-      className="no-print scroll-mt-20 rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs space-y-4"
+      className="no-print scroll-mt-20 space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6"
     >
-      <div className="flex items-center gap-2.5">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400">
+      {/* Header */}
+      <div className="flex items-start gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400 shadow-2xs">
           <FileCheck2 className="h-5 w-5" />
         </div>
-        <div>
-          <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-            Official Certificates (Record Office)
+        <div className="min-w-0">
+          <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+            Apply for Official Certificate
           </h2>
-          <p className="text-[11px] text-slate-500">
-            Request Bonafide, Character, TC, Provisional, DOB, or No-Dues Certificate from Mr. Khalid Latief (Record Section)
+          <p className="mt-0.5 text-xs text-slate-500">
+            Record Section (Mr. Khalid Latief) • Bonafide, Character, TC, Provisional, DOB &amp; No-Dues
           </p>
         </div>
       </div>
 
+      {/* Important Policy Strip: Physical School Collection Only */}
+      <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/75 px-3.5 py-3 text-xs text-[#0F2942]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+        <p className="leading-relaxed">
+          <span className="font-extrabold">Offline School Collection Only:</span>{" "}
+          Official certificates are{" "}
+          <span className="font-bold underline decoration-amber-400 decoration-2 underline-offset-2">
+            not issued or downloaded online
+          </span>
+          . After applying here, please visit the{" "}
+          <span className="font-bold">EMPHSS School Office</span> on the assigned
+          collection date (after 2 working days, excluding Sundays) to receive
+          your officially signed &amp; stamped copy.
+        </p>
+      </div>
+
       {loading ? (
-        <div className="py-4 text-center">
+        <div className="py-6 text-center">
           <Loader2 className="mx-auto h-5 w-5 animate-spin text-[#0F2942]" />
         </div>
       ) : !loggedIn ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-center">
           <p className="text-xs font-bold text-[#0F2942]">
-            Log in with your Student ID to request or download official certificates.
+            Log in with your Student ID to apply for official school certificates.
           </p>
           <Link
-            href="/student"
+            href="/student?tab=certificates"
             className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
           >
             Open Student Corner →
@@ -152,12 +230,12 @@ export default function StudentCertificatesSection({
           {showRequestForm && (
             <form
               onSubmit={handleRequest}
-              className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4 space-y-3"
+              className="space-y-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4"
             >
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[11px] font-extrabold text-slate-600 uppercase">
-                    Certificate Required
+                    Select Certificate
                   </label>
                   <CustomSelect
                     ariaLabel="Certificate Type"
@@ -192,128 +270,148 @@ export default function StudentCertificatesSection({
                     required
                     value={purpose}
                     onChange={(e) => setPurpose(e.target.value)}
-                    placeholder="e.g., Scholarship, Bank, Admission"
+                    placeholder="e.g., Scholarship, Bank Account, Admission"
                     className="h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] text-slate-500">
-                  Sent directly to Record Section (Mr. Khalid Latief) for verification &amp; Ref. No.
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
+                <p className="text-[11px] font-medium text-slate-500">
+                  Estimated collection date:{" "}
+                  <span className="font-bold text-[#0F2942]">
+                    {getCollectionDateLabel()}
+                  </span>
                 </p>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 shadow-xs hover:bg-[#163B5E] disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-xs transition-colors hover:bg-[#163B5E] disabled:opacity-60"
                 >
                   {submitting ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <Send className="h-3.5 w-3.5" />
                   )}
-                  <span>Send Request</span>
+                  <span>Apply for Certificate</span>
                 </button>
               </div>
 
-              {msg && (
-                <div
-                  className={`rounded-xl px-3 py-2 text-xs font-bold ${
-                    msg.type === "ok"
-                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                      : "bg-rose-50 text-rose-700 border border-rose-200"
-                  }`}
-                >
-                  {msg.text}
+              {errorMsg && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700">
+                  {errorMsg}
+                </div>
+              )}
+
+              {submittedNotice && (
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/90 p-3.5 text-[#0F2942] shadow-2xs sm:p-4">
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                    <div className="min-w-0 space-y-1.5">
+                      <p className="font-heading text-sm font-extrabold text-emerald-900">
+                        Application Submitted Successfully
+                      </p>
+                      <p className="text-xs leading-relaxed text-slate-700">
+                        Your application for{" "}
+                        <span className="font-bold text-[#0F2942]">
+                          {submittedNotice.certName}
+                        </span>{" "}
+                        has been received by the EMPHSS Record Office.
+                      </p>
+                      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs">
+                        <CalendarClock className="h-4 w-4 shrink-0 text-emerald-700" />
+                        <span className="font-medium text-slate-600">
+                          Visit School Office on or after:
+                        </span>
+                        <span className="font-extrabold text-[#0F2942]">
+                          {submittedNotice.pickupDate}
+                        </span>
+                      </div>
+                      <p className="text-[11px] font-medium text-slate-600">
+                        Please visit the school office during working hours to
+                        collect your signed &amp; stamped original certificate
+                        (certificates are not provided online).
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )}
             </form>
           )}
 
-          {/* Student's Certificate Requests & Issued Downloads */}
+          {/* Student's Certificate Application Status */}
           {items.length > 0 && (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 pt-1">
               <p className="text-[11px] font-extrabold tracking-wide text-slate-500 uppercase">
-                My Certificate Status ({items.length})
+                My Certificate Applications ({items.length})
               </p>
-              {items.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs sm:text-sm font-extrabold text-[#0F2942]">
+              {items.map((item) => {
+                const pickupDate = getCollectionDateLabel(item.createdAt);
+                return (
+                  <div
+                    key={item.id}
+                    className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[#0F2942] sm:text-sm">
                         {certLabel(item.certType)}
                       </span>
                       {item.status === "Issued" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-800">
                           <CheckCircle2 className="h-3 w-3" />
-                          Issued
+                          Ready for School Pickup
                         </span>
                       ) : item.status === "Rejected" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-700">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-rose-700">
                           <XCircle className="h-3 w-3" />
                           Action Needed
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-900">
                           <Clock className="h-3 w-3" />
-                          Pending at Record Office
+                          Applied • Processing
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
-                      Purpose: {item.purpose}
+
+                    <p className="text-[11.5px] text-slate-500">
+                      Purpose: <span className="font-semibold text-slate-700">{item.purpose}</span>
                       {item.refNumber ? ` • Ref: ${item.refNumber}` : ""}
                     </p>
+
+                    {item.status === "Pending" && (
+                      <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11.5px] text-slate-700">
+                        <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F2942]" />
+                        <span>
+                          Visit the <span className="font-bold text-[#0F2942]">EMPHSS School Office</span> on or after{" "}
+                          <span className="font-extrabold text-[#0F2942]">{pickupDate}</span>{" "}
+                          to collect your certificate. (Not issued online)
+                        </span>
+                      </div>
+                    )}
+
+                    {item.status === "Issued" && (
+                      <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11.5px] text-emerald-950">
+                        <Building2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                        <span>
+                          Your signed &amp; stamped certificate is ready at the{" "}
+                          <span className="font-bold">EMPHSS School Office (Record Section)</span>.
+                          Please visit during school hours to receive it.
+                        </span>
+                      </div>
+                    )}
+
                     {item.status === "Rejected" && item.remarks && (
-                      <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                      <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11.5px] font-semibold text-rose-700">
                         Record Office Note: {item.remarks}
                       </p>
                     )}
                   </div>
-
-                  {item.status === "Issued" && (
-                    <button
-                      type="button"
-                      onClick={() => setPreviewItem(item)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Download / Print</span>
-                    </button>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </>
-      )}
-
-      {previewItem && (
-        <StudentCertificateModal
-          student={{
-            id: previewItem.studentId,
-            referenceId: previewItem.referenceId,
-            studentName: previewItem.studentName,
-            fatherName: previewItem.fatherName,
-            motherName: previewItem.motherName,
-            gender: previewItem.gender,
-            dateOfBirth: previewItem.dateOfBirth,
-            currentClass: previewItem.currentClass,
-            rollNumber: previewItem.rollNumber,
-            academicYear: previewItem.academicYear,
-            address: previewItem.address,
-            photoData: previewItem.photoData,
-          }}
-          initialCertType={previewItem.certType}
-          initialRefNumber={previewItem.refNumber}
-          initialPurpose={previewItem.purpose}
-          initialIssueDate={previewItem.issueDate}
-          readOnlyMode={true}
-          onClose={() => setPreviewItem(null)}
-        />
       )}
     </section>
   );

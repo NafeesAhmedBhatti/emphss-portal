@@ -51,6 +51,7 @@ export function EmphssAiWidget() {
     pathname?.startsWith("/admin") || pathname?.startsWith("/teacher");
 
   useEffect(() => {
+    if (!open) return;
     let active = true;
     const pathParam = encodeURIComponent(pathname || "/");
     fetch(`/api/ai/chat?path=${pathParam}`, { cache: "no-store" })
