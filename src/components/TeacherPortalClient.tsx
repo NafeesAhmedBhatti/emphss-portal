@@ -32,9 +32,11 @@ import {
   Phone,
   Search,
   Send,
+  ShieldCheck,
   Sparkles,
   Trash2,
   TrendingUp,
+  Trophy,
   User,
   UserPlus,
   Wallet,
@@ -62,6 +64,22 @@ const PanelLoader = () => (
     <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
     Loading module...
   </div>
+);
+
+const TeacherDisciplineDesk = dynamic(
+  () =>
+    import("@/components/TeacherDisciplineDesk").then(
+      (m) => m.TeacherDisciplineDesk
+    ),
+  { ssr: false, loading: PanelLoader }
+);
+
+const AdminAwardsCenterClient = dynamic(
+  () =>
+    import("@/components/AdminAwardsCenterClient").then(
+      (m) => m.AdminAwardsCenterClient
+    ),
+  { ssr: false, loading: PanelLoader }
 );
 
 const IdCardPreview = dynamic(
@@ -333,6 +351,8 @@ export function TeacherPortalClient({
     | "students"
     | "award-roll"
     | "marks-cards"
+    | "discipline"
+    | "awards"
     | "homework"
     | "certificates"
     | "salary"
@@ -349,6 +369,8 @@ export function TeacherPortalClient({
     initialTab === "students" ||
     initialTab === "award-roll" ||
     initialTab === "marks-cards" ||
+    initialTab === "discipline" ||
+    initialTab === "awards" ||
     initialTab === "homework" ||
     initialTab === "certificates" ||
     initialTab === "salary" ||
@@ -637,7 +659,11 @@ export function TeacherPortalClient({
         (activeTab === "payroll" &&
           !/principal|fee|accountant/i.test(nextSummary)) ||
         (activeTab === "staff-performance" &&
-          !/\bprincipal\b/i.test(nextSummary))
+          !/\bprincipal\b/i.test(nextSummary)) ||
+        (activeTab === "awards" &&
+          !/\bprincipal\b/i.test(nextSummary)) ||
+        (activeTab === "discipline" &&
+          (!target.formTeacherClass || target.formTeacherClass === "None"))
       ) {
         setActiveTab("profile");
       }
@@ -1296,6 +1322,21 @@ export function TeacherPortalClient({
                 </button>
               </>
             )}
+            {activeTeacher?.formTeacherClass &&
+              activeTeacher.formTeacherClass !== "None" && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("discipline")}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                    activeTab === "discipline"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-emerald-300 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Discipline ({activeTeacher.formTeacherClass})
+                </button>
+              )}
             <button
               type="button"
               onClick={() => setActiveTab("homework")}
@@ -1434,6 +1475,23 @@ export function TeacherPortalClient({
                         Admissions
                       </button>
                     )}
+                    {isPrincipalProfile && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("awards");
+                          setOfficeMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                          activeTab === "awards"
+                            ? "bg-[#0F2942] text-amber-300"
+                            : "hover:bg-slate-100"
+                        }`}
+                      >
+                        <Trophy className="h-3.5 w-3.5 text-amber-600" />
+                        Discipline &amp; Awards
+                      </button>
+                    )}
                     {canMonitorFinance && (
                       <button
                         type="button"
@@ -1510,21 +1568,38 @@ export function TeacherPortalClient({
                       </button>
                     )}
                     {canViewAllStaffPerformance && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab("staff-performance");
-                          setMobileMenuOpen(false);
-                        }}
-                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                          activeTab === "staff-performance"
-                            ? "bg-amber-500 text-[#0F2942]"
-                            : "text-amber-200 hover:bg-white/10"
-                        }`}
-                      >
-                        <TrendingUp className="h-4 w-4 shrink-0" />
-                        <span>Staff Performance</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("staff-performance");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "staff-performance"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-amber-200 hover:bg-white/10"
+                          }`}
+                        >
+                          <TrendingUp className="h-4 w-4 shrink-0" />
+                          <span>Staff Performance</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("awards");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "awards"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-amber-200 hover:bg-white/10"
+                          }`}
+                        >
+                          <Trophy className="h-4 w-4 shrink-0" />
+                          <span>Discipline &amp; Awards</span>
+                        </button>
+                      </>
                     )}
                     {canAccessCertificates && (
                       <button
@@ -1657,6 +1732,24 @@ export function TeacherPortalClient({
                     <LayoutDashboard className="h-4 w-4 shrink-0" />
                     <span>Home (My Profile)</span>
                   </button>
+                  {activeTeacher?.formTeacherClass &&
+                    activeTeacher.formTeacherClass !== "None" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("discipline");
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                          activeTab === "discipline"
+                            ? "bg-amber-500 text-[#0F2942]"
+                            : "text-emerald-200 hover:bg-white/10"
+                        }`}
+                      >
+                        <ShieldCheck className="h-4 w-4 shrink-0" />
+                        <span>Class Discipline ({activeTeacher.formTeacherClass})</span>
+                      </button>
+                    )}
                   {!canAccessSchoolMonitor && !canMonitorFinance && (
                     <>
                       <button
@@ -2949,6 +3042,24 @@ export function TeacherPortalClient({
       {activeTab === "staff-performance" && canViewAllStaffPerformance && (
         <div className="mb-20">
           <TeacherPerformanceDashboard mode="manage" />
+        </div>
+      )}
+
+      {/* TAB: Form Teacher Monthly Discipline Rating Desk */}
+      {activeTab === "discipline" &&
+        activeTeacher?.formTeacherClass &&
+        activeTeacher.formTeacherClass !== "None" && (
+          <div className="mb-20">
+            <TeacherDisciplineDesk
+              formTeacherClass={activeTeacher.formTeacherClass}
+            />
+          </div>
+        )}
+
+      {/* TAB: Principal Private Discipline Leaderboard & Live Voting Monitor */}
+      {activeTab === "awards" && isPrincipalProfile && (
+        <div className="mb-20">
+          <AdminAwardsCenterClient readOnly />
         </div>
       )}
 

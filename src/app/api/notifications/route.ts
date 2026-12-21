@@ -110,7 +110,13 @@ export async function GET() {
       { targetType: "CLASS" }
     );
   }
-  const whereClause = { OR: orFilters };
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const whereClause = { OR: orFilters, createdAt: { gte: sevenDaysAgo } };
+
+  // Opportunistically purge expired alerts older than 7 days so DB stays spotless
+  prisma.portalNotification
+    .deleteMany({ where: { createdAt: { lt: sevenDaysAgo } } })
+    .catch(() => {});
 
   const [notifications, latestNotices] = await Promise.all([
     prisma.portalNotification.findMany({
@@ -310,6 +316,10 @@ export async function DELETE(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
+  if (searchParams.get("all") === "1") {
+    await prisma.portalNotification.deleteMany({});
+    return privateJson({ success: true, clearedAll: true });
+  }
   const id = (searchParams.get("id") || "").trim();
   if (!id) {
     return privateJson({ error: "Notification ID required." }, { status: 400 });

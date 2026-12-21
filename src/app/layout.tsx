@@ -4,7 +4,6 @@ import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import "./globals.css";
 import { TopProgressBar } from "@/components/TopProgressBar";
 import { GlobalNotificationWatcher } from "@/components/NotificationCenter";
-import { EmphssAiWidget } from "@/components/EmphssAiWidget";
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-heading",

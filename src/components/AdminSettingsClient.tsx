@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Bell,
   BellRing,
-  Bot,
   Check,
   CheckCircle2,
   Copy,
@@ -16,13 +15,13 @@ import {
   Link2,
   Loader2,
   Lock,
-  Mic,
   Pin,
   Plus,
   RefreshCw,
   Send,
   Share2,
   Trash2,
+  Trophy,
   Unlock,
   UserPlus,
   X,
@@ -104,8 +103,6 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen = true,
   initialAdmissionsOpen = false,
   initialFeeCardOpen = false,
-  initialAiEnabled = true,
-  initialVoiceEnabled = true,
   initialCorrections,
   studentOptions = [],
   teacherOptions = [],
@@ -119,8 +116,6 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen?: boolean;
   initialAdmissionsOpen?: boolean;
   initialFeeCardOpen?: boolean;
-  initialAiEnabled?: boolean;
-  initialVoiceEnabled?: boolean;
   initialCorrections: CorrectionRecord[];
   studentOptions?: {
     referenceId: string;
@@ -156,39 +151,19 @@ export function AdminSettingsClient({
     router.replace(`/admin/settings?tab=${nextTab}`, { scroll: false });
   }
 
-  // AI Assistant Controls (synced with /api/admin/ai-settings)
-  const [aiEnabled, setAiEnabled] = useState(initialAiEnabled);
-  const [voiceEnabled, setVoiceEnabled] = useState(initialVoiceEnabled);
-  const [togglingAi, setTogglingAi] = useState(false);
-  const [togglingVoice, setTogglingVoice] = useState(false);
+  const [clearingAlerts, setClearingAlerts] = useState(false);
 
-  async function handleToggleAi() {
-    setTogglingAi(true);
-    try {
-      const next = !aiEnabled;
-      const res = await fetch("/api/admin/ai-settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: next }),
-      });
-      if (res.ok) setAiEnabled(next);
-    } finally {
-      setTogglingAi(false);
+  async function handleClearAllAlerts() {
+    if (sentAlerts.length === 0) return;
+    if (!window.confirm("Clear all sent alert history? Delivered alerts on phones are not affected.")) {
+      return;
     }
-  }
-
-  async function handleToggleVoice() {
-    setTogglingVoice(true);
+    setClearingAlerts(true);
     try {
-      const next = !voiceEnabled;
-      const res = await fetch("/api/admin/ai-settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voiceEnabled: next }),
-      });
-      if (res.ok) setVoiceEnabled(next);
+      const res = await fetch("/api/notifications?all=1", { method: "DELETE" });
+      if (res.ok) setSentAlerts([]);
     } finally {
-      setTogglingVoice(false);
+      setClearingAlerts(false);
     }
   }
 
@@ -748,8 +723,8 @@ export function AdminSettingsClient({
               </div>
             </div>
 
-            {/* All 6 Portal Open/Close Switches in One Unified Grid */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {/* All Portal Open/Close Switches in Clean 2x2 Grid */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {/* 1. Student Registration Toggle */}
               <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -901,82 +876,6 @@ export function AdminSettingsClient({
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   )}
                   {teacherRegistrationOpen ? "Close" : "Open"}
-                </button>
-              </div>
-
-              {/* 5. Website AI Helper Toggle */}
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Bot
-                    className={`h-4 w-4 shrink-0 ${
-                      aiEnabled ? "text-emerald-600" : "text-slate-400"
-                    }`}
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                      Website AI Helper
-                    </p>
-                    <p
-                      className={`text-xs font-extrabold ${
-                        aiEnabled ? "text-emerald-700" : "text-slate-500"
-                      }`}
-                    >
-                      {aiEnabled ? "ON" : "OFF"}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={togglingAi}
-                  onClick={handleToggleAi}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                    aiEnabled
-                      ? "bg-rose-600 hover:bg-rose-700"
-                      : "bg-emerald-600 hover:bg-emerald-700"
-                  }`}
-                >
-                  {togglingAi && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  {aiEnabled ? "Turn Off" : "Turn On"}
-                </button>
-              </div>
-
-              {/* 6. AI Voice Questions Toggle */}
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Mic
-                    className={`h-4 w-4 shrink-0 ${
-                      voiceEnabled ? "text-emerald-600" : "text-slate-400"
-                    }`}
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                      AI Voice Questions
-                    </p>
-                    <p
-                      className={`text-xs font-extrabold ${
-                        voiceEnabled ? "text-emerald-700" : "text-slate-500"
-                      }`}
-                    >
-                      {voiceEnabled ? "ON" : "OFF"}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={togglingVoice}
-                  onClick={handleToggleVoice}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                    voiceEnabled
-                      ? "bg-rose-600 hover:bg-rose-700"
-                      : "bg-emerald-600 hover:bg-emerald-700"
-                  }`}
-                >
-                  {togglingVoice && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  {voiceEnabled ? "Turn Off" : "Turn On"}
                 </button>
               </div>
             </div>
@@ -1202,10 +1101,11 @@ export function AdminSettingsClient({
                   <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
                 </Link>
                 <Link
-                  href="/admin/ai-control"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#0F2942] hover:underline"
+                  href="/admin/awards"
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-700 hover:text-[#0F2942] hover:underline"
                 >
-                  <span>AI Activity Logs</span>
+                  <Trophy className="h-3.5 w-3.5" />
+                  <span>Discipline &amp; Voting Controls</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -1689,18 +1589,35 @@ export function AdminSettingsClient({
 
           {/* RIGHT CARD: Sent Alerts History */}
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
               <div>
                 <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
                   Sent Alerts History
                 </h2>
                 <p className="text-xs text-slate-500">
-                  View or clear recently sent school, class, and personal alerts.
+                  Old delivered alerts auto-delete after 7 days.
                 </p>
               </div>
-              <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
-                {sentAlerts.length} Sent
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+                  {sentAlerts.length} Active
+                </span>
+                {sentAlerts.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={clearingAlerts}
+                    onClick={handleClearAllAlerts}
+                    className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                  >
+                    {clearingAlerts ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3 w-3" />
+                    )}
+                    Clear All
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="mt-4 space-y-3">

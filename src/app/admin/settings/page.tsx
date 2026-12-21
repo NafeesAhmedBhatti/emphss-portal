@@ -24,10 +24,15 @@ export default async function AdminSettingsPage({
       ? rawTab
       : "controls";
 
-  const [settings, aiSettings, notices, corrections, students, teachers, sentAlerts] =
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  // Auto-clean delivered push alerts older than 7 days
+  prisma.portalNotification
+    .deleteMany({ where: { createdAt: { lt: sevenDaysAgo } } })
+    .catch(() => {});
+
+  const [settings, notices, corrections, students, teachers, sentAlerts] =
     await Promise.all([
       prisma.schoolSettings.findUnique({ where: { id: "main" } }),
-      prisma.aiSettings.findUnique({ where: { id: "main" } }),
       prisma.notice.findMany({
         orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
       }),
@@ -61,6 +66,7 @@ export default async function AdminSettingsPage({
         },
       }),
       prisma.portalNotification.findMany({
+        where: { createdAt: { gte: sevenDaysAgo } },
         orderBy: { createdAt: "desc" },
         take: 15,
       }),
@@ -120,8 +126,6 @@ export default async function AdminSettingsPage({
       initialTeacherRegistrationOpen={settings?.teacherRegistrationOpen ?? true}
       initialAdmissionsOpen={settings?.admissionsOpen ?? false}
       initialFeeCardOpen={settings?.feeCardOpen ?? false}
-      initialAiEnabled={aiSettings?.enabled ?? true}
-      initialVoiceEnabled={aiSettings?.voiceEnabled ?? true}
       initialCorrections={serializedCorrections}
       studentOptions={activeStudents}
       teacherOptions={teachers}

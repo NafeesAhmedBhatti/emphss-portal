@@ -478,22 +478,22 @@ export function TeacherLeavePanel({
                 )}
               </div>
 
-              <div className="mt-4 grid grid-cols-4 gap-2">
-                <div className="rounded-2xl bg-white/10 px-3 py-2 text-center">
-                  <p className="text-[10px] font-bold text-slate-300 uppercase">Total</p>
-                  <p className="font-heading text-lg font-extrabold text-white">{allLeaves.length}</p>
+              <div className="mt-4 grid grid-cols-4 divide-x divide-white/15 rounded-2xl border border-white/12 bg-white/8 py-2.5 text-center">
+                <div className="px-1">
+                  <p className="whitespace-nowrap text-[9.5px] font-bold text-slate-300 uppercase">Total</p>
+                  <p className="font-heading mt-0.5 text-base font-extrabold text-white sm:text-lg">{allLeaves.length}</p>
                 </div>
-                <div className="rounded-2xl bg-amber-400/20 px-3 py-2 text-center">
-                  <p className="text-[10px] font-bold text-amber-200 uppercase">Pending</p>
-                  <p className="font-heading text-lg font-extrabold text-amber-300">{pendingApprovalsCount}</p>
+                <div className="px-1">
+                  <p className="whitespace-nowrap text-[9.5px] font-bold text-amber-300 uppercase">Pending</p>
+                  <p className="font-heading mt-0.5 text-base font-extrabold text-amber-300 sm:text-lg">{pendingApprovalsCount}</p>
                 </div>
-                <div className="rounded-2xl bg-emerald-400/20 px-3 py-2 text-center">
-                  <p className="text-[10px] font-bold text-emerald-200 uppercase">Approved</p>
-                  <p className="font-heading text-lg font-extrabold text-emerald-300">{approvedCount}</p>
+                <div className="px-1">
+                  <p className="whitespace-nowrap text-[9.5px] font-bold text-emerald-300 uppercase">Approved</p>
+                  <p className="font-heading mt-0.5 text-base font-extrabold text-emerald-300 sm:text-lg">{approvedCount}</p>
                 </div>
-                <div className="rounded-2xl bg-rose-400/20 px-3 py-2 text-center">
-                  <p className="text-[10px] font-bold text-rose-200 uppercase">Rejected</p>
-                  <p className="font-heading text-lg font-extrabold text-rose-200">{rejectedCount}</p>
+                <div className="px-1">
+                  <p className="whitespace-nowrap text-[9.5px] font-bold text-slate-300 uppercase">Rejected</p>
+                  <p className="font-heading mt-0.5 text-base font-extrabold text-slate-200 sm:text-lg">{rejectedCount}</p>
                 </div>
               </div>
             </div>

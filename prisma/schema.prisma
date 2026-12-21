@@ -565,3 +565,64 @@ model TeacherSalaryInvoice {
   @@index([status])
   @@index([teacherId])
 }
+
+model StudentDisciplineRating {
+  id               String   @id @default(cuid())
+  studentId        String
+  className        String
+  session          String   @default("2026-27")
+  monthKey         String   // "YYYY-MM"
+  uniform          Int      // 1..5
+  behavior         Int      // 1..5
+  discipline       Int      // 1..5
+  regularity       Int      // 1..5
+  totalScore       Int      // 4..20
+  note             String   @default("")
+  ratedByTeacherId String?
+  ratedByName      String   @default("")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([studentId, monthKey])
+  @@index([session, className])
+  @@index([session, monthKey])
+  @@index([studentId, session])
+}
+
+model StudentOfYearCampaign {
+  id                  String    @id @default(cuid())
+  session             String    @default("2026-27")
+  track               String    // "SENIOR_11_12" | "MAIN_N_10"
+  title               String    // e.g. "Senior Wing Farewell Award (11th–12th)" | "Student of the Year (Nursery–10th)"
+  status              String    @default("DRAFT") // "DRAFT" | "ROUND1_OPEN" | "ROUND1_CLOSED" | "ROUND2_OPEN" | "ROUND2_CLOSED" | "CROWNED"
+  round1ClosesAt      DateTime?
+  round2ClosesAt      DateTime?
+  allowTeacherVotes   Boolean   @default(true)
+  teacherVoteWeight   Int       @default(3)
+  round1NomineesJson  String    @default("[]")
+  round2FinalistsJson String    @default("[]")
+  winnerStudentId     String?
+  runnerUpIdsJson     String    @default("[]")
+  announcedAt         DateTime?
+  updatedAt           DateTime  @updatedAt
+  createdAt           DateTime  @default(now())
+
+  @@unique([session, track])
+  @@index([session])
+  @@index([status])
+}
+
+model StudentOfYearVote {
+  id               String   @id @default(cuid())
+  session          String   @default("2026-27")
+  track            String   // "SENIOR_11_12" | "MAIN_N_10"
+  round            Int      // 1 | 2
+  voterType        String   // "STUDENT" | "TEACHER"
+  voterId          String   // student.id or teacher.id
+  nomineeStudentId String
+  weight           Int      @default(1) // 1 for student, 3 for teacher
+  createdAt        DateTime @default(now())
+
+  @@unique([session, track, round, voterType, voterId])
+  @@index([session, track, round, nomineeStudentId])
+}

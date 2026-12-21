@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { formatDateDMY } from "@/lib/constants";
+import { StudentDisciplineProgressCard } from "@/components/StudentDisciplineProgressCard";
 import {
   AlertCircle,
   Award,
@@ -668,9 +669,13 @@ function StudentDetails({
                 </div>
               )}
 
-              {/* TAB 3: ACADEMIC PROGRESS BAR GRAPH (Instant — 0ms Extra Fetch!) */}
+              {/* TAB 3: ACADEMIC & DISCIPLINE PROGRESS (Instant!) */}
               {data.canViewResults && activeTab === "progress" && (
                 <div className="space-y-4 text-xs">
+                  <StudentDisciplineProgressCard
+                    referenceId={data.student.referenceId}
+                    compact
+                  />
                   {progressMetrics.avgPct === null ? (
                     <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
                       <BarChart3 className="mx-auto h-7 w-7 text-slate-400" />

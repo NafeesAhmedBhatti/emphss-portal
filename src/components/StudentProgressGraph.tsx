@@ -11,6 +11,7 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
+import { StudentDisciplineProgressCard } from "@/components/StudentDisciplineProgressCard";
 
 export interface ProgressSubjectItem {
   subject: string;
@@ -544,6 +545,11 @@ export default function StudentProgressGraph({
           </div>
         </div>
       )}
+
+      {/* Discipline & Conduct Progress Card (Monthly Form Teacher Ratings — Zero Start-Month Leaks!) */}
+      <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+        <StudentDisciplineProgressCard referenceId={referenceId} />
+      </div>
     </div>
   );
 }

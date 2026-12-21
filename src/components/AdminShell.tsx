@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   Banknote,
   Bell,
-  Bot,
   CalendarCheck2,
   ClipboardList,
   Edit3,
@@ -18,6 +17,7 @@ import {
   Search,
   SlidersHorizontal,
   TrendingUp,
+  Trophy,
   UserCheck,
   UserPlus,
   Users,
@@ -36,12 +36,12 @@ const NAV_ITEMS = [
   { href: "/admin/teachers", label: "Teachers", shortLabel: "Teachers", icon: UserCheck },
   { href: "/admin/leaves", label: "Teacher Leaves", shortLabel: "Leaves", icon: CalendarCheck2 },
   { href: "/admin/award-rolls", label: "Award Rolls", shortLabel: "Results", icon: ClipboardList },
+  { href: "/admin/awards", label: "Discipline & Awards", shortLabel: "Awards", icon: Trophy },
   { href: "/admin/promotion", label: "Class Promotion", shortLabel: "Promote", icon: TrendingUp },
   { href: "/admin/finance", label: "Fees & Budget", shortLabel: "Fees", icon: Wallet },
   { href: "/admin/salary", label: "School Payroll", shortLabel: "Payroll", icon: Banknote },
   { href: "/admin/settings?tab=notices", label: "Notices & Alerts", shortLabel: "Notices", icon: Bell },
   { href: "/admin/settings?tab=controls", label: "Portal Controls", shortLabel: "Controls", icon: SlidersHorizontal },
-  { href: "/admin/ai-control", label: "AI Assistant", shortLabel: "AI", icon: Bot },
 ];
 
 const NAV_GROUPS = [
@@ -51,11 +51,11 @@ const NAV_GROUPS = [
   },
   {
     title: "Faculty & Academics",
-    items: [NAV_ITEMS[4], NAV_ITEMS[5], NAV_ITEMS[6], NAV_ITEMS[7]],
+    items: [NAV_ITEMS[4], NAV_ITEMS[5], NAV_ITEMS[6], NAV_ITEMS[7], NAV_ITEMS[8]],
   },
   {
     title: "Finance & Controls",
-    items: [NAV_ITEMS[8], NAV_ITEMS[9], NAV_ITEMS[10], NAV_ITEMS[11], NAV_ITEMS[12]],
+    items: [NAV_ITEMS[9], NAV_ITEMS[10], NAV_ITEMS[11], NAV_ITEMS[12]],
   },
 ];
 
