@@ -204,11 +204,11 @@ export function Navbar() {
           </Link>
 
           {/* Clean Serial-Wise Single-Row Desktop Navigation */}
-          <nav className="hidden shrink-0 items-center gap-1 lg:flex xl:gap-1.5">
+          <nav className="hidden shrink-0 items-center gap-0.5 lg:flex xl:gap-1">
             <Link
               href="/"
               prefetch={true}
-              className={`rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:text-sm ${
+              className={`rounded-xl px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:px-2.5 xl:text-[13px] ${
                 pathname === "/"
                   ? "bg-slate-100 text-[#0F2942]"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
@@ -220,7 +220,7 @@ export function Navbar() {
             <Link
               href="/about"
               prefetch={true}
-              className={`rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:text-sm ${
+              className={`rounded-xl px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:px-2.5 xl:text-[13px] ${
                 pathname === "/about" || pathname === "/principal"
                   ? "bg-slate-100 text-[#0F2942]"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
@@ -232,7 +232,7 @@ export function Navbar() {
             <Link
               href="/admissions"
               prefetch={false}
-              className={`shrink-0 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:text-sm ${
+              className={`shrink-0 rounded-xl px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:px-2.5 xl:text-[13px] ${
                 isActive("/admissions") || isActive("/register")
                   ? "bg-slate-100 text-[#0F2942]"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
@@ -245,7 +245,7 @@ export function Navbar() {
               <Link
                 href="/student"
                 prefetch={false}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1 text-xs font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:border-[#0F2942]/30 hover:bg-white"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pr-2.5 pl-1 text-xs font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:border-[#0F2942]/30 hover:bg-white"
                 title="Open Student Corner (ID Card, Homework, Results, Fees & Certificates)"
               >
                 {activeStudent.photoData ? (
@@ -264,7 +264,7 @@ export function Navbar() {
               <Link
                 href="/student"
                 prefetch={false}
-                className={`shrink-0 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:text-sm ${
+                className={`shrink-0 rounded-xl px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:px-2.5 xl:text-[13px] ${
                   isActive("/student") || isActive("/results")
                     ? "bg-slate-100 text-[#0F2942]"
                     : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
@@ -276,7 +276,7 @@ export function Navbar() {
 
             <Link
               href="/#notices"
-              className="shrink-0 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-50 hover:text-[#0F2942] xl:text-sm"
+              className="shrink-0 rounded-xl px-2.5 py-2 text-xs font-bold whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-50 hover:text-[#0F2942] xl:px-2.5 xl:text-[13px]"
             >
               Notices
             </Link>
@@ -284,7 +284,7 @@ export function Navbar() {
             <Link
               href="/hall-of-fame"
               prefetch={true}
-              className={`shrink-0 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:text-sm ${
+              className={`shrink-0 rounded-xl px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:px-2.5 xl:text-[13px] ${
                 isActive("/hall-of-fame")
                   ? "bg-slate-100 text-[#0F2942]"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
@@ -296,7 +296,7 @@ export function Navbar() {
             <Link
               href="/record-office"
               prefetch={false}
-              className={`shrink-0 rounded-xl px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:text-sm ${
+              className={`shrink-0 rounded-xl px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:px-2.5 xl:text-[13px] ${
                 isActive("/record-office")
                   ? "bg-slate-100 text-[#0F2942]"
                   : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
@@ -308,7 +308,7 @@ export function Navbar() {
             <Link
               href="/login"
               prefetch={false}
-              className={`ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:text-sm ${
+              className={`ml-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors xl:text-[13px] ${
                 isActive("/login") || pathname.startsWith("/teacher") || pathname.startsWith("/admin")
                   ? "border-[#0F2942] bg-[#0F2942] text-white"
                   : "border-slate-200 bg-slate-50 text-[#0F2942] hover:border-[#0F2942]/30 hover:bg-slate-100"
@@ -319,7 +319,7 @@ export function Navbar() {
             </Link>
 
             {activeStudent && (
-              <div className="ml-1 shrink-0">
+              <div className="ml-0.5 shrink-0">
                 <NotificationBellButton variant="light" />
               </div>
             )}
