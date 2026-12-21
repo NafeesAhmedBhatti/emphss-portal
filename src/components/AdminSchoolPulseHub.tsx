@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
+import { formatDateDMY } from "@/lib/constants";
 import {
   ArrowRight,
   Award,
@@ -151,7 +152,7 @@ function PendingStudentCard({
       <div className="grid grid-cols-1 gap-1.5 rounded-xl border border-slate-200/80 bg-white p-2.5 text-[11px] text-slate-700 sm:grid-cols-2">
         <p className="flex items-center gap-1.5">
           <Calendar className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-          <span>DOB: <strong>{stu.dateOfBirth}</strong> ({stu.gender})</span>
+          <span>DOB: <strong>{formatDateDMY(stu.dateOfBirth)}</strong> ({stu.gender})</span>
         </p>
         <p className="flex items-center gap-1.5">
           <Phone className="h-3.5 w-3.5 shrink-0 text-amber-600" />
@@ -756,8 +757,8 @@ export function AdminSchoolPulseHub({
                               {lv.teacherName}
                             </p>
                             <p className="text-xs font-semibold text-slate-600">
-                              {lv.leaveType} • {lv.totalDays} day(s) ({lv.fromDate}
-                              {lv.toDate !== lv.fromDate ? ` → ${lv.toDate}` : ""})
+                              {lv.leaveType} • {lv.totalDays} day(s) ({formatDateDMY(lv.fromDate)}
+                              {lv.toDate !== lv.fromDate ? ` → ${formatDateDMY(lv.toDate)}` : ""})
                             </p>
                           </div>
                           <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-800">

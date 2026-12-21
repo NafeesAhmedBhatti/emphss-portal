@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
+import { formatDateDMY } from "@/lib/constants";
 import {
   calculateHalfDayMetrics,
   calculateLateEntryMetrics,
@@ -283,8 +284,8 @@ function SalaryInvoiceModal({
         for (const h of halfDays.slice(0, 8)) {
           const line =
             h.kind === "HALF_DAY"
-              ? `• ${h.entryDate}: Half-Day left at ${formatTime12h(h.departureTime)} (${h.missedMinutes} mins missed) → -${fmt(h.deductionAmount)}${h.note ? ` (${h.note})` : ""}`
-              : `• ${h.entryDate}: Extra Full-Day Leave${h.note ? ` (${h.note})` : ""}`;
+              ? `• ${formatDateDMY(h.entryDate)}: Half-Day left at ${formatTime12h(h.departureTime)} (${h.missedMinutes} mins missed) → -${fmt(h.deductionAmount)}${h.note ? ` (${h.note})` : ""}`
+              : `• ${formatDateDMY(h.entryDate)}: Extra Full-Day Leave${h.note ? ` (${h.note})` : ""}`;
           ctx.fillText(line, 94, y);
           y += 32;
         }
@@ -420,7 +421,7 @@ function SalaryInvoiceModal({
                 <p className="font-bold text-slate-600">Deduction Log:</p>
                 {halfDays.map((h, idx) => (
                   <p key={idx} className="text-slate-600">
-                    • {h.entryDate}:{" "}
+                    • {formatDateDMY(h.entryDate)}:{" "}
                     {h.kind === "ADVANCE"
                       ? `By-Hand Cash Taken → -${fmt(h.deductionAmount)}`
                       : h.kind === "LATE_ENTRY"
@@ -899,7 +900,7 @@ export default function TeacherSalaryPanel({
                             >
                               <div className="min-w-0">
                                 <p className="font-bold text-[#0F2942]">
-                                  {a.entryDate}{" "}
+                                  {formatDateDMY(a.entryDate)}{" "}
                                   <span className="font-semibold text-slate-600">
                                     {a.kind === "BONUS"
                                       ? `• Extra Duty / Bonus (${a.recordedBy || "Aaqib Sir"})`
@@ -1401,21 +1402,19 @@ export default function TeacherSalaryPanel({
         }
         ctx.fillStyle = "#000000";
         ctx.textAlign = "center";
-        ctx.font = 'bold 28px Georgia, "Times New Roman", serif';
+        ctx.font = 'bold 26px Georgia, "Times New Roman", serif';
         ctx.fillText(
-          "ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL",
+          "ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI",
           650,
-          108,
-          890
+          120,
+          930
         );
-        ctx.font = "bold 16px Arial, sans-serif";
-        ctx.fillText("BAWLI, SAAJ • THANA MANDI • DISTT. RAJOURI (J&K)", 650, 138, 890);
         ctx.font = "bold 20px Arial, sans-serif";
         ctx.fillText(
           `STAFF PUNCTUALITY & LEAVE REGISTER — ${formatMonthTitle(billingMonth).toUpperCase()}`,
           650,
-          174,
-          890
+          164,
+          900
         );
 
         // Double horizontal divider
@@ -1600,8 +1599,7 @@ export default function TeacherSalaryPanel({
   <div class="hdr">
     <img src="${logoUrl}" alt="EMPHSS Crest" class="crest" />
     <div class="hdr-center">
-      <h1>English Medium Public Higher Secondary School</h1>
-      <div class="loc">Bawli, Saaj &bull; Thana Mandi &bull; Distt. Rajouri (J&amp;K)</div>
+      <h1>English Medium Public Higher Secondary School, Bawli</h1>
       <div class="doc-title">Staff Punctuality &amp; Leave Register</div>
     </div>
     <div></div>
@@ -2683,7 +2681,7 @@ export default function TeacherSalaryPanel({
                                 className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
                               >
                                 <div className="min-w-0">
-                                  <p className="font-bold text-[#0F2942]">{a.entryDate}</p>
+                                  <p className="font-bold text-[#0F2942]">{formatDateDMY(a.entryDate)}</p>
                                   <p className="text-[11px] text-slate-600">
                                     {a.kind === "ADVANCE"
                                       ? "By-Hand Cash Taken"
@@ -2967,7 +2965,7 @@ export default function TeacherSalaryPanel({
                         {a.kind === "BONUS" ? "Bonus / Extra Duty" : "By-Hand Cash"}
                       </span>
                       <span className="mx-1.5 text-slate-300">•</span>
-                      <span className="text-slate-600">{a.entryDate}</span>
+                      <span className="text-slate-600">{formatDateDMY(a.entryDate)}</span>
                       {a.note && <span className="ml-2 text-slate-500">({a.note})</span>}
                     </div>
                     <div className="flex items-center gap-2">

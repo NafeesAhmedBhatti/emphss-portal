@@ -17,8 +17,7 @@ import {
 import { parseClassSelection } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 
-const SCHOOL_NAME = "English Medium Public Higher Secondary School";
-const SCHOOL_LOCATION = "Bawli, Saaj • Thana Mandi • Distt. Rajouri (J&K)";
+const SCHOOL_NAME = "English Medium Public Higher Secondary School, Bawli";
 const SCHOOL_CREST = "/emphss-crest-v3.png?v=5";
 
 function escapeHtml(val: string | number | null | undefined): string {
@@ -498,33 +497,28 @@ export function AwardRollClient({
       margin-bottom: 10px;
     }
     .header-top {
-      display: grid;
-      grid-template-columns: 68px 1fr 68px;
+      display: flex;
       align-items: center;
-      gap: 10px;
+      justify-content: center;
+      gap: 12px;
       padding-bottom: 7px;
       border-bottom: 2.5px double #000000;
     }
     .header-crest {
-      width: 64px;
-      height: 64px;
+      width: 56px;
+      height: 56px;
       object-fit: contain;
       filter: none !important;
+      flex-shrink: 0;
       display: block;
     }
     .header-title-stack {
       text-align: center;
     }
     .header-title-stack h1 {
-      font: 700 22px/1.12 Georgia, "Times New Roman", serif;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-      color: #000000;
-    }
-    .header-location {
-      margin-top: 3px;
-      font: 700 9.5px/1.2 "Segoe UI", Arial, Helvetica, sans-serif;
-      letter-spacing: 1.1px;
+      font: 700 19.5px/1.15 Georgia, "Times New Roman", serif;
+      letter-spacing: 0.45px;
+      white-space: nowrap;
       text-transform: uppercase;
       color: #000000;
     }
@@ -536,7 +530,7 @@ export function AwardRollClient({
       display: inline-block;
       border: 1.5px solid #000000;
       padding: 2px 16px;
-      font: 800 11px/1.25 "Segoe UI", Arial, Helvetica, sans-serif;
+      font: 800 10.5px/1.25 "Segoe UI", Arial, Helvetica, sans-serif;
       letter-spacing: 1.6px;
       text-transform: uppercase;
       background: #ffffff;
@@ -672,12 +666,10 @@ export function AwardRollClient({
       <img class="header-crest" src="${escapeHtml(new URL(SCHOOL_CREST, window.location.origin).href)}" alt="EMPHSS Crest" />
       <div class="header-title-stack">
         <h1>${escapeHtml(SCHOOL_NAME)}</h1>
-        <div class="header-location">${escapeHtml(SCHOOL_LOCATION)}</div>
         <div class="award-badge-wrap">
           <span class="award-badge">Official Award Roll</span>
         </div>
       </div>
-      <div></div>
     </div>
     <div class="meta-bar">
       <div class="meta-cell"><span class="meta-lbl">Class</span><span class="meta-val">${escapeHtml(classLabel)}</span></div>
@@ -1159,37 +1151,33 @@ export function AwardRollClient({
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border-2 border-black bg-white p-4 text-black shadow-xs sm:p-6">
-          {/* Official Executive Monochrome Sheet Header (Full-Color School Crest + Pure Black & White Print Typography) */}
+          {/* Official Executive Monochrome Sheet Header (Full-Color School Crest + Single-Line Formal Serif Title) */}
           <div className="text-black">
-            <div className="grid grid-cols-[52px_1fr] sm:grid-cols-[68px_1fr_68px] items-center gap-3 border-b-[3px] border-double border-black pb-3">
+            <div className="flex items-center justify-center gap-2.5 sm:gap-3.5 border-b-[3px] border-double border-black pb-3">
               {/* Full-color official EMPHSS Crest */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={SCHOOL_CREST}
                 alt="EMPHSS Crest"
-                width={64}
-                height={64}
-                className="h-13 w-13 sm:h-16 sm:w-16 shrink-0 object-contain"
+                width={58}
+                height={58}
+                className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 object-contain"
               />
               <div className="min-w-0 text-center">
                 <h2
-                  className="text-[15px] sm:text-[21px] md:text-[24px] font-bold uppercase leading-tight tracking-[0.03em] text-black"
+                  className="text-[13px] sm:text-[17px] md:text-[20px] lg:text-[22px] lg:whitespace-nowrap font-bold uppercase leading-tight tracking-[0.025em] text-black"
                   style={{
                     fontFamily: 'Georgia, "Times New Roman", Times, serif',
                   }}
                 >
                   {SCHOOL_NAME}
                 </h2>
-                <p className="mt-0.5 text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-[0.12em] text-black">
-                  {SCHOOL_LOCATION}
-                </p>
-                <div className="mt-2">
-                  <span className="inline-block border-[1.5px] border-black bg-white px-4 py-0.5 text-[10.5px] sm:text-[11px] font-extrabold uppercase tracking-[0.16em] text-black">
+                <div className="mt-1.5">
+                  <span className="inline-block border-[1.5px] border-black bg-white px-4 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.16em] text-black">
                     Official Award Roll
                   </span>
                 </div>
               </div>
-              <div className="hidden sm:block" aria-hidden="true" />
             </div>
 
             {/* Structured Pure B&W Examination Metadata Bar */}

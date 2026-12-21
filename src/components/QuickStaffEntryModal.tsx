@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
+import { formatDateDMY } from "@/lib/constants";
 
 export interface StaffEntryTeacherOption {
   id: string;
@@ -189,8 +190,11 @@ export function QuickStaffEntryModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1.5 block text-[11px] font-extrabold tracking-wide text-slate-600 uppercase">
-                Date
+              <label className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold tracking-wide text-slate-600 uppercase">
+                <span>Date</span>
+                <span className="font-bold text-[#0F2942] normal-case">
+                  {formatDateDMY(entryDate)}
+                </span>
               </label>
               <input
                 type="date"

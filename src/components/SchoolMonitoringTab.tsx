@@ -22,7 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { CLASS_ORDER, formatDobDisplay, TRANSPORT_ROUTES } from "@/lib/constants";
+import { CLASS_ORDER, formatDateDMY, formatDobDisplay, TRANSPORT_ROUTES } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
@@ -453,7 +453,7 @@ export function SchoolMonitoringTab({
             </p>
           </div>
           <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-900">
-            {today ? today.date : "Today"}
+            {today ? formatDateDMY(today.date) : "Today"}
           </span>
         </div>
 

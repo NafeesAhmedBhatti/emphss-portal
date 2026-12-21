@@ -85,17 +85,36 @@ export function formatFullClassName(
 }
 
 /**
+ * Formats any ISO date string ("YYYY-MM-DD", ISO timestamp) or Date object into
+ * Indian standard "DD-MM-YYYY" (Date-Month-Year) for all visible UI, attendance,
+ * payroll, fee receipts, leaves, and printable sheets.
+ */
+export function formatDateDMY(
+  value: string | Date | null | undefined
+): string {
+  if (!value) return "—";
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return "—";
+    const dd = String(value.getDate()).padStart(2, "0");
+    const mm = String(value.getMonth() + 1).padStart(2, "0");
+    const yyyy = value.getFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+  }
+  const trimmed = String(value).trim();
+  if (!trimmed) return "—";
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/);
+  if (isoMatch) {
+    return `${isoMatch[3]}-${isoMatch[2]}-${isoMatch[1]}`;
+  }
+  return trimmed;
+}
+
+/**
  * Formats an ISO date string ("YYYY-MM-DD") into Indian standard "DD-MM-YYYY"
  * for clean display across ID Cards, Marks Cards, Admin & Teacher portals.
  */
 export function formatDobDisplay(dob: string | null | undefined): string {
-  if (!dob) return "—";
-  const trimmed = dob.trim();
-  const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (match) {
-    return `${match[3]}-${match[2]}-${match[1]}`;
-  }
-  return trimmed;
+  return formatDateDMY(dob);
 }
 
 export const PASSED_OUT_STATUS = "Passed Out";

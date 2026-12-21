@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Download, Loader2, Wallet } from "lucide-react";
+import { formatDateDMY } from "@/lib/constants";
 
 interface BillRow {
   id: string;
@@ -151,7 +152,7 @@ async function downloadReceiptJpg(
     ["Student ID", refId],
     ["Class", cls],
     ["Fee For", formatMonthTag(p.billingMonth)],
-    ["Payment Date", p.paymentDate],
+    ["Payment Date", formatDateDMY(p.paymentDate)],
     ["Payment Mode", p.paymentMode],
     ["Recorded By", p.recordedBy],
   ];
@@ -513,7 +514,7 @@ export function StudentDigitalFeeCard({
                     {r.receiptNo} • {fmt(r.amount)} ({formatMonthTag(r.billingMonth)})
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    {r.paymentDate} • {r.paymentMode} • {r.status}
+                    {formatDateDMY(r.paymentDate)} • {r.paymentMode} • {r.status}
                   </p>
                 </div>
                 <button

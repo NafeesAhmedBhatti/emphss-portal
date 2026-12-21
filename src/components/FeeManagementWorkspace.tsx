@@ -21,7 +21,7 @@ import {
 import { StudentFeeSetupPanel } from "@/components/StudentFeeSetupPanel";
 import { ReadOnlyFeeOverview } from "@/components/ReadOnlyFeeOverview";
 import { CustomSelect } from "@/components/CustomSelect";
-import { CLASS_ORDER } from "@/lib/constants";
+import { CLASS_ORDER, formatDateDMY } from "@/lib/constants";
 
 function sortClassNames(names: string[]): string[] {
   return [...names].sort((a, b) => {
@@ -201,7 +201,7 @@ function downloadReceiptHtml(
     <tr><td>Student ID</td><td>${escHtml(refId)}</td></tr>
     <tr><td>Class</td><td>${escHtml(cls)}</td></tr>
     <tr><td>Billing Month</td><td>${escHtml(p.billingMonth)}</td></tr>
-    <tr><td>Payment Date</td><td>${escHtml(p.paymentDate)}</td></tr>
+    <tr><td>Payment Date</td><td>${escHtml(formatDateDMY(p.paymentDate))}</td></tr>
     <tr><td>Payment Mode</td><td>${escHtml(p.paymentMode)}</td></tr>
     <tr><td>Amount Paid</td><td>${fmt(p.amount)}</td></tr>
     <tr><td>Recorded By</td><td>${escHtml(p.recordedBy)}</td></tr>
@@ -847,7 +847,7 @@ export function FeeManagementWorkspace({
                           {r.receiptNo} • {fmt(r.amount)} ({r.status})
                         </p>
                         <p className="text-slate-500">
-                          {r.billingMonth} • Paid {r.paymentDate} via {r.paymentMode}
+                          {r.billingMonth} • Paid {formatDateDMY(r.paymentDate)} via {r.paymentMode}
                         </p>
                       </div>
                       <button
@@ -1462,7 +1462,7 @@ export function FeeManagementWorkspace({
                           </div>
                         </div>
                         <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
-                          {monthLabel(p.billingMonth)} • {p.paymentDate} • {p.paymentMode}
+                          {monthLabel(p.billingMonth)} • {formatDateDMY(p.paymentDate)} • {p.paymentMode}
                         </p>
                         {p.reversalReason && (
                           <p className="mt-1 text-[11px] font-semibold text-rose-700">
@@ -1835,7 +1835,7 @@ export function FeeManagementWorkspace({
                           ctx.fillStyle = "#CBD5E1";
                           ctx.font = "600 15px Arial, sans-serif";
                           ctx.fillText(
-                            `Class: ${summaryClassFilter === "ALL" ? "All Classes" : `Class ${summaryClassFilter}`}   •   Date: ${new Date().toISOString().slice(0, 10)}`,
+                            `Class: ${summaryClassFilter === "ALL" ? "All Classes" : `Class ${summaryClassFilter}`}   •   Date: ${formatDateDMY(new Date())}`,
                             625,
                             148
                           );

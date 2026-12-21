@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { formatDateDMY } from "@/lib/constants";
 import {
   CalendarCheck2,
   Check,
@@ -146,8 +147,8 @@ export function AdminOverviewLivePanel({
                       </span>
                     </div>
                     <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                      {lv.fromDate}
-                      {lv.toDate !== lv.fromDate ? ` → ${lv.toDate}` : ""} ({lv.totalDays}d) •{" "}
+                      {formatDateDMY(lv.fromDate)}
+                      {lv.toDate !== lv.fromDate ? ` → ${formatDateDMY(lv.toDate)}` : ""} ({lv.totalDays}d) •{" "}
                       {lv.teacherRole}
                     </p>
                     {lv.reason && (

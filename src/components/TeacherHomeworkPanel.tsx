@@ -15,7 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { CLASS_ORDER, getSubjectsForClass } from "@/lib/constants";
+import { CLASS_ORDER, formatDateDMY, getSubjectsForClass } from "@/lib/constants";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import { CustomSelect } from "@/components/CustomSelect";
 
@@ -368,12 +368,12 @@ export default function TeacherHomeworkPanel({
                       </span>
                       <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-500">
                         <Calendar className="h-3 w-3" />
-                        {hw.assignedDate}
+                        {formatDateDMY(hw.assignedDate)}
                       </span>
                       {hw.dueDate && (
                         <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-amber-700">
                           <Clock className="h-3 w-3" />
-                          Due {hw.dueDate}
+                          Due {formatDateDMY(hw.dueDate)}
                         </span>
                       )}
                     </div>

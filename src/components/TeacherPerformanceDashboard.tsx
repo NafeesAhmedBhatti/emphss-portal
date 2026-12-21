@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
+import { formatDateDMY } from "@/lib/constants";
 import type {
   PerformanceTier,
   SchoolPerformanceOverview,
@@ -471,7 +472,7 @@ export function TeacherPerformanceDashboard({
                       </p>
                     </div>
                     <span className="shrink-0 rounded-lg bg-white px-2 py-1 text-[10.5px] font-bold text-slate-600 shadow-2xs">
-                      {ev.date}
+                      {formatDateDMY(ev.date)}
                     </span>
                   </div>
                 ))
@@ -1288,7 +1289,7 @@ export function TeacherPerformanceDashboard({
                           <span className="text-slate-600">{ev.detail}</span>
                         </div>
                         <span className="shrink-0 rounded-md bg-white px-2 py-0.5 text-[10.5px] font-bold text-slate-600">
-                          {ev.date}
+                          {formatDateDMY(ev.date)}
                         </span>
                       </div>
                     ))

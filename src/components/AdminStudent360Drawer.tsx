@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { formatDateDMY } from "@/lib/constants";
 import {
   AlertCircle,
   Award,
@@ -488,7 +489,7 @@ function StudentDetails({
                         Date of Birth
                       </p>
                       <p className="mt-0.5 font-bold text-[#0F2942]">
-                        {data.student.dateOfBirth}
+                        {formatDateDMY(data.student.dateOfBirth)}
                       </p>
                     </div>
                     <div className="rounded-2xl bg-slate-50 p-3">
@@ -618,7 +619,7 @@ function StudentDetails({
                               {p.billingMonth} • {p.receiptNo}
                             </p>
                             <p className="text-[10.5px] text-slate-500">
-                              {p.paymentMode} • {p.paymentDate}
+                              {p.paymentMode} • {formatDateDMY(p.paymentDate)}
                             </p>
                           </div>
                           <span className="font-extrabold text-emerald-700">
