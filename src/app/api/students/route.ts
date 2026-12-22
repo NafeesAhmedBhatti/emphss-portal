@@ -57,6 +57,7 @@ export async function POST(request: Request) {
     const transportMode = cleanText(body.transportMode);
     const vehicleRoute = cleanText(body.vehicleRoute).toUpperCase();
     const subjects = cleanText(body.subjects);
+    const isNewAdmission = body.isNewAdmission === true;
     const parentConsent = body.parentConsent === true;
     const photoData =
       typeof body.photoData === "string" ? body.photoData.trim() : "";
@@ -251,6 +252,7 @@ export async function POST(request: Request) {
             vehicleRoute:
               transportMode === "School Transport" ? vehicleRoute : null,
             subjects,
+            isNewAdmission,
             photoData: storedPhoto,
             status: "Pending",
             consentAcceptedAt: new Date(),

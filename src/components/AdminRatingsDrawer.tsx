@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bus, ChevronDown, Star } from "lucide-react";
+import { Bus, CheckCircle2, ChevronDown, Loader2, MessageSquareReply, Send, Star } from "lucide-react";
 
 export interface AdminRatingItem {
   id: string;
@@ -11,6 +11,8 @@ export interface AdminRatingItem {
   className: string;
   referenceId: string;
   comment: string;
+  adminReply?: string;
+  repliedAt?: string | null;
   updatedAt: string;
 }
 
@@ -202,6 +204,47 @@ export function AdminRatingsDrawer({
   recentRatings: AdminRatingItem[];
 }) {
   const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<AdminRatingItem[]>(recentRatings);
+  const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
+  const [replyDraft, setReplyDraft] = useState("");
+  const [sendingId, setSendingId] = useState<string | null>(null);
+  const [replyFeedback, setReplyFeedback] = useState<string | null>(null);
+
+  async function handleSendReply(ratingId: string) {
+    if (replyDraft.trim().length < 3) return;
+    setSendingId(ratingId);
+    setReplyFeedback(null);
+    try {
+      const res = await fetch("/api/ratings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: ratingId, adminReply: replyDraft.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setItems((prev) =>
+          prev.map((item) =>
+            item.id === ratingId
+              ? {
+                  ...item,
+                  adminReply: data.adminReply,
+                  repliedAt: data.repliedAt,
+                }
+              : item
+          )
+        );
+        setReplyOpenId(null);
+        setReplyDraft("");
+        setReplyFeedback(
+          data.notifiedStudent
+            ? "Reply saved & sent to student as a live notification!"
+            : "Reply saved on the feedback card!"
+        );
+      }
+    } finally {
+      setSendingId(null);
+    }
+  }
 
   return (
     <div className="mt-6 overflow-hidden rounded-3xl border border-amber-200/90 bg-white shadow-xs sm:mt-8">
@@ -316,75 +359,124 @@ export function AdminRatingsDrawer({
               </div>
             </div>
 
-            {/* Right: Scrollable Student Ratings List (Fixed Max-Height so Card Never Grows Endlessly) */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 lg:col-span-7">
+            {/* Right: Scrollable Student Ratings List with Direct Admin Reply */}
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 lg:col-span-7">
               <div className="flex items-center justify-between">
                 <h3 className="font-heading text-xs font-extrabold tracking-wide text-slate-500 uppercase">
-                  Student Ratings List ({recentRatings.length})
+                  Student Ratings &amp; Suggestions ({items.length})
                 </h3>
-                {recentRatings.length > 4 && (
+                {items.length > 4 && (
                   <span className="text-[10.5px] font-semibold text-slate-400">
-                    Scroll inside list ↓
+                    Scroll ↓
                   </span>
                 )}
               </div>
 
-              {recentRatings.length === 0 ? (
+              {replyFeedback && (
+                <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-900">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                  <span>{replyFeedback}</span>
+                </div>
+              )}
+
+              {items.length === 0 ? (
                 <p className="mt-4 text-xs text-slate-500">
                   No students have submitted a rating yet.
                 </p>
               ) : (
-                <div className="mt-2.5 max-h-72 divide-y divide-slate-100 overflow-y-auto pr-1">
-                  {recentRatings.map((r) => (
-                    <div
-                      key={r.id}
-                      className="flex flex-col justify-between gap-1.5 py-2.5 sm:flex-row sm:items-center"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
-                            {r.studentName || "EMPHSS Student / Parent"}
-                          </span>
-                          {r.className && (
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-[#0F2942]">
-                              Class {r.className}
+                <div className="mt-2.5 max-h-80 divide-y divide-slate-100 overflow-y-auto pr-1">
+                  {items.map((r) => (
+                    <div key={r.id} className="py-2.5 space-y-1.5">
+                      <div className="flex flex-col justify-between gap-1.5 sm:flex-row sm:items-center">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                              {r.studentName || "EMPHSS Student / Parent"}
                             </span>
-                          )}
-                          {r.referenceId && (
-                            <span className="text-[10px] font-semibold text-slate-400">
-                              ({r.referenceId})
-                            </span>
+                            {r.className && (
+                              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-[#0F2942]">
+                                Class {r.className}
+                              </span>
+                            )}
+                            {r.referenceId && (
+                              <span className="text-[10px] font-semibold text-slate-400">
+                                ({r.referenceId})
+                              </span>
+                            )}
+                          </div>
+                          {r.comment && (
+                            <p className="mt-0.5 text-xs text-slate-600">
+                              &ldquo;{r.comment}&rdquo;
+                            </p>
                           )}
                         </div>
-                        {r.comment && (
-                          <p className="mt-0.5 text-xs text-slate-600">
-                            &ldquo;{r.comment}&rdquo;
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <div className="flex items-center gap-0.5 rounded-lg bg-amber-50 px-2 py-1">
-                          {[1, 2, 3, 4, 5].map((s) => (
-                            <Star
-                              key={s}
-                              className={`h-3 w-3 ${
-                                s <= r.stars
-                                  ? "fill-amber-400 text-amber-400"
-                                  : "fill-slate-200 text-slate-300"
-                              }`}
-                            />
-                          ))}
-                          <span className="ml-1 text-[11px] font-extrabold text-amber-900">
-                            {r.stars}.0
-                          </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="flex items-center gap-0.5 rounded-lg bg-amber-50 px-2 py-1">
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Star
+                                key={s}
+                                className={`h-3 w-3 ${
+                                  s <= r.stars
+                                    ? "fill-amber-400 text-amber-400"
+                                    : "fill-slate-200 text-slate-300"
+                                }`}
+                              />
+                            ))}
+                            <span className="ml-1 text-[11px] font-extrabold text-amber-900">
+                              {r.stars}.0
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReplyOpenId(replyOpenId === r.id ? null : r.id);
+                              setReplyDraft(r.adminReply || "");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10.5px] font-bold text-[#0F2942] hover:bg-amber-50"
+                          >
+                            <MessageSquareReply className="h-3 w-3 text-amber-600" />
+                            <span>{r.adminReply ? "Edit" : "Reply"}</span>
+                          </button>
                         </div>
-                        <span className="text-[10.5px] text-slate-400">
-                          {new Date(r.updatedAt).toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                          })}
-                        </span>
                       </div>
+
+                      {r.adminReply && replyOpenId !== r.id && (
+                        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-2.5 py-1.5 text-[11px] text-emerald-950">
+                          <span className="font-extrabold text-emerald-800">
+                            Admin Reply:{" "}
+                          </span>
+                          {r.adminReply}
+                        </div>
+                      )}
+
+                      {replyOpenId === r.id && (
+                        <div className="flex flex-col gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2 sm:flex-row">
+                          <input
+                            type="text"
+                            value={replyDraft}
+                            onChange={(e) => setReplyDraft(e.target.value)}
+                            placeholder={
+                              r.referenceId
+                                ? "Write reply (notifies student directly)..."
+                                : "Write official admin reply..."
+                            }
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F2942] outline-none focus:border-[#0F2942]"
+                          />
+                          <button
+                            type="button"
+                            disabled={sendingId === r.id || replyDraft.trim().length < 3}
+                            onClick={() => void handleSendReply(r.id)}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#0F2942] px-3 py-1.5 text-xs font-extrabold text-amber-300 disabled:opacity-50"
+                          >
+                            {sendingId === r.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Send className="h-3.5 w-3.5" />
+                            )}
+                            <span>Send</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

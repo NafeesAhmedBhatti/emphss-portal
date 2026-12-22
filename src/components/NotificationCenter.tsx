@@ -108,6 +108,8 @@ export function GlobalNotificationWatcher() {
     useState<boolean>(false);
   const [installingApp, setInstallingApp] = useState<boolean>(false);
 
+  const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
+
   const syncBrowserPushSubscription = useCallback(async (vapidKey?: string) => {
     if (
       typeof window === "undefined" ||
@@ -117,6 +119,15 @@ export function GlobalNotificationWatcher() {
       return;
     }
     if (Notification.permission !== "granted") return;
+    // Sync at most once per browser session so returning to tabs never triggers redundant Neon DB writes!
+    try {
+      if (window.sessionStorage.getItem("emphss_push_synced_v1") === "1") {
+        return;
+      }
+      window.sessionStorage.setItem("emphss_push_synced_v1", "1");
+    } catch {
+      // ignore storage errors
+    }
 
     try {
       const reg = await navigator.serviceWorker.register("/sw.js");
@@ -271,6 +282,7 @@ export function GlobalNotificationWatcher() {
     function handleBeforeInstallPrompt(e: Event) {
       e.preventDefault();
       const promptEvent = e as BeforeInstallPromptEvent;
+      deferredPromptRef.current = promptEvent;
       setDeferredInstallPrompt(promptEvent);
       (
         window as Window & {
@@ -287,7 +299,7 @@ export function GlobalNotificationWatcher() {
 
     function handleTriggerInstallEvent() {
       const globalPrompt =
-        deferredInstallPrompt ||
+        deferredPromptRef.current ||
         (
           window as Window & {
             __emphssInstallPrompt?: BeforeInstallPromptEvent;
@@ -326,7 +338,7 @@ export function GlobalNotificationWatcher() {
         handleTriggerInstallEvent
       );
     };
-  }, [deferredInstallPrompt]);
+  }, []);
 
   // First-gesture auto-request for Chrome Notifications so existing logged-in teachers/students get Chrome status-bar alerts without hunting for a button
   useEffect(() => {
@@ -476,28 +488,26 @@ export function GlobalNotificationWatcher() {
 
     const initialTimer = window.setTimeout(() => {
       checkNotifications();
-    }, 600);
+    }, 1500);
 
-    // Poll every 4 minutes ONLY while tab is visible. Hidden tabs stay paused;
-    // returning to the tab still triggers an immediate wake-up check below.
+    // Poll every 5 minutes ONLY while tab is visible (keeps main thread & network completely free for clicks!)
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         checkNotifications();
       }
-    }, 240_000);
+    }, 300_000);
 
-    let lastWakeCheck = 0;
+    let lastWakeCheck = Date.now();
     function handleWakeUp() {
       if (document.visibilityState === "visible") {
         const now = Date.now();
-        if (now - lastWakeCheck > 5000) {
+        if (now - lastWakeCheck > 60_000) {
           lastWakeCheck = now;
           checkNotifications();
         }
       }
     }
     document.addEventListener("visibilitychange", handleWakeUp);
-    window.addEventListener("focus", handleWakeUp);
     window.addEventListener("emphss-student-auth", checkNotifications);
     window.addEventListener("emphss-trigger-notif-refresh", checkNotifications);
 
@@ -505,7 +515,6 @@ export function GlobalNotificationWatcher() {
       window.clearTimeout(initialTimer);
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", handleWakeUp);
-      window.removeEventListener("focus", handleWakeUp);
       window.removeEventListener("emphss-student-auth", checkNotifications);
       window.removeEventListener(
         "emphss-trigger-notif-refresh",

@@ -191,10 +191,17 @@ export async function DELETE(
   try {
     const { id } = await context.params;
     let reason = "Wrong or incomplete registration details submitted.";
+    let exitCategory: "LEFT_SCHOOL" | "FORM_REJECTED" = "FORM_REJECTED";
     try {
       const body = await request.json();
       if (typeof body?.reason === "string" && body.reason.trim().length >= 3) {
         reason = body.reason.trim().slice(0, 300);
+      }
+      if (
+        body?.exitCategory === "LEFT_SCHOOL" ||
+        /left school|tc issued|transfer certificate/i.test(reason)
+      ) {
+        exitCategory = "LEFT_SCHOOL";
       }
     } catch {
       // fallback if no JSON body sent
@@ -219,6 +226,7 @@ export async function DELETE(
         currentClass: target.currentClass,
         rollNumber: target.rollNumber,
         reason,
+        exitCategory,
         deletedBy: "School Administration",
       },
     });
@@ -229,13 +237,19 @@ export async function DELETE(
     await prisma.student.delete({ where: { id } });
 
     createNotificationAndDispatchPush({
-      title: `⚠️ ID Deleted (${target.referenceId}) — Please Re-Submit Form`,
-      message: `Your student record (${target.studentName} • Class ${target.currentClass}) was removed by School Administration. Reason: "${reason}". Please fill the Student Registration Form again with correct details.`,
+      title:
+        exitCategory === "LEFT_SCHOOL"
+          ? `School Exit Recorded (${target.referenceId})`
+          : `⚠️ ID Deleted (${target.referenceId}) — Please Re-Submit Form`,
+      message:
+        exitCategory === "LEFT_SCHOOL"
+          ? `Student record (${target.studentName} • Class ${target.currentClass}) has been closed as Left School / TC Issued. Reason: "${reason}".`
+          : `Your student record (${target.studentName} • Class ${target.currentClass}) was removed by School Administration. Reason: "${reason}". Please fill the Student Registration Form again with correct details.`,
       category: "Personal",
       targetType: "STUDENT",
       targetValue: target.referenceId,
       senderName: "EMPHSS Administration",
-      linkUrl: "/register",
+      linkUrl: exitCategory === "LEFT_SCHOOL" ? "/" : "/register",
     }).catch(() => {});
 
     invalidateAdminOverview();

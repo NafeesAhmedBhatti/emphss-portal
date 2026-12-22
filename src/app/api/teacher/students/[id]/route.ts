@@ -46,6 +46,23 @@ export async function DELETE(
     deletedByLabel = "EMPHSS Administration";
   }
 
+  let reason = "Removed by faculty from Student Lookup";
+  let exitCategory: "LEFT_SCHOOL" | "FORM_REJECTED" = "FORM_REJECTED";
+  try {
+    const body = await request.json();
+    if (typeof body?.reason === "string" && body.reason.trim().length >= 3) {
+      reason = body.reason.trim().slice(0, 300);
+    }
+    if (
+      body?.exitCategory === "LEFT_SCHOOL" ||
+      /left school|tc issued|transfer certificate/i.test(reason)
+    ) {
+      exitCategory = "LEFT_SCHOOL";
+    }
+  } catch {
+    // optional body
+  }
+
   await prisma.$transaction([
     prisma.deletedStudentNotice.create({
       data: {
@@ -58,7 +75,8 @@ export async function DELETE(
         mobileNumber: student.mobileNumber,
         currentClass: student.currentClass,
         rollNumber: student.rollNumber ?? 1,
-        reason: "Removed by faculty from Student Lookup",
+        reason,
+        exitCategory,
         deletedBy: deletedByLabel,
       },
     }),

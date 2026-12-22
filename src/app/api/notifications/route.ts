@@ -6,10 +6,7 @@ import {
   VAPID_PUBLIC_KEY,
 } from "@/lib/web-push";
 
-let guestNotificationsCache: {
-  timestamp: number;
-  data: unknown;
-} | null = null;
+let lastNotifPruneAt = 0;
 
 export async function GET() {
   const [staffSession, stuSession] = await Promise.all([
@@ -113,10 +110,13 @@ export async function GET() {
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const whereClause = { OR: orFilters, createdAt: { gte: sevenDaysAgo } };
 
-  // Opportunistically purge expired alerts older than 7 days so DB stays spotless
-  prisma.portalNotification
-    .deleteMany({ where: { createdAt: { lt: sevenDaysAgo } } })
-    .catch(() => {});
+  // Opportunistically purge expired alerts at most once every 30 minutes (never write on every GET!)
+  if (Date.now() - lastNotifPruneAt > 30 * 60 * 1000) {
+    lastNotifPruneAt = Date.now();
+    prisma.portalNotification
+      .deleteMany({ where: { createdAt: { lt: sevenDaysAgo } } })
+      .catch(() => {});
+  }
 
   const [notifications, latestNotices] = await Promise.all([
     prisma.portalNotification.findMany({
@@ -191,13 +191,6 @@ export async function GET() {
       teacherName: teacherInfo?.fullName || "",
     },
   };
-
-  if (isGuest) {
-    guestNotificationsCache = {
-      timestamp: Date.now(),
-      data: resultPayload,
-    };
-  }
 
   return privateJson(resultPayload);
 }

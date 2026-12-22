@@ -49,6 +49,44 @@ function certLabel(type: string): string {
   return "Bonafide Certificate";
 }
 
+function formalizePurpose(raw: string, certType: string): string {
+  const txt = (raw || "").trim();
+  const low = txt.toLowerCase();
+  if (!txt || low.length < 3) {
+    return certType === "tc"
+      ? "Admission to Another Institution"
+      : certType === "character"
+        ? "Higher Studies & Official Verification"
+        : "Official / Academic Verification";
+  }
+  if (/scholar|nsp|wazifa|stipend|post.?matric|pre.?matric/.test(low)) {
+    return "Scholarship Verification";
+  }
+  if (/pass.?port|visa|travel/.test(low)) {
+    return "Passport & Identity Verification";
+  }
+  if (/bank|account|khata|passbook/.test(low)) {
+    return "Bank Account Opening / KYC Verification";
+  }
+  if (/aadha?r|adhar|uid/.test(low)) {
+    return "Aadhaar Card Update / Verification";
+  }
+  if (/domicile|prc|resident|state subject|category|sc|st|rba|ews|obc/.test(low)) {
+    return "Domicile / Category Certificate Verification";
+  }
+  if (/tc|transfer|school change|doosre school|dusre school|leave school|shift/.test(low)) {
+    return "Transfer & Admission to Another Institution";
+  }
+  if (/admis|college|universit|further stud|higher stud|aage padh/.test(low)) {
+    return "Higher Studies / Admission";
+  }
+  if (/dob|birth|janam|age/.test(low)) {
+    return "Date of Birth & Age Verification";
+  }
+  // Clean long Roman/casual sentences to concise capitalized English if short enough
+  return txt.length > 85 ? `${txt.slice(0, 82).trim()}...` : txt;
+}
+
 export default function RecordCertificateQueuePanel({
   readOnly = false,
 }: {
@@ -59,6 +97,7 @@ export default function RecordCertificateQueuePanel({
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [refMap, setRefMap] = useState<Record<string, string>>({});
+  const [purposeMap, setPurposeMap] = useState<Record<string, string>>({});
   const [remarkMap, setRemarkMap] = useState<Record<string, string>>({});
   const [previewItem, setPreviewItem] = useState<QueueItem | null>(null);
   const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
@@ -111,6 +150,9 @@ export default function RecordCertificateQueuePanel({
           id: item.id,
           action,
           refNumber: refMap[item.id] ?? item.refNumber ?? "",
+          purpose:
+            purposeMap[item.id] ??
+            formalizePurpose(item.purpose, item.certType),
           issueDate: new Date().toISOString().slice(0, 10),
           remarks: remarkMap[item.id] ?? "",
         }),
@@ -289,25 +331,47 @@ export default function RecordCertificateQueuePanel({
 
               {!effectiveReadOnly && (
                 <>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      value={refMap[item.id] ?? ""}
-                      onChange={(e) =>
-                        setRefMap((prev) => ({ ...prev, [item.id]: e.target.value }))
-                      }
-                      placeholder="Enter Ref. No. (optional, e.g. EMPHSS/BF/2026/01)"
-                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
-                    />
-                    <input
-                      type="text"
-                      value={remarkMap[item.id] ?? ""}
-                      onChange={(e) =>
-                        setRemarkMap((prev) => ({ ...prev, [item.id]: e.target.value }))
-                      }
-                      placeholder="Office note / rejection reason (optional)"
-                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
-                    />
+                  <div className="space-y-2">
+                    <div>
+                      <label className="mb-1 block text-[10.5px] font-extrabold text-[#0F2942] uppercase">
+                        Official Purpose Printed on Certificate (Editable)
+                      </label>
+                      <input
+                        type="text"
+                        value={
+                          purposeMap[item.id] ??
+                          formalizePurpose(item.purpose, item.certType)
+                        }
+                        onChange={(e) =>
+                          setPurposeMap((prev) => ({
+                            ...prev,
+                            [item.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="e.g., Scholarship Verification / Higher Studies"
+                        className="w-full rounded-xl border border-amber-300 bg-amber-50/40 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={refMap[item.id] ?? ""}
+                        onChange={(e) =>
+                          setRefMap((prev) => ({ ...prev, [item.id]: e.target.value }))
+                        }
+                        placeholder="Official Ref. No. (e.g., EMPHSS/BF/2026/01)"
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={remarkMap[item.id] ?? ""}
+                        onChange={(e) =>
+                          setRemarkMap((prev) => ({ ...prev, [item.id]: e.target.value }))
+                        }
+                        placeholder="Office note / rejection reason (optional)"
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                      />
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -377,7 +441,7 @@ export default function RecordCertificateQueuePanel({
                   key={item.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5"
                 >
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs font-extrabold text-[#0F2942]">
                         {item.studentName} ({item.currentClass})
@@ -396,6 +460,11 @@ export default function RecordCertificateQueuePanel({
                         </span>
                       )}
                     </div>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Purpose: <strong className="text-slate-700">{item.purpose}</strong>
+                      {item.issueDate ? ` • Issued: ${item.issueDate.split("-").reverse().join("-")}` : ""}
+                      {item.reviewedBy ? ` • By: ${item.reviewedBy}` : ""}
+                    </p>
                   </div>
                   {item.status === "Issued" && (
                     <button

@@ -2,9 +2,11 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getStudentSession } from "@/lib/auth";
+import { getSession, getStudentSession } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 const RATING_DEVICE_COOKIE = "emphss_rating_device";
 
@@ -27,6 +29,8 @@ async function computeRatingSummary(deviceKey: string | null) {
             studentName: true,
             className: true,
             comment: true,
+            adminReply: true,
+            repliedAt: true,
           },
         })
       : Promise.resolve(null),
@@ -183,6 +187,77 @@ export async function POST(request: Request) {
     console.error("POST /api/ratings error:", error);
     return privateJson(
       { error: "Unable to save your rating right now. Please try again." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
+  const session = await getSession();
+  if (!session || session.role !== "admin") {
+    return privateJson(
+      { error: "Only Admin can reply to student feedback." },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = await request.json();
+    const id = typeof body.id === "string" ? body.id.trim() : "";
+    const reply = cleanText(body.adminReply, 260);
+
+    if (!id || reply.length < 3) {
+      return privateJson(
+        { error: "Please enter a reply message (at least 3 characters)." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.portalRating.findUnique({ where: { id } });
+    if (!existing) {
+      return privateJson({ error: "Feedback item not found." }, { status: 404 });
+    }
+
+    const now = new Date();
+    const updated = await prisma.portalRating.update({
+      where: { id },
+      data: {
+        adminReply: reply,
+        repliedAt: now,
+        repliedBy: "EMPHSS Administration",
+      },
+    });
+
+    let notifiedStudent = false;
+    if (existing.referenceId) {
+      notifiedStudent = true;
+      createNotificationAndDispatchPush({
+        title: "💬 Reply to Your EMPHSS Portal Feedback",
+        message: `Admin replied to your suggestion: "${reply}"`,
+        category: "Personal",
+        targetType: "STUDENT",
+        targetValue: existing.referenceId,
+        senderName: "EMPHSS Administration",
+        linkUrl: "/student",
+      }).catch(() => {});
+    }
+
+    invalidateAdminOverview();
+    revalidatePath("/admin");
+
+    return privateJson({
+      success: true,
+      notifiedStudent,
+      adminReply: updated.adminReply,
+      repliedAt: now.toISOString(),
+    });
+  } catch (error) {
+    console.error("PATCH /api/ratings error:", error);
+    return privateJson(
+      { error: "Unable to send reply right now." },
       { status: 500 }
     );
   }

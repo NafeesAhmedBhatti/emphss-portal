@@ -629,34 +629,35 @@ export function AdminBudgetOverviewCard({
   );
 
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-      {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
+    <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:rounded-3xl sm:p-5">
+      {/* Clean Mobile-First Header Row (No Awkward Icon Crowding on Mobile!) */}
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300 sm:flex">
             <Wallet className="h-4.5 w-4.5" />
           </span>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                School Budget &amp; Finance Snapshot
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h2 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
+                Budget &amp; Finance Snapshot
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+              <span className="hidden items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 sm:inline-flex">
                 <Eye className="h-3 w-3 text-[#0F2942]" />
-                Read-Only Overview
+                Read-Only
               </span>
             </div>
-            <p className="text-[11px] text-slate-500">
-              Live cashflow, 6-month income vs expense trend &amp; top spending heads ({budget.currentMonthLabel})
+            <p className="truncate text-[10.5px] text-slate-500 sm:text-[11px]">
+              {budget.currentMonthLabel} cashflow &amp; 6-month bar comparison
             </p>
           </div>
         </div>
 
         <Link
           href="/admin/finance?hub=budget"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 shadow-2xs transition hover:bg-[#173D61]"
+          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-[11px] font-extrabold whitespace-nowrap text-amber-300 shadow-2xs transition hover:bg-[#173D61] sm:px-3.5 sm:py-2 sm:text-xs"
         >
-          <span>Manage in Fees &amp; Budget</span>
+          <span className="sm:hidden">Manage</span>
+          <span className="hidden sm:inline">Manage Budget</span>
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
@@ -798,40 +799,47 @@ export function AdminBudgetOverviewCard({
             </div>
           )}
 
-          {/* Grouped Vertical Bars */}
-          <div className="mt-3 grid grid-cols-6 items-end gap-2 border-b border-slate-200 pt-2 pb-1.5 h-36">
+          {/* Grouped Vertical Bar Chart with Subtle Gridlines & Clean Bars */}
+          <div className="relative mt-3 grid h-40 grid-cols-6 items-end gap-1.5 border-b border-slate-200 pt-3 pb-1.5 sm:gap-2.5">
+            <div className="pointer-events-none absolute inset-x-0 top-1/4 border-t border-dashed border-slate-200/80" />
+            <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-slate-200/80" />
+            <div className="pointer-events-none absolute inset-x-0 top-3/4 border-t border-dashed border-slate-200/80" />
             {budget.monthlyTrend.map((m) => {
               const incH =
                 m.income > 0
-                  ? Math.max(8, Math.round((m.income / maxBarAmount) * 100))
-                  : 3;
+                  ? Math.max(12, Math.round((m.income / maxBarAmount) * 100))
+                  : 4;
               const expH =
                 m.expense > 0
-                  ? Math.max(8, Math.round((m.expense / maxBarAmount) * 100))
-                  : 3;
+                  ? Math.max(12, Math.round((m.expense / maxBarAmount) * 100))
+                  : 4;
               const isSel = selectedMonth?.monthKey === m.monthKey;
               return (
                 <button
                   key={m.monthKey}
                   type="button"
                   onClick={() => setSelectedMonthKey(m.monthKey)}
-                  className={`flex h-full flex-col items-center justify-end gap-1 rounded-xl px-1 py-1 transition-all ${
+                  className={`relative z-10 flex h-full flex-col items-center justify-end gap-1 rounded-xl px-1 py-1 transition-all ${
                     isSel
                       ? "bg-amber-50/90 ring-1 ring-amber-300"
-                      : "hover:bg-white"
+                      : "hover:bg-white/80"
                   }`}
                 >
                   <div className="flex w-full flex-1 items-end justify-center gap-1">
                     <div
                       style={{ height: `${incH}%` }}
-                      className={`w-2.5 sm:w-3.5 rounded-t-md transition-all duration-500 ${
-                        m.income > 0 ? "bg-emerald-500" : "bg-slate-200"
+                      className={`w-3 sm:w-4 rounded-t-md transition-all duration-500 ${
+                        m.income > 0
+                          ? "bg-gradient-to-t from-emerald-600 to-emerald-400 shadow-2xs"
+                          : "bg-slate-200"
                       }`}
                     />
                     <div
                       style={{ height: `${expH}%` }}
-                      className={`w-2.5 sm:w-3.5 rounded-t-md transition-all duration-500 ${
-                        m.expense > 0 ? "bg-rose-500" : "bg-slate-200"
+                      className={`w-3 sm:w-4 rounded-t-md transition-all duration-500 ${
+                        m.expense > 0
+                          ? "bg-gradient-to-t from-rose-600 to-rose-400 shadow-2xs"
+                          : "bg-slate-200"
                       }`}
                     />
                   </div>
@@ -906,23 +914,26 @@ export function AdminBudgetOverviewCard({
               <div className="mt-2 space-y-2">
                 {budget.topExpenseCategories.slice(0, 4).map((cat) => {
                   const pct = Math.max(
-                    8,
+                    10,
                     Math.round((cat.amount / maxCategoryAmount) * 100)
                   );
                   return (
-                    <div key={cat.category} className="space-y-0.5">
+                    <div
+                      key={cat.category}
+                      className="rounded-xl border border-slate-200/80 bg-white px-2.5 py-2 space-y-1"
+                    >
                       <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="truncate font-bold text-slate-700">
+                        <span className="truncate font-bold text-[#0F2942]">
                           {cat.category}
                         </span>
                         <span className="shrink-0 font-extrabold text-rose-700">
                           {fmtInr(cat.amount)}
                         </span>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                      <div className="h-2.5 w-full overflow-hidden rounded-lg bg-slate-100">
                         <div
                           style={{ width: `${pct}%` }}
-                          className="h-full rounded-full bg-rose-500 transition-all duration-500"
+                          className="h-full rounded-lg bg-gradient-to-r from-rose-600 to-amber-500 transition-all duration-500"
                         />
                       </div>
                     </div>

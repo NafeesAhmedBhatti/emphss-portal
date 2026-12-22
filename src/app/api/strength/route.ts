@@ -30,7 +30,10 @@ export async function GET() {
 
   if (!canAccess) {
     return privateJson(
-      { error: "Access restricted to Admin, Principal, Record Section & Fee Section." },
+      {
+        error:
+          "Access restricted to Admin, Principal, Record Section & Fee Section.",
+      },
       { status: 403 }
     );
   }
@@ -38,7 +41,9 @@ export async function GET() {
   const settings = await getCachedPublicSettings();
   const activeSession = settings.currentSession || "2026-27";
 
-  const [activeStudents, passedOutCount, deletedLogs, admissions] =
+  // Strictly track ONLY genuine School Exits (exitCategory = "LEFT_SCHOOL"),
+  // NEVER rejected ID-card / wrong-photo registration forms!
+  const [activeStudents, passedOutCount, leftSchoolLogs, admissions] =
     await Promise.all([
       prisma.student.findMany({
         where: { status: "Active" },
@@ -46,8 +51,10 @@ export async function GET() {
           id: true,
           referenceId: true,
           studentName: true,
+          fatherName: true,
           currentClass: true,
           transportMode: true,
+          isNewAdmission: true,
           academicYear: true,
           createdAt: true,
         },
@@ -58,6 +65,7 @@ export async function GET() {
         },
       }),
       prisma.deletedStudentNotice.findMany({
+        where: { exitCategory: "LEFT_SCHOOL" },
         orderBy: { deletedAt: "desc" },
         take: 150,
       }),
@@ -89,6 +97,18 @@ export async function GET() {
 
   let totalVan = 0;
   let totalLocal = 0;
+  const newAdmissionStudents: Array<{
+    id: string;
+    enquiryNo: string;
+    sessionYear: string;
+    studentName: string;
+    fatherName: string;
+    applyingClass: string;
+    transportNeeded: boolean;
+    status: string;
+    createdAt: string;
+  }> = [];
+
   for (const s of activeStudents) {
     const entry = classMap.get(s.currentClass) || {
       active: 0,
@@ -105,9 +125,23 @@ export async function GET() {
       totalLocal += 1;
     }
     classMap.set(s.currentClass, entry);
+
+    if (s.isNewAdmission) {
+      newAdmissionStudents.push({
+        id: `stu-${s.id}`,
+        enquiryNo: s.referenceId,
+        sessionYear: s.academicYear || activeSession,
+        studentName: s.studentName,
+        fatherName: s.fatherName,
+        applyingClass: s.currentClass,
+        transportNeeded: s.transportMode === "School Transport",
+        status: "Approved",
+        createdAt: s.createdAt.toISOString(),
+      });
+    }
   }
 
-  for (const d of deletedLogs) {
+  for (const d of leftSchoolLogs) {
     const entry = classMap.get(d.currentClass);
     if (entry) {
       entry.left += 1;
@@ -115,17 +149,32 @@ export async function GET() {
   }
 
   const classBreakdown = CLASS_ORDER.map((cls) => {
-    const stats = classMap.get(cls) || { active: 0, van: 0, local: 0, left: 0 };
+    const stats = classMap.get(cls) || {
+      active: 0,
+      van: 0,
+      local: 0,
+      left: 0,
+    };
     return {
       className: cls,
       ...stats,
     };
   }).filter((c) => c.active > 0 || c.left > 0);
 
-  const approvedAdmissionsCount = admissions.filter(
+  const combinedAdmissions = [
+    ...newAdmissionStudents,
+    ...admissions.map((a) => ({
+      ...a,
+      createdAt: a.createdAt.toISOString(),
+    })),
+  ].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+
+  const approvedAdmissionsCount = combinedAdmissions.filter(
     (a) => a.status === "Approved"
   ).length;
-  const pendingAdmissionsCount = admissions.filter(
+  const pendingAdmissionsCount = combinedAdmissions.filter(
     (a) => a.status === "New" || a.status === "Contacted"
   ).length;
 
@@ -135,13 +184,13 @@ export async function GET() {
       active: activeStudents.length,
       van: totalVan,
       local: totalLocal,
-      leftCount: deletedLogs.length,
+      leftCount: leftSchoolLogs.length,
       passedOutCount,
       approvedAdmissionsCount,
       pendingAdmissionsCount,
     },
     classBreakdown,
-    leftStudents: deletedLogs.map((d) => ({
+    leftStudents: leftSchoolLogs.map((d) => ({
       id: d.id,
       referenceId: d.referenceId,
       studentName: d.studentName,
@@ -152,9 +201,6 @@ export async function GET() {
       deletedBy: d.deletedBy,
       deletedAt: d.deletedAt.toISOString(),
     })),
-    recentAdmissions: admissions.map((a) => ({
-      ...a,
-      createdAt: a.createdAt.toISOString(),
-    })),
+    recentAdmissions: combinedAdmissions,
   });
 }

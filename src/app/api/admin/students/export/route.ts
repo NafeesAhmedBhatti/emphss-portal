@@ -2,14 +2,41 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { PRIVATE_CACHE_HEADERS } from "@/lib/http";
-import { CLASS_ORDER, formatDobDisplay } from "@/lib/constants";
+import { CLASS_ORDER } from "@/lib/constants";
 
 function csvCell(val: string | null | undefined): string {
-  let str = String(val ?? "");
+  let str = String(val ?? "").replace(/\r?\n/g, " ").trim();
   if (/^[=+\-@\t\r]/.test(str)) {
     str = `'${str}`;
   }
   return `"${str.replace(/"/g, '""')}"`;
+}
+
+const MONTHS_SHORT = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+// Human-readable text date (e.g., "14 May 2012") so Excel NEVER converts narrow columns into "######"!
+function formatExcelSafeDate(raw: string | Date | null | undefined): string {
+  if (!raw) return "-";
+  const iso =
+    raw instanceof Date
+      ? raw.toISOString().slice(0, 10)
+      : String(raw).trim().slice(0, 10);
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(raw).trim() || "-";
+  const monthIdx = Number(m[2]) - 1;
+  return `${m[3]} ${MONTHS_SHORT[monthIdx] || m[2]} ${m[1]}`;
+}
+
+// Formatted 10-digit Indian phone text (e.g., "91032-14843") so Excel NEVER shows "9.10E+09" or "######"!
+function formatExcelSafeMobile(raw: string | null | undefined): string {
+  const digits = String(raw ?? "").replace(/\D/g, "");
+  if (digits.length === 10) {
+    return `${digits.slice(0, 5)}-${digits.slice(5)}`;
+  }
+  return digits || "-";
 }
 
 export async function GET(request: Request) {
@@ -61,12 +88,12 @@ export async function GET(request: Request) {
     "Transport Mode",
     "Vehicle / Route",
     "Subjects",
+    "Admission Type",
     "Academic Year",
     "Status",
-    "Submitted At",
+    "Submitted Date",
   ];
 
-  // Group students by class (ordered from Class 12th down to Nursery)
   const byClass = new Map<string, typeof students>();
   for (const s of students) {
     const cls = s.currentClass || "Other";
@@ -93,11 +120,10 @@ export async function GET(request: Request) {
       return a.studentName.localeCompare(b.studentName);
     });
 
-    // Clear Class Header Row
     lines.push(
       csvCell(`CLASS: ${cls} (Total Students: ${classStudents.length})`)
     );
-    lines.push(headers.join(","));
+    lines.push(headers.map((h) => csvCell(h)).join(","));
 
     for (const s of classStudents) {
       lines.push(
@@ -109,24 +135,25 @@ export async function GET(request: Request) {
           csvCell(s.referenceId),
           csvCell(s.currentClass),
           csvCell(s.gender),
-          csvCell(formatDobDisplay(s.dateOfBirth)),
-          csvCell(s.mobileNumber),
+          csvCell(formatExcelSafeDate(s.dateOfBirth)),
+          csvCell(formatExcelSafeMobile(s.mobileNumber)),
           csvCell(s.address),
           csvCell(s.transportMode),
           csvCell(s.vehicleRoute || "-"),
           csvCell(s.subjects || "-"),
+          csvCell(s.isNewAdmission ? "New Admission" : "Existing"),
           csvCell(s.academicYear),
           csvCell(s.status),
-          csvCell(s.createdAt.toISOString().split("T")[0]),
+          csvCell(formatExcelSafeDate(s.createdAt)),
         ].join(",")
       );
     }
 
-    // Blank separator row between classes for clean Excel readability
     lines.push("");
   }
 
-  const csvContent = lines.join("\r\n");
+  // UTF-8 BOM ensures Microsoft Excel renders cleanly without encoding glitches or #### errors
+  const csvContent = `\uFEFF${lines.join("\r\n")}`;
 
   return new NextResponse(csvContent, {
     status: 200,

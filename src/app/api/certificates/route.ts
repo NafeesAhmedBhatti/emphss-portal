@@ -352,6 +352,10 @@ export async function PATCH(request: Request) {
     const action = body.action === "reject" ? "reject" : "issue";
     const refNumber =
       typeof body.refNumber === "string" ? body.refNumber.trim().slice(0, 80) : "";
+    const editedPurpose =
+      typeof body.purpose === "string" && body.purpose.trim().length > 0
+        ? body.purpose.trim().slice(0, 180)
+        : "";
     const issueDate =
       typeof body.issueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.issueDate)
         ? body.issueDate
@@ -376,6 +380,7 @@ export async function PATCH(request: Request) {
       where: { id },
       data: {
         status: action === "issue" ? "Issued" : "Rejected",
+        purpose: editedPurpose || existing.purpose,
         refNumber: action === "issue" ? refNumber : existing.refNumber,
         issueDate: action === "issue" ? issueDate : existing.issueDate,
         remarks,

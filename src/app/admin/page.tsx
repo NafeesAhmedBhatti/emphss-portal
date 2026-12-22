@@ -166,6 +166,8 @@ export const getAdminOverviewData = unstable_cache(
           className: true,
           referenceId: true,
           comment: true,
+          adminReply: true,
+          repliedAt: true,
           updatedAt: true,
         },
       }),
@@ -544,7 +546,7 @@ export const getAdminOverviewData = unstable_cache(
 
   return data;
   },
-  ["admin-overview-v3"],
+  ["admin-overview-v4"],
   { revalidate: 8, tags: ["admin-overview"] }
 );
 
@@ -963,6 +965,11 @@ export default async function AdminOverviewPage() {
         starCounts={starCounts}
         recentRatings={recentRatings.map((r) => ({
           ...r,
+          repliedAt: r.repliedAt
+            ? typeof r.repliedAt === "string"
+              ? r.repliedAt
+              : new Date(r.repliedAt).toISOString()
+            : null,
           updatedAt:
             typeof r.updatedAt === "string"
               ? r.updatedAt

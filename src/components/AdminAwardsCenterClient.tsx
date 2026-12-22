@@ -926,75 +926,80 @@ export function AdminAwardsCenterClient({
                     {/* Configurable Schedule & Minimum Participation (Before opening R1 or R2) */}
                     {(activeWingData.status === "DRAFT" ||
                       activeWingData.status === "ROUND1_CLOSED") && (
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <div>
-                          <label className="block text-[9.5px] font-bold text-slate-500 uppercase mb-1">
-                            Window
-                          </label>
-                          <CustomSelect
-                            ariaLabel="Voting Window"
-                            value={durationByTrack[activeWingData.track]}
-                            onChange={(v) =>
-                              setDurationByTrack((p) => ({
-                                ...p,
-                                [activeWingData.track]: v,
-                              }))
-                            }
-                            size="sm"
-                            options={[
-                              { value: "1", label: "1 Day" },
-                              { value: "2", label: "2 Days" },
-                              { value: "3", label: "3 Days" },
-                              { value: "5", label: "5 Days" },
-                            ]}
-                          />
+                      <div className="space-y-1.5">
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <div>
+                            <label className="block text-[9.5px] font-bold text-slate-500 uppercase mb-1">
+                              Window
+                            </label>
+                            <CustomSelect
+                              ariaLabel="Voting Window"
+                              value={durationByTrack[activeWingData.track]}
+                              onChange={(v) =>
+                                setDurationByTrack((p) => ({
+                                  ...p,
+                                  [activeWingData.track]: v,
+                                }))
+                              }
+                              size="sm"
+                              options={[
+                                { value: "1", label: "1 Day" },
+                                { value: "2", label: "2 Days" },
+                                { value: "3", label: "3 Days" },
+                                { value: "5", label: "5 Days" },
+                              ]}
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[9.5px] font-bold text-slate-500 uppercase mb-1">
+                              Safety Min %
+                            </label>
+                            <CustomSelect
+                              ariaLabel="Minimum Participation Percentage"
+                              value={minPctByTrack[activeWingData.track]}
+                              onChange={(v) =>
+                                setMinPctByTrack((p) => ({
+                                  ...p,
+                                  [activeWingData.track]: v,
+                                }))
+                              }
+                              size="sm"
+                              options={[
+                                { value: "10", label: "10%" },
+                                { value: "20", label: "20%" },
+                                { value: "25", label: "25%" },
+                                { value: "35", label: "35%" },
+                                { value: "50", label: "50%" },
+                              ]}
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[9.5px] font-bold text-slate-500 uppercase mb-1">
+                              Safety Votes
+                            </label>
+                            <CustomSelect
+                              ariaLabel="Minimum Total Votes"
+                              value={minVotesByTrack[activeWingData.track]}
+                              onChange={(v) =>
+                                setMinVotesByTrack((p) => ({
+                                  ...p,
+                                  [activeWingData.track]: v,
+                                }))
+                              }
+                              size="sm"
+                              options={[
+                                { value: "5", label: "5+" },
+                                { value: "10", label: "10+" },
+                                { value: "15", label: "15+" },
+                                { value: "25", label: "25+" },
+                                { value: "50", label: "50+" },
+                              ]}
+                            />
+                          </div>
                         </div>
-                        <div>
-                          <label className="block text-[9.5px] font-bold text-slate-500 uppercase mb-1">
-                            Min Turnout
-                          </label>
-                          <CustomSelect
-                            ariaLabel="Minimum Participation Percentage"
-                            value={minPctByTrack[activeWingData.track]}
-                            onChange={(v) =>
-                              setMinPctByTrack((p) => ({
-                                ...p,
-                                [activeWingData.track]: v,
-                              }))
-                            }
-                            size="sm"
-                            options={[
-                              { value: "10", label: "10%" },
-                              { value: "20", label: "20%" },
-                              { value: "25", label: "25%" },
-                              { value: "35", label: "35%" },
-                              { value: "50", label: "50%" },
-                            ]}
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[9.5px] font-bold text-slate-500 uppercase mb-1">
-                            Min Votes
-                          </label>
-                          <CustomSelect
-                            ariaLabel="Minimum Total Votes"
-                            value={minVotesByTrack[activeWingData.track]}
-                            onChange={(v) =>
-                              setMinVotesByTrack((p) => ({
-                                ...p,
-                                [activeWingData.track]: v,
-                              }))
-                            }
-                            size="sm"
-                            options={[
-                              { value: "5", label: "5+" },
-                              { value: "10", label: "10+" },
-                              { value: "15", label: "15+" },
-                              { value: "25", label: "25+" },
-                              { value: "50", label: "50+" },
-                            ]}
-                          />
-                        </div>
+                        <p className="text-[10px] text-slate-500">
+                          Safety thresholds only prevent accidental closure with 0–2 votes; all votes cast during the window count toward the winner.
+                        </p>
                       </div>
                     )}
 

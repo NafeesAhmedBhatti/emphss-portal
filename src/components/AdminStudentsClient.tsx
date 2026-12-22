@@ -299,10 +299,13 @@ export function AdminStudentsClient({
       "Incorrect or incomplete registration details submitted.";
     setDeletingBusy(true);
     try {
+      const exitCategory = /left school|tc issued|transfer/i.test(cleanReason)
+        ? "LEFT_SCHOOL"
+        : "FORM_REJECTED";
       const res = await fetch(`/api/admin/students/${deletingStudent.id}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: cleanReason }),
+        body: JSON.stringify({ reason: cleanReason, exitCategory }),
       });
       if (res.ok) {
         setStudents((prev) => prev.filter((s) => s.id !== deletingStudent.id));
@@ -1272,24 +1275,30 @@ export function AdminStudentsClient({
 
               <div className="flex flex-wrap gap-1.5">
                 {[
+                  "Student Left School / TC Issued",
                   "Wrong / unclear student photo uploaded",
                   "Incorrect Class or Roll Number entered",
                   "Spelling mistake in Student or Parent Name",
                   "Duplicate or fake registration entry",
-                ].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setDeleteReason(preset)}
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                      deleteReason === preset
-                        ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                        : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                ))}
+                ].map((preset) => {
+                  const isExit = preset === "Student Left School / TC Issued";
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setDeleteReason(preset)}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                        deleteReason === preset
+                          ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                          : isExit
+                            ? "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100"
+                            : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
               </div>
 
               <div>

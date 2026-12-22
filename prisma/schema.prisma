@@ -26,6 +26,7 @@ model Student {
   subjects      String   @default("") // Comma-separated subjects
   photoData            String?
   status               String    @default("Active") // "Active" or "Passed Out"
+  isNewAdmission       Boolean   @default(false) // true = New Admission student, false = Existing student
   previousBalance      Int       @default(0) // Opening arrears / purana balance in INR
   admissionFee         Int       @default(0) // One-time admission fee in INR
   consentAcceptedAt    DateTime?
@@ -157,15 +158,18 @@ model PromotionLog {
 }
 
 model PortalRating {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   stars       Int
-  studentName String   @default("")
-  className   String   @default("")
-  referenceId String   @default("")
-  comment     String   @default("")
-  deviceKey   String   @unique
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  studentName String    @default("")
+  className   String    @default("")
+  referenceId String    @default("")
+  comment     String    @default("")
+  adminReply  String    @default("")
+  repliedAt   DateTime?
+  repliedBy   String?
+  deviceKey   String    @unique
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@index([stars])
   @@index([createdAt])
@@ -214,6 +218,7 @@ model DeletedStudentNotice {
   currentClass String   @default("")
   rollNumber   Int      @default(1)
   reason       String
+  exitCategory String   @default("FORM_REJECTED") // "LEFT_SCHOOL" | "FORM_REJECTED"
   deletedBy    String   @default("EMPHSS Administration")
   deletedAt    DateTime @default(now())
 

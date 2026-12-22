@@ -292,6 +292,12 @@ export async function POST(request: Request) {
         ? `${authz.teacher.fullName} (Class ${target.currentClass} Form Teacher)`
         : "School Administration";
 
+      const exitCategory: "LEFT_SCHOOL" | "FORM_REJECTED" =
+        body.exitCategory === "LEFT_SCHOOL" ||
+        /left school|tc issued|transfer certificate/i.test(reason)
+          ? "LEFT_SCHOOL"
+          : "FORM_REJECTED";
+
       await prisma.deletedStudentNotice.create({
         data: {
           studentId: target.id,
@@ -304,6 +310,7 @@ export async function POST(request: Request) {
           currentClass: target.currentClass,
           rollNumber: target.rollNumber,
           reason,
+          exitCategory,
           deletedBy: deletedByLabel,
         },
       });
@@ -314,13 +321,19 @@ export async function POST(request: Request) {
       await prisma.student.delete({ where: { id: target.id } });
 
       createNotificationAndDispatchPush({
-        title: `⚠️ ID Deleted (${target.referenceId}) — Please Re-Submit Form`,
-        message: `Your student record (${target.studentName} • Class ${target.currentClass}) was removed by ${deletedByLabel}. Reason: "${reason}". Please fill the Student Registration Form again with correct details.`,
+        title:
+          exitCategory === "LEFT_SCHOOL"
+            ? `School Exit Recorded (${target.referenceId})`
+            : `⚠️ ID Deleted (${target.referenceId}) — Please Re-Submit Form`,
+        message:
+          exitCategory === "LEFT_SCHOOL"
+            ? `Student record (${target.studentName} • Class ${target.currentClass}) has been marked Left School / TC Issued by ${deletedByLabel}.`
+            : `Your student record (${target.studentName} • Class ${target.currentClass}) was removed by ${deletedByLabel}. Reason: "${reason}". Please fill the Student Registration Form again with correct details.`,
         category: "Personal",
         targetType: "STUDENT",
         targetValue: target.referenceId,
         senderName: deletedByLabel,
-        linkUrl: "/register",
+        linkUrl: exitCategory === "LEFT_SCHOOL" ? "/" : "/register",
       }).catch(() => {});
 
       invalidateAdminOverview();
