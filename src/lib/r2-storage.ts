@@ -75,7 +75,8 @@ function signedR2Request(
   method: "GET" | "PUT",
   key: string,
   body?: Buffer,
-  contentType?: string
+  contentType?: string,
+  condition?: { name: "if-match" | "if-none-match"; value: string }
 ): { url: string; headers: Record<string, string> } {
   const host = `${config.accountId}.r2.cloudflarestorage.com`;
   const encodedKey = key
@@ -97,6 +98,7 @@ function signedR2Request(
   };
   if (contentType) headers["content-type"] = contentType;
 
+  if (condition) headers[condition.name] = condition.value;
   const signedHeaderNames = Object.keys(headers).sort();
   const canonicalHeaders =
     signedHeaderNames.map((name) => `${name}:${headers[name].trim()}\n`).join("");
@@ -224,4 +226,14 @@ export function isAllowedMediaKey(key: string): boolean {
   if (!ALLOWED_FOLDERS.has(folder)) return false;
   // File names we (or the earlier migration) created: id + image extension.
   return /^[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|gif)$/.test(file);
+}
+
+// Atomic compare-and-set. A stale editor must not overwrite another saved revision.
+export async function putPrivateJson(key: string, data: unknown, etag: string | null) {
+  const config = getR2Config();
+  if (!config) throw new Error("R2 is not configured.");
+  const body = Buffer.from(JSON.stringify(data));
+  const { url, headers } = signedR2Request(config, "PUT", key, body, "application/json",
+    etag ? { name: "if-match", value: etag } : { name: "if-none-match", value: "*" });
+  return fetch(url, { method: "PUT", headers, body: new Uint8Array(body), signal: AbortSignal.timeout(8000) });
 }

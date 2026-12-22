@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v125 (Mobile-First Attendance Overhaul, Custom Date Picker, Official Print Register with Auto Shortage, Live Admin/Principal Attendance & 3-Day Serious Alerts)
-const SW_VERSION = "emphss-pwa-v125";
-const STATIC_CACHE = "emphss-static-v125";
+// EMPHSS Official PWA & Push Service Worker — Version v126 (Refined Academic Calendar Hero, Sleek Mobile Typography, Clean Edit Mode & Official Print PDF + Git Sync)
+const SW_VERSION = "emphss-pwa-v126";
+const STATIC_CACHE = "emphss-static-v126";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -1,0 +1,27 @@
+import { storedCalendarError, type Schedule } from "./academic-calendar";
+import { initialCalendar } from "./calendar-defaults";
+import { fetchR2Object, putPrivateJson } from "./r2-storage";
+
+// Outside the public media allowlist. The seed is only for a missing object,
+// never a substitute for a failed read of an edited school calendar.
+const key = "private/academic-calendar-2027.json";
+
+export async function readCalendar() {
+  const res = await fetchR2Object(key);
+  if (!res) throw new Error("Calendar storage unavailable.");
+  if (res.status === 404) return { data: initialCalendar, version: "initial" };
+  const version = res.headers.get("etag");
+  if (!res.ok || !version) throw new Error("Cannot read calendar revision.");
+  const data: Schedule = await res.json();
+  if (storedCalendarError(data)) throw new Error("Invalid calendar revision.");
+  return { data, version };
+}
+
+export async function saveCalendar(data: Schedule, version: string) {
+  const current = await readCalendar();
+  if (version !== current.version) return null;
+  const res = await putPrivateJson(key, data, version === "initial" ? null : version);
+  if (res.status === 412 || res.status === 409) return null;
+  if (!res.ok) throw new Error("Calendar write failed.");
+  return res.headers.get("etag") || (await readCalendar()).version;
+}

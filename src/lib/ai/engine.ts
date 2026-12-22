@@ -591,7 +591,7 @@ export async function processAiMessage({
 
   // 3. PUBLIC & STUDENT DETERMINISTIC SCHOOL INTENTS (Zero LLM Cost!)
   if (/\b(holiday|holidays|chutti|chhutti|vacation|next\s*holiday|چھٹی|تعطیل)\b/i.test(cleanMsg)) {
-    const holidays = getUpcomingAutoHolidays();
+    const holidays = await getUpcomingAutoHolidays();
     const list =
       holidays.length > 0
         ? holidays

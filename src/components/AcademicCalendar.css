@@ -1,0 +1,1065 @@
+.academic-calendar {
+  color: #0f2942;
+  min-width: 0;
+  font-size: 13.5px;
+  padding-bottom: 28px;
+}
+.academic-calendar button,
+.academic-calendar select,
+.academic-calendar summary {
+  cursor: pointer;
+}
+.academic-calendar button:where(:not([aria-haspopup])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #dbe3eb;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 12px;
+  background: #ffffff;
+  min-height: 36px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.academic-calendar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.academic-calendar button:not(:disabled, .academic-event, [aria-haspopup]):hover {
+  border-color: #94a3b8;
+}
+.academic-panel .academic-event:hover {
+  color: #1d4e78;
+}
+.academic-panel .academic-event:focus-visible {
+  outline: 2px solid #0f2942;
+  outline-offset: 2px;
+}
+
+.academic-head,
+.academic-toolbar,
+.academic-monthBar,
+.academic-row,
+.academic-actions,
+.academic-tabs,
+.academic-legend,
+.academic-year h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.academic-head,
+.academic-actions,
+.academic-toolbar,
+.academic-legend {
+  flex-wrap: wrap;
+}
+
+/* Executive Royal Navy & Gold Hero */
+.academic-head {
+  background: linear-gradient(135deg, #071829 0%, #0f2942 56%, #163b5e 100%);
+  color: #ffffff;
+  padding: 18px 22px;
+  border-radius: 20px;
+  border-bottom: 2.5px solid #f59e0b;
+  box-shadow: 0 4px 16px rgba(15, 41, 66, 0.12);
+}
+.academic-head-info {
+  min-width: 0;
+}
+.academic-head-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fcd34d;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.academic-head h1 {
+  font-size: clamp(19px, 2.4vw, 25px);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  margin: 6px 0 3px;
+  color: #ffffff;
+}
+.academic-head p {
+  font-size: 12px;
+  font-weight: 400;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+.academic-head .academic-btn-light {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.academic-head .academic-btn-light:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+.academic-calendar .academic-gold {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #071829;
+  font-weight: 700;
+}
+.academic-calendar .academic-gold:hover:not(:disabled) {
+  background: #fbbf24;
+  border-color: #fbbf24;
+}
+.academic-readonly-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fde68a;
+}
+
+/* Segmented 4-Tab Bar */
+.academic-tabs {
+  margin: 14px 0;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: #f1f5f9;
+  justify-content: flex-start;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+}
+.academic-tabs button {
+  background: transparent;
+  border: 0;
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+  border-radius: 10px;
+}
+.academic-tabs button[aria-pressed="true"] {
+  background: #0f2942;
+  color: #fcd34d;
+  box-shadow: 0 1px 3px rgba(15, 41, 66, 0.16);
+}
+
+.academic-panel,
+.academic-toolbar {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 16px;
+  min-width: 0;
+}
+.academic-toolbar {
+  margin-bottom: 12px;
+  position: sticky;
+  top: 6px;
+  z-index: 5;
+  padding: 10px 14px;
+  border-color: #cbd5e1;
+  box-shadow: 0 6px 18px rgba(15, 41, 66, 0.08);
+}
+.academic-toolbar-text b {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f2942;
+}
+.academic-toolbar p {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #b91c1c;
+  font-weight: 500;
+}
+.academic-status-banner {
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0f2942;
+}
+
+.academic-calendar h2 {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0f2942;
+}
+.academic-subnote {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #64748b;
+}
+.academic-panel p,
+.academic-event small,
+.academic-panel > small {
+  color: #64748b;
+}
+.academic-panel h3 {
+  margin: 18px 0 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f2942;
+}
+.academic-panel .academic-event {
+  display: block;
+  text-align: left;
+  width: 100%;
+  border: none;
+  border-top: 1px solid #eef2f6;
+  border-radius: 0;
+  padding: 9px 0;
+  min-height: 0;
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.academic-event small {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.academic-split {
+  display: grid;
+  grid-template-columns: minmax(0, 2.15fr) minmax(225px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.academic-picker {
+  width: 210px;
+}
+.academic-picker button span {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.academic-status {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Refined Calendar Grid (Clean, airy numerals — zero thick/heavy bloat!) */
+.academic-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 14px 0;
+  text-align: center;
+}
+.academic-grid > small {
+  padding: 3px 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+.academic-grid > small:last-of-type {
+  color: #94a3b8;
+}
+.academic-grid button {
+  position: relative;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.15;
+  padding: 5px 0;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 56px;
+  border-color: #eef2f6;
+  background: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+.academic-grid button span,
+.academic-grid button small {
+  font-weight: 600;
+  font-size: 10px;
+  line-height: 13px;
+  min-height: 13px;
+}
+.academic-grid button small {
+  display: none;
+}
+.academic-grid button[aria-pressed="true"] {
+  outline: 2px solid #0f2942;
+  outline-offset: 1px;
+}
+.academic-grid button:focus-visible {
+  outline: 2.5px solid #0f2942;
+  outline-offset: 1px;
+}
+
+/* Category Tokens */
+.academic-calendar [data-kind="Sunday"] {
+  --wash: #f1f5f9;
+  --ink: #64748b;
+  --key: #94a3b8;
+}
+.academic-calendar [data-kind="Exam"] {
+  --wash: #e6f4f1;
+  --ink: #0f5c57;
+  --key: #0d9488;
+}
+.academic-calendar [data-kind="Result"] {
+  --wash: #eaf5e4;
+  --ink: #2c5e20;
+  --key: #4d8b31;
+}
+.academic-calendar [data-kind="Session"] {
+  --wash: #0f2942;
+  --ink: #ffffff;
+  --key: #0f2942;
+}
+.academic-calendar [data-kind="Holiday"] {
+  --wash: #fdf1e6;
+  --ink: #9a3412;
+  --key: #d97706;
+}
+.academic-calendar [data-kind="Tentative"] {
+  --wash: #fefcf9;
+  --ink: #785a46;
+  --key: #a0826d;
+}
+.academic-calendar [data-kind]:not([data-kind=""]) {
+  background: var(--wash);
+  color: var(--ink);
+}
+.academic-calendar i[data-kind]:not([data-kind=""]) {
+  background: var(--key);
+}
+.academic-calendar i[data-kind="Tentative"]:not([data-kind=""]) {
+  background: #ffffff;
+  border: 1.5px dashed var(--key);
+}
+.academic-grid button:is([data-kind="Exam"], [data-kind="Holiday"]) {
+  box-shadow: inset 0 -2.5px var(--key);
+}
+.academic-grid button[data-kind="Tentative"] {
+  border: 1px dashed var(--key);
+}
+.academic-grid button[data-kind="Result"] :is(span, small) {
+  background: #3f7628;
+  color: #ffffff;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.academic-grid button[data-kind="Sunday"] {
+  font-weight: 500;
+}
+.academic-calendar [data-pending] {
+  position: relative;
+}
+.academic-calendar [data-pending]::after {
+  content: "";
+  position: absolute;
+  right: 4%;
+  top: 6%;
+  width: min(18%, 8px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #a0826d;
+  border: 1px solid #ffffff;
+}
+
+.academic-legend {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.academic-legend span,
+.academic-row span[data-kind] {
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 7px;
+  flex: none;
+}
+.academic-calendar i[data-kind] {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  vertical-align: -1px;
+  border-radius: 3px;
+  margin-right: 5px;
+}
+.academic-legend span {
+  padding: 2px 4px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.academic-selection {
+  display: none;
+}
+.academic-papers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.academic-papers button {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.academic-event i[data-kind] {
+  width: 9px;
+  height: 9px;
+}
+
+.academic-year {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+}
+.academic-year .academic-panel {
+  align-items: stretch;
+  text-align: left;
+  flex-direction: column;
+  justify-content: flex-start;
+  font-size: 12.5px;
+  padding: 14px;
+  font-weight: 400;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.academic-year h2 {
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.academic-row,
+.academic-holiday,
+.academic-calendar details {
+  padding: 11px 0;
+  border-bottom: 1px solid #eef2f6;
+  overflow-wrap: anywhere;
+}
+.academic-row-head {
+  padding-top: 0;
+  border-bottom: none;
+}
+.academic-holiday-line {
+  font-size: 13px;
+  font-weight: 400;
+  color: #334155;
+}
+.academic-holiday-line b {
+  font-weight: 600;
+  color: #0f2942;
+}
+
+.academic-summary {
+  margin: 12px 0;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0 12px;
+}
+.academic-summary > div {
+  display: grid;
+  grid-template-columns: 0.45fr 1.5fr 1.4fr 0.75fr;
+  gap: 6px;
+  padding: 10px 0;
+  font-size: 12.5px;
+}
+.academic-summary > div + div {
+  border-top: 1px solid #e2e8f0;
+}
+.academic-summary strong {
+  font-weight: 700;
+}
+.academic-summary b {
+  text-align: right;
+  font-weight: 600;
+}
+
+.academic-calendar details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f2942;
+}
+.academic-calendar details summary small {
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+/* Refined Edit Mode Fields & Buttons (Light, Clean, Compact!) */
+.academic-holiday,
+.academic-fields {
+  display: grid;
+  gap: 9px;
+  align-items: end;
+  grid-template-columns: 2fr repeat(3, minmax(135px, 1fr)) auto;
+}
+.academic-fields {
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  margin-top: 10px;
+}
+.academic-calendar label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+}
+.academic-calendar input,
+.academic-holiday select {
+  min-width: 0;
+  width: 100%;
+  padding: 6px 9px;
+  background: #f8fafc;
+  color: #0f2942;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 36px;
+}
+.academic-calendar input:focus {
+  outline: none;
+  border-color: #0f2942;
+  background: #ffffff;
+}
+.academic-add-btn {
+  background: #0f2942 !important;
+  border-color: #0f2942 !important;
+  color: #fcd34d !important;
+  min-height: 34px !important;
+  padding: 5px 11px !important;
+  font-size: 12px !important;
+}
+.academic-remove-btn {
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #be123c !important;
+  min-height: 36px !important;
+  padding: 6px 10px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+.academic-remove-btn:hover {
+  background: #ffe4e6 !important;
+  border-color: #fda4af !important;
+}
+
+.academic-print {
+  display: none;
+}
+
+@media (max-width: 1120px) {
+  .academic-holiday {
+    grid-template-columns: 1fr 1fr;
+  }
+  .academic-holiday label:first-child {
+    grid-column: span 2;
+  }
+  .academic-split {
+    grid-template-columns: 1fr;
+  }
+  .academic-selection {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    align-items: baseline;
+    background: #f1f5f9;
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .academic-selection b {
+    white-space: nowrap;
+    font-weight: 700;
+  }
+  .academic-detail {
+    display: none;
+  }
+  .academic-panel h3 {
+    margin-top: 0;
+  }
+}
+
+/* Crisp Mobile Polish (Zero chunky bold text, compact buttons, aligned edit fields!) */
+@media (max-width: 650px) {
+  .academic-head {
+    padding: 14px 15px;
+    border-radius: 18px;
+  }
+  .academic-head h1 {
+    font-size: 19px;
+    margin: 5px 0 2px;
+  }
+  .academic-head p {
+    font-size: 11.5px;
+  }
+  .academic-head .academic-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .academic-calendar button:where(:not([aria-haspopup])) {
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .academic-panel,
+  .academic-toolbar {
+    padding: 12px;
+    border-radius: 16px;
+  }
+  .academic-toolbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .academic-toolbar .academic-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .academic-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    padding: 3px;
+  }
+  .academic-tabs button {
+    padding: 5px 2px;
+    min-height: 32px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .academic-grid {
+    gap: 4px;
+    margin: 12px 0;
+  }
+  .academic-grid > small {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 0;
+  }
+  .academic-grid button {
+    min-height: 44px;
+    font-size: 13.5px;
+    font-weight: 600;
+    border-radius: 9px;
+    gap: 1px;
+    padding: 4px 0;
+  }
+  .academic-grid button span {
+    display: none;
+  }
+  .academic-grid button small {
+    display: block;
+    font-size: 8.5px;
+    font-weight: 600;
+    line-height: 11px;
+    min-height: 11px;
+  }
+  .academic-picker {
+    flex: 1;
+    width: auto;
+  }
+  .academic-picker button span {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .academic-monthBar {
+    gap: 6px;
+  }
+  .academic-monthBar button:where(:not([aria-haspopup])) {
+    padding: 6px;
+    min-width: 34px;
+  }
+  .academic-legend {
+    display: grid;
+    grid-template-columns: 1fr 1fr max-content;
+    gap: 5px;
+  }
+  .academic-legend span {
+    font-size: 10.5px;
+    padding: 1px;
+    white-space: nowrap;
+  }
+  .academic-legend i[data-kind] {
+    width: 9px;
+    height: 9px;
+    margin-right: 4px;
+  }
+  .academic-summary > div {
+    grid-template-columns: auto 1fr;
+    text-align: right;
+    font-size: 11.5px;
+  }
+  .academic-summary > div :first-child,
+  .academic-summary > div :nth-child(3) {
+    text-align: left;
+  }
+  .academic-calendar input,
+  .academic-holiday select {
+    font-size: 12.5px;
+    font-weight: 500;
+    min-height: 36px;
+    padding: 6px 8px;
+  }
+  .academic-holiday,
+  .academic-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .academic-holiday label:first-child {
+    grid-column: 1 / -1;
+  }
+  .academic-actions {
+    gap: 6px;
+  }
+  .academic-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+
+/* Official A4 Portrait Print / Save-as-PDF Stylesheet */
+@page school-calendar {
+  size: A4 portrait;
+  margin: 10mm 11mm;
+}
+@media print {
+  body:has(.academic-print)
+    *:not(:has(.academic-print), .academic-print, .academic-print *) {
+    display: none !important;
+  }
+  body:has(.academic-print),
+  body *:has(.academic-print) {
+    display: block !important;
+    overflow: visible !important;
+    position: static !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+  }
+  body:has(.academic-print) {
+    page: school-calendar;
+  }
+  .academic-print {
+    display: block !important;
+    color: #0f2942;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    font-size: 9.8pt;
+    line-height: 1.35;
+  }
+  .academic-sheet + .academic-sheet {
+    break-before: page;
+  }
+  .academic-mast {
+    display: flex;
+    align-items: center;
+    gap: 4mm;
+    padding-bottom: 2.5mm;
+    border-bottom: 2pt solid #0f2942;
+    box-shadow: 0 1.2pt 0 #d97706;
+  }
+  .academic-mast img {
+    display: block;
+    width: 19mm;
+    height: 19mm;
+    object-fit: contain;
+    flex: none;
+  }
+  .academic-mast > div {
+    flex: 1;
+    text-align: center;
+  }
+  .academic-mast h1 {
+    font-size: 15.5pt;
+    line-height: 1.15;
+    letter-spacing: -0.2pt;
+    font-weight: 800;
+    color: #0f2942;
+    text-transform: uppercase;
+  }
+  .academic-mast p {
+    font-size: 8.8pt;
+    font-weight: 500;
+    color: #475569;
+    margin: 0.8mm 0 1.4mm;
+  }
+  .academic-publication {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2.5mm;
+    padding: 0.8mm 4mm;
+    border-radius: 1.2mm;
+    background: #fef3c7;
+    border: 0.8pt solid #d97706;
+    line-height: 1.2;
+  }
+  .academic-publication strong {
+    font-size: 10pt;
+    letter-spacing: 0.6pt;
+    text-transform: uppercase;
+    color: #0f2942;
+  }
+  .academic-publication span {
+    padding-left: 2.5mm;
+    border-left: 1.2pt solid #b45309;
+    font-size: 9.5pt;
+    font-weight: 700;
+    color: #92400e;
+  }
+  .academic-print .academic-legend {
+    padding: 2.8mm 0 2.4mm;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .academic-print .academic-legend span {
+    font-size: 8.4pt;
+    padding: 0;
+    color: #1e293b;
+  }
+  .academic-atlas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.6mm;
+  }
+  .academic-mini {
+    padding: 1.5mm 2mm;
+    border: 0.8pt solid #cbd5e1;
+    border-radius: 2mm;
+    break-inside: avoid;
+  }
+  .academic-print .academic-mini h2 {
+    margin: 0 1mm 1mm;
+    font-size: 10.5pt;
+    line-height: 1.2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+    color: #0f2942;
+  }
+  .academic-mini h2 span {
+    font-size: 8pt;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .academic-mini-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    grid-template-rows: 4mm;
+    grid-auto-rows: 5.75mm;
+    gap: 0.35mm;
+    text-align: center;
+    font-size: 8.8pt;
+    font-variant-numeric: tabular-nums;
+  }
+  .academic-mini-grid small {
+    font-size: 7.2pt;
+    font-weight: 700;
+    line-height: 4mm;
+    background: #eef2f6;
+  }
+  .academic-mini-grid small:last-of-type {
+    color: #64748b;
+  }
+  .academic-mini-grid span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    font-weight: 500;
+    border-radius: 0.9mm;
+  }
+  .academic-mini-grid span:not([data-kind=""]) {
+    font-weight: 700;
+  }
+  .academic-mini-grid span:has(b) {
+    font-size: 8pt;
+  }
+  .academic-mini-grid span b {
+    font-size: 6.2pt;
+    font-weight: 800;
+    letter-spacing: 0.15pt;
+  }
+  .academic-mini-grid [data-kind="Result"] {
+    --wash: #3f7628;
+    --ink: #ffffff;
+    border-radius: 45%;
+  }
+  .academic-mini-grid [data-kind="Exam"] {
+    border-bottom: 0.65pt solid var(--key);
+  }
+  .academic-mini-grid [data-kind="Holiday"] {
+    border-radius: 0;
+    border-bottom: 0.8pt solid var(--key);
+  }
+  .academic-mini-grid [data-kind="Tentative"] {
+    --wash: #f5f0eb;
+    border-bottom: 0.8pt dashed var(--key);
+  }
+  .academic-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    margin: 3mm 0 0;
+    padding: 2.4mm 0;
+    background: #f1f5f9;
+    border: 0.7pt solid #cbd5e1;
+    border-radius: 2mm;
+    font-size: 8.3pt;
+    line-height: 1.48;
+  }
+  .academic-strip > div {
+    padding-left: 2.5mm;
+  }
+  .academic-strip > div + div {
+    border-left: 0.8pt solid #cbd5e1;
+  }
+  .academic-strip strong {
+    font-size: 10.5pt;
+  }
+  .academic-strip b {
+    margin-left: 1mm;
+    font-size: 7.8pt;
+    color: #475569;
+  }
+  .academic-strip span {
+    font-weight: 700;
+    color: #2c5e20;
+  }
+  .academic-print footer {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.5pt;
+    border-top: 1.2pt solid #d97706;
+    margin-top: 3mm;
+    padding-top: 2mm;
+    break-inside: avoid;
+  }
+  .academic-print h3 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 13pt;
+    font-weight: 700;
+    margin: 4.5mm 0 2.2mm;
+    color: #0f2942;
+  }
+  .academic-print h3 small {
+    color: #475569;
+    font-size: 8.8pt;
+    font-weight: 600;
+  }
+  .academic-print table {
+    width: 100%;
+    font-size: 9.2pt;
+    line-height: 1.45;
+    text-align: left;
+    border-collapse: collapse;
+  }
+  .academic-print thead {
+    background: #0f2942;
+    color: #ffffff;
+  }
+  .academic-print :is(td, th) {
+    padding: 1.8mm 3mm;
+    border-bottom: 0.8pt solid #cbd5e1;
+  }
+  .academic-print tr > :last-child {
+    text-align: right;
+  }
+  .academic-print tbody tr:nth-child(even) {
+    background: #f8fafc;
+  }
+  .academic-print tbody th {
+    font-size: 10.5pt;
+    color: #0f5c57;
+  }
+  .academic-print td:nth-child(3) {
+    color: #2c5e20;
+    font-weight: 700;
+  }
+  .academic-print td b {
+    display: inline-block;
+    width: 10mm;
+  }
+  .academic-holiday-key {
+    display: flex;
+    gap: 6mm;
+    margin-bottom: 2mm;
+    padding: 1.8mm 2.5mm;
+    background: #f8fafc;
+    border: 0.6pt solid #e2e8f0;
+    border-radius: 1.5mm;
+    font-size: 8.8pt;
+  }
+  .academic-holiday-key b,
+  .academic-print-holiday > b {
+    display: inline-block;
+    width: 4.5mm;
+    text-align: center;
+    border-radius: 0.8mm;
+    background: #fdf1e6;
+    color: #9a3412;
+    font-size: 7.8pt;
+    line-height: 4.5mm;
+  }
+  .academic-holiday-key span + span b,
+  .academic-print-holiday[data-tbc] > b {
+    color: #785a46;
+    background: #f5f0eb;
+  }
+  .academic-columns {
+    columns: 2;
+    column-gap: 7mm;
+    column-rule: 0.8pt solid #cbd5e1;
+  }
+  .academic-print-holiday {
+    display: grid;
+    grid-template-columns: 4.5mm 1fr;
+    align-items: baseline;
+    gap: 2mm;
+    padding: 1.25mm 0;
+    font-size: 9pt;
+    break-inside: avoid;
+    overflow-wrap: anywhere;
+    border-bottom: 0.7pt solid #e2e8f0;
+  }
+  .academic-print-holiday strong {
+    margin-right: 1mm;
+  }
+}

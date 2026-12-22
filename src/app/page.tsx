@@ -45,7 +45,7 @@ export const revalidate = 300;
 
 export default async function HomePage() {
   const now = new Date();
-  const [settings, notices, jkboseNotices] = await Promise.all([
+  const [settings, notices, jkboseNotices, autoHolidays] = await Promise.all([
     withFastFallback(
       prisma.schoolSettings.findUnique({
         where: { id: "main" },
@@ -76,9 +76,9 @@ export default async function HomePage() {
       []
     ),
     withFastFallback(getJkboseJammuNotices(), 3500, []),
+    withFastFallback(getUpcomingAutoHolidays(), 2500, []),
   ]);
 
-  const autoHolidays = getUpcomingAutoHolidays();
   const dailyQuote = getDailyMotivationalQuote();
   const principalMessage = getCurrentPrincipalMessage();
   const currentSession = settings?.currentSession ?? "2026-27";
