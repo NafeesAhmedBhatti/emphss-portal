@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v122 (Clean Staff Performance Redesign + Published-Only Results + Support Staff Late Entries)
-const SW_VERSION = "emphss-pwa-v122";
-const STATIC_CACHE = "emphss-static-v122";
+// EMPHSS Official PWA & Push Service Worker — Version v123 (Complete Student Attendance System + Auto-Locked Regularity + Printable Monthly Register)
+const SW_VERSION = "emphss-pwa-v123";
+const STATIC_CACHE = "emphss-static-v123";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

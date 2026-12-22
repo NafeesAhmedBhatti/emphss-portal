@@ -11,6 +11,7 @@ import {
   validateDisciplineEntry,
   type AwardTrack,
 } from "@/lib/discipline-awards";
+import { computeStudentAttendanceSummary } from "@/lib/attendance";
 
 export const dynamic = "force-dynamic";
 
@@ -180,40 +181,57 @@ export async function GET(request: Request) {
       );
     }
 
-    const [students, monthRatings, monthLock, recentAudits] = await Promise.all([
-      prisma.student.findMany({
-        where: { status: "Active", currentClass: targetClass },
-        orderBy: [{ rollNumber: "asc" }, { studentName: "asc" }],
-        select: {
-          id: true,
-          referenceId: true,
-          studentName: true,
-          fatherName: true,
-          rollNumber: true,
-          currentClass: true,
-          photoData: true,
-        },
-      }),
-      prisma.studentDisciplineRating.findMany({
-        where: { className: targetClass, monthKey, session: activeSession },
-      }),
-      prisma.disciplineMonthLock.findUnique({
-        where: {
-          session_className_monthKey: {
-            session: activeSession,
-            className: targetClass,
-            monthKey,
+    const [students, monthRatings, monthLock, recentAudits, monthAttendance, monthHolidays] =
+      await Promise.all([
+        prisma.student.findMany({
+          where: { status: "Active", currentClass: targetClass },
+          orderBy: [{ rollNumber: "asc" }, { studentName: "asc" }],
+          select: {
+            id: true,
+            referenceId: true,
+            studentName: true,
+            fatherName: true,
+            rollNumber: true,
+            currentClass: true,
+            photoData: true,
+            createdAt: true,
           },
-        },
-      }),
-      prisma.disciplineRatingAudit.findMany({
-        where: { session: activeSession, className: targetClass, monthKey },
-        orderBy: { createdAt: "desc" },
-        take: 15,
-      }),
-    ]);
+        }),
+        prisma.studentDisciplineRating.findMany({
+          where: { className: targetClass, monthKey, session: activeSession },
+        }),
+        prisma.disciplineMonthLock.findUnique({
+          where: {
+            session_className_monthKey: {
+              session: activeSession,
+              className: targetClass,
+              monthKey,
+            },
+          },
+        }),
+        prisma.disciplineRatingAudit.findMany({
+          where: { session: activeSession, className: targetClass, monthKey },
+          orderBy: { createdAt: "desc" },
+          take: 15,
+        }),
+        prisma.studentAttendance.findMany({
+          where: { className: targetClass, monthKey, session: activeSession },
+          select: { studentId: true, date: true, status: true },
+        }),
+        prisma.schoolHoliday.findMany({
+          where: { monthKey },
+          select: { date: true },
+        }),
+      ]);
 
     const ratingByStudent = new Map(monthRatings.map((r) => [r.studentId, r]));
+    const holidaysSet = new Set(monthHolidays.map((h) => h.date));
+    const attendanceByStudent = new Map<string, Array<{ date: string; status: string }>>();
+    for (const a of monthAttendance) {
+      const arr = attendanceByStudent.get(a.studentId) || [];
+      arr.push({ date: a.date, status: a.status });
+      attendanceByStudent.set(a.studentId, arr);
+    }
 
     return privateJson({
       hasFormClass: true,
@@ -228,17 +246,46 @@ export async function GET(request: Request) {
       totalCount: students.length,
       students: students.map((s) => {
         const existing = ratingByStudent.get(s.id);
+        const admittedIso = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(s.createdAt);
+        const attSum = computeStudentAttendanceSummary(
+          attendanceByStudent.get(s.id) || [],
+          { holidaysSet, admittedDateIso: admittedIso }
+        );
+        const hasAttendance = attSum.workingDays > 0 && attSum.autoRegularity !== null;
         return {
-          ...s,
+          id: s.id,
+          referenceId: s.referenceId,
+          studentName: s.studentName,
+          fatherName: s.fatherName,
+          rollNumber: s.rollNumber,
+          currentClass: s.currentClass,
           photoData:
             s.photoData && !s.photoData.startsWith("data:") ? s.photoData : null,
+          attendanceInfo: {
+            hasAttendance,
+            present: attSum.present,
+            absent: attSum.absent,
+            leave: attSum.leave,
+            workingDays: attSum.workingDays,
+            pct: attSum.pct,
+            autoRegularity: attSum.autoRegularity,
+          },
           rating: existing
             ? {
                 uniform: existing.uniform,
                 behavior: existing.behavior,
                 discipline: existing.discipline,
-                regularity: existing.regularity,
-                totalScore: existing.totalScore,
+                regularity: hasAttendance && !existing.isLocked && attSum.autoRegularity !== null
+                  ? attSum.autoRegularity
+                  : existing.regularity,
+                totalScore: hasAttendance && !existing.isLocked && attSum.autoRegularity !== null
+                  ? existing.uniform + existing.behavior + existing.discipline + attSum.autoRegularity
+                  : existing.totalScore,
                 note: existing.note,
                 isLocked: existing.isLocked,
                 ratedByName: existing.ratedByName,
@@ -701,18 +748,45 @@ export async function POST(request: Request) {
       );
     }
 
-    const [validClassStudents, existingRows] = await Promise.all([
-      prisma.student.findMany({
-        where: { status: "Active", currentClass: targetClass },
-        select: { id: true, studentName: true },
-      }),
-      prisma.studentDisciplineRating.findMany({
-        where: { session: activeSession, className: targetClass, monthKey },
-      }),
-    ]);
+    const [validClassStudents, existingRows, monthAttendance, monthHolidays] =
+      await Promise.all([
+        prisma.student.findMany({
+          where: { status: "Active", currentClass: targetClass },
+          select: { id: true, studentName: true, createdAt: true },
+        }),
+        prisma.studentDisciplineRating.findMany({
+          where: { session: activeSession, className: targetClass, monthKey },
+        }),
+        prisma.studentAttendance.findMany({
+          where: { className: targetClass, monthKey, session: activeSession },
+          select: { studentId: true, date: true, status: true },
+        }),
+        prisma.schoolHoliday.findMany({
+          where: { monthKey },
+          select: { date: true },
+        }),
+      ]);
 
     const validMap = new Map(validClassStudents.map((s) => [s.id, s.studentName]));
+    const studentCreatedMap = new Map(
+      validClassStudents.map((s) => [
+        s.id,
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(s.createdAt),
+      ])
+    );
     const existingByStu = new Map(existingRows.map((r) => [r.studentId, r]));
+    const holidaysSet = new Set(monthHolidays.map((h) => h.date));
+    const attendanceByStu = new Map<string, Array<{ date: string; status: string }>>();
+    for (const a of monthAttendance) {
+      const arr = attendanceByStu.get(a.studentId) || [];
+      arr.push({ date: a.date, status: a.status });
+      attendanceByStu.set(a.studentId, arr);
+    }
 
     const validatedEntries: Array<{
       studentId: string;
@@ -725,7 +799,27 @@ export async function POST(request: Request) {
     }> = [];
 
     for (const item of entries) {
-      const res = validateDisciplineEntry(item || {});
+      const rawStuId = typeof item?.studentId === "string" ? item.studentId.trim() : "";
+      const attSum = rawStuId
+        ? computeStudentAttendanceSummary(attendanceByStu.get(rawStuId) || [], {
+            holidaysSet,
+            admittedDateIso: studentCreatedMap.get(rawStuId),
+          })
+        : null;
+
+      // STRICT SERVER-SIDE LOCK: Whenever attendance exists for this student in this month,
+      // override regularity strictly from attendance percentage (unchangeable by teachers!).
+      const lockedRegularity =
+        attSum && attSum.workingDays > 0 && attSum.autoRegularity !== null
+          ? attSum.autoRegularity
+          : null;
+
+      const effectiveItem =
+        lockedRegularity !== null
+          ? { ...(item || {}), regularity: lockedRegularity }
+          : item || {};
+
+      const res = validateDisciplineEntry(effectiveItem);
       if (!res.valid || !res.normalized) {
         const stuName =
           typeof item?.studentId === "string"

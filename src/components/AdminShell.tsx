@@ -10,6 +10,7 @@ import {
   Bell,
   BookOpen,
   CalendarCheck2,
+  CalendarDays,
   ClipboardList,
   Edit3,
   FileCheck2,
@@ -48,6 +49,8 @@ const NAV_ITEMS = [
   { href: "/admin/salary", label: "School Payroll", shortLabel: "Payroll", icon: Banknote },
   { href: "/admin/settings?tab=notices", label: "Notices & Alerts", shortLabel: "Notices", icon: Bell },
   { href: "/admin/settings?tab=controls", label: "Portal Controls", shortLabel: "Controls", icon: SlidersHorizontal },
+  { href: "/admin/calendar", label: "Academic Calendar", shortLabel: "Calendar", icon: CalendarDays },
+  { href: "/admin/attendance", label: "Attendance", shortLabel: "Attend", icon: CalendarCheck2 },
 ];
 
 const NAV_GROUPS = [
@@ -67,7 +70,9 @@ const NAV_GROUPS = [
     items: [
       NAV_ITEMS[6],
       NAV_ITEMS[7],
+      NAV_ITEMS[17],
       NAV_ITEMS[8],
+      NAV_ITEMS[16],
       NAV_ITEMS[9],
       NAV_ITEMS[10],
       NAV_ITEMS[11],

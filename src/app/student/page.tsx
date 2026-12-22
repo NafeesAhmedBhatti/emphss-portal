@@ -21,6 +21,7 @@ export default async function StudentPortalPage() {
             correctionsOpen={settings.correctionsOpen}
             certificatesOpen={settings.certificatesOpen}
             streamUpgradeOpen={settings.streamUpgradeOpen}
+            attendanceOpen={settings.attendanceOpen}
           />
         </Suspense>
       </main>

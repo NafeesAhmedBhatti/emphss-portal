@@ -10,6 +10,7 @@ import {
   Award,
   BarChart3,
   BookOpen,
+  CalendarCheck2,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -29,6 +30,7 @@ import { StudentDigitalFeeCard } from "@/components/StudentDigitalFeeCard";
 import StudentProgressGraph from "@/components/StudentProgressGraph";
 import StudentHomeworkPanel from "@/components/StudentHomeworkPanel";
 import StudentCertificatesSection from "@/components/StudentCertificatesSection";
+import { StudentAttendancePanel } from "@/components/StudentAttendancePanel";
 import { StudentLiveVotingBanner } from "@/components/HallOfFameVotingArena";
 import { StudentStreamUpgradeCard } from "@/components/StudentStreamUpgradeCard";
 import { DobPicker } from "@/components/DobPicker";
@@ -103,20 +105,23 @@ export function StudentPortalClient({
   correctionsOpen = true,
   certificatesOpen = true,
   streamUpgradeOpen = false,
+  attendanceOpen = true,
 }: {
   fixedMode?: "idcard" | "result" | "fees";
   feeCardOpen?: boolean;
   correctionsOpen?: boolean;
   certificatesOpen?: boolean;
   streamUpgradeOpen?: boolean;
+  attendanceOpen?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeStudentTab, setActiveStudentTab] = useState<
-    "idcard" | "homework" | "result" | "fees" | "certificates"
+    "idcard" | "attendance" | "homework" | "result" | "fees" | "certificates"
   >(() => {
     if (fixedMode) return fixedMode;
     const t = searchParams.get("tab");
+    if (t === "attendance") return "attendance";
     if (t === "homework") return "homework";
     if (t === "result") return "result";
     if (t === "fees") return "fees";
@@ -126,7 +131,7 @@ export function StudentPortalClient({
   const [resultSubTab, setResultSubTab] = useState<"marks" | "progress">("marks");
 
   function handleSelectStudentTab(
-    next: "idcard" | "homework" | "result" | "fees" | "certificates"
+    next: "idcard" | "attendance" | "homework" | "result" | "fees" | "certificates"
   ) {
     setActiveStudentTab(next);
     if (typeof window !== "undefined") {
@@ -255,7 +260,9 @@ export function StudentPortalClient({
       return;
     }
     const tabParam = searchParams.get("tab");
-    if (tabParam === "homework") {
+    if (tabParam === "attendance") {
+      setActiveStudentTab("attendance");
+    } else if (tabParam === "homework") {
       setActiveStudentTab("homework");
     } else if (tabParam === "result") {
       setActiveStudentTab("result");
@@ -274,6 +281,7 @@ export function StudentPortalClient({
     function handleDirectTabSwitch(e: Event) {
       const tab = (e as CustomEvent)?.detail?.tab;
       if (
+        tab === "attendance" ||
         tab === "homework" ||
         tab === "result" ||
         tab === "fees" ||
@@ -612,6 +620,16 @@ export function StudentPortalClient({
         hint: "Official digital card",
         icon: CreditCard,
       },
+      ...(attendanceOpen
+        ? [
+            {
+              id: "attendance" as const,
+              label: "Attendance",
+              hint: "Daily calendar & %",
+              icon: CalendarCheck2,
+            },
+          ]
+        : []),
       {
         id: "homework" as const,
         label: "Homework",
@@ -1071,7 +1089,9 @@ export function StudentPortalClient({
           </div>
         ) : (
           <>
-            {activeStudentTab === "homework" ? (
+            {activeStudentTab === "attendance" ? (
+              <StudentAttendancePanel />
+            ) : activeStudentTab === "homework" ? (
               <StudentHomeworkPanel />
             ) : activeStudentTab === "result" ? (
               <div className="space-y-4">

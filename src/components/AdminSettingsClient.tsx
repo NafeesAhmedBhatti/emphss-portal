@@ -111,6 +111,8 @@ export function AdminSettingsClient({
   initialCertificatesOpen = true,
   initialRollNumbersLocked = true,
   initialStreamUpgradeOpen = false,
+  initialAttendanceOpen = true,
+  initialAttendanceAbsentAlertsOpen = true,
   initialAiEnabled = true,
   initialJuniorVotingStatus = "DRAFT",
   initialMiddleVotingStatus = "DRAFT",
@@ -132,6 +134,8 @@ export function AdminSettingsClient({
   initialCertificatesOpen?: boolean;
   initialRollNumbersLocked?: boolean;
   initialStreamUpgradeOpen?: boolean;
+  initialAttendanceOpen?: boolean;
+  initialAttendanceAbsentAlertsOpen?: boolean;
   initialAiEnabled?: boolean;
   initialJuniorVotingStatus?: string;
   initialMiddleVotingStatus?: string;
@@ -348,6 +352,14 @@ export function AdminSettingsClient({
   );
   const [togglingStreamUpgrade, setTogglingStreamUpgrade] = useState(false);
 
+  const [attendanceOpen, setAttendanceOpen] = useState(initialAttendanceOpen);
+  const [togglingAttendance, setTogglingAttendance] = useState(false);
+
+  const [attendanceAbsentAlertsOpen, setAttendanceAbsentAlertsOpen] = useState(
+    initialAttendanceAbsentAlertsOpen
+  );
+  const [togglingAbsentAlerts, setTogglingAbsentAlerts] = useState(false);
+
   const [aiEnabled, setAiEnabled] = useState(initialAiEnabled);
   const [togglingAi, setTogglingAi] = useState(false);
 
@@ -408,6 +420,36 @@ export function AdminSettingsClient({
       if (res.ok) setStreamUpgradeOpen(next);
     } finally {
       setTogglingStreamUpgrade(false);
+    }
+  }
+
+  async function handleToggleAttendanceOpen() {
+    setTogglingAttendance(true);
+    try {
+      const next = !attendanceOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ attendanceOpen: next }),
+      });
+      if (res.ok) setAttendanceOpen(next);
+    } finally {
+      setTogglingAttendance(false);
+    }
+  }
+
+  async function handleToggleAbsentAlerts() {
+    setTogglingAbsentAlerts(true);
+    try {
+      const next = !attendanceAbsentAlertsOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ attendanceAbsentAlertsOpen: next }),
+      });
+      if (res.ok) setAttendanceAbsentAlertsOpen(next);
+    } finally {
+      setTogglingAbsentAlerts(false);
     }
   }
 
@@ -1205,6 +1247,84 @@ export function AdminSettingsClient({
                   >
                     {togglingStreamUpgrade && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {streamUpgradeOpen ? "Close" : "Open"}
+                  </button>
+                </div>
+
+                {/* 10. Student Attendance Calendar Tab Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {attendanceOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Student Attendance Portal Tab
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-600">
+                        Lets students &amp; parents view their monthly attendance calendar and session %.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          attendanceOpen ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {attendanceOpen ? "OPEN" : "CLOSED"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingAttendance}
+                    onClick={handleToggleAttendanceOpen}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      attendanceOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {togglingAttendance && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {attendanceOpen ? "Close" : "Open"}
+                  </button>
+                </div>
+
+                {/* 11. Instant Absent Push Alerts Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {attendanceAbsentAlertsOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Instant Absent Push Alerts
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-600">
+                        Automatically notifies a student&apos;s device when marked Absent on today&apos;s roll call.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          attendanceAbsentAlertsOpen ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {attendanceAbsentAlertsOpen ? "ON (Auto-Notify)" : "OFF"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingAbsentAlerts}
+                    onClick={handleToggleAbsentAlerts}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      attendanceAbsentAlertsOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {togglingAbsentAlerts && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {attendanceAbsentAlertsOpen ? "Turn Off" : "Turn On"}
                   </button>
                 </div>
               </div>

@@ -223,6 +223,8 @@ export default async function AdminSettingsPage({
       initialCertificatesOpen={settings?.certificatesOpen ?? true}
       initialRollNumbersLocked={settings?.rollNumbersLocked ?? true}
       initialStreamUpgradeOpen={settings?.streamUpgradeOpen ?? false}
+      initialAttendanceOpen={settings?.attendanceOpen ?? true}
+      initialAttendanceAbsentAlertsOpen={settings?.attendanceAbsentAlertsOpen ?? true}
       initialAiEnabled={aiSettings?.enabled ?? true}
       initialJuniorVotingStatus={juniorCamp?.status ?? "DRAFT"}
       initialMiddleVotingStatus={middleCamp?.status ?? "DRAFT"}

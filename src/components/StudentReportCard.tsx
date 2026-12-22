@@ -730,6 +730,11 @@ export function StudentReportCard({
   const [defaultSubjects, setDefaultSubjects] = useState<string[]>([]);
   const [isStaffViewer, setIsStaffViewer] = useState(false);
   const [exams, setExams] = useState<ExamReportCard[]>([]);
+  const [attendanceSummary, setAttendanceSummary] = useState<{
+    present: number;
+    workingDays: number;
+    pct: number | null;
+  } | null>(null);
   const [boardResults, setBoardResults] = useState<
     Array<{
       session: string;
@@ -785,6 +790,15 @@ export function StudentReportCard({
           }
           setDefaultSubjects(data.defaultSubjects || []);
           setIsStaffViewer(Boolean(data.isStaffViewer));
+          setAttendanceSummary(
+            data.attendanceSummary && data.attendanceSummary.workingDays > 0
+              ? {
+                  present: data.attendanceSummary.present,
+                  workingDays: data.attendanceSummary.workingDays,
+                  pct: data.attendanceSummary.pct,
+                }
+              : null
+          );
           setBoardResults(Array.isArray(data.boardResults) ? data.boardResults : []);
           const tabsForSession = getExamTabsForSession(
             resolvedSession,
@@ -1067,9 +1081,16 @@ export function StudentReportCard({
                 <h2 className="font-heading mt-0.5 text-sm leading-snug font-extrabold text-white sm:text-lg">
                   English Medium Public Higher Secondary School, Bawli
                 </h2>
-                <div className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#0F2942] shadow-2xs sm:text-xs">
-                  <Sparkles className="h-3 w-3" />
-                  <span>Statement of Marks — {activeExam.examFullLabel}</span>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#0F2942] shadow-2xs sm:text-xs">
+                    <Sparkles className="h-3 w-3" />
+                    <span>Statement of Marks — {activeExam.examFullLabel}</span>
+                  </div>
+                  {attendanceSummary && attendanceSummary.pct !== null && (
+                    <span className="inline-flex items-center rounded-md border border-emerald-300/40 bg-emerald-400/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-200">
+                      Attendance: {attendanceSummary.present}/{attendanceSummary.workingDays} Days ({attendanceSummary.pct}%)
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

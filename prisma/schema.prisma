@@ -125,6 +125,8 @@ model SchoolSettings {
   certificatesOpen        Boolean  @default(true)
   rollNumbersLocked       Boolean  @default(true)
   streamUpgradeOpen       Boolean  @default(false)
+  attendanceOpen          Boolean  @default(true)
+  attendanceAbsentAlertsOpen Boolean @default(true)
   quizWeekKey             String   @default("")
   lastWeekQuizWinners     String   @default("[]")
   updatedAt               DateTime @updatedAt
@@ -785,4 +787,60 @@ model BoardResultEntry {
 
   @@index([batchId])
   @@index([studentId])
+}
+
+model StudentAttendance {
+  id        String   @id @default(cuid())
+  studentId String
+  className String
+  session   String   @default("2026-27")
+  date      String   // "YYYY-MM-DD"
+  monthKey  String   // "YYYY-MM"
+  status    String   // "P" | "A" | "L"
+  remark    String   @default("")
+  markedBy  String   @default("")
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, date])
+  @@index([className, date])
+  @@index([className, monthKey])
+  @@index([studentId, session])
+  @@index([studentId, monthKey])
+  @@index([session, date])
+}
+
+model ClassAttendanceLog {
+  id                String   @id @default(cuid())
+  className         String
+  date              String   // "YYYY-MM-DD"
+  monthKey          String   // "YYYY-MM"
+  session           String   @default("2026-27")
+  presentCount      Int      @default(0)
+  absentCount       Int      @default(0)
+  leaveCount        Int      @default(0)
+  totalStudents     Int      @default(0)
+  markedByTeacherId String?
+  markedByName      String   @default("")
+  markedByRole      String   @default("teacher") // "teacher" | "principal" | "admin"
+  updatedAt         DateTime @updatedAt
+  createdAt         DateTime @default(now())
+
+  @@unique([className, date])
+  @@index([session, date])
+  @@index([session, monthKey])
+  @@index([className, monthKey])
+}
+
+model SchoolHoliday {
+  id        String   @id @default(cuid())
+  date      String   @unique // "YYYY-MM-DD"
+  monthKey  String   // "YYYY-MM"
+  session   String   @default("2026-27")
+  title     String
+  createdBy String   @default("School Admin")
+  createdAt DateTime @default(now())
+
+  @@index([session, monthKey])
+  @@index([monthKey])
 }

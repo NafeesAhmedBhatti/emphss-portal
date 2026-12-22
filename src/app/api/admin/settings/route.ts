@@ -69,6 +69,14 @@ export async function PATCH(request: Request) {
         data.streamUpgradeOpen = body.streamUpgradeOpen;
       }
 
+      if (typeof body.attendanceOpen === "boolean") {
+        data.attendanceOpen = body.attendanceOpen;
+      }
+
+      if (typeof body.attendanceAbsentAlertsOpen === "boolean") {
+        data.attendanceAbsentAlertsOpen = body.attendanceAbsentAlertsOpen;
+      }
+
       if (typeof body.aiEnabled === "boolean") {
         await prisma.aiSettings.upsert({
           where: { id: "main" },
@@ -122,6 +130,8 @@ export async function PATCH(request: Request) {
               certificatesOpen: true,
               rollNumbersLocked: true,
               streamUpgradeOpen: true,
+              attendanceOpen: true,
+              attendanceAbsentAlertsOpen: true,
             },
           })
         : await prisma.schoolSettings.findUnique({
@@ -136,6 +146,8 @@ export async function PATCH(request: Request) {
               certificatesOpen: true,
               rollNumbersLocked: true,
               streamUpgradeOpen: true,
+              attendanceOpen: true,
+              attendanceAbsentAlertsOpen: true,
             },
           });
 

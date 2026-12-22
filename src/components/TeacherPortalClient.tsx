@@ -3,6 +3,7 @@
 import { useDirectoryBatch } from "./useDirectoryBatch";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isCalendarPrincipal } from "@/lib/academic-calendar";
 import { awardAccess } from "@/lib/award-access";
 import { useRouter } from "next/navigation";
 import Link from "@/components/IntentLink";
@@ -16,6 +17,7 @@ import {
   BellRing,
   BookOpen,
   CalendarCheck2,
+  CalendarDays,
   Camera,
   Check,
   CheckCircle2,
@@ -74,6 +76,10 @@ const TeacherDisciplineDesk = dynamic(
     ),
   { ssr: false, loading: PanelLoader }
 );
+
+const AcademicCalendar = dynamic(() => import("@/components/AcademicCalendar"), {
+  ssr: false, loading: PanelLoader,
+});
 
 const AdminAwardsCenterClient = dynamic(
   () =>
@@ -143,6 +149,20 @@ const TeacherPerformanceDashboard = dynamic(
   () =>
     import("@/components/TeacherPerformanceDashboard").then(
       (m) => m.TeacherPerformanceDashboard
+    ),
+  { ssr: false, loading: PanelLoader }
+);
+const ClassAttendanceDesk = dynamic(
+  () =>
+    import("@/components/ClassAttendanceDesk").then(
+      (m) => m.ClassAttendanceDesk
+    ),
+  { ssr: false, loading: PanelLoader }
+);
+const AdminAttendanceCommandDesk = dynamic(
+  () =>
+    import("@/components/AdminAttendanceCommandDesk").then(
+      (m) => m.AdminAttendanceCommandDesk
     ),
   { ssr: false, loading: PanelLoader }
 );
@@ -376,7 +396,9 @@ export function TeacherPortalClient({
     | "marks-cards"
     | "hall-of-fame"
     | "strength"
+    | "attendance"
     | "discipline"
+    | "calendar"
     | "awards"
     | "homework"
     | "certificates"
@@ -396,7 +418,9 @@ export function TeacherPortalClient({
     initialTab === "marks-cards" ||
     initialTab === "hall-of-fame" ||
     initialTab === "strength" ||
+    initialTab === "attendance" ||
     initialTab === "discipline" ||
+    initialTab === "calendar" ||
     initialTab === "awards" ||
     initialTab === "homework" ||
     initialTab === "certificates" ||
@@ -611,6 +635,7 @@ export function TeacherPortalClient({
     );
   }, [role, teachers, selectedTeacherId, verifiedTeacherId]);
 
+  const canSeeCalendar = isCalendarPrincipal(activeTeacher?.roleSummary);
   const isPrincipalProfile = useMemo(() => {
     if (!activeTeacher) return false;
     return /\bprincipal\b/i.test(activeTeacher.roleSummary || "");
@@ -693,9 +718,13 @@ export function TeacherPortalClient({
           !/principal|fee|accountant/i.test(nextSummary)) ||
         (activeTab === "staff-performance" &&
           !/\bprincipal\b/i.test(nextSummary)) ||
+        (activeTab === "calendar" && !isCalendarPrincipal(nextSummary)) ||
         (activeTab === "awards" &&
           !/\bprincipal\b/i.test(nextSummary)) ||
         (activeTab === "discipline" &&
+          (!target.formTeacherClass || target.formTeacherClass === "None")) ||
+        (activeTab === "attendance" &&
+          !/\bprincipal\b/i.test(nextSummary) &&
           (!target.formTeacherClass || target.formTeacherClass === "None"))
       ) {
         setActiveTab("profile");
@@ -1363,18 +1392,32 @@ export function TeacherPortalClient({
             )}
             {activeTeacher?.formTeacherClass &&
               activeTeacher.formTeacherClass !== "None" && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("discipline")}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                    activeTab === "discipline"
-                      ? "bg-amber-500 text-[#0F2942]"
-                      : "text-emerald-300 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Discipline ({activeTeacher.formTeacherClass})
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("attendance")}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                      activeTab === "attendance"
+                        ? "bg-amber-500 text-[#0F2942]"
+                        : "text-emerald-200 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <CalendarCheck2 className="h-3.5 w-3.5" />
+                    Attendance ({activeTeacher.formTeacherClass})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("discipline")}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                      activeTab === "discipline"
+                        ? "bg-amber-500 text-[#0F2942]"
+                        : "text-emerald-300 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Discipline ({activeTeacher.formTeacherClass})
+                  </button>
+                </>
               )}
             <button
               type="button"
@@ -1451,7 +1494,9 @@ export function TeacherPortalClient({
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
                     activeTab === "monitoring" ||
                     activeTab === "strength" ||
+                    (isPrincipalProfile && activeTab === "attendance") ||
                     activeTab === "admissions" ||
+                    activeTab === "calendar" ||
                     activeTab === "awards" ||
                     activeTab === "hall-of-fame" ||
                     activeTab === "finance" ||
@@ -1466,7 +1511,7 @@ export function TeacherPortalClient({
                   Office &amp; Monitor ▾
                 </button>
                 {officeMenuOpen && (
-                  <div className="absolute left-0 top-full z-50 mt-1.5 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 text-[#0F2942] shadow-xl">
+                  <div className="absolute left-0 top-full z-50 mt-1.5 max-h-[68dvh] w-56 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 text-[#0F2942] shadow-xl">
                     {canAccessSchoolMonitor && (
                       <>
                         <button
@@ -1537,6 +1582,38 @@ export function TeacherPortalClient({
                     )}
                     {isPrincipalProfile && (
                       <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("attendance");
+                            setOfficeMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                            activeTab === "attendance"
+                              ? "bg-[#0F2942] text-amber-300"
+                              : "hover:bg-slate-100"
+                          }`}
+                        >
+                          <CalendarCheck2 className="h-3.5 w-3.5 text-emerald-600" />
+                          Student Attendance
+                        </button>
+                        {canSeeCalendar && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("calendar");
+                            setOfficeMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                            activeTab === "calendar"
+                              ? "bg-[#0F2942] text-amber-300"
+                              : "hover:bg-slate-100"
+                          }`}
+                        >
+                          <CalendarDays className="h-3.5 w-3.5 text-amber-600" />
+                          Academic Calendar
+                        </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -1693,6 +1770,23 @@ export function TeacherPortalClient({
                           <TrendingUp className="h-4 w-4 shrink-0" />
                           <span>Staff Performance</span>
                         </button>
+                        {canSeeCalendar && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("calendar");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "calendar"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-amber-200 hover:bg-white/10"
+                          }`}
+                        >
+                          <CalendarDays className="h-4 w-4 shrink-0" />
+                          <span>Academic Calendar</span>
+                        </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -1858,23 +1952,59 @@ export function TeacherPortalClient({
                     <LayoutDashboard className="h-4 w-4 shrink-0" />
                     <span>Home (My Profile)</span>
                   </button>
+                  {isPrincipalProfile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("attendance");
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                        activeTab === "attendance"
+                          ? "bg-amber-500 text-[#0F2942]"
+                          : "text-emerald-200 hover:bg-white/10"
+                      }`}
+                    >
+                      <CalendarCheck2 className="h-4 w-4 shrink-0" />
+                      <span>School Attendance Desk</span>
+                    </button>
+                  )}
                   {activeTeacher?.formTeacherClass &&
                     activeTeacher.formTeacherClass !== "None" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab("discipline");
-                          setMobileMenuOpen(false);
-                        }}
-                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                          activeTab === "discipline"
-                            ? "bg-amber-500 text-[#0F2942]"
-                            : "text-emerald-200 hover:bg-white/10"
-                        }`}
-                      >
-                        <ShieldCheck className="h-4 w-4 shrink-0" />
-                        <span>Class Discipline ({activeTeacher.formTeacherClass})</span>
-                      </button>
+                      <>
+                        {!isPrincipalProfile && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab("attendance");
+                              setMobileMenuOpen(false);
+                            }}
+                            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                              activeTab === "attendance"
+                                ? "bg-amber-500 text-[#0F2942]"
+                                : "text-emerald-200 hover:bg-white/10"
+                            }`}
+                          >
+                            <CalendarCheck2 className="h-4 w-4 shrink-0" />
+                            <span>Attendance ({activeTeacher.formTeacherClass})</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("discipline");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "discipline"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-emerald-200 hover:bg-white/10"
+                          }`}
+                        >
+                          <ShieldCheck className="h-4 w-4 shrink-0" />
+                          <span>Class Discipline ({activeTeacher.formTeacherClass})</span>
+                        </button>
+                      </>
                     )}
                   {!canAccessSchoolMonitor && !canMonitorFinance && (
                     <>
@@ -3171,6 +3301,21 @@ export function TeacherPortalClient({
         </div>
       )}
 
+      {/* TAB: Student Attendance (Principal: Full School Command Desk; Form Teacher: 15-Sec Daily Roll Call) */}
+      {activeTab === "attendance" &&
+        (isPrincipalProfile ? (
+          <div className="mb-20">
+            <AdminAttendanceCommandDesk />
+          </div>
+        ) : activeTeacher?.formTeacherClass &&
+          activeTeacher.formTeacherClass !== "None" ? (
+          <div className="mb-20">
+            <ClassAttendanceDesk
+              initialClassName={activeTeacher.formTeacherClass}
+            />
+          </div>
+        ) : null)}
+
       {/* TAB: Form Teacher Monthly Discipline Rating Desk */}
       {activeTab === "discipline" &&
         activeTeacher?.formTeacherClass &&
@@ -3181,6 +3326,8 @@ export function TeacherPortalClient({
             />
           </div>
         )}
+
+      {activeTab === "calendar" && canSeeCalendar && <AcademicCalendar />}
 
       {/* TAB: Principal Private Discipline Leaderboard & Live Voting Monitor */}
       {activeTab === "awards" && isPrincipalProfile && (

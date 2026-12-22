@@ -10,6 +10,7 @@ import {
   canReadAwardRoll,
   getAuthorizedTeacher,
 } from "@/lib/teacher-authz";
+import { computeStudentAttendanceSummary } from "@/lib/attendance";
 
 export interface SubjectMarkItem {
   subject: string;
@@ -437,6 +438,25 @@ export async function GET(request: Request) {
     });
   }
 
+  let attendanceSummary = null;
+  if (!student.isManualEntry && student.id) {
+    const [attRows, holRows] = await Promise.all([
+      prisma.studentAttendance.findMany({
+        where: { studentId: student.id, session: currentSession },
+        select: { date: true, status: true },
+      }),
+      prisma.schoolHoliday.findMany({
+        where: { session: currentSession },
+        select: { date: true },
+      }),
+    ]);
+    if (attRows.length > 0) {
+      attendanceSummary = computeStudentAttendanceSummary(attRows, {
+        holidaysSet: new Set(holRows.map((h) => h.date)),
+      });
+    }
+  }
+
   return privateJson({
     student: {
       ...student,
@@ -447,6 +467,7 @@ export async function GET(request: Request) {
     defaultSubjects,
     isStaffViewer,
     exams,
+    attendanceSummary,
     boardResults: publishedBoardEntries.map((b) => ({
       session: b.batch.session,
       boardClass: b.batch.boardClass,

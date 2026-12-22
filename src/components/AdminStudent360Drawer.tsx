@@ -84,6 +84,14 @@ interface Student360Data {
   };
   canViewResults: boolean;
   exams: Student360Exam[];
+  attendanceSummary?: {
+    present: number;
+    absent: number;
+    leave: number;
+    workingDays: number;
+    pct: number | null;
+    consecutiveAbsent: number;
+  };
 }
 
 interface DrawerProps {
@@ -677,6 +685,37 @@ function StudentDetails({
               {/* TAB 3: ACADEMIC & DISCIPLINE PROGRESS (Instant!) */}
               {data.canViewResults && activeTab === "progress" && (
                 <div className="space-y-4 text-xs">
+                  {data.attendanceSummary && (
+                    <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-[10.5px] font-extrabold tracking-wider text-emerald-900 uppercase">
+                            Session Attendance ({data.student.academicYear})
+                          </p>
+                          <p className="mt-0.5 text-[11px] font-semibold text-slate-600">
+                            {data.attendanceSummary.workingDays > 0
+                              ? `${data.attendanceSummary.present} Present • ${data.attendanceSummary.absent} Absent • ${data.attendanceSummary.leave} Leave (${data.attendanceSummary.workingDays} days)`
+                              : "No daily roll-call entries recorded yet this session."}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-xl bg-white px-2.5 py-1 font-heading text-sm font-black text-emerald-800 shadow-2xs">
+                          {data.attendanceSummary.pct !== null
+                            ? `${data.attendanceSummary.pct}%`
+                            : "—"}
+                        </span>
+                      </div>
+                      {data.attendanceSummary.pct !== null && (
+                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-emerald-200/70">
+                          <div
+                            className="h-full rounded-full bg-emerald-600"
+                            style={{
+                              width: `${Math.min(100, data.attendanceSummary.pct)}%`,
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <StudentDisciplineProgressCard
                     referenceId={data.student.referenceId}
                     compact

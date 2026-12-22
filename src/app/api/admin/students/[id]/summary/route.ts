@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { canReadAwardRoll, getAuthorizedTeacher, hasSchoolWideMonitoringAccess } from "@/lib/teacher-authz";
 import { getSession } from "@/lib/auth";
+import { computeStudentAttendanceSummary } from "@/lib/attendance";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,7 @@ export async function GET(
       previousBalance: true,
       admissionFee: true,
       photoData: true,
+      createdAt: true,
     },
   });
 
@@ -46,7 +48,7 @@ export async function GET(
   }
 
   const canViewResults = canReadAwardRoll(authz, student.currentClass);
-  const [bills, payments, awardRolls] = await Promise.all([
+  const [bills, payments, awardRolls, attendanceRows, schoolHolidays] = await Promise.all([
     prisma.feeBill.findMany({
       where: { studentId: student.id },
       orderBy: { billingMonth: "desc" },
@@ -84,7 +86,26 @@ export async function GET(
         isPublished: true,
       },
     }) : [],
+    prisma.studentAttendance.findMany({
+      where: { studentId: student.id, session: student.academicYear },
+      select: { date: true, status: true },
+    }),
+    prisma.schoolHoliday.findMany({
+      where: { session: student.academicYear },
+      select: { date: true },
+    }),
   ]);
+
+  const admittedDateIso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(student.createdAt);
+  const attendanceSummary = computeStudentAttendanceSummary(attendanceRows, {
+    holidaysSet: new Set(schoolHolidays.map((h) => h.date)),
+    admittedDateIso,
+  });
 
   let totalBilled = 0;
   let totalConcession = 0;
@@ -186,5 +207,6 @@ export async function GET(
     },
     canViewResults,
     exams,
+    attendanceSummary,
   });
 }

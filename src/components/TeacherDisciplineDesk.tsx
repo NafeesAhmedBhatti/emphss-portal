@@ -25,6 +25,15 @@ interface ClassStudentRow {
   rollNumber: number;
   currentClass: string;
   photoData: string | null;
+  attendanceInfo?: {
+    hasAttendance: boolean;
+    present: number;
+    absent: number;
+    leave: number;
+    workingDays: number;
+    pct: number | null;
+    autoRegularity: number | null;
+  };
   rating: {
     uniform: number;
     behavior: number;
@@ -79,13 +88,13 @@ function isDraftComplete(d?: DraftScores): boolean {
   );
 }
 
-function isDraftStarted(d?: DraftScores): boolean {
+function isDraftStarted(d?: DraftScores, hasAutoRegularity = false): boolean {
   if (!d) return false;
   return (
     d.uniform !== null ||
     d.behavior !== null ||
     d.discipline !== null ||
-    d.regularity !== null ||
+    (!hasAutoRegularity && d.regularity !== null) ||
     d.note.trim().length > 0
   );
 }
@@ -162,13 +171,27 @@ export function TeacherDisciplineDesk({
 
       const nextDrafts: Record<string, DraftScores> = {};
       for (const s of rows) {
+        const autoReg =
+          s.attendanceInfo?.hasAttendance &&
+          s.attendanceInfo.autoRegularity !== null
+            ? s.attendanceInfo.autoRegularity
+            : null;
         if (s.rating) {
           nextDrafts[s.id] = {
             uniform: s.rating.uniform,
             behavior: s.rating.behavior,
             discipline: s.rating.discipline,
-            regularity: s.rating.regularity,
+            regularity: autoReg !== null && !s.rating.isLocked ? autoReg : s.rating.regularity,
             note: s.rating.note || "",
+            dirty: false,
+          };
+        } else if (autoReg !== null) {
+          nextDrafts[s.id] = {
+            uniform: null,
+            behavior: null,
+            discipline: null,
+            regularity: autoReg,
+            note: "",
             dirty: false,
           };
         }
@@ -189,25 +212,40 @@ export function TeacherDisciplineDesk({
   const canEditScores = !isMonthLocked || isAdminMode;
 
   // Toggle / explicit click ONLY — ZERO automatic defaults on other criteria!
+  // Regularity is strictly unchangeable when derived from recorded Student Attendance.
   function togglePillar(
     studentId: string,
     pillar: "uniform" | "behavior" | "discipline" | "regularity",
     value: number
   ) {
     if (!canEditScores) return;
+    const stu = students.find((s) => s.id === studentId);
+    const hasAutoReg = Boolean(
+      stu?.attendanceInfo?.hasAttendance &&
+        stu.attendanceInfo.autoRegularity !== null
+    );
+    if (pillar === "regularity" && hasAutoReg) {
+      return;
+    }
+    const autoRegVal = hasAutoReg ? stu!.attendanceInfo!.autoRegularity : null;
     setDrafts((prev) => {
       const cur: DraftScores = prev[studentId] || {
         uniform: null,
         behavior: null,
         discipline: null,
-        regularity: null,
+        regularity: autoRegVal,
         note: "",
       };
       // Clicking the already-selected score UNTICKS it cleanly!
       const nextVal = cur[pillar] === value ? null : value;
-      const updated: DraftScores = { ...cur, [pillar]: nextVal, dirty: true };
+      const updated: DraftScores = {
+        ...cur,
+        [pillar]: nextVal,
+        regularity: hasAutoReg ? autoRegVal : pillar === "regularity" ? nextVal : cur.regularity,
+        dirty: true,
+      };
 
-      if (!isDraftStarted(updated)) {
+      if (!isDraftStarted(updated, hasAutoReg) && !hasAutoReg) {
         const copy = { ...prev };
         delete copy[studentId];
         return copy;
@@ -218,16 +256,22 @@ export function TeacherDisciplineDesk({
 
   function setNote(studentId: string, note: string) {
     if (!canEditScores) return;
+    const stu = students.find((s) => s.id === studentId);
+    const hasAutoReg = Boolean(
+      stu?.attendanceInfo?.hasAttendance &&
+        stu.attendanceInfo.autoRegularity !== null
+    );
+    const autoRegVal = hasAutoReg ? stu!.attendanceInfo!.autoRegularity : null;
     setDrafts((prev) => {
       const cur: DraftScores = prev[studentId] || {
         uniform: null,
         behavior: null,
         discipline: null,
-        regularity: null,
+        regularity: autoRegVal,
         note: "",
       };
       const updated: DraftScores = { ...cur, note, dirty: true };
-      if (!isDraftStarted(updated)) {
+      if (!isDraftStarted(updated, hasAutoReg) && !hasAutoReg) {
         const copy = { ...prev };
         delete copy[studentId];
         return copy;
@@ -238,9 +282,12 @@ export function TeacherDisciplineDesk({
 
   // Compute completeness and validation status across all students
   const completeStudents = students.filter((s) => isDraftComplete(drafts[s.id]));
-  const incompleteStarted = students.filter(
-    (s) => isDraftStarted(drafts[s.id]) && !isDraftComplete(drafts[s.id])
-  );
+  const incompleteStarted = students.filter((s) => {
+    const hasAutoReg = Boolean(
+      s.attendanceInfo?.hasAttendance && s.attendanceInfo.autoRegularity !== null
+    );
+    return isDraftStarted(drafts[s.id], hasAutoReg) && !isDraftComplete(drafts[s.id]);
+  });
   const missingLowRemarks = completeStudents.filter((s) => {
     const d = drafts[s.id];
     return needsLowRemark(d) && (d?.note || "").trim().length < 10;
@@ -667,8 +714,12 @@ export function TeacherDisciplineDesk({
         <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
           {filteredStudents.map((stu) => {
             const d = drafts[stu.id];
+            const hasAutoReg = Boolean(
+              stu.attendanceInfo?.hasAttendance &&
+                stu.attendanceInfo.autoRegularity !== null
+            );
             const complete = isDraftComplete(d);
-            const started = isDraftStarted(d);
+            const started = isDraftStarted(d, hasAutoReg);
             const lowNeedsNote =
               complete &&
               needsLowRemark(d) &&
@@ -733,18 +784,33 @@ export function TeacherDisciplineDesk({
                   )}
                 </div>
 
-                {/* 4 Pillars: Explicit 1–5 Toggle Buttons (Tap Again to Untick!) */}
+                {/* 4 Pillars: Uniform, Behavior, Discipline (1–5) + Regularity (Auto-Locked from Attendance!) */}
                 <div className="mt-2 space-y-1.5">
                   {PILLARS.map((p) => {
-                    const currentVal = d ? d[p.key] : null;
+                    const isLockedRegularity = p.key === "regularity" && hasAutoReg;
+                    const currentVal = isLockedRegularity
+                      ? stu.attendanceInfo?.autoRegularity ?? null
+                      : d
+                        ? d[p.key]
+                        : null;
                     return (
                       <div
                         key={p.key}
-                        className="flex items-center justify-between gap-2"
+                        className={`flex items-center justify-between gap-2 ${
+                          isLockedRegularity
+                            ? "rounded-xl border border-emerald-200/80 bg-emerald-50/45 px-2 py-1.5"
+                            : ""
+                        }`}
                       >
                         <div className="min-w-0">
-                          <span className="block text-[11px] font-extrabold text-[#0F2942]">
-                            {p.label}
+                          <span className="flex items-center gap-1 text-[11px] font-extrabold text-[#0F2942]">
+                            <span>{p.label}</span>
+                            {isLockedRegularity && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-800">
+                                <Lock className="h-2.5 w-2.5" />
+                                Auto ({stu.attendanceInfo?.pct}% • {stu.attendanceInfo?.present}/{stu.attendanceInfo?.workingDays}d)
+                              </span>
+                            )}
                           </span>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
@@ -755,17 +821,25 @@ export function TeacherDisciplineDesk({
                               <button
                                 key={num}
                                 type="button"
-                                disabled={!canEditScores}
-                                title={`${num} — ${g.label}${active ? " (tap to untick)" : ""}`}
+                                disabled={!canEditScores || isLockedRegularity}
+                                title={
+                                  isLockedRegularity
+                                    ? `Auto-locked from Attendance (${stu.attendanceInfo?.pct}% → ${currentVal}/5)`
+                                    : `${num} — ${g.label}${active ? " (tap to untick)" : ""}`
+                                }
                                 onClick={() => togglePillar(stu.id, p.key, num)}
-                                className={`h-7 w-7 rounded-lg text-xs font-extrabold transition-all active:scale-95 disabled:opacity-50 ${
-                                  active
-                                    ? num >= 4
-                                      ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                                      : num === 3
-                                        ? "bg-amber-500 text-white shadow-2xs"
-                                        : "bg-rose-600 text-white shadow-2xs"
-                                    : "border border-slate-200 bg-slate-50 text-slate-600 hover:border-[#0F2942]/40 hover:bg-white"
+                                className={`h-7 w-7 rounded-lg text-xs font-extrabold transition-all active:scale-95 ${
+                                  isLockedRegularity
+                                    ? active
+                                      ? "cursor-not-allowed bg-emerald-700 text-white shadow-2xs"
+                                      : "cursor-not-allowed border border-emerald-200/70 bg-white/70 text-slate-300"
+                                    : active
+                                      ? num >= 4
+                                        ? "bg-[#0F2942] text-amber-300 shadow-2xs disabled:opacity-50"
+                                        : num === 3
+                                          ? "bg-amber-500 text-white shadow-2xs disabled:opacity-50"
+                                          : "bg-rose-600 text-white shadow-2xs disabled:opacity-50"
+                                      : "border border-slate-200 bg-slate-50 text-slate-600 hover:border-[#0F2942]/40 hover:bg-white disabled:opacity-50"
                                 }`}
                               >
                                 {num}

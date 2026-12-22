@@ -10,6 +10,8 @@ export interface PublicSchoolSettings {
   correctionsOpen: boolean;
   certificatesOpen: boolean;
   streamUpgradeOpen: boolean;
+  attendanceOpen: boolean;
+  attendanceAbsentAlertsOpen: boolean;
 }
 
 function getDefaultSettings(): PublicSchoolSettings {
@@ -21,6 +23,8 @@ function getDefaultSettings(): PublicSchoolSettings {
     correctionsOpen: true,
     certificatesOpen: true,
     streamUpgradeOpen: false,
+    attendanceOpen: true,
+    attendanceAbsentAlertsOpen: true,
   };
 }
 
@@ -38,6 +42,8 @@ export const getCachedPublicSettings = unstable_cache(
           correctionsOpen: true,
           certificatesOpen: true,
           streamUpgradeOpen: true,
+          attendanceOpen: true,
+          attendanceAbsentAlertsOpen: true,
         },
       }),
       2500,
@@ -54,8 +60,10 @@ export const getCachedPublicSettings = unstable_cache(
       correctionsOpen: row.correctionsOpen !== false,
       certificatesOpen: row.certificatesOpen !== false,
       streamUpgradeOpen: Boolean(row.streamUpgradeOpen),
+      attendanceOpen: row.attendanceOpen !== false,
+      attendanceAbsentAlertsOpen: row.attendanceAbsentAlertsOpen !== false,
     };
   },
-  ["public-school-settings-v5"],
+  ["public-school-settings-v6"],
   { revalidate: 120, tags: ["admin-overview"] }
 );
