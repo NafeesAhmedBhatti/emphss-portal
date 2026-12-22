@@ -324,6 +324,7 @@ export function AdminShell({
                         key={item.href}
                         href={item.href}
                         onClick={() => {
+                          if (fullCurrentKey !== item.href) setPendingHref(item.href);
                           setShowDeveloperProfile(false);
                           setMobileMenuOpen(false);
                         }}
@@ -616,7 +617,7 @@ export function AdminShell({
                 key={item.href}
                 href={item.href}
                 onClick={() => {
-                  if (pathname !== item.href) setPendingHref(item.href);
+                  if (fullCurrentKey !== item.href) setPendingHref(item.href);
                   setShowDeveloperProfile(false);
                   setMobileMenuOpen(false);
                 }}

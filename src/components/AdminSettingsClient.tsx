@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Bell,
@@ -135,7 +135,6 @@ export function AdminSettingsClient({
   }[];
   initialSentAlerts?: SentAlertRecord[];
 }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const urlTab = parseTabParam(searchParams.get("tab"));
   const [activeTab, setActiveTab] = useState<AdminSettingsTab>(
@@ -154,7 +153,9 @@ export function AdminSettingsClient({
 
   function handleSelectTab(nextTab: AdminSettingsTab) {
     setActiveTab(nextTab);
-    router.replace(`/admin/settings?tab=${nextTab}`, { scroll: false });
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `/admin/settings?tab=${nextTab}`);
+    }
   }
 
   const [clearingAlerts, setClearingAlerts] = useState(false);
@@ -631,24 +632,25 @@ export function AdminSettingsClient({
         </div>
 
         {(activeTab === "notices" || activeTab === "alerts") && (
-          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs sm:gap-2">
             <button
               type="button"
               onClick={() => handleSelectTab("notices")}
-              className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-extrabold whitespace-nowrap transition-all sm:gap-2 sm:px-3 ${
                 activeTab === "notices"
                   ? "bg-[#0F2942] text-white shadow-xs"
                   : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
               }`}
             >
               <Bell
-                className={`h-4 w-4 shrink-0 ${
+                className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
                   activeTab === "notices" ? "text-amber-400" : "text-slate-400"
                 }`}
               />
-              <span className="truncate">Public &amp; Staff Notice Board</span>
+              <span className="sm:hidden">Notice Board</span>
+              <span className="hidden sm:inline">Public &amp; Staff Notice Board</span>
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
                   activeTab === "notices"
                     ? "bg-white/15 text-amber-300"
                     : "bg-slate-100 text-slate-600"
@@ -661,20 +663,21 @@ export function AdminSettingsClient({
             <button
               type="button"
               onClick={() => handleSelectTab("alerts")}
-              className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-extrabold whitespace-nowrap transition-all sm:gap-2 sm:px-3 ${
                 activeTab === "alerts"
                   ? "bg-[#0F2942] text-white shadow-xs"
                   : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
               }`}
             >
               <BellRing
-                className={`h-4 w-4 shrink-0 ${
+                className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
                   activeTab === "alerts" ? "text-amber-400" : "text-slate-400"
                 }`}
               />
-              <span className="truncate">Live Push &amp; Popup Alerts</span>
+              <span className="sm:hidden">Push Alerts</span>
+              <span className="hidden sm:inline">Live Push &amp; Popup Alerts</span>
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
                   activeTab === "alerts"
                     ? "bg-white/15 text-amber-300"
                     : "bg-slate-100 text-slate-600"
@@ -707,7 +710,7 @@ export function AdminSettingsClient({
                   </p>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-2 sm:w-48">
+              <div className="flex w-full shrink-0 items-center gap-2 sm:w-52">
                 <div className="w-full">
                   <CustomSelect
                     ariaLabel="Active Academic Session"

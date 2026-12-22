@@ -20,7 +20,7 @@ export default async function TeacherDashboardPage({
   const isAdminSession = session.role === "admin";
   const isTeacherSession = session.role === "teacher" && Boolean(session.teacherId);
 
-  const [teachers, prefetchedActiveStudents, prefetchedAdminPending] = await Promise.all([
+  const [teachers, prefetchedActiveStudents, allPendingStudents] = await Promise.all([
     prisma.teacher.findMany({
       where: { isActive: true },
       orderBy: { createdAt: "desc" },
@@ -52,7 +52,7 @@ export default async function TeacherDashboardPage({
           },
         })
       : Promise.resolve([]),
-    isAdminSession
+    isAdminSession || isTeacherSession
       ? prisma.student.findMany({
           where: { status: "Pending" },
           orderBy: [{ rollNumber: "asc" }, { createdAt: "desc" }],
@@ -94,37 +94,14 @@ export default async function TeacherDashboardPage({
 
   const rawActiveStudents = isAuthorizedForData ? prefetchedActiveStudents : [];
 
-  const pendingWhere =
-    isPrincipalOrOfficeTeacher
-      ? { status: "Pending" }
-      : verifiedTeacher?.formTeacherClass
-      ? { status: "Pending", currentClass: verifiedTeacher.formTeacherClass }
-      : null;
-
   const pendingStudents = isAdminSession
-    ? prefetchedAdminPending
-    : isAuthorizedForData && pendingWhere
-    ? await prisma.student.findMany({
-        where: pendingWhere,
-        orderBy: [{ rollNumber: "asc" }, { createdAt: "desc" }],
-        select: {
-          id: true,
-          referenceId: true,
-          rollNumber: true,
-          studentName: true,
-          fatherName: true,
-          motherName: true,
-          gender: true,
-          dateOfBirth: true,
-          mobileNumber: true,
-          currentClass: true,
-          subjects: true,
-          address: true,
-          transportMode: true,
-          vehicleRoute: true,
-          photoData: true,
-        },
-      })
+    ? allPendingStudents
+    : !isAuthorizedForData
+    ? []
+    : isPrincipalOrOfficeTeacher
+    ? allPendingStudents
+    : verifiedTeacher?.formTeacherClass && verifiedTeacher.formTeacherClass !== "None"
+    ? allPendingStudents.filter((s) => s.currentClass === verifiedTeacher.formTeacherClass)
     : [];
 
   // Photos now live in Cloudflare R2: keep the small media URL so search and

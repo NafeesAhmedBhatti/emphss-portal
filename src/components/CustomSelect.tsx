@@ -207,8 +207,8 @@ export function CustomSelect({
 
   const triggerPadding =
     size === "sm"
-      ? "py-2 pr-2 pl-3 text-xs"
-      : "py-2.5 pr-2.5 pl-3.5 text-sm";
+      ? "py-2 pr-1.5 pl-2.5 text-xs sm:pr-2 sm:pl-3"
+      : "py-2.5 pr-2 pl-3 text-xs sm:pr-2.5 sm:pl-3.5 sm:text-sm";
 
   return (
     <div
@@ -222,7 +222,7 @@ export function CustomSelect({
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => !disabled && setOpen((prev) => !prev)}
-        className={`flex w-full min-w-0 items-center justify-between gap-2 rounded-xl border bg-white text-left transition-all duration-150 outline-none ${triggerPadding} ${
+        className={`flex w-full min-w-0 items-center justify-between gap-1.5 rounded-xl border bg-white text-left transition-all duration-150 outline-none sm:gap-2 ${triggerPadding} ${
           open
             ? "border-[#0F2942] shadow-sm ring-2 ring-[#0F2942]/15"
             : "border-slate-300 shadow-2xs hover:border-[#0F2942]/50"
@@ -239,14 +239,14 @@ export function CustomSelect({
             {selectedOption ? selectedOption.label : placeholder}
           </span>
           {selectedOption?.badge && (
-            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+            <span className="hidden shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900 sm:inline-flex">
               {selectedOption.badge}
             </span>
           )}
         </div>
 
         <span
-          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all duration-200 ${
+          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg transition-all duration-200 sm:h-6 sm:w-6 ${
             open
               ? "rotate-180 bg-[#0F2942] text-amber-400 shadow-2xs"
               : "bg-slate-100 text-slate-500"
