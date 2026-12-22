@@ -60,6 +60,21 @@ export interface PulseTodayStaffIssue {
   detail: string;
 }
 
+export interface PulseTodayStudentAttendance {
+  presentToday: number;
+  absentToday: number;
+  leaveToday: number;
+  markedClasses: number;
+  totalClasses: number;
+  absentStudents: Array<{
+    studentId: string;
+    studentName: string;
+    className: string;
+    rollNumber: number;
+    remark: string;
+  }>;
+}
+
 export interface PulseAwardRollItem {
   className: string;
   examName: string;
@@ -87,6 +102,7 @@ type ModalFocus =
   | "leaves"
   | "other_pending"
   | "staff_today"
+  | "students_absent_today"
   | "exams";
 
 function PendingStudentCard({
@@ -209,6 +225,7 @@ export function AdminSchoolPulseHub({
   pendingAdmissionsCount,
   pendingCertificatesCount,
   todayStaffIssues,
+  todayStudentAttendance,
   todayIncome,
   todayExpense,
   monthIncome,
@@ -225,6 +242,7 @@ export function AdminSchoolPulseHub({
   pendingAdmissionsCount: number;
   pendingCertificatesCount: number;
   todayStaffIssues: PulseTodayStaffIssue[];
+  todayStudentAttendance?: PulseTodayStudentAttendance;
   todayIncome: number;
   todayExpense: number;
   monthIncome: number;
@@ -620,6 +638,54 @@ export function AdminSchoolPulseHub({
         </div>
       </div>
 
+      {/* Live Today's Student Attendance Overview Strip */}
+      {todayStudentAttendance && (
+        <div className="rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs sm:px-4 sm:py-3.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
+                <CalendarCheck2 className="h-4.5 w-4.5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                  Student Attendance Today ({todayLabel})
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  {todayStudentAttendance.markedClasses} of{" "}
+                  {todayStudentAttendance.totalClasses} classes marked today
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+              <span className="flex items-center justify-between gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-extrabold text-emerald-800">
+                <span>Present</span>
+                <span>{todayStudentAttendance.presentToday}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveModal("students_absent_today")}
+                className="flex items-center justify-between gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-extrabold text-rose-700 transition hover:bg-rose-100"
+              >
+                <span>Absent</span>
+                <span>{todayStudentAttendance.absentToday} ▾</span>
+              </button>
+              <span className="flex items-center justify-between gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-extrabold text-amber-800">
+                <span>Leave</span>
+                <span>{todayStudentAttendance.leaveToday}</span>
+              </span>
+              <Link
+                href="/admin/attendance"
+                className="flex items-center justify-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-[11px] font-extrabold text-amber-300 transition hover:bg-[#163B5E]"
+              >
+                <span>Full Desk</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
       {feedback && (
         <div className="animate-emphss-pop flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900">
           <span className="flex items-center gap-2">
@@ -897,6 +963,48 @@ export function AdminSchoolPulseHub({
                     <span className="rounded-xl bg-amber-500 px-3 py-1 text-xs font-black text-[#0F2942]">
                       {pendingCertificatesCount} Open →
                     </span>
+                  </Link>
+                </div>
+              )}
+
+              {activeModal === "students_absent_today" && todayStudentAttendance && (
+                <div className="space-y-3">
+                  {todayStudentAttendance.absentStudents.length === 0 ? (
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-center text-xs font-bold text-emerald-800">
+                      {todayStudentAttendance.markedClasses === 0
+                        ? "No classes have submitted today's roll call yet."
+                        : "Zero students marked absent across marked classes today!"}
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
+                      {todayStudentAttendance.absentStudents.map((st) => (
+                        <div
+                          key={st.studentId}
+                          className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-extrabold text-[#0F2942]">
+                              {st.studentName}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              Class {st.className} • Roll #{st.rollNumber}
+                              {st.remark ? ` • ${st.remark}` : ""}
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-700">
+                            Absent
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <Link
+                    href="/admin/attendance"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300"
+                  >
+                    <CalendarCheck2 className="h-4 w-4" />
+                    <span>Open Full Student Attendance Desk</span>
+                    <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
               )}

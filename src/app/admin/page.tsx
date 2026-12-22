@@ -29,6 +29,7 @@ import {
   AdminSchoolPulseHub,
   type PulsePendingStudent,
   type PulseTodayStaffIssue,
+  type PulseTodayStudentAttendance,
 } from "@/components/AdminSchoolPulseHub";
 import {
   AdminOverviewLivePanel,
@@ -108,6 +109,8 @@ export const getAdminOverviewData = unstable_cache(
       recentCerts,
       recentAdmissions,
       recentLeaves,
+      todayClassAttLogs,
+      todayStuAbsences,
     ] = await Promise.all([
       prisma.student.groupBy({
         by: ["currentClass"],
@@ -295,6 +298,26 @@ export const getAdminOverviewData = unstable_cache(
           leaveType: true,
           status: true,
           createdAt: true,
+        },
+      }),
+      prisma.classAttendanceLog.findMany({
+        where: { date: todayIso },
+        select: {
+          className: true,
+          presentCount: true,
+          absentCount: true,
+          leaveCount: true,
+        },
+      }),
+      prisma.studentAttendance.findMany({
+        where: { date: todayIso, status: { in: ["A", "L"] } },
+        orderBy: [{ className: "asc" }, { updatedAt: "desc" }],
+        take: 80,
+        select: {
+          studentId: true,
+          className: true,
+          status: true,
+          remark: true,
         },
       }),
     ]);
@@ -523,6 +546,50 @@ export const getAdminOverviewData = unstable_cache(
     .sort((a, b) => new Date(b.timeIso).getTime() - new Date(a.timeIso).getTime())
     .slice(0, 6);
 
+  const absentIdsForToday = todayStuAbsences.map((a) => a.studentId);
+  const absentStuMeta =
+    absentIdsForToday.length > 0
+      ? await prisma.student.findMany({
+          where: { id: { in: absentIdsForToday } },
+          select: {
+            id: true,
+            studentName: true,
+            rollNumber: true,
+            currentClass: true,
+          },
+        })
+      : [];
+  const absentMetaMap = new Map(absentStuMeta.map((s) => [s.id, s]));
+
+  let stuPresentToday = 0;
+  let stuAbsentToday = 0;
+  let stuLeaveToday = 0;
+  for (const lg of todayClassAttLogs) {
+    stuPresentToday += lg.presentCount;
+    stuAbsentToday += lg.absentCount;
+    stuLeaveToday += lg.leaveCount;
+  }
+
+  const todayStudentAttendance: PulseTodayStudentAttendance = {
+    presentToday: stuPresentToday,
+    absentToday: stuAbsentToday,
+    leaveToday: stuLeaveToday,
+    markedClasses: todayClassAttLogs.length,
+    totalClasses: classGroupCounts.length,
+    absentStudents: todayStuAbsences
+      .filter((a) => a.status === "A")
+      .map((a) => {
+        const info = absentMetaMap.get(a.studentId);
+        return {
+          studentId: a.studentId,
+          studentName: info?.studentName || "Student",
+          className: info?.currentClass || a.className,
+          rollNumber: info?.rollNumber || 0,
+          remark: a.remark || "",
+        };
+      }),
+  };
+
   const data = {
     todayLabel,
     monthLabel,
@@ -543,6 +610,7 @@ export const getAdminOverviewData = unstable_cache(
     activeNoticesCount,
     teachersCount,
     todayStaffIssues,
+    todayStudentAttendance,
     todayIncome,
     todayExpense,
     monthIncome,
@@ -556,7 +624,7 @@ export const getAdminOverviewData = unstable_cache(
 
   return data;
   },
-  ["admin-overview-v4"],
+  ["admin-overview-v5"],
   { revalidate: 8, tags: ["admin-overview"] }
 );
 
@@ -584,6 +652,7 @@ export default async function AdminOverviewPage() {
     activeNoticesCount,
     teachersCount,
     todayStaffIssues,
+    todayStudentAttendance,
     todayIncome,
     todayExpense,
     monthIncome,
@@ -649,6 +718,7 @@ export default async function AdminOverviewPage() {
         pendingAdmissionsCount={pendingAdmissionsCount}
         pendingCertificatesCount={pendingCertificatesCount}
         todayStaffIssues={todayStaffIssues}
+        todayStudentAttendance={todayStudentAttendance}
         todayIncome={todayIncome}
         todayExpense={todayExpense}
         monthIncome={monthIncome}

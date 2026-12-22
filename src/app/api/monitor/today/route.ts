@@ -45,6 +45,9 @@ export async function GET(request: Request) {
     adjustments,
     pendingLeaves,
     pendingStudentsCount,
+    todayClassLogs,
+    todayStudentAbsences,
+    activeClassGroups,
   ] = await Promise.all([
     prisma.teacher.findMany({
       where: { isActive: true },
@@ -70,7 +73,88 @@ export async function GET(request: Request) {
       select: { id: true, teacherName: true, leaveType: true, fromDate: true, toDate: true },
     }),
     prisma.student.count({ where: { status: "Pending" } }),
+    prisma.classAttendanceLog.findMany({
+      where: { date },
+      select: {
+        className: true,
+        presentCount: true,
+        absentCount: true,
+        leaveCount: true,
+        totalStudents: true,
+      },
+    }),
+    prisma.studentAttendance.findMany({
+      where: { date, status: { in: ["A", "L"] } },
+      orderBy: [{ className: "asc" }, { updatedAt: "desc" }],
+      take: 100,
+      select: {
+        studentId: true,
+        className: true,
+        status: true,
+        remark: true,
+      },
+    }),
+    prisma.student.groupBy({
+      by: ["currentClass"],
+      where: { status: "Active" },
+      _count: { _all: true },
+    }),
   ]);
+
+  const absentStudentIds = todayStudentAbsences.map((a) => a.studentId);
+  const absentStudentDetails =
+    absentStudentIds.length > 0
+      ? await prisma.student.findMany({
+          where: { id: { in: absentStudentIds } },
+          select: {
+            id: true,
+            studentName: true,
+            fatherName: true,
+            rollNumber: true,
+            currentClass: true,
+          },
+        })
+      : [];
+  const stuDetailMap = new Map(absentStudentDetails.map((s) => [s.id, s]));
+
+  let stuPresentToday = 0;
+  let stuAbsentToday = 0;
+  let stuLeaveToday = 0;
+  for (const l of todayClassLogs) {
+    stuPresentToday += l.presentCount;
+    stuAbsentToday += l.absentCount;
+    stuLeaveToday += l.leaveCount;
+  }
+  const totalActiveStudents = activeClassGroups.reduce(
+    (acc, g) => acc + g._count._all,
+    0
+  );
+  const absentStudentsToday: Array<{
+    studentId: string;
+    studentName: string;
+    className: string;
+    rollNumber: number;
+    remark: string;
+  }> = [];
+  const leaveStudentsToday: Array<{
+    studentId: string;
+    studentName: string;
+    className: string;
+    rollNumber: number;
+    remark: string;
+  }> = [];
+  for (const a of todayStudentAbsences) {
+    const info = stuDetailMap.get(a.studentId);
+    const entry = {
+      studentId: a.studentId,
+      studentName: info?.studentName || "Student",
+      className: info?.currentClass || a.className,
+      rollNumber: info?.rollNumber || 0,
+      remark: a.remark || "",
+    };
+    if (a.status === "A") absentStudentsToday.push(entry);
+    else leaveStudentsToday.push(entry);
+  }
 
   const nameById = new Map<string, string>(
     teachers.map((t) => [t.id, t.fullName])
@@ -131,6 +215,16 @@ export async function GET(request: Request) {
     supportStaff,
     pendingLeaves,
     pendingStudentsCount,
+    studentAttendance: {
+      totalActiveStudents,
+      markedClasses: todayClassLogs.length,
+      totalClasses: activeClassGroups.length,
+      presentToday: stuPresentToday,
+      absentToday: stuAbsentToday,
+      leaveToday: stuLeaveToday,
+      absentStudents: absentStudentsToday,
+      leaveStudents: leaveStudentsToday,
+    },
   };
   todayCache = { ts: Date.now(), date, payload };
   return privateJson(payload);

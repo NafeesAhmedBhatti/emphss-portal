@@ -442,6 +442,8 @@ export async function GET(request: Request) {
         else if (isSundayIso(dt)) cells[dt] = "SUN";
         else cells[dt] = "";
       }
+      const isShortage =
+        summary.workingDays > 0 && summary.pct !== null && summary.pct < 75;
       return {
         id: s.id,
         referenceId: s.referenceId,
@@ -455,14 +457,33 @@ export async function GET(request: Request) {
         workingDays: summary.workingDays,
         pct: summary.pct,
         autoRegularity: summary.autoRegularity,
+        isShortage,
       };
     });
+
+    const recordedDatesInMonth = new Set(
+      monthRecords
+        .filter((r) => !holidaysSet.has(r.date))
+        .map((r) => r.date)
+    );
+    const shortageStudents = matrixRows
+      .filter((r) => r.isShortage)
+      .map((r) => ({
+        rollNumber: r.rollNumber,
+        studentName: r.studentName,
+        present: r.present,
+        workingDays: r.workingDays,
+        pct: r.pct ?? 0,
+      }));
 
     return privateJson({
       session: activeSession,
       className: targetClass,
       monthKey,
       monthLabel: formatMonthLong(monthKey),
+      workingDaysRecorded: recordedDatesInMonth.size,
+      shortageCount: shortageStudents.length,
+      shortageStudents,
       availableMonths: buildAvailableMonths(
         activeSession,
         recordedMonthRows.map((m) => m.monthKey)
@@ -859,22 +880,28 @@ export async function POST(request: Request) {
       let presentCount = 0;
       let absentCount = 0;
       let leaveCount = 0;
-      const newlyAbsentStudents: Array<{ referenceId: string; studentName: string }> = [];
+      const notifyStatusChanges: Array<{
+        studentId: string;
+        referenceId: string;
+        studentName: string;
+        status: AttendanceStatus;
+      }> = [];
 
       const txOps = [];
       for (const stu of classStudents) {
         const chosen = submittedMap.get(stu.id) || { status: "P" as const, remark: "" };
+        const prevStatus = prevStatusMap.get(stu.id);
         if (chosen.status === "P") presentCount += 1;
-        else if (chosen.status === "A") {
-          absentCount += 1;
-          if (prevStatusMap.get(stu.id) !== "A") {
-            newlyAbsentStudents.push({
-              referenceId: stu.referenceId,
-              studentName: stu.studentName,
-            });
-          }
-        } else {
-          leaveCount += 1;
+        else if (chosen.status === "A") absentCount += 1;
+        else leaveCount += 1;
+
+        if (prevStatus !== chosen.status) {
+          notifyStatusChanges.push({
+            studentId: stu.id,
+            referenceId: stu.referenceId,
+            studentName: stu.studentName,
+            status: chosen.status,
+          });
         }
 
         txOps.push(
@@ -994,26 +1021,94 @@ export async function POST(request: Request) {
         console.error("Attendance -> Discipline regularity sync warning:", syncErr);
       }
 
-      // OPTIONAL INSTANT ABSENT PUSH ALERTS (Strictly for Today, de-duplicated, toggleable in Portal Controls)
+      // PERSONALIZED STUDENT/PARENT ATTENDANCE NOTIFICATIONS (Strictly ONLY to each student's own ID!)
+      // Includes daily Present/Leave/Absent confirmation + SERIOUS 3+ Day Consecutive Absence Warning!
+      let alertsSent = 0;
+      let seriousAlertsSent = 0;
       if (
         settings.attendanceAbsentAlertsOpen &&
         date === todayIst &&
-        newlyAbsentStudents.length > 0
+        notifyStatusChanges.length > 0
       ) {
         const dmy = formatDateDMY(date);
-        Promise.allSettled(
-          newlyAbsentStudents.map((stu) =>
-            createNotificationAndDispatchPush({
+        const absentIds = notifyStatusChanges
+          .filter((x) => x.status === "A")
+          .map((x) => x.studentId);
+
+        const recentHistoryByStu = new Map<string, Array<{ date: string; status: string }>>();
+        if (absentIds.length > 0) {
+          const histRows = await prisma.studentAttendance.findMany({
+            where: {
+              studentId: { in: absentIds },
+              session: activeSession,
+              date: { lte: date },
+            },
+            orderBy: { date: "desc" },
+            select: { studentId: true, date: true, status: true },
+          });
+          for (const hr of histRows) {
+            const arr = recentHistoryByStu.get(hr.studentId) || [];
+            if (arr.length < 15) {
+              arr.push({ date: hr.date, status: hr.status });
+              recentHistoryByStu.set(hr.studentId, arr);
+            }
+          }
+        }
+
+        const notifTasks = notifyStatusChanges.map((item) => {
+          if (item.status === "A") {
+            const streakSummary = computeStudentAttendanceSummary(
+              recentHistoryByStu.get(item.studentId) || [{ date, status: "A" }]
+            );
+            const streak = streakSummary.consecutiveAbsent;
+            if (streak >= 3) {
+              seriousAlertsSent += 1;
+              return createNotificationAndDispatchPush({
+                targetType: "STUDENT",
+                targetValue: item.referenceId,
+                title: `Serious Attendance Warning (${streak} Days Absent)`,
+                message: `Dear Parent, ${item.studentName} (Class ${targetClass}) has been ABSENT for ${streak} consecutive school days (up to ${dmy}). Please inform the school office immediately to avoid Attendance Shortage (<75%).`,
+                category: "Personal",
+                senderName: "EMPHSS Attendance Office",
+                linkUrl: "/student?tab=attendance",
+              });
+            }
+            return createNotificationAndDispatchPush({
               targetType: "STUDENT",
-              targetValue: stu.referenceId,
-              title: `Attendance Alert (${dmy})`,
-              message: `${stu.studentName} (Class ${targetClass}) was marked ABSENT today (${dmy}). Please contact the school office if unexpected.`,
+              targetValue: item.referenceId,
+              title: `Attendance Alert: Absent (${dmy})`,
+              message: `Dear Parent, ${item.studentName} (Class ${targetClass}) was marked ABSENT today (${dmy}). Please contact the school office if unexpected.`,
               category: "Personal",
               senderName: `Class ${targetClass} Attendance`,
               linkUrl: "/student?tab=attendance",
-            })
-          )
-        ).catch(() => {});
+            });
+          }
+
+          if (item.status === "L") {
+            return createNotificationAndDispatchPush({
+              targetType: "STUDENT",
+              targetValue: item.referenceId,
+              title: `Attendance Marked: On Leave (${dmy})`,
+              message: `${item.studentName} (Class ${targetClass}) has been marked ON LEAVE for ${dmy}.`,
+              category: "Personal",
+              senderName: `Class ${targetClass} Attendance`,
+              linkUrl: "/student?tab=attendance",
+            });
+          }
+
+          return createNotificationAndDispatchPush({
+            targetType: "STUDENT",
+            targetValue: item.referenceId,
+            title: `Attendance Marked: Present (${dmy})`,
+            message: `${item.studentName} (Class ${targetClass}) is marked PRESENT in school today (${dmy}).`,
+            category: "Personal",
+            senderName: `Class ${targetClass} Attendance`,
+            linkUrl: "/student?tab=attendance",
+          });
+        });
+
+        alertsSent = notifTasks.length;
+        Promise.allSettled(notifTasks).catch(() => {});
       }
 
       return privateJson({
@@ -1024,10 +1119,8 @@ export async function POST(request: Request) {
         absentCount,
         leaveCount,
         totalStudents: classStudents.length,
-        alertsSent:
-          settings.attendanceAbsentAlertsOpen && date === todayIst
-            ? newlyAbsentStudents.length
-            : 0,
+        alertsSent,
+        seriousAlertsSent,
       });
     }
 

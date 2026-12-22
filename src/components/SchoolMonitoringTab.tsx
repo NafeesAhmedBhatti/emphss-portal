@@ -66,6 +66,28 @@ interface TodayData {
     toDate: string;
   }[];
   pendingStudentsCount: number;
+  studentAttendance?: {
+    totalActiveStudents: number;
+    markedClasses: number;
+    totalClasses: number;
+    presentToday: number;
+    absentToday: number;
+    leaveToday: number;
+    absentStudents: Array<{
+      studentId: string;
+      studentName: string;
+      className: string;
+      rollNumber: number;
+      remark: string;
+    }>;
+    leaveStudents: Array<{
+      studentId: string;
+      studentName: string;
+      className: string;
+      rollNumber: number;
+      remark: string;
+    }>;
+  };
 }
 
 interface StaffPerfSummaryItem {
@@ -122,6 +144,7 @@ export function SchoolMonitoringTab({
       | "leave-approvals"
       | "payroll"
       | "approvals"
+      | "attendance"
       | "staff-performance"
       | "certificates"
       | "admissions"
@@ -210,6 +233,9 @@ export function SchoolMonitoringTab({
 
   const [today, setToday] = useState<TodayData | null>(null);
   const [todayError, setTodayError] = useState(false);
+  const [studentTodayDrawer, setStudentTodayDrawer] = useState<
+    "absent" | "leave" | null
+  >(null);
   const [perfList, setPerfList] = useState<StaffPerfSummaryItem[]>([]);
   const [perfOverview, setPerfOverview] = useState<{
     avgOverallScore: number;
@@ -675,6 +701,160 @@ export function SchoolMonitoringTab({
                     </div>
                   );
                 })()}
+              </div>
+            )}
+
+            {/* Student Attendance Live Snapshot (Right inside Principal & Monitor Today Card!) */}
+            {today.studentAttendance && (
+              <div className="mt-3 border-t border-slate-100 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-extrabold tracking-wide text-[#0F2942] uppercase">
+                    Students Today ({today.studentAttendance.markedClasses}/
+                    {today.studentAttendance.totalClasses} Classes Marked)
+                  </p>
+                  {isPrincipalViewer && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.("attendance")}
+                      className="rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                    >
+                      Attendance Desk →
+                    </button>
+                  )}
+                </div>
+
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/45 px-3 py-2">
+                    <span className="block text-[10px] font-bold text-emerald-800">
+                      Present
+                    </span>
+                    <p className="font-heading text-base font-extrabold text-[#0F2942]">
+                      {today.studentAttendance.presentToday}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStudentTodayDrawer((prev) =>
+                        prev === "absent" ? null : "absent"
+                      )
+                    }
+                    className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-left transition ${
+                      studentTodayDrawer === "absent"
+                        ? "border-rose-400 bg-rose-100/80 ring-2 ring-rose-300/60"
+                        : "border-rose-200/80 bg-rose-50/45 hover:bg-rose-50"
+                    }`}
+                  >
+                    <div>
+                      <span className="block text-[10px] font-bold text-rose-800">
+                        Absent
+                      </span>
+                      <p className="font-heading text-base font-extrabold text-rose-700">
+                        {today.studentAttendance.absentToday}
+                      </p>
+                    </div>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-rose-500 transition-transform ${
+                        studentTodayDrawer === "absent" ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStudentTodayDrawer((prev) =>
+                        prev === "leave" ? null : "leave"
+                      )
+                    }
+                    className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-left transition ${
+                      studentTodayDrawer === "leave"
+                        ? "border-amber-400 bg-amber-100/80 ring-2 ring-amber-300/60"
+                        : "border-amber-200/80 bg-amber-50/45 hover:bg-amber-50"
+                    }`}
+                  >
+                    <div>
+                      <span className="block text-[10px] font-bold text-amber-900">
+                        Leave
+                      </span>
+                      <p className="font-heading text-base font-extrabold text-amber-800">
+                        {today.studentAttendance.leaveToday}
+                      </p>
+                    </div>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-amber-600 transition-transform ${
+                        studentTodayDrawer === "leave" ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {studentTodayDrawer && (
+                  <div
+                    className={`mt-2 rounded-2xl border p-3 ${
+                      studentTodayDrawer === "absent"
+                        ? "border-rose-200 bg-rose-50/70"
+                        : "border-amber-200 bg-amber-50/70"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p
+                        className={`text-[10.5px] font-extrabold uppercase ${
+                          studentTodayDrawer === "absent"
+                            ? "text-rose-800"
+                            : "text-amber-900"
+                        }`}
+                      >
+                        {studentTodayDrawer === "absent"
+                          ? `Students Absent Today (${today.studentAttendance.absentStudents.length})`
+                          : `Students On Leave Today (${today.studentAttendance.leaveStudents.length})`}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setStudentTodayDrawer(null)}
+                        className="rounded-lg bg-white/80 p-1 text-slate-500 hover:bg-white"
+                        aria-label="Close student list"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    {(() => {
+                      const items =
+                        studentTodayDrawer === "absent"
+                          ? today.studentAttendance.absentStudents
+                          : today.studentAttendance.leaveStudents;
+                      if (items.length === 0) {
+                        return (
+                          <p className="mt-1.5 text-xs font-semibold text-slate-600">
+                            {today.studentAttendance.markedClasses === 0
+                              ? "No classes have submitted roll call today yet."
+                              : studentTodayDrawer === "absent"
+                                ? "No students marked absent today."
+                                : "No students on leave today."}
+                          </p>
+                        );
+                      }
+                      return (
+                        <div className="mt-2 divide-y divide-black/5 rounded-xl bg-white/85 px-2.5">
+                          {items.map((st) => (
+                            <div
+                              key={st.studentId}
+                              className="flex items-center justify-between gap-2 py-2 text-xs"
+                            >
+                              <span className="truncate font-extrabold text-[#0F2942]">
+                                {st.studentName}
+                              </span>
+                              <span className="shrink-0 text-[11px] font-semibold text-slate-500">
+                                Class {st.className} #{st.rollNumber}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
               </div>
             )}
 
