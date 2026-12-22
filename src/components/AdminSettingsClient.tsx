@@ -910,13 +910,13 @@ export function AdminSettingsClient({
                 </button>
               </div>
 
-              {/* 5. Class Roll Numbers Lock (Protect Printed ID Cards from Teacher Edits) */}
+              {/* 5. Teacher Roll No. Editing Control (Closed by Default — Admin Only) */}
               <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  {rollNumbersLocked ? (
-                    <Lock className="h-4 w-4 shrink-0 text-amber-600" />
-                  ) : (
+                  {!rollNumbersLocked ? (
                     <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ) : (
+                    <Lock className="h-4 w-4 shrink-0 text-rose-600" />
                   )}
                   <div className="min-w-0">
                     <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
@@ -924,10 +924,10 @@ export function AdminSettingsClient({
                     </p>
                     <p
                       className={`text-xs font-extrabold ${
-                        rollNumbersLocked ? "text-amber-700" : "text-emerald-700"
+                        !rollNumbersLocked ? "text-emerald-700" : "text-rose-700"
                       }`}
                     >
-                      {rollNumbersLocked ? "LOCKED (IDs Safe)" : "UNLOCKED"}
+                      {!rollNumbersLocked ? "OPEN (Form Teachers)" : "CLOSED (Admin Only)"}
                     </p>
                   </div>
                 </div>
@@ -936,15 +936,15 @@ export function AdminSettingsClient({
                   disabled={togglingRollLock}
                   onClick={handleToggleRollLock}
                   className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                    rollNumbersLocked
-                      ? "bg-emerald-600 hover:bg-emerald-700"
-                      : "bg-[#0F2942] hover:bg-[#163B5E]"
+                    !rollNumbersLocked
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
                   }`}
                 >
                   {togglingRollLock && (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   )}
-                  {rollNumbersLocked ? "Unlock" : "Lock"}
+                  {!rollNumbersLocked ? "Close" : "Open"}
                 </button>
               </div>
 

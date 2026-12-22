@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v117 (Separate Class Promotion, Roll Number Register & Admin Lock)
-const SW_VERSION = "emphss-pwa-v117";
-const STATIC_CACHE = "emphss-static-v117";
+// EMPHSS Official PWA & Push Service Worker — Version v118 (Admin-Only Roll Lock Default + Clean Teacher Roll Numbers & Alert Bar)
+const SW_VERSION = "emphss-pwa-v118";
+const STATIC_CACHE = "emphss-static-v118";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -117,7 +117,7 @@ model SchoolSettings {
   teacherRegistrationOpen Boolean  @default(true)
   admissionsOpen          Boolean  @default(false)
   feeCardOpen             Boolean  @default(false)
-  rollNumbersLocked       Boolean  @default(false)
+  rollNumbersLocked       Boolean  @default(true)
   quizWeekKey             String   @default("")
   lastWeekQuizWinners     String   @default("[]")
   updatedAt               DateTime @updatedAt

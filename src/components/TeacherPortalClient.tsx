@@ -3528,79 +3528,45 @@ export function TeacherPortalClient({
 
             {(activeTeacherClasses.length > 0 ||
               (activeTeacher?.formTeacherClass &&
-                activeTeacher.formTeacherClass !== "None")) && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {activeTeacherClasses.length > 0 && (
-                    <>
-                      <span className="mr-1 text-[11px] font-bold text-slate-500">
-                        Assigned Classes:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setStudentClassFilter("MyClasses")}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                          studentClassFilter === "MyClasses"
-                            ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                        }`}
-                      >
-                        All Assigned ({activeTeacherClasses.length})
-                      </button>
-                      {activeTeacherClasses.map((cls) => (
-                        <button
-                          key={cls}
-                          type="button"
-                          onClick={() => setStudentClassFilter(cls)}
-                          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                            studentClassFilter === cls
-                              ? "bg-[#0F2942] font-bold text-white shadow-2xs"
-                              : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0F2942]/30 hover:bg-white"
-                          }`}
-                        >
-                          {cls}
-                        </button>
-                      ))}
-                    </>
-                  )}
-                </div>
-
-                {/* Form Teacher Roll Number Manager Toggle + 1-Tap Class Alert */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {activeTeacher?.formTeacherClass &&
-                    activeTeacher.formTeacherClass !== "None" && (
-                      <button
-                        type="button"
-                        onClick={() => setShowRollManager((prev) => !prev)}
-                        className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold shadow-2xs transition-colors ${
-                          showRollManager
-                            ? "bg-[#0F2942] text-amber-300"
-                            : "border border-[#0F2942]/20 bg-[#0F2942]/5 text-[#0F2942] hover:bg-[#0F2942]/10"
-                        }`}
-                      >
-                        <Hash className="h-3.5 w-3.5 shrink-0" />
-                        <span>
-                          {showRollManager
-                            ? "Close Roll Nos"
-                            : `Roll Nos (${activeTeacher.formTeacherClass})`}
-                        </span>
-                      </button>
-                    )}
+                activeTeacher.formTeacherClass !== "None")) && (() => {
+              const targetCls =
+                studentClassFilter !== "MyClasses"
+                  ? studentClassFilter
+                  : activeTeacher?.formTeacherClass &&
+                    activeTeacher.formTeacherClass !== "None"
+                  ? activeTeacher.formTeacherClass
+                  : activeTeacherClasses[0];
+              const alertClassShort = targetCls
+                ? targetCls === "Nursery" ||
+                  targetCls === "LKG" ||
+                  targetCls.startsWith("UKG")
+                  ? targetCls
+                  : `Class ${targetCls}`
+                : "Class";
+              return (
+                <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5 sm:flex sm:items-center sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowRollManager((prev) => !prev)}
+                    className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold whitespace-nowrap shadow-2xs transition-colors ${
+                      showRollManager
+                        ? "bg-[#0F2942] text-amber-300"
+                        : "border border-[#0F2942]/20 bg-[#0F2942]/5 text-[#0F2942] hover:bg-[#0F2942]/10"
+                    }`}
+                  >
+                    <Hash className="h-3.5 w-3.5 shrink-0" />
+                    <span>{showRollManager ? "Hide Roll Nos" : "Roll Numbers"}</span>
+                  </button>
 
                   <button
                     type="button"
                     onClick={() => {
-                      const targetCls =
-                        studentClassFilter !== "MyClasses"
-                          ? studentClassFilter
-                          : activeTeacher?.formTeacherClass ||
-                            activeTeacherClasses[0];
                       if (!targetCls) return;
                       setNotifyModal({
                         targetType: "CLASS",
                         targetValue: targetCls,
-                        recipientLabel: `Class ${targetCls} Students`,
-                        title: `Class ${targetCls} Notice — ${
+                        recipientLabel: `${alertClassShort} Students`,
+                        title: `${alertClassShort} Notice — ${
                           activeTeacher?.fullName || "Faculty"
                         }`,
                         message: "",
@@ -3608,28 +3574,39 @@ export function TeacherPortalClient({
                         feedback: "",
                       });
                     }}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-400 px-3 text-xs font-extrabold text-[#0F2942] shadow-2xs transition-colors hover:bg-amber-300"
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 text-xs font-extrabold whitespace-nowrap text-[#0F2942] shadow-2xs transition-colors hover:bg-amber-300"
                   >
-                    <BellRing className="h-3.5 w-3.5" />
-                    <span>
-                      Send Alert to{" "}
-                      {studentClassFilter !== "MyClasses"
-                        ? `Class ${studentClassFilter}`
-                        : activeTeacher?.formTeacherClass
-                        ? `Class ${activeTeacher.formTeacherClass}`
-                        : `Class ${activeTeacherClasses[0]}`}
-                    </span>
+                    <BellRing className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Alert {alertClassShort}</span>
                   </button>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
 
           {showRollManager &&
-            activeTeacher?.formTeacherClass &&
-            activeTeacher.formTeacherClass !== "None" && (
+            (activeTeacherClasses.length > 0 ||
+              (activeTeacher?.formTeacherClass &&
+                activeTeacher.formTeacherClass !== "None")) && (
               <RollNumberManagerPanel
-                fixedClass={activeTeacher.formTeacherClass}
+                mode="teacher"
+                allowedClasses={Array.from(
+                  new Set([
+                    ...(activeTeacher?.formTeacherClass &&
+                    activeTeacher.formTeacherClass !== "None"
+                      ? [activeTeacher.formTeacherClass]
+                      : []),
+                    ...activeTeacherClasses,
+                  ])
+                )}
+                initialClass={
+                  studentClassFilter !== "MyClasses"
+                    ? studentClassFilter
+                    : activeTeacher?.formTeacherClass &&
+                      activeTeacher.formTeacherClass !== "None"
+                    ? activeTeacher.formTeacherClass
+                    : activeTeacherClasses[0]
+                }
                 onSaved={() => router.refresh()}
               />
             )}

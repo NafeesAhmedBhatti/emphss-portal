@@ -30,6 +30,8 @@ interface RollStudent {
 interface RollApiResponse {
   isAdmin: boolean;
   formTeacherClass: string | null;
+  allowedClasses?: string[];
+  selectedClass?: string;
   currentSession: string;
   rollNumbersLocked: boolean;
   canEdit: boolean;
@@ -44,32 +46,52 @@ function formatClassLabel(c: string): string {
 }
 
 export function RollNumberManagerPanel({
+  mode = "admin",
   fixedClass,
+  allowedClasses: propAllowedClasses,
+  initialClass,
   onSaved,
 }: {
+  mode?: "admin" | "teacher";
   fixedClass?: string;
+  allowedClasses?: string[];
+  initialClass?: string;
   onSaved?: () => void;
 }) {
-  const isTeacherMode = Boolean(fixedClass);
-  const [selectedClass, setSelectedClass] = useState<string>(
-    fixedClass || CLASS_ORDER[0]
-  );
+  const isTeacherMode = mode === "teacher" || Boolean(fixedClass);
+  const initialCls =
+    fixedClass ||
+    initialClass ||
+    (propAllowedClasses && propAllowedClasses[0]) ||
+    CLASS_ORDER[0];
+
+  const [selectedClass, setSelectedClass] = useState<string>(initialCls);
   const [hasPickedInitialClass, setHasPickedInitialClass] = useState(
-    Boolean(fixedClass)
+    Boolean(fixedClass || initialClass)
   );
+
+  // Keep selectedClass synced only when the outer Student Directory class filter changes
+  useEffect(() => {
+    if (initialClass && isTeacherMode) {
+      setSelectedClass(initialClass);
+    }
+  }, [initialClass, isTeacherMode]);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyAll, setBusyAll] = useState(false);
 
   const [isAdmin, setIsAdmin] = useState(!isTeacherMode);
-  const [rollNumbersLocked, setRollNumbersLocked] = useState(false);
-  const [canEdit, setCanEdit] = useState(true);
+  const [rollNumbersLocked, setRollNumbersLocked] = useState(true);
+  const [canEdit, setCanEdit] = useState(!isTeacherMode);
   const [currentSession, setCurrentSession] = useState("2026-27");
+  const [serverAllowedClasses, setServerAllowedClasses] = useState<string[]>(
+    propAllowedClasses || []
+  );
   const [classCounts, setClassCounts] = useState<Record<string, number>>({});
   const [students, setStudents] = useState<RollStudent[]>([]);
 
-  // Draft roll numbers keyed by student.id (as string for smooth numeric typing)
+  // Draft roll numbers keyed by student.id (only used when canEdit === true)
   const [draftRolls, setDraftRolls] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [previewedAZ, setPreviewedAZ] = useState(false);
@@ -93,16 +115,24 @@ export function RollNumberManagerPanel({
           return;
         }
 
-        setIsAdmin(Boolean(data.isAdmin));
+        const effectiveAdmin = Boolean(data.isAdmin) && !isTeacherMode;
+        setIsAdmin(effectiveAdmin);
         setRollNumbersLocked(Boolean(data.rollNumbersLocked));
-        setCanEdit(Boolean(data.canEdit));
+        setCanEdit(
+          isTeacherMode
+            ? Boolean(data.canEdit) && !Boolean(data.rollNumbersLocked)
+            : Boolean(data.canEdit)
+        );
         setCurrentSession(data.currentSession || "2026-27");
+        if (Array.isArray(data.allowedClasses) && data.allowedClasses.length > 0) {
+          setServerAllowedClasses(data.allowedClasses);
+        }
         if (data.classCounts) setClassCounts(data.classCounts);
 
-        // On first Admin load, if the default class is empty, auto-switch to first populated class
+        // On first Admin load, if default class is empty, auto-switch to first populated class
         if (
           autoPickPopulated &&
-          data.isAdmin &&
+          effectiveAdmin &&
           !fixedClass &&
           data.students.length === 0 &&
           data.classCounts
@@ -115,6 +145,10 @@ export function RollNumberManagerPanel({
             setHasPickedInitialClass(true);
             return;
           }
+        }
+
+        if (data.selectedClass && isTeacherMode && data.selectedClass !== cls) {
+          setSelectedClass(data.selectedClass);
         }
 
         setHasPickedInitialClass(true);
@@ -130,7 +164,7 @@ export function RollNumberManagerPanel({
         setLoading(false);
       }
     },
-    [fixedClass]
+    [fixedClass, isTeacherMode]
   );
 
   useEffect(() => {
@@ -138,7 +172,18 @@ export function RollNumberManagerPanel({
     fetchClassData(cls, !hasPickedInitialClass);
   }, [fixedClass, selectedClass, hasPickedInitialClass, fetchClassData]);
 
-  // Validation: detect invalid numbers or duplicates in draftRolls
+  const classOptionsList = useMemo(() => {
+    if (!isTeacherMode) return [...CLASS_ORDER];
+    const source =
+      propAllowedClasses && propAllowedClasses.length > 0
+        ? propAllowedClasses
+        : serverAllowedClasses;
+    return source.length > 0 ? source : [selectedClass];
+  }, [isTeacherMode, propAllowedClasses, serverAllowedClasses, selectedClass]);
+
+  const showClassDropdown = !fixedClass && classOptionsList.length > 1;
+
+  // Validation (only relevant when canEdit === true)
   const validation = useMemo(() => {
     const counts = new Map<number, number>();
     const invalidIds = new Set<string>();
@@ -182,7 +227,6 @@ export function RollNumberManagerPanel({
     };
   }, [students, draftRolls]);
 
-  // Sort display list by current draft roll number (or A-Z if previewed), then name
   const displayedStudents = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = q
@@ -191,13 +235,18 @@ export function RollNumberManagerPanel({
             s.studentName.toLowerCase().includes(q) ||
             s.referenceId.toLowerCase().includes(q) ||
             s.fatherName.toLowerCase().includes(q) ||
+            String(s.rollNumber).includes(q) ||
             (draftRolls[s.id] ?? "").includes(q)
         )
       : students;
 
     return [...list].sort((a, b) => {
-      const ra = Number.parseInt(draftRolls[a.id] ?? "", 10);
-      const rb = Number.parseInt(draftRolls[b.id] ?? "", 10);
+      const ra = canEdit
+        ? Number.parseInt(draftRolls[a.id] ?? "", 10)
+        : a.rollNumber;
+      const rb = canEdit
+        ? Number.parseInt(draftRolls[b.id] ?? "", 10)
+        : b.rollNumber;
       const safeA = Number.isNaN(ra) ? 999 : ra;
       const safeB = Number.isNaN(rb) ? 999 : rb;
       if (safeA !== safeB) return safeA - safeB;
@@ -205,7 +254,7 @@ export function RollNumberManagerPanel({
         sensitivity: "base",
       });
     });
-  }, [students, search, draftRolls]);
+  }, [students, search, draftRolls, canEdit]);
 
   function handlePreviewAZClass() {
     if (!canEdit || students.length === 0) return;
@@ -319,36 +368,52 @@ export function RollNumberManagerPanel({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <h2 className="font-heading flex items-center gap-1.5 text-sm font-extrabold text-[#0F2942] sm:text-base">
-                <Hash className="h-4 w-4 text-amber-600 shrink-0" />
+                <Hash className="h-4 w-4 shrink-0 text-amber-600" />
                 <span>
                   {isTeacherMode
-                    ? `Roll Numbers — ${formatClassLabel(activeClass)}`
+                    ? `Class Roll Numbers — ${formatClassLabel(activeClass)}`
                     : "Class Roll Number Register"}
                 </span>
               </h2>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                  rollNumbersLocked
-                    ? "bg-amber-100 text-amber-900"
-                    : "bg-emerald-100 text-emerald-800"
-                }`}
-              >
-                {rollNumbersLocked ? (
-                  <>
-                    <Lock className="h-2.5 w-2.5" />
-                    Teachers Locked
-                  </>
-                ) : (
-                  <>
-                    <Unlock className="h-2.5 w-2.5" />
-                    Teachers Unlocked
-                  </>
-                )}
-              </span>
+              {isAdmin && !isTeacherMode && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                    rollNumbersLocked
+                      ? "bg-amber-100 text-amber-900"
+                      : "bg-emerald-100 text-emerald-800"
+                  }`}
+                >
+                  {rollNumbersLocked ? (
+                    <>
+                      <Lock className="h-2.5 w-2.5" />
+                      Admin Only (Teachers Closed)
+                    </>
+                  ) : (
+                    <>
+                      <Unlock className="h-2.5 w-2.5" />
+                      Teachers Open
+                    </>
+                  )}
+                </span>
+              )}
+              {isTeacherMode && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                    canEdit
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {canEdit ? "Edit Open by Admin" : "Official List"}
+                </span>
+              )}
             </div>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              Session {currentSession} • Changes auto-sync to Student ID Cards,
-              Award Rolls &amp; Marks Cards with zero mark loss.
+              {isTeacherMode
+                ? canEdit
+                  ? `Session ${currentSession} • Admin opened roll editing for your Form Class. Tap Auto A→Z or type numbers, then Save.`
+                  : `Session ${currentSession} • Official roll numbers set by School Admin. Search any student below to confirm their roll number.`
+                : `Session ${currentSession} • Changes auto-sync to Student ID Cards, Award Rolls & Marks Cards with zero mark loss.`}
             </p>
           </div>
 
@@ -363,7 +428,9 @@ export function RollNumberManagerPanel({
                 ) : (
                   <Unlock className="h-3.5 w-3.5 text-emerald-600" />
                 )}
-                <span>{rollNumbersLocked ? "Unlock Teachers" : "Lock Teachers"}</span>
+                <span>
+                  {rollNumbersLocked ? "Open for Teachers" : "Close for Teachers"}
+                </span>
               </Link>
               <button
                 type="button"
@@ -382,26 +449,10 @@ export function RollNumberManagerPanel({
           )}
         </div>
 
-        {/* Teacher Locked Notice */}
-        {rollNumbersLocked && !isAdmin && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-950">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-            <div>
-              <p className="font-extrabold">
-                Roll Number Editing is Locked by School Admin
-              </p>
-              <p className="mt-0.5 text-[11px] text-amber-900/90">
-                Printed ID cards &amp; award rolls are protected. View-only mode
-                is active — contact Admin if any roll number needs correction.
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* Filter & Action Toolbar */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center">
-          {!isTeacherMode && (
-            <div className="sm:col-span-4">
+          {showClassDropdown && (
+            <div className={canEdit ? "sm:col-span-4" : "sm:col-span-5"}>
               <CustomSelect
                 ariaLabel="Select Class for Roll Numbers"
                 value={selectedClass}
@@ -412,10 +463,16 @@ export function RollNumberManagerPanel({
                   setError("");
                 }}
                 size="sm"
-                options={CLASS_ORDER.map((c) => ({
+                options={classOptionsList.map((c) => ({
                   value: c,
-                  label: `${formatClassLabel(c)} (${classCounts[c] ?? 0})`,
-                  badge: `${classCounts[c] ?? 0}`,
+                  label:
+                    classCounts[c] !== undefined
+                      ? `${formatClassLabel(c)} (${classCounts[c]})`
+                      : formatClassLabel(c),
+                  badge:
+                    classCounts[c] !== undefined
+                      ? `${classCounts[c]}`
+                      : undefined,
                 }))}
               />
             </div>
@@ -423,7 +480,13 @@ export function RollNumberManagerPanel({
 
           <div
             className={`relative ${
-              isTeacherMode ? "sm:col-span-5" : "sm:col-span-4"
+              showClassDropdown
+                ? canEdit
+                  ? "sm:col-span-4"
+                  : "sm:col-span-7"
+                : canEdit
+                ? "sm:col-span-5"
+                : "sm:col-span-12"
             }`}
           >
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -431,7 +494,7 @@ export function RollNumberManagerPanel({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search student, ID or roll..."
+              placeholder="Search student name, ID or roll..."
               className="h-9 w-full rounded-xl border border-slate-300 bg-white pr-2.5 pl-8 text-xs font-medium text-[#0F2942] outline-none focus:border-[#0F2942]"
             />
           </div>
@@ -439,7 +502,7 @@ export function RollNumberManagerPanel({
           {canEdit && (
             <div
               className={`grid grid-cols-2 gap-1.5 ${
-                isTeacherMode ? "sm:col-span-7" : "sm:col-span-4"
+                showClassDropdown ? "sm:col-span-4" : "sm:col-span-7"
               }`}
             >
               <button
@@ -469,7 +532,10 @@ export function RollNumberManagerPanel({
                   <Save className="h-3.5 w-3.5 shrink-0" />
                 )}
                 <span>
-                  Save{validation.changedCount > 0 ? ` (${validation.changedCount})` : ""}
+                  Save
+                  {validation.changedCount > 0
+                    ? ` (${validation.changedCount})`
+                    : ""}
                 </span>
               </button>
             </div>
@@ -477,7 +543,7 @@ export function RollNumberManagerPanel({
         </div>
 
         {/* Preview Banner / Duplicate Warning */}
-        {previewedAZ && validation.changedCount > 0 && (
+        {canEdit && previewedAZ && validation.changedCount > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11.5px] text-[#0F2942]">
             <span className="font-semibold">
               Previewing A→Z order ({validation.changedCount} change
@@ -494,7 +560,7 @@ export function RollNumberManagerPanel({
           </div>
         )}
 
-        {validation.hasErrors && (
+        {canEdit && validation.hasErrors && (
           <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11.5px] font-semibold text-rose-800">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
             <span>
@@ -526,7 +592,7 @@ export function RollNumberManagerPanel({
           <p className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
             {formatClassLabel(activeClass)} Students ({students.length})
           </p>
-          {validation.changedCount > 0 && canEdit && (
+          {canEdit && validation.changedCount > 0 && (
             <button
               type="button"
               onClick={handleResetDraft}
@@ -551,10 +617,12 @@ export function RollNumberManagerPanel({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {displayedStudents.map((s) => {
               const draftVal = draftRolls[s.id] ?? "";
-              const isDup = validation.duplicateIds.has(s.id);
-              const isInvalid = validation.invalidIds.has(s.id);
+              const isDup = canEdit && validation.duplicateIds.has(s.id);
+              const isInvalid = canEdit && validation.invalidIds.has(s.id);
               const isChanged =
-                !isInvalid && Number.parseInt(draftVal, 10) !== s.rollNumber;
+                canEdit &&
+                !isInvalid &&
+                Number.parseInt(draftVal, 10) !== s.rollNumber;
 
               return (
                 <div
@@ -579,41 +647,47 @@ export function RollNumberManagerPanel({
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {isChanged && !isDup && (
-                      <span className="text-[10px] font-bold text-amber-700">
-                        #{s.rollNumber}→
-                      </span>
-                    )}
-                    <label className="sr-only" htmlFor={`roll-${s.id}`}>
-                      Roll number for {s.studentName}
-                    </label>
-                    <input
-                      id={`roll-${s.id}`}
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      disabled={!canEdit || saving || busyAll}
-                      value={draftVal}
-                      onChange={(e) => {
-                        const cleaned = e.target.value
-                          .replace(/\D/g, "")
-                          .slice(0, 3);
-                        setDraftRolls((prev) => ({
-                          ...prev,
-                          [s.id]: cleaned,
-                        }));
-                        setSuccessMsg("");
-                      }}
-                      className={`h-9 w-16 rounded-lg border text-center font-heading text-sm font-black outline-none transition disabled:bg-slate-100 disabled:text-slate-500 ${
-                        isDup || isInvalid
-                          ? "border-rose-400 bg-white text-rose-700 ring-1 ring-rose-300"
-                          : isChanged
-                          ? "border-amber-400 bg-white text-[#0F2942]"
-                          : "border-slate-300 bg-white text-[#0F2942] focus:border-[#0F2942]"
-                      }`}
-                    />
-                  </div>
+                  {canEdit ? (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {isChanged && !isDup && (
+                        <span className="text-[10px] font-bold text-amber-700">
+                          #{s.rollNumber}→
+                        </span>
+                      )}
+                      <label className="sr-only" htmlFor={`roll-${s.id}`}>
+                        Roll number for {s.studentName}
+                      </label>
+                      <input
+                        id={`roll-${s.id}`}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        disabled={saving || busyAll}
+                        value={draftVal}
+                        onChange={(e) => {
+                          const cleaned = e.target.value
+                            .replace(/\D/g, "")
+                            .slice(0, 3);
+                          setDraftRolls((prev) => ({
+                            ...prev,
+                            [s.id]: cleaned,
+                          }));
+                          setSuccessMsg("");
+                        }}
+                        className={`h-9 w-16 rounded-lg border text-center font-heading text-sm font-black outline-none transition disabled:bg-slate-100 disabled:text-slate-500 ${
+                          isDup || isInvalid
+                            ? "border-rose-400 bg-white text-rose-700 ring-1 ring-rose-300"
+                            : isChanged
+                            ? "border-amber-400 bg-white text-[#0F2942]"
+                            : "border-slate-300 bg-white text-[#0F2942] focus:border-[#0F2942]"
+                        }`}
+                      />
+                    </div>
+                  ) : (
+                    <span className="inline-flex h-8 min-w-[2.75rem] shrink-0 items-center justify-center rounded-lg bg-[#0F2942] px-2 font-heading text-xs font-black text-amber-300">
+                      #{s.rollNumber}
+                    </span>
+                  )}
                 </div>
               );
             })}

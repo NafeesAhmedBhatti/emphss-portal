@@ -2,7 +2,11 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
-import { getAuthorizedTeacher } from "@/lib/teacher-authz";
+import {
+  canAccessClass,
+  getAuthorizedTeacher,
+  hasSchoolWideMonitoringAccess,
+} from "@/lib/teacher-authz";
 import { CLASS_ORDER } from "@/lib/constants";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
@@ -15,23 +19,30 @@ async function resolveRollAccess(session: Awaited<ReturnType<typeof getSession>>
       ok: true as const,
       isAdmin: true,
       formTeacherClass: null as string | null,
+      allowedClasses: [...CLASS_ORDER] as string[],
       actorName: "School Admin",
     };
   }
   if (session.role === "teacher") {
     const authz = await getAuthorizedTeacher(session);
-    const ftClass = authz?.teacher?.formTeacherClass?.trim() || "";
-    if (!authz?.teacher || !ftClass || ftClass === "None") {
+    if (!authz?.teacher) {
       return {
         ok: false as const,
         status: 403,
-        error: "Only Admin or a Class Form Teacher can manage class roll numbers.",
+        error: "Please verify your Teacher Profile PIN first.",
       };
     }
+    const ftRaw = authz.teacher.formTeacherClass?.trim() || "";
+    const formTeacherClass = ftRaw && ftRaw !== "None" ? ftRaw : null;
+    const allowedClasses = hasSchoolWideMonitoringAccess(authz)
+      ? ([...CLASS_ORDER] as string[])
+      : CLASS_ORDER.filter((c) => canAccessClass(authz, c));
+
     return {
       ok: true as const,
       isAdmin: false,
-      formTeacherClass: ftClass,
+      formTeacherClass,
+      allowedClasses,
       actorName: authz.teacher.fullName,
     };
   }
@@ -47,18 +58,40 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const requestedClass = (searchParams.get("className") || "").trim();
-  const targetClass = access.isAdmin
-    ? requestedClass
-    : access.formTeacherClass!;
+
+  let targetClass = "";
+  if (access.isAdmin) {
+    targetClass = requestedClass;
+  } else {
+    if (access.allowedClasses.length === 0) {
+      return privateJson({
+        isAdmin: false,
+        formTeacherClass: access.formTeacherClass,
+        allowedClasses: [],
+        currentSession: "2026-27",
+        rollNumbersLocked: true,
+        canEdit: false,
+        classCounts: {},
+        students: [],
+      });
+    }
+    targetClass =
+      requestedClass && access.allowedClasses.includes(requestedClass)
+        ? requestedClass
+        : access.formTeacherClass &&
+          access.allowedClasses.includes(access.formTeacherClass)
+        ? access.formTeacherClass
+        : access.allowedClasses[0];
+  }
 
   const settings = await prisma.schoolSettings.findUnique({
     where: { id: "main" },
     select: { currentSession: true, rollNumbersLocked: true },
   });
 
-  const rollNumbersLocked = Boolean(settings?.rollNumbersLocked);
+  const rollNumbersLocked = settings?.rollNumbersLocked ?? true;
 
-  // Also return active classes with counts for Admin dropdown
+  // Return active students in targetClass ordered cleanly by Roll No. -> Name
   const allActive = await prisma.student.findMany({
     where: {
       status: "Active",
@@ -75,25 +108,35 @@ export async function GET(request: Request) {
     },
   });
 
-  let classCounts: Record<string, number> = {};
-  if (access.isAdmin) {
-    const grouped = await prisma.student.groupBy({
-      by: ["currentClass"],
-      where: { status: "Active" },
-      _count: { id: true },
-    });
-    classCounts = {};
-    for (const g of grouped) {
-      classCounts[g.currentClass] = g._count.id;
-    }
+  const grouped = await prisma.student.groupBy({
+    by: ["currentClass"],
+    where: {
+      status: "Active",
+      ...(access.isAdmin
+        ? {}
+        : { currentClass: { in: access.allowedClasses } }),
+    },
+    _count: { id: true },
+  });
+  const classCounts: Record<string, number> = {};
+  for (const g of grouped) {
+    classCounts[g.currentClass] = g._count.id;
   }
+
+  const canEdit =
+    access.isAdmin ||
+    (!rollNumbersLocked &&
+      Boolean(access.formTeacherClass) &&
+      targetClass === access.formTeacherClass);
 
   return privateJson({
     isAdmin: access.isAdmin,
     formTeacherClass: access.formTeacherClass,
+    allowedClasses: access.allowedClasses,
+    selectedClass: targetClass,
     currentSession: settings?.currentSession ?? "2026-27",
     rollNumbersLocked,
-    canEdit: access.isAdmin || !rollNumbersLocked,
+    canEdit,
     classCounts,
     students: allActive,
   });
@@ -114,13 +157,22 @@ export async function POST(request: Request) {
     where: { id: "main" },
     select: { rollNumbersLocked: true },
   });
-  const rollNumbersLocked = Boolean(settings?.rollNumbersLocked);
+  const rollNumbersLocked = settings?.rollNumbersLocked ?? true;
 
   if (!access.isAdmin && rollNumbersLocked) {
     return privateJson(
       {
         error:
-          "Roll numbers are LOCKED by School Admin to protect printed ID cards. Contact Admin to unlock or update.",
+          "Roll number editing is CLOSED (Admin Only). Only School Admin can update or re-number roll numbers.",
+      },
+      { status: 403 }
+    );
+  }
+  if (!access.isAdmin && !access.formTeacherClass) {
+    return privateJson(
+      {
+        error:
+          "Only School Admin or the assigned Form Teacher (when opened by Admin) can edit roll numbers.",
       },
       { status: 403 }
     );
