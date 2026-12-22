@@ -11,37 +11,32 @@ interface ScrollRevealProps {
   variant?: RevealVariant;
 }
 
-const HIDDEN_CLASSES: Record<RevealVariant, string> = {
-  up: "translate-y-8 scale-[0.98] opacity-0",
-  left: "-translate-x-6 scale-[0.98] opacity-0",
-  right: "translate-x-6 scale-[0.98] opacity-0",
-  scale: "translate-y-6 scale-[0.96] opacity-0",
-};
-
+// Lightweight, instant-feeling reveal that pre-triggers BEFORE entering viewport
+// so scrolling on mobile & desktop never feels resisted, sticky, or sluggish.
 export function ScrollReveal({
   children,
   className = "",
-  delayMs = 0,
-  variant = "up",
 }: ScrollRevealProps) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReduced) {
-      queueMicrotask(() => setVisible(true));
+    // Only apply subtle micro-fade to below-the-fold sections on desktop; keep mobile scroll 100% instant!
+    if (typeof window === "undefined") return;
+    if (
+      window.innerWidth < 768 ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      typeof IntersectionObserver === "undefined"
+    ) {
       return;
     }
 
     const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") {
-      queueMicrotask(() => setVisible(true));
-      return;
-    }
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top <= window.innerHeight + 60) return;
 
+    setVisible(false);
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -52,7 +47,7 @@ export function ScrollReveal({
           }
         }
       },
-      { threshold: 0.14, rootMargin: "0px 0px -55px 0px" }
+      { threshold: 0.01, rootMargin: "120px 0px 120px 0px" }
     );
 
     observer.observe(el);
@@ -60,20 +55,13 @@ export function ScrollReveal({
   }, []);
 
   return (
-    <div ref={ref} className="w-full overflow-x-clip">
-      <div
-        style={{
-          transitionDelay: `${delayMs}ms`,
-          transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
-        }}
-        className={`transition-[opacity,transform] duration-700 ${
-          visible
-            ? "translate-x-0 translate-y-0 scale-100 opacity-100"
-            : HIDDEN_CLASSES[variant]
-        } ${className}`}
-      >
-        {children}
-      </div>
+    <div
+      ref={ref}
+      className={`w-full transition-opacity duration-300 ease-out ${
+        visible ? "opacity-100" : "opacity-0"
+      } ${className}`}
+    >
+      {children}
     </div>
   );
 }

@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 
+// Zero-React-re-render, GPU-composited scroll progress bar (scaleX — never triggers layout reflow!)
 export function ScrollProgressBar() {
-  const [pct, setPct] = useState(0);
+  const barRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let raf = 0;
     function update() {
-      const scrollTop = window.scrollY;
+      raf = 0;
+      const el = barRef.current;
+      if (!el) return;
       const docHeight =
         document.documentElement.scrollHeight - window.innerHeight;
-      const next = docHeight > 0 ? Math.min(100, (scrollTop / docHeight) * 100) : 0;
-      setPct(next);
-      raf = 0;
+      const ratio = docHeight > 0 ? Math.min(1, Math.max(0, window.scrollY / docHeight)) : 0;
+      el.style.transform = `scaleX(${ratio})`;
     }
     function onScroll() {
       if (!raf) raf = window.requestAnimationFrame(update);
@@ -32,8 +34,9 @@ export function ScrollProgressBar() {
       className="no-print pointer-events-none fixed top-0 right-0 left-0 z-50 h-[3px] bg-transparent"
     >
       <div
-        className="h-full bg-gradient-to-r from-[#0F2942] via-amber-400 to-amber-500 transition-[width] duration-150 ease-out"
-        style={{ width: `${pct}%` }}
+        ref={barRef}
+        className="h-full w-full origin-left bg-gradient-to-r from-[#0F2942] via-amber-400 to-amber-500"
+        style={{ transform: "scaleX(0)" }}
       />
     </div>
   );

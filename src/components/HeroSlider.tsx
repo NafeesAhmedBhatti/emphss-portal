@@ -132,10 +132,8 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
               style={{
                 transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
               }}
-              className={`absolute inset-0 transition-[opacity,filter,transform] duration-[1200ms] ${
-                isActive
-                  ? "z-0 scale-100 opacity-100 blur-0"
-                  : "pointer-events-none z-0 scale-[1.03] opacity-0 blur-[3px]"
+              className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+                isActive ? "z-0 opacity-100" : "pointer-events-none z-0 opacity-0"
               }`}
             >
               <Image

@@ -356,9 +356,9 @@ export function AdminShell({
                     setMobileMenuOpen(false);
                     handleLogout();
                   }}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3.5 py-2.5 text-xs font-bold text-rose-200 transition-colors hover:bg-rose-500/25"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3.5 py-2.5 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/25"
                 >
-                  <LogOut className="h-3.5 w-3.5 text-rose-300" />
+                  <LogOut className="h-3.5 w-3.5 text-amber-300" />
                   <span>Sign Out</span>
                 </button>
               </div>

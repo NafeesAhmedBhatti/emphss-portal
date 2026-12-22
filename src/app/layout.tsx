@@ -97,8 +97,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-scroll-behavior="smooth"
-      className={`${plusJakarta.variable} ${inter.variable} h-full antialiased scroll-smooth`}
+      className={`${plusJakarta.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#F8FAFC] text-[#0F172A] font-sans selection:bg-[#0F2942] selection:text-white">
         <script

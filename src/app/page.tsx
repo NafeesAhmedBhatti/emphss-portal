@@ -523,7 +523,7 @@ export default async function HomePage() {
         <ScrollReveal variant="left" delayMs={50}>
           <section className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
-            <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="mb-4 flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
               <div>
                 <h2 className="font-heading text-xl font-bold text-[#0F2942] sm:text-2xl">
                   School Helpdesk &amp; Official Contacts
@@ -533,19 +533,10 @@ export default async function HomePage() {
                   fees, or record corrections.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-900">
-                  <Clock className="h-3.5 w-3.5 text-amber-600" />
-                  Mon–Sat • 9:00 AM – 2:00 PM
-                </span>
-                <Link
-                  href="/contact"
-                  className="inline-flex items-center gap-1 rounded-full border border-[#0F2942]/20 bg-[#0F2942]/5 px-3 py-1 text-[11px] font-extrabold text-[#0F2942] transition-colors hover:bg-[#0F2942] hover:text-amber-300"
-                >
-                  <span>Map &amp; Contact</span>
-                  <ArrowRight className="h-3 w-3" />
-                </Link>
-              </div>
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-900">
+                <Clock className="h-3.5 w-3.5 text-amber-600" />
+                Mon–Sat • 9:00 AM – 2:00 PM
+              </span>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
@@ -595,6 +586,19 @@ export default async function HomePage() {
                   </span>
                 </a>
               ))}
+            </div>
+
+            <div className="mt-4 flex flex-col items-stretch justify-between gap-2.5 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
+              <p className="text-xs font-medium text-slate-500">
+                Need directions to EMPHSS Bawli or full office details?
+              </p>
+              <Link
+                href="/contact"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-2xs transition-colors hover:bg-[#163B5E] active:scale-[0.98]"
+              >
+                <span>View Campus Map &amp; Contact</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           </div>
           </section>

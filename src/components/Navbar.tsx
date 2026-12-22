@@ -219,7 +219,7 @@ export function Navbar() {
 
       <header
         ref={headerRef}
-        className="no-print sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md"
+        className="no-print sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white md:bg-white/95 md:backdrop-blur-xs"
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:h-15 sm:px-6">
           {/* Brand Identity */}
