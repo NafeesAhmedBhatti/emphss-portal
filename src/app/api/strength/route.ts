@@ -41,9 +41,9 @@ export async function GET() {
   const settings = await getCachedPublicSettings();
   const activeSession = settings.currentSession || "2026-27";
 
-  // Strictly track ONLY genuine School Exits (exitCategory = "LEFT_SCHOOL"),
-  // NEVER rejected ID-card / wrong-photo registration forms!
-  const [activeStudents, passedOutCount, leftSchoolLogs, admissions] =
+  // Strictly track ONLY genuine School Exits (exitCategory = "LEFT_SCHOOL")
+  // PLUS any officially Issued Transfer Certificates (TC) — deduplicated by referenceId!
+  const [activeStudents, passedOutCount, leftSchoolLogs, issuedTcRequests, admissions] =
     await Promise.all([
       prisma.student.findMany({
         where: { status: "Active" },
@@ -68,6 +68,23 @@ export async function GET() {
         where: { exitCategory: "LEFT_SCHOOL" },
         orderBy: { deletedAt: "desc" },
         take: 150,
+      }),
+      prisma.certificateRequest.findMany({
+        where: { certType: "tc", status: "Issued" },
+        orderBy: { reviewedAt: "desc" },
+        take: 150,
+        select: {
+          id: true,
+          referenceId: true,
+          studentName: true,
+          fatherName: true,
+          currentClass: true,
+          rollNumber: true,
+          refNumber: true,
+          reviewedBy: true,
+          reviewedAt: true,
+          updatedAt: true,
+        },
       }),
       prisma.admissionEnquiry.findMany({
         orderBy: { createdAt: "desc" },
@@ -141,7 +158,59 @@ export async function GET() {
     }
   }
 
+  // Merge genuine Left/TC logs + any officially Issued TC certificates (deduplicated by referenceId)
+  const seenLeftRefs = new Set<string>();
+  const combinedLeftRecords: Array<{
+    id: string;
+    referenceId: string;
+    studentName: string;
+    fatherName: string;
+    currentClass: string;
+    rollNumber: number;
+    reason: string;
+    deletedBy: string;
+    deletedAt: string;
+  }> = [];
+
   for (const d of leftSchoolLogs) {
+    const key = d.referenceId.toUpperCase();
+    if (seenLeftRefs.has(key)) continue;
+    seenLeftRefs.add(key);
+    combinedLeftRecords.push({
+      id: d.id,
+      referenceId: d.referenceId,
+      studentName: d.studentName,
+      fatherName: d.fatherName,
+      currentClass: d.currentClass,
+      rollNumber: d.rollNumber,
+      reason: d.reason,
+      deletedBy: d.deletedBy,
+      deletedAt: d.deletedAt.toISOString(),
+    });
+  }
+
+  for (const tc of issuedTcRequests) {
+    const key = tc.referenceId.toUpperCase();
+    if (seenLeftRefs.has(key)) continue;
+    seenLeftRefs.add(key);
+    combinedLeftRecords.push({
+      id: `tc-${tc.id}`,
+      referenceId: tc.referenceId,
+      studentName: tc.studentName,
+      fatherName: tc.fatherName,
+      currentClass: tc.currentClass,
+      rollNumber: tc.rollNumber,
+      reason: `Transfer Certificate (TC) Issued${tc.refNumber ? ` • Ref: ${tc.refNumber}` : ""}`,
+      deletedBy: tc.reviewedBy || "Record Section",
+      deletedAt: (tc.reviewedAt || tc.updatedAt).toISOString(),
+    });
+  }
+
+  combinedLeftRecords.sort(
+    (a, b) => new Date(b.deletedAt).getTime() - new Date(a.deletedAt).getTime()
+  );
+
+  for (const d of combinedLeftRecords) {
     const entry = classMap.get(d.currentClass);
     if (entry) {
       entry.left += 1;
@@ -184,23 +253,13 @@ export async function GET() {
       active: activeStudents.length,
       van: totalVan,
       local: totalLocal,
-      leftCount: leftSchoolLogs.length,
+      leftCount: combinedLeftRecords.length,
       passedOutCount,
       approvedAdmissionsCount,
       pendingAdmissionsCount,
     },
     classBreakdown,
-    leftStudents: leftSchoolLogs.map((d) => ({
-      id: d.id,
-      referenceId: d.referenceId,
-      studentName: d.studentName,
-      fatherName: d.fatherName,
-      currentClass: d.currentClass,
-      rollNumber: d.rollNumber,
-      reason: d.reason,
-      deletedBy: d.deletedBy,
-      deletedAt: d.deletedAt.toISOString(),
-    })),
+    leftStudents: combinedLeftRecords,
     recentAdmissions: combinedAdmissions,
   });
 }

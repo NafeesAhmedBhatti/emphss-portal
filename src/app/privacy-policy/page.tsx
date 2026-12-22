@@ -41,7 +41,7 @@ const POLICY_SECTIONS = [
     icon: Lock,
     title: "3. Data Storage & Security",
     points: [
-      "All school records are stored in an encrypted cloud PostgreSQL database with secure HTTPS transport and signed HTTP-only session tokens.",
+      "All school records are stored in an encrypted cloud PostgreSQL database and private Cloudflare R2 media storage with secure HTTPS transport and signed HTTP-only session tokens.",
       "Staff and Admin portals use role-based access control (Principal, Admin, Record/Fee Officer, and Class Teachers) so each staff member can only access what is required for their duty.",
       "We never sell, rent, or share student or parent data with any third-party advertisers or external marketing agencies.",
     ],
@@ -144,13 +144,21 @@ export default function PrivacyPolicyPage() {
                   </p>
                 </div>
               </div>
-              <Link
-                href="/"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 transition-colors hover:bg-[#163B5E]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Back to Home</span>
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/contact"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#0F2942]/20 bg-white px-4 py-2.5 text-xs font-extrabold text-[#0F2942] transition-colors hover:bg-slate-50"
+                >
+                  <span>Contact Office</span>
+                </Link>
+                <Link
+                  href="/"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 transition-colors hover:bg-[#163B5E]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Back to Home</span>
+                </Link>
+              </div>
             </div>
           </div>
         </section>

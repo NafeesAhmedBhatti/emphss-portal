@@ -9,6 +9,13 @@ interface HeroSliderProps {
   currentSession: string;
 }
 
+interface LoggedStudentWelcome {
+  referenceId: string;
+  studentName: string;
+  currentClass: string;
+  photoData: string | null;
+}
+
 const CAMPUS_SLIDES = [
   {
     src: "/school-exterior.jpg",
@@ -30,8 +37,40 @@ const CAMPUS_SLIDES = [
   },
 ];
 
+function getIstGreeting(): string {
+  try {
+    const hourStr = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      hour12: false,
+    }).format(new Date());
+    const h = Number(hourStr);
+    if (h >= 5 && h < 12) return "Good Morning";
+    if (h >= 12 && h < 17) return "Good Afternoon";
+    return "Good Evening";
+  } catch {
+    return "Welcome back";
+  }
+}
+
+function getFirstName(fullName: string): string {
+  const clean = fullName.trim().replace(/\s+/g, " ");
+  if (!clean) return "Student";
+  const parts = clean.split(" ");
+  // If first word is "Mohd" / "Mohammad" / "Syed" and there is a second word, include both for natural greeting
+  if (
+    parts.length >= 2 &&
+    /^(mohd|mohammad|muhammad|md|syed|mir)$/i.test(parts[0])
+  ) {
+    return `${parts[0]} ${parts[1]}`;
+  }
+  return parts[0];
+}
+
 export function HeroSlider({ currentSession }: HeroSliderProps) {
   const [activeIdx, setActiveIdx] = useState(0);
+  const [student, setStudent] = useState<LoggedStudentWelcome | null>(null);
+  const [greeting, setGreeting] = useState("Welcome back");
 
   useEffect(() => {
     const prefersReduced =
@@ -43,6 +82,40 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
       setActiveIdx((prev) => (prev + 1) % CAMPUS_SLIDES.length);
     }, 5500);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    function syncStudent() {
+      if (!mounted || typeof window === "undefined") return;
+      setGreeting(getIstGreeting());
+      try {
+        const raw = window.localStorage.getItem("emphss_student_profile");
+        if (!raw) {
+          setStudent(null);
+          return;
+        }
+        const parsed = JSON.parse(raw) as LoggedStudentWelcome;
+        if (parsed && parsed.referenceId && parsed.studentName) {
+          setStudent({
+            referenceId: parsed.referenceId,
+            studentName: parsed.studentName,
+            currentClass: parsed.currentClass || "",
+            photoData: parsed.photoData || null,
+          });
+        } else {
+          setStudent(null);
+        }
+      } catch {
+        setStudent(null);
+      }
+    }
+    queueMicrotask(syncStudent);
+    window.addEventListener("emphss-student-auth", syncStudent);
+    return () => {
+      mounted = false;
+      window.removeEventListener("emphss-student-auth", syncStudent);
+    };
   }, []);
 
   const currentSlide = CAMPUS_SLIDES[activeIdx];
@@ -113,6 +186,45 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             {/* Left: Crisp Pure-White School Title, Gold Accent & Primary Actions */}
             <div className="max-w-2xl text-center lg:text-left">
+              {/* Personalized EMPHSS Welcome Pill for Signed-In Students */}
+              {student && (
+                <div className="mb-3 flex justify-center lg:justify-start">
+                  <Link
+                    href="/student"
+                    className="group inline-flex max-w-full items-center gap-2.5 rounded-full border border-amber-300/40 bg-[#08192B]/75 py-1 pr-3 pl-1.5 text-left shadow-md backdrop-blur-md transition-all hover:border-amber-300/75 hover:bg-[#0B2239]/85"
+                  >
+                    {student.photoData ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={student.photoData}
+                        alt={student.studentName}
+                        className="h-7 w-7 shrink-0 rounded-full border border-amber-400/80 object-cover object-top"
+                      />
+                    ) : (
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[#0F2942]">
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </span>
+                    )}
+                    <div className="min-w-0 leading-tight">
+                      <p className="truncate text-[11.5px] font-extrabold text-white sm:text-xs">
+                        {greeting},{" "}
+                        <span className="text-amber-300">
+                          {getFirstName(student.studentName)}
+                        </span>
+                        !
+                      </p>
+                      <p className="truncate text-[10px] font-medium text-slate-200/90">
+                        EMPHSS welcomes you
+                        {student.currentClass
+                          ? ` • Class ${student.currentClass}`
+                          : ""}
+                      </p>
+                    </div>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-amber-300 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                </div>
+              )}
+
               <div className="overflow-hidden">
                 <h1 className="emphss-mask-reveal-d1 font-heading text-[24px] leading-[1.15] font-extrabold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)] sm:text-4xl lg:text-[44px] lg:leading-[1.12]">
                   English Medium Public Higher Secondary School, Bawli
@@ -136,7 +248,9 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
                   href="/student"
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/25 bg-[#0F2942] px-6 py-2.5 text-sm font-extrabold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#163B5E] hover:shadow-lg active:scale-[0.98]"
                 >
-                  <span>Open Student Corner</span>
+                  <span>
+                    {student ? "My Student Corner" : "Open Student Corner"}
+                  </span>
                   <ArrowRight className="h-4 w-4 shrink-0 text-amber-400" />
                 </Link>
 

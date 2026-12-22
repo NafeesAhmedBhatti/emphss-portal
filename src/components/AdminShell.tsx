@@ -309,7 +309,7 @@ export function AdminShell({
 
         {/* Mobile Clean Grouped Drawer Menu */}
         {mobileMenuOpen && (
-          <div className="max-h-[calc(100vh-70px)] overflow-y-auto border-t border-white/10 bg-[#0B2034] px-4 py-3 shadow-xl md:hidden">
+          <div className="max-h-[calc(100dvh-62px)] overflow-y-auto border-t border-white/10 bg-[#0B2034] px-4 pt-3 pb-24 shadow-xl md:hidden">
             <div className="space-y-3">
               {NAV_GROUPS.map((group) => (
                 <div key={group.title} className="space-y-1">
@@ -341,15 +341,14 @@ export function AdminShell({
                   })}
                 </div>
               ))}
-              <div className="flex items-center gap-2 border-t border-white/10 pt-2.5">
+              <div className="space-y-2 border-t border-white/15 pt-3">
                 <Link
                   href="/"
-                  target="_blank"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/35 bg-white/10 px-3.5 py-2.5 text-xs font-extrabold text-white transition-colors hover:bg-white/15"
                 >
-                  <ArrowUpRight className="h-3.5 w-3.5 text-amber-300" />
-                  Public Site
+                  <ArrowUpRight className="h-4 w-4 text-amber-300" />
+                  <span>Open Public Site</span>
                 </Link>
                 <button
                   type="button"
@@ -357,10 +356,10 @@ export function AdminShell({
                     setMobileMenuOpen(false);
                     handleLogout();
                   }}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-400/25"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3.5 py-2.5 text-xs font-bold text-rose-200 transition-colors hover:bg-rose-500/25"
                 >
-                  <LogOut className="h-3.5 w-3.5 text-amber-300" />
-                  Sign Out
+                  <LogOut className="h-3.5 w-3.5 text-rose-300" />
+                  <span>Sign Out</span>
                 </button>
               </div>
             </div>

@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Home,
   LogOut,
+  MapPin,
   Menu,
   ShieldCheck,
   Trophy,
@@ -57,9 +58,10 @@ const MOBILE_GROUPS = [
     ],
   },
   {
-    heading: "Office",
+    heading: "Office & Contact",
     items: [
       { href: "/record-office", label: "Record Office", icon: FolderOpen },
+      { href: "/contact", label: "Contact & Location", icon: MapPin },
     ],
   },
 ];

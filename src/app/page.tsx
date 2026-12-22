@@ -353,8 +353,12 @@ export default async function HomePage() {
         {/* 3. From the Principal's Desk (Auto-Rotates Every 2 Days) */}
         <ScrollReveal variant="left">
           <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
-            <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
+          <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
+            <div
+              aria-hidden="true"
+              className="absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-[#0F2942] via-amber-400 to-[#0F2942]"
+            />
+            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
               <div className="max-w-3xl">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
                   Principal&apos;s Message • EMPHSS Bawli
@@ -362,8 +366,8 @@ export default async function HomePage() {
                 <h2 className="font-heading mt-1.5 text-xl font-extrabold text-[#0F2942] sm:text-2xl">
                   From the Principal&apos;s Desk
                 </h2>
-                <div className="mt-3 flex items-start gap-3">
-                  <Quote className="mt-1 h-6 w-6 shrink-0 text-amber-500" />
+                <div className="mt-3 flex items-start gap-2.5 sm:gap-3">
+                  <Quote className="mt-1 h-5 w-5 shrink-0 text-amber-500 sm:h-6 sm:w-6" />
                   <div>
                     <span className="inline-flex items-center rounded-full bg-[#0F2942]/8 px-2.5 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
                       {principalMessage.category}
@@ -379,7 +383,7 @@ export default async function HomePage() {
                   </div>
                 </div>
                 <div className="mt-5 flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 sm:inline-flex sm:p-3.5">
-                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-[#0F2942]/15 bg-slate-100 shadow-2xs sm:h-20 sm:w-20">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-slate-100 shadow-2xs sm:h-20 sm:w-20">
                     <Image
                       src="/principal-kafayat.jpg"
                       alt="Mr. Kafayat Hussain, Principal, EMPHSS Bawli"
@@ -405,7 +409,7 @@ export default async function HomePage() {
 
               <Link
                 href="/principal"
-                className="group relative inline-flex shrink-0 items-center gap-2 self-start overflow-hidden rounded-xl border-2 border-[#0F2942] bg-white px-5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F2942] hover:text-amber-300 hover:shadow-md active:scale-95 md:self-center"
+                className="group relative inline-flex w-full shrink-0 items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-[#0F2942] bg-white px-5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F2942] hover:text-amber-300 hover:shadow-md active:scale-95 sm:w-auto md:self-center"
               >
                 <span className="relative z-10">Read Full Message</span>
                 <ArrowRight className="relative z-10 h-4 w-4 text-amber-600 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-amber-300" />
@@ -519,7 +523,7 @@ export default async function HomePage() {
         <ScrollReveal variant="left" delayMs={50}>
           <section className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
-            <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
                 <h2 className="font-heading text-xl font-bold text-[#0F2942] sm:text-2xl">
                   School Helpdesk &amp; Official Contacts
@@ -529,52 +533,66 @@ export default async function HomePage() {
                   fees, or record corrections.
                 </p>
               </div>
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-900">
-                <Clock className="h-3.5 w-3.5 text-amber-600" />
-                Mon–Sat • 9:00 AM – 2:00 PM
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-900">
+                  <Clock className="h-3.5 w-3.5 text-amber-600" />
+                  Mon–Sat • 9:00 AM – 2:00 PM
+                </span>
+                <Link
+                  href="/contact"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#0F2942]/20 bg-[#0F2942]/5 px-3 py-1 text-[11px] font-extrabold text-[#0F2942] transition-colors hover:bg-[#0F2942] hover:text-amber-300"
+                >
+                  <span>Map &amp; Contact</span>
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
             </div>
 
-            <div className="grid gap-3.5 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-3">
               {[
                 {
                   role: "Principal",
                   name: "Mr. Kafayat Hussain",
-                  phone: "+91 9103214843",
+                  phone: "+91 91032 14843",
                   tel: "+919103214843",
                 },
                 {
                   role: "Accountant (Fee Section)",
                   name: "Mr. Aqib Abbas Bhatti",
-                  phone: "+91 9149636385",
+                  phone: "+91 91496 36385",
                   tel: "+919149636385",
                 },
                 {
                   role: "Record Section",
-                  name: "Mr. Khalid Latif Dar",
-                  phone: "+91 7006278350",
+                  name: "Mr. Khalid Latief",
+                  phone: "+91 70062 78350",
                   tel: "+917006278350",
                 },
               ].map((c) => (
                 <a
                   key={c.role}
                   href={`tel:${c.tel}`}
-                  className="group flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 transition-all hover:border-[#0F2942]/30 hover:bg-white hover:shadow-sm"
+                  className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 transition-all hover:border-[#0F2942]/30 hover:bg-white hover:shadow-sm active:scale-[0.99] sm:p-4"
                 >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400 transition-transform group-hover:scale-105">
-                    <Phone className="h-5 w-5" />
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400 transition-transform group-hover:scale-105">
+                      <Phone className="h-4.5 w-4.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10.5px] font-bold tracking-wider text-amber-700 uppercase">
+                        {c.role}
+                      </p>
+                      <p className="truncate text-sm font-bold text-[#0F2942]">
+                        {c.name}
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold text-slate-600">
+                        {c.phone}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold tracking-wider text-amber-700 uppercase">
-                      {c.role}
-                    </p>
-                    <p className="truncate text-sm font-bold text-[#0F2942]">
-                      {c.name}
-                    </p>
-                    <p className="mt-0.5 text-xs font-semibold text-slate-600">
-                      {c.phone}
-                    </p>
-                  </div>
+                  <span className="shrink-0 rounded-lg bg-[#0F2942]/8 px-2.5 py-1 text-[10.5px] font-extrabold text-[#0F2942] transition-colors group-hover:bg-[#0F2942] group-hover:text-amber-300">
+                    Call
+                  </span>
                 </a>
               ))}
             </div>

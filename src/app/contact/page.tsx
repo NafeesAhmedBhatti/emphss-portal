@@ -1,214 +1,333 @@
-import Link from "next/link";
+import Link from "@/components/IntentLink";
 import {
   ArrowRight,
   Clock,
+  CreditCard,
   ExternalLink,
+  FolderOpen,
   GraduationCap,
   MapPin,
+  Navigation,
   Phone,
   ShieldCheck,
+  UserCheck,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { getCachedPublicSettings } from "@/lib/public-settings";
 
 export const metadata = {
   title: "Contact Us & Location",
   description:
-    "Official contact details, school office timings, phone number, and Google Maps location of English Medium Public Higher Secondary School (EMPHSS), Bawli, Thana Mandi, Rajouri.",
+    "Official contact details, school office timings, direct desk numbers, and Google Maps location of English Medium Public Higher Secondary School (EMPHSS), Bawli, Thana Mandi, Rajouri.",
 };
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
-export default function ContactPage() {
+const OFFICIAL_DESKS = [
+  {
+    role: "Principal's Office",
+    name: "Mr. Kafayat Hussain",
+    duty: "Academic guidance, admissions & school administration",
+    phone: "+91 91032 14843",
+    tel: "+919103214843",
+    badge: "Primary",
+    primary: true,
+  },
+  {
+    role: "Fee & Transport Section",
+    name: "Mr. Aqib Abbas Bhatti",
+    duty: "Monthly fee ledger, receipts & school van routes",
+    phone: "+91 91496 36385",
+    tel: "+919149636385",
+    badge: "Accounts",
+    primary: false,
+  },
+  {
+    role: "Record Section",
+    name: "Mr. Khalid Latief",
+    duty: "Student records, ID cards, Bonafide & Transfer Certificates",
+    phone: "+91 70062 78350",
+    tel: "+917006278350",
+    badge: "Records",
+    primary: false,
+  },
+];
+
+export default async function ContactPage() {
+  const settings = await getCachedPublicSettings();
+  const admissionsOpen = settings.admissionsOpen;
+
   const embedQuery = encodeURIComponent("Thana Mandi, Rajouri, Jammu and Kashmir");
   const mapsDirectionsQuery = encodeURIComponent(
     "English Medium Public Higher Secondary School Bawli Saaj Thana Mandi Rajouri Jammu and Kashmir"
   );
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsDirectionsQuery}`;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
       <Navbar />
 
-      <main className="flex-1">
-        {/* Hero Header */}
-        <section className="mx-auto max-w-5xl px-4 pt-6 sm:px-6 sm:pt-8">
-          <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0A1E33] p-6 text-white shadow-sm sm:p-9">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wider text-amber-300 uppercase">
-              <MapPin className="h-3.5 w-3.5" />
-              Official School Contact
-            </span>
-            <h1 className="font-heading mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Contact EMPHSS Bawli
-            </h1>
-            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-slate-200 sm:text-sm">
-              Reach out to the School Administration Office for admissions,
-              student records, transport routes, or academic inquiries.
-            </p>
-          </div>
-        </section>
-
-        {/* Contact Cards Grid */}
-        <section className="mx-auto max-w-5xl px-4 py-7 sm:px-6">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {/* Address */}
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400">
-                <MapPin className="h-5 w-5" />
+      <main className="flex-1 px-4 py-5 sm:px-6 sm:py-8">
+        <div className="mx-auto max-w-5xl space-y-5">
+          {/* 1. Compact Royal Hero with Instant Mobile Actions */}
+          <section className="overflow-hidden rounded-3xl border border-amber-400/20 bg-gradient-to-br from-[#0B1E30] via-[#0F2942] to-[#153A5B] p-5 text-white shadow-md sm:p-8">
+            <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+              <div className="max-w-2xl">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-white/10 px-3 py-1 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+                  <MapPin className="h-3.5 w-3.5" />
+                  Official School Contact
+                </span>
+                <h1 className="font-heading mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                  Contact EMPHSS Bawli
+                </h1>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-200 sm:text-sm">
+                  Reach the right school desk directly for admissions, student
+                  records, school transport, fee assistance, or campus visits.
+                </p>
               </div>
-              <h2 className="font-heading mt-3.5 text-base font-extrabold text-[#0F2942]">
-                School Campus Address
-              </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                English Medium Public Higher Secondary School (EMPHSS)
-                <br />
-                Bawli, Saaj, Tehsil Thana Mandi
-                <br />
-                District Rajouri, Jammu &amp; Kashmir
-              </p>
-            </div>
 
-            {/* Phone */}
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400">
-                <Phone className="h-5 w-5" />
-              </div>
-              <h2 className="font-heading mt-3.5 text-base font-extrabold text-[#0F2942]">
-                Office Helplines
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Call during school hours for admission, fee, or record assistance.
-              </p>
-              <div className="mt-3 flex flex-col gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:flex sm:shrink-0 sm:items-center">
                 <a
                   href="tel:+919103214843"
-                  className="inline-flex items-center justify-between gap-2 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 shadow-xs transition-colors hover:bg-[#163B5E]"
+                  className="inline-flex min-h-10.5 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-colors hover:bg-amber-300 active:scale-[0.98]"
                 >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Phone className="h-3.5 w-3.5" />
-                    Office Helpline 1
-                  </span>
-                  <span>+91 91032 14843</span>
+                  <Phone className="h-3.5 w-3.5 shrink-0" />
+                  <span>Call Office</span>
                 </a>
                 <a
-                  href="tel:+919149636385"
-                  className="inline-flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] transition-colors hover:bg-slate-100"
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-10.5 items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-extrabold text-white transition-colors hover:bg-white/20 active:scale-[0.98]"
                 >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Phone className="h-3.5 w-3.5 text-amber-600" />
-                    Office Helpline 2
-                  </span>
-                  <span>+91 91496 36385</span>
-                </a>
-                <a
-                  href="tel:+917006278350"
-                  className="inline-flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] transition-colors hover:bg-slate-100"
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Phone className="h-3.5 w-3.5 text-amber-600" />
-                    Office Helpline 3
-                  </span>
-                  <span>+91 70062 78350</span>
+                  <Navigation className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                  <span>Directions</span>
                 </a>
               </div>
             </div>
 
-            {/* Office Timings */}
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400">
-                <Clock className="h-5 w-5" />
+            {/* Compact Address & Timings Strip inside Hero */}
+            <div className="mt-5 grid grid-cols-1 gap-2.5 border-t border-white/15 pt-4 sm:grid-cols-2">
+              <div className="flex items-start gap-2.5 rounded-2xl bg-white/8 px-3.5 py-2.5">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-extrabold tracking-wider text-amber-200/90 uppercase">
+                    Campus Address
+                  </p>
+                  <p className="mt-0.5 text-xs leading-snug font-semibold text-white">
+                    Bawli, Saaj, Tehsil Thana Mandi, District Rajouri, J&amp;K
+                  </p>
+                </div>
               </div>
-              <h2 className="font-heading mt-3.5 text-base font-extrabold text-[#0F2942]">
-                School &amp; Office Hours
-              </h2>
-              <ul className="mt-1.5 space-y-1 text-xs text-slate-600 sm:text-sm">
-                <li>
-                  <strong className="text-[#0F2942]">Monday – Saturday:</strong>{" "}
-                  09:00 AM – 02:00 PM
-                </li>
-                <li>
-                  <strong className="text-[#0F2942]">Sunday &amp; Holidays:</strong>{" "}
-                  Closed
-                </li>
-                <li className="pt-1 text-[11px] text-slate-500">
-                  Classes: Nursery / LKG to Class 12th (JKBOSE)
-                </li>
-              </ul>
+              <div className="flex items-start gap-2.5 rounded-2xl bg-white/8 px-3.5 py-2.5">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-extrabold tracking-wider text-amber-200/90 uppercase">
+                    School &amp; Office Hours
+                  </p>
+                  <p className="mt-0.5 text-xs leading-snug font-semibold text-white">
+                    Mon – Sat: 09:00 AM – 02:00 PM{" "}
+                    <span className="font-normal text-slate-300">
+                      (Sun Closed)
+                    </span>
+                  </p>
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
 
-          {/* Google Map Embed */}
-          <div className="mt-5 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-amber-600" />
-                <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  Campus Location Map (Bawli, Thana Mandi)
+          {/* 2. Official School Directory (Direct Tap-to-Call Desks) */}
+          <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                  Official School Directory
                 </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Tap any desk below to call directly during school working hours.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10.5px] font-bold text-emerald-800">
+                <Phone className="h-3 w-3" />
+                Direct Tap-to-Call
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+              {OFFICIAL_DESKS.map((desk) => (
+                <a
+                  key={desk.tel}
+                  href={`tel:${desk.tel}`}
+                  className={`group flex flex-col justify-between rounded-2xl border p-4 transition-all active:scale-[0.99] ${
+                    desk.primary
+                      ? "border-[#0F2942]/20 bg-gradient-to-br from-slate-50 to-amber-50/40 hover:border-[#0F2942]/40 hover:shadow-sm"
+                      : "border-slate-200 bg-slate-50/60 hover:border-[#0F2942]/30 hover:bg-white hover:shadow-sm"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10.5px] font-extrabold tracking-wider text-amber-700 uppercase">
+                        {desk.role}
+                      </span>
+                      <span className="rounded-full bg-[#0F2942]/8 px-2 py-0.5 text-[10px] font-bold text-[#0F2942]">
+                        {desk.badge}
+                      </span>
+                    </div>
+                    <h3 className="font-heading mt-1.5 text-base font-extrabold text-[#0F2942]">
+                      {desk.name}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                      {desk.duty}
+                    </p>
+                  </div>
+
+                  <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-3">
+                    <span className="text-xs font-extrabold tracking-wide text-[#0F2942]">
+                      {desk.phone}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-[11px] font-extrabold text-amber-300 transition-colors group-hover:bg-[#163B5E]">
+                      <Phone className="h-3 w-3" />
+                      Call
+                    </span>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </section>
+
+          {/* 3. Interactive Campus Location Map */}
+          <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
+            <div className="flex flex-col justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:flex-row sm:items-center sm:px-6">
+              <div className="flex items-start gap-2.5 sm:items-center">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                  <MapPin className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                    Campus Location Map
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    EMPHSS Bawli • Saaj, Thana Mandi, District Rajouri (J&amp;K)
+                  </p>
+                </div>
               </div>
               <a
-                href={`https://www.google.com/maps/search/?api=1&query=${mapsDirectionsQuery}`}
+                href={mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-[#0F2942] hover:bg-amber-300"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] shadow-2xs transition-colors hover:bg-amber-300"
               >
                 <span>Open in Google Maps</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
-            <div className="h-[300px] w-full bg-slate-100 sm:h-[380px]">
+            <div className="h-[260px] w-full bg-slate-100 sm:h-[360px]">
               <iframe
                 title="EMPHSS Bawli Location Map"
                 src={`https://maps.google.com/maps?q=${embedQuery}&t=&z=13&ie=UTF8&iwloc=&output=embed`}
                 className="h-full w-full border-0"
-                loading="eager"
+                loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
               />
             </div>
-          </div>
+          </section>
 
-          {/* Quick Helpful Portal Links */}
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* 4. Helpful School Portal Links */}
+          <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {admissionsOpen ? (
+              <Link
+                href="/admissions"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-[#0F2942]">
+                    <GraduationCap className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="font-heading text-sm font-extrabold text-[#0F2942]">
+                      New Admissions
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Submit admission enquiry
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-amber-600" />
+              </Link>
+            ) : (
+              <Link
+                href="/principal"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-[#0F2942]">
+                    <UserCheck className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="font-heading text-sm font-extrabold text-[#0F2942]">
+                      Principal&apos;s Desk
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Message &amp; school vision
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-amber-600" />
+              </Link>
+            )}
+
             <Link
-              href="/admissions"
-              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-[#0F2942]/40"
+              href="/record-office"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-[#0F2942]">
-                  <GraduationCap className="h-4 w-4" />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
+                  <FolderOpen className="h-4 w-4" />
                 </div>
                 <div>
                   <p className="font-heading text-sm font-extrabold text-[#0F2942]">
-                    New Admissions
+                    Record Office
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Submit enquiry or check admission status
+                    Documents, TC &amp; certificates
                   </p>
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-amber-600" />
+              <ArrowRight className="h-4 w-4 shrink-0 text-amber-600" />
             </Link>
 
+            <Link
+              href="/student"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs sm:col-span-2 lg:col-span-1"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                  <CreditCard className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="font-heading text-sm font-extrabold text-[#0F2942]">
+                    Student Corner
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    ID Card, Results, Fees &amp; Privacy
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-amber-600" />
+            </Link>
+          </section>
+
+          <div className="flex items-center justify-center pt-1">
             <Link
               href="/privacy-policy"
-              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-[#0F2942]/40"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition-colors hover:text-[#0F2942]"
             >
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942]">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="font-heading text-sm font-extrabold text-[#0F2942]">
-                    Privacy Policy
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    How we protect student &amp; parent records
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-amber-600" />
+              <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
+              <span>View Student Data Privacy Policy</span>
             </Link>
           </div>
-        </section>
+        </div>
       </main>
 
       <Footer />

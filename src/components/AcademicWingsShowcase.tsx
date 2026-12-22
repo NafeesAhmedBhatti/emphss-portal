@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   GraduationCap,
@@ -18,6 +19,7 @@ const WINGS = [
     tag: "Nursery • LKG • UKG",
     title: "Pre-Primary Foundation Wing",
     desc: "Activity-based foundational learning, phonics, spoken confidence, and caring mentorship for young beginners.",
+    highlights: ["Phonics & Early Numeracy", "Activity Learning", "Caring Mentors"],
     icon: Sparkles,
   },
   {
@@ -27,6 +29,7 @@ const WINGS = [
     tag: "Class 1st to 8th",
     title: "Primary & Middle Academic Wing",
     desc: "Structured classroom teaching focused on strong fundamentals, conceptual clarity, and daily academic discipline.",
+    highlights: ["JKBOSE Curriculum", "Unit & Term Tests", "Daily Homework Desk"],
     icon: BookOpen,
   },
   {
@@ -36,6 +39,7 @@ const WINGS = [
     tag: "Class 9th to 12th",
     title: "Higher Secondary & Board Wing",
     desc: "Focused board examination preparation, regular unit & term assessments, and career guidance for senior students.",
+    highlights: ["Board Exam Prep", "Science & Arts Streams", "Result Analytics"],
     icon: GraduationCap,
   },
   {
@@ -45,33 +49,63 @@ const WINGS = [
     tag: "Safe & Disciplined Environment",
     title: "Modern Digital Records & Safe Transport",
     desc: "Verified digital student ID cards, attentive faculty supervision, and organized school transport for students.",
+    highlights: ["Digital Student IDs", "Organized School Vans", "Discipline Awards"],
     icon: ShieldCheck,
   },
 ];
 
 export function AcademicWingsShowcase() {
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
+    if (paused) return;
     const timer = setTimeout(() => {
       setIndex((prev) => (prev + 1) % WINGS.length);
-    }, 4800);
+    }, 5200);
     return () => clearTimeout(timer);
-  }, [index]);
+  }, [index, paused]);
 
   const current = WINGS[index];
   const Icon = current.icon;
 
+  function handleTouchStart(e: React.TouchEvent) {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  }
+
+  function handleTouchEnd(e: React.TouchEvent) {
+    if (touchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const diff = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(diff) < 40) return;
+    if (diff < 0) {
+      setIndex((prev) => (prev + 1) % WINGS.length);
+    } else {
+      setIndex((prev) => (prev - 1 + WINGS.length) % WINGS.length);
+    }
+  }
+
   return (
     <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-        {/* Top Row: Heading + Unified Theme Switcher Pills */}
+      <div
+        className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+      >
+        {/* Top Row: Heading + Clean 2x2 Mobile / Inline Desktop Switcher */}
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <h2 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-xl">
-            Academic Wings at EMPHSS
-          </h2>
+          <div>
+            <h2 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-xl">
+              Academic Wings at EMPHSS
+            </h2>
+            <p className="text-[11px] font-medium text-slate-500">
+              Tap or swipe to explore every stage from Nursery to Class 12th
+            </p>
+          </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
             {WINGS.map((w, idx) => {
               const active = idx === index;
               return (
@@ -79,7 +113,7 @@ export function AcademicWingsShowcase() {
                   key={w.id}
                   type="button"
                   onClick={() => setIndex(idx)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                  className={`rounded-xl px-3 py-2 text-xs font-bold transition-all sm:py-1.5 ${
                     active
                       ? "bg-[#0F2942] text-amber-300 shadow-2xs"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-[#0F2942]"
@@ -92,10 +126,12 @@ export function AcademicWingsShowcase() {
           </div>
         </div>
 
-        {/* Single Unified-Theme Animated Stage Card */}
+        {/* Single Unified-Theme Animated Stage Card with Swipe Support */}
         <div
           key={current.id}
-          className="emphss-card-flip relative mt-3.5 overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-br from-slate-50/90 via-white to-slate-50/60 p-4 shadow-2xs sm:p-5"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          className="emphss-card-flip relative mt-3.5 overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-br from-slate-50/90 via-white to-amber-50/30 p-4 shadow-2xs sm:p-5"
         >
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-start gap-3.5">
@@ -117,6 +153,19 @@ export function AcademicWingsShowcase() {
                 <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
                   {current.desc}
                 </p>
+
+                {/* Key Wing Highlights */}
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  {current.highlights.map((hl) => (
+                    <span
+                      key={hl}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F2942]"
+                    >
+                      <CheckCircle2 className="h-3 w-3 shrink-0 text-amber-600" />
+                      <span>{hl}</span>
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -144,7 +193,7 @@ export function AcademicWingsShowcase() {
                   onClick={() =>
                     setIndex((prev) => (prev - 1 + WINGS.length) % WINGS.length)
                   }
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#0F2942] shadow-2xs hover:bg-slate-50"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#0F2942] shadow-2xs hover:bg-slate-50"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -152,7 +201,7 @@ export function AcademicWingsShowcase() {
                   type="button"
                   aria-label="Next Wing"
                   onClick={() => setIndex((prev) => (prev + 1) % WINGS.length)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#0F2942] shadow-2xs hover:bg-slate-50"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#0F2942] shadow-2xs hover:bg-slate-50"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -161,9 +210,11 @@ export function AcademicWingsShowcase() {
           </div>
 
           {/* Smooth Animated Golden Progress Bar */}
-          <div className="absolute right-0 bottom-0 left-0 h-1 bg-slate-100">
-            <div className="emphss-progress-bar h-full bg-gradient-to-r from-[#0F2942] via-amber-500 to-amber-400" />
-          </div>
+          {!paused && (
+            <div className="absolute right-0 bottom-0 left-0 h-1 bg-slate-100">
+              <div className="emphss-progress-bar h-full bg-gradient-to-r from-[#0F2942] via-amber-500 to-amber-400" />
+            </div>
+          )}
         </div>
       </div>
     </section>

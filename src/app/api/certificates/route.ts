@@ -389,6 +389,42 @@ export async function PATCH(request: Request) {
       },
     });
 
+    // When a Transfer Certificate (TC) is officially issued by Record Section / Admin,
+    // automatically record the student as LEFT_SCHOOL in Student Strength (deduplicated)
+    // and mark their Student status as "Left" so Active vs Left Strength stays 100% accurate!
+    if (action === "issue" && existing.certType === "tc") {
+      try {
+        const alreadyLogged = await prisma.deletedStudentNotice.findFirst({
+          where: {
+            referenceId: existing.referenceId,
+            exitCategory: "LEFT_SCHOOL",
+          },
+          select: { id: true },
+        });
+        if (!alreadyLogged) {
+          await prisma.deletedStudentNotice.create({
+            data: {
+              studentId: existing.studentId,
+              referenceId: existing.referenceId,
+              studentName: existing.studentName,
+              fatherName: existing.fatherName,
+              currentClass: existing.currentClass,
+              rollNumber: existing.rollNumber,
+              exitCategory: "LEFT_SCHOOL",
+              reason: `Transfer Certificate (TC) Issued${refNumber ? ` • Ref: ${refNumber}` : ""}`,
+              deletedBy: reviewerName,
+            },
+          });
+        }
+        await prisma.student.updateMany({
+          where: { id: existing.studentId, status: "Active" },
+          data: { status: "Left" },
+        });
+      } catch (tcSyncErr) {
+        console.error("TC Left-Strength sync error:", tcSyncErr);
+      }
+    }
+
     // Notify student
     try {
       await createNotificationAndDispatchPush({
