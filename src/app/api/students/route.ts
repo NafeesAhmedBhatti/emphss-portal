@@ -158,10 +158,40 @@ export async function POST(request: Request) {
     const academicYear = settings?.currentSession ?? "2026-27";
 
     // Fast parallel pre-check (single roundtrip on PgBouncer pooler)
-    const [possibleMatches, existingRoll, sameMobileCount] = await Promise.all([
+    const [possibleMatches, nameDobMatches, existingRoll, sameMobileCount] = await Promise.all([
       prisma.student.findMany({
         where: { dateOfBirth, mobileNumber },
-        select: { id: true, studentName: true },
+        select: {
+          id: true,
+          referenceId: true,
+          studentName: true,
+          fatherName: true,
+          currentClass: true,
+          rollNumber: true,
+          academicYear: true,
+          photoData: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+      prisma.student.findMany({
+        where: {
+          dateOfBirth,
+          photoData: null,
+          status: "Active",
+        },
+        select: {
+          id: true,
+          referenceId: true,
+          studentName: true,
+          fatherName: true,
+          currentClass: true,
+          rollNumber: true,
+          academicYear: true,
+          photoData: true,
+          status: true,
+          createdAt: true,
+        },
       }),
       prisma.student.findFirst({
         where: {
@@ -175,6 +205,86 @@ export async function POST(request: Request) {
         where: { mobileNumber },
       }),
     ]);
+
+    // 1. MAGIC AUTO-MATCH: If this student was already admitted at the Office (Admission Desk)
+    // with photoData = null, link their uploaded photo & details directly onto their EXISTING record
+    // so Admission Fee Receipt, Monthly Fee Rate, Reference ID & Student Strength stay 100% unified!
+    const normFirst = (s: string) => s.trim().toLowerCase().split(/\s+/)[0] || "";
+    const preAdmittedMatch =
+      possibleMatches.find(
+        (s) =>
+          !s.photoData &&
+          s.status === "Active" &&
+          (s.studentName.toLowerCase() === studentName.toLowerCase() ||
+            normFirst(s.studentName) === normFirst(studentName))
+      ) ||
+      nameDobMatches.find(
+        (s) =>
+          s.studentName.toLowerCase() === studentName.toLowerCase() &&
+          (s.fatherName.toLowerCase() === fatherName.toLowerCase() ||
+            normFirst(s.fatherName) === normFirst(fatherName))
+      );
+
+    if (preAdmittedMatch) {
+      const safeRoll =
+        existingRoll && existingRoll.id !== preAdmittedMatch.id
+          ? preAdmittedMatch.rollNumber
+          : rollNumber;
+
+      const linked = await prisma.student.update({
+        where: { id: preAdmittedMatch.id },
+        data: {
+          studentName,
+          fatherName,
+          motherName,
+          gender,
+          dateOfBirth,
+          mobileNumber,
+          currentClass,
+          rollNumber: safeRoll,
+          address,
+          transportMode,
+          vehicleRoute: transportMode === "School Transport" ? vehicleRoute : null,
+          subjects,
+          photoData: storedPhoto,
+          consentAcceptedAt: new Date(),
+          privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+        },
+      });
+
+      const token = await signStudentToken({
+        studentId: linked.id,
+        referenceId: linked.referenceId,
+      });
+
+      const response = privateJson(
+        {
+          linkedPreAdmission: true,
+          studentToken: token,
+          student: {
+            id: linked.id,
+            referenceId: linked.referenceId,
+            studentName: linked.studentName,
+            fatherName: linked.fatherName,
+            currentClass: linked.currentClass,
+            rollNumber: linked.rollNumber,
+            academicYear: linked.academicYear,
+            status: linked.status,
+            createdAt: linked.createdAt,
+          },
+        },
+        { status: 201 }
+      );
+      response.cookies.set(STUDENT_COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+      });
+      invalidateAdminOverview();
+      return response;
+    }
 
     const duplicate = possibleMatches.find(
       (s) => s.studentName.toLowerCase() === studentName.toLowerCase()

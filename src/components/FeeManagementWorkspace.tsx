@@ -17,7 +17,9 @@ import {
   Settings2,
   ShieldCheck,
   Trash2,
+  UserPlus,
 } from "lucide-react";
+import { AdmissionDeskPanel } from "@/components/AdmissionDeskPanel";
 import { StudentFeeSetupPanel } from "@/components/StudentFeeSetupPanel";
 import { ReadOnlyFeeOverview } from "@/components/ReadOnlyFeeOverview";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -256,7 +258,9 @@ export function FeeManagementWorkspace({
   forceReadOnly?: boolean;
 }) {
   const [viewMode, setViewMode] = useState<"staff" | "parent">("staff");
-  const [activeTab, setActiveTab] = useState<"setup" | "payments" | "summary">("setup");
+  const [activeTab, setActiveTab] = useState<
+    "admission" | "setup" | "payments" | "summary"
+  >("admission");
   const [summaryClassFilter, setSummaryClassFilter] = useState("ALL");
   const [reminderBusy, setReminderBusy] = useState<string | null>(null);
   const [actor, setActor] = useState<ActorInfo | null>(null);
@@ -285,9 +289,15 @@ export function FeeManagementWorkspace({
       gender?: string;
       currentClass: string;
       rollNumber?: number;
+      transportMode?: string;
       previousBalance?: number;
       admissionFee?: number;
-      effectiveRate?: { status: string; totalFee: number | null } | null;
+      effectiveRate?: {
+        status: string;
+        tuitionFee?: number | null;
+        transportFee?: number | null;
+        totalFee: number | null;
+      } | null;
     }[]
   >([]);
   const [payClassFilter, setPayClassFilter] = useState("ALL");
@@ -300,14 +310,8 @@ export function FeeManagementWorkspace({
   const [selectedMonths, setSelectedMonths] = useState<string[]>(["2027-03"]);
   const [monthDropdownOpen, setMonthDropdownOpen] = useState(false);
   const monthDropdownRef = useRef<HTMLDivElement | null>(null);
-  const [feeKind, setFeeKind] = useState<"current" | "admission" | "previous">("current");
-  const [admissionCategory, setAdmissionCategory] = useState<"existing" | "new">("existing");
-  const [payEntryMode, setPayEntryMode] = useState<"bill" | "manual">("bill");
+  const [feeKind, setFeeKind] = useState<"current" | "previous">("current");
   const [payBillId] = useState("");
-  const [manualName, setManualName] = useState("");
-  const [manualFather, setManualFather] = useState("");
-  const [manualClass, setManualClass] = useState("8th");
-  const [manualMonth, setManualMonth] = useState("2027-03");
 
   useEffect(() => {
     if (!monthDropdownOpen) return;
@@ -354,7 +358,7 @@ export function FeeManagementWorkspace({
       const [billsRes, payRes, setupRes] = await Promise.all([
         fetch("/api/fees/bills", { cache: "no-store" }),
         fetch("/api/fees/payments", { cache: "no-store" }),
-        fetch("/api/fees/setup?className=ALL", { cache: "no-store" }),
+        fetch("/api/fees/setup?className=ALL&month=2028-02", { cache: "no-store" }),
       ]);
       if (billsRes.ok) {
         const bd = await billsRes.json();
@@ -421,11 +425,11 @@ export function FeeManagementWorkspace({
     e.preventDefault();
     setStatusBanner("");
     setAccessError("");
-    if (payEntryMode === "bill" && !selectedStudentId) {
+    if (!selectedStudentId) {
       setAccessError("Please choose a student first.");
       return;
     }
-    if (payEntryMode === "bill" && feeKind === "current" && selectedMonths.length === 0) {
+    if (feeKind === "current" && selectedMonths.length === 0) {
       setAccessError("Please select at least one month.");
       return;
     }
@@ -435,94 +439,50 @@ export function FeeManagementWorkspace({
       setAccessError("Please enter a positive payment or concession amount.");
       return;
     }
-    if (payEntryMode === "bill") {
-      const maxDue =
+    const maxDue =
+      feeKind === "previous" ? previousDue : dueForSelectedMonths;
+    if (maxDue <= 0) {
+      setAccessError(
         feeKind === "previous"
-          ? previousDue
-          : feeKind === "admission"
-            ? admissionDue
-            : dueForSelectedMonths;
-      if (maxDue <= 0) {
-        setAccessError(
-          feeKind === "previous"
-            ? "Previous Session Balance is already ₹0 (Cleared). Cannot collect here."
-            : feeKind === "admission"
-              ? "Admission Fee is already ₹0 (Paid / Not Set). Cannot collect here."
-              : "Selected month(s) already have ₹0 due (Paid / Cleared)."
-        );
-        return;
-      }
-      if (amtNum + concNum > maxDue) {
-        setAccessError(
-          `Entered amount + concession (${fmt(amtNum + concNum)}) exceeds remaining due (${fmt(maxDue)}). Please enter ${fmt(maxDue)} or less.`
-        );
-        return;
-      }
-      if (
-        (feeKind === "previous" || feeKind === "admission") &&
-        !confirm(
-          `Are you sure you want to collect ${fmt(amtNum)}${
-            concNum > 0 ? ` (+ ${fmt(concNum)} Concession)` : ""
-          } towards ${
-            feeKind === "previous" ? "PREVIOUS SESSION BALANCE" : "ADMISSION FEE"
-          } (NOT Monthly Fee) for ${selectedSetupStudent?.studentName || "this student"}?`
-        )
-      ) {
-        return;
-      }
+          ? "Previous Session Balance is already ₹0 (Cleared). Cannot collect here."
+          : "Selected month(s) already have ₹0 due (Paid / Cleared)."
+      );
+      return;
     }
-    const payload =
-      payEntryMode === "manual"
-        ? {
-            sessionYear: feeSession,
-            isNewAdmission: feeKind === "admission" && admissionCategory === "new",
-            manualStudent: {
-              studentName: manualName.trim(),
-              fatherName: manualFather.trim(),
-              currentClass: manualClass.trim(),
-              billingMonth:
-                feeKind === "admission"
-                  ? "ADMISSION-FEE"
-                  : feeKind === "previous"
-                  ? "PREVIOUS-BALANCE"
-                  : manualMonth,
-            },
-            amount: Number(payAmount),
-            paymentMode: payMode,
-            paymentDate: payDate,
-            idempotencyKey: `ui_manual_${Date.now()}`,
-          }
-        : {
-            studentId: selectedStudentId,
-            sessionYear: feeSession,
-            isNewAdmission: feeKind === "admission" && admissionCategory === "new",
-            billingMonth:
-              feeKind === "previous"
-                ? "PREVIOUS-BALANCE"
-                : feeKind === "admission"
-                ? "ADMISSION-FEE"
-                : selectedMonths[0],
-            billingMonths:
-              feeKind === "previous"
-                ? ["PREVIOUS-BALANCE"]
-                : feeKind === "admission"
-                ? ["ADMISSION-FEE"]
-                : selectedMonths,
-            billId: payBillId || undefined,
-            amount: Number(payAmount) || 0,
-            concessionAmount: Number(concessionAmount) || 0,
-            concessionMonth: concessionMonth || undefined,
-            concessionNote: concessionNote.trim(),
-            paymentMode: payMode,
-            paymentDate: payDate,
-            idempotencyKey: `ui_${selectedStudentId || payBillId}_${
-              feeKind === "previous"
-                ? "PREV"
-                : feeKind === "admission"
-                ? "ADM"
-                : selectedMonths.join("_")
-            }_${Date.now()}`,
-          };
+    if (amtNum + concNum > maxDue) {
+      setAccessError(
+        `Entered amount + concession (${fmt(amtNum + concNum)}) exceeds remaining due (${fmt(maxDue)}). Please enter ${fmt(maxDue)} or less.`
+      );
+      return;
+    }
+    if (
+      feeKind === "previous" &&
+      !confirm(
+        `Are you sure you want to collect ${fmt(amtNum)}${
+          concNum > 0 ? ` (+ ${fmt(concNum)} Concession)` : ""
+        } towards PREVIOUS SESSION BALANCE (NOT Monthly Fee) for ${selectedSetupStudent?.studentName || "this student"}?`
+      )
+    ) {
+      return;
+    }
+    const payload = {
+      studentId: selectedStudentId,
+      sessionYear: feeSession,
+      billingMonth:
+        feeKind === "previous" ? "PREVIOUS-BALANCE" : selectedMonths[0],
+      billingMonths:
+        feeKind === "previous" ? ["PREVIOUS-BALANCE"] : selectedMonths,
+      billId: payBillId || undefined,
+      amount: Number(payAmount) || 0,
+      concessionAmount: Number(concessionAmount) || 0,
+      concessionMonth: concessionMonth || undefined,
+      concessionNote: concessionNote.trim(),
+      paymentMode: payMode,
+      paymentDate: payDate,
+      idempotencyKey: `ui_${selectedStudentId || payBillId}_${
+        feeKind === "previous" ? "PREV" : selectedMonths.join("_")
+      }_${Date.now()}`,
+    };
     const res = await fetch("/api/fees/payments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -546,11 +506,6 @@ export function FeeManagementWorkspace({
     setConcessionAmount("");
     setConcessionMonth("");
     setConcessionNote("");
-    setAdmissionCategory("existing");
-    if (payEntryMode === "manual") {
-      setManualName("");
-      setManualFather("");
-    }
     await refreshStaffData();
   }
 
@@ -609,7 +564,6 @@ export function FeeManagementWorkspace({
     return sum + (bill ? bill.dueAmount : monthlyRate);
   }, 0);
   const previousDue = selectedSetupStudent?.previousBalance ?? 0;
-  const admissionDue = selectedSetupStudent?.admissionFee ?? 0;
   const filteredPayStudents = setupStudents.filter((s) => {
     if (payClassFilter !== "ALL" && s.currentClass !== payClassFilter) {
       return false;
@@ -625,17 +579,13 @@ export function FeeManagementWorkspace({
 
   function suggestAmount(
     studentId: string,
-    kind: "current" | "admission" | "previous",
+    kind: "current" | "previous",
     months: string[]
   ) {
     const stu = setupStudents.find((s) => s.id === studentId);
     if (!stu) return;
     if (kind === "previous") {
       setPayAmount(stu.previousBalance ? String(stu.previousBalance) : "");
-      return;
-    }
-    if (kind === "admission") {
-      setPayAmount(stu.admissionFee ? String(stu.admissionFee) : "");
       return;
     }
     const rate = rateOf(stu);
@@ -912,12 +862,12 @@ export function FeeManagementWorkspace({
               </span>
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+            <div className="mt-3 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
               {[
                 {
-                  key: "setup" as const,
-                  icon: Settings2,
-                  label: actor.canWrite ? "Set Fee" : "Overview",
+                  key: "admission" as const,
+                  icon: UserPlus,
+                  label: "Admission",
                 },
                 {
                   key: "payments" as const,
@@ -925,9 +875,14 @@ export function FeeManagementWorkspace({
                   label: actor.canWrite ? "Collect" : "Receipts",
                 },
                 {
+                  key: "setup" as const,
+                  icon: Settings2,
+                  label: actor.canWrite ? "Set Fee" : "Overview",
+                },
+                {
                   key: "summary" as const,
                   icon: BarChart3,
-                  label: "Class List",
+                  label: "Classes",
                 },
               ].map((t) => {
                 const TabIcon = t.icon;
@@ -936,13 +891,13 @@ export function FeeManagementWorkspace({
                     key={t.key}
                     type="button"
                     onClick={() => setActiveTab(t.key)}
-                    className={`inline-flex h-10 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors sm:h-11 sm:gap-1.5 sm:px-2 sm:text-sm ${
+                    className={`inline-flex h-10 items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-extrabold whitespace-nowrap transition-colors sm:h-11 sm:gap-1.5 sm:px-2 sm:text-xs ${
                       activeTab === t.key
                         ? "bg-[#0F2942] text-amber-300 shadow-xs"
                         : "text-slate-600 hover:bg-white"
                     }`}
                   >
-                    <TabIcon className="h-4 w-4 shrink-0" />
+                    <TabIcon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                     <span className="truncate">{t.label}</span>
                   </button>
                 );
@@ -954,6 +909,14 @@ export function FeeManagementWorkspace({
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading...
             </div>
+          )}
+
+          {activeTab === "admission" && (
+            <AdmissionDeskPanel
+              canWrite={actor.canWrite}
+              students={setupStudents}
+              onAdmissionCompleted={refreshStaffData}
+            />
           )}
 
           {activeTab === "setup" &&
@@ -970,39 +933,27 @@ export function FeeManagementWorkspace({
                   onSubmit={handleRecordPayment}
                   className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs"
                 >
-                  <div className="border-b border-slate-100 bg-slate-50/70 p-3 sm:p-4">
-                    <p className="text-[11px] font-extrabold tracking-wide text-amber-700 uppercase">
-                      Who is paying?
-                    </p>
-                    <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-200/70 p-1">
-                      <button
-                        type="button"
-                        onClick={() => setPayEntryMode("bill")}
-                        className={`h-10 rounded-lg px-2 text-xs font-extrabold transition-colors ${
-                          payEntryMode === "bill"
-                            ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                            : "text-slate-600 hover:bg-white"
-                        }`}
-                      >
-                        School Student
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPayEntryMode("manual")}
-                        className={`h-10 rounded-lg px-2 text-xs font-extrabold transition-colors ${
-                          payEntryMode === "manual"
-                            ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                            : "text-slate-600 hover:bg-white"
-                        }`}
-                      >
-                        Not Registered
-                      </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                    <div>
+                      <p className="text-[11px] font-extrabold tracking-wide text-amber-700 uppercase">
+                        Monthly Fee &amp; Old Balance Collection
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Receive regular session fees or clear previous arrears.
+                      </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("admission")}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#0F2942]/20 bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#0F2942] transition-colors hover:bg-[#0F2942] hover:text-amber-300"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      <span>Admission Desk</span>
+                    </button>
                   </div>
 
                   <div className="space-y-4 p-4 sm:p-5">
-                    {payEntryMode === "bill" ? (
-                      <>
+                    <>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <Field label="1. Class">
                             <CustomSelect
@@ -1051,7 +1002,7 @@ export function FeeManagementWorkspace({
                         </Field>
 
                         <Field label="3. Which fee?">
-                          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
                             <button
                               type="button"
                               onClick={() => {
@@ -1067,23 +1018,6 @@ export function FeeManagementWorkspace({
                               Session Fee
                               <span className="block text-[10px] font-semibold opacity-80">
                                 Monthly
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setFeeKind("admission");
-                                suggestAmount(selectedStudentId, "admission", selectedMonths);
-                              }}
-                              className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                feeKind === "admission"
-                                  ? "bg-emerald-700 text-white"
-                                  : "text-slate-600 hover:bg-white"
-                              }`}
-                            >
-                              Admission
-                              <span className="block text-[10px] font-semibold opacity-80">
-                                One-time
                               </span>
                             </button>
                             <button
@@ -1106,44 +1040,6 @@ export function FeeManagementWorkspace({
                           </div>
                         </Field>
 
-                        {feeKind === "admission" && (
-                          <Field
-                            label="4. Admission Type *"
-                            hint="New Student Admission automatically counts in Student Strength → New"
-                          >
-                            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
-                              <button
-                                type="button"
-                                onClick={() => setAdmissionCategory("existing")}
-                                className={`min-h-10 rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                  admissionCategory === "existing"
-                                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                                    : "text-slate-600 hover:bg-white"
-                                }`}
-                              >
-                                Existing Student
-                                <span className="block text-[10px] font-semibold opacity-80">
-                                  Re-Admission
-                                </span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setAdmissionCategory("new")}
-                                className={`min-h-10 rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                  admissionCategory === "new"
-                                    ? "bg-emerald-700 text-white shadow-2xs"
-                                    : "text-slate-600 hover:bg-white"
-                                }`}
-                              >
-                                New Admission
-                                <span className="block text-[10px] font-semibold opacity-80">
-                                  New to EMPHSS
-                                </span>
-                              </button>
-                            </div>
-                          </Field>
-                        )}
-
                         {feeKind === "current" && (
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <Field label="4. Session">
@@ -1154,7 +1050,6 @@ export function FeeManagementWorkspace({
                                   setFeeSession(val);
                                   const firstMonth = getMonthsForSession(val)[0].value;
                                   setSelectedMonths([firstMonth]);
-                                  setManualMonth(firstMonth);
                                   suggestAmount(selectedStudentId, "current", [firstMonth]);
                                 }}
                                 options={FEE_SESSIONS}
@@ -1257,165 +1152,20 @@ export function FeeManagementWorkspace({
                             </div>
                             {monthlyRate <= 0 && feeKind === "current" && (
                               <p className="mt-2 text-[11px] font-semibold text-rose-700">
-                                Monthly fee is not set for this student. Set it first in the
-                                &quot;Set Monthly Fee&quot; tab.
+                                Monthly fee is not set for this student. Set it in Admission Desk or Set Fee.
                               </p>
                             )}
                           </div>
                         )}
                       </>
-                    ) : (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <Field label="Student Name *">
-                            <input
-                              type="text"
-                              required
-                              value={manualName}
-                              onChange={(e) => setManualName(e.target.value)}
-                              placeholder="Full name"
-                              className={INPUT_CLS}
-                            />
-                          </Field>
-                          <Field label="Father's Name">
-                            <input
-                              type="text"
-                              value={manualFather}
-                              onChange={(e) => setManualFather(e.target.value)}
-                              placeholder="Father's name"
-                              className={INPUT_CLS}
-                            />
-                          </Field>
-                          <Field label="Class *">
-                            <input
-                              type="text"
-                              required
-                              value={manualClass}
-                              onChange={(e) => setManualClass(e.target.value)}
-                              placeholder="e.g. 8th"
-                              className={INPUT_CLS}
-                            />
-                          </Field>
-                          <Field label="Session *">
-                            <CustomSelect
-                              ariaLabel="Session"
-                              value={feeSession}
-                              onChange={(val) => {
-                                setFeeSession(val);
-                                setManualMonth(getMonthsForSession(val)[0].value);
-                              }}
-                              options={FEE_SESSIONS}
-                            />
-                          </Field>
-                        </div>
-
-                        <Field label="Which fee?">
-                          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
-                            <button
-                              type="button"
-                              onClick={() => setFeeKind("current")}
-                              className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                feeKind === "current"
-                                  ? "bg-[#0F2942] text-amber-300"
-                                  : "text-slate-600 hover:bg-white"
-                              }`}
-                            >
-                              Session Fee
-                              <span className="block text-[10px] font-semibold opacity-80">
-                                Monthly
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setFeeKind("admission")}
-                              className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                feeKind === "admission"
-                                  ? "bg-emerald-700 text-white"
-                                  : "text-slate-600 hover:bg-white"
-                              }`}
-                            >
-                              Admission
-                              <span className="block text-[10px] font-semibold opacity-80">
-                                One-time
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setFeeKind("previous")}
-                              className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                feeKind === "previous"
-                                  ? "bg-amber-500 text-[#0F2942]"
-                                  : "text-slate-600 hover:bg-white"
-                              }`}
-                            >
-                              Old Balance
-                              <span className="block text-[10px] font-semibold opacity-80">
-                                Arrears
-                              </span>
-                            </button>
-                          </div>
-                        </Field>
-
-                        {feeKind === "admission" && (
-                          <Field
-                            label="Admission Type *"
-                            hint="Unregistered students can still be Existing EMPHSS students — choose New Admission only for fresh entrants"
-                          >
-                            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
-                              <button
-                                type="button"
-                                onClick={() => setAdmissionCategory("existing")}
-                                className={`min-h-10 rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                  admissionCategory === "existing"
-                                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                                    : "text-slate-600 hover:bg-white"
-                                }`}
-                              >
-                                Existing Student
-                                <span className="block text-[10px] font-semibold opacity-80">
-                                  Not on portal yet
-                                </span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setAdmissionCategory("new")}
-                                className={`min-h-10 rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                  admissionCategory === "new"
-                                    ? "bg-emerald-700 text-white shadow-2xs"
-                                    : "text-slate-600 hover:bg-white"
-                                }`}
-                              >
-                                New Admission
-                                <span className="block text-[10px] font-semibold opacity-80">
-                                  New to EMPHSS
-                                </span>
-                              </button>
-                            </div>
-                          </Field>
-                        )}
-
-                        {feeKind === "current" && (
-                          <Field label="Fee Month *">
-                            <CustomSelect
-                              ariaLabel="Fee Month"
-                              value={manualMonth}
-                              onChange={setManualMonth}
-                              options={sessionMonths}
-                            />
-                          </Field>
-                        )}
-                      </div>
-                    )}
 
                     <div className="space-y-3 border-t border-slate-100 pt-4">
                       <Field
                         label="Amount to collect (₹) *"
                         hint={
-                          payEntryMode === "bill" && selectedSetupStudent
+                          selectedSetupStudent
                             ? feeKind === "previous"
                               ? `Old balance: ${fmt(previousDue)}`
-                              : feeKind === "admission"
-                              ? `Admission fee: ${fmt(admissionDue)}`
                               : `Total for ${selectedMonths.length} selected month(s): ${fmt(dueForSelectedMonths)}`
                             : undefined
                         }
@@ -1431,12 +1181,11 @@ export function FeeManagementWorkspace({
                         />
                       </Field>
 
-                      {payEntryMode === "bill" && (
-                        <div
-                          className={`grid grid-cols-1 gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 ${
-                            feeKind === "current" ? "sm:grid-cols-3" : "sm:grid-cols-2"
-                          }`}
-                        >
+                      <div
+                        className={`grid grid-cols-1 gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 ${
+                          feeKind === "current" ? "sm:grid-cols-3" : "sm:grid-cols-2"
+                        }`}
+                      >
                           <Field
                             label="School Concession / Discount (₹)"
                             hint="Waived amount will NOT show as pending"
@@ -1478,7 +1227,6 @@ export function FeeManagementWorkspace({
                             />
                           </Field>
                         </div>
-                      )}
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <Field label="Payment Date">

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ALL_AWARD_TRACKS,
+  canStudentVoteInTrack,
   computeClassTop3ByTrack,
   computeDisciplineSummary,
   evaluateParticipation,
@@ -37,6 +38,26 @@ test("separates all 3 independent wings cleanly (Junior N–3rd, Middle 4th–10
   assert.equal(isClassInTrack("3rd (Section A)", "MIDDLE_4_10"), false);
   assert.equal(isClassInTrack("4th", "MIDDLE_4_10"), true);
   assert.equal(isClassInTrack("12th (Arts)", "SENIOR_11_12"), true);
+});
+
+test("isolates Junior Wing (Nursery-3rd) voting strictly to Nursery-3rd students (blocks 4th-12th)", () => {
+  assert.equal(canStudentVoteInTrack("Nursery", "JUNIOR_N_3"), true);
+  assert.equal(canStudentVoteInTrack("LKG", "JUNIOR_N_3"), true);
+  assert.equal(canStudentVoteInTrack("UKG (Section A)", "JUNIOR_N_3"), true);
+  assert.equal(canStudentVoteInTrack("1st", "JUNIOR_N_3"), true);
+  assert.equal(canStudentVoteInTrack("2nd (Section B)", "JUNIOR_N_3"), true);
+  assert.equal(canStudentVoteInTrack("3rd (Section A)", "JUNIOR_N_3"), true);
+
+  assert.equal(canStudentVoteInTrack("4th", "JUNIOR_N_3"), false);
+  assert.equal(canStudentVoteInTrack("8th", "JUNIOR_N_3"), false);
+  assert.equal(canStudentVoteInTrack("10th", "JUNIOR_N_3"), false);
+  assert.equal(canStudentVoteInTrack("11th (Arts)", "JUNIOR_N_3"), false);
+  assert.equal(canStudentVoteInTrack("12th (Medical)", "JUNIOR_N_3"), false);
+
+  // Middle & Senior wings remain open to all school classes
+  assert.equal(canStudentVoteInTrack("3rd (Section A)", "MIDDLE_4_10"), true);
+  assert.equal(canStudentVoteInTrack("4th", "SENIOR_11_12"), true);
+  assert.equal(canStudentVoteInTrack("12th (Medical)", "MIDDLE_4_10"), true);
 });
 
 test("enforces explicit 4-criteria discipline validation and mandatory remarks for low ratings (1 or 2)", () => {

@@ -162,6 +162,20 @@ export function isClassInTrack(className: string, track: AwardTrack): boolean {
   return getWingForClass(className) === track;
 }
 
+/**
+ * Junior Wing (Nursery – Class 3rd) voting is strictly isolated to Junior Wing students
+ * (plus all active teachers). Classes 4th–12th cannot see or vote in Junior Wing while live.
+ */
+export function canStudentVoteInTrack(
+  studentClass: string,
+  track: AwardTrack
+): boolean {
+  if (track === "JUNIOR_N_3") {
+    return isJuniorClass(studentClass);
+  }
+  return true;
+}
+
 export function getDisciplineBadge(pct: number): {
   label: string;
   tone: "emerald" | "blue" | "amber" | "rose";

@@ -8,9 +8,11 @@ import {
   ALL_AWARD_TRACKS,
   AWARD_TRACKS,
   SCORING_WEIGHTS,
+  canStudentVoteInTrack,
   computeClassTop3ByTrack,
   computeDisciplineSummary,
   evaluateParticipation,
+  isJuniorClass,
   isValidAwardTrack,
   parseFrozenSnapshotJson,
   parseStringArrayJson,
@@ -525,10 +527,40 @@ export async function GET(request: Request) {
 
     // 2. AUTHENTICATED VOTER VIEW (Hall of Fame Live Voting Arena — ZERO live vote counts, ZERO private PII!)
     if (!manageMode) {
+      // STRICT JUNIOR WING ISOLATION: While Junior Wing voting is open (not yet CROWNED),
+      // Class 4th–12th students must NOT see or vote in Junior Wing!
+      // Once CROWNED, the official winner is publicly visible to everyone.
+      if (
+        voterType === "STUDENT" &&
+        activeStudent &&
+        !canStudentVoteInTrack(activeStudent.currentClass, track) &&
+        status !== "CROWNED"
+      ) {
+        return {
+          track,
+          title: camp?.title || meta.defaultTitle,
+          badgeLabel: meta.badgeLabel,
+          status: "HIDDEN",
+          activeRound: null,
+          closesAt: null,
+          allowTeacherVotes: camp?.allowTeacherVotes ?? true,
+          canVote: false,
+          myVotedNomineeId: null,
+          nominees: [],
+          winner: null,
+          runnerUps: [],
+          announcedAt: null,
+        };
+      }
+
       const activeRound =
         status === "ROUND1_OPEN" ? 1 : status === "ROUND2_OPEN" ? 2 : null;
       const activeIds =
         activeRound === 1 ? r1Ids : activeRound === 2 ? r2Ids : [];
+      const studentEligibleForTrack =
+        voterType === "STUDENT" && activeStudent
+          ? canStudentVoteInTrack(activeStudent.currentClass, track)
+          : false;
       return {
         track,
         title: camp?.title || meta.defaultTitle,
@@ -547,7 +579,7 @@ export async function GET(request: Request) {
         allowTeacherVotes: camp?.allowTeacherVotes ?? true,
         canVote: Boolean(
           activeRound &&
-            (voterType === "STUDENT" ||
+            (studentEligibleForTrack ||
               (voterType === "TEACHER" && (camp?.allowTeacherVotes ?? true)))
         ),
         myVotedNomineeId:
@@ -594,8 +626,11 @@ export async function GET(request: Request) {
       }))
     );
 
+    const eligibleStudentsForTrack = cleanStudents.filter((s) =>
+      canStudentVoteInTrack(s.currentClass, track)
+    ).length;
     const currentEligibleVoters =
-      cleanStudents.length +
+      eligibleStudentsForTrack +
       ((camp?.allowTeacherVotes ?? true) ? activeTeachersCount : 0);
     const frozenEligibleVoters =
       camp?.frozenEligibleVoters ||
@@ -877,13 +912,16 @@ export async function POST(request: Request) {
         };
       }
 
+      const eligibleStudentsCount = cleanStudents.filter((s) =>
+        canStudentVoteInTrack(s.currentClass, track)
+      ).length;
       const eligibleVotersCount =
-        cleanStudents.length + (allowTeacherVotes ? activeTeachersCount : 0);
+        eligibleStudentsCount + (allowTeacherVotes ? activeTeachersCount : 0);
 
       const frozenSnapshot: FrozenCampaignSnapshot = {
         frozenAt: new Date().toISOString(),
         eligibleVotersCount,
-        eligibleStudentsCount: cleanStudents.length,
+        eligibleStudentsCount,
         eligibleTeachersCount: allowTeacherVotes ? activeTeachersCount : 0,
         weights: SCORING_WEIGHTS,
         nominees: frozenNominees,
@@ -947,15 +985,46 @@ export async function POST(request: Request) {
         },
       });
 
-      createNotificationAndDispatchPush({
-        title: `🏆 ${customTitle} — Round 1 Voting is LIVE!`,
-        message: `Cast your authenticated vote (${meta.badgeLabel}) in Hall of Fame. Voting closes in ${durationDays} day${durationDays > 1 ? "s" : ""}!`,
-        category: "Awards",
-        targetType: "ALL",
-        targetValue: "",
-        senderName: "EMPHSS Administration",
-        linkUrl: "/hall-of-fame#voting",
-      }).catch(() => {});
+      if (track === "JUNIOR_N_3") {
+        // Notify Teachers + Junior Wing classes ONLY (never spam 4th–12th students for Junior voting!)
+        const juniorClasses = Array.from(
+          new Set(
+            cleanStudents
+              .filter((s) => isJuniorClass(s.currentClass))
+              .map((s) => s.currentClass)
+          )
+        );
+        createNotificationAndDispatchPush({
+          title: `🏆 ${customTitle} — Round 1 Voting is LIVE!`,
+          message: `Junior Wing (${meta.badgeLabel}) voting is open for Teachers & Nursery–3rd students. Closes in ${durationDays} day${durationDays > 1 ? "s" : ""}!`,
+          category: "Awards",
+          targetType: "TEACHERS_ALL",
+          targetValue: "",
+          senderName: "EMPHSS Administration",
+          linkUrl: "/hall-of-fame#voting",
+        }).catch(() => {});
+        for (const jCls of juniorClasses) {
+          createNotificationAndDispatchPush({
+            title: `🏆 ${customTitle} — Round 1 Voting is LIVE!`,
+            message: `Cast your vote for Junior Wing (${meta.badgeLabel}) in Hall of Fame. Voting closes in ${durationDays} day${durationDays > 1 ? "s" : ""}!`,
+            category: "Awards",
+            targetType: "CLASS",
+            targetValue: jCls,
+            senderName: "EMPHSS Administration",
+            linkUrl: "/hall-of-fame#voting",
+          }).catch(() => {});
+        }
+      } else {
+        createNotificationAndDispatchPush({
+          title: `🏆 ${customTitle} — Round 1 Voting is LIVE!`,
+          message: `Cast your authenticated vote (${meta.badgeLabel}) in Hall of Fame. Voting closes in ${durationDays} day${durationDays > 1 ? "s" : ""}!`,
+          category: "Awards",
+          targetType: "ALL",
+          targetValue: "",
+          senderName: "EMPHSS Administration",
+          linkUrl: "/hall-of-fame#voting",
+        }).catch(() => {});
+      }
 
       return privateJson({
         success: true,
@@ -1176,15 +1245,49 @@ export async function POST(request: Request) {
         }),
       ]);
 
-      createNotificationAndDispatchPush({
-        title: `👑 Grand Finale Voting LIVE — ${camp.title}!`,
-        message: `Top ${finalistIds.length} Finalists are ready! Cast your final vote in Hall of Fame. Closes in ${durationDays} day${durationDays > 1 ? "s" : ""}.`,
-        category: "Awards",
-        targetType: "ALL",
-        targetValue: "",
-        senderName: "EMPHSS Administration",
-        linkUrl: "/hall-of-fame#voting",
-      }).catch(() => {});
+      if (track === "JUNIOR_N_3") {
+        const juniorActive = await prisma.student.findMany({
+          where: { status: "Active" },
+          select: { currentClass: true },
+        });
+        const juniorClasses = Array.from(
+          new Set(
+            juniorActive
+              .filter((s) => isJuniorClass(s.currentClass))
+              .map((s) => s.currentClass)
+          )
+        );
+        createNotificationAndDispatchPush({
+          title: `👑 Grand Finale Voting LIVE — ${camp.title}!`,
+          message: `Junior Wing Top ${finalistIds.length} Finalists are ready! Cast your final vote in Hall of Fame. Closes in ${durationDays} day${durationDays > 1 ? "s" : ""}.`,
+          category: "Awards",
+          targetType: "TEACHERS_ALL",
+          targetValue: "",
+          senderName: "EMPHSS Administration",
+          linkUrl: "/hall-of-fame#voting",
+        }).catch(() => {});
+        for (const jCls of juniorClasses) {
+          createNotificationAndDispatchPush({
+            title: `👑 Grand Finale Voting LIVE — ${camp.title}!`,
+            message: `Top ${finalistIds.length} Finalists are ready! Cast your final vote in Hall of Fame. Closes in ${durationDays} day${durationDays > 1 ? "s" : ""}.`,
+            category: "Awards",
+            targetType: "CLASS",
+            targetValue: jCls,
+            senderName: "EMPHSS Administration",
+            linkUrl: "/hall-of-fame#voting",
+          }).catch(() => {});
+        }
+      } else {
+        createNotificationAndDispatchPush({
+          title: `👑 Grand Finale Voting LIVE — ${camp.title}!`,
+          message: `Top ${finalistIds.length} Finalists are ready! Cast your final vote in Hall of Fame. Closes in ${durationDays} day${durationDays > 1 ? "s" : ""}.`,
+          category: "Awards",
+          targetType: "ALL",
+          targetValue: "",
+          senderName: "EMPHSS Administration",
+          linkUrl: "/hall-of-fame#voting",
+        }).catch(() => {});
+      }
 
       return privateJson({
         success: true,

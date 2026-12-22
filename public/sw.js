@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v113 (Fee Desk Admission Type & Clean Registration Form)
-const SW_VERSION = "emphss-pwa-v113";
-const STATIC_CACHE = "emphss-static-v113";
+// EMPHSS Official PWA & Push Service Worker — Version v114 (1-Stop Admission Desk & Junior Wing Isolation)
+const SW_VERSION = "emphss-pwa-v114";
+const STATIC_CACHE = "emphss-static-v114";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

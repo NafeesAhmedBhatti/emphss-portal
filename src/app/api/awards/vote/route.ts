@@ -4,6 +4,7 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { getCachedPublicSettings } from "@/lib/public-settings";
 import {
+  canStudentVoteInTrack,
   isValidAwardTrack,
   parseStringArrayJson,
   type AwardTrack,
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
   // Identify authenticated voter (Active Student OR Active Teacher — NEVER guests or Admin!)
   let voterType: "STUDENT" | "TEACHER" | null = null;
   let voterId: string | null = null;
+  let voterClass: string | null = null;
 
   if (staffSession?.role === "teacher") {
     const authz = await getAuthorizedTeacher(staffSession);
@@ -37,11 +39,12 @@ export async function POST(request: Request) {
   } else if (stuSession?.studentId) {
     const stu = await prisma.student.findUnique({
       where: { id: stuSession.studentId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, currentClass: true },
     });
     if (stu && stu.status === "Active") {
       voterType = "STUDENT";
       voterId = stu.id;
+      voterClass = stu.currentClass;
     }
   }
 
@@ -64,6 +67,20 @@ export async function POST(request: Request) {
       );
     }
     const track: AwardTrack = body.track;
+
+    if (
+      voterType === "STUDENT" &&
+      voterClass &&
+      !canStudentVoteInTrack(voterClass, track)
+    ) {
+      return privateJson(
+        {
+          error:
+            "Junior Wing (Nursery – Class 3rd) voting is strictly open only to Nursery–3rd students and teachers.",
+        },
+        { status: 403 }
+      );
+    }
     const nomineeStudentId =
       typeof body.nomineeStudentId === "string"
         ? body.nomineeStudentId.trim()

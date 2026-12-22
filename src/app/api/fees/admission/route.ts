@@ -1,0 +1,569 @@
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+import { privateJson, verifySameOrigin } from "@/lib/http";
+import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
+import {
+  isValidEffectiveMonth,
+  parseNonNegativeRupees,
+} from "@/lib/fee-setup";
+import {
+  CLASS_ORDER,
+  GENDER_OPTIONS,
+  TRANSPORT_ROUTES,
+  getSubjectsForClass,
+} from "@/lib/constants";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
+
+export const dynamic = "force-dynamic";
+
+function cleanText(val: unknown): string {
+  return typeof val === "string" ? val.trim().replace(/\s+/g, " ") : "";
+}
+
+async function allocateNextReferenceId(): Promise<string> {
+  const allIds = await prisma.student.findMany({
+    where: { referenceId: { startsWith: "EMPHSS-" } },
+    select: { referenceId: true },
+  });
+  const usedNumbers = new Set<number>();
+  for (const row of allIds) {
+    const match = row.referenceId.match(/^EMPHSS-(\d+)$/);
+    if (match) {
+      const num = Number.parseInt(match[1], 10);
+      if (!Number.isNaN(num) && num > 0) usedNumbers.add(num);
+    }
+  }
+  let nextNumber = 1;
+  while (usedNumbers.has(nextNumber)) {
+    nextNumber += 1;
+  }
+  return `EMPHSS-${String(nextNumber).padStart(3, "0")}`;
+}
+
+export async function GET() {
+  const session = await getSession();
+  const access = await getFeeRegisterAccess(session);
+  if (!access.ok) {
+    return privateJson({ error: access.error }, { status: access.status });
+  }
+
+  const [admissionBills, admissionPayments] = await Promise.all([
+    prisma.feeBill.findMany({
+      where: { billingMonth: "ADMISSION-FEE" },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+    prisma.feePayment.findMany({
+      where: { billingMonth: "ADMISSION-FEE", status: "CONFIRMED" },
+      orderBy: { createdAt: "desc" },
+      take: 150,
+    }),
+  ]);
+
+  const paidByBill = new Map<string, { paid: number; receiptNo: string; paymentDate: string; paymentMode: string }>();
+  for (const p of admissionPayments) {
+    const cur = paidByBill.get(p.billId);
+    if (!cur) {
+      paidByBill.set(p.billId, {
+        paid: p.amount,
+        receiptNo: p.receiptNo,
+        paymentDate: p.paymentDate,
+        paymentMode: p.paymentMode,
+      });
+    } else {
+      cur.paid += p.amount;
+    }
+  }
+
+  const studentIds = Array.from(
+    new Set(
+      admissionBills
+        .map((b) => b.studentId)
+        .filter((id) => !id.startsWith("manual_"))
+    )
+  );
+  const [students, rates] = await Promise.all([
+    studentIds.length > 0
+      ? prisma.student.findMany({
+          where: { id: { in: studentIds } },
+          select: { id: true, fatherName: true, photoData: true, isNewAdmission: true },
+        })
+      : Promise.resolve([]),
+    studentIds.length > 0
+      ? prisma.studentFeeRate.findMany({
+          where: { studentId: { in: studentIds } },
+          orderBy: [{ effectiveMonth: "desc" }, { createdAt: "desc" }],
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const stuMap = new Map(students.map((s) => [s.id, s]));
+  const latestRateMap = new Map<string, { tuitionFee: number; transportFee: number | null; effectiveMonth: string }>();
+  for (const r of rates) {
+    if (!latestRateMap.has(r.studentId)) {
+      latestRateMap.set(r.studentId, {
+        tuitionFee: r.tuitionFee,
+        transportFee: r.transportFee,
+        effectiveMonth: r.effectiveMonth,
+      });
+    }
+  }
+
+  const records = admissionBills.map((b) => {
+    const payInfo = paidByBill.get(b.id);
+    const stu = stuMap.get(b.studentId);
+    const rate = latestRateMap.get(b.studentId);
+    const netTotal = Math.max(0, b.totalAmount - (b.concessionAmount || 0));
+    const paidAmount = payInfo?.paid || 0;
+    return {
+      id: b.id,
+      studentId: b.studentId,
+      referenceId: b.referenceIdSnapshot,
+      studentName: b.studentNameSnapshot,
+      fatherName: b.fatherNameSnapshot || stu?.fatherName || "",
+      currentClass: b.classSnapshot,
+      sessionYear: b.sessionYear,
+      isNewAdmission: b.isNewAdmission || Boolean(stu?.isNewAdmission),
+      photoPending: stu ? !stu.photoData : true,
+      admissionTotal: b.totalAmount,
+      concessionAmount: b.concessionAmount || 0,
+      paidAmount,
+      dueAmount: Math.max(0, netTotal - paidAmount),
+      status: b.status,
+      receiptNo: payInfo?.receiptNo || "",
+      paymentDate: payInfo?.paymentDate || b.createdAt.toISOString().slice(0, 10),
+      paymentMode: payInfo?.paymentMode || "",
+      monthlyTuition: rate?.tuitionFee ?? null,
+      monthlyTransport: rate?.transportFee ?? null,
+      effectiveMonth: rate?.effectiveMonth || "",
+      createdBy: b.createdBy,
+      createdAt: b.createdAt.toISOString(),
+    };
+  });
+
+  return privateJson({ self: access.actor, records });
+}
+
+export async function POST(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
+
+  const session = await getSession();
+  const access = await getFeeRegisterAccess(session);
+  if (!access.ok) {
+    return privateJson({ error: access.error }, { status: access.status });
+  }
+  if (!access.actor.canWrite) {
+    return privateJson(
+      { error: "Read-only access. Only Admin or Accountant (Fee Section) can record admissions." },
+      { status: 403 }
+    );
+  }
+
+  const body = await request.json().catch(() => null);
+  const mode = body?.mode === "readmission" ? "readmission" : "new";
+
+  const sessionYear =
+    typeof body?.sessionYear === "string" && /^\d{4}-\d{2}$/.test(body.sessionYear.trim())
+      ? body.sessionYear.trim()
+      : "2027-28";
+  const effectiveMonth =
+    typeof body?.effectiveMonth === "string" ? body.effectiveMonth.trim() : "";
+  const paymentDate =
+    typeof body?.paymentDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.paymentDate.trim())
+      ? body.paymentDate.trim()
+      : new Date().toISOString().slice(0, 10);
+  const paymentMode =
+    typeof body?.paymentMode === "string" && body.paymentMode.trim()
+      ? body.paymentMode.trim()
+      : "Offline (Cash)";
+  const idempotencyKey =
+    typeof body?.idempotencyKey === "string" && body.idempotencyKey.trim()
+      ? body.idempotencyKey.trim().slice(0, 120)
+      : `adm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+  const admissionTotal = parseNonNegativeRupees(body?.admissionTotal) ?? 0;
+  const admissionPaid = parseNonNegativeRupees(body?.admissionPaid) ?? 0;
+  const admissionConcession = parseNonNegativeRupees(body?.admissionConcession) ?? 0;
+  const concessionNote = cleanText(body?.concessionNote).slice(0, 140);
+
+  const monthlyTuition = parseNonNegativeRupees(body?.monthlyTuition);
+  const hasTransportFee =
+    body?.monthlyTransport !== null &&
+    body?.monthlyTransport !== undefined &&
+    body?.monthlyTransport !== "";
+  const monthlyTransport = hasTransportFee
+    ? parseNonNegativeRupees(body?.monthlyTransport)
+    : null;
+  const feeNote = cleanText(body?.feeNote).slice(0, 180);
+
+  if (monthlyTuition === null) {
+    return privateJson(
+      { error: "Please enter the Monthly Tuition Fee (whole rupees, e.g. 1200)." },
+      { status: 400 }
+    );
+  }
+  if (hasTransportFee && monthlyTransport === null) {
+    return privateJson(
+      { error: "Monthly Transport Fee must be a whole number >= 0, or left empty." },
+      { status: 400 }
+    );
+  }
+  if (!isValidEffectiveMonth(effectiveMonth)) {
+    return privateJson(
+      { error: "Please select a valid Monthly Fee Effective From month." },
+      { status: 400 }
+    );
+  }
+  if (admissionPaid + admissionConcession > admissionTotal && admissionTotal > 0) {
+    return privateJson(
+      {
+        error: `Collected (₹${admissionPaid}) + Concession (₹${admissionConcession}) cannot exceed Total Admission Fee (₹${admissionTotal}).`,
+      },
+      { status: 400 }
+    );
+  }
+
+  // Idempotent replay check
+  const existingPay = await prisma.feePayment.findUnique({
+    where: { idempotencyKey },
+  });
+  if (existingPay) {
+    return privateJson({ deduplicated: true, payment: existingPay });
+  }
+
+  let targetStudent: {
+    id: string;
+    referenceId: string;
+    studentName: string;
+    fatherName: string;
+    currentClass: string;
+    isNewAdmission: boolean;
+  };
+
+  if (mode === "new") {
+    const studentName = cleanText(body?.studentName).toUpperCase();
+    const fatherName = cleanText(body?.fatherName).toUpperCase();
+    const motherName = cleanText(body?.motherName).toUpperCase();
+    const gender = cleanText(body?.gender);
+    const dateOfBirth = cleanText(body?.dateOfBirth);
+    const mobileNumber = cleanText(body?.mobileNumber).replace(/\D/g, "");
+    const currentClass = cleanText(body?.currentClass);
+    const address = cleanText(body?.address).toUpperCase();
+    const transportMode =
+      body?.transportMode === "School Transport" ? "School Transport" : "Local";
+    const vehicleRoute =
+      transportMode === "School Transport"
+        ? cleanText(body?.vehicleRoute).toUpperCase()
+        : "";
+    const manualRollRaw = cleanText(body?.rollNumber);
+
+    if (!studentName || studentName.length < 2) {
+      return privateJson({ error: "Please enter Student's Full Name." }, { status: 400 });
+    }
+    if (!fatherName || fatherName.length < 2) {
+      return privateJson({ error: "Please enter Father's Name." }, { status: 400 });
+    }
+    if (!motherName || motherName.length < 2) {
+      return privateJson({ error: "Please enter Mother's Name." }, { status: 400 });
+    }
+    if (!GENDER_OPTIONS.includes(gender as (typeof GENDER_OPTIONS)[number])) {
+      return privateJson({ error: "Please select Gender." }, { status: 400 });
+    }
+    if (!dateOfBirth || !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
+      return privateJson({ error: "Please enter Date of Birth (DOB)." }, { status: 400 });
+    }
+    if (!/^\d{10}$/.test(mobileNumber)) {
+      return privateJson({ error: "Please enter a valid 10-digit Mobile Number." }, { status: 400 });
+    }
+    if (!CLASS_ORDER.includes(currentClass as (typeof CLASS_ORDER)[number])) {
+      return privateJson({ error: "Please select a valid Class." }, { status: 400 });
+    }
+    if (!address || address.length < 2) {
+      return privateJson({ error: "Please enter Village / Address." }, { status: 400 });
+    }
+    if (
+      transportMode === "School Transport" &&
+      !TRANSPORT_ROUTES.includes(vehicleRoute as (typeof TRANSPORT_ROUTES)[number])
+    ) {
+      return privateJson({ error: "Please select a valid School Transport Route." }, { status: 400 });
+    }
+
+    // Prevent accidental duplicate student creation
+    const possibleDupes = await prisma.student.findMany({
+      where: { dateOfBirth, mobileNumber, status: { in: ["Active", "Pending"] } },
+      select: { id: true, studentName: true, referenceId: true },
+    });
+    const exactDupe = possibleDupes.find(
+      (d) => d.studentName.toLowerCase() === studentName.toLowerCase()
+    );
+    if (exactDupe) {
+      return privateJson(
+        {
+          error: `${studentName} is already registered (${exactDupe.referenceId}). Please use "Existing Student Re-Admission" instead.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    // Auto-allocate next available roll number in class if left blank
+    let rollNumber = Number.parseInt(manualRollRaw, 10);
+    if (Number.isNaN(rollNumber) || rollNumber < 1 || rollNumber > 200) {
+      const maxRollRow = await prisma.student.findFirst({
+        where: { currentClass, status: { in: ["Active", "Pending"] } },
+        orderBy: { rollNumber: "desc" },
+        select: { rollNumber: true },
+      });
+      rollNumber = (maxRollRow?.rollNumber || 0) + 1;
+    }
+
+    const subjects = getSubjectsForClass(currentClass).join(", ");
+
+    let createdStudent = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const referenceId = await allocateNextReferenceId();
+      try {
+        createdStudent = await prisma.student.create({
+          data: {
+            referenceId,
+            studentName,
+            fatherName,
+            motherName,
+            gender,
+            dateOfBirth,
+            mobileNumber,
+            currentClass,
+            rollNumber,
+            academicYear: sessionYear,
+            address,
+            transportMode,
+            vehicleRoute: transportMode === "School Transport" ? vehicleRoute : null,
+            subjects,
+            photoData: null, // Student uploads their ID photo later at /register and auto-links!
+            admissionFee: admissionTotal,
+            isNewAdmission: true,
+            status: "Active",
+          },
+          select: {
+            id: true,
+            referenceId: true,
+            studentName: true,
+            fatherName: true,
+            currentClass: true,
+            isNewAdmission: true,
+          },
+        });
+        break;
+      } catch (err: unknown) {
+        const code = (err as { code?: string })?.code;
+        if (code === "P2002" && attempt < 4) continue;
+        throw err;
+      }
+    }
+
+    if (!createdStudent) {
+      return privateJson({ error: "Could not allocate Student ID. Please retry." }, { status: 500 });
+    }
+    targetStudent = createdStudent;
+  } else {
+    // Existing Student Re-Admission
+    const studentId = cleanText(body?.studentId);
+    if (!studentId) {
+      return privateJson({ error: "Please select an existing student." }, { status: 400 });
+    }
+    const existingStu = await prisma.student.findUnique({
+      where: { id: studentId },
+      select: {
+        id: true,
+        referenceId: true,
+        studentName: true,
+        fatherName: true,
+        currentClass: true,
+        isNewAdmission: true,
+      },
+    });
+    if (!existingStu) {
+      return privateJson({ error: "Student not found." }, { status: 404 });
+    }
+
+    // Update student's admissionFee total if entered
+    if (admissionTotal > 0) {
+      await prisma.student.update({
+        where: { id: existingStu.id },
+        data: { admissionFee: admissionTotal },
+      });
+    }
+    targetStudent = existingStu;
+  }
+
+  // 1. Upsert Monthly Fee Rate (automatically settled in Set Fee & Collect Fee!)
+  const savedRate = await prisma.studentFeeRate.upsert({
+    where: {
+      studentId_effectiveMonth: {
+        studentId: targetStudent.id,
+        effectiveMonth,
+      },
+    },
+    update: {
+      tuitionFee: monthlyTuition,
+      transportFee: monthlyTransport,
+      note: feeNote || (mode === "new" ? "Set at New Admission" : "Updated at Re-Admission"),
+      createdBy: access.actor.actorName,
+      createdByRole: access.actor.actorRole,
+    },
+    create: {
+      studentId: targetStudent.id,
+      effectiveMonth,
+      tuitionFee: monthlyTuition,
+      transportFee: monthlyTransport,
+      note: feeNote || (mode === "new" ? "Set at New Admission" : "Updated at Re-Admission"),
+      createdBy: access.actor.actorName,
+      createdByRole: access.actor.actorRole,
+    },
+  });
+
+  // 2. Create/Update Admission Fee Bill + Record Payment Receipt + Sync School Budget
+  let paymentRecord = null;
+  let billRecord = null;
+  const effectiveAdmTotal =
+    admissionTotal > 0 ? admissionTotal : admissionPaid + admissionConcession;
+
+  if (effectiveAdmTotal > 0) {
+    let bill = await prisma.feeBill.findUnique({
+      where: {
+        studentId_billingMonth: {
+          studentId: targetStudent.id,
+          billingMonth: "ADMISSION-FEE",
+        },
+      },
+    });
+
+    if (!bill) {
+      bill = await prisma.feeBill.create({
+        data: {
+          studentId: targetStudent.id,
+          billingMonth: "ADMISSION-FEE",
+          sessionYear,
+          tuitionAmount: effectiveAdmTotal,
+          transportAmount: null,
+          totalAmount: effectiveAdmTotal,
+          concessionAmount: admissionConcession,
+          concessionNote:
+            admissionConcession > 0
+              ? concessionNote || "Admission Concession"
+              : null,
+          status: "UNPAID",
+          studentNameSnapshot: targetStudent.studentName,
+          fatherNameSnapshot: targetStudent.fatherName,
+          referenceIdSnapshot: targetStudent.referenceId,
+          classSnapshot: targetStudent.currentClass,
+          isNewAdmission: mode === "new",
+          createdBy: access.actor.actorName,
+        },
+      });
+    } else {
+      // Update bill total/session if re-admitting for a new session
+      const nextConc = (bill.concessionAmount || 0) + admissionConcession;
+      bill = await prisma.feeBill.update({
+        where: { id: bill.id },
+        data: {
+          sessionYear,
+          totalAmount: Math.max(bill.totalAmount, effectiveAdmTotal),
+          tuitionAmount: Math.max(bill.tuitionAmount, effectiveAdmTotal),
+          concessionAmount: nextConc,
+          ...(admissionConcession > 0
+            ? { concessionNote: concessionNote || bill.concessionNote || "Admission Concession" }
+            : {}),
+          ...(mode === "new" ? { isNewAdmission: true } : {}),
+        },
+      });
+    }
+
+    if (admissionPaid > 0) {
+      const receiptSeq = (await prisma.feePayment.count()) + 1;
+      const receiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(receiptSeq).padStart(5, "0")}`;
+
+      paymentRecord = await prisma.feePayment.create({
+        data: {
+          billId: bill.id,
+          studentId: targetStudent.id,
+          billingMonth: "ADMISSION-FEE",
+          sessionYear,
+          amount: admissionPaid,
+          paymentMode,
+          paymentDate,
+          receiptNo,
+          idempotencyKey,
+          status: "CONFIRMED",
+          recordedBy: access.actor.actorName,
+          recordedByRole: access.actor.actorRole,
+        },
+      });
+
+      await prisma.financeEntry.create({
+        data: {
+          entryType: "INCOME",
+          category: mode === "new" ? "New Student Admission" : "Student Re-Admission",
+          billingMonth: paymentDate.slice(0, 7),
+          amount: admissionPaid,
+          entryDate: paymentDate,
+          paymentMode,
+          description: `${mode === "new" ? "New Admission" : "Re-Admission"} Receipt ${receiptNo} — ${targetStudent.studentName} (${targetStudent.currentClass}, ${sessionYear}) [${targetStudent.referenceId}]`,
+          recordedBy: access.actor.actorName,
+          recordedByRole: access.actor.actorRole,
+          source: "FEE_REGISTER",
+          feePaymentId: paymentRecord.id,
+          studentId: targetStudent.id,
+          studentRefId: targetStudent.referenceId,
+          studentName: targetStudent.studentName,
+          studentClass: targetStudent.currentClass,
+          sessionYear,
+        },
+      });
+    }
+
+    const totalConfirmed =
+      (
+        await prisma.feePayment.aggregate({
+          where: { billId: bill.id, status: "CONFIRMED" },
+          _sum: { amount: true },
+        })
+      )._sum.amount || 0;
+    const netTarget = Math.max(0, bill.totalAmount - (bill.concessionAmount || 0));
+    const finalStatus =
+      totalConfirmed >= netTarget && (netTarget > 0 || (bill.concessionAmount || 0) > 0)
+        ? "PAID"
+        : totalConfirmed > 0
+          ? "PARTIAL"
+          : "UNPAID";
+
+    billRecord = await prisma.feeBill.update({
+      where: { id: bill.id },
+      data: { status: finalStatus },
+    });
+  }
+
+  invalidateAdminOverview();
+
+  return privateJson(
+    {
+      ok: true,
+      mode,
+      student: targetStudent,
+      rate: {
+        ...savedRate,
+        totalFee: savedRate.tuitionFee + (savedRate.transportFee ?? 0),
+      },
+      bill: billRecord,
+      payment: paymentRecord
+        ? {
+            ...paymentRecord,
+            createdAt: paymentRecord.createdAt.toISOString(),
+            reversedAt: null,
+          }
+        : null,
+    },
+    { status: 201 }
+  );
+}
