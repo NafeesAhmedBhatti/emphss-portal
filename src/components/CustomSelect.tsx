@@ -48,7 +48,8 @@ export function CustomSelect({
   const [menuStyle, setMenuStyle] = useState<{
     top?: number;
     bottom?: number;
-    left: number;
+    left?: number;
+    right?: number;
     minWidth: number;
     maxWidth: number;
     maxHeight: number;
@@ -112,10 +113,20 @@ export function CustomSelect({
       const openUp =
         direction === "up" || (spaceBelow < 220 && spaceAbove > spaceBelow);
 
-      const maxWidth = Math.max(180, vw - 24);
-      const minWidth = Math.min(maxWidth, Math.max(rect.width, 130));
-      let left = align === "right" ? rect.right - minWidth : rect.left;
-      left = Math.max(12, Math.min(left, vw - minWidth - 12));
+      const viewportMax = Math.max(180, vw - 24);
+      const minWidth = Math.min(viewportMax, Math.max(rect.width, 140));
+      let left: number | undefined;
+      let right: number | undefined;
+      let maxWidth = viewportMax;
+
+      if (align === "right") {
+        // Anchor to right edge so wider labels expand cleanly LEFTWARDS and NEVER overflow viewport!
+        right = Math.max(12, Math.min(vw - rect.right, vw - minWidth - 12));
+        maxWidth = Math.max(minWidth, Math.min(viewportMax, vw - right - 12));
+      } else {
+        left = Math.max(12, Math.min(rect.left, vw - minWidth - 12));
+        maxWidth = Math.max(minWidth, Math.min(viewportMax, vw - left - 12));
+      }
 
       const avail = openUp ? spaceAbove : spaceBelow;
       const maxHeight = Math.min(256, Math.max(130, avail - 14));
@@ -123,13 +134,15 @@ export function CustomSelect({
       const nextStyle: {
         top?: number;
         bottom?: number;
-        left: number;
+        left?: number;
+        right?: number;
         minWidth: number;
         maxWidth: number;
         maxHeight: number;
       } = {
         ...(openUp ? { bottom: vh - rect.top + 6 } : { top: rect.bottom + 6 }),
-        left,
+        ...(left !== undefined ? { left } : {}),
+        ...(right !== undefined ? { right } : {}),
         minWidth,
         maxWidth,
         maxHeight,
@@ -140,6 +153,7 @@ export function CustomSelect({
           prev.top === nextStyle.top &&
           prev.bottom === nextStyle.bottom &&
           prev.left === nextStyle.left &&
+          prev.right === nextStyle.right &&
           prev.minWidth === nextStyle.minWidth &&
           prev.maxWidth === nextStyle.maxWidth &&
           prev.maxHeight === nextStyle.maxHeight
@@ -268,6 +282,7 @@ export function CustomSelect({
               top: menuStyle.top,
               bottom: menuStyle.bottom,
               left: menuStyle.left,
+              right: menuStyle.right,
               minWidth: menuStyle.minWidth,
               maxWidth: menuStyle.maxWidth,
               zIndex: 9999,

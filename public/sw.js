@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v127 (Ultra-Sharp Vector Print Engine for Marks Cards, Certificates, Salary Slips + 300+ DPI PNG Exports + Inline Teacher Attendance Date Bar)
-const SW_VERSION = "emphss-pwa-v127";
-const STATIC_CACHE = "emphss-static-v127";
+// EMPHSS Official PWA & Push Service Worker — Version v128 (Principal Monitor Teachers-Only Count & Clean Layout, Attendance Nav Under Principal Office, Mobile Roll Call Hero & Viewport-Safe Dropdowns)
+const SW_VERSION = "emphss-pwa-v128";
+const STATIC_CACHE = "emphss-static-v128";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

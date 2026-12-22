@@ -156,14 +156,13 @@ export async function GET(request: Request) {
     else leaveStudentsToday.push(entry);
   }
 
+  const teacherIdSet = new Set<string>(teachers.map((t) => t.id));
   const nameById = new Map<string, string>(
     teachers.map((t) => [t.id, t.fullName])
   );
-  for (const s of supportStaff) {
-    nameById.set(s.id, `${s.fullName} (${s.staffType || "Support"})`);
-  }
   const absentMap = new Map<string, { teacherId: string; teacherName: string; detail: string }>();
   for (const lv of approvedLeaves) {
+    if (!teacherIdSet.has(lv.teacherId)) continue;
     absentMap.set(lv.teacherId, {
       teacherId: lv.teacherId,
       teacherName: lv.teacherName,
@@ -174,7 +173,9 @@ export async function GET(request: Request) {
   const late: { teacherId: string; teacherName: string; kind: string; detail: string }[] = [];
   const early: { teacherId: string; teacherName: string; kind: string; detail: string }[] = [];
   for (const adj of adjustments) {
-    const teacherName = nameById.get(adj.teacherId) || "Staff Member";
+    // Today at School teacher attendance strictly counts Teachers only (excludes Drivers & Peons)
+    if (!teacherIdSet.has(adj.teacherId)) continue;
+    const teacherName = nameById.get(adj.teacherId) || "Teacher";
     if (adj.kind === "FULL_DAY") {
       if (!absentMap.has(adj.teacherId)) {
         absentMap.set(adj.teacherId, {
@@ -201,13 +202,12 @@ export async function GET(request: Request) {
   }
 
   const absent = Array.from(absentMap.values());
-  const totalStaff = teachers.length + supportStaff.length;
   const payload = {
     date,
-    totalTeachers: totalStaff,
+    totalTeachers: teachers.length,
     totalTeachingAndOffice: teachers.length,
     totalSupportStaff: supportStaff.length,
-    presentCount: Math.max(0, totalStaff - absent.length),
+    presentCount: Math.max(0, teachers.length - absent.length),
     absent,
     late,
     early,

@@ -1770,6 +1770,21 @@ export function TeacherPortalClient({
                           <TrendingUp className="h-4 w-4 shrink-0" />
                           <span>Staff Performance</span>
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("attendance");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "attendance"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-emerald-200 hover:bg-white/10"
+                          }`}
+                        >
+                          <CalendarCheck2 className="h-4 w-4 shrink-0" />
+                          <span>School Attendance Desk</span>
+                        </button>
                         {canSeeCalendar && (
                         <button
                           type="button"
@@ -1952,23 +1967,6 @@ export function TeacherPortalClient({
                     <LayoutDashboard className="h-4 w-4 shrink-0" />
                     <span>Home (My Profile)</span>
                   </button>
-                  {isPrincipalProfile && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab("attendance");
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                        activeTab === "attendance"
-                          ? "bg-amber-500 text-[#0F2942]"
-                          : "text-emerald-200 hover:bg-white/10"
-                      }`}
-                    >
-                      <CalendarCheck2 className="h-4 w-4 shrink-0" />
-                      <span>School Attendance Desk</span>
-                    </button>
-                  )}
                   {activeTeacher?.formTeacherClass &&
                     activeTeacher.formTeacherClass !== "None" && (
                       <>

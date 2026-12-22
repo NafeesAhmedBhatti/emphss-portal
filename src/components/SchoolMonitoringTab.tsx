@@ -15,7 +15,6 @@ import {
   Plus,
   Search,
   ShieldCheck,
-  TrendingUp,
   User,
   UserCheck,
   UserX,
@@ -237,10 +236,6 @@ export function SchoolMonitoringTab({
     "absent" | "leave" | null
   >(null);
   const [perfList, setPerfList] = useState<StaffPerfSummaryItem[]>([]);
-  const [perfOverview, setPerfOverview] = useState<{
-    avgOverallScore: number;
-    tierCounts: Record<string, number>;
-  } | null>(null);
 
   const loadToday = useCallback((fresh = false) => {
     fetch(fresh ? "/api/monitor/today?fresh=1" : "/api/monitor/today", {
@@ -276,12 +271,6 @@ export function SchoolMonitoringTab({
           if (cancelled || !data) return;
           if (Array.isArray(data.teachers)) {
             setPerfList(data.teachers);
-          }
-          if (data.overview) {
-            setPerfOverview({
-              avgOverallScore: data.overview.avgOverallScore ?? 100,
-              tierCounts: data.overview.tierCounts || {},
-            });
           }
         })
         .catch(() => {});
@@ -422,15 +411,6 @@ export function SchoolMonitoringTab({
     return (today.lateOrHalf || []).filter((x) => x.kind !== "LATE_ENTRY");
   }, [today]);
 
-  const perfPreview = useMemo(() => {
-    if (!perfList.length) return [];
-    const attention = perfList.filter((t) => t.tier === "Needs Attention").slice(0, 2);
-    const top = perfList
-      .filter((t) => !attention.some((a) => a.teacherId === t.teacherId))
-      .slice(0, 4 - attention.length);
-    return [...attention, ...top].slice(0, 4);
-  }, [perfList]);
-
   return (
     <div className="mx-auto max-w-6xl min-w-0 space-y-4 overflow-x-hidden">
       {/* 1. Compact Executive Header + Direct 1-Tap Staff Entry Action */}
@@ -524,11 +504,11 @@ export function SchoolMonitoringTab({
         {today && (
           <>
             <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {/* Present (Display Only) */}
+              {/* Present Teachers (Teachers Only — Excludes Drivers & Peons) */}
               <div className="flex items-center justify-between rounded-2xl border border-emerald-200/80 bg-emerald-50/45 px-3 py-2">
                 <div>
                   <span className="block text-[10.5px] font-bold text-emerald-800">
-                    Present
+                    Present Teachers
                   </span>
                   <p className="font-heading text-lg leading-tight font-extrabold text-[#0F2942]">
                     {today.presentCount}
@@ -674,7 +654,7 @@ export function SchoolMonitoringTab({
                     return (
                       <p className="mt-1.5 text-xs font-semibold text-slate-600">
                         {activeTodayDrawer === "absent"
-                          ? "All staff members are present today."
+                          ? "All teachers are present today."
                           : activeTodayDrawer === "late"
                           ? "No late arrivals recorded today."
                           : "No early exits recorded today."}
@@ -895,10 +875,10 @@ export function SchoolMonitoringTab({
             }}
             placeholder={
               isRecordViewer
-                ? "Search student to check Fee Dues & 360° Record..."
+                ? "Search student for Fee Dues & 360° Record..."
                 : /fee|account/i.test(viewerRole)
-                ? "Search student by name, ID, class, or bus route..."
-                : "Search student or teacher (name, ID, class)..."
+                ? "Search student by name, ID, class, route..."
+                : "Search student or teacher..."
             }
             className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pr-9 pl-10 text-xs font-bold text-[#0F2942] placeholder:font-medium placeholder:text-slate-400 focus:border-[#0F2942]/40 focus:bg-white focus:outline-none sm:text-sm"
           />
@@ -1053,76 +1033,7 @@ export function SchoolMonitoringTab({
         )}
       </div>
 
-      {/* 4. PRINCIPAL-ONLY LIVE TEACHER PERFORMANCE PROGRESS BARS */}
-      {canViewAllStaffPerf && perfList.length > 0 && (
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                <TrendingUp className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  Teacher Performance Snapshot
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  60% Exam Results + 40% Punctuality • School Avg:{" "}
-                  <strong className="text-[#0F2942]">
-                    {perfOverview?.avgOverallScore ?? 0}%
-                  </strong>
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate?.("staff-performance")}
-              className="rounded-xl bg-[#0F2942] px-3.5 py-2 text-[11.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
-            >
-              All {perfList.length} Staff →
-            </button>
-          </div>
-
-          <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {perfPreview.map((t) => (
-              <button
-                key={t.teacherId}
-                type="button"
-                onClick={() => setSelectedTeacherId(t.teacherId)}
-                className="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-3 text-left transition-colors hover:border-[#0F2942]/35 hover:bg-white"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-xs font-extrabold text-[#0F2942]">
-                    {t.fullName}
-                  </p>
-                  <span
-                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${tierBadgeStyle(
-                      t.tier
-                    )}`}
-                  >
-                    {t.overallScore}% • {t.tier}
-                  </span>
-                </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/80">
-                  <div
-                    className={`h-full rounded-full ${scoreBarColor(t.overallScore)}`}
-                    style={{
-                      width: `${Math.min(100, Math.max(4, t.overallScore))}%`,
-                    }}
-                  />
-                </div>
-                <p className="mt-1.5 text-[10.5px] font-semibold text-slate-500">
-                  Punctuality {t.punctualityScore}% •{" "}
-                  {t.resultPassPct !== null
-                    ? `Pass ${t.resultPassPct}%`
-                    : "Awaiting Exam"}
-                </p>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 5. SCHOOL STRENGTH & TRANSPORT VISUAL OVERVIEW (No Contradictory Teacher Count!) */}
+      {/* 4. SCHOOL STRENGTH & TRANSPORT VISUAL OVERVIEW (Directly below Search — Performance lives in Staff tab!) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         {/* 3 Clean Student Strength Cards */}
         <div className="grid grid-cols-3 gap-2.5 lg:col-span-2 lg:grid-cols-1">

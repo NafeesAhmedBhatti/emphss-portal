@@ -500,27 +500,27 @@ export function ClassAttendanceDesk({
     <div className="space-y-3.5">
       {/* Compact Royal Navy Hero Header */}
       <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-4 text-white shadow-sm sm:p-5">
-        {/* Row 1: Class Title + Total Students Badge (cleanly right inside hero!) */}
-        <div className="flex items-start justify-between gap-2.5">
+        {/* Row 1: Clean Full-Width Title + Eyebrow Badges, with dedicated Class Selector below on Mobile / right on Desktop */}
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
-                <CalendarCheck2 className="h-3 w-3" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider whitespace-nowrap text-amber-300 uppercase">
+                <CalendarCheck2 className="h-3 w-3 shrink-0" />
                 {isAdminOrPrincipal ? "School Attendance" : "Form Teacher"}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200 ring-1 ring-amber-300/30">
-                <Users className="h-3 w-3" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-amber-200 ring-1 ring-amber-300/30">
+                <Users className="h-3 w-3 shrink-0" />
                 {totalCountBadge} Students
               </span>
             </div>
-            <h2 className="font-heading mt-1.5 truncate text-lg font-black text-white">
+            <h2 className="font-heading mt-1.5 text-base leading-snug font-black text-white sm:text-lg">
               Class {selectedClass} Attendance
             </h2>
           </div>
 
-          {/* Class selector for Admin/Principal */}
+          {/* Class selector for Admin/Principal — Full width on mobile (zero crowding, zero overflow!), compact right on desktop */}
           {isAdminOrPrincipal && (
-            <div className="w-36 shrink-0 sm:w-44">
+            <div className="w-full sm:w-52 sm:shrink-0">
               <CustomSelect
                 value={selectedClass}
                 onChange={setSelectedClass}
