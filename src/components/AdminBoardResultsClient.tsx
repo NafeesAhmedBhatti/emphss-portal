@@ -378,7 +378,7 @@ export function AdminBoardResultsClient() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="w-36">
+            <div className="w-44">
               <CustomSelect
                 ariaLabel="Board Session"
                 value={session}

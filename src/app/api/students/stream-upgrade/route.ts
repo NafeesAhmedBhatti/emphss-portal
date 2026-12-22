@@ -235,6 +235,7 @@ export async function POST(request: Request) {
     });
 
     revalidatePath("/admin/promotion");
+    revalidatePath("/admin/settings");
 
     return privateJson({
       success: true,
@@ -409,6 +410,7 @@ export async function PATCH(request: Request) {
     revalidatePath("/admin");
     revalidatePath("/admin/students");
     revalidatePath("/admin/promotion");
+    revalidatePath("/admin/settings");
     revalidatePath("/teacher/dashboard");
     revalidatePath("/student");
     revalidatePath("/results");

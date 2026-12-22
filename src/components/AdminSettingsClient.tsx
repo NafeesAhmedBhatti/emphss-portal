@@ -52,10 +52,14 @@ interface CorrectionRecord {
   requestedValue: string;
   reason: string;
   status: string;
+  requestKind?: "correction" | "stream_upgrade";
+  requestedClass?: string;
+  requestedSubjects?: string;
   createdAt: string;
 }
 
 const CORRECTION_FIELD_LABELS: Record<string, string> = {
+  streamUpgrade: "10th → 11th Stream & Subjects",
   studentName: "Student Name",
   fatherName: "Father's Name",
   motherName: "Mother's Name",
@@ -531,7 +535,8 @@ export function AdminSettingsClient({
 
   async function handleCorrectionAction(
     id: string,
-    action: "Approve" | "Reject"
+    action: "Approve" | "Reject",
+    requestKind: "correction" | "stream_upgrade" = "correction"
   ) {
     const prevCorrections = corrections;
     const nextStatus = action === "Approve" ? "Approved" : "Rejected";
@@ -544,7 +549,7 @@ export function AdminSettingsClient({
       const res = await fetch("/api/admin/corrections", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, action }),
+        body: JSON.stringify({ id, action, requestKind }),
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
@@ -2190,13 +2195,19 @@ export function AdminSettingsClient({
                         </span>
                       </div>
 
-                      <p className="mt-2 text-[11px] font-extrabold text-amber-800">
-                        Field:{" "}
-                        <span className="text-[#0F2942]">
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-amber-800">
+                        <span>Field:</span>
+                        <span
+                          className={
+                            c.requestKind === "stream_upgrade"
+                              ? "rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300"
+                              : "text-[#0F2942]"
+                          }
+                        >
                           {CORRECTION_FIELD_LABELS[c.fieldToCorrect] ||
                             c.fieldToCorrect}
                         </span>
-                      </p>
+                      </div>
 
                       <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div className="rounded-xl border border-rose-200/70 bg-rose-50/50 p-2.5">
@@ -2226,7 +2237,9 @@ export function AdminSettingsClient({
                         </div>
                         <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-2.5">
                           <p className="text-[10px] font-bold tracking-wider text-emerald-700 uppercase">
-                            New Requested Detail
+                            {c.requestKind === "stream_upgrade"
+                              ? "Requested 11th Stream & Subjects"
+                              : "New Requested Detail"}
                           </p>
                           {c.fieldToCorrect === "photoData" &&
                           (c.requestedValue.startsWith("data:image/") ||
@@ -2237,6 +2250,29 @@ export function AdminSettingsClient({
                               alt="New requested student photo"
                               className="mt-1.5 h-24 w-20 rounded-xl border border-emerald-300 object-cover object-top"
                             />
+                          ) : c.requestKind === "stream_upgrade" &&
+                            c.requestedClass ? (
+                            <div className="mt-1 space-y-1.5">
+                              <p className="font-heading text-xs font-black text-[#0F2942]">
+                                Class {c.requestedClass}
+                              </p>
+                              {c.requestedSubjects && (
+                                <div className="flex flex-wrap gap-1">
+                                  {c.requestedSubjects
+                                    .split(",")
+                                    .map((s) => s.trim())
+                                    .filter(Boolean)
+                                    .map((sub) => (
+                                      <span
+                                        key={sub}
+                                        className="rounded-md border border-emerald-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#0F2942]"
+                                      >
+                                        {sub}
+                                      </span>
+                                    ))}
+                                </div>
+                              )}
+                            </div>
                           ) : (
                             <p className="mt-0.5 font-extrabold text-[#0F2942]">
                               {c.requestedValue}
@@ -2259,17 +2295,31 @@ export function AdminSettingsClient({
                           type="button"
                           disabled={processingCorrId === c.id}
                           onClick={() =>
-                            handleCorrectionAction(c.id, "Approve")
+                            handleCorrectionAction(
+                              c.id,
+                              "Approve",
+                              c.requestKind || "correction"
+                            )
                           }
                           className="inline-flex h-8 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 text-xs font-bold whitespace-nowrap text-white hover:bg-emerald-700"
                         >
                           <Check className="h-3.5 w-3.5" />
-                          <span>Approve Change</span>
+                          <span>
+                            {c.requestKind === "stream_upgrade"
+                              ? "Approve & Promote"
+                              : "Approve Change"}
+                          </span>
                         </button>
                         <button
                           type="button"
                           disabled={processingCorrId === c.id}
-                          onClick={() => handleCorrectionAction(c.id, "Reject")}
+                          onClick={() =>
+                            handleCorrectionAction(
+                              c.id,
+                              "Reject",
+                              c.requestKind || "correction"
+                            )
+                          }
                           className="inline-flex h-8 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold whitespace-nowrap text-rose-700 hover:bg-rose-100"
                         >
                           <X className="h-3.5 w-3.5" />

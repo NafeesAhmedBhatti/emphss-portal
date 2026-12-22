@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v119 (Master Controls, 4 Higher Secondary Streams, Board Results VIP Hall of Fame & Notification View Fix)
-const SW_VERSION = "emphss-pwa-v119";
-const STATIC_CACHE = "emphss-static-v119";
+// EMPHSS Official PWA & Push Service Worker — Version v120 (Unified 10th->11th Stream Approvals in Corrections + Executive VIP Print-Sharp Teacher ID Card)
+const SW_VERSION = "emphss-pwa-v120";
+const STATIC_CACHE = "emphss-static-v120";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

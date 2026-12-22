@@ -1,8 +1,10 @@
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 import { isMediaReference, storeImageInR2 } from "@/lib/r2-storage";
+import { createNotificationAndDispatchPush } from "@/lib/web-push";
 
 const AUTO_UPDATABLE_FIELDS = new Set([
   "studentName",
@@ -55,6 +57,100 @@ export async function PATCH(request: Request) {
       );
     }
     const action = body.action === "Approve" ? "Approved" : "Rejected";
+
+    const requestKind =
+      typeof body.requestKind === "string" ? body.requestKind.trim() : "";
+
+    // Unified Approvals Queue: handle Class 10th -> 11th Stream Upgrade requests with 1-click Approve / Reject!
+    if (requestKind === "stream_upgrade") {
+      const streamReq = await prisma.streamUpgradeRequest.findUnique({
+        where: { id },
+      });
+      if (!streamReq) {
+        return privateJson(
+          { error: "Stream upgrade request not found." },
+          { status: 404 }
+        );
+      }
+      if (streamReq.status !== "Pending") {
+        return privateJson(
+          { error: "This stream request has already been processed." },
+          { status: 409 }
+        );
+      }
+
+      const settings = await prisma.schoolSettings.findUnique({
+        where: { id: "main" },
+        select: { currentSession: true },
+      });
+      const currentSession = settings?.currentSession ?? streamReq.session ?? "2026-27";
+
+      const updatedStream = await prisma.$transaction(async (tx) => {
+        if (action === "Approved") {
+          const stu = await tx.student.findUnique({
+            where: { id: streamReq.studentId },
+            select: { id: true, referenceId: true },
+          });
+          if (stu) {
+            await tx.student.update({
+              where: { id: stu.id },
+              data: {
+                currentClass: streamReq.requestedClass,
+                subjects: streamReq.requestedSubjects,
+                academicYear: currentSession,
+              },
+            });
+          }
+          await tx.promotionLog.create({
+            data: {
+              fromSession: `${currentSession} (10th)`,
+              toSession: `${currentSession} (${streamReq.requestedClass})`,
+              promotedCount: 1,
+              heldBackCount: 0,
+              passedOutCount: 0,
+            },
+          });
+        }
+        return tx.streamUpgradeRequest.update({
+          where: { id },
+          data: { status: action },
+        });
+      });
+
+      if (action === "Approved") {
+        createNotificationAndDispatchPush({
+          targetType: "STUDENT",
+          targetValue: streamReq.referenceId,
+          title: `Promoted to ${streamReq.requestedClass}!`,
+          message: `Your Class 11th Stream (${streamReq.requestedClass}) & Subjects have been approved. Tap View to see your updated Digital ID Card.`,
+          category: "Approval",
+          senderName: "EMPHSS Administration",
+          linkUrl: "/student?tab=idcard",
+        }).catch(() => {});
+      } else {
+        createNotificationAndDispatchPush({
+          targetType: "STUDENT",
+          targetValue: streamReq.referenceId,
+          title: "Class 11th Stream Request Needs Revision",
+          message:
+            "Your Class 11th stream request was returned by School Office. Please review your stream/subjects and submit again.",
+          category: "Notice",
+          senderName: "EMPHSS Administration",
+          linkUrl: "/student?tab=idcard",
+        }).catch(() => {});
+      }
+
+      invalidateAdminOverview();
+      revalidatePath("/admin");
+      revalidatePath("/admin/settings");
+      revalidatePath("/admin/students");
+      revalidatePath("/admin/promotion");
+      revalidatePath("/teacher/dashboard");
+      revalidatePath("/student");
+      revalidatePath("/results");
+
+      return privateJson({ request: updatedStream });
+    }
 
     const existing = await prisma.correctionRequest.findUnique({
       where: { id },

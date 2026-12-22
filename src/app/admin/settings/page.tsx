@@ -36,7 +36,7 @@ export default async function AdminSettingsPage({
   }
 
   // Scope DB queries strictly to the active view — 4x–10x faster loads on Controls & Corrections!
-  const [settings, aiSettings, campaigns, notices, sentAlerts, teachers, alertStudents, corrections] =
+  const [settings, aiSettings, campaigns, notices, sentAlerts, teachers, alertStudents, corrections, streamRequests] =
     await Promise.all([
       prisma.schoolSettings.findUnique({ where: { id: "main" } }),
       isControls
@@ -90,15 +90,26 @@ export default async function AdminSettingsPage({
             orderBy: { createdAt: "desc" },
           })
         : Promise.resolve([]),
+      isCorrections
+        ? prisma.streamUpgradeRequest.findMany({
+            orderBy: { updatedAt: "desc" },
+          })
+        : Promise.resolve([]),
     ]);
 
-  // For Corrections tab, fetch ONLY the specific students referenced in correction requests (not all 448!)
+  // For Corrections tab, fetch ONLY the specific students referenced in correction or stream requests (not all 448!)
+  const allRequestRefs = Array.from(
+    new Set([
+      ...corrections.map((c) => c.referenceId),
+      ...streamRequests.map((s) => s.referenceId),
+    ])
+  );
   const correctionStudents =
-    isCorrections && corrections.length > 0
+    isCorrections && allRequestRefs.length > 0
       ? await prisma.student.findMany({
           where: {
             referenceId: {
-              in: Array.from(new Set(corrections.map((c) => c.referenceId))),
+              in: allRequestRefs,
             },
           },
           select: {
@@ -127,20 +138,15 @@ export default async function AdminSettingsPage({
     correctionStudents.map((s) => [s.referenceId, s])
   );
 
-  // Always show Pending (newest first) at the VERY TOP, followed by Approved/Rejected (newest first)
-  const serializedCorrections = [...corrections]
-    .sort((a, b) => {
-      const aPending = a.status === "Pending" ? 0 : 1;
-      const bPending = b.status === "Pending" ? 0 : 1;
-      if (aPending !== bPending) return aPending - bPending;
-      return b.createdAt.getTime() - a.createdAt.getTime();
-    })
-    .map((c) => {
+  // Always show Pending (newest first) at the VERY TOP, merging both Profile Corrections & 10th -> 11th Stream Upgrades!
+  const serializedCorrections = [
+    ...corrections.map((c) => {
       const stu = studentByRef.get(c.referenceId);
       const fieldKey = c.fieldToCorrect as keyof typeof stu;
       const rawCurrent = stu && fieldKey in stu ? stu[fieldKey] : null;
       return {
         ...c,
+        requestKind: "correction" as const,
         studentClass: stu?.currentClass || "",
         studentRoll: stu?.rollNumber ?? null,
         currentValue:
@@ -150,7 +156,40 @@ export default async function AdminSettingsPage({
             ? String(rawCurrent)
             : "—",
         createdAt: c.createdAt.toISOString(),
+        _sortTs: c.createdAt.getTime(),
       };
+    }),
+    ...streamRequests.map((sr) => {
+      const stu = studentByRef.get(sr.referenceId);
+      return {
+        id: sr.id,
+        studentId: sr.studentId,
+        referenceId: sr.referenceId,
+        studentName: sr.studentName,
+        fieldToCorrect: "streamUpgrade",
+        requestedValue: `${sr.requestedClass} — ${sr.requestedSubjects}`,
+        requestedClass: sr.requestedClass,
+        requestedSubjects: sr.requestedSubjects,
+        reason: `Class 10th → 11th Stream Selection (Session ${sr.session})`,
+        status: sr.status,
+        requestKind: "stream_upgrade" as const,
+        studentClass: stu?.currentClass || "10th",
+        studentRoll: stu?.rollNumber ?? null,
+        currentValue: stu?.currentClass ? `Class ${stu.currentClass}` : "Class 10th",
+        createdAt: sr.updatedAt.toISOString(),
+        _sortTs: sr.updatedAt.getTime(),
+      };
+    }),
+  ]
+    .sort((a, b) => {
+      const aPending = a.status === "Pending" ? 0 : 1;
+      const bPending = b.status === "Pending" ? 0 : 1;
+      if (aPending !== bPending) return aPending - bPending;
+      return b._sortTs - a._sortTs;
+    })
+    .map(({ _sortTs: _ignored, ...rest }) => {
+      void _ignored;
+      return rest;
     });
 
   const serializedAlerts = sentAlerts.map((a) => ({
