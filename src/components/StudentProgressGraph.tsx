@@ -47,6 +47,8 @@ interface StudentProgressGraphProps {
   compact?: boolean;
 }
 
+import { isBoardClass } from "@/lib/constants";
+
 const ALL_EXAM_SLOTS = ["U1", "U2", "T1", "U3", "T2"] as const;
 
 function getBarColor(pct: number): {
@@ -439,7 +441,10 @@ export default function StudentProgressGraph({
                 >
                   All
                 </button>
-                {ALL_EXAM_SLOTS.map((slot) => {
+                {(isBoardClass(meta.cls || studentClass)
+                  ? ALL_EXAM_SLOTS.filter((s) => s !== "T2")
+                  : ALL_EXAM_SLOTS
+                ).map((slot) => {
                   const found = scoredExams.find((e) => e.examName === slot);
                   return (
                     <button

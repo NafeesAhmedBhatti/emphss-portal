@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  GraduationCap,
   Hash,
   History,
   Loader2,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 import { RollNumberManagerPanel } from "@/components/RollNumberManagerPanel";
+import { TenthStreamUpgradePanel } from "@/components/TenthStreamUpgradePanel";
 
 interface ActiveStudentItem {
   id: string;
@@ -59,10 +61,13 @@ export function AdminPromotionClient({
   currentSession: string;
   activeStudents: ActiveStudentItem[];
   logs: PromotionLogItem[];
-  initialSection?: "promote" | "rolls";
+  initialSection?: "promote" | "streams" | "rolls";
 }) {
   const router = useRouter();
-  const [section, setSection] = useState<"promote" | "rolls">(initialSection);
+  const [section, setSection] = useState<"promote" | "streams" | "rolls">(
+    initialSection
+  );
+  const [revokeAndFreeIds, setRevokeAndFreeIds] = useState(true);
   const [students, setStudents] = useState<ActiveStudentItem[]>(
     initialActiveStudents
   );
@@ -182,6 +187,8 @@ export function AdminPromotionClient({
           fromClass,
           targetClass,
           studentIds: selectedIdsForClassPromotion,
+          revokeAndFreeIds:
+            targetClass === PASSED_OUT_STATUS ? revokeAndFreeIds : false,
         }),
       });
       const data = await res.json();
@@ -280,7 +287,11 @@ export function AdminPromotionClient({
       }
 
       setSuccessMsg(
-        `All classes promoted! Promoted: ${data.summary.promotedCount}, Passed Out: ${data.summary.passedOutCount}, Held Back: ${data.summary.heldBackCount}.`
+        `All classes promoted! Promoted: ${data.summary.promotedCount}, Passed Out: ${data.summary.passedOutCount}, Held Back: ${data.summary.heldBackCount}.${
+          data.summary.skippedTenthCount > 0
+            ? ` Class 10th (${data.summary.skippedTenthCount} student(s)) kept safe — assign their streams in the 10th → 11th tab!`
+            : ""
+        }`
       );
       setHeldBackIds([]);
       if (data.log) {
@@ -325,17 +336,21 @@ export function AdminPromotionClient({
             <h1 className="font-heading mt-1 text-lg font-extrabold tracking-tight text-white sm:text-xl">
               {section === "rolls"
                 ? "Roll Number Register"
+                : section === "streams"
+                ? "10th → 11th Stream Selection"
                 : "Class Promotion & ID Rollover"}
             </h1>
             <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
               {section === "rolls"
                 ? "Assign or Auto Re-Number (A→Z) roll numbers cleanly. ID Cards & Award Rolls sync automatically."
-                : "Promote classes & update Digital ID Cards manually — completely separate from roll numbering."}
+                : section === "streams"
+                ? "Assign Medical, Non-Medical, Combined or Arts streams & exact subjects for Class 10th students."
+                : "Promote classes & update Digital ID Cards manually — 11th → 12th preserves exact chosen subjects."}
             </p>
           </div>
 
-          {/* Primary 2-Section Switcher: Promotion vs Roll Numbers */}
-          <div className="grid shrink-0 grid-cols-2 gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
+          {/* Primary 3-Section Switcher: Promotion | 10th->11th | Roll Numbers */}
+          <div className="grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
             <button
               type="button"
               onClick={() => {
@@ -343,14 +358,30 @@ export function AdminPromotionClient({
                 setError("");
                 setSuccessMsg("");
               }}
-              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-extrabold whitespace-nowrap transition ${
+              className={`inline-flex h-9 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-extrabold whitespace-nowrap transition sm:text-xs ${
                 section === "promote"
                   ? "bg-amber-400 text-[#0F2942] shadow-2xs"
                   : "text-white hover:bg-white/15"
               }`}
             >
               <TrendingUp className="h-3.5 w-3.5 shrink-0" />
-              <span>Class Promotion</span>
+              <span>Promote</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSection("streams");
+                setError("");
+                setSuccessMsg("");
+              }}
+              className={`inline-flex h-9 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-extrabold whitespace-nowrap transition sm:text-xs ${
+                section === "streams"
+                  ? "bg-amber-400 text-[#0F2942] shadow-2xs"
+                  : "text-white hover:bg-white/15"
+              }`}
+            >
+              <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+              <span>10th→11th</span>
             </button>
             <button
               type="button"
@@ -359,22 +390,24 @@ export function AdminPromotionClient({
                 setError("");
                 setSuccessMsg("");
               }}
-              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-extrabold whitespace-nowrap transition ${
+              className={`inline-flex h-9 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-extrabold whitespace-nowrap transition sm:text-xs ${
                 section === "rolls"
                   ? "bg-amber-400 text-[#0F2942] shadow-2xs"
                   : "text-white hover:bg-white/15"
               }`}
             >
               <Hash className="h-3.5 w-3.5 shrink-0" />
-              <span>Roll Numbers</span>
+              <span>Roll Nos</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* SEPARATE SECTION 2: ROLL NUMBER REGISTER */}
+      {/* SEPARATE SECTIONS: ROLL NUMBERS vs 10th->11th STREAMS vs CLASS PROMOTION */}
       {section === "rolls" ? (
         <RollNumberManagerPanel onSaved={() => router.refresh()} />
+      ) : section === "streams" ? (
+        <TenthStreamUpgradePanel onPromoted={() => router.refresh()} />
       ) : (
         <>
           {/* Promotion Sub-Mode Switcher + Quick Roll No. Link */}
@@ -477,6 +510,24 @@ export function AdminPromotionClient({
                 />
               </div>
             </div>
+
+            {targetClass === PASSED_OUT_STATUS && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-2.5 text-xs text-[#0F2942]">
+                <input
+                  type="checkbox"
+                  checked={revokeAndFreeIds}
+                  onChange={(e) => setRevokeAndFreeIds(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#0F2942]"
+                />
+                <span>
+                  <strong>Auto-Logout &amp; Free EMPHSS IDs immediately</strong>{" "}
+                  — Passed Out 12th students are permanently logged out and their
+                  EMPHSS-XXX IDs become free for new admissions (full record stays
+                  safe in Admin → Students → Alumni Batches). Uncheck if you want
+                  to logout the batch later.
+                </span>
+              </label>
+            )}
 
             <button
               type="button"
@@ -677,6 +728,24 @@ export function AdminPromotionClient({
                 </p>
               </div>
             </div>
+
+            {targetClass === PASSED_OUT_STATUS && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-2.5 text-xs text-[#0F2942]">
+                <input
+                  type="checkbox"
+                  checked={revokeAndFreeIds}
+                  onChange={(e) => setRevokeAndFreeIds(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#0F2942]"
+                />
+                <span>
+                  <strong>Auto-Logout &amp; Free EMPHSS IDs immediately</strong>{" "}
+                  — Passed Out 12th students are permanently logged out and their
+                  EMPHSS-XXX IDs become free for new admissions (full record stays
+                  safe in Admin → Students → Alumni Batches). Uncheck if you want
+                  to logout the batch later.
+                </span>
+              </label>
+            )}
 
             <button
               type="button"

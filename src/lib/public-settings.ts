@@ -7,6 +7,9 @@ export interface PublicSchoolSettings {
   feeCardOpen: boolean;
   admissionsOpen: boolean;
   teacherRegistrationOpen: boolean;
+  correctionsOpen: boolean;
+  certificatesOpen: boolean;
+  streamUpgradeOpen: boolean;
 }
 
 function getDefaultSettings(): PublicSchoolSettings {
@@ -15,6 +18,9 @@ function getDefaultSettings(): PublicSchoolSettings {
     feeCardOpen: false,
     admissionsOpen: false,
     teacherRegistrationOpen: true,
+    correctionsOpen: true,
+    certificatesOpen: true,
+    streamUpgradeOpen: false,
   };
 }
 
@@ -29,6 +35,9 @@ export const getCachedPublicSettings = unstable_cache(
           feeCardOpen: true,
           admissionsOpen: true,
           teacherRegistrationOpen: true,
+          correctionsOpen: true,
+          certificatesOpen: true,
+          streamUpgradeOpen: true,
         },
       }),
       2500,
@@ -42,8 +51,11 @@ export const getCachedPublicSettings = unstable_cache(
       feeCardOpen: Boolean(row.feeCardOpen),
       admissionsOpen: Boolean(row.admissionsOpen),
       teacherRegistrationOpen: Boolean(row.teacherRegistrationOpen),
+      correctionsOpen: row.correctionsOpen !== false,
+      certificatesOpen: row.certificatesOpen !== false,
+      streamUpgradeOpen: Boolean(row.streamUpgradeOpen),
     };
   },
-  ["public-school-settings-v4"],
+  ["public-school-settings-v5"],
   { revalidate: 120, tags: ["admin-overview"] }
 );

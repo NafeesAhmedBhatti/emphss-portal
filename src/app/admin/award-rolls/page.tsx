@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminAwardRollsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ class?: string }>;
+  searchParams: Promise<{ class?: string; view?: string }>;
 }) {
   const session = await getSession();
   if (!session || session.role !== "admin") {
@@ -55,11 +55,21 @@ export default async function AdminAwardRollsPage({
     updatedAt: r.updatedAt.toISOString(),
   }));
 
+  const initialView =
+    resolvedParams.view === "board"
+      ? "board-results"
+      : resolvedParams.view === "toppers"
+      ? "hall-of-fame"
+      : resolvedParams.view === "marks"
+      ? "marks-cards"
+      : "award-roll";
+
   return (
     <AdminAwardRollsClient
       classStudentCounts={classStudentCounts}
       savedRolls={serializedRolls}
       initialClass={firstPopulatedClass}
+      initialView={initialView}
     />
   );
 }

@@ -258,6 +258,20 @@ export async function POST(request: Request) {
     const purpose =
       typeof body.purpose === "string" ? body.purpose.trim().slice(0, 200) : "";
 
+    const settings = await prisma.schoolSettings.findUnique({
+      where: { id: "main" },
+      select: { certificatesOpen: true },
+    });
+    if (settings && settings.certificatesOpen === false) {
+      return privateJson(
+        {
+          error:
+            "Online certificate applications are currently closed by School Admin. Please contact the Record Office.",
+        },
+        { status: 403 }
+      );
+    }
+
     const student = await prisma.student.findUnique({
       where: { id: stuSession.studentId },
     });

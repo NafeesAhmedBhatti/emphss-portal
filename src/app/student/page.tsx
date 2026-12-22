@@ -16,7 +16,12 @@ export default async function StudentPortalPage() {
       <Navbar />
       <main className="flex-1 px-4 py-6 sm:px-6 sm:py-10">
         <Suspense fallback={null}>
-          <StudentPortalClient feeCardOpen={settings.feeCardOpen} />
+          <StudentPortalClient
+            feeCardOpen={settings.feeCardOpen}
+            correctionsOpen={settings.correctionsOpen}
+            certificatesOpen={settings.certificatesOpen}
+            streamUpgradeOpen={settings.streamUpgradeOpen}
+          />
         </Suspense>
       </main>
       <Footer />

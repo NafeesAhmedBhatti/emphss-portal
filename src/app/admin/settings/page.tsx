@@ -36,9 +36,15 @@ export default async function AdminSettingsPage({
   }
 
   // Scope DB queries strictly to the active view — 4x–10x faster loads on Controls & Corrections!
-  const [settings, campaigns, notices, sentAlerts, teachers, alertStudents, corrections] =
+  const [settings, aiSettings, campaigns, notices, sentAlerts, teachers, alertStudents, corrections] =
     await Promise.all([
       prisma.schoolSettings.findUnique({ where: { id: "main" } }),
+      isControls
+        ? prisma.aiSettings.findUnique({
+            where: { id: "main" },
+            select: { enabled: true },
+          })
+        : Promise.resolve(null),
       isControls
         ? prisma.studentOfYearCampaign.findMany({
             where: { isArchived: false },
@@ -174,7 +180,11 @@ export default async function AdminSettingsPage({
       initialTeacherRegistrationOpen={settings?.teacherRegistrationOpen ?? true}
       initialAdmissionsOpen={settings?.admissionsOpen ?? false}
       initialFeeCardOpen={settings?.feeCardOpen ?? false}
+      initialCorrectionsOpen={settings?.correctionsOpen ?? true}
+      initialCertificatesOpen={settings?.certificatesOpen ?? true}
       initialRollNumbersLocked={settings?.rollNumbersLocked ?? true}
+      initialStreamUpgradeOpen={settings?.streamUpgradeOpen ?? false}
+      initialAiEnabled={aiSettings?.enabled ?? true}
       initialJuniorVotingStatus={juniorCamp?.status ?? "DRAFT"}
       initialMiddleVotingStatus={middleCamp?.status ?? "DRAFT"}
       initialSeniorVotingStatus={seniorCamp?.status ?? "DRAFT"}

@@ -93,6 +93,8 @@ interface DrawerProps {
   initialTab?: "profile" | "fees" | "progress" | "results";
 }
 
+import { isBoardClass } from "@/lib/constants";
+
 const EXAM_ORDER = ["U1", "U2", "T1", "U3", "T2"] as const;
 
 function pctColor(pct: number): { bar: string; badge: string } {
@@ -178,10 +180,13 @@ function StudentDetails({
   }, [studentId]);
 
   const progressMetrics = useMemo(() => {
+    const activeExamOrder = isBoardClass(data?.student?.currentClass)
+      ? EXAM_ORDER.filter((s) => s !== "T2")
+      : EXAM_ORDER;
     if (!data || !data.exams.length) {
       return {
         avgPct: null as number | null,
-        examSlots: EXAM_ORDER.map((slot) => ({
+        examSlots: activeExamOrder.map((slot) => ({
           slot,
           exam: null as Student360Exam | null,
         })),
@@ -204,7 +209,7 @@ function StudentDetails({
     for (const ex of data.exams) {
       byName.set(ex.examName.toUpperCase(), ex);
     }
-    const examSlots = EXAM_ORDER.map((slot) => ({
+    const examSlots = activeExamOrder.map((slot) => ({
       slot,
       exam: byName.get(slot) ?? null,
     }));

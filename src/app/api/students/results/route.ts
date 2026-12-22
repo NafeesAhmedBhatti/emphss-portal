@@ -256,11 +256,17 @@ export async function GET(request: Request) {
     }
   }
 
-  const [awardRolls, distinctSessions] = await Promise.all([
+  const [awardRolls, distinctSessions, publishedBoardEntries] = await Promise.all([
     prisma.awardRoll.findMany({
       where: {
-        className: student.currentClass,
         session: currentSession,
+        // Match current class OR any past class where this student has marks (so promoted & Passed Out alumni keep their Marks Cards!)
+        OR: [
+          { className: student.currentClass },
+          ...(!student.isManualEntry
+            ? [{ marksJson: { contains: student.id } }]
+            : []),
+        ],
         // IMPORTANT: Students can ONLY receive published exams! Teachers/Admin can preview drafts too.
         ...(isStaffViewer ? {} : { isPublished: true }),
       },
@@ -274,6 +280,24 @@ export async function GET(request: Request) {
       orderBy: { session: "desc" },
       take: 10,
     }),
+    !student.isManualEntry
+      ? prisma.boardResultEntry.findMany({
+          where: {
+            studentId: student.id,
+            batch: { isPublished: true },
+          },
+          include: {
+            batch: {
+              select: {
+                session: true,
+                boardClass: true,
+                publishedAt: true,
+              },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        })
+      : Promise.resolve([]),
   ]);
 
   const stuSessionSet = new Set<string>([currentSession]);
@@ -423,5 +447,18 @@ export async function GET(request: Request) {
     defaultSubjects,
     isStaffViewer,
     exams,
+    boardResults: publishedBoardEntries.map((b) => ({
+      session: b.batch.session,
+      boardClass: b.batch.boardClass,
+      stream: b.stream,
+      jkboseRollNo: b.jkboseRollNo,
+      marksObtained: b.marksObtained,
+      maxMarks: b.maxMarks,
+      percentage: b.percentage,
+      division: b.division,
+      resultStatus: b.resultStatus,
+      jkboseMeritPosition: b.jkboseMeritPosition,
+      publishedAt: b.batch.publishedAt?.toISOString() ?? null,
+    })),
   });
 }

@@ -35,8 +35,12 @@ export const CLASS_ORDER = [
   "10th",
   "11th (Arts)",
   "11th (Medical)",
+  "11th (Non-Medical)",
+  "11th (Combined)",
   "12th (Arts)",
   "12th (Medical)",
+  "12th (Non-Medical)",
+  "12th (Combined)",
 ] as const;
 
 export type SchoolClass = (typeof CLASS_ORDER)[number];
@@ -44,7 +48,13 @@ export type SchoolClass = (typeof CLASS_ORDER)[number];
 export const SECTION_CLASSES = ["UKG", "2nd", "3rd"] as const;
 export const STREAM_CLASSES = ["11th", "12th"] as const;
 export const CLASS_SECTIONS = ["Section A", "Section B"] as const;
-export const HIGHER_SECONDARY_STREAMS = ["Arts", "Medical"] as const;
+export const HIGHER_SECONDARY_STREAMS = [
+  "Arts",
+  "Medical",
+  "Non-Medical",
+  "Combined",
+] as const;
+export type HigherSecondaryStream = (typeof HIGHER_SECONDARY_STREAMS)[number];
 
 export function parseClassSelection(fullClass: string): {
   baseClass: string;
@@ -78,7 +88,12 @@ export function formatFullClassName(
   }
   if (baseClass === "11th" || baseClass === "12th") {
     const stream =
-      subOption === "Arts" ? "Arts" : subOption === "Medical" ? "Medical" : "";
+      subOption === "Arts" ||
+      subOption === "Medical" ||
+      subOption === "Non-Medical" ||
+      subOption === "Combined"
+        ? subOption
+        : "";
     return stream ? `${baseClass} (${stream})` : "";
   }
   return baseClass;
@@ -137,17 +152,41 @@ export const ALL_EXAM_DEFINITIONS = [
 ] as const;
 
 /**
- * Session 2026-27 has U3 & T2 remaining; Session 2027-28 onwards shows all 5 exams
- * (U1, U2, T1, U3, T2) automatically whenever that session is selected.
+ * JKBOSE Board Classes (10th, 11th, 12th) — their Final Exam is conducted by JKBOSE Board,
+ * NOT school T2. All internal school exams (U1, U2, T1, U3) apply, but T2 is omitted!
  */
-export function getExamOptionsForSession(session: string): string[] {
-  const match = String(session || "").match(/^(\d{4})-/);
-  const startYear = match ? Number.parseInt(match[1], 10) : 2026;
-  return startYear >= 2027 ? ["U1", "U2", "T1", "U3", "T2"] : ["U3", "T2"];
+export function isBoardClass(className?: string | null): boolean {
+  if (!className) return false;
+  const trimmed = className.trim();
+  return (
+    trimmed === "10th" ||
+    trimmed === "11th" ||
+    trimmed === "12th" ||
+    trimmed.startsWith("11th (") ||
+    trimmed.startsWith("12th (")
+  );
 }
 
-export function getExamTabsForSession(session: string) {
-  const allowed = new Set(getExamOptionsForSession(session));
+/**
+ * Session 2026-27 has U3 & T2 remaining; Session 2027-28 onwards shows all 5 exams
+ * (U1, U2, T1, U3, T2). For JKBOSE Board classes (10th, 11th, 12th), T2 is excluded.
+ */
+export function getExamOptionsForSession(
+  session: string,
+  className?: string | null
+): string[] {
+  const match = String(session || "").match(/^(\d{4})-/);
+  const startYear = match ? Number.parseInt(match[1], 10) : 2026;
+  const base =
+    startYear >= 2027 ? ["U1", "U2", "T1", "U3", "T2"] : ["U3", "T2"];
+  return isBoardClass(className) ? base.filter((e) => e !== "T2") : base;
+}
+
+export function getExamTabsForSession(
+  session: string,
+  className?: string | null
+) {
+  const allowed = new Set(getExamOptionsForSession(session, className));
   return ALL_EXAM_DEFINITIONS.filter((e) => allowed.has(e.code));
 }
 
@@ -285,6 +324,105 @@ export function sortSubjectsCanonically(subjects: string[]): string[] {
 /**
  * Standard subject list by class wing / stream for EMPHSS Bawli.
  */
+/**
+ * Official EMPHSS Bawli Higher Secondary Stream Subject Rules (JKBOSE):
+ * - Medical: English, Physics, Chemistry, Botany, Zoology, Physical Education (NO Math)
+ * - Non-Medical: English, Math, Physics, Chemistry, Physical Education (+ optional Computer/IP)
+ * - Combined (Medical + Non-Medical): English, Physics, Chemistry, Math, Botany, Zoology, Physical Education
+ * - Arts: English (compulsory) + Electives (History, Political Science, Geography, Urdu, Arabic, Computer, Physical Education, IP)
+ */
+export const STREAM_SUBJECT_CATALOG: Record<
+  HigherSecondaryStream,
+  {
+    label: string;
+    shortDesc: string;
+    compulsory: string[];
+    defaultSelected: string[];
+    electives: string[];
+    minSubjects: number;
+  }
+> = {
+  Medical: {
+    label: "Medical (PCB)",
+    shortDesc: "Biology stream — Botany, Zoology, Physics, Chemistry",
+    compulsory: ["English", "Physics", "Chemistry", "Botany", "Zoology"],
+    defaultSelected: [
+      "English",
+      "Physics",
+      "Chemistry",
+      "Botany",
+      "Zoology",
+      "Physical Education",
+    ],
+    electives: ["Physical Education", "IP (Information Practice)"],
+    minSubjects: 5,
+  },
+  "Non-Medical": {
+    label: "Non-Medical (PCM)",
+    shortDesc: "Mathematics stream — Math, Physics, Chemistry",
+    compulsory: ["English", "Math", "Physics", "Chemistry"],
+    defaultSelected: [
+      "English",
+      "Math",
+      "Physics",
+      "Chemistry",
+      "Physical Education",
+    ],
+    electives: [
+      "Physical Education",
+      "Computer",
+      "IP (Information Practice)",
+    ],
+    minSubjects: 5,
+  },
+  Combined: {
+    label: "Combined (Med + Non-Med)",
+    shortDesc: "PCMB — Physics, Chemistry, Math, Botany & Zoology",
+    compulsory: [
+      "English",
+      "Physics",
+      "Chemistry",
+      "Math",
+      "Botany",
+      "Zoology",
+    ],
+    defaultSelected: [
+      "English",
+      "Physics",
+      "Chemistry",
+      "Math",
+      "Botany",
+      "Zoology",
+      "Physical Education",
+    ],
+    electives: ["Physical Education"],
+    minSubjects: 6,
+  },
+  Arts: {
+    label: "Arts / Humanities",
+    shortDesc: "English + choose your Arts elective subjects",
+    compulsory: ["English"],
+    defaultSelected: [
+      "English",
+      "History",
+      "Political Science",
+      "Urdu",
+      "Physical Education",
+    ],
+    electives: [
+      "History",
+      "Political Science",
+      "Geography",
+      "Urdu",
+      "Arabic",
+      "Computer",
+      "Physical Education",
+      "IP (Information Practice)",
+    ],
+    minSubjects: 5,
+  },
+};
+
 export function getSubjectsForClass(cls: string): string[] {
   if (["Nursery", "LKG", "UKG", "UKG (Section A)", "UKG (Section B)"].includes(cls)) {
     return ["English", "Math", "Science", "Urdu", "Hindi"];
@@ -334,9 +472,28 @@ export function getSubjectsForClass(cls: string): string[] {
   if (cls === "11th (Medical)" || cls === "12th (Medical)") {
     return [
       "English",
+      "Physics",
+      "Chemistry",
+      "Botany",
+      "Zoology",
+      "Physical Education",
+    ];
+  }
+  if (cls === "11th (Non-Medical)" || cls === "12th (Non-Medical)") {
+    return [
+      "English",
       "Math",
       "Physics",
       "Chemistry",
+      "Physical Education",
+    ];
+  }
+  if (cls === "11th (Combined)" || cls === "12th (Combined)") {
+    return [
+      "English",
+      "Physics",
+      "Chemistry",
+      "Math",
       "Botany",
       "Zoology",
       "Physical Education",
@@ -402,10 +559,16 @@ export function getNextClass(currentClass: string): string {
     case "11th":
     case "11th (Medical)":
       return "12th (Medical)";
+    case "11th (Non-Medical)":
+      return "12th (Non-Medical)";
+    case "11th (Combined)":
+      return "12th (Combined)";
     case "11th (Arts)":
       return "12th (Arts)";
     case "12th":
     case "12th (Medical)":
+    case "12th (Non-Medical)":
+    case "12th (Combined)":
     case "12th (Arts)":
       return PASSED_OUT_STATUS;
     default:

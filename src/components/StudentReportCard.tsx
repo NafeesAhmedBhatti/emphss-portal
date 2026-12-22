@@ -730,7 +730,24 @@ export function StudentReportCard({
   const [defaultSubjects, setDefaultSubjects] = useState<string[]>([]);
   const [isStaffViewer, setIsStaffViewer] = useState(false);
   const [exams, setExams] = useState<ExamReportCard[]>([]);
-  const examTabs = useMemo(() => getExamTabsForSession(session), [session]);
+  const [boardResults, setBoardResults] = useState<
+    Array<{
+      session: string;
+      boardClass: string;
+      stream: string;
+      jkboseRollNo: string;
+      marksObtained: number;
+      maxMarks: number;
+      percentage: number;
+      division: string;
+      resultStatus: string;
+      jkboseMeritPosition: string;
+    }>
+  >([]);
+  const examTabs = useMemo(
+    () => getExamTabsForSession(session, student?.currentClass),
+    [session, student?.currentClass]
+  );
   const [selectedExamCode, setSelectedExamCode] = useState<string>(() => {
     const initialTabs = getExamTabsForSession(getCurrentAcademicSession());
     return initialTabs[0]?.code || "U3";
@@ -768,7 +785,11 @@ export function StudentReportCard({
           }
           setDefaultSubjects(data.defaultSubjects || []);
           setIsStaffViewer(Boolean(data.isStaffViewer));
-          const tabsForSession = getExamTabsForSession(resolvedSession);
+          setBoardResults(Array.isArray(data.boardResults) ? data.boardResults : []);
+          const tabsForSession = getExamTabsForSession(
+            resolvedSession,
+            data.student?.currentClass
+          );
           const allowedCodes = new Set<string>(tabsForSession.map((t) => t.code));
           const list: ExamReportCard[] = (
             Array.isArray(data.exams) ? data.exams : []
@@ -944,7 +965,11 @@ export function StudentReportCard({
         </div>
         <div
           className={`grid gap-2 ${
-            examTabs.length > 2 ? "grid-cols-3 sm:grid-cols-5" : "grid-cols-2"
+            examTabs.length === 1
+              ? "grid-cols-1"
+              : examTabs.length > 2
+              ? "grid-cols-2 sm:grid-cols-4"
+              : "grid-cols-2"
           }`}
         >
           {examTabs.map((tab) => {
@@ -980,6 +1005,45 @@ export function StudentReportCard({
           })}
         </div>
       </div>
+
+      {/* Published JKBOSE Board Result VIP Card (for Class 10th, 11th & 12th) */}
+      {boardResults.length > 0 && (
+        <div className="no-print space-y-2.5">
+          {boardResults.map((br) => (
+            <div
+              key={`${br.session}-${br.boardClass}`}
+              className="overflow-hidden rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] p-4 text-white shadow-md sm:rounded-3xl sm:p-5"
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-[#0F2942] uppercase">
+                    Official JKBOSE Board Result • Session {br.session}
+                  </span>
+                  <h3 className="font-heading mt-1 text-base font-extrabold text-white sm:text-lg">
+                    Class {br.boardClass}
+                    {br.stream ? ` (${br.stream})` : ""} Final Board Result
+                  </h3>
+                  {br.jkboseMeritPosition && (
+                    <p className="mt-0.5 text-xs font-extrabold text-emerald-300">
+                      ★ {br.jkboseMeritPosition}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-3 rounded-2xl border border-amber-300/40 bg-white/10 px-4 py-2.5">
+                  <div>
+                    <p className="font-heading text-xl font-black text-amber-300">
+                      {br.marksObtained} / {br.maxMarks}
+                    </p>
+                    <p className="text-[11px] font-bold text-slate-200">
+                      {br.percentage.toFixed(2)}% • {br.division}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Main Official Royal Certificate Report Card Container */}
       <div className="relative overflow-hidden rounded-3xl border-2 border-[#0F2942] bg-white shadow-xl ring-4 ring-amber-400/20">

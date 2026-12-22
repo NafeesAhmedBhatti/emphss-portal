@@ -70,13 +70,12 @@ export async function POST(request: Request) {
           status: "Active",
           currentClass: fromClass,
         },
-        select: { id: true },
+        select: { id: true, currentClass: true, referenceId: true },
       });
 
       const selectedSet = new Set(studentIds);
-      const idsToPromote = classStudents
-        .filter((s) => selectedSet.has(s.id))
-        .map((s) => s.id);
+      const selectedStudents = classStudents.filter((s) => selectedSet.has(s.id));
+      const idsToPromote = selectedStudents.map((s) => s.id);
       const heldBackCount = Math.max(
         0,
         classStudents.length - idsToPromote.length
@@ -90,24 +89,74 @@ export async function POST(request: Request) {
       }
 
       const isPassingOut = targetClass === PASSED_OUT_STATUS;
-      const newSubjects = isPassingOut
-        ? undefined
-        : getSubjectsForClass(targetClass).join(", ");
+      const revokeAndFreeIds = Boolean(body.revokeAndFreeIds);
+      const isEleventhToTwelfth =
+        fromClass.startsWith("11th") && targetClass.startsWith("12th");
 
-      await prisma.student.updateMany({
-        where: { id: { in: idsToPromote } },
-        data: isPassingOut
-          ? {
-              currentClass: PASSED_OUT_STATUS,
-              status: "Passed Out",
-              academicYear: fromSession,
-            }
-          : {
-              currentClass: targetClass,
-              academicYear: fromSession,
-              ...(newSubjects ? { subjects: newSubjects } : {}),
-            },
-      });
+      // Preserve exact chosen subjects when moving 11th -> 12th!
+      const newSubjects =
+        isPassingOut || isEleventhToTwelfth
+          ? undefined
+          : getSubjectsForClass(targetClass).join(", ");
+
+      if (isPassingOut && revokeAndFreeIds) {
+        const existingAlum = await prisma.student.findMany({
+          where: { referenceId: { startsWith: `ALUM-${fromSession}-` } },
+          select: { referenceId: true },
+        });
+        const usedAlum = new Set(existingAlum.map((r) => r.referenceId));
+        for (let i = 0; i < selectedStudents.length; i += 20) {
+          const chunk = selectedStudents.slice(i, i + 20);
+          await prisma.$transaction(
+            chunk.map((stu) => {
+              let nextRef = stu.referenceId;
+              let origId: string | undefined;
+              if (stu.referenceId.startsWith("EMPHSS-")) {
+                const suffix = stu.referenceId.replace(/^EMPHSS-/, "");
+                let candidate = `ALUM-${fromSession}-${suffix}`;
+                let c = 1;
+                while (usedAlum.has(candidate)) {
+                  candidate = `ALUM-${fromSession}-${suffix}-${c}`;
+                  c += 1;
+                }
+                usedAlum.add(candidate);
+                nextRef = candidate;
+                origId = stu.referenceId;
+              }
+              return prisma.student.update({
+                where: { id: stu.id },
+                data: {
+                  currentClass: PASSED_OUT_STATUS,
+                  status: "Passed Out",
+                  academicYear: fromSession,
+                  graduatedBatch: fromSession,
+                  graduatedStream: stu.currentClass,
+                  portalAccessRevoked: true,
+                  referenceId: nextRef,
+                  ...(origId ? { alumniOriginalId: origId } : {}),
+                },
+              });
+            })
+          );
+        }
+      } else {
+        await prisma.student.updateMany({
+          where: { id: { in: idsToPromote } },
+          data: isPassingOut
+            ? {
+                currentClass: PASSED_OUT_STATUS,
+                status: "Passed Out",
+                academicYear: fromSession,
+                graduatedBatch: fromSession,
+                graduatedStream: fromClass,
+              }
+            : {
+                currentClass: targetClass,
+                academicYear: fromSession,
+                ...(newSubjects ? { subjects: newSubjects } : {}),
+              },
+        });
+      }
 
       const promotedCount = isPassingOut ? 0 : idsToPromote.length;
       const passedOutCount = isPassingOut ? idsToPromote.length : 0;

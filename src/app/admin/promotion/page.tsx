@@ -16,7 +16,12 @@ export default async function AdminPromotionPage({
   }
 
   const sp = await searchParams;
-  const initialSection = sp?.tab === "rolls" ? "rolls" : "promote";
+  const initialSection =
+    sp?.tab === "rolls"
+      ? "rolls"
+      : sp?.tab === "streams"
+      ? "streams"
+      : "promote";
 
   const [settings, activeStudents, logs] = await Promise.all([
     prisma.schoolSettings.findUnique({ where: { id: "main" } }),

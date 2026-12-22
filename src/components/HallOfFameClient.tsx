@@ -21,6 +21,7 @@ import {
   getExamTabsForSession,
 } from "@/lib/constants";
 import { HallOfFameVotingArena } from "@/components/HallOfFameVotingArena";
+import { BoardResultsShowcase } from "@/components/BoardResultsShowcase";
 
 function getSchoolTopperStyle(rank: 1 | 2 | 3) {
   if (rank === 1) {
@@ -254,6 +255,9 @@ export function HallOfFameClient() {
 
       {/* Student of the Year Live Voting Arena (Logged-In Students & Teachers Only) + Crowned Winners */}
       <HallOfFameVotingArena />
+
+      {/* VIP JKBOSE Board Results Showcase (10th, 11th & 12th Position Holders & Distinctions) */}
+      <BoardResultsShowcase />
 
       {loading ? (
         <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white py-14 text-sm text-slate-500 shadow-xs">

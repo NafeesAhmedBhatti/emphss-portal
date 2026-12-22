@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Award, ClipboardList, Trophy } from "lucide-react";
+import { Award, ClipboardList, Crown, Trophy } from "lucide-react";
 import { CLASS_ORDER } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { ClassMarksCardsPanel } from "@/components/ClassMarksCardsPanel";
 import { HallOfFameClient } from "@/components/HallOfFameClient";
+import { AdminBoardResultsClient } from "@/components/AdminBoardResultsClient";
 
 interface SavedRollSummary {
   className: string;
@@ -18,15 +19,17 @@ export function AdminAwardRollsClient({
   classStudentCounts,
   savedRolls,
   initialClass,
+  initialView = "award-roll",
 }: {
   classStudentCounts: Record<string, number>;
   savedRolls: SavedRollSummary[];
   initialClass: string;
+  initialView?: "award-roll" | "marks-cards" | "board-results" | "hall-of-fame";
 }) {
   const [selectedClass, setSelectedClass] = useState(initialClass);
   const [viewMode, setViewMode] = useState<
-    "award-roll" | "marks-cards" | "hall-of-fame"
-  >("award-roll");
+    "award-roll" | "marks-cards" | "board-results" | "hall-of-fame"
+  >(initialView);
 
   const savedForSelected = savedRolls.filter(
     (r) => r.className === selectedClass
@@ -49,11 +52,11 @@ export function AdminAwardRollsClient({
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:shrink-0">
-            <div className="grid h-9.5 grid-cols-3 gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/15 bg-white/10 p-1 sm:grid-cols-4">
               <button
                 type="button"
                 onClick={() => setViewMode("award-roll")}
-                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition-all sm:px-3 sm:text-xs ${
+                className={`inline-flex h-8.5 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition-all sm:px-2.5 sm:text-xs ${
                   viewMode === "award-roll"
                     ? "bg-amber-400 text-[#0F2942] shadow-2xs"
                     : "text-white hover:bg-white/15"
@@ -65,7 +68,7 @@ export function AdminAwardRollsClient({
               <button
                 type="button"
                 onClick={() => setViewMode("marks-cards")}
-                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition-all sm:px-3 sm:text-xs ${
+                className={`inline-flex h-8.5 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition-all sm:px-2.5 sm:text-xs ${
                   viewMode === "marks-cards"
                     ? "bg-amber-400 text-[#0F2942] shadow-2xs"
                     : "text-white hover:bg-white/15"
@@ -76,8 +79,20 @@ export function AdminAwardRollsClient({
               </button>
               <button
                 type="button"
+                onClick={() => setViewMode("board-results")}
+                className={`inline-flex h-8.5 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition-all sm:px-2.5 sm:text-xs ${
+                  viewMode === "board-results"
+                    ? "bg-amber-400 text-[#0F2942] shadow-2xs"
+                    : "text-white hover:bg-white/15"
+                }`}
+              >
+                <Crown className="h-3.5 w-3.5 shrink-0" />
+                <span>Board</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setViewMode("hall-of-fame")}
-                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition-all sm:px-3 sm:text-xs ${
+                className={`inline-flex h-8.5 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition-all sm:px-2.5 sm:text-xs ${
                   viewMode === "hall-of-fame"
                     ? "bg-amber-400 text-[#0F2942] shadow-2xs"
                     : "text-white hover:bg-white/15"
@@ -88,7 +103,7 @@ export function AdminAwardRollsClient({
               </button>
             </div>
 
-            {viewMode !== "hall-of-fame" && (
+            {viewMode !== "hall-of-fame" && viewMode !== "board-results" && (
               <div className="w-full sm:w-56">
                 <CustomSelect
                   ariaLabel="Select Class for Award Roll"
@@ -139,6 +154,8 @@ export function AdminAwardRollsClient({
           availableClasses={[selectedClass]}
           defaultClass={selectedClass}
         />
+      ) : viewMode === "board-results" ? (
+        <AdminBoardResultsClient />
       ) : (
         <HallOfFameClient />
       )}

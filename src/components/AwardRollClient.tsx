@@ -55,7 +55,10 @@ export function AwardRollClient({
   const fixedSection = subOption.startsWith("Section ");
   const classLabel = fixedSection ? baseClass : formTeacherClass;
   const [examName, setExamName] = useState(() => {
-    const opts = getExamOptionsForSession(getCurrentAcademicSession());
+    const opts = getExamOptionsForSession(
+      getCurrentAcademicSession(),
+      formTeacherClass
+    );
     return opts[0] || "U3";
   });
   const [section, setSection] = useState("A");
@@ -821,7 +824,10 @@ export function AwardRollClient({
                     if (nextSess !== (selectedSession || sessionName)) {
                       setLoading(true);
                       setSelectedSession(nextSess);
-                      const nextExams = getExamOptionsForSession(nextSess);
+                      const nextExams = getExamOptionsForSession(
+                        nextSess,
+                        formTeacherClass
+                      );
                       if (!nextExams.includes(examName)) {
                         setExamName(nextExams[0] || "U3");
                       }
@@ -850,7 +856,10 @@ export function AwardRollClient({
                   }
                 }}
                 size="sm"
-                options={getExamOptionsForSession(sessionName).map((ex) => ({
+                options={getExamOptionsForSession(
+                  sessionName,
+                  formTeacherClass
+                ).map((ex) => ({
                   value: ex,
                   label: ex,
                 }))}

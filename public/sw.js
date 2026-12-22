@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v118 (Admin-Only Roll Lock Default + Clean Teacher Roll Numbers & Alert Bar)
-const SW_VERSION = "emphss-pwa-v118";
-const STATIC_CACHE = "emphss-static-v118";
+// EMPHSS Official PWA & Push Service Worker — Version v119 (Master Controls, 4 Higher Secondary Streams, Board Results VIP Hall of Fame & Notification View Fix)
+const SW_VERSION = "emphss-pwa-v119";
+const STATIC_CACHE = "emphss-static-v119";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -99,21 +99,38 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl =
+  const rawUrl =
     (event.notification.data && event.notification.data.url) || "/";
+  const fullUrl = new URL(rawUrl, self.location.origin).href;
 
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
-      .then((windowClients) => {
+      .then(async (windowClients) => {
         for (const client of windowClients) {
           if ("focus" in client) {
-            client.navigate(targetUrl);
-            return client.focus();
+            try {
+              await client.focus();
+            } catch {
+              // ignore focus error
+            }
+            try {
+              client.postMessage({ type: "EMPHSS_OPEN_URL", url: rawUrl });
+            } catch {
+              // ignore postMessage error
+            }
+            if ("navigate" in client) {
+              try {
+                await client.navigate(fullUrl);
+              } catch {
+                // fallback already posted
+              }
+            }
+            return;
           }
         }
         if (self.clients.openWindow) {
-          return self.clients.openWindow(targetUrl);
+          return self.clients.openWindow(fullUrl);
         }
       })
   );

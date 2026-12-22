@@ -25,7 +25,11 @@ model Student {
   vehicleRoute  String?
   subjects      String   @default("") // Comma-separated subjects
   photoData            String?
-  status               String    @default("Active") // "Active" or "Passed Out"
+  status               String    @default("Active") // "Active" | "Passed Out" | "Left"
+  graduatedBatch       String?   // e.g. "2026-27" preserved forever for 12th Passed Out alumni
+  graduatedStream      String?   // e.g. "12th (Medical)" preserved forever for 12th alumni
+  alumniOriginalId     String?   // Stores original "EMPHSS-XXX" once active ID is freed for reuse
+  portalAccessRevoked  Boolean   @default(false) // true = Permanently logged out from student portal
   isNewAdmission       Boolean   @default(false) // true = New Admission student, false = Existing student
   previousBalance      Int       @default(0) // Opening arrears / purana balance in INR
   admissionFee         Int       @default(0) // One-time admission fee in INR
@@ -117,7 +121,10 @@ model SchoolSettings {
   teacherRegistrationOpen Boolean  @default(true)
   admissionsOpen          Boolean  @default(false)
   feeCardOpen             Boolean  @default(false)
+  correctionsOpen         Boolean  @default(true)
+  certificatesOpen        Boolean  @default(true)
   rollNumbersLocked       Boolean  @default(true)
+  streamUpgradeOpen       Boolean  @default(false)
   quizWeekKey             String   @default("")
   lastWeekQuizWinners     String   @default("[]")
   updatedAt               DateTime @updatedAt
@@ -720,4 +727,62 @@ model AwardCampaignAuditLog {
   @@index([session, track])
   @@index([campaignId])
   @@index([createdAt])
+}
+
+model StreamUpgradeRequest {
+  id                String   @id @default(cuid())
+  studentId         String   @unique
+  referenceId       String
+  studentName       String
+  session           String   @default("2026-27")
+  requestedStream   String   // "Arts" | "Medical" | "Non-Medical" | "Combined"
+  requestedClass    String   // "11th (Arts)" | "11th (Medical)" | "11th (Non-Medical)" | "11th (Combined)"
+  requestedSubjects String   // Comma-separated validated subjects
+  status            String   @default("Pending") // "Pending" | "Approved" | "Rejected"
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([status])
+  @@index([session])
+}
+
+model BoardResultBatch {
+  id            String             @id @default(cuid())
+  session       String             // e.g. "2026-27"
+  boardClass    String             // "10th" | "11th" | "12th"
+  totalAppeared Int                @default(0)
+  totalPassed   Int                @default(0)
+  isPublished   Boolean            @default(false)
+  publishedAt   DateTime?
+  headlineNote  String             @default("")
+  updatedAt     DateTime           @updatedAt
+  createdAt     DateTime           @default(now())
+  entries       BoardResultEntry[]
+
+  @@unique([session, boardClass])
+  @@index([isPublished, session])
+}
+
+model BoardResultEntry {
+  id                  String           @id @default(cuid())
+  batchId             String
+  batch               BoardResultBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  studentId           String?
+  referenceId         String           @default("")
+  studentName         String
+  fatherName          String           @default("")
+  stream              String           @default("") // "" for 10th; "Medical" | "Non-Medical" | "Combined" | "Arts" for 11th/12th
+  photoData           String?
+  jkboseRollNo        String           @default("")
+  marksObtained       Int              @default(0)
+  maxMarks            Int              @default(500)
+  percentage          Float            @default(0)
+  resultStatus        String           @default("PASS") // "PASS" | "REAPPEAR" | "ABSENT"
+  division            String           @default("Pass") // "Distinction" | "1st Division" | "2nd Division" | "Pass" | "Reappear"
+  jkboseMeritPosition String           @default("") // Optional e.g. "JKBOSE 4th Position"
+  updatedAt           DateTime         @updatedAt
+  createdAt           DateTime         @default(now())
+
+  @@index([batchId])
+  @@index([studentId])
 }

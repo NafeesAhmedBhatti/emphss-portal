@@ -15,6 +15,7 @@ import {
   CreditCard,
   Edit3,
   FileCheck2,
+  GraduationCap,
   Loader2,
   LogOut,
   RefreshCw,
@@ -29,6 +30,7 @@ import StudentProgressGraph from "@/components/StudentProgressGraph";
 import StudentHomeworkPanel from "@/components/StudentHomeworkPanel";
 import StudentCertificatesSection from "@/components/StudentCertificatesSection";
 import { StudentLiveVotingBanner } from "@/components/HallOfFameVotingArena";
+import { StudentStreamUpgradeCard } from "@/components/StudentStreamUpgradeCard";
 import { DobPicker } from "@/components/DobPicker";
 import { CustomSelect } from "@/components/CustomSelect";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
@@ -98,9 +100,15 @@ const CORRECTION_FIELDS = [
 export function StudentPortalClient({
   fixedMode,
   feeCardOpen = false,
+  correctionsOpen = true,
+  certificatesOpen = true,
+  streamUpgradeOpen = false,
 }: {
   fixedMode?: "idcard" | "result" | "fees";
   feeCardOpen?: boolean;
+  correctionsOpen?: boolean;
+  certificatesOpen?: boolean;
+  streamUpgradeOpen?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -185,6 +193,12 @@ export function StudentPortalClient({
   const [deletedNotice, setDeletedNotice] = useState<DeletedNoticeInfo | null>(
     null
   );
+  const [graduatedNotice, setGraduatedNotice] = useState<{
+    studentName: string;
+    batch: string;
+    stream: string;
+    originalId: string;
+  } | null>(null);
 
   const [checkingApproval, setCheckingApproval] = useState(false);
 
@@ -206,8 +220,18 @@ export function StudentPortalClient({
         persistStudentLocally(data.student, data.studentToken);
         setStudent(data.student);
         setDeletedNotice(null);
+        setGraduatedNotice(null);
         if (Array.isArray(data.corrections)) {
           setCorrections(data.corrections);
+        }
+      } else if (data.graduatedNotice) {
+        setStudent(null);
+        setGraduatedNotice(data.graduatedNotice);
+        if (typeof window !== "undefined") {
+          window.localStorage.removeItem("emphss_has_student");
+          window.localStorage.removeItem("emphss_student_profile");
+          window.localStorage.removeItem("emphss_student_token");
+          window.dispatchEvent(new Event("emphss-student-auth"));
         }
       } else if (data.deletedNotice) {
         setStudent(null);
@@ -239,10 +263,38 @@ export function StudentPortalClient({
       setActiveStudentTab("fees");
     } else if (tabParam === "certificates") {
       setActiveStudentTab("certificates");
-    } else if (tabParam === "idcard") {
+    } else if (tabParam === "idcard" || tabParam === "stream") {
       setActiveStudentTab("idcard");
     }
   }, [searchParams, fixedMode]);
+
+  // Instant notification "View" tab switch even when student is ALREADY on /student!
+  useEffect(() => {
+    if (fixedMode || typeof window === "undefined") return;
+    function handleDirectTabSwitch(e: Event) {
+      const tab = (e as CustomEvent)?.detail?.tab;
+      if (
+        tab === "homework" ||
+        tab === "result" ||
+        tab === "fees" ||
+        tab === "certificates" ||
+        tab === "idcard"
+      ) {
+        setActiveStudentTab(tab);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (tab === "stream") {
+        setActiveStudentTab("idcard");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }
+    window.addEventListener("emphss-student-tab-change", handleDirectTabSwitch);
+    return () => {
+      window.removeEventListener(
+        "emphss-student-tab-change",
+        handleDirectTabSwitch
+      );
+    };
+  }, [fixedMode]);
 
   useEffect(() => {
     let active = true;
@@ -257,8 +309,18 @@ export function StudentPortalClient({
           persistStudentLocally(data.student, data.studentToken);
           setStudent(data.student);
           setDeletedNotice(null);
+          setGraduatedNotice(null);
           if (Array.isArray(data.corrections)) {
             setCorrections(data.corrections);
+          }
+        } else if (data.graduatedNotice) {
+          setStudent(null);
+          setGraduatedNotice(data.graduatedNotice);
+          if (typeof window !== "undefined") {
+            window.localStorage.removeItem("emphss_has_student");
+            window.localStorage.removeItem("emphss_student_profile");
+            window.localStorage.removeItem("emphss_student_token");
+            window.dispatchEvent(new Event("emphss-student-auth"));
           }
         } else if (data.deletedNotice) {
           setStudent(null);
@@ -323,6 +385,9 @@ export function StudentPortalClient({
 
       const data = await res.json();
       if (!res.ok) {
+        if (data.graduatedNotice) {
+          setGraduatedNotice(data.graduatedNotice);
+        }
         if (data.deletedNotice) {
           setDeletedNotice(data.deletedNotice);
         }
@@ -404,6 +469,60 @@ export function StudentPortalClient({
       <div className="flex items-center justify-center py-16 text-sm text-slate-500">
         <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#0F2942]" />
         Loading Student Portal...
+      </div>
+    );
+  }
+
+  if (!student && graduatedNotice) {
+    return (
+      <div className="mx-auto max-w-xl py-4">
+        <div className="overflow-hidden rounded-3xl border-2 border-amber-400 bg-white shadow-lg">
+          <div className="bg-gradient-to-br from-[#071829] via-[#0F2942] to-[#163B5E] p-6 text-center text-white">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-400 text-[#0F2942] shadow-md">
+              <GraduationCap className="h-7 w-7" />
+            </div>
+            <span className="mt-3 inline-block rounded-full bg-amber-400/20 px-3 py-0.5 text-[10.5px] font-extrabold tracking-wider text-amber-300 uppercase">
+              Batch {graduatedNotice.batch} Graduate
+            </span>
+            <h2 className="font-heading mt-1.5 text-xl font-extrabold text-white">
+              Congratulations, {graduatedNotice.studentName}!
+            </h2>
+            <p className="mt-1 text-xs text-slate-200">
+              {graduatedNotice.stream} • Alumni Record ID: {graduatedNotice.originalId}
+            </p>
+          </div>
+          <div className="space-y-4 p-5 text-center sm:p-6">
+            <p className="text-sm leading-relaxed text-slate-700">
+              Your active EMPHSS Student Portal ID has been permanently closed &amp;
+              archived after completing Class 12th. Your official school records
+              remain safely preserved with EMPHSS Bawli.
+            </p>
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-950">
+              For <strong>TC, Character Certificate, Provisional Certificate, or
+              Marks Verification</strong>, please contact the{" "}
+              <strong>EMPHSS Bawli Record Office</strong>.
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Link
+                href="/hall-of-fame"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+              >
+                <Award className="h-4 w-4" />
+                <span>View Board Hall of Fame</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setGraduatedNotice(null);
+                  handleLogoutStudent();
+                }}
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-4 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              >
+                Check Another Student ID
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -521,6 +640,16 @@ export function StudentPortalClient({
 
     return (
       <div className="mx-auto max-w-3xl space-y-4">
+        {/* Class 10th -> 11th Stream & Subject Self-Update Card (Only when Admin opens switch) */}
+        {streamUpgradeOpen &&
+          student.status === "Active" &&
+          student.currentClass === "10th" && (
+            <StudentStreamUpgradeCard
+              studentName={student.studentName}
+              studentAuthHeaders={getStudentAuthHeaders()}
+            />
+          )}
+
         {/* Compact Royal Navy Student Profile Banner */}
         <div className="no-print overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B1E30] via-[#0F2942] to-[#173B5E] p-3.5 text-white shadow-sm sm:rounded-3xl sm:p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -561,18 +690,24 @@ export function StudentPortalClient({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowCorrection((prev) => !prev);
-                  setCorrMsg(null);
-                }}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-400/15 px-3 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/25 active:scale-[0.98]"
-              >
-                <Edit3 className="h-3.5 w-3.5 shrink-0" />
-                <span>Correction</span>
-              </button>
+            <div
+              className={`grid gap-2 sm:flex sm:shrink-0 ${
+                correctionsOpen ? "grid-cols-2" : "grid-cols-1"
+              }`}
+            >
+              {correctionsOpen && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCorrection((prev) => !prev);
+                    setCorrMsg(null);
+                  }}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-400/15 px-3 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/25 active:scale-[0.98]"
+                >
+                  <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                  <span>Correction</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleLogoutStudent}
@@ -1009,7 +1144,7 @@ export function StudentPortalClient({
                 </div>
               )
             ) : activeStudentTab === "certificates" ? (
-              <StudentCertificatesSection showRequestForm={true} />
+              <StudentCertificatesSection showRequestForm={certificatesOpen} />
             ) : (
               <div className="space-y-5">
                 <IdCardPreview

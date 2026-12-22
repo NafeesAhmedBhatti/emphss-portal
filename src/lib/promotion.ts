@@ -11,6 +11,7 @@ export interface AutoPromotionSummary {
   promotedCount: number;
   heldBackCount: number;
   passedOutCount: number;
+  skippedTenthCount?: number;
 }
 
 /** Returns the academic session that starts in the given calendar year, e.g. 2027 -> "2027-28". */
@@ -100,7 +101,10 @@ export async function runAutoPromotion(
   let promotedCount = 0;
   let heldBackCount = 0;
   let passedOutCount = 0;
+  let skippedTenthCount = 0;
   const idsByTargetClass = new Map<string, string[]>();
+  const eleventhToTwelfthByTarget = new Map<string, string[]>();
+  const passedOutByStream = new Map<string, string[]>();
   const heldBackList: string[] = [];
 
   for (const s of activeStudents) {
@@ -109,12 +113,31 @@ export async function runAutoPromotion(
       heldBackList.push(s.id);
       continue;
     }
+    // SAFETY GUARD: Never blindly push Class 10th students into 11th (Medical)!
+    // Class 10th must be promoted through the 10th -> 11th Stream Selection Desk.
+    if (s.currentClass === "10th") {
+      skippedTenthCount += 1;
+      continue;
+    }
     const nextClass = getNextClass(s.currentClass);
-    if (nextClass === PASSED_OUT_STATUS) passedOutCount += 1;
-    else promotedCount += 1;
-    const list = idsByTargetClass.get(nextClass) ?? [];
-    list.push(s.id);
-    idsByTargetClass.set(nextClass, list);
+    if (nextClass === PASSED_OUT_STATUS) {
+      passedOutCount += 1;
+      const streamList = passedOutByStream.get(s.currentClass) ?? [];
+      streamList.push(s.id);
+      passedOutByStream.set(s.currentClass, streamList);
+      continue;
+    }
+    promotedCount += 1;
+    // Preserve exact chosen subjects when moving 11th -> 12th!
+    if (s.currentClass.startsWith("11th") && nextClass.startsWith("12th")) {
+      const list = eleventhToTwelfthByTarget.get(nextClass) ?? [];
+      list.push(s.id);
+      eleventhToTwelfthByTarget.set(nextClass, list);
+    } else {
+      const list = idsByTargetClass.get(nextClass) ?? [];
+      list.push(s.id);
+      idsByTargetClass.set(nextClass, list);
+    }
   }
 
   const ops: Promise<unknown>[] = [];
@@ -128,31 +151,50 @@ export async function runAutoPromotion(
     );
   }
 
+  // 12th Passed Out: preserve passing batch (fromSession) & graduated stream!
+  for (const [origStream, ids] of passedOutByStream.entries()) {
+    if (ids.length === 0) continue;
+    ops.push(
+      prisma.student.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          currentClass: PASSED_OUT_STATUS,
+          status: "Passed Out",
+          academicYear: fromSession,
+          graduatedBatch: fromSession,
+          graduatedStream: origStream,
+        },
+      })
+    );
+  }
+
+  // 11th -> 12th: preserve student's exact 11th subjects untouched!
+  for (const [targetCls, ids] of eleventhToTwelfthByTarget.entries()) {
+    if (ids.length === 0) continue;
+    ops.push(
+      prisma.student.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          currentClass: targetCls,
+          academicYear: toSession,
+        },
+      })
+    );
+  }
+
+  // Nursery -> 9th: update class + standard wing subjects
   for (const [targetCls, ids] of idsByTargetClass.entries()) {
     if (ids.length === 0) continue;
-    if (targetCls === PASSED_OUT_STATUS) {
-      ops.push(
-        prisma.student.updateMany({
-          where: { id: { in: ids } },
-          data: {
-            currentClass: PASSED_OUT_STATUS,
-            status: "Passed Out",
-            academicYear: toSession,
-          },
-        })
-      );
-    } else {
-      ops.push(
-        prisma.student.updateMany({
-          where: { id: { in: ids } },
-          data: {
-            currentClass: targetCls,
-            academicYear: toSession,
-            subjects: getSubjectsForClass(targetCls).join(", "),
-          },
-        })
-      );
-    }
+    ops.push(
+      prisma.student.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          currentClass: targetCls,
+          academicYear: toSession,
+          subjects: getSubjectsForClass(targetCls).join(", "),
+        },
+      })
+    );
   }
 
   if (toSession !== fromSession) {
@@ -186,6 +228,7 @@ export async function runAutoPromotion(
       promotedCount,
       heldBackCount,
       passedOutCount,
+      skippedTenthCount,
     },
     logId: log.id,
     createdAt: log.createdAt,

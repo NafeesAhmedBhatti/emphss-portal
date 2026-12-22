@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import {
   CLASS_ORDER,
   getSubjectsForClass,
+  isBoardClass,
   sortSubjectsCanonically,
 } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -266,6 +267,16 @@ export async function POST(request: Request) {
     if (!CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
       return privateJson(
         { error: "Valid class name is required." },
+        { status: 400 }
+      );
+    }
+
+    if (isBoardClass(className) && examName.toUpperCase() === "T2") {
+      return privateJson(
+        {
+          error:
+            "Class 10th, 11th & 12th are JKBOSE Board classes — Final T2 is conducted by the Board. Use the JKBOSE Board Results tab to publish board marks.",
+        },
         { status: 400 }
       );
     }

@@ -43,6 +43,20 @@ export async function POST(request: Request) {
     );
   }
 
+  const settings = await prisma.schoolSettings.findUnique({
+    where: { id: "main" },
+    select: { correctionsOpen: true },
+  });
+  if (settings && settings.correctionsOpen === false) {
+    return privateJson(
+      {
+        error:
+          "Profile correction requests are currently closed by School Admin. Please contact the school office.",
+      },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = await request.json();
     const fieldToCorrect =

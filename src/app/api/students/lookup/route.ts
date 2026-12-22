@@ -412,6 +412,22 @@ export async function POST(request: Request) {
       );
     }
 
+    // Block re-login if Admin has permanently revoked & archived this graduated 12th Batch ID
+    if (student.portalAccessRevoked) {
+      return privateJson(
+        {
+          graduatedNotice: {
+            studentName: student.studentName,
+            batch: student.graduatedBatch || student.academicYear,
+            stream: student.graduatedStream || "Class 12th",
+            originalId: student.alumniOriginalId || student.referenceId,
+          },
+          error: `Congratulations, ${student.studentName}! Your EMPHSS Batch ${student.graduatedBatch || student.academicYear} Class 12th Student ID has been archived after graduation. Please contact the School Record Office for TC, Character Certificate, or official records.`,
+        },
+        { status: 403 }
+      );
+    }
+
     await resetRateLimit(rateKey);
 
     const token = await signStudentToken({

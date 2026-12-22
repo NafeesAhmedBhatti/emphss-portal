@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { cachedFetchJson } from "@/lib/client-fetch";
 import {
   ArrowUpRight,
@@ -94,8 +94,12 @@ export function isEmphssAppInstalled(): boolean {
 }
 
 export function GlobalNotificationWatcher() {
+  const router = useRouter();
   const [activePopup, setActivePopup] =
     useState<PortalNotificationItem | null>(null);
+  const [readerItem, setReaderItem] = useState<PortalNotificationItem | null>(
+    null
+  );
   const [showPushOptInBanner, setShowPushOptInBanner] = useState(false);
   const [subscribingPush, setSubscribingPush] = useState(false);
 
@@ -472,8 +476,37 @@ export function GlobalNotificationWatcher() {
       navigator.serviceWorker
         .register("/sw.js", { updateViaCache: "none" })
         .catch(() => {});
+
+      const handleSwMessage = (event: MessageEvent) => {
+        if (
+          event.data &&
+          event.data.type === "EMPHSS_OPEN_URL" &&
+          typeof event.data.url === "string"
+        ) {
+          const target = event.data.url;
+          try {
+            const parsed = new URL(target, window.location.origin);
+            const pathWithSearch = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+            const tabParam = parsed.searchParams.get("tab");
+            if (parsed.pathname === "/student" && tabParam) {
+              window.dispatchEvent(
+                new CustomEvent("emphss-student-tab-change", {
+                  detail: { tab: tabParam },
+                })
+              );
+            }
+            router.push(pathWithSearch);
+          } catch {
+            router.push(target);
+          }
+        }
+      };
+      navigator.serviceWorker.addEventListener("message", handleSwMessage);
+      return () => {
+        navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+      };
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     // Check url query for ?install=app
@@ -540,6 +573,30 @@ export function GlobalNotificationWatcher() {
       window.dispatchEvent(new Event("emphss-notif-seen-change"));
     }
     setActivePopup(null);
+  }
+
+  function openNotificationLink(item: PortalNotificationItem) {
+    dismissPopup();
+    const raw = (item.linkUrl || "").trim();
+    if (!raw || raw === "/" || raw === "#") {
+      setReaderItem(item);
+      return;
+    }
+    try {
+      const parsed = new URL(raw, window.location.origin);
+      const pathWithSearch = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+      const tabParam = parsed.searchParams.get("tab");
+      if (parsed.pathname === "/student" && tabParam) {
+        window.dispatchEvent(
+          new CustomEvent("emphss-student-tab-change", {
+            detail: { tab: tabParam },
+          })
+        );
+      }
+      router.push(pathWithSearch);
+    } catch {
+      router.push(raw);
+    }
   }
 
   async function handleOneTapActivatePush() {
@@ -880,21 +937,75 @@ export function GlobalNotificationWatcher() {
                           <span>Install App</span>
                         </button>
                       ) : (
-                        activePopup.linkUrl && (
-                          <Link
-                            href={activePopup.linkUrl}
-                            onClick={dismissPopup}
-                            className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942] hover:bg-amber-300"
-                          >
-                            <span>Open</span>
-                            <ArrowUpRight className="h-3 w-3" />
-                          </Link>
-                        )
+                        <button
+                          type="button"
+                          onClick={() => openNotificationLink(activePopup)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942] hover:bg-amber-300"
+                        >
+                          <span>View</span>
+                          <ArrowUpRight className="h-3 w-3" />
+                        </button>
                       )}
                     </div>
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Full Notification Reader Modal (for alerts without a dedicated subpage) */}
+      {readerItem && (
+        <div
+          className="no-print fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
+          onClick={() => setReaderItem(null)}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b-2 border-amber-400 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-4 py-3 text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <BellRing className="h-4 w-4 shrink-0 text-amber-300" />
+                <span className="truncate font-heading text-xs font-extrabold uppercase tracking-wide text-amber-200">
+                  EMPHSS Notification
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReaderItem(null)}
+                className="rounded-lg bg-white/10 p-1 text-slate-200 hover:bg-white/20"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-4 sm:p-5">
+              <h3 className="font-heading text-base font-extrabold text-[#0F2942]">
+                {readerItem.title}
+              </h3>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                {readerItem.message}
+              </p>
+              <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+                <span className="font-bold text-[#0F2942]">
+                  From: {readerItem.senderName || "EMPHSS Bawli"}
+                </span>
+                <span>
+                  {new Date(readerItem.createdAt).toLocaleDateString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReaderItem(null)}
+                className="h-9 w-full rounded-xl bg-[#0F2942] text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>
@@ -988,7 +1099,10 @@ export function NotificationBellButton({
 }: {
   variant?: "light" | "dark";
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [detailModalItem, setDetailModalItem] =
+    useState<PortalNotificationItem | null>(null);
   const [notifications, setNotifications] = useState<PortalNotificationItem[]>(
     []
   );
@@ -1433,16 +1547,44 @@ export function NotificationBellButton({
                               </button>
                             )
                           ) : (
-                            item.linkUrl && (
-                              <Link
-                                href={item.linkUrl}
-                                onClick={() => setOpen(false)}
-                                className="inline-flex items-center gap-0.5 font-extrabold text-[#0F2942] hover:underline"
-                              >
-                                <span>View</span>
-                                <ArrowUpRight className="h-3 w-3 text-amber-600" />
-                              </Link>
-                            )
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const raw = (item.linkUrl || "").trim();
+                                setOpen(false);
+                                if (!raw || raw === "/" || raw === "#") {
+                                  setDetailModalItem(item);
+                                  return;
+                                }
+                                try {
+                                  const parsed = new URL(
+                                    raw,
+                                    window.location.origin
+                                  );
+                                  const pathWithSearch = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+                                  const tabParam =
+                                    parsed.searchParams.get("tab");
+                                  if (
+                                    parsed.pathname === "/student" &&
+                                    tabParam
+                                  ) {
+                                    window.dispatchEvent(
+                                      new CustomEvent(
+                                        "emphss-student-tab-change",
+                                        { detail: { tab: tabParam } }
+                                      )
+                                    );
+                                  }
+                                  router.push(pathWithSearch);
+                                } catch {
+                                  router.push(raw);
+                                }
+                              }}
+                              className="inline-flex items-center gap-0.5 rounded-lg bg-[#0F2942]/6 px-2.5 py-1 font-extrabold text-[#0F2942] hover:bg-[#0F2942]/12"
+                            >
+                              <span>View</span>
+                              <ArrowUpRight className="h-3 w-3 text-amber-600" />
+                            </button>
                           )}
                         </div>
                       </div>
@@ -1451,6 +1593,64 @@ export function NotificationBellButton({
                 );
               })
             )}
+          </div>
+        </div>
+      )}
+
+      {detailModalItem && (
+        <div
+          className="no-print fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
+          onClick={() => setDetailModalItem(null)}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white text-left shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b-2 border-amber-400 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-4 py-3 text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <BellRing className="h-4 w-4 shrink-0 text-amber-300" />
+                <span className="truncate font-heading text-xs font-extrabold uppercase tracking-wide text-amber-200">
+                  EMPHSS School Alert
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailModalItem(null)}
+                className="rounded-lg bg-white/10 p-1 text-slate-200 hover:bg-white/20"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-4 sm:p-5">
+              <h3 className="font-heading text-base font-extrabold text-[#0F2942]">
+                {detailModalItem.title}
+              </h3>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                {detailModalItem.message}
+              </p>
+              <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+                <span className="font-bold text-[#0F2942]">
+                  From: {detailModalItem.senderName || "EMPHSS Bawli"}
+                </span>
+                <span>
+                  {new Date(detailModalItem.createdAt).toLocaleDateString(
+                    "en-IN",
+                    {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    }
+                  )}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailModalItem(null)}
+                className="h-9 w-full rounded-xl bg-[#0F2942] text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

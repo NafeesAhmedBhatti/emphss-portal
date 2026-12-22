@@ -21,8 +21,12 @@ export const HALL_OF_FAME_CLASSES = [
   "10th",
   "11th (Arts)",
   "11th (Medical)",
+  "11th (Non-Medical)",
+  "11th (Combined)",
   "12th (Arts)",
   "12th (Medical)",
+  "12th (Non-Medical)",
+  "12th (Combined)",
 ] as const;
 
 export interface TopperEntry {

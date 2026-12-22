@@ -5,6 +5,7 @@ import { getSession, invalidateSessionVersionCache } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 import { getAuthorizedTeacher, isPrincipalRole } from "@/lib/teacher-authz";
+import { createNotificationAndDispatchPush } from "@/lib/web-push";
 
 export async function PATCH(request: Request) {
   if (!verifySameOrigin(request)) {
@@ -52,8 +53,28 @@ export async function PATCH(request: Request) {
         data.feeCardOpen = body.feeCardOpen;
       }
 
+      if (typeof body.correctionsOpen === "boolean") {
+        data.correctionsOpen = body.correctionsOpen;
+      }
+
+      if (typeof body.certificatesOpen === "boolean") {
+        data.certificatesOpen = body.certificatesOpen;
+      }
+
       if (typeof body.rollNumbersLocked === "boolean") {
         data.rollNumbersLocked = body.rollNumbersLocked;
+      }
+
+      if (typeof body.streamUpgradeOpen === "boolean") {
+        data.streamUpgradeOpen = body.streamUpgradeOpen;
+      }
+
+      if (typeof body.aiEnabled === "boolean") {
+        await prisma.aiSettings.upsert({
+          where: { id: "main" },
+          update: { enabled: body.aiEnabled },
+          create: { id: "main", enabled: body.aiEnabled },
+        });
       }
 
       if (typeof body.currentSession === "string") {
@@ -86,18 +107,51 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const updated = await prisma.schoolSettings.update({
-      where: { id: "main" },
-      data,
-      select: {
-        currentSession: true,
-        registrationOpen: true,
-        teacherRegistrationOpen: true,
-        admissionsOpen: true,
-        feeCardOpen: true,
-        rollNumbersLocked: true,
-      },
-    });
+    const updated =
+      Object.keys(data).length > 0
+        ? await prisma.schoolSettings.update({
+            where: { id: "main" },
+            data,
+            select: {
+              currentSession: true,
+              registrationOpen: true,
+              teacherRegistrationOpen: true,
+              admissionsOpen: true,
+              feeCardOpen: true,
+              correctionsOpen: true,
+              certificatesOpen: true,
+              rollNumbersLocked: true,
+              streamUpgradeOpen: true,
+            },
+          })
+        : await prisma.schoolSettings.findUnique({
+            where: { id: "main" },
+            select: {
+              currentSession: true,
+              registrationOpen: true,
+              teacherRegistrationOpen: true,
+              admissionsOpen: true,
+              feeCardOpen: true,
+              correctionsOpen: true,
+              certificatesOpen: true,
+              rollNumbersLocked: true,
+              streamUpgradeOpen: true,
+            },
+          });
+
+    // When Admin opens 10th -> 11th Stream Selection, automatically notify Class 10th students!
+    if (isAdmin && body.streamUpgradeOpen === true) {
+      createNotificationAndDispatchPush({
+        targetType: "CLASS",
+        targetValue: "10th",
+        title: "Class 11th Stream Selection is Now Open!",
+        message:
+          "Tap View to choose your Class 11th Stream (Medical, Non-Medical, Combined, or Arts) & Subjects from your existing ID. Your ID Card will update once approved.",
+        category: "Notice",
+        senderName: "EMPHSS Administration",
+        linkUrl: "/student?tab=idcard&action=stream",
+      }).catch(() => {});
+    }
 
     invalidateSessionVersionCache();
     invalidateAdminOverview();

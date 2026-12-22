@@ -103,7 +103,11 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen = true,
   initialAdmissionsOpen = false,
   initialFeeCardOpen = false,
-  initialRollNumbersLocked = false,
+  initialCorrectionsOpen = true,
+  initialCertificatesOpen = true,
+  initialRollNumbersLocked = true,
+  initialStreamUpgradeOpen = false,
+  initialAiEnabled = true,
   initialJuniorVotingStatus = "DRAFT",
   initialMiddleVotingStatus = "DRAFT",
   initialSeniorVotingStatus = "DRAFT",
@@ -120,7 +124,11 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen?: boolean;
   initialAdmissionsOpen?: boolean;
   initialFeeCardOpen?: boolean;
+  initialCorrectionsOpen?: boolean;
+  initialCertificatesOpen?: boolean;
   initialRollNumbersLocked?: boolean;
+  initialStreamUpgradeOpen?: boolean;
+  initialAiEnabled?: boolean;
   initialJuniorVotingStatus?: string;
   initialMiddleVotingStatus?: string;
   initialSeniorVotingStatus?: string;
@@ -323,6 +331,22 @@ export function AdminSettingsClient({
   );
   const [togglingRollLock, setTogglingRollLock] = useState(false);
 
+  const [correctionsOpen, setCorrectionsOpen] = useState(initialCorrectionsOpen);
+  const [togglingCorrections, setTogglingCorrections] = useState(false);
+
+  const [certificatesOpen, setCertificatesOpen] = useState(
+    initialCertificatesOpen
+  );
+  const [togglingCertificates, setTogglingCertificates] = useState(false);
+
+  const [streamUpgradeOpen, setStreamUpgradeOpen] = useState(
+    initialStreamUpgradeOpen
+  );
+  const [togglingStreamUpgrade, setTogglingStreamUpgrade] = useState(false);
+
+  const [aiEnabled, setAiEnabled] = useState(initialAiEnabled);
+  const [togglingAi, setTogglingAi] = useState(false);
+
   async function handleToggleRollLock() {
     setTogglingRollLock(true);
     try {
@@ -335,6 +359,66 @@ export function AdminSettingsClient({
       if (res.ok) setRollNumbersLocked(next);
     } finally {
       setTogglingRollLock(false);
+    }
+  }
+
+  async function handleToggleCorrections() {
+    setTogglingCorrections(true);
+    try {
+      const next = !correctionsOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ correctionsOpen: next }),
+      });
+      if (res.ok) setCorrectionsOpen(next);
+    } finally {
+      setTogglingCorrections(false);
+    }
+  }
+
+  async function handleToggleCertificates() {
+    setTogglingCertificates(true);
+    try {
+      const next = !certificatesOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ certificatesOpen: next }),
+      });
+      if (res.ok) setCertificatesOpen(next);
+    } finally {
+      setTogglingCertificates(false);
+    }
+  }
+
+  async function handleToggleStreamUpgrade() {
+    setTogglingStreamUpgrade(true);
+    try {
+      const next = !streamUpgradeOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ streamUpgradeOpen: next }),
+      });
+      if (res.ok) setStreamUpgradeOpen(next);
+    } finally {
+      setTogglingStreamUpgrade(false);
+    }
+  }
+
+  async function handleToggleAi() {
+    setTogglingAi(true);
+    try {
+      const next = !aiEnabled;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aiEnabled: next }),
+      });
+      if (res.ok) setAiEnabled(next);
+    } finally {
+      setTogglingAi(false);
     }
   }
 
@@ -754,226 +838,407 @@ export function AdminSettingsClient({
               </div>
             </div>
 
-            {/* All Portal Open/Close Switches in Clean 2x2 Grid */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {/* 1. Student Registration Toggle */}
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {registrationOpen ? (
-                    <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
-                  ) : (
-                    <Lock className="h-4 w-4 shrink-0 text-rose-600" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                      Student Registration Form
-                    </p>
-                    <p
-                      className={`text-xs font-extrabold ${
-                        registrationOpen ? "text-emerald-700" : "text-rose-700"
-                      }`}
-                    >
-                      {registrationOpen ? "OPEN" : "CLOSED"}
-                    </p>
+            {/* GROUP A: Public Website & Admissions Switches */}
+            <div className="space-y-2">
+              <p className="text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
+                Website &amp; Admissions Open / Close Controls
+              </p>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {/* 1. Student Registration Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {registrationOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Student Registration Form
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-500">
+                        Public /register ID Card form for students.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          registrationOpen ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {registrationOpen ? "OPEN" : "CLOSED"}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={togglingReg}
-                  onClick={handleToggleRegistration}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                    registrationOpen
-                      ? "bg-rose-600 hover:bg-rose-700"
-                      : "bg-emerald-600 hover:bg-emerald-700"
-                  }`}
-                >
-                  {togglingReg && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  {registrationOpen ? "Close" : "Open"}
-                </button>
-              </div>
-
-              {/* 2. New Admissions Toggle */}
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {admissionsOpen ? (
-                    <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
-                  ) : (
-                    <Lock className="h-4 w-4 shrink-0 text-rose-600" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                      New Admissions Portal
-                    </p>
-                    <p
-                      className={`text-xs font-extrabold ${
-                        admissionsOpen ? "text-emerald-700" : "text-rose-700"
-                      }`}
-                    >
-                      {admissionsOpen ? "OPEN" : "CLOSED"}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={togglingAdmissions}
-                  onClick={handleToggleAdmissions}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                    admissionsOpen
-                      ? "bg-rose-600 hover:bg-rose-700"
-                      : "bg-emerald-600 hover:bg-emerald-700"
-                  }`}
-                >
-                  {togglingAdmissions && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  {admissionsOpen ? "Close" : "Open"}
-                </button>
-              </div>
-
-              {/* 3. Digital Fee Card Toggle */}
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {feeCardOpen ? (
-                    <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
-                  ) : (
-                    <Lock className="h-4 w-4 shrink-0 text-rose-600" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                      Student Digital Fee Card
-                    </p>
-                    <p
-                      className={`text-xs font-extrabold ${
-                        feeCardOpen ? "text-emerald-700" : "text-rose-700"
-                      }`}
-                    >
-                      {feeCardOpen ? "OPEN" : "CLOSED"}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={togglingFeeCard}
-                  onClick={handleToggleFeeCard}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                    feeCardOpen
-                      ? "bg-rose-600 hover:bg-rose-700"
-                      : "bg-emerald-600 hover:bg-emerald-700"
-                  }`}
-                >
-                  {togglingFeeCard && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  {feeCardOpen ? "Close" : "Open"}
-                </button>
-              </div>
-
-              {/* 4. Public Teacher Self Sign-Up Toggle */}
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {teacherRegistrationOpen ? (
-                    <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
-                  ) : (
-                    <Lock className="h-4 w-4 shrink-0 text-rose-600" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                      Public Teacher Sign-Up
-                    </p>
-                    <p
-                      className={`text-xs font-extrabold ${
-                        teacherRegistrationOpen
-                          ? "text-emerald-700"
-                          : "text-rose-700"
-                      }`}
-                    >
-                      {teacherRegistrationOpen ? "OPEN" : "INVITE LINK ONLY"}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={togglingTeacherReg}
-                  onClick={handleToggleTeacherRegistration}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                    teacherRegistrationOpen
-                      ? "bg-rose-600 hover:bg-rose-700"
-                      : "bg-emerald-600 hover:bg-emerald-700"
-                  }`}
-                >
-                  {togglingTeacherReg && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  {teacherRegistrationOpen ? "Close" : "Open"}
-                </button>
-              </div>
-
-              {/* 5. Teacher Roll No. Editing Control (Closed by Default — Admin Only) */}
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {!rollNumbersLocked ? (
-                    <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
-                  ) : (
-                    <Lock className="h-4 w-4 shrink-0 text-rose-600" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                      Teacher Roll No. Editing
-                    </p>
-                    <p
-                      className={`text-xs font-extrabold ${
-                        !rollNumbersLocked ? "text-emerald-700" : "text-rose-700"
-                      }`}
-                    >
-                      {!rollNumbersLocked ? "OPEN (Form Teachers)" : "CLOSED (Admin Only)"}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={togglingRollLock}
-                  onClick={handleToggleRollLock}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                    !rollNumbersLocked
-                      ? "bg-rose-600 hover:bg-rose-700"
-                      : "bg-emerald-600 hover:bg-emerald-700"
-                  }`}
-                >
-                  {togglingRollLock && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  {!rollNumbersLocked ? "Close" : "Open"}
-                </button>
-              </div>
-
-              {/* 6. Manual Class Promotion & Roll Re-Number Control Card */}
-              <div className="flex flex-col justify-between gap-2 rounded-2xl border border-[#0F2942]/15 bg-gradient-to-br from-slate-50 to-amber-50/40 px-3.5 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-[10px] font-bold tracking-wider text-amber-800 uppercase">
-                    Promotion &amp; Roll Numbers
-                  </p>
-                  <p className="text-[11px] font-semibold text-slate-600">
-                    Admin-controlled only — updates ID Cards &amp; Award Rolls live.
-                  </p>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <Link
-                    href="/admin/promotion"
-                    className="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-[#0F2942] px-2 text-[11px] font-extrabold text-amber-300 transition-colors hover:bg-[#163B5E]"
+                  <button
+                    type="button"
+                    disabled={togglingReg}
+                    onClick={handleToggleRegistration}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      registrationOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
                   >
-                    <span>Promote IDs</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </Link>
-                  <Link
-                    href="/admin/promotion?tab=rolls"
-                    className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[#0F2942]/25 bg-white px-2 text-[11px] font-extrabold text-[#0F2942] transition-colors hover:bg-slate-100"
-                  >
-                    <span>Roll Nos</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </Link>
+                    {togglingReg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {registrationOpen ? "Close" : "Open"}
+                  </button>
                 </div>
+
+                {/* 2. New Admissions Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {admissionsOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Public Admissions Inquiry
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-500">
+                        Public /admissions form for new session enquiries.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          admissionsOpen ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {admissionsOpen ? "OPEN" : "CLOSED"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingAdmissions}
+                    onClick={handleToggleAdmissions}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      admissionsOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {togglingAdmissions && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {admissionsOpen ? "Close" : "Open"}
+                  </button>
+                </div>
+
+                {/* 3. Public Teacher Self Sign-Up Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {teacherRegistrationOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Public Teacher Sign-Up
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-500">
+                        When closed, teachers join via Admin Invite Link only.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          teacherRegistrationOpen ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {teacherRegistrationOpen ? "OPEN" : "CLOSED (Invite Only)"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingTeacherReg}
+                    onClick={handleToggleTeacherRegistration}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      teacherRegistrationOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {togglingTeacherReg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {teacherRegistrationOpen ? "Close" : "Open"}
+                  </button>
+                </div>
+
+                {/* 4. Website AI Help Assistant Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {aiEnabled ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Website AI Help Assistant
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-500">
+                        Show or hide the EMPHSS AI chat assistant on website.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          aiEnabled ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {aiEnabled ? "OPEN" : "CLOSED"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingAi}
+                    onClick={handleToggleAi}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      aiEnabled
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {togglingAi && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {aiEnabled ? "Close" : "Open"}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* GROUP B: Student & Teacher Portal Permissions */}
+            <div className="space-y-2 border-t border-slate-100 pt-3">
+              <p className="text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
+                Student &amp; Teacher Permissions
+              </p>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {/* 5. Digital Fee Card Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {feeCardOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Student Digital Fee Card
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-500">
+                        Show or hide the monthly Fees tab inside Student Corner.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          feeCardOpen ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {feeCardOpen ? "OPEN" : "CLOSED"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingFeeCard}
+                    onClick={handleToggleFeeCard}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      feeCardOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {togglingFeeCard && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {feeCardOpen ? "Close" : "Open"}
+                  </button>
+                </div>
+
+                {/* 6. Student Profile Correction Requests Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {correctionsOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Student ID Correction Requests
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-500">
+                        Allow students to request Name/DOB/Photo fixes.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          correctionsOpen ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {correctionsOpen ? "OPEN" : "CLOSED"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingCorrections}
+                    onClick={handleToggleCorrections}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      correctionsOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {togglingCorrections && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {correctionsOpen ? "Close" : "Open"}
+                  </button>
+                </div>
+
+                {/* 7. Student Online Certificate Applications Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {certificatesOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Student Certificate Apply
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-500">
+                        Allow Bonafide/TC/Character requests from Student ID.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          certificatesOpen ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {certificatesOpen ? "OPEN" : "CLOSED"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingCertificates}
+                    onClick={handleToggleCertificates}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      certificatesOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {togglingCertificates && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {certificatesOpen ? "Close" : "Open"}
+                  </button>
+                </div>
+
+                {/* 8. Teacher Roll No. Editing Control (Closed by Default — Admin Only) */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {!rollNumbersLocked ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Teacher Roll No. Editing
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-500">
+                        Closed = Admin only; Teachers see Read-Only Roll List.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          !rollNumbersLocked ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {!rollNumbersLocked ? "OPEN (Form Teachers)" : "CLOSED (Admin Only)"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingRollLock}
+                    onClick={handleToggleRollLock}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      !rollNumbersLocked
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {togglingRollLock && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {!rollNumbersLocked ? "Close" : "Open"}
+                  </button>
+                </div>
+
+                {/* 9. 10th -> 11th Stream & Subject Self-Update Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50/40 px-3.5 py-3 sm:col-span-2">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {streamUpgradeOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        10th → 11th Stream &amp; Subject Self-Update
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-600">
+                        Opening sends an instant alert to Class 10th students to choose Medical, Non-Medical, Combined or Arts from their existing ID (Admin approves before promoting).
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          streamUpgradeOpen ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {streamUpgradeOpen ? "OPEN (Class 10th Notified)" : "CLOSED"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingStreamUpgrade}
+                    onClick={handleToggleStreamUpgrade}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      streamUpgradeOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {togglingStreamUpgrade && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {streamUpgradeOpen ? "Close" : "Open"}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* GROUP C: Promotion, Streams, Roll Numbers & JKBOSE Board Results Shortcuts */}
+            <div className="space-y-2 border-t border-slate-100 pt-3">
+              <p className="text-[10.5px] font-extrabold tracking-wider text-amber-800 uppercase">
+                Promotion, Roll Numbers &amp; Board Results Command
+              </p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Link
+                  href="/admin/promotion"
+                  className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-[#0F2942] px-2.5 text-[11px] font-extrabold text-amber-300 transition-colors hover:bg-[#163B5E]"
+                >
+                  <span>Promote IDs</span>
+                  <ArrowRight className="h-3 w-3 shrink-0" />
+                </Link>
+                <Link
+                  href="/admin/promotion?tab=streams"
+                  className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-extrabold text-[#0F2942] transition-colors hover:bg-amber-100"
+                >
+                  <span>10th→11th</span>
+                  <ArrowRight className="h-3 w-3 shrink-0" />
+                </Link>
+                <Link
+                  href="/admin/promotion?tab=rolls"
+                  className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-[#0F2942]/25 bg-white px-2.5 text-[11px] font-extrabold text-[#0F2942] transition-colors hover:bg-slate-100"
+                >
+                  <span>Roll Nos</span>
+                  <ArrowRight className="h-3 w-3 shrink-0" />
+                </Link>
+                <Link
+                  href="/admin/award-rolls?view=board"
+                  className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-2.5 text-[11px] font-extrabold text-white transition-colors hover:bg-emerald-700"
+                >
+                  <span>Board Results</span>
+                  <ArrowRight className="h-3 w-3 shrink-0" />
+                </Link>
               </div>
             </div>
 

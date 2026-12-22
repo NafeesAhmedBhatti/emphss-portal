@@ -65,6 +65,28 @@ export async function GET() {
     });
   }
 
+  // Permanently auto-logout graduated Class 12th students once Admin revokes their Batch IDs!
+  if (student.portalAccessRevoked) {
+    const response = privateJson({
+      student: null,
+      corrections: [],
+      graduatedNotice: {
+        studentName: student.studentName,
+        batch: student.graduatedBatch || student.academicYear,
+        stream: student.graduatedStream || "Class 12th",
+        originalId: student.alumniOriginalId || student.referenceId,
+      },
+    });
+    response.cookies.set(STUDENT_COOKIE_NAME, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 0,
+    });
+    return response;
+  }
+
   // Only Active / Passed Out students may receive official ID card photo data
   const safeStudent =
     student.status === "Pending" ? { ...student, photoData: null } : student;
