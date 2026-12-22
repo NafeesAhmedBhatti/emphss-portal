@@ -96,7 +96,7 @@ export function AdminAttendanceCommandDesk() {
   const [monthKey, setMonthKey] = useState<string>(() =>
     getTodayIstLocal().slice(0, 7)
   );
-  const [targetClass, setTargetClass] = useState<string>("Nursery");
+  const [targetClass, setTargetClass] = useState<string>("");
 
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -120,6 +120,7 @@ export function AdminAttendanceCommandDesk() {
       if (!res.ok) return;
       const json = (await res.json()) as OverviewResponse;
       setData(json);
+      setTargetClass((prev) => prev || json.classStatuses?.[0]?.className || "LKG");
     } finally {
       setLoading(false);
     }
@@ -468,7 +469,7 @@ export function AdminAttendanceCommandDesk() {
       {/* TAB 2: MARK / EDIT ANY CLASS ROLL CALL & REGISTER */}
       {tab === "roll-call" && (
         <ClassAttendanceDesk
-          initialClassName={targetClass}
+          initialClassName={targetClass || data?.classStatuses?.[0]?.className || "LKG"}
           initialDate={date}
           isAdminOrPrincipal
           onSaved={() => void loadOverview()}
