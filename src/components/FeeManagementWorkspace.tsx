@@ -862,7 +862,7 @@ export function FeeManagementWorkspace({
               </span>
             </div>
 
-            <div className="mt-3 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
+            <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-4">
               {[
                 {
                   key: "admission" as const,
@@ -872,7 +872,7 @@ export function FeeManagementWorkspace({
                 {
                   key: "payments" as const,
                   icon: Receipt,
-                  label: actor.canWrite ? "Collect" : "Receipts",
+                  label: actor.canWrite ? "Collect Fee" : "Receipts",
                 },
                 {
                   key: "setup" as const,
@@ -882,7 +882,7 @@ export function FeeManagementWorkspace({
                 {
                   key: "summary" as const,
                   icon: BarChart3,
-                  label: "Classes",
+                  label: "Class List",
                 },
               ].map((t) => {
                 const TabIcon = t.icon;
@@ -891,13 +891,13 @@ export function FeeManagementWorkspace({
                     key={t.key}
                     type="button"
                     onClick={() => setActiveTab(t.key)}
-                    className={`flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-2 text-[10.5px] font-extrabold whitespace-nowrap transition-colors sm:h-11 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-0 sm:text-xs ${
+                    className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-colors sm:h-10 ${
                       activeTab === t.key
                         ? "bg-[#0F2942] text-amber-300 shadow-xs"
                         : "text-slate-600 hover:bg-white"
                     }`}
                   >
-                    <TabIcon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                    <TabIcon className="h-3.5 w-3.5 shrink-0" />
                     <span>{t.label}</span>
                   </button>
                 );

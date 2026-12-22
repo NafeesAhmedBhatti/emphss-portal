@@ -197,6 +197,7 @@ export async function POST(request: Request) {
     ? parseNonNegativeRupees(body?.monthlyTransport)
     : null;
   const feeNote = cleanText(body?.feeNote).slice(0, 180);
+  const collectFirstMonth = body?.collectFirstMonth === true;
 
   if (monthlyTuition === null) {
     return privateJson(
@@ -544,6 +545,97 @@ export async function POST(request: Request) {
     });
   }
 
+  // 3. Optional: Also collect 1st Month Fee (Start Month, e.g. March) today in one go!
+  let firstMonthPayment = null;
+  const firstMonthTotal = savedRate.tuitionFee + (savedRate.transportFee ?? 0);
+  if (collectFirstMonth && firstMonthTotal > 0) {
+    let mBill = await prisma.feeBill.findUnique({
+      where: {
+        studentId_billingMonth: {
+          studentId: targetStudent.id,
+          billingMonth: effectiveMonth,
+        },
+      },
+    });
+    if (!mBill) {
+      mBill = await prisma.feeBill.create({
+        data: {
+          studentId: targetStudent.id,
+          billingMonth: effectiveMonth,
+          sessionYear,
+          tuitionAmount: savedRate.tuitionFee,
+          transportAmount: savedRate.transportFee,
+          totalAmount: firstMonthTotal,
+          status: "UNPAID",
+          studentNameSnapshot: targetStudent.studentName,
+          fatherNameSnapshot: targetStudent.fatherName,
+          referenceIdSnapshot: targetStudent.referenceId,
+          classSnapshot: targetStudent.currentClass,
+          createdBy: access.actor.actorName,
+        },
+      });
+    }
+
+    const mAlreadyPaid =
+      (
+        await prisma.feePayment.aggregate({
+          where: { billId: mBill.id, status: "CONFIRMED" },
+          _sum: { amount: true },
+        })
+      )._sum.amount || 0;
+    const mRemaining = Math.max(
+      0,
+      mBill.totalAmount - (mBill.concessionAmount || 0) - mAlreadyPaid
+    );
+
+    if (mRemaining > 0) {
+      const mSeq = (await prisma.feePayment.count()) + 1;
+      const mReceiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(mSeq).padStart(5, "0")}`;
+      firstMonthPayment = await prisma.feePayment.create({
+        data: {
+          billId: mBill.id,
+          studentId: targetStudent.id,
+          billingMonth: effectiveMonth,
+          sessionYear,
+          amount: mRemaining,
+          paymentMode,
+          paymentDate,
+          receiptNo: mReceiptNo,
+          idempotencyKey: `${idempotencyKey}_m1`,
+          status: "CONFIRMED",
+          recordedBy: access.actor.actorName,
+          recordedByRole: access.actor.actorRole,
+        },
+      });
+
+      await prisma.financeEntry.create({
+        data: {
+          entryType: "INCOME",
+          category: "Student Fee",
+          billingMonth: paymentDate.slice(0, 7),
+          amount: mRemaining,
+          entryDate: paymentDate,
+          paymentMode,
+          description: `Fee Receipt ${mReceiptNo} — ${targetStudent.studentName} (${targetStudent.currentClass}, ${effectiveMonth}, ${sessionYear}) [${targetStudent.referenceId}]`,
+          recordedBy: access.actor.actorName,
+          recordedByRole: access.actor.actorRole,
+          source: "FEE_REGISTER",
+          feePaymentId: firstMonthPayment.id,
+          studentId: targetStudent.id,
+          studentRefId: targetStudent.referenceId,
+          studentName: targetStudent.studentName,
+          studentClass: targetStudent.currentClass,
+          sessionYear,
+        },
+      });
+
+      await prisma.feeBill.update({
+        where: { id: mBill.id },
+        data: { status: "PAID" },
+      });
+    }
+  }
+
   invalidateAdminOverview();
 
   return privateJson(
@@ -560,6 +652,13 @@ export async function POST(request: Request) {
         ? {
             ...paymentRecord,
             createdAt: paymentRecord.createdAt.toISOString(),
+            reversedAt: null,
+          }
+        : null,
+      firstMonthPayment: firstMonthPayment
+        ? {
+            ...firstMonthPayment,
+            createdAt: firstMonthPayment.createdAt.toISOString(),
             reversedAt: null,
           }
         : null,

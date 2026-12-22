@@ -115,7 +115,7 @@ export async function GET() {
     });
   }
 
-  const [rows, settings] = await Promise.all([
+  const [rows, settings, admissionBills, admissionPayments] = await Promise.all([
     prisma.admissionEnquiry.findMany({
       orderBy: { createdAt: "desc" },
       take: 500,
@@ -124,7 +124,93 @@ export async function GET() {
       where: { id: "main" },
       select: { admissionsOpen: true },
     }),
+    prisma.feeBill.findMany({
+      where: { billingMonth: "ADMISSION-FEE" },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    }),
+    prisma.feePayment.findMany({
+      where: { billingMonth: "ADMISSION-FEE", status: "CONFIRMED" },
+      orderBy: { createdAt: "desc" },
+      take: 250,
+    }),
   ]);
+
+  const paidByBill = new Map<
+    string,
+    { paid: number; receiptNo: string; paymentDate: string; paymentMode: string }
+  >();
+  for (const p of admissionPayments) {
+    const cur = paidByBill.get(p.billId);
+    if (!cur) {
+      paidByBill.set(p.billId, {
+        paid: p.amount,
+        receiptNo: p.receiptNo,
+        paymentDate: p.paymentDate,
+        paymentMode: p.paymentMode,
+      });
+    } else {
+      cur.paid += p.amount;
+    }
+  }
+
+  const admStuIds = Array.from(
+    new Set(
+      admissionBills
+        .map((b) => b.studentId)
+        .filter((id) => !id.startsWith("manual_"))
+    )
+  );
+  const [admStudents, admRates] = await Promise.all([
+    admStuIds.length > 0
+      ? prisma.student.findMany({
+          where: { id: { in: admStuIds } },
+          select: { id: true, fatherName: true, photoData: true, isNewAdmission: true },
+        })
+      : Promise.resolve([]),
+    admStuIds.length > 0
+      ? prisma.studentFeeRate.findMany({
+          where: { studentId: { in: admStuIds } },
+          orderBy: [{ effectiveMonth: "desc" }, { createdAt: "desc" }],
+        })
+      : Promise.resolve([]),
+  ]);
+  const admStuMap = new Map(admStudents.map((s) => [s.id, s]));
+  const admRateMap = new Map<string, { tuitionFee: number; transportFee: number | null }>();
+  for (const r of admRates) {
+    if (!admRateMap.has(r.studentId)) {
+      admRateMap.set(r.studentId, {
+        tuitionFee: r.tuitionFee,
+        transportFee: r.transportFee,
+      });
+    }
+  }
+
+  const completedAdmissions = admissionBills.map((b) => {
+    const payInfo = paidByBill.get(b.id);
+    const stu = admStuMap.get(b.studentId);
+    const rate = admRateMap.get(b.studentId);
+    const netTotal = Math.max(0, b.totalAmount - (b.concessionAmount || 0));
+    const paidAmount = payInfo?.paid || 0;
+    return {
+      id: b.id,
+      referenceId: b.referenceIdSnapshot,
+      studentName: b.studentNameSnapshot,
+      fatherName: b.fatherNameSnapshot || stu?.fatherName || "",
+      currentClass: b.classSnapshot,
+      sessionYear: b.sessionYear,
+      isNewAdmission: b.isNewAdmission || Boolean(stu?.isNewAdmission),
+      photoPending: stu ? !stu.photoData : true,
+      admissionTotal: b.totalAmount,
+      paidAmount,
+      dueAmount: Math.max(0, netTotal - paidAmount),
+      receiptNo: payInfo?.receiptNo || "",
+      paymentDate: payInfo?.paymentDate || b.createdAt.toISOString().slice(0, 10),
+      monthlyTotal: rate ? rate.tuitionFee + (rate.transportFee ?? 0) : null,
+      createdBy: b.createdBy,
+      createdAt: b.createdAt.toISOString(),
+    };
+  });
 
   const enquiries: AdmissionEnquiryRecord[] = rows.map((r) => ({
     id: r.id,
@@ -145,6 +231,7 @@ export async function GET() {
 
   return privateJson({
     enquiries,
+    completedAdmissions,
     actor: actorPayload,
     admissionsOpen: Boolean(settings?.admissionsOpen),
   });

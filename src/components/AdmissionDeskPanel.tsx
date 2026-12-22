@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertCircle,
   Bus,
+  Check,
   CheckCircle2,
   IndianRupee,
   Loader2,
@@ -16,7 +17,6 @@ import {
   CLASS_ORDER,
   GENDER_OPTIONS,
   TRANSPORT_ROUTES,
-  formatDateDMY,
 } from "@/lib/constants";
 
 export interface AdmissionDeskStudentOption {
@@ -35,31 +35,6 @@ export interface AdmissionDeskStudentOption {
     transportFee?: number | null;
     totalFee: number | null;
   } | null;
-}
-
-interface AdmissionRecordRow {
-  id: string;
-  studentId: string;
-  referenceId: string;
-  studentName: string;
-  fatherName: string;
-  currentClass: string;
-  sessionYear: string;
-  isNewAdmission: boolean;
-  photoPending: boolean;
-  admissionTotal: number;
-  concessionAmount: number;
-  paidAmount: number;
-  dueAmount: number;
-  status: string;
-  receiptNo: string;
-  paymentDate: string;
-  paymentMode: string;
-  monthlyTuition: number | null;
-  monthlyTransport: number | null;
-  effectiveMonth: string;
-  createdBy: string;
-  createdAt: string;
 }
 
 const FEE_SESSIONS = [
@@ -95,7 +70,7 @@ function getTodayIso(): string {
 }
 
 const INPUT_CLS =
-  "h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 outline-none focus:border-[#0F2942]";
+  "h-9.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 outline-none focus:border-[#0F2942] sm:h-10 sm:text-sm";
 
 function DeskField({
   label,
@@ -108,11 +83,50 @@ function DeskField({
 }) {
   return (
     <div className="space-y-1">
-      <label className="block text-xs font-extrabold text-[#0F2942]">
+      <label className="block text-[11.5px] font-bold text-[#0F2942]">
         {label}
       </label>
       {children}
-      {hint && <p className="text-[11px] font-medium text-slate-500">{hint}</p>}
+      {hint && <p className="text-[10.5px] font-medium text-slate-500">{hint}</p>}
+    </div>
+  );
+}
+
+function SectionBanner({
+  step,
+  title,
+  accent = "navy",
+  rightBadge,
+}: {
+  step: string;
+  title: string;
+  accent?: "navy" | "amber" | "emerald";
+  rightBadge?: string;
+}) {
+  const styles =
+    accent === "amber"
+      ? "border-l-amber-500 bg-amber-50/80 text-[#0F2942]"
+      : accent === "emerald"
+        ? "border-l-emerald-600 bg-emerald-50/75 text-emerald-950"
+        : "border-l-[#0F2942] bg-slate-100/90 text-[#0F2942]";
+
+  return (
+    <div
+      className={`flex items-center justify-between gap-2 rounded-xl border-l-4 px-3 py-2 ${styles}`}
+    >
+      <div className="flex items-center gap-2">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#0F2942] text-[10px] font-extrabold text-amber-300">
+          {step}
+        </span>
+        <span className="font-heading text-xs font-extrabold tracking-tight sm:text-[13px]">
+          {title}
+        </span>
+      </div>
+      {rightBadge && (
+        <span className="shrink-0 rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-300">
+          {rightBadge}
+        </span>
+      )}
     </div>
   );
 }
@@ -127,8 +141,6 @@ export function AdmissionDeskPanel({
   onAdmissionCompleted: () => Promise<void> | void;
 }) {
   const [mode, setMode] = useState<"new" | "readmission">("new");
-  const [records, setRecords] = useState<AdmissionRecordRow[]>([]);
-  const [loadingLog, setLoadingLog] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -143,6 +155,7 @@ export function AdmissionDeskPanel({
   const [concessionNote, setConcessionNote] = useState("");
   const [monthlyTuition, setMonthlyTuition] = useState("");
   const [monthlyTransport, setMonthlyTransport] = useState("");
+  const [collectFirstMonth, setCollectFirstMonth] = useState(false);
   const [paymentMode, setPaymentMode] = useState("Offline (Cash)");
   const [paymentDate, setPaymentDate] = useState(getTodayIso);
 
@@ -169,27 +182,17 @@ export function AdmissionDeskPanel({
     [sessionYear]
   );
 
-  const loadRecords = useCallback(async () => {
-    setLoadingLog(true);
-    try {
-      const res = await fetch("/api/fees/admission", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        setRecords(Array.isArray(data.records) ? data.records : []);
-      }
-    } catch {
-      // ignore transient error
-    } finally {
-      setLoadingLog(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadRecords();
-  }, [loadRecords]);
+  const selectedStartMonthLabel = useMemo(
+    () =>
+      sessionMonths.find((m) => m.value === effectiveMonth)?.label ||
+      effectiveMonth,
+    [sessionMonths, effectiveMonth]
+  );
 
   const sortedClasses = useMemo(() => {
-    const present = Array.from(new Set(students.map((s) => s.currentClass).filter(Boolean)));
+    const present = Array.from(
+      new Set(students.map((s) => s.currentClass).filter(Boolean))
+    );
     return present.sort((a, b) => {
       const ia = (CLASS_ORDER as readonly string[]).indexOf(a);
       const ib = (CLASS_ORDER as readonly string[]).indexOf(b);
@@ -222,7 +225,10 @@ export function AdmissionDeskPanel({
     setSelectedStudentId(sid);
     const stu = students.find((s) => s.id === sid);
     if (!stu) return;
-    if (stu.effectiveRate?.tuitionFee !== null && stu.effectiveRate?.tuitionFee !== undefined) {
+    if (
+      stu.effectiveRate?.tuitionFee !== null &&
+      stu.effectiveRate?.tuitionFee !== undefined
+    ) {
       setMonthlyTuition(String(stu.effectiveRate.tuitionFee));
     } else {
       setMonthlyTuition("");
@@ -249,8 +255,11 @@ export function AdmissionDeskPanel({
   }
 
   const previewMonthlyTotal =
-    (Math.max(0, Number(monthlyTuition) || 0)) +
-    (Math.max(0, Number(monthlyTransport) || 0));
+    Math.max(0, Number(monthlyTuition) || 0) +
+    Math.max(0, Number(monthlyTransport) || 0);
+  const admPaidNum = Math.max(0, Number(admissionPaid) || 0);
+  const grandTotalToday =
+    admPaidNum + (collectFirstMonth ? previewMonthlyTotal : 0);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -258,8 +267,12 @@ export function AdmissionDeskPanel({
     setSuccessMsg("");
 
     const tuitionNum = Number(monthlyTuition);
-    if (monthlyTuition.trim() === "" || Number.isNaN(tuitionNum) || tuitionNum < 0) {
-      setError("Please enter the Monthly Tuition Fee (e.g. 1200).");
+    if (
+      monthlyTuition.trim() === "" ||
+      Number.isNaN(tuitionNum) ||
+      tuitionNum < 0
+    ) {
+      setError("Please enter Monthly Tuition Fee (e.g. 1200).");
       return;
     }
 
@@ -273,7 +286,7 @@ export function AdmissionDeskPanel({
         return;
       }
       if (!dateOfBirth) {
-        setError("Please enter the student's Date of Birth.");
+        setError("Please enter Date of Birth.");
         return;
       }
       if (mobileNumber.replace(/\D/g, "").length !== 10) {
@@ -289,7 +302,7 @@ export function AdmissionDeskPanel({
         return;
       }
     } else if (!selectedStudentId) {
-      setError("Please choose an existing student for Re-Admission.");
+      setError("Please select an existing student for Re-Admission.");
       return;
     }
 
@@ -309,21 +322,27 @@ export function AdmissionDeskPanel({
               rollNumber: rollNumber.trim(),
               address: address.trim(),
               transportMode,
-              vehicleRoute: transportMode === "School Transport" ? vehicleRoute : "",
+              vehicleRoute:
+                transportMode === "School Transport" ? vehicleRoute : "",
               sessionYear,
               effectiveMonth,
               monthlyTuition: Math.round(tuitionNum),
               monthlyTransport:
-                transportMode === "School Transport" && monthlyTransport.trim() !== ""
+                transportMode === "School Transport" &&
+                monthlyTransport.trim() !== ""
                   ? Math.max(0, Math.round(Number(monthlyTransport) || 0))
                   : null,
-              admissionTotal: Math.max(0, Math.round(Number(admissionTotal) || 0)),
+              admissionTotal: Math.max(
+                0,
+                Math.round(Number(admissionTotal) || 0)
+              ),
               admissionPaid: Math.max(0, Math.round(Number(admissionPaid) || 0)),
               admissionConcession: Math.max(
                 0,
                 Math.round(Number(admissionConcession) || 0)
               ),
               concessionNote: concessionNote.trim(),
+              collectFirstMonth,
               paymentMode,
               paymentDate,
               idempotencyKey: `adm_new_${Date.now()}`,
@@ -338,13 +357,17 @@ export function AdmissionDeskPanel({
                 monthlyTransport.trim() !== ""
                   ? Math.max(0, Math.round(Number(monthlyTransport) || 0))
                   : null,
-              admissionTotal: Math.max(0, Math.round(Number(admissionTotal) || 0)),
+              admissionTotal: Math.max(
+                0,
+                Math.round(Number(admissionTotal) || 0)
+              ),
               admissionPaid: Math.max(0, Math.round(Number(admissionPaid) || 0)),
               admissionConcession: Math.max(
                 0,
                 Math.round(Number(admissionConcession) || 0)
               ),
               concessionNote: concessionNote.trim(),
+              collectFirstMonth,
               paymentMode,
               paymentDate,
               idempotencyKey: `adm_re_${selectedStudentId}_${Date.now()}`,
@@ -357,20 +380,24 @@ export function AdmissionDeskPanel({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to complete admission.");
+        setError(data.error || "Unable to save admission.");
         return;
       }
 
       const stu = data.student;
-      const rcpt = data.payment?.receiptNo ? ` • Receipt ${data.payment.receiptNo}` : "";
+      const rcpt = data.payment?.receiptNo
+        ? ` • Receipt ${data.payment.receiptNo}`
+        : "";
+      const m1Note = data.firstMonthPayment
+        ? ` + ${selectedStartMonthLabel} Paid (${fmt(data.firstMonthPayment.amount)})`
+        : "";
       const rateTotal = data.rate?.totalFee ?? previewMonthlyTotal;
       setSuccessMsg(
         mode === "new"
-          ? `New Admission Complete! ${stu.studentName} (${stu.referenceId} • Class ${stu.currentClass})${rcpt} • Monthly Fee set to ${fmt(rateTotal)}/mo. Student Strength & Budget updated — when parents upload photo at /register, it will auto-link!`
-          : `Re-Admission Complete! ${stu.studentName} (${stu.referenceId})${rcpt} • New Session Monthly Fee set to ${fmt(rateTotal)}/mo.`
+          ? `New Admission Saved! ${stu.studentName} (${stu.referenceId} • Class ${stu.currentClass})${rcpt}${m1Note} • Monthly Fee: ${fmt(rateTotal)}/mo. View all records in Admissions.`
+          : `Re-Admission Saved! ${stu.studentName} (${stu.referenceId})${rcpt}${m1Note} • Monthly Fee: ${fmt(rateTotal)}/mo.`
       );
 
-      // Clean reset for next admission
       setStudentName("");
       setFatherName("");
       setMotherName("");
@@ -388,8 +415,9 @@ export function AdmissionDeskPanel({
       setConcessionNote("");
       setMonthlyTuition("");
       setMonthlyTransport("");
+      setCollectFirstMonth(false);
 
-      await Promise.all([loadRecords(), onAdmissionCompleted()]);
+      await onAdmissionCompleted();
     } catch {
       setError("Network error while saving admission. Please try again.");
     } finally {
@@ -397,541 +425,528 @@ export function AdmissionDeskPanel({
     }
   }
 
+  if (!canWrite) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 text-center text-xs text-slate-600 shadow-xs">
+        <p className="font-heading text-sm font-extrabold text-[#0F2942]">
+          Read-Only Access
+        </p>
+        <p className="mt-1">
+          Only Admin and Accountant (Fee Section) can record new admissions or
+          re-admissions. View all completed admissions in the{" "}
+          <strong className="text-[#0F2942]">Admissions</strong> section.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {successMsg && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs leading-relaxed font-bold text-emerald-900">
+        <div className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed font-bold text-emerald-900">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
           <span>{successMsg}</span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-bold text-rose-800">
+        <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-800">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
           <span>{error}</span>
         </div>
       )}
 
-      {canWrite && (
-        <form
-          onSubmit={handleSubmit}
-          className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs"
-        >
-          {/* Clean 2-Mode Header: New Student Admission vs Existing Student Re-Admission */}
-          <div className="border-b border-slate-100 bg-slate-50/80 p-3.5 sm:p-4">
-            <p className="text-[11px] font-extrabold tracking-wide text-amber-700 uppercase">
-              1-Stop Admission &amp; Monthly Fee Setup
-            </p>
-            <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-200/70 p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("new");
-                  setError("");
-                  setSuccessMsg("");
-                }}
-                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${
-                  mode === "new"
-                    ? "bg-emerald-700 text-white shadow-xs"
-                    : "text-slate-600 hover:bg-white"
-                }`}
-              >
-                <UserPlus className="h-3.5 w-3.5 shrink-0" />
-                <span>New Admission</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("readmission");
-                  setError("");
-                  setSuccessMsg("");
-                }}
-                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${
-                  mode === "readmission"
-                    ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                    : "text-slate-600 hover:bg-white"
-                }`}
-              >
-                <RefreshCw className="h-3.5 w-3.5 shrink-0" />
-                <span>Re-Admission</span>
-              </button>
+      <form
+        onSubmit={handleSubmit}
+        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+      >
+        {/* Slim 2-Mode Header */}
+        <div className="border-b border-slate-100 bg-slate-50/80 p-3">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-200/75 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("new");
+                setError("");
+                setSuccessMsg("");
+              }}
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-extrabold transition-colors ${
+                mode === "new"
+                  ? "bg-emerald-700 text-white shadow-2xs"
+                  : "text-slate-600 hover:bg-white"
+              }`}
+            >
+              <UserPlus className="h-3.5 w-3.5 shrink-0" />
+              <span>New Admission</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("readmission");
+                setError("");
+                setSuccessMsg("");
+              }}
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-extrabold transition-colors ${
+                mode === "readmission"
+                  ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                  : "text-slate-600 hover:bg-white"
+              }`}
+            >
+              <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+              <span>Re-Admission</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-4 p-3.5 sm:p-5">
+          {/* SECTION 1: STUDENT DETAILS */}
+          {mode === "new" ? (
+            <div className="space-y-3">
+              <SectionBanner step="1" title="New Student Details" accent="navy" />
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <DeskField label="Student's Full Name *">
+                  <input
+                    type="text"
+                    required
+                    value={studentName}
+                    onChange={(e) => setStudentName(e.target.value)}
+                    placeholder="Full name in English"
+                    className={`${INPUT_CLS} uppercase`}
+                  />
+                </DeskField>
+                <DeskField label="Class *">
+                  <CustomSelect
+                    size="sm"
+                    ariaLabel="New Student Class"
+                    value={currentClass}
+                    placeholder="Select Class"
+                    onChange={setCurrentClass}
+                    options={[
+                      { value: "", label: "Select Class" },
+                      ...CLASS_ORDER.map((c) => ({
+                        value: c,
+                        label:
+                          c === "Nursery" || c === "LKG" || c.startsWith("UKG")
+                            ? c
+                            : `Class ${c}`,
+                      })),
+                    ]}
+                  />
+                </DeskField>
+                <DeskField label="Father's Name *">
+                  <input
+                    type="text"
+                    required
+                    value={fatherName}
+                    onChange={(e) => setFatherName(e.target.value)}
+                    placeholder="Father's full name"
+                    className={`${INPUT_CLS} uppercase`}
+                  />
+                </DeskField>
+                <DeskField label="Mother's Name *">
+                  <input
+                    type="text"
+                    required
+                    value={motherName}
+                    onChange={(e) => setMotherName(e.target.value)}
+                    placeholder="Mother's full name"
+                    className={`${INPUT_CLS} uppercase`}
+                  />
+                </DeskField>
+                <DeskField label="Date of Birth *">
+                  <DobPicker value={dateOfBirth} onChange={setDateOfBirth} />
+                </DeskField>
+                <DeskField label="10-Digit Mobile *">
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    required
+                    maxLength={10}
+                    value={mobileNumber}
+                    onChange={(e) =>
+                      setMobileNumber(e.target.value.replace(/\D/g, "").slice(0, 10))
+                    }
+                    placeholder="e.g. 9103214843"
+                    className={INPUT_CLS}
+                  />
+                </DeskField>
+                <DeskField label="Gender *">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {GENDER_OPTIONS.map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => setGender(g)}
+                        className={`h-9 rounded-xl border text-xs font-extrabold transition-colors ${
+                          gender === g
+                            ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </DeskField>
+                <DeskField label="Roll No. (Optional)">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={3}
+                    value={rollNumber}
+                    onChange={(e) =>
+                      setRollNumber(e.target.value.replace(/\D/g, "").slice(0, 3))
+                    }
+                    placeholder="Auto next"
+                    className={INPUT_CLS}
+                  />
+                </DeskField>
+                <div className="sm:col-span-2">
+                  <DeskField label="Village / Address *">
+                    <input
+                      type="text"
+                      required
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="e.g. Bawli, Saaj, Thana Mandi"
+                      className={`${INPUT_CLS} uppercase`}
+                    />
+                  </DeskField>
+                </div>
+                <DeskField label="Transport">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(["Local", "School Transport"] as const).map((tm) => (
+                      <button
+                        key={tm}
+                        type="button"
+                        onClick={() => {
+                          setTransportMode(tm);
+                          if (tm === "Local") {
+                            setVehicleRoute("");
+                            setMonthlyTransport("");
+                          }
+                        }}
+                        className={`flex h-9 items-center justify-center gap-1 rounded-xl border text-xs font-extrabold transition-colors ${
+                          transportMode === tm
+                            ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                            : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        {tm === "School Transport" && <Bus className="h-3.5 w-3.5" />}
+                        <span>{tm === "School Transport" ? "School Van" : "Local"}</span>
+                      </button>
+                    ))}
+                  </div>
+                </DeskField>
+                {transportMode === "School Transport" && (
+                  <DeskField label="Vehicle Route *">
+                    <CustomSelect
+                      size="sm"
+                      ariaLabel="Vehicle Route"
+                      value={vehicleRoute}
+                      placeholder="Select Route"
+                      onChange={setVehicleRoute}
+                      options={[
+                        { value: "", label: "Select Route" },
+                        ...TRANSPORT_ROUTES.map((r) => ({ value: r, label: r })),
+                      ]}
+                    />
+                  </DeskField>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <SectionBanner step="1" title="Select Existing Student" accent="navy" />
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <DeskField label="Class">
+                  <CustomSelect
+                    size="sm"
+                    ariaLabel="Re-Admission Class Filter"
+                    value={reClassFilter}
+                    onChange={(val) => {
+                      setReClassFilter(val);
+                      setSelectedStudentId("");
+                    }}
+                    options={[
+                      { value: "ALL", label: "All Classes" },
+                      ...sortedClasses.map((c) => ({ value: c, label: `Class ${c}` })),
+                    ]}
+                  />
+                </DeskField>
+                <DeskField label="Search (optional)">
+                  <input
+                    type="text"
+                    value={reSearch}
+                    onChange={(e) => setReSearch(e.target.value)}
+                    placeholder="Name, ID or roll no."
+                    className={INPUT_CLS}
+                  />
+                </DeskField>
+              </div>
+              <DeskField label={`Student (${filteredExistingStudents.length}) *`}>
+                <CustomSelect
+                  size="sm"
+                  ariaLabel="Select Existing Student"
+                  value={selectedStudentId}
+                  placeholder="Choose student"
+                  onChange={handleSelectExistingStudent}
+                  options={filteredExistingStudents.map((s) => ({
+                    value: s.id,
+                    label: `${s.rollNumber ? `Roll ${s.rollNumber} — ` : ""}${s.studentName}`,
+                    badge: s.referenceId,
+                  }))}
+                />
+              </DeskField>
+              {selectedExisting && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs">
+                  <span className="font-extrabold text-[#0F2942]">
+                    {selectedExisting.studentName} • Class {selectedExisting.currentClass}
+                  </span>
+                  <span className="font-bold text-slate-600">
+                    Current:{" "}
+                    <strong className="text-[#0F2942]">
+                      {selectedExisting.effectiveRate?.totalFee
+                        ? `${fmt(selectedExisting.effectiveRate.totalFee)}/mo`
+                        : "Not Set"}
+                    </strong>
+                    {selectedExisting.previousBalance
+                      ? ` • Old Due: ${fmt(selectedExisting.previousBalance)}`
+                      : ""}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SECTION 2: MONTHLY FEE SETUP */}
+          <div className="space-y-3">
+            <SectionBanner
+              step="2"
+              title="Monthly Fee Setup"
+              accent="amber"
+              rightBadge={
+                previewMonthlyTotal > 0 ? `${fmt(previewMonthlyTotal)} / mo` : undefined
+              }
+            />
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <DeskField label="Session *">
+                <CustomSelect
+                  size="sm"
+                  ariaLabel="Admission Session"
+                  value={sessionYear}
+                  onChange={(val) => {
+                    setSessionYear(val);
+                    setEffectiveMonth(getMonthsForSession(val)[0].value);
+                  }}
+                  options={FEE_SESSIONS}
+                />
+              </DeskField>
+              <DeskField label="Start Month *">
+                <CustomSelect
+                  size="sm"
+                  ariaLabel="Start Month"
+                  value={effectiveMonth}
+                  onChange={setEffectiveMonth}
+                  options={sessionMonths}
+                />
+              </DeskField>
+              <DeskField label="Monthly Tuition (₹) *">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={0}
+                  value={monthlyTuition}
+                  onChange={(e) => setMonthlyTuition(e.target.value)}
+                  placeholder="e.g. 1000"
+                  className={INPUT_CLS}
+                />
+              </DeskField>
+              {(mode === "readmission" || transportMode === "School Transport") && (
+                <DeskField label="Transport Fee (₹)">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    value={monthlyTransport}
+                    onChange={(e) => setMonthlyTransport(e.target.value)}
+                    placeholder="Optional"
+                    className={INPUT_CLS}
+                  />
+                </DeskField>
+              )}
             </div>
           </div>
 
-          <div className="space-y-5 p-4 sm:p-5">
-            {mode === "new" ? (
-              <div className="space-y-3.5">
-                <p className="text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-                  1. New Student Details
-                </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <DeskField label="Student's Full Name *">
-                    <input
-                      type="text"
-                      required
-                      value={studentName}
-                      onChange={(e) => setStudentName(e.target.value)}
-                      placeholder="Full name in English"
-                      className={`${INPUT_CLS} uppercase`}
-                    />
-                  </DeskField>
-                  <DeskField label="Class *">
-                    <CustomSelect
-                      ariaLabel="New Student Class"
-                      value={currentClass}
-                      placeholder="Select Class"
-                      onChange={setCurrentClass}
-                      options={[
-                        { value: "", label: "Select Class" },
-                        ...CLASS_ORDER.map((c) => ({
-                          value: c,
-                          label:
-                            c === "Nursery" || c === "LKG" || c.startsWith("UKG")
-                              ? c
-                              : `Class ${c}`,
-                        })),
-                      ]}
-                    />
-                  </DeskField>
-                  <DeskField label="Father's Name *">
-                    <input
-                      type="text"
-                      required
-                      value={fatherName}
-                      onChange={(e) => setFatherName(e.target.value)}
-                      placeholder="Father's full name"
-                      className={`${INPUT_CLS} uppercase`}
-                    />
-                  </DeskField>
-                  <DeskField label="Mother's Name *">
-                    <input
-                      type="text"
-                      required
-                      value={motherName}
-                      onChange={(e) => setMotherName(e.target.value)}
-                      placeholder="Mother's full name"
-                      className={`${INPUT_CLS} uppercase`}
-                    />
-                  </DeskField>
-                  <DeskField label="Date of Birth *">
-                    <DobPicker value={dateOfBirth} onChange={setDateOfBirth} />
-                  </DeskField>
-                  <DeskField label="10-Digit Mobile Number *">
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      required
-                      maxLength={10}
-                      value={mobileNumber}
-                      onChange={(e) =>
-                        setMobileNumber(e.target.value.replace(/\D/g, "").slice(0, 10))
-                      }
-                      placeholder="e.g. 9103214843"
-                      className={INPUT_CLS}
-                    />
-                  </DeskField>
-                  <DeskField label="Gender *">
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {GENDER_OPTIONS.map((g) => (
-                        <button
-                          key={g}
-                          type="button"
-                          onClick={() => setGender(g)}
-                          className={`h-11 rounded-xl border text-xs font-extrabold transition-colors ${
-                            gender === g
-                              ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                              : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-                          }`}
-                        >
-                          {g}
-                        </button>
-                      ))}
-                    </div>
-                  </DeskField>
-                  <DeskField label="Roll No. (Optional)" hint="Leave blank for Auto next roll no.">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={3}
-                      value={rollNumber}
-                      onChange={(e) =>
-                        setRollNumber(e.target.value.replace(/\D/g, "").slice(0, 3))
-                      }
-                      placeholder="Auto"
-                      className={INPUT_CLS}
-                    />
-                  </DeskField>
-                  <div className="sm:col-span-2">
-                    <DeskField label="Village / Address *">
-                      <input
-                        type="text"
-                        required
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                        placeholder="e.g. Bawli, Saaj, Thana Mandi"
-                        className={`${INPUT_CLS} uppercase`}
-                      />
-                    </DeskField>
-                  </div>
-                  <DeskField label="Transport Mode">
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {(["Local", "School Transport"] as const).map((tm) => (
-                        <button
-                          key={tm}
-                          type="button"
-                          onClick={() => {
-                            setTransportMode(tm);
-                            if (tm === "Local") {
-                              setVehicleRoute("");
-                              setMonthlyTransport("");
-                            }
-                          }}
-                          className={`flex h-11 items-center justify-center gap-1 rounded-xl border text-xs font-extrabold transition-colors ${
-                            transportMode === tm
-                              ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                              : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-                          }`}
-                        >
-                          {tm === "School Transport" && <Bus className="h-3.5 w-3.5" />}
-                          <span>{tm === "School Transport" ? "School Van" : "Local"}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </DeskField>
-                  {transportMode === "School Transport" && (
-                    <DeskField label="Vehicle Route *">
-                      <CustomSelect
-                        ariaLabel="Vehicle Route"
-                        value={vehicleRoute}
-                        placeholder="Select Route"
-                        onChange={setVehicleRoute}
-                        options={[
-                          { value: "", label: "Select Route" },
-                          ...TRANSPORT_ROUTES.map((r) => ({ value: r, label: r })),
-                        ]}
-                      />
-                    </DeskField>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3.5">
-                <p className="text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-                  1. Choose Existing EMPHSS Student
-                </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <DeskField label="Class">
-                    <CustomSelect
-                      ariaLabel="Re-Admission Class Filter"
-                      value={reClassFilter}
-                      onChange={(val) => {
-                        setReClassFilter(val);
-                        setSelectedStudentId("");
-                      }}
-                      options={[
-                        { value: "ALL", label: "All Classes" },
-                        ...sortedClasses.map((c) => ({ value: c, label: `Class ${c}` })),
-                      ]}
-                    />
-                  </DeskField>
-                  <DeskField label="Search (optional)">
-                    <input
-                      type="text"
-                      value={reSearch}
-                      onChange={(e) => setReSearch(e.target.value)}
-                      placeholder="Name, ID or roll no."
-                      className={INPUT_CLS}
-                    />
-                  </DeskField>
-                </div>
-                <DeskField label={`Student (${filteredExistingStudents.length}) *`}>
-                  <CustomSelect
-                    ariaLabel="Select Existing Student"
-                    value={selectedStudentId}
-                    placeholder="Choose student"
-                    onChange={handleSelectExistingStudent}
-                    options={filteredExistingStudents.map((s) => ({
-                      value: s.id,
-                      label: `${s.rollNumber ? `Roll ${s.rollNumber} — ` : ""}${s.studentName}`,
-                      badge: s.referenceId,
-                    }))}
-                  />
-                </DeskField>
-                {selectedExisting && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs">
-                    <span className="font-extrabold text-[#0F2942]">
-                      {selectedExisting.studentName} • Class {selectedExisting.currentClass}
-                    </span>
-                    <span className="font-bold text-slate-600">
-                      Current Monthly:{" "}
-                      <strong className="text-[#0F2942]">
-                        {selectedExisting.effectiveRate?.totalFee
-                          ? fmt(selectedExisting.effectiveRate.totalFee)
-                          : "Not Set"}
-                      </strong>
-                      {selectedExisting.previousBalance
-                        ? ` • Old Due: ${fmt(selectedExisting.previousBalance)}`
-                        : ""}
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
+          {/* SECTION 3: ADMISSION FEE (ONE-TIME) + OPTIONAL 1ST MONTH BUNDLE */}
+          <div className="space-y-3">
+            <SectionBanner
+              step="3"
+              title={
+                mode === "new"
+                  ? "Admission Fee (One-Time)"
+                  : "Re-Admission Fee (One-Time)"
+              }
+              accent="emerald"
+            />
 
-            {/* Block 2: Monthly Fee Setup (Same Page!) */}
-            <div className="space-y-3 border-t border-slate-100 pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-                  2. Set Monthly Fee (Automatically Synced to Set Fee &amp; Collect)
-                </p>
-                {previewMonthlyTotal > 0 && (
-                  <span className="rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[11px] font-extrabold text-amber-300">
-                    Total: {fmt(previewMonthlyTotal)} / mo
-                  </span>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <DeskField label="Session *">
-                  <CustomSelect
-                    ariaLabel="Admission Session"
-                    value={sessionYear}
-                    onChange={(val) => {
-                      setSessionYear(val);
-                      setEffectiveMonth(getMonthsForSession(val)[0].value);
-                    }}
-                    options={FEE_SESSIONS}
-                  />
-                </DeskField>
-                <DeskField label="Monthly Fee Effective From *">
-                  <CustomSelect
-                    ariaLabel="Effective From Month"
-                    value={effectiveMonth}
-                    onChange={setEffectiveMonth}
-                    options={sessionMonths}
-                  />
-                </DeskField>
-                <DeskField label="Monthly Tuition Fee (₹) *">
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    required
-                    min={0}
-                    value={monthlyTuition}
-                    onChange={(e) => setMonthlyTuition(e.target.value)}
-                    placeholder="e.g. 1200"
-                    className={INPUT_CLS}
-                  />
-                </DeskField>
-                {(mode === "readmission" || transportMode === "School Transport") && (
-                  <DeskField
-                    label="Monthly Transport Fee (₹)"
-                    hint="Leave empty if Local / No Van"
-                  >
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      value={monthlyTransport}
-                      onChange={(e) => setMonthlyTransport(e.target.value)}
-                      placeholder="e.g. 600 (optional)"
-                      className={INPUT_CLS}
-                    />
-                  </DeskField>
-                )}
-              </div>
-            </div>
-
-            {/* Block 3: Admission / Re-Admission One-Time Fee */}
-            <div className="space-y-3 border-t border-slate-100 pt-4">
-              <p className="text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-                3. {mode === "new" ? "Admission Fee" : "Re-Admission Fee"} (One-Time)
-              </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <DeskField label="Total Admission Fee (₹)">
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    value={admissionTotal}
-                    onChange={(e) => handleAdmissionTotalChange(e.target.value)}
-                    placeholder="e.g. 2500"
-                    className={INPUT_CLS}
-                  />
-                </DeskField>
-                <DeskField label="Collected Now (₹)">
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    value={admissionPaid}
-                    onChange={(e) => {
-                      setPaidEditedManually(true);
-                      setAdmissionPaid(e.target.value);
-                    }}
-                    placeholder="e.g. 2500"
-                    className="h-11 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-base font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942]"
-                  />
-                </DeskField>
-                <DeskField label="Concession (₹)" hint="Optional discount">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              <DeskField label="Admission Fee (₹)">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={admissionTotal}
+                  onChange={(e) => handleAdmissionTotalChange(e.target.value)}
+                  placeholder="e.g. 2000"
+                  className={INPUT_CLS}
+                />
+              </DeskField>
+              <DeskField label="Paid for Admission (₹)">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={admissionPaid}
+                  onChange={(e) => {
+                    setPaidEditedManually(true);
+                    setAdmissionPaid(e.target.value);
+                  }}
+                  placeholder="e.g. 2000"
+                  className="h-9.5 w-full rounded-xl border-2 border-[#0F2942]/40 bg-white px-3 text-sm font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942] sm:h-10"
+                />
+              </DeskField>
+              <div className="col-span-2 sm:col-span-1">
+                <DeskField label="Concession (₹)">
                   <input
                     type="number"
                     inputMode="numeric"
                     min={0}
                     value={admissionConcession}
                     onChange={(e) => setAdmissionConcession(e.target.value)}
-                    placeholder="0"
-                    className={INPUT_CLS}
-                  />
-                </DeskField>
-              </div>
-
-              {Number(admissionConcession) > 0 && (
-                <DeskField label="Concession Reason">
-                  <input
-                    type="text"
-                    value={concessionNote}
-                    onChange={(e) => setConcessionNote(e.target.value)}
-                    placeholder="e.g. Sibling / Merit Scholarship"
-                    className={INPUT_CLS}
-                  />
-                </DeskField>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <DeskField label="Payment Mode">
-                  <CustomSelect
-                    ariaLabel="Payment Mode"
-                    value={paymentMode}
-                    onChange={setPaymentMode}
-                    options={[
-                      { value: "Offline (Cash)", label: "Offline (Cash)" },
-                      { value: "Online (UPI / Bank)", label: "Online (UPI / Bank)" },
-                    ]}
-                  />
-                </DeskField>
-                <DeskField label="Admission Date">
-                  <input
-                    type="date"
-                    required
-                    value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
+                    placeholder="0 (optional)"
                     className={INPUT_CLS}
                   />
                 </DeskField>
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className={`flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-extrabold shadow-sm transition-colors disabled:opacity-60 ${
-                mode === "new"
-                  ? "bg-emerald-700 text-white hover:bg-emerald-800"
-                  : "bg-[#0F2942] text-amber-300 hover:bg-[#163B5E]"
-              }`}
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Saving Admission &amp; Monthly Fee...</span>
-                </>
-              ) : (
-                <>
-                  <IndianRupee className="h-4 w-4" />
-                  <span>
-                    {mode === "new"
-                      ? "Complete New Admission & Set Monthly Fee"
-                      : "Complete Re-Admission & Update Monthly Fee"}
+            {Number(admissionConcession) > 0 && (
+              <DeskField label="Concession Reason">
+                <input
+                  type="text"
+                  value={concessionNote}
+                  onChange={(e) => setConcessionNote(e.target.value)}
+                  placeholder="e.g. Sibling / Scholarship"
+                  className={INPUT_CLS}
+                />
+              </DeskField>
+            )}
+
+            {/* 1-Tap Bundle Toggle: Also Collect 1st Month Fee Today! */}
+            {previewMonthlyTotal > 0 && (
+              <button
+                type="button"
+                onClick={() => setCollectFirstMonth((v) => !v)}
+                className={`flex w-full items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                  collectFirstMonth
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-950"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                      collectFirstMonth
+                        ? "border-emerald-700 bg-emerald-700 text-white"
+                        : "border-slate-300 bg-white"
+                    }`}
+                  >
+                    {collectFirstMonth && <Check className="h-3.5 w-3.5" />}
                   </span>
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Recent Admissions & Re-Admissions Register (Visible to Admin, Aqib Sir & Principal Read-Only) */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-              Recent Admissions &amp; Re-Admissions
-            </h2>
-            <p className="text-[11px] text-slate-500">
-              {canWrite
-                ? "Auto-synced with Student Strength, Set Fee & School Budget."
-                : "Read-only admission & fee setup log."}
-            </p>
-          </div>
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942]">
-            {records.length} Total
-          </span>
-        </div>
-
-        {loadingLog ? (
-          <div className="mt-4 flex items-center gap-2 text-xs text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading admission log...
-          </div>
-        ) : records.length === 0 ? (
-          <p className="mt-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs font-medium text-slate-500">
-            No admissions recorded from the Admission Desk yet.
-          </p>
-        ) : (
-          <div className="mt-3 divide-y divide-slate-100">
-            {records.slice(0, 20).map((r) => {
-              const moTotal =
-                (r.monthlyTuition || 0) + (r.monthlyTransport || 0);
-              return (
-                <div
-                  key={r.id}
-                  className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center"
-                >
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-heading text-sm font-extrabold text-[#0F2942]">
-                        {r.studentName}
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                          r.isNewAdmission
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-slate-100 text-[#0F2942]"
-                        }`}
-                      >
-                        {r.isNewAdmission ? "New Admission" : "Re-Admission"}
-                      </span>
-                      {r.photoPending && (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                          ID Photo Pending
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-                      {r.referenceId} • Class {r.currentClass}
-                      {r.fatherName ? ` • S/o ${r.fatherName}` : ""} •{" "}
-                      {formatDateDMY(r.paymentDate)}
+                    <p className="text-xs font-extrabold text-[#0F2942]">
+                      Also collect {selectedStartMonthLabel} fee today
+                    </p>
+                    <p className="text-[10.5px] font-medium text-slate-500">
+                      Marks {selectedStartMonthLabel} ({fmt(previewMonthlyTotal)}) as PAID automatically
                     </p>
                   </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs">
-                    <span className="rounded-xl bg-emerald-50 px-2.5 py-1 font-extrabold text-emerald-800">
-                      Adm: {fmt(r.paidAmount)}
-                      {r.dueAmount > 0 ? ` (Due ${fmt(r.dueAmount)})` : ""}
-                    </span>
-                    {r.monthlyTuition !== null && (
-                      <span className="rounded-xl bg-[#0F2942]/8 px-2.5 py-1 font-extrabold text-[#0F2942]">
-                        Monthly: {fmt(moTotal)}/mo
-                      </span>
-                    )}
-                  </div>
                 </div>
-              );
-            })}
+                <span className="shrink-0 text-xs font-extrabold text-emerald-700">
+                  +{fmt(previewMonthlyTotal)}
+                </span>
+              </button>
+            )}
+
+            {/* Live Grand Total Pill when Collecting Admission + 1st Month Together */}
+            {grandTotalToday > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#0F2942] px-3.5 py-2.5 text-white">
+                <div className="text-[11px] font-semibold text-slate-200">
+                  {collectFirstMonth && previewMonthlyTotal > 0
+                    ? `Admission ${fmt(admPaidNum)} + ${selectedStartMonthLabel} ${fmt(previewMonthlyTotal)}`
+                    : "Total Receiving Today"}
+                </div>
+                <div className="font-heading text-sm font-extrabold text-amber-300">
+                  Total: {fmt(grandTotalToday)}
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <DeskField label="Payment Mode">
+                <CustomSelect
+                  size="sm"
+                  ariaLabel="Payment Mode"
+                  value={paymentMode}
+                  onChange={setPaymentMode}
+                  options={[
+                    { value: "Offline (Cash)", label: "Cash" },
+                    { value: "Online (UPI / Bank)", label: "UPI / Bank" },
+                  ]}
+                />
+              </DeskField>
+              <DeskField label="Date">
+                <input
+                  type="date"
+                  required
+                  value={paymentDate}
+                  onChange={(e) => setPaymentDate(e.target.value)}
+                  className={INPUT_CLS}
+                />
+              </DeskField>
+            </div>
           </div>
-        )}
-      </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className={`flex h-10.5 w-full items-center justify-center gap-2 rounded-xl text-xs font-extrabold shadow-xs transition-colors disabled:opacity-60 sm:h-11 sm:text-sm ${
+              mode === "new"
+                ? "bg-emerald-700 text-white hover:bg-emerald-800"
+                : "bg-[#0F2942] text-amber-300 hover:bg-[#163B5E]"
+            }`}
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Saving...</span>
+              </>
+            ) : (
+              <>
+                <IndianRupee className="h-4 w-4" />
+                <span>
+                  {mode === "new"
+                    ? "Save New Admission & Fee"
+                    : "Save Re-Admission & Fee"}
+                </span>
+              </>
+            )}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

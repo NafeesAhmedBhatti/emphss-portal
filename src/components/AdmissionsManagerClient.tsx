@@ -21,6 +21,27 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { formatDateDMY } from "@/lib/constants";
+
+interface CompletedAdmissionItem {
+  id: string;
+  referenceId: string;
+  studentName: string;
+  fatherName: string;
+  currentClass: string;
+  sessionYear: string;
+  isNewAdmission: boolean;
+  photoPending: boolean;
+  admissionTotal: number;
+  paidAmount: number;
+  dueAmount: number;
+  receiptNo: string;
+  paymentDate: string;
+  monthlyTotal: number | null;
+  createdBy: string;
+  createdAt: string;
+}
+
 interface AdmissionItem {
   id: string;
   enquiryNo: string;
@@ -58,6 +79,9 @@ export function AdmissionsManagerClient({
   allowOpenClose?: boolean;
 }) {
   const [items, setItems] = useState<AdmissionItem[]>([]);
+  const [completedList, setCompletedList] = useState<CompletedAdmissionItem[]>([]);
+  const [sectionTab, setSectionTab] = useState<"completed" | "enquiries">("completed");
+  const [completedFilter, setCompletedFilter] = useState<"ALL" | "NEW" | "READM">("ALL");
   const [actor, setActor] = useState<ActorInfo | null>(null);
   const [admissionsOpen, setAdmissionsOpen] = useState(initialAdmissionsOpen);
   const [togglingOpen, setTogglingOpen] = useState(false);
@@ -91,6 +115,7 @@ export function AdmissionsManagerClient({
         return;
       }
       setItems(data.enquiries || []);
+      setCompletedList(Array.isArray(data.completedAdmissions) ? data.completedAdmissions : []);
       setActor(data.actor || null);
       if (typeof data.admissionsOpen === "boolean") {
         setAdmissionsOpen(data.admissionsOpen);
@@ -223,15 +248,34 @@ export function AdmissionsManagerClient({
   }
 
   const counts = useMemo(() => {
+    const newAdm = completedList.filter((c) => c.isNewAdmission).length;
+    const reAdm = completedList.filter((c) => !c.isNewAdmission).length;
     return {
       total: items.length,
+      completedTotal: completedList.length,
+      newAdm,
+      reAdm,
       pending: items.filter((i) => i.status === "New" || i.status === "Contacted")
         .length,
       approved: items.filter((i) => i.status === "Approved").length,
       rejected: items.filter((i) => i.status === "Rejected").length,
       transport: items.filter((i) => i.transportNeeded).length,
     };
-  }, [items]);
+  }, [items, completedList]);
+
+  const filteredCompleted = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return completedList.filter((c) => {
+      if (completedFilter === "NEW" && !c.isNewAdmission) return false;
+      if (completedFilter === "READM" && c.isNewAdmission) return false;
+      if (q) {
+        const hay =
+          `${c.studentName} ${c.fatherName} ${c.referenceId} ${c.currentClass} ${c.receiptNo}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [completedList, completedFilter, search]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -309,41 +353,67 @@ export function AdmissionsManagerClient({
           )}
         </div>
 
-        {/* Clean 4-Column KPI Divider Strip */}
+        {/* Clean 4-Column KPI Divider Strip (Completed Admissions + Online Requests) */}
         <div className="mt-3.5 grid grid-cols-4 divide-x divide-white/15 rounded-2xl border border-white/12 bg-white/8 py-2.5 text-center">
           <div className="px-1">
             <p className="whitespace-nowrap text-[9.5px] font-bold text-slate-300 uppercase">
-              Total
+              Total Adm
             </p>
             <p className="font-heading mt-0.5 text-base font-extrabold text-white sm:text-lg">
-              {counts.total}
+              {counts.completedTotal}
+            </p>
+          </div>
+          <div className="px-1">
+            <p className="whitespace-nowrap text-[9.5px] font-bold text-emerald-300 uppercase">
+              New Adm
+            </p>
+            <p className="font-heading mt-0.5 text-base font-extrabold text-emerald-300 sm:text-lg">
+              {counts.newAdm}
+            </p>
+          </div>
+          <div className="px-1">
+            <p className="whitespace-nowrap text-[9.5px] font-bold text-sky-300 uppercase">
+              Re-Adm
+            </p>
+            <p className="font-heading mt-0.5 text-base font-extrabold text-sky-300 sm:text-lg">
+              {counts.reAdm}
             </p>
           </div>
           <div className="px-1">
             <p className="whitespace-nowrap text-[9.5px] font-bold text-amber-300 uppercase">
-              Pending
+              Pending Req
             </p>
             <p className="font-heading mt-0.5 text-base font-extrabold text-amber-300 sm:text-lg">
               {counts.pending}
             </p>
           </div>
-          <div className="px-1">
-            <p className="whitespace-nowrap text-[9.5px] font-bold text-emerald-300 uppercase">
-              Approved
-            </p>
-            <p className="font-heading mt-0.5 text-base font-extrabold text-emerald-300 sm:text-lg">
-              {counts.approved}
-            </p>
-          </div>
-          <div className="px-1">
-            <p className="whitespace-nowrap text-[9.5px] font-bold text-sky-300 uppercase">
-              Van Req
-            </p>
-            <p className="font-heading mt-0.5 text-base font-extrabold text-sky-300 sm:text-lg">
-              {counts.transport}
-            </p>
-          </div>
         </div>
+      </div>
+
+      {/* Clean 2-Section Switcher: Completed Admissions (Fee Desk) vs Online Requests */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+        <button
+          type="button"
+          onClick={() => setSectionTab("completed")}
+          className={`h-9 rounded-xl px-2 text-xs font-extrabold transition-colors ${
+            sectionTab === "completed"
+              ? "bg-[#0F2942] text-amber-300 shadow-xs"
+              : "text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          Admissions ({counts.completedTotal})
+        </button>
+        <button
+          type="button"
+          onClick={() => setSectionTab("enquiries")}
+          className={`h-9 rounded-xl px-2 text-xs font-extrabold transition-colors ${
+            sectionTab === "enquiries"
+              ? "bg-[#0F2942] text-amber-300 shadow-xs"
+              : "text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          Online Requests ({counts.total})
+        </button>
       </div>
 
       {banner && (
@@ -360,6 +430,123 @@ export function AdmissionsManagerClient({
         </div>
       )}
 
+      {sectionTab === "completed" ? (
+        <div className="space-y-3">
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+              {(
+                [
+                  { key: "ALL", label: `All (${counts.completedTotal})` },
+                  { key: "NEW", label: `New (${counts.newAdm})` },
+                  { key: "READM", label: `Re-Adm (${counts.reAdm})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setCompletedFilter(tab.key)}
+                  className={`rounded-lg px-2.5 py-1.5 text-center text-[11px] font-extrabold whitespace-nowrap transition-colors sm:text-xs ${
+                    completedFilter === tab.key
+                      ? "bg-[#0F2942] text-amber-300"
+                      : "text-slate-600 hover:bg-white"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search student, ID, class..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942] focus:bg-white"
+              />
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 rounded-3xl border border-slate-200 bg-white p-10 text-xs font-semibold text-slate-500">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading admissions...
+            </div>
+          ) : filteredCompleted.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                <UserPlus className="h-5 w-5" />
+              </div>
+              <p className="font-heading mt-2.5 text-sm font-extrabold text-[#0F2942]">
+                No completed admissions recorded yet
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                New Admissions &amp; Re-Admissions recorded from the Fee Desk appear here automatically.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {filteredCompleted.map((c) => (
+                <div
+                  key={c.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-heading text-sm font-extrabold text-[#0F2942]">
+                          {c.studentName}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                            c.isNewAdmission
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-slate-100 text-[#0F2942]"
+                          }`}
+                        >
+                          {c.isNewAdmission ? "New Admission" : "Re-Admission"}
+                        </span>
+                        {c.photoPending && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                            Photo Pending
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+                        {c.referenceId} • Class {c.currentClass}
+                        {c.fatherName ? ` • S/o ${c.fatherName}` : ""}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-[10.5px] font-bold text-slate-400">
+                      {formatDateDMY(c.paymentDate)}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 text-[11px]">
+                    <span className="rounded-lg bg-emerald-50 px-2 py-1 font-extrabold text-emerald-800">
+                      Adm Paid: ₹{Math.round(c.paidAmount).toLocaleString("en-IN")}
+                      {c.dueAmount > 0
+                        ? ` (Due ₹${Math.round(c.dueAmount).toLocaleString("en-IN")})`
+                        : ""}
+                    </span>
+                    {c.monthlyTotal !== null && (
+                      <span className="rounded-lg bg-[#0F2942]/8 px-2 py-1 font-extrabold text-[#0F2942]">
+                        Monthly: ₹{Math.round(c.monthlyTotal).toLocaleString("en-IN")}/mo
+                      </span>
+                    )}
+                    {c.receiptNo && (
+                      <span className="ml-auto font-mono text-[10.5px] font-bold text-slate-400">
+                        {c.receiptNo}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
       {/* Filter & Search Bar — Crisp Evenly-Spaced Single-Row Buttons */}
       <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center justify-between gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1 sm:justify-start">
@@ -606,6 +793,8 @@ export function AdmissionsManagerClient({
             </div>
           ))}
         </div>
+      )}
+        </>
       )}
     </div>
   );
