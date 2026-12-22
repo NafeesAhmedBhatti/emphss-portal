@@ -571,6 +571,7 @@ export async function POST(request: Request) {
   const effectiveDirectMonth = directMonth || billingMonthsArr[0] || "";
   const isPreviousBalance = effectiveDirectMonth === "PREVIOUS-BALANCE";
   const isAdmissionFee = effectiveDirectMonth === "ADMISSION-FEE";
+  const isNewAdmission = Boolean(body?.isNewAdmission);
 
   if (
     !targetBill &&
@@ -625,6 +626,7 @@ export async function POST(request: Request) {
             studentNameSnapshot: stu.studentName,
             referenceIdSnapshot: stu.referenceId,
             classSnapshot: stu.currentClass,
+            isNewAdmission: isAdmissionFee && isNewAdmission,
             createdBy: access.actor.actorName,
           },
         });
@@ -659,9 +661,11 @@ export async function POST(request: Request) {
 
   if (!targetBill && manualStudent && typeof manualStudent === "object") {
     const mName = String(manualStudent.studentName || "").trim();
+    const mFather = String(manualStudent.fatherName || "").trim();
     const mClass = String(manualStudent.currentClass || "").trim();
     const mMonth =
       String(manualStudent.billingMonth || "").trim() || paymentDate.slice(0, 7);
+    const manualIsNewAdm = mMonth === "ADMISSION-FEE" && isNewAdmission;
     if (!mName || !mClass) {
       return privateJson(
         { error: "Please enter Student Name and Class for manual payment." },
@@ -679,8 +683,10 @@ export async function POST(request: Request) {
         totalAmount: amount,
         status: "PAID",
         studentNameSnapshot: mName,
-        referenceIdSnapshot: "UNREGISTERED",
+        fatherNameSnapshot: mFather,
+        referenceIdSnapshot: manualIsNewAdm ? "NEW-ADMISSION" : "UNREGISTERED",
         classSnapshot: mClass,
+        isNewAdmission: manualIsNewAdm,
         createdBy: access.actor.actorName,
       },
     });
@@ -780,6 +786,9 @@ export async function POST(request: Request) {
     where: { id: targetBill.id },
     data: {
       status: newStatus,
+      ...(targetBill.billingMonth === "ADMISSION-FEE" && isNewAdmission
+        ? { isNewAdmission: true }
+        : {}),
       ...(concessionAmount > 0
         ? {
             concessionAmount: updatedConcession,
@@ -789,6 +798,23 @@ export async function POST(request: Request) {
         : {}),
     },
   });
+
+  // If Aqib Sir / Admin marked a Registered Student's Admission Fee as "New Admission",
+  // sync Student.isNewAdmission = true so Student Strength -> New updates automatically!
+  if (
+    targetBill.billingMonth === "ADMISSION-FEE" &&
+    isNewAdmission &&
+    !targetBill.studentId.startsWith("manual_")
+  ) {
+    try {
+      await prisma.student.updateMany({
+        where: { id: targetBill.studentId },
+        data: { isNewAdmission: true },
+      });
+    } catch {
+      // ignore if student id not found
+    }
+  }
 
   return privateJson(
     {

@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v112 (Smooth Mobile Scroll & Clean Wings UI)
-const SW_VERSION = "emphss-pwa-v112";
-const STATIC_CACHE = "emphss-static-v112";
+// EMPHSS Official PWA & Push Service Worker — Version v113 (Fee Desk Admission Type & Clean Registration Form)
+const SW_VERSION = "emphss-pwa-v113";
+const STATIC_CACHE = "emphss-static-v113";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

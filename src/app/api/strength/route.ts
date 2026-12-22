@@ -43,8 +43,15 @@ export async function GET() {
 
   // Strictly track ONLY genuine School Exits (exitCategory = "LEFT_SCHOOL")
   // PLUS any officially Issued Transfer Certificates (TC) — deduplicated by referenceId!
-  const [activeStudents, passedOutCount, leftSchoolLogs, issuedTcRequests, admissions] =
-    await Promise.all([
+  // And for New Admissions: scan Students (isNewAdmission), Fee Desk New Admissions (FeeBill), and Online Enquiries!
+  const [
+    activeStudents,
+    passedOutCount,
+    leftSchoolLogs,
+    issuedTcRequests,
+    feeDeskNewAdmissions,
+    admissions,
+  ] = await Promise.all([
       prisma.student.findMany({
         where: { status: "Active" },
         select: {
@@ -84,6 +91,21 @@ export async function GET() {
           reviewedBy: true,
           reviewedAt: true,
           updatedAt: true,
+        },
+      }),
+      prisma.feeBill.findMany({
+        where: { billingMonth: "ADMISSION-FEE", isNewAdmission: true },
+        orderBy: { createdAt: "desc" },
+        take: 150,
+        select: {
+          id: true,
+          studentId: true,
+          sessionYear: true,
+          studentNameSnapshot: true,
+          fatherNameSnapshot: true,
+          referenceIdSnapshot: true,
+          classSnapshot: true,
+          createdAt: true,
         },
       }),
       prisma.admissionEnquiry.findMany({
@@ -230,8 +252,56 @@ export async function GET() {
     };
   }).filter((c) => c.active > 0 || c.left > 0);
 
+  // Deduplicate Fee-Desk New Admissions (registered or unregistered) against Student rows
+  const seenNewStuIds = new Set(
+    activeStudents.filter((s) => s.isNewAdmission).map((s) => s.id)
+  );
+  const seenNewNameKeys = new Set(
+    activeStudents
+      .filter((s) => s.isNewAdmission)
+      .map(
+        (s) =>
+          `${s.studentName.trim().toLowerCase()}__${s.currentClass.trim().toLowerCase()}`
+      )
+  );
+  const feeDeskEntries: Array<{
+    id: string;
+    enquiryNo: string;
+    sessionYear: string;
+    studentName: string;
+    fatherName: string;
+    applyingClass: string;
+    transportNeeded: boolean;
+    status: string;
+    createdAt: string;
+  }> = [];
+
+  for (const fb of feeDeskNewAdmissions) {
+    if (!fb.studentId.startsWith("manual_") && seenNewStuIds.has(fb.studentId)) {
+      continue;
+    }
+    const nameKey = `${fb.studentNameSnapshot.trim().toLowerCase()}__${fb.classSnapshot.trim().toLowerCase()}`;
+    if (seenNewNameKeys.has(nameKey)) continue;
+    seenNewNameKeys.add(nameKey);
+    feeDeskEntries.push({
+      id: `fee-adm-${fb.id}`,
+      enquiryNo:
+        fb.referenceIdSnapshot && fb.referenceIdSnapshot !== "UNREGISTERED"
+          ? fb.referenceIdSnapshot
+          : "FEE-ADMISSION",
+      sessionYear: fb.sessionYear || activeSession,
+      studentName: fb.studentNameSnapshot,
+      fatherName: fb.fatherNameSnapshot || "Recorded at Fee Desk",
+      applyingClass: fb.classSnapshot,
+      transportNeeded: false,
+      status: "Approved",
+      createdAt: fb.createdAt.toISOString(),
+    });
+  }
+
   const combinedAdmissions = [
     ...newAdmissionStudents,
+    ...feeDeskEntries,
     ...admissions.map((a) => ({
       ...a,
       createdAt: a.createdAt.toISOString(),

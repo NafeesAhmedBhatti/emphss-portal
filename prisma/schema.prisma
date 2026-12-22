@@ -373,8 +373,10 @@ model FeeBill {
   concessionNote      String?
   status              String   @default("UNPAID") // "UNPAID" | "PARTIAL" | "PAID"
   studentNameSnapshot String
+  fatherNameSnapshot  String   @default("")
   referenceIdSnapshot String
   classSnapshot       String
+  isNewAdmission      Boolean  @default(false)
   createdBy           String
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt

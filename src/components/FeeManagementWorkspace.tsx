@@ -301,6 +301,7 @@ export function FeeManagementWorkspace({
   const [monthDropdownOpen, setMonthDropdownOpen] = useState(false);
   const monthDropdownRef = useRef<HTMLDivElement | null>(null);
   const [feeKind, setFeeKind] = useState<"current" | "admission" | "previous">("current");
+  const [admissionCategory, setAdmissionCategory] = useState<"existing" | "new">("existing");
   const [payEntryMode, setPayEntryMode] = useState<"bill" | "manual">("bill");
   const [payBillId] = useState("");
   const [manualName, setManualName] = useState("");
@@ -474,11 +475,17 @@ export function FeeManagementWorkspace({
       payEntryMode === "manual"
         ? {
             sessionYear: feeSession,
+            isNewAdmission: feeKind === "admission" && admissionCategory === "new",
             manualStudent: {
               studentName: manualName.trim(),
               fatherName: manualFather.trim(),
               currentClass: manualClass.trim(),
-              billingMonth: manualMonth,
+              billingMonth:
+                feeKind === "admission"
+                  ? "ADMISSION-FEE"
+                  : feeKind === "previous"
+                  ? "PREVIOUS-BALANCE"
+                  : manualMonth,
             },
             amount: Number(payAmount),
             paymentMode: payMode,
@@ -488,6 +495,7 @@ export function FeeManagementWorkspace({
         : {
             studentId: selectedStudentId,
             sessionYear: feeSession,
+            isNewAdmission: feeKind === "admission" && admissionCategory === "new",
             billingMonth:
               feeKind === "previous"
                 ? "PREVIOUS-BALANCE"
@@ -538,6 +546,7 @@ export function FeeManagementWorkspace({
     setConcessionAmount("");
     setConcessionMonth("");
     setConcessionNote("");
+    setAdmissionCategory("existing");
     if (payEntryMode === "manual") {
       setManualName("");
       setManualFather("");
@@ -1097,6 +1106,44 @@ export function FeeManagementWorkspace({
                           </div>
                         </Field>
 
+                        {feeKind === "admission" && (
+                          <Field
+                            label="4. Admission Type *"
+                            hint="New Student Admission automatically counts in Student Strength → New"
+                          >
+                            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                              <button
+                                type="button"
+                                onClick={() => setAdmissionCategory("existing")}
+                                className={`min-h-10 rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
+                                  admissionCategory === "existing"
+                                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                                    : "text-slate-600 hover:bg-white"
+                                }`}
+                              >
+                                Existing Student
+                                <span className="block text-[10px] font-semibold opacity-80">
+                                  Re-Admission
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setAdmissionCategory("new")}
+                                className={`min-h-10 rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
+                                  admissionCategory === "new"
+                                    ? "bg-emerald-700 text-white shadow-2xs"
+                                    : "text-slate-600 hover:bg-white"
+                                }`}
+                              >
+                                New Admission
+                                <span className="block text-[10px] font-semibold opacity-80">
+                                  New to EMPHSS
+                                </span>
+                              </button>
+                            </div>
+                          </Field>
+                        )}
+
                         {feeKind === "current" && (
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <Field label="4. Session">
@@ -1218,55 +1265,145 @@ export function FeeManagementWorkspace({
                         )}
                       </>
                     ) : (
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <Field label="Student Name *">
-                          <input
-                            type="text"
-                            required
-                            value={manualName}
-                            onChange={(e) => setManualName(e.target.value)}
-                            placeholder="Full name"
-                            className={INPUT_CLS}
-                          />
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <Field label="Student Name *">
+                            <input
+                              type="text"
+                              required
+                              value={manualName}
+                              onChange={(e) => setManualName(e.target.value)}
+                              placeholder="Full name"
+                              className={INPUT_CLS}
+                            />
+                          </Field>
+                          <Field label="Father's Name">
+                            <input
+                              type="text"
+                              value={manualFather}
+                              onChange={(e) => setManualFather(e.target.value)}
+                              placeholder="Father's name"
+                              className={INPUT_CLS}
+                            />
+                          </Field>
+                          <Field label="Class *">
+                            <input
+                              type="text"
+                              required
+                              value={manualClass}
+                              onChange={(e) => setManualClass(e.target.value)}
+                              placeholder="e.g. 8th"
+                              className={INPUT_CLS}
+                            />
+                          </Field>
+                          <Field label="Session *">
+                            <CustomSelect
+                              ariaLabel="Session"
+                              value={feeSession}
+                              onChange={(val) => {
+                                setFeeSession(val);
+                                setManualMonth(getMonthsForSession(val)[0].value);
+                              }}
+                              options={FEE_SESSIONS}
+                            />
+                          </Field>
+                        </div>
+
+                        <Field label="Which fee?">
+                          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                            <button
+                              type="button"
+                              onClick={() => setFeeKind("current")}
+                              className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
+                                feeKind === "current"
+                                  ? "bg-[#0F2942] text-amber-300"
+                                  : "text-slate-600 hover:bg-white"
+                              }`}
+                            >
+                              Session Fee
+                              <span className="block text-[10px] font-semibold opacity-80">
+                                Monthly
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFeeKind("admission")}
+                              className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
+                                feeKind === "admission"
+                                  ? "bg-emerald-700 text-white"
+                                  : "text-slate-600 hover:bg-white"
+                              }`}
+                            >
+                              Admission
+                              <span className="block text-[10px] font-semibold opacity-80">
+                                One-time
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFeeKind("previous")}
+                              className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
+                                feeKind === "previous"
+                                  ? "bg-amber-500 text-[#0F2942]"
+                                  : "text-slate-600 hover:bg-white"
+                              }`}
+                            >
+                              Old Balance
+                              <span className="block text-[10px] font-semibold opacity-80">
+                                Arrears
+                              </span>
+                            </button>
+                          </div>
                         </Field>
-                        <Field label="Father's Name">
-                          <input
-                            type="text"
-                            value={manualFather}
-                            onChange={(e) => setManualFather(e.target.value)}
-                            placeholder="Father's name"
-                            className={INPUT_CLS}
-                          />
-                        </Field>
-                        <Field label="Class *">
-                          <input
-                            type="text"
-                            required
-                            value={manualClass}
-                            onChange={(e) => setManualClass(e.target.value)}
-                            placeholder="e.g. 8th"
-                            className={INPUT_CLS}
-                          />
-                        </Field>
-                        <Field label="Session *">
-                          <CustomSelect
-                            ariaLabel="Session"
-                            value={feeSession}
-                            onChange={(val) => {
-                              setFeeSession(val);
-                              setManualMonth(getMonthsForSession(val)[0].value);
-                            }}
-                            options={FEE_SESSIONS}
-                          />
-                        </Field>
-                        <Field label="Fee Month *">
-                          <CustomSelect
-                            ariaLabel="Fee Month"
-                            value={manualMonth}
-                            onChange={setManualMonth}
-                            options={sessionMonths}
-                          />
-                        </Field>
+
+                        {feeKind === "admission" && (
+                          <Field
+                            label="Admission Type *"
+                            hint="Unregistered students can still be Existing EMPHSS students — choose New Admission only for fresh entrants"
+                          >
+                            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                              <button
+                                type="button"
+                                onClick={() => setAdmissionCategory("existing")}
+                                className={`min-h-10 rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
+                                  admissionCategory === "existing"
+                                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                                    : "text-slate-600 hover:bg-white"
+                                }`}
+                              >
+                                Existing Student
+                                <span className="block text-[10px] font-semibold opacity-80">
+                                  Not on portal yet
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setAdmissionCategory("new")}
+                                className={`min-h-10 rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
+                                  admissionCategory === "new"
+                                    ? "bg-emerald-700 text-white shadow-2xs"
+                                    : "text-slate-600 hover:bg-white"
+                                }`}
+                              >
+                                New Admission
+                                <span className="block text-[10px] font-semibold opacity-80">
+                                  New to EMPHSS
+                                </span>
+                              </button>
+                            </div>
+                          </Field>
+                        )}
+
+                        {feeKind === "current" && (
+                          <Field label="Fee Month *">
+                            <CustomSelect
+                              ariaLabel="Fee Month"
+                              value={manualMonth}
+                              onChange={setManualMonth}
+                              options={sessionMonths}
+                            />
+                          </Field>
+                        )}
                       </div>
                     )}
 
