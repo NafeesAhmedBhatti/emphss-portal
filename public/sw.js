@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v121 (Full Royal Navy & Metallic Gold VIP Teacher ID Card)
-const SW_VERSION = "emphss-pwa-v121";
-const STATIC_CACHE = "emphss-static-v121";
+// EMPHSS Official PWA & Push Service Worker — Version v122 (Clean Staff Performance Redesign + Published-Only Results + Support Staff Late Entries)
+const SW_VERSION = "emphss-pwa-v122";
+const STATIC_CACHE = "emphss-static-v122";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

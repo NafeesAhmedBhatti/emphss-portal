@@ -45,11 +45,19 @@ interface TodayStaffEvent {
 interface TodayData {
   date: string;
   totalTeachers: number;
+  totalTeachingAndOffice?: number;
+  totalSupportStaff?: number;
   presentCount: number;
   absent: TodayStaffEvent[];
   late?: TodayStaffEvent[];
   early?: TodayStaffEvent[];
   lateOrHalf?: TodayStaffEvent[];
+  supportStaff?: {
+    id: string;
+    fullName: string;
+    staffCode: string;
+    staffType: string;
+  }[];
   pendingLeaves: {
     id: string;
     teacherName: string;
@@ -1448,7 +1456,7 @@ export function SchoolMonitoringTab({
         </div>
       )}
 
-      {/* 1-Tap Staff Attendance Entry Modal */}
+      {/* 1-Tap Staff Attendance Entry Modal (Teachers, Office, Drivers & Peons) */}
       <QuickStaffEntryModal
         open={staffEntryOpen}
         onClose={() => setStaffEntryOpen(false)}
@@ -1458,6 +1466,7 @@ export function SchoolMonitoringTab({
           teacherCode: t.teacherCode,
           roleSummary: t.roleSummary,
         }))}
+        supportStaff={today?.supportStaff || []}
         onSaved={() => loadToday(true)}
       />
 

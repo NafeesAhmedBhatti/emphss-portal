@@ -82,11 +82,29 @@ export type PerformanceTier =
   | "Satisfactory"
   | "Needs Attention";
 
+export type StaffPerformanceCategory = "Teaching" | "Admin" | "Support";
+
+export type PerformanceEvaluationBasis =
+  | "COMBINED"
+  | "PUNCTUALITY_AWAITING_EXAMS"
+  | "PUNCTUALITY_ADMIN"
+  | "PUNCTUALITY_SUPPORT";
+
+export interface PerformanceSupportStaffInput {
+  id: string;
+  staffCode: string;
+  fullName: string;
+  staffType: string;
+  isActive: boolean;
+}
+
 export interface TeacherPerformanceSummary {
   teacherId: string;
   teacherCode: string;
   fullName: string;
   roleSummary: string;
+  staffCategory: StaffPerformanceCategory;
+  evaluationBasis: PerformanceEvaluationBasis;
   classesTaught: string;
   formTeacherClass: string | null;
   subjects: string;
@@ -127,8 +145,13 @@ export interface SchoolPerformanceOverview {
   currentSession: string;
   totalTeachers: number;
   teachingStaffCount: number;
+  adminStaffCount: number;
+  supportStaffCount: number;
   evaluatedWithResultsCount: number;
+  awaitingExamCount: number;
   avgPunctualityScore: number;
+  totalLeavesCount: number;
+  totalLateEarlyCount: number;
   avgResultPassPct: number | null;
   avgResultAvgPct: number | null;
   avgOverallScore: number;
@@ -319,6 +342,7 @@ function inferAcademicStaff(teacher: PerformanceTeacherInput): boolean {
  */
 export function computeTeachersPerformance(params: {
   teachers: PerformanceTeacherInput[];
+  supportStaff?: PerformanceSupportStaffInput[];
   leaves: PerformanceLeaveInput[];
   adjustments: PerformanceAdjustmentInput[];
   awardRolls: PerformanceAwardRollInput[];
@@ -328,7 +352,15 @@ export function computeTeachersPerformance(params: {
   teachers: TeacherPerformanceSummary[];
   overview: SchoolPerformanceOverview;
 } {
-  const { teachers, leaves, adjustments, awardRolls, billingMonth, currentSession } = params;
+  const {
+    teachers,
+    supportStaff = [],
+    leaves,
+    adjustments,
+    awardRolls,
+    billingMonth,
+    currentSession,
+  } = params;
   const daysInMonth = getDaysInMonth(billingMonth);
 
   // Pre-group leaves & adjustments by teacherId for O(1) lookup
@@ -347,9 +379,9 @@ export function computeTeachersPerformance(params: {
     adjByTeacher.set(adj.teacherId, arr);
   }
 
-  // Pre-parse AwardRolls once (no Homework involved)
+  // Pre-parse PUBLISHED AwardRolls ONLY (Draft rolls and Homework are strictly excluded)
   const parsedRolls = awardRolls
-    .filter((r) => !currentSession || r.session === currentSession)
+    .filter((r) => r.isPublished && (!currentSession || r.session === currentSession))
     .map((r) => {
       const subjects = safeParseJson<string[]>(r.subjectsJson, []);
       const marks = safeParseJson<Record<string, Record<string, string>>>(
@@ -561,12 +593,22 @@ export function computeTeachersPerformance(params: {
         : punctualityScore;
 
     const isAcademicStaff = inferAcademicStaff(teacher) || hasExamData;
+    const staffCategory: StaffPerformanceCategory = isAcademicStaff
+      ? "Teaching"
+      : "Admin";
+    const evaluationBasis: PerformanceEvaluationBasis = hasExamData
+      ? "COMBINED"
+      : isAcademicStaff
+        ? "PUNCTUALITY_AWAITING_EXAMS"
+        : "PUNCTUALITY_ADMIN";
 
     return {
       teacherId: teacher.id,
       teacherCode: teacher.teacherCode,
       fullName: teacher.fullName,
       roleSummary: teacher.roleSummary,
+      staffCategory,
+      evaluationBasis,
       classesTaught: teacher.classesTaught,
       formTeacherClass: teacher.formTeacherClass,
       subjects: teacher.subjects,
@@ -597,27 +639,159 @@ export function computeTeachersPerformance(params: {
     };
   });
 
-  // Sort evaluated teachers first, then by overall score, then teaching staff, then alphabetically
-  summaries.sort((a, b) => {
+  const supportSummaries: TeacherPerformanceSummary[] = supportStaff.map((s) => {
+    const tAdjs = adjByTeacher.get(s.id) || [];
+    const emptyApproved = new Set<string>();
+    const extraFullDays = countUniqueManualFullDaysInMonth(
+      tAdjs,
+      emptyApproved,
+      billingMonth
+    );
+    const totalFullDayLeaves = extraFullDays;
+
+    let lateCount = 0;
+    let earlyCount = 0;
+    let missedMinutes = 0;
+    const punctualityEvents: PunctualityEventDetail[] = [];
+
+    const seenManualDates = new Set<string>();
+    for (const adj of tAdjs) {
+      if (adj.kind === "FULL_DAY") {
+        if (!seenManualDates.has(adj.entryDate)) {
+          seenManualDates.add(adj.entryDate);
+          punctualityEvents.push({
+            id: adj.id,
+            date: adj.entryDate,
+            kind: "MANUAL_LEAVE",
+            label: "Full-Day Absence",
+            detail: adj.note || "Marked absent in register",
+            missedMinutes: adj.missedMinutes || 0,
+          });
+        }
+      } else if (adj.kind === "LATE_ENTRY") {
+        lateCount += 1;
+        missedMinutes += Math.max(0, adj.missedMinutes || 0);
+        punctualityEvents.push({
+          id: adj.id,
+          date: adj.entryDate,
+          kind: "LATE_ENTRY",
+          label: "Late Arrival",
+          detail: adj.departureTime
+            ? `Arrived at ${adj.departureTime}${adj.missedMinutes ? ` (${adj.missedMinutes}m missed)` : ""}`
+            : adj.note || "Late entry logged",
+          missedMinutes: Math.max(0, adj.missedMinutes || 0),
+        });
+      } else if (adj.kind === "HALF_DAY") {
+        earlyCount += 1;
+        missedMinutes += Math.max(0, adj.missedMinutes || 0);
+        punctualityEvents.push({
+          id: adj.id,
+          date: adj.entryDate,
+          kind: "HALF_DAY",
+          label: "Early Departure",
+          detail: adj.departureTime
+            ? `Left at ${adj.departureTime}${adj.missedMinutes ? ` (${adj.missedMinutes}m missed)` : ""}`
+            : adj.note || "Half-day logged",
+          missedMinutes: Math.max(0, adj.missedMinutes || 0),
+        });
+      }
+    }
+
+    punctualityEvents.sort((a, b) => b.date.localeCompare(a.date));
+
+    const punctualityScore = computePunctualityScore({
+      totalFullDayLeaves,
+      lateCount,
+      earlyCount,
+      missedMinutes,
+    });
+
+    const roleLabel =
+      s.staffType === "Driver"
+        ? "School Bus Driver"
+        : s.staffType === "Peon"
+          ? "School Peon / Helper"
+          : `Support Staff (${s.staffType || "Other"})`;
+
+    return {
+      teacherId: s.id,
+      teacherCode: s.staffCode,
+      fullName: s.fullName,
+      roleSummary: roleLabel,
+      staffCategory: "Support",
+      evaluationBasis: "PUNCTUALITY_SUPPORT",
+      classesTaught: "School Operations & Support",
+      formTeacherClass: null,
+      subjects: "",
+      normalizedSubjects: [],
+      hasPhoto: false,
+      isAcademicStaff: false,
+      billingMonth,
+      daysInMonth,
+      approvedLeaveDays: 0,
+      extraFullDays,
+      totalFullDayLeaves,
+      lateCount,
+      earlyCount,
+      missedMinutes,
+      punctualityScore,
+      punctualityEvents,
+      hasExamData: false,
+      examsEvaluated: 0,
+      totalStudentsAppeared: 0,
+      totalPassed: 0,
+      totalDistinctions: 0,
+      resultPassPct: null,
+      resultAvgPct: null,
+      academicScore: null,
+      subjectResults: [],
+      overallScore: punctualityScore,
+      tier: getPerformanceTier(punctualityScore),
+    };
+  });
+
+  const allSummaries = [...summaries, ...supportSummaries];
+
+  const categoryPriority: Record<StaffPerformanceCategory, number> = {
+    Teaching: 0,
+    Admin: 1,
+    Support: 2,
+  };
+
+  // Sort evaluated teachers first, then by category priority, then by overall score, then alphabetically
+  allSummaries.sort((a, b) => {
     if (Number(b.hasExamData) !== Number(a.hasExamData)) {
       return Number(b.hasExamData) - Number(a.hasExamData);
     }
-    if (b.overallScore !== a.overallScore) return b.overallScore - a.overallScore;
-    if (Number(b.isAcademicStaff) !== Number(a.isAcademicStaff)) {
-      return Number(b.isAcademicStaff) - Number(a.isAcademicStaff);
+    if (categoryPriority[a.staffCategory] !== categoryPriority[b.staffCategory]) {
+      return categoryPriority[a.staffCategory] - categoryPriority[b.staffCategory];
     }
+    if (b.overallScore !== a.overallScore) return b.overallScore - a.overallScore;
     return a.fullName.localeCompare(b.fullName);
   });
 
-  const teachingStaff = summaries.filter((s) => s.isAcademicStaff);
-  const withResults = summaries.filter((s) => s.hasExamData);
+  const teachingStaff = allSummaries.filter((s) => s.staffCategory === "Teaching");
+  const adminStaff = allSummaries.filter((s) => s.staffCategory === "Admin");
+  const supportStaffRows = allSummaries.filter((s) => s.staffCategory === "Support");
+  const withResults = allSummaries.filter((s) => s.hasExamData);
+  const awaitingExamCount = teachingStaff.filter((s) => !s.hasExamData).length;
 
   const avgPunctualityScore =
-    summaries.length > 0
+    allSummaries.length > 0
       ? Math.round(
-          summaries.reduce((acc, s) => acc + s.punctualityScore, 0) / summaries.length
+          allSummaries.reduce((acc, s) => acc + s.punctualityScore, 0) /
+            allSummaries.length
         )
       : 100;
+
+  const totalLeavesCount = allSummaries.reduce(
+    (acc, s) => acc + s.totalFullDayLeaves,
+    0
+  );
+  const totalLateEarlyCount = allSummaries.reduce(
+    (acc, s) => acc + s.lateCount + s.earlyCount,
+    0
+  );
 
   const avgResultPassPct =
     withResults.length > 0
@@ -638,9 +812,10 @@ export function computeTeachersPerformance(params: {
       : null;
 
   const avgOverallScore =
-    summaries.length > 0
+    allSummaries.length > 0
       ? Math.round(
-          summaries.reduce((acc, s) => acc + s.overallScore, 0) / summaries.length
+          allSummaries.reduce((acc, s) => acc + s.overallScore, 0) /
+            allSummaries.length
         )
       : 100;
 
@@ -650,23 +825,29 @@ export function computeTeachersPerformance(params: {
     Satisfactory: 0,
     "Needs Attention": 0,
   };
-  for (const s of summaries) {
+  for (const s of allSummaries) {
     tierCounts[s.tier] += 1;
   }
 
   return {
-    teachers: summaries,
+    teachers: allSummaries,
     overview: {
       billingMonth,
       currentSession,
-      totalTeachers: summaries.length,
+      totalTeachers: allSummaries.length,
       teachingStaffCount: teachingStaff.length,
+      adminStaffCount: adminStaff.length,
+      supportStaffCount: supportStaffRows.length,
       evaluatedWithResultsCount: withResults.length,
+      awaitingExamCount,
       avgPunctualityScore,
+      totalLeavesCount,
+      totalLateEarlyCount,
       avgResultPassPct,
       avgResultAvgPct,
       avgOverallScore,
-      perfectPunctualityCount: summaries.filter((s) => s.punctualityScore === 100).length,
+      perfectPunctualityCount: allSummaries.filter((s) => s.punctualityScore === 100)
+        .length,
       tierCounts,
     },
   };

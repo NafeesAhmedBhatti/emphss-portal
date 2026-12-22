@@ -38,30 +38,46 @@ export async function GET(request: Request) {
     return privateJson(todayCache.payload);
   }
 
-  const [teachers, approvedLeaves, adjustments, pendingLeaves, pendingStudentsCount] =
-    await Promise.all([
-      prisma.teacher.findMany({
-        where: { isActive: true },
-        select: { id: true, fullName: true },
-      }),
-      prisma.teacherLeave.findMany({
-        where: { status: "Approved", fromDate: { lte: date }, toDate: { gte: date } },
-        select: { teacherId: true, teacherName: true, leaveType: true, totalDays: true },
-      }),
-      prisma.teacherSalaryAdjustment.findMany({
-        where: { entryDate: date, kind: { in: ["FULL_DAY", "LATE_ENTRY", "HALF_DAY"] } },
-        select: { teacherId: true, kind: true, departureTime: true },
-      }),
-      prisma.teacherLeave.findMany({
-        where: { status: "Pending" },
-        orderBy: { createdAt: "desc" },
-        take: 20,
-        select: { id: true, teacherName: true, leaveType: true, fromDate: true, toDate: true },
-      }),
-      prisma.student.count({ where: { status: "Pending" } }),
-    ]);
+  const [
+    teachers,
+    supportStaff,
+    approvedLeaves,
+    adjustments,
+    pendingLeaves,
+    pendingStudentsCount,
+  ] = await Promise.all([
+    prisma.teacher.findMany({
+      where: { isActive: true },
+      select: { id: true, fullName: true },
+    }),
+    prisma.supportStaff.findMany({
+      where: { isActive: true },
+      orderBy: { fullName: "asc" },
+      select: { id: true, fullName: true, staffCode: true, staffType: true },
+    }),
+    prisma.teacherLeave.findMany({
+      where: { status: "Approved", fromDate: { lte: date }, toDate: { gte: date } },
+      select: { teacherId: true, teacherName: true, leaveType: true, totalDays: true },
+    }),
+    prisma.teacherSalaryAdjustment.findMany({
+      where: { entryDate: date, kind: { in: ["FULL_DAY", "LATE_ENTRY", "HALF_DAY"] } },
+      select: { teacherId: true, kind: true, departureTime: true },
+    }),
+    prisma.teacherLeave.findMany({
+      where: { status: "Pending" },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { id: true, teacherName: true, leaveType: true, fromDate: true, toDate: true },
+    }),
+    prisma.student.count({ where: { status: "Pending" } }),
+  ]);
 
-  const nameById = new Map(teachers.map((t) => [t.id, t.fullName]));
+  const nameById = new Map<string, string>(
+    teachers.map((t) => [t.id, t.fullName])
+  );
+  for (const s of supportStaff) {
+    nameById.set(s.id, `${s.fullName} (${s.staffType || "Support"})`);
+  }
   const absentMap = new Map<string, { teacherId: string; teacherName: string; detail: string }>();
   for (const lv of approvedLeaves) {
     absentMap.set(lv.teacherId, {
@@ -101,14 +117,18 @@ export async function GET(request: Request) {
   }
 
   const absent = Array.from(absentMap.values());
+  const totalStaff = teachers.length + supportStaff.length;
   const payload = {
     date,
-    totalTeachers: teachers.length,
-    presentCount: Math.max(0, teachers.length - absent.length),
+    totalTeachers: totalStaff,
+    totalTeachingAndOffice: teachers.length,
+    totalSupportStaff: supportStaff.length,
+    presentCount: Math.max(0, totalStaff - absent.length),
     absent,
     late,
     early,
     lateOrHalf: [...late, ...early],
+    supportStaff,
     pendingLeaves,
     pendingStudentsCount,
   };

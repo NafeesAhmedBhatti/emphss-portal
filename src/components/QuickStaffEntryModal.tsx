@@ -19,6 +19,13 @@ export interface StaffEntryTeacherOption {
   roleSummary?: string;
 }
 
+export interface StaffEntrySupportOption {
+  id: string;
+  fullName: string;
+  staffCode: string;
+  staffType: string;
+}
+
 function getTodayIstIso(): string {
   const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
   return ist.toISOString().slice(0, 10);
@@ -37,13 +44,16 @@ export function QuickStaffEntryModal({
   open,
   onClose,
   teachers,
+  supportStaff = [],
   onSaved,
 }: {
   open: boolean;
   onClose: () => void;
   teachers: StaffEntryTeacherOption[];
+  supportStaff?: StaffEntrySupportOption[];
   onSaved?: () => void;
 }) {
+  const [staffGroup, setStaffGroup] = useState<"all" | "teachers" | "support">("all");
   const [teacherId, setTeacherId] = useState(teachers[0]?.id || "");
   const [kind, setKind] = useState<"LATE_ENTRY" | "HALF_DAY" | "FULL_DAY">(
     "LATE_ENTRY"
@@ -57,11 +67,42 @@ export function QuickStaffEntryModal({
 
   if (!open) return null;
 
-  const effectiveTeacherId = teacherId || teachers[0]?.id || "";
+  const combinedStaff = [
+    ...teachers.map((t) => ({
+      id: t.id,
+      fullName: t.fullName,
+      code: t.teacherCode,
+      description: t.roleSummary || "Teaching Faculty",
+      isSupport: false,
+    })),
+    ...supportStaff.map((s) => ({
+      id: s.id,
+      fullName: s.fullName,
+      code: s.staffCode,
+      description:
+        s.staffType === "Driver"
+          ? "School Driver (Support Staff)"
+          : s.staffType === "Peon"
+            ? "School Peon (Support Staff)"
+            : `${s.staffType || "Support"} Staff`,
+      isSupport: true,
+    })),
+  ];
+
+  const visibleStaff =
+    staffGroup === "teachers"
+      ? combinedStaff.filter((s) => !s.isSupport)
+      : staffGroup === "support"
+        ? combinedStaff.filter((s) => s.isSupport)
+        : combinedStaff;
+
+  const selectedPerson =
+    visibleStaff.find((s) => s.id === teacherId) ?? visibleStaff[0] ?? null;
+  const effectiveTeacherId = selectedPerson?.id || "";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!effectiveTeacherId) {
+    if (!effectiveTeacherId || !selectedPerson) {
       setError("Please select a staff member.");
       return;
     }
@@ -75,7 +116,7 @@ export function QuickStaffEntryModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "add_adjustment",
-          staffCategory: "TEACHER",
+          staffCategory: selectedPerson.isSupport ? "SUPPORT" : "TEACHER",
           teacherId: effectiveTeacherId,
           billingMonth,
           entryDate,
@@ -88,9 +129,7 @@ export function QuickStaffEntryModal({
       if (!res.ok) {
         setError(data.error || "Could not record entry.");
       } else {
-        const tName =
-          teachers.find((t) => t.id === effectiveTeacherId)?.fullName ||
-          "Staff Member";
+        const tName = selectedPerson.fullName || "Staff Member";
         const kindLabel =
           kind === "LATE_ENTRY"
             ? "Late Arrival"
@@ -171,19 +210,54 @@ export function QuickStaffEntryModal({
             })}
           </div>
 
-          <div>
-            <label className="mb-1.5 block text-[11px] font-extrabold tracking-wide text-slate-600 uppercase">
-              Select Teacher
-            </label>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-[11px] font-extrabold tracking-wide text-slate-600 uppercase">
+                Select Staff Member
+              </label>
+              {supportStaff.length > 0 && (
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[10px] font-extrabold">
+                  {(
+                    [
+                      { id: "all", label: `All (${combinedStaff.length})` },
+                      { id: "teachers", label: `Faculty (${teachers.length})` },
+                      { id: "support", label: `Drivers & Peons (${supportStaff.length})` },
+                    ] as const
+                  ).map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => {
+                        setStaffGroup(g.id);
+                        const nextList =
+                          g.id === "teachers"
+                            ? combinedStaff.filter((s) => !s.isSupport)
+                            : g.id === "support"
+                              ? combinedStaff.filter((s) => s.isSupport)
+                              : combinedStaff;
+                        if (nextList.length > 0) setTeacherId(nextList[0].id);
+                      }}
+                      className={`rounded-md px-2 py-1 transition ${
+                        staffGroup === g.id
+                          ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                          : "text-slate-600 hover:text-[#0F2942]"
+                      }`}
+                    >
+                      {g.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <CustomSelect
-              ariaLabel="Select Teacher"
+              ariaLabel="Select Staff Member"
               value={effectiveTeacherId}
               onChange={setTeacherId}
-              options={teachers.map((t) => ({
-                value: t.id,
-                label: t.fullName,
-                badge: t.teacherCode,
-                description: t.roleSummary || "Teaching Faculty",
+              options={visibleStaff.map((s) => ({
+                value: s.id,
+                label: s.fullName,
+                badge: s.code,
+                description: s.description,
               }))}
             />
           </div>

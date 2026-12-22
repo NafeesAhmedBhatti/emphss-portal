@@ -91,6 +91,7 @@ export const getAdminOverviewData = unstable_cache(
       pendingCertificatesCount,
       activeNoticesCount,
       activeTeachers,
+      activeSupportStaff,
       ratingGrouped,
       recentRatings,
       pendingLeaveRows,
@@ -151,6 +152,10 @@ export const getAdminOverviewData = unstable_cache(
       prisma.teacher.findMany({
         where: { isActive: true },
         select: { id: true, fullName: true },
+      }),
+      prisma.supportStaff.findMany({
+        where: { isActive: true },
+        select: { id: true, fullName: true, staffType: true },
       }),
       prisma.portalRating.groupBy({
         by: ["stars"],
@@ -295,7 +300,12 @@ export const getAdminOverviewData = unstable_cache(
     ]);
 
     const teachersCount = activeTeachers.length;
-    const teacherNameById = new Map(activeTeachers.map((t) => [t.id, t.fullName]));
+    const teacherNameById = new Map<string, string>(
+      activeTeachers.map((t) => [t.id, t.fullName])
+    );
+    for (const s of activeSupportStaff) {
+      teacherNameById.set(s.id, `${s.fullName} (${s.staffType || "Support"})`);
+    }
 
     const todayStaffIssues: PulseTodayStaffIssue[] = [
       ...todayApprovedLeaves.map((lv) => ({

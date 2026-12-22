@@ -53,7 +53,7 @@ export async function GET(request: Request) {
 
   const scopedTeacherId = canViewAll ? undefined : authz.teacher?.id;
 
-  const [teachers, leaves, adjustments, awardRolls, distinctAdjMonths] =
+  const [teachers, supportStaff, leaves, adjustments, awardRolls, distinctAdjMonths] =
     await Promise.all([
       prisma.teacher.findMany({
         where: teacherWhere,
@@ -70,6 +70,19 @@ export async function GET(request: Request) {
           isActive: true,
         },
       }),
+      canViewAll
+        ? prisma.supportStaff.findMany({
+            where: { isActive: true },
+            orderBy: { fullName: "asc" },
+            select: {
+              id: true,
+              staffCode: true,
+              fullName: true,
+              staffType: true,
+              isActive: true,
+            },
+          })
+        : Promise.resolve([]),
       prisma.teacherLeave.findMany({
         where: {
           status: "Approved",
@@ -102,7 +115,7 @@ export async function GET(request: Request) {
         },
       }),
       prisma.awardRoll.findMany({
-        where: { session: currentSession },
+        where: { session: currentSession, isPublished: true },
         orderBy: { updatedAt: "desc" },
         select: {
           id: true,
@@ -127,6 +140,7 @@ export async function GET(request: Request) {
 
   const { teachers: performanceRows, overview } = computeTeachersPerformance({
     teachers,
+    supportStaff,
     leaves,
     adjustments,
     awardRolls,
