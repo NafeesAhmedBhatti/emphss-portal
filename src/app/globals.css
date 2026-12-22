@@ -29,11 +29,20 @@
 }
 
 @media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   .no-print {
     display: none !important;
   }
+  html,
   body {
     background: #ffffff !important;
+    overflow: visible !important;
+  }
+  img {
+    image-rendering: -webkit-optimize-contrast;
   }
 }
 

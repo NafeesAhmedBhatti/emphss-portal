@@ -16,13 +16,17 @@ function drawAdmissionFormOnCanvas(
   crestImg: HTMLImageElement | null,
   sessionLabel: string
 ): HTMLCanvasElement {
-  // Crisp A4 Portrait at 150 DPI (1240 x 1754) — prints cleanly on 1 A4 sheet & saves to Phone Gallery
+  // Ultra-HD 2x 300 DPI A4 Portrait (2480 x 3508 px) — razor-sharp on BOTH Color & B&W printers!
+  const HD_SCALE = 2;
   const W = 1240;
   const H = 1754;
   const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = W * HD_SCALE;
+  canvas.height = H * HD_SCALE;
   const ctx = canvas.getContext("2d")!;
+  ctx.scale(HD_SCALE, HD_SCALE);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
   // White A4 background
   ctx.fillStyle = "#FFFFFF";
@@ -89,8 +93,8 @@ function drawAdmissionFormOnCanvas(
   const drawFullRow = (label: string, y: number, h = 64) => {
     ctx.fillStyle = "#F8FAFC";
     ctx.fillRect(90, y, 330, h);
-    ctx.strokeStyle = "#94A3B8";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#64748B";
+    ctx.lineWidth = 1.6;
     ctx.strokeRect(90, y, 330, h);
     ctx.strokeRect(420, y, W - 510, h);
     ctx.fillStyle = "#0F2942";
@@ -110,8 +114,8 @@ function drawAdmissionFormOnCanvas(
     ctx.fillStyle = "#F8FAFC";
     ctx.fillRect(90, y, 240, h);
     ctx.fillRect(90 + half, y, 240, h);
-    ctx.strokeStyle = "#94A3B8";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#64748B";
+    ctx.lineWidth = 1.6;
     ctx.strokeRect(90, y, 240, h);
     ctx.strokeRect(330, y, half - 240, h);
     ctx.strokeRect(90 + half, y, 240, h);
@@ -221,10 +225,10 @@ export function PrintableAdmissionFormCard({
     try {
       const crest = await loadCrest();
       const canvas = drawAdmissionFormOnCanvas(crest, sessionDisplay);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.95);
+      const dataUrl = canvas.toDataURL("image/png", 1.0);
       const a = document.createElement("a");
       a.href = dataUrl;
-      a.download = `EMPHSS-Bawli-Admission-Form-${resolvedSession}.jpg`;
+      a.download = `EMPHSS-Bawli-Admission-Form-${resolvedSession}.png`;
       a.click();
     } finally {
       setBusy(false);
@@ -236,7 +240,7 @@ export function PrintableAdmissionFormCard({
     try {
       const crest = await loadCrest();
       const canvas = drawAdmissionFormOnCanvas(crest, sessionDisplay);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.95);
+      const dataUrl = canvas.toDataURL("image/png", 1.0);
       const iframe = document.createElement("iframe");
       iframe.setAttribute("aria-hidden", "true");
       iframe.style.position = "fixed";
@@ -255,10 +259,11 @@ export function PrintableAdmissionFormCard({
       }
       doc.open();
       doc.write(
-        `<!DOCTYPE html><html><head><meta charset="utf-8"><title>EMPHSS Admission Form (${sessionDisplay})</title><style>@page{size:A4 portrait;margin:6mm}body{margin:0;padding:0;background:#fff;text-align:center}img{width:100%;height:auto;display:block}</style></head><body><img src="${dataUrl}" alt="EMPHSS Admission Form"/></body></html>`
+        `<!DOCTYPE html><html><head><meta charset="utf-8"><title>EMPHSS Admission Form (${sessionDisplay})</title><style>@page{size:A4 portrait;margin:6mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{margin:0;padding:0;background:#fff;text-align:center}img{width:100%;height:auto;display:block;image-rendering:-webkit-optimize-contrast}</style></head><body><img id="adm-img" src="${dataUrl}" alt="EMPHSS Admission Form"/></body></html>`
       );
       doc.close();
-      setTimeout(() => {
+      const imgEl = doc.getElementById("adm-img") as HTMLImageElement | null;
+      const runPrint = () => {
         try {
           win.focus();
           win.print();
@@ -267,7 +272,13 @@ export function PrintableAdmissionFormCard({
             if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
           }, 1500);
         }
-      }, 150);
+      };
+      if (imgEl && !imgEl.complete) {
+        imgEl.onload = () => setTimeout(runPrint, 120);
+        imgEl.onerror = () => setTimeout(runPrint, 120);
+      } else {
+        setTimeout(runPrint, 150);
+      }
     } finally {
       setBusy(false);
     }

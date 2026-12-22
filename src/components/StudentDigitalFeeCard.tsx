@@ -107,11 +107,16 @@ async function downloadReceiptJpg(
   refId: string,
   cls: string
 ) {
+  // Ultra-HD 2.5x 300+ DPI Receipt Canvas (2250 x 1700 px lossless PNG)
+  const HD_SCALE = 2.5;
   const canvas = document.createElement("canvas");
-  canvas.width = 900;
-  canvas.height = 680;
+  canvas.width = Math.round(900 * HD_SCALE);
+  canvas.height = Math.round(680 * HD_SCALE);
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+  ctx.scale(HD_SCALE, HD_SCALE);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, 900, 680);
@@ -170,7 +175,7 @@ async function downloadReceiptJpg(
   for (const [label, val] of rows) {
     ctx.fillStyle = "#F8FAFC";
     ctx.fillRect(58, y, 784, 42);
-    ctx.strokeStyle = "#E2E8F0";
+    ctx.strokeStyle = "#94A3B8";
     ctx.lineWidth = 1;
     ctx.strokeRect(58, y, 784, 42);
 
@@ -206,10 +211,10 @@ async function downloadReceiptJpg(
   ctx.font = "13px Arial, sans-serif";
   ctx.fillText("System-generated official fee receipt • EMPHSS Bawli", 450, 636);
 
-  const url = canvas.toDataURL("image/jpeg", 0.94);
+  const url = canvas.toDataURL("image/png", 1.0);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `EMPHSS-Receipt-${p.receiptNo}.jpg`;
+  a.download = `EMPHSS-Receipt-${p.receiptNo}.png`;
   a.click();
 }
 

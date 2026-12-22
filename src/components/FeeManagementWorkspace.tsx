@@ -1676,26 +1676,32 @@ export function FeeManagementWorkspace({
                             .slice(0, 28);
 
                           const totalRows = Math.max(1, cleared.length) + Math.max(1, pending.length);
+                          const HD_SCALE = 2.5;
+                          const logicalW = 1140;
+                          const logicalH = 380 + totalRows * 42;
                           const canvas = document.createElement("canvas");
-                          canvas.width = 1140;
-                          canvas.height = 380 + totalRows * 42;
+                          canvas.width = Math.round(logicalW * HD_SCALE);
+                          canvas.height = Math.round(logicalH * HD_SCALE);
                           const ctx = canvas.getContext("2d");
                           if (!ctx) return;
+                          ctx.scale(HD_SCALE, HD_SCALE);
+                          ctx.imageSmoothingEnabled = true;
+                          ctx.imageSmoothingQuality = "high";
 
                           ctx.fillStyle = "#FAF8F4";
-                          ctx.fillRect(0, 0, canvas.width, canvas.height);
+                          ctx.fillRect(0, 0, logicalW, logicalH);
 
                           // Royal Navy & Gold Outer Double Border
                           ctx.strokeStyle = "#0F2942";
                           ctx.lineWidth = 6;
-                          ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+                          ctx.strokeRect(20, 20, logicalW - 40, logicalH - 40);
                           ctx.strokeStyle = "#D97706";
                           ctx.lineWidth = 2;
-                          ctx.strokeRect(30, 30, canvas.width - 60, canvas.height - 60);
+                          ctx.strokeRect(30, 30, logicalW - 60, logicalH - 60);
 
                           // Royal Header Banner
                           ctx.fillStyle = "#0F2942";
-                          ctx.fillRect(30, 30, canvas.width - 60, 150);
+                          ctx.fillRect(30, 30, logicalW - 60, 150);
 
                           try {
                             const logo = new Image();
@@ -1739,10 +1745,10 @@ export function FeeManagementWorkspace({
                           } else {
                             for (const s of cleared) {
                               ctx.fillStyle = "#ECFDF5";
-                              ctx.fillRect(54, y - 20, canvas.width - 108, 34);
-                              ctx.strokeStyle = "#A7F3D0";
+                              ctx.fillRect(54, y - 20, logicalW - 108, 34);
+                              ctx.strokeStyle = "#6EE7B7";
                               ctx.lineWidth = 1;
-                              ctx.strokeRect(54, y - 20, canvas.width - 108, 34);
+                              ctx.strokeRect(54, y - 20, logicalW - 108, 34);
                               ctx.fillStyle = "#0F2942";
                               ctx.fillText(
                                 `${s.name}${s.fatherName ? ` (${s.relationLabel} ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
@@ -1751,7 +1757,7 @@ export function FeeManagementWorkspace({
                               );
                               ctx.textAlign = "right";
                               ctx.fillStyle = "#047857";
-                              ctx.fillText(`Paid upto ${s.paidUpto} ✓`, canvas.width - 68, y + 3);
+                              ctx.fillText(`Paid upto ${s.paidUpto} ✓`, logicalW - 68, y + 3);
                               ctx.textAlign = "left";
                               y += 40;
                             }
@@ -1769,10 +1775,10 @@ export function FeeManagementWorkspace({
                           } else {
                             for (const s of pending) {
                               ctx.fillStyle = "#FFF1F2";
-                              ctx.fillRect(54, y - 20, canvas.width - 108, 34);
-                              ctx.strokeStyle = "#FECDD3";
+                              ctx.fillRect(54, y - 20, logicalW - 108, 34);
+                              ctx.strokeStyle = "#FDA4AF";
                               ctx.lineWidth = 1;
-                              ctx.strokeRect(54, y - 20, canvas.width - 108, 34);
+                              ctx.strokeRect(54, y - 20, logicalW - 108, 34);
                               ctx.fillStyle = "#0F2942";
                               ctx.fillText(
                                 `${s.name}${s.fatherName ? ` (${s.relationLabel} ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
@@ -1783,7 +1789,7 @@ export function FeeManagementWorkspace({
                               ctx.fillStyle = "#BE123C";
                               ctx.fillText(
                                 `Paid upto ${s.paidUpto}  •  ${s.dueMonths} mo(s) due`,
-                                canvas.width - 68,
+                                logicalW - 68,
                                 y + 3
                               );
                               ctx.textAlign = "left";
@@ -1791,10 +1797,10 @@ export function FeeManagementWorkspace({
                             }
                           }
 
-                          const url = canvas.toDataURL("image/jpeg", 0.94);
+                          const url = canvas.toDataURL("image/png", 1.0);
                           const a = document.createElement("a");
                           a.href = url;
-                          a.download = `EMPHSS-Fee-Status-${summaryClassFilter}.jpg`;
+                          a.download = `EMPHSS-Fee-Status-${summaryClassFilter}.png`;
                           a.click();
                         }}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-extrabold text-[#0F2942] hover:bg-slate-100"

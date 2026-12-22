@@ -405,10 +405,11 @@ export function ClassAttendanceDesk({
       <title>Official Attendance Register — Class ${escapeHtml(registerData.className)} (${escapeHtml(registerData.monthLabel)})</title>
       <style>
         @page { size: A4 landscape; margin: 9mm; }
-        * { box-sizing: border-box; }
-        body { font-family: "Segoe UI", Arial, sans-serif; color: #0f2942; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        body { font-family: "Segoe UI", Arial, sans-serif; color: #0f2942; margin: 0; padding: 0; background: #fff; }
         .sheet { border: 2px solid #0f2942; border-radius: 10px; padding: 12px 14px; }
         table { width: 100%; border-collapse: collapse; }
+        td, th { border-color: #64748b; }
         tr { page-break-inside: avoid; }
       </style>
     </head><body>
@@ -470,7 +471,15 @@ export function ClassAttendanceDesk({
           </div>
         </div>
       </div>
-      <script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };</script>
+      <script>
+        (function () {
+          var fired = false;
+          function trigger() { if (fired) return; fired = true; setTimeout(function () { window.focus(); window.print(); }, 200); }
+          var img = document.querySelector('img');
+          if (!img || (img.complete && img.naturalWidth > 0)) { window.onload = trigger; setTimeout(trigger, 220); }
+          else { img.addEventListener('load', trigger); img.addEventListener('error', trigger); setTimeout(trigger, 2000); }
+        })();
+      </script>
     </body></html>`);
     win.document.close();
   }
@@ -577,25 +586,21 @@ export function ClassAttendanceDesk({
                 )}
               </div>
             ) : (
-              /* Form Teacher: Automatic Today (ZERO manual date picking needed!), optional 1-tap Yesterday toggle */
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white">
-                  <CalendarCheck2 className="h-3.5 w-3.5 text-amber-300" />
-                  <span>
-                    {date === todayIst
-                      ? `Today • ${formatDateDMY(todayIst)}`
-                      : `Yesterday • ${formatDateDMY(date)}`}
-                  </span>
+              /* Form Teacher: Automatic Today + 1-tap Yesterday strictly inline on ONE clean row */
+              <div className="flex flex-nowrap items-center justify-between gap-2">
+                <div className="inline-flex min-w-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11.5px] font-extrabold whitespace-nowrap text-white sm:px-3 sm:text-xs">
+                  <CalendarCheck2 className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                  <span className="tabular-nums">{formatDateDMY(date)}</span>
                 </div>
 
-                <div className="inline-flex rounded-xl border border-white/15 bg-white/8 p-0.5 text-[11px] font-extrabold">
+                <div className="inline-flex shrink-0 rounded-xl border border-white/15 bg-white/8 p-0.5 text-[11px] font-extrabold">
                   <button
                     type="button"
                     onClick={() => {
                       setDate(todayIst);
                       setMonthKey(todayIst.slice(0, 7));
                     }}
-                    className={`rounded-lg px-2.5 py-1 transition ${
+                    className={`rounded-lg px-2.5 py-1 whitespace-nowrap transition ${
                       date === todayIst
                         ? "bg-white text-[#0F2942]"
                         : "text-slate-200 hover:text-white"
@@ -609,7 +614,7 @@ export function ClassAttendanceDesk({
                       setDate(yesterdayIst);
                       setMonthKey(yesterdayIst.slice(0, 7));
                     }}
-                    className={`rounded-lg px-2.5 py-1 transition ${
+                    className={`rounded-lg px-2.5 py-1 whitespace-nowrap transition ${
                       date === yesterdayIst
                         ? "bg-white text-[#0F2942]"
                         : "text-slate-200 hover:text-white"

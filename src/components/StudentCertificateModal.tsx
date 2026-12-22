@@ -87,11 +87,16 @@ export function StudentCertificateModal({
   async function handleDownloadJpg() {
     setDownloading(true);
     try {
+      // Ultra-HD 2x 300 DPI A4 Certificate Canvas (2480 x 3508 px lossless PNG!)
+      const HD_SCALE = 2;
       const canvas = document.createElement("canvas");
-      canvas.width = 1240;
-      canvas.height = 1754;
+      canvas.width = 1240 * HD_SCALE;
+      canvas.height = 1754 * HD_SCALE;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      ctx.scale(HD_SCALE, HD_SCALE);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
 
       // Crisp A4 white background
       ctx.fillStyle = "#ffffff";
@@ -384,7 +389,7 @@ export function StudentCertificateModal({
         1654
       );
 
-      const url = canvas.toDataURL("image/jpeg", 0.94);
+      const url = canvas.toDataURL("image/png", 1.0);
       const a = document.createElement("a");
       a.href = url;
       const fileTag =
@@ -399,10 +404,244 @@ export function StudentCertificateModal({
                 : certType === "nodues"
                   ? "NoDues"
                   : "Character";
-      a.download = `EMPHSS-${fileTag}-${student.referenceId}.jpg`;
+      a.download = `EMPHSS-${fileTag}-${student.referenceId}.png`;
       a.click();
     } finally {
       setDownloading(false);
+    }
+  }
+
+  function handlePrintCertificate() {
+    const esc = (v: string | number | null | undefined) =>
+      String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const logoUrl = `${origin}/emphss-crest-v3.png?v=5`;
+    const titleText =
+      certType === "bonafide"
+        ? "BONAFIDE STUDENT CERTIFICATE"
+        : certType === "tc"
+          ? "TRANSFER CERTIFICATE (TC)"
+          : certType === "provisional"
+            ? "PROVISIONAL / PASS CERTIFICATE"
+            : certType === "dob"
+              ? "DATE OF BIRTH CERTIFICATE"
+              : certType === "nodues"
+                ? "FEE CLEARANCE / NO-DUES CERTIFICATE"
+                : "CHARACTER CERTIFICATE";
+
+    const paragraphs =
+      certType === "bonafide"
+        ? [
+            `This is to certify that <strong>${esc(student.studentName)}</strong>, ${pronoun.sonDaughter} Mr. <strong>${esc(student.fatherName)}</strong> and Mrs. <strong>${esc(student.motherName)}</strong>, resident of <strong>${esc(student.address || "Bawli, Thana Mandi, Rajouri (J&K)")}</strong>, is a bonafide regular student of English Medium Public Higher Secondary School, Bawli, studying in <strong>${esc(formattedClass)}</strong> during the academic session <strong>${esc(student.academicYear || "2026-27")}</strong>.`,
+            `As per the official school admission register, ${pronoun.hisHer.toLowerCase()} Date of Birth is <strong>${esc(formatDobDisplay(student.dateOfBirth))}</strong>.`,
+            `This Bonafide Certificate is issued on request for: <strong>${esc(purpose || "Official / Scholarship Purpose")}</strong>.`,
+          ]
+        : certType === "tc"
+          ? [
+              `This is to certify that <strong>${esc(student.studentName)}</strong>, ${pronoun.sonDaughter} Mr. <strong>${esc(student.fatherName)}</strong> and Mrs. <strong>${esc(student.motherName)}</strong>, was a bonafide regular student of <strong>${esc(formattedClass)}</strong> at English Medium Public Higher Secondary School, Bawli during the academic session <strong>${esc(student.academicYear || "2026-27")}</strong>.`,
+              `As per the school admission register, ${pronoun.hisHer.toLowerCase()} Date of Birth is <strong>${esc(formatDobDisplay(student.dateOfBirth))}</strong>. All school tuition, transport, and office dues have been cleared up to date.`,
+              `${pronoun.heShe} is eligible for admission / transfer to another institution. Purpose: <strong>${esc(purpose || "Higher Studies / Transfer")}</strong>.`,
+            ]
+          : certType === "provisional"
+            ? [
+                `This is to certify that <strong>${esc(student.studentName)}</strong>, ${pronoun.sonDaughter} Mr. <strong>${esc(student.fatherName)}</strong> and Mrs. <strong>${esc(student.motherName)}</strong>, appeared in and successfully passed the <strong>${esc(formattedClass)}</strong> examination at English Medium Public Higher Secondary School, Bawli during the academic session <strong>${esc(student.academicYear || "2026-27")}</strong>.`,
+                `This Provisional Certificate is issued pending receipt of the regular board/school certificate for: <strong>${esc(purpose || "Further Admission / Official Use")}</strong>.`,
+              ]
+            : certType === "dob"
+              ? [
+                  `This is to certify that as per the School Admission Register maintained at English Medium Public Higher Secondary School, Bawli, the recorded Date of Birth of <strong>${esc(student.studentName)}</strong>, ${pronoun.sonDaughter} Mr. <strong>${esc(student.fatherName)}</strong> and Mrs. <strong>${esc(student.motherName)}</strong>, student of <strong>${esc(formattedClass)}</strong>, is <strong>${esc(formatDobDisplay(student.dateOfBirth))}</strong>.`,
+                  `This Date of Birth Certificate is issued for: <strong>${esc(purpose || "Official Verification")}</strong>.`,
+                ]
+              : certType === "nodues"
+                ? [
+                    `This is to certify that <strong>${esc(student.studentName)}</strong>, ${pronoun.sonDaughter} Mr. <strong>${esc(student.fatherName)}</strong> and Mrs. <strong>${esc(student.motherName)}</strong>, studying in <strong>${esc(formattedClass)}</strong> during session <strong>${esc(student.academicYear || "2026-27")}</strong>, has cleared all tuition fees, transport charges, and school dues up to date.`,
+                    `Nothing is pending against the student in the Accounts Section. Issued for: <strong>${esc(purpose || "Official Clearance")}</strong>.`,
+                  ]
+                : [
+                    `This is to certify that <strong>${esc(student.studentName)}</strong>, ${pronoun.sonDaughter} Mr. <strong>${esc(student.fatherName)}</strong> and Mrs. <strong>${esc(student.motherName)}</strong>, resident of <strong>${esc(student.address || "Bawli, Thana Mandi, Rajouri (J&K)")}</strong>, has been a bonafide student of <strong>${esc(formattedClass)}</strong> at English Medium Public Higher Secondary School, Bawli during session <strong>${esc(student.academicYear || "2026-27")}</strong>.`,
+                    `During ${pronoun.hisHer.toLowerCase()} stay in this institution, ${pronoun.hisHer.toLowerCase()} conduct, discipline, and moral character have been found to be <strong>GOOD</strong> and satisfactory.`,
+                    `We wish ${pronoun.hisHer.toLowerCase()} every success in all future endeavours.`,
+                  ];
+
+    const photoHtml = student.photoData
+      ? `<div class="photo-box"><img src="${esc(student.photoData)}" alt="${esc(student.studentName)}" /></div>`
+      : "";
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>EMPHSS ${esc(titleText)} — ${esc(student.referenceId)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    html, body { background: #ffffff; color: #0F2942; font-family: Arial, Helvetica, sans-serif; }
+    .sheet {
+      position: relative;
+      width: 100%;
+      min-height: 274mm;
+      border: 5px solid #0F2942;
+      padding: 6px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+    }
+    .inner {
+      position: relative;
+      flex: 1;
+      border: 2px solid #D97706;
+      background: #FFFDF9;
+      display: flex;
+      flex-direction: column;
+    }
+    .wm {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .wm img { width: 320px; height: 320px; object-fit: contain; opacity: 0.045; }
+    .hdr {
+      background: #0F2942;
+      border-bottom: 4px solid #D97706;
+      padding: 18px 22px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      position: relative;
+      z-index: 1;
+    }
+    .hdr img { width: 82px; height: 82px; object-fit: contain; flex-shrink: 0; }
+    .hdr-text { flex: 1; text-align: center; }
+    .hdr-text h1 { font: 700 18px/1.2 Georgia, serif; color: #FCD34D; letter-spacing: 0.3px; }
+    .hdr-text .sub { margin-top: 5px; font-size: 11.5px; font-weight: 700; color: #FFFFFF; }
+    .hdr-text .portal { margin-top: 4px; font-size: 9.5px; color: #CBD5E1; }
+    .content {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      padding: 20px 28px 18px;
+      display: flex;
+      flex-direction: column;
+    }
+    .meta-row { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: #334155; }
+    .title-wrap { margin: 18px auto 20px; }
+    .title-pill {
+      display: inline-block;
+      background: #FEF3C7;
+      border: 1.8px solid #D97706;
+      color: #0F2942;
+      font: 700 17px/1.2 Georgia, serif;
+      padding: 10px 28px;
+      letter-spacing: 0.5px;
+    }
+    .particulars-row { display: flex; gap: 16px; align-items: stretch; }
+    .part-box { flex: 1; border: 1.2px solid #94A3B8; background: #F8FAFC; }
+    .part-hdr { background: #0F2942; color: #FCD34D; font-size: 10px; font-weight: 800; padding: 6px 12px; letter-spacing: 0.5px; }
+    .part-rows { padding: 10px 12px; font-size: 11px; line-height: 1.75; }
+    .part-rows div { display: flex; gap: 8px; }
+    .part-lbl { width: 106px; color: #475569; font-weight: 700; flex-shrink: 0; }
+    .part-val { color: #0F2942; font-weight: 800; }
+    .photo-box { width: 96px; height: 116px; border: 2px solid #0F2942; background: #fff; padding: 3px; flex-shrink: 0; }
+    .photo-box img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+    .salutation { margin-top: 26px; font-size: 13.5px; font-weight: 800; color: #0F2942; letter-spacing: 0.3px; }
+    .body-text { margin-top: 14px; font: 400 14.5px/1.85 Georgia, serif; color: #1E293B; }
+    .body-text p { margin-bottom: 14px; text-align: justify; }
+    .footer-area { margin-top: auto; padding-top: 24px; border-top: 1.2px solid #94A3B8; }
+    .sigs { margin-top: 44px; display: flex; justify-content: space-between; }
+    .sig { width: 205px; }
+    .sig.right { text-align: right; }
+    .sig-line { border-top: 1.4px solid #0F2942; padding-top: 6px; font-size: 12px; font-weight: 800; color: #0F2942; }
+    .sig-sub { font-size: 10px; color: #475569; margin-top: 2px; }
+    .foot-note { margin-top: 22px; text-align: center; font-size: 8.8px; color: #64748B; }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="inner">
+      <div class="wm"><img src="${logoUrl}" alt="" /></div>
+      <div class="hdr">
+        <img src="${logoUrl}" alt="EMPHSS Crest" />
+        <div class="hdr-text">
+          <h1>ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL</h1>
+          <div class="sub">Bawli, Saaj, Tehsil Thana Mandi, District Rajouri (J&amp;K) &bull; Affiliated with JKBOSE</div>
+          <div class="portal">Official Digital Portal: https://emphss.vercel.app &nbsp;|&nbsp; Office: 08:30 AM &ndash; 02:00 PM</div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="meta-row">
+          <span>${refCode ? `Ref. No.: ${esc(refCode)}` : ""}</span>
+          <span>Date: ${esc(formatPrettyDate(issueDate))}</span>
+        </div>
+        <div class="title-wrap"><span class="title-pill">${esc(titleText)}</span></div>
+        <div class="particulars-row">
+          <div class="part-box">
+            <div class="part-hdr">OFFICIAL STUDENT PARTICULARS</div>
+            <div class="part-rows">
+              <div><span class="part-lbl">Student Name:</span><span class="part-val">${esc(student.studentName)}</span></div>
+              <div><span class="part-lbl">Parentage:</span><span class="part-val">${pronoun.sonDaughter} Mr. ${esc(student.fatherName)} &amp; Mrs. ${esc(student.motherName)}</span></div>
+              <div><span class="part-lbl">Class &amp; Session:</span><span class="part-val">${esc(formattedClass)} &bull; Session ${esc(student.academicYear || "2026-27")}</span></div>
+              <div><span class="part-lbl">Date of Birth:</span><span class="part-val">${esc(formatDobDisplay(student.dateOfBirth))} &bull; ID: ${esc(student.referenceId)}</span></div>
+            </div>
+          </div>
+          ${photoHtml}
+        </div>
+        <div class="salutation">TO WHOMSOEVER IT MAY CONCERN</div>
+        <div class="body-text">
+          ${paragraphs.map((p) => `<p>${p}</p>`).join("")}
+        </div>
+        <div class="footer-area">
+          <div class="sigs">
+            <div class="sig">
+              <div class="sig-line">Record Section / Office Seal</div>
+              <div class="sig-sub">EMPHSS Bawli (Saaj), Rajouri</div>
+            </div>
+            <div class="sig right">
+              <div class="sig-line">Principal</div>
+              <div class="sig-sub">Mr. Kafayat Hussain &bull; EMPHSS Bawli</div>
+            </div>
+          </div>
+          <div class="foot-note">Digitally generated official certificate &bull; Reference ID: ${esc(student.referenceId)} &bull; https://emphss.vercel.app</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var fired = false;
+      function triggerPrint() {
+        if (fired) return;
+        fired = true;
+        setTimeout(function () { window.focus(); window.print(); }, 180);
+      }
+      var imgs = Array.prototype.slice.call(document.querySelectorAll('img'));
+      if (imgs.length === 0) { window.onload = triggerPrint; return; }
+      var pending = imgs.length;
+      function done() { pending--; if (pending <= 0) triggerPrint(); }
+      imgs.forEach(function (img) {
+        if (img.complete && img.naturalWidth > 0) { done(); }
+        else { img.addEventListener('load', done); img.addEventListener('error', done); }
+      });
+      setTimeout(triggerPrint, 2500);
+    })();
+  </script>
+</body>
+</html>`;
+
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    } else {
+      window.print();
     }
   }
 
@@ -637,7 +876,7 @@ export function StudentCertificateModal({
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrintCertificate}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-100"
             >
               <Printer className="h-4 w-4" />

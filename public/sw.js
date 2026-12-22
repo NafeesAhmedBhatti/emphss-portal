@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v126 (Refined Academic Calendar Hero, Sleek Mobile Typography, Clean Edit Mode & Official Print PDF + Git Sync)
-const SW_VERSION = "emphss-pwa-v126";
-const STATIC_CACHE = "emphss-static-v126";
+// EMPHSS Official PWA & Push Service Worker — Version v127 (Ultra-Sharp Vector Print Engine for Marks Cards, Certificates, Salary Slips + 300+ DPI PNG Exports + Inline Teacher Attendance Date Bar)
+const SW_VERSION = "emphss-pwa-v127";
+const STATIC_CACHE = "emphss-static-v127";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

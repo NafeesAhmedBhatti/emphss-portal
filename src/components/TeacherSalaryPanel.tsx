@@ -135,11 +135,16 @@ function SalaryInvoiceModal({
   async function handleDownloadJpg() {
     setDownloading(true);
     try {
+      // Ultra-HD 2x 300 DPI A4 Salary Invoice (2480 x 3508 px lossless PNG)
+      const HD_SCALE = 2;
       const canvas = document.createElement("canvas");
-      canvas.width = 1240;
-      canvas.height = 1754;
+      canvas.width = 1240 * HD_SCALE;
+      canvas.height = 1754 * HD_SCALE;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      ctx.scale(HD_SCALE, HD_SCALE);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
 
       ctx.fillStyle = "#FFFFFF";
       ctx.fillRect(0, 0, 1240, 1754);
@@ -309,13 +314,177 @@ function SalaryInvoiceModal({
       ctx.textAlign = "right";
       ctx.fillText("Principal (Mr. Kafayat Hussain)", 1158, 1590);
 
-      const url = canvas.toDataURL("image/jpeg", 0.94);
+      const url = canvas.toDataURL("image/png", 1.0);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${invoice.invoiceNo}.jpg`;
+      a.download = `${invoice.invoiceNo}.png`;
       a.click();
     } finally {
       setDownloading(false);
+    }
+  }
+
+  function handlePrintInvoice() {
+    const esc = (v: string | number | null | undefined) =>
+      String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const logoUrl = `${origin}/emphss-crest-v3.png?v=5`;
+
+    const summaryRows: Array<[string, string, string]> = [
+      ["Monthly Base Salary", `${invoice.daysInMonth} days`, fmt(invoice.baseSalary)],
+      [
+        "Full-Day Leaves Taken",
+        `${invoice.totalFullDays} day(s) (1 Free Leave Maaf)`,
+        `${invoice.chargeableFullDays} chargeable`,
+      ],
+      [
+        "Extra Leave Deduction",
+        `${invoice.chargeableFullDays} × ₹${invoice.perDayRate.toFixed(2)}`,
+        `- ${fmt(invoice.fullDayDeduction)}`,
+      ],
+      [
+        "Half-Day / Early Departure Deduction",
+        `${invoice.halfDayCount} half-day(s)`,
+        `- ${fmt(invoice.halfDayDeduction)}`,
+      ],
+      ...(invoice.advanceDeduction && invoice.advanceDeduction > 0
+        ? ([
+            [
+              "By-Hand Cash / Advance Taken",
+              "Already received in advance",
+              `- ${fmt(invoice.advanceDeduction)}`,
+            ],
+          ] as Array<[string, string, string]>)
+        : []),
+      ["Total Deductions", "", `- ${fmt(invoice.totalDeduction)}`],
+    ];
+
+    const logHtml =
+      halfDays.length > 0
+        ? `<div class="log-box">
+            <h4>Attendance &amp; Deduction Log</h4>
+            <ul>
+              ${halfDays
+                .map((h) => {
+                  const text =
+                    h.kind === "ADVANCE"
+                      ? `${formatDateDMY(h.entryDate)}: By-Hand Cash Taken → -${fmt(h.deductionAmount)}`
+                      : h.kind === "LATE_ENTRY"
+                        ? `${formatDateDMY(h.entryDate)}: Late Entry at ${formatTime12h(h.departureTime)} (${h.missedMinutes} mins missed) → -${fmt(h.deductionAmount)}`
+                        : h.kind === "HALF_DAY"
+                          ? `${formatDateDMY(h.entryDate)}: Half-Day left at ${formatTime12h(h.departureTime)} (${h.missedMinutes} mins missed) → -${fmt(h.deductionAmount)}`
+                          : `${formatDateDMY(h.entryDate)}: Extra Full-Day Leave`;
+                  return `<li>${esc(text)}${h.note ? ` (${esc(h.note)})` : ""}</li>`;
+                })
+                .join("")}
+            </ul>
+          </div>`
+        : "";
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>EMPHSS Salary Invoice — ${esc(invoice.invoiceNo)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #0F2942; background: #fff; }
+    .sheet { border: 4px solid #0F2942; padding: 18px; min-height: 270mm; display: flex; flex-direction: column; }
+    .hdr { background: #0F2942; color: #fff; padding: 16px 20px; display: flex; align-items: center; gap: 16px; border-bottom: 3.5px solid #D97706; }
+    .hdr img { width: 70px; height: 70px; object-fit: contain; flex-shrink: 0; }
+    .hdr-text { flex: 1; text-align: center; }
+    .hdr-text h1 { font: 700 17px/1.2 Georgia, serif; color: #FCD34D; }
+    .hdr-text .sub { margin-top: 4px; font-size: 11px; font-weight: 700; color: #fff; }
+    .hdr-text .meta { margin-top: 3px; font-size: 10px; color: #CBD5E1; }
+    .emp-box { margin-top: 16px; background: #F8FAFC; border: 1.2px solid #94A3B8; padding: 12px 16px; }
+    .emp-name { font-size: 15px; font-weight: 800; color: #0F2942; }
+    .emp-meta { margin-top: 4px; font-size: 11px; font-weight: 600; color: #334155; line-height: 1.5; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 11.5px; }
+    td { border: 1px solid #94A3B8; padding: 9px 12px; }
+    .td-lbl { font-weight: 800; color: #0F2942; }
+    .td-sub { color: #475569; font-size: 10.5px; }
+    .td-val { text-align: right; font-weight: 800; white-space: nowrap; }
+    .neg { color: #BE123C; }
+    .net-box { margin-top: 14px; background: #0F2942; color: #fff; padding: 13px 16px; display: flex; justify-content: space-between; align-items: center; }
+    .net-lbl { font-size: 13px; font-weight: 800; color: #FCD34D; }
+    .net-val { font-size: 19px; font-weight: 900; color: #fff; }
+    .log-box { margin-top: 16px; border: 1px solid #94A3B8; background: #F8FAFC; padding: 10px 14px; font-size: 10.5px; }
+    .log-box h4 { font-size: 11px; font-weight: 800; color: #0F2942; margin-bottom: 5px; }
+    .log-box ul { padding-left: 16px; line-height: 1.55; color: #334155; }
+    .status { margin-top: 18px; font-size: 11.5px; font-weight: 800; color: ${invoice.status === "PAID" ? "#047857" : "#B45309"}; }
+    .sigs { margin-top: auto; padding-top: 56px; display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 800; }
+    .sigs span { border-top: 1.4px solid #0F2942; padding-top: 5px; min-width: 210px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="hdr">
+      <img src="${logoUrl}" alt="EMPHSS Crest" />
+      <div class="hdr-text">
+        <h1>ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL</h1>
+        <div class="sub">Bawli, Saaj, Thana Mandi, Rajouri (J&amp;K) &bull; Staff Salary Invoice</div>
+        <div class="meta">Invoice No: ${esc(invoice.invoiceNo)} &nbsp;|&nbsp; Month: ${esc(formatMonthTitle(invoice.billingMonth))}</div>
+      </div>
+    </div>
+    <div class="emp-box">
+      <div class="emp-name">${esc(invoice.teacherName)}</div>
+      <div class="emp-meta">
+        Staff ID: ${esc(invoice.teacherCode)} &nbsp;&bull;&nbsp; Role: ${esc(invoice.roleSummary)}<br />
+        School Timing: ${esc(formatTime12h(invoice.schoolStartTime))} &ndash; ${esc(formatTime12h(invoice.schoolEndTime))} &nbsp;&bull;&nbsp; Per-Day Rate: ₹${invoice.perDayRate.toFixed(2)} (${invoice.daysInMonth} days)
+      </div>
+    </div>
+    <table>
+      <tbody>
+        ${summaryRows
+          .map(
+            ([l, s, v]) => `<tr>
+              <td class="td-lbl">${esc(l)}</td>
+              <td class="td-sub">${esc(s)}</td>
+              <td class="td-val${v.startsWith("-") ? " neg" : ""}">${esc(v)}</td>
+            </tr>`
+          )
+          .join("")}
+      </tbody>
+    </table>
+    <div class="net-box">
+      <span class="net-lbl">NET PAYABLE SALARY</span>
+      <span class="net-val">${esc(fmt(invoice.netPayable))}</span>
+    </div>
+    ${logHtml}
+    <div class="status">${
+      invoice.status === "PAID"
+        ? `STATUS: PAID (${esc(invoice.paymentMode || "Cash")})`
+        : "STATUS: GENERATED — PENDING PAYMENT AT FEE SECTION (MR. AAQIB)"
+    }</div>
+    <div class="sigs">
+      <span>Accountant (Mr. Aaqib Abbas)</span>
+      <span>Principal (Mr. Kafayat Hussain)</span>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var fired = false;
+      function trigger() { if (fired) return; fired = true; setTimeout(function () { window.focus(); window.print(); }, 180); }
+      var img = document.querySelector('img');
+      if (!img || (img.complete && img.naturalWidth > 0)) { window.onload = trigger; setTimeout(trigger, 200); }
+      else { img.addEventListener('load', trigger); img.addEventListener('error', trigger); setTimeout(trigger, 2000); }
+    })();
+  </script>
+</body>
+</html>`;
+
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    } else {
+      window.print();
     }
   }
 
@@ -454,7 +623,7 @@ function SalaryInvoiceModal({
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrintInvoice}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-100"
             >
               <Printer className="h-4 w-4" />
@@ -1005,11 +1174,15 @@ export default function TeacherSalaryPanel({
         const pageRows = salariedStaff.slice(startIdx, startIdx + ROWS_PER_PAGE);
         const isLastPage = pageIdx === totalPages - 1;
 
+        const HD_SCALE = 2;
         const canvas = document.createElement("canvas");
-        canvas.width = pageWidth;
-        canvas.height = pageHeight;
+        canvas.width = pageWidth * HD_SCALE;
+        canvas.height = pageHeight * HD_SCALE;
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
+        ctx.scale(HD_SCALE, HD_SCALE);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
 
         ctx.fillStyle = "#FFFFFF";
         ctx.fillRect(0, 0, pageWidth, pageHeight);
@@ -1164,13 +1337,13 @@ export default function TeacherSalaryPanel({
           ctx.fillText(`Continued on Page ${pageIdx + 2} of ${totalPages} →`, 1148, 1626);
         }
 
-        const url = canvas.toDataURL("image/jpeg", 0.93);
+        const url = canvas.toDataURL("image/png", 1.0);
         const a = document.createElement("a");
         a.href = url;
         a.download =
           totalPages > 1
-            ? `EMPHSS-Salary-Sheet-${billingMonth}-Page-${pageIdx + 1}-of-${totalPages}.jpg`
-            : `EMPHSS-Monthly-Salary-Sheet-${billingMonth}.jpg`;
+            ? `EMPHSS-Salary-Sheet-${billingMonth}-Page-${pageIdx + 1}-of-${totalPages}.png`
+            : `EMPHSS-Monthly-Salary-Sheet-${billingMonth}.png`;
         a.click();
 
         if (!isLastPage) {
@@ -1287,7 +1460,7 @@ export default function TeacherSalaryPanel({
     .hdr-text .meta { margin: 3px 0 0; font-size: 10px; color: #CBD5E1; }
     table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
     th { background: #0F2942; color: #FCD34D; padding: 8px 10px; border: 1px solid #0F2942; text-align: left; font-size: 11px; font-weight: 700; }
-    td { padding: 6.5px 10px; border: 1px solid #E2E8F0; }
+    td { padding: 6.5px 10px; border: 1px solid #94A3B8; }
     tbody tr:nth-child(even) { background: #F8FAFC; }
     .grand-total { margin-top: 12px; background: #FEF3C7; border: 1.5px solid #D97706; padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; }
     .subtotal-bar { margin-top: 14px; background: #F1F5F9; border: 1.5px solid #CBD5E1; padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 700; color: #0F2942; }
@@ -1384,11 +1557,15 @@ export default function TeacherSalaryPanel({
         const pageRows = punctualityRows.slice(startIdx, startIdx + ROWS_PER_PAGE);
         const isLastPage = pageIdx === totalPages - 1;
 
+        const HD_SCALE = 2;
         const canvas = document.createElement("canvas");
-        canvas.width = pageWidth;
-        canvas.height = pageHeight;
+        canvas.width = pageWidth * HD_SCALE;
+        canvas.height = pageHeight * HD_SCALE;
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
+        ctx.scale(HD_SCALE, HD_SCALE);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
 
         // Crisp pure white background with formal black double border (print-friendly!)
         ctx.fillStyle = "#FFFFFF";
@@ -1524,13 +1701,13 @@ export default function TeacherSalaryPanel({
           ctx.fillText(`Continued on Page ${pageIdx + 2} of ${totalPages} →`, 1168, 1648);
         }
 
-        const url = canvas.toDataURL("image/jpeg", 0.93);
+        const url = canvas.toDataURL("image/png", 1.0);
         const a = document.createElement("a");
         a.href = url;
         a.download =
           totalPages > 1
-            ? `EMPHSS-Punctuality-Sheet-${billingMonth}-Page-${pageIdx + 1}-of-${totalPages}.jpg`
-            : `EMPHSS-Punctuality-Sheet-${billingMonth}.jpg`;
+            ? `EMPHSS-Punctuality-Sheet-${billingMonth}-Page-${pageIdx + 1}-of-${totalPages}.png`
+            : `EMPHSS-Punctuality-Sheet-${billingMonth}.png`;
         a.click();
 
         if (!isLastPage) {

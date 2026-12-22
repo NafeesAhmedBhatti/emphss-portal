@@ -130,18 +130,795 @@ function drawPortraitCover(
   ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
 }
 
+function escapePrintHtml(value: string | number | null | undefined): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function buildReportCardPrintHtml(
+  student: ReportCardStudent,
+  exam: ExamReportCard,
+  qrDataUrl: string,
+  origin: string
+): string {
+  const logoUrl = `${origin}/emphss-crest-v3.png?v=5`;
+  const hasPhoto = Boolean(student.photoData);
+  const hasMother = Boolean(student.motherName && student.motherName.trim());
+  const hasDob = Boolean(student.dateOfBirth && student.dateOfBirth.trim());
+  const issuedDate = new Date().toLocaleDateString("en-GB").replace(/\//g, "-");
+  const remarkText = getRemarksByPercentage(
+    exam.percentage,
+    exam.resultStatus === "PASSED"
+  );
+  const docTitle = `${
+    student.referenceId ||
+    `Roll No. ${student.rollNumber ?? "-"} — ${student.studentName}`
+  } — ${exam.examFullLabel} Marks Certificate`;
+
+  const subjectRowsHtml = exam.subjects
+    .map((sub, idx) => {
+      const statusLabel =
+        sub.passed === true
+          ? "✓ PASS"
+          : sub.passed === false
+            ? sub.rawMark === "AB"
+              ? "ABSENT"
+              : "NEEDS IMP."
+            : "PENDING";
+      const statusClass =
+        sub.passed === true
+          ? "st-pass"
+          : sub.passed === false
+            ? "st-fail"
+            : "st-pend";
+      const marksText =
+        sub.numericMark !== null
+          ? `${sub.rawMark} / ${sub.maxMarks}`
+          : sub.rawMark;
+      return `<tr class="${idx % 2 === 1 ? "row-alt" : ""}">
+        <td class="col-sub">${escapePrintHtml(sub.subject)}</td>
+        <td class="col-num">${escapePrintHtml(sub.maxMarks)}</td>
+        <td class="col-obt">${escapePrintHtml(marksText)}</td>
+        <td class="col-grade"><span class="grade-pill">${escapePrintHtml(sub.grade)}</span></td>
+        <td class="col-res"><span class="status-pill ${statusClass}">${escapePrintHtml(statusLabel)}</span></td>
+      </tr>`;
+    })
+    .join("");
+
+  const photoHtml =
+    hasPhoto && student.photoData
+      ? `<div class="stu-photo-frame"><img src="${escapePrintHtml(student.photoData)}" alt="${escapePrintHtml(student.studentName)}" /></div>`
+      : "";
+
+  const qrHtml = qrDataUrl
+    ? `<div class="qr-img-box"><img src="${qrDataUrl}" alt="Verification QR" /></div>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapePrintHtml(docTitle)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 7mm; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    html, body {
+      background: #ffffff;
+      color: #0F2942;
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      padding: 0;
+      display: flex;
+      justify-content: center;
+    }
+    .cert-outer {
+      position: relative;
+      width: 100%;
+      max-width: 196mm;
+      background: linear-gradient(180deg, #FFFFFF 0%, #FFFDF9 50%, #FFFFFF 100%);
+      border: 4.5px solid #0F2942;
+      padding: 4px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .cert-gold {
+      position: relative;
+      border: 1.8px solid #F59E0B;
+      padding: 3px;
+    }
+    .cert-inner {
+      position: relative;
+      border: 1px solid rgba(15, 41, 66, 0.25);
+      padding: 4px;
+    }
+    .corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .corner.tl { top: -2px; left: -2px; border-top: 4px solid #F59E0B; border-left: 4px solid #F59E0B; }
+    .corner.tr { top: -2px; right: -2px; border-top: 4px solid #F59E0B; border-right: 4px solid #F59E0B; }
+    .corner.bl { bottom: -2px; left: -2px; border-bottom: 4px solid #F59E0B; border-left: 4px solid #F59E0B; }
+    .corner.br { bottom: -2px; right: -2px; border-bottom: 4px solid #F59E0B; border-right: 4px solid #F59E0B; }
+
+    /* Executive Header */
+    .hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(90deg, #061524 0%, #0F2942 50%, #163B5E 100%);
+      padding: 13px 16px;
+      border-bottom: 4px solid #F59E0B;
+      color: #FFFFFF;
+    }
+    .hdr-left {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-width: 0;
+      flex: 1;
+    }
+    .crest {
+      width: 68px;
+      height: 68px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .hdr-text {
+      min-width: 0;
+      flex: 1;
+    }
+    .jkbose {
+      font-size: 8.6px;
+      font-weight: 800;
+      letter-spacing: 0.45px;
+      color: #FBBF24;
+      text-transform: uppercase;
+    }
+    .school-name {
+      margin-top: 2px;
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1.18;
+      color: #FFFFFF;
+    }
+    .school-sub {
+      margin-top: 2px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #E2E8F0;
+    }
+    .exam-pill {
+      display: inline-block;
+      margin-top: 6px;
+      background: #F59E0B;
+      color: #0F2942;
+      font-size: 9.2px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 5px;
+      letter-spacing: 0.25px;
+    }
+    .id-badge {
+      width: 126px;
+      flex-shrink: 0;
+      border: 1.2px solid rgba(251, 191, 36, 0.72);
+      background: rgba(255, 255, 255, 0.09);
+      border-radius: 8px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .id-badge-lbl {
+      font-size: 7.5px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: #FDE68A;
+      text-transform: uppercase;
+    }
+    .id-badge-val {
+      margin-top: 3px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #FFFFFF;
+      line-height: 1.15;
+    }
+    .id-verified {
+      display: inline-block;
+      margin-top: 5px;
+      background: rgba(16, 185, 129, 0.24);
+      border: 0.8px solid rgba(110, 231, 183, 0.55);
+      color: #6EE7B7;
+      font-size: 7.5px;
+      font-weight: 800;
+      padding: 2.5px 7px;
+      border-radius: 4px;
+    }
+
+    /* Profile Strip */
+    .body-pad {
+      position: relative;
+      padding: 11px 12px 10px;
+    }
+    .profile-box {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 12px;
+      background: #F8FAFC;
+      border: 1.2px solid #94A3B8;
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .stu-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+    .stu-photo-frame {
+      width: 68px;
+      height: 82px;
+      flex-shrink: 0;
+      border: 2px solid #0F2942;
+      border-radius: 7px;
+      background: #FFFFFF;
+      padding: 2px;
+      overflow: hidden;
+    }
+    .stu-photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 20%;
+      border-radius: 4px;
+      display: block;
+    }
+    .stu-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .stu-name {
+      font-size: 16.5px;
+      font-weight: 800;
+      color: #0F2942;
+      line-height: 1.15;
+    }
+    .stu-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 5px;
+    }
+    .pill-class {
+      background: #0F2942;
+      color: #FBBF24;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    .pill-roll {
+      background: #FEF3C7;
+      color: #0F2942;
+      border: 1px solid #F59E0B;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2.5px 8px;
+      border-radius: 4px;
+    }
+    .detail-grid {
+      margin-top: 7px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 12px;
+      font-size: 9.5px;
+    }
+    .detail-item {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      min-width: 0;
+    }
+    .d-lbl {
+      font-size: 8px;
+      font-weight: 800;
+      color: #475569;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .d-val {
+      font-size: 10px;
+      font-weight: 800;
+      color: #0F2942;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .score-box {
+      width: 132px;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #071829 0%, #0F2942 100%);
+      border: 1.8px solid #F59E0B;
+      border-radius: 9px;
+      padding: 8px 6px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .score-lbl {
+      font-size: 7.5px;
+      font-weight: 800;
+      color: #FBBF24;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .score-pct {
+      margin-top: 2px;
+      font-size: 22px;
+      font-weight: 800;
+      color: #FFFFFF;
+      line-height: 1.1;
+    }
+    .score-marks {
+      margin-top: 3px;
+      font-size: 9.2px;
+      font-weight: 700;
+      color: #FDE68A;
+    }
+    .score-pill {
+      margin-top: 5px;
+      display: inline-block;
+      padding: 2.5px 7px;
+      border-radius: 4px;
+      font-size: 7.6px;
+      font-weight: 800;
+      background: ${exam.resultStatus === "PASSED" ? "rgba(16, 185, 129, 0.25)" : "rgba(245, 158, 11, 0.25)"};
+      color: ${exam.resultStatus === "PASSED" ? "#6EE7B7" : "#FDE68A"};
+      border: 0.8px solid ${exam.resultStatus === "PASSED" ? "rgba(110, 231, 183, 0.45)" : "rgba(253, 230, 138, 0.45)"};
+    }
+
+    /* Marks Table with Watermark */
+    .table-wrap {
+      position: relative;
+      margin-top: 11px;
+    }
+    .watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .watermark img {
+      width: 210px;
+      height: 210px;
+      object-fit: contain;
+      opacity: 0.05;
+    }
+    table.marks-tbl {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      border-collapse: collapse;
+      border: 1.2px solid #0F2942;
+    }
+    table.marks-tbl thead th {
+      background: #0F2942;
+      color: #FBBF24;
+      font-size: 8.8px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.35px;
+      padding: 8px 10px;
+      border-bottom: 2.2px solid #F59E0B;
+      text-align: center;
+    }
+    table.marks-tbl thead th.th-sub {
+      text-align: left;
+      padding-left: 14px;
+    }
+    table.marks-tbl tbody td {
+      padding: 7.5px 10px;
+      border: 1px solid #94A3B8;
+      background: rgba(255, 255, 255, 0.86);
+      vertical-align: middle;
+    }
+    table.marks-tbl tbody tr.row-alt td {
+      background: rgba(248, 250, 252, 0.9);
+    }
+    .col-sub {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #0F2942;
+      padding-left: 14px !important;
+      text-align: left;
+    }
+    .col-num {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #334155;
+      text-align: center;
+      width: 82px;
+    }
+    .col-obt {
+      font-size: 12px;
+      font-weight: 800;
+      color: #0F2942;
+      text-align: center;
+      width: 122px;
+    }
+    .col-grade {
+      text-align: center;
+      width: 72px;
+    }
+    .col-res {
+      text-align: center;
+      width: 104px;
+    }
+    .grade-pill {
+      display: inline-block;
+      min-width: 32px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: #FEF3C7;
+      border: 1px solid #D97706;
+      color: #92400E;
+      font-size: 9.5px;
+      font-weight: 800;
+    }
+    .status-pill {
+      display: inline-block;
+      min-width: 72px;
+      padding: 2.5px 8px;
+      border-radius: 12px;
+      font-size: 8.4px;
+      font-weight: 800;
+      border: 0.8px solid transparent;
+    }
+    .st-pass { background: #D1FAE5; color: #065F46; border-color: #10B981; }
+    .st-fail { background: #FFE4E6; color: #9F1239; border-color: #F43F5E; }
+    .st-pend { background: #F1F5F9; color: #475569; border-color: #94A3B8; }
+
+    /* Grand Total Row */
+    table.marks-tbl tfoot td {
+      background: linear-gradient(90deg, #FEF3C7 0%, #FDE68A 50%, #FEF3C7 100%);
+      border-top: 2px solid #D97706;
+      border-bottom: 1.5px solid #D97706;
+      border-left: 1px solid #D97706;
+      border-right: 1px solid #D97706;
+      padding: 9px 10px;
+      font-weight: 800;
+      color: #0F2942;
+      text-align: center;
+    }
+    table.marks-tbl tfoot td.tot-lbl {
+      text-align: left;
+      padding-left: 14px;
+      font-size: 11px;
+      letter-spacing: 0.2px;
+    }
+    .tot-obt { font-size: 12px; white-space: nowrap; }
+    .tot-grade {
+      display: inline-block;
+      min-width: 36px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: #0F2942;
+      color: #FBBF24;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .tot-status {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      background: ${exam.resultStatus === "PASSED" ? "#065F46" : "#9F1239"};
+      color: #FFFFFF;
+      font-size: 8.5px;
+      font-weight: 800;
+    }
+
+    /* Remark Strip */
+    .remark-strip {
+      margin-top: 10px;
+      background: #F8FAFC;
+      border: 1.2px solid #94A3B8;
+      border-radius: 7px;
+      padding: 8px 13px;
+      font-size: 10px;
+      font-weight: 800;
+      color: #0F2942;
+    }
+
+    /* Verification + Signatures */
+    .bottom-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .qr-card {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: #F8FAFC;
+      border: 1.2px solid #94A3B8;
+      border-radius: 8px;
+      padding: 7px 10px;
+      width: 170px;
+      flex-shrink: 0;
+    }
+    .qr-img-box {
+      width: 64px;
+      height: 64px;
+      background: #FFFFFF;
+      padding: 2px;
+      border: 0.8px solid #CBD5E1;
+      flex-shrink: 0;
+    }
+    .qr-img-box img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+    }
+    .qr-text h4 {
+      font-size: 8.4px;
+      font-weight: 800;
+      color: #0F2942;
+    }
+    .qr-text p {
+      margin-top: 2px;
+      font-size: 7.4px;
+      font-weight: 700;
+      color: #475569;
+      line-height: 1.35;
+    }
+    .sigs {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      text-align: center;
+      padding-bottom: 2px;
+    }
+    .sig-line {
+      border-top: 1.4px solid #475569;
+      margin: 0 6px 5px;
+    }
+    .sig-title {
+      font-size: 9.6px;
+      font-weight: 800;
+      color: #0F2942;
+    }
+    .sig-sub {
+      margin-top: 1.5px;
+      font-size: 8.2px;
+      font-weight: 700;
+      color: #475569;
+    }
+    .sig-sub.principal {
+      color: #B45309;
+    }
+
+    /* Footer Bar */
+    .footer-bar {
+      margin-top: 10px;
+      background: #0F2942;
+      color: #FDE68A;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 8.2px;
+      font-weight: 800;
+      letter-spacing: 0.25px;
+    }
+    .footer-bar .issued {
+      color: #FFFFFF;
+      white-space: nowrap;
+    }
+
+    @media screen {
+      body { padding: 14px; background: #F1F5F9; }
+      .cert-outer { box-shadow: 0 8px 28px rgba(15, 41, 66, 0.14); }
+    }
+  </style>
+</head>
+<body>
+  <div class="cert-outer">
+    <div class="cert-gold">
+      <div class="corner tl"></div>
+      <div class="corner tr"></div>
+      <div class="corner bl"></div>
+      <div class="corner br"></div>
+      <div class="cert-inner">
+        <div class="hdr">
+          <div class="hdr-left">
+            <img src="${logoUrl}" alt="EMPHSS Crest" class="crest" />
+            <div class="hdr-text">
+              <div class="jkbose">RECOGNISED &amp; AFFILIATED WITH J&amp;K BOARD OF SCHOOL EDUCATION (JKBOSE)</div>
+              <div class="school-name">English Medium Public Higher Secondary School</div>
+              <div class="school-sub">Bawli (Saai) &nbsp;&bull;&nbsp; Academic Session ${escapePrintHtml(exam.session)}</div>
+              <div class="exam-pill">&#9733; OFFICIAL STATEMENT OF MARKS &mdash; ${escapePrintHtml(exam.examFullLabel.toUpperCase())}</div>
+            </div>
+          </div>
+          <div class="id-badge">
+            <div class="id-badge-lbl">${student.referenceId ? "OFFICIAL STUDENT ID" : "CLASS ROLL NUMBER"}</div>
+            <div class="id-badge-val">${escapePrintHtml(student.referenceId || `Roll No. ${student.rollNumber ?? "-"}`)}</div>
+            <div class="id-verified">&#10003; VERIFIED RECORD</div>
+          </div>
+        </div>
+
+        <div class="body-pad">
+          <div class="profile-box">
+            <div class="stu-left">
+              ${photoHtml}
+              <div class="stu-meta">
+                <div class="stu-name">${escapePrintHtml(student.studentName)}</div>
+                <div class="stu-pills">
+                  <span class="pill-class">Class: ${escapePrintHtml(student.currentClass)}</span>
+                  <span class="pill-roll">Roll No: ${escapePrintHtml(student.rollNumber ?? "—")}</span>
+                </div>
+                <div class="detail-grid">
+                  <div class="detail-item">
+                    <span class="d-lbl">Father's Name:</span>
+                    <span class="d-val">${escapePrintHtml(student.fatherName || "—")}</span>
+                  </div>
+                  ${
+                    hasDob
+                      ? `<div class="detail-item">
+                          <span class="d-lbl">Date of Birth:</span>
+                          <span class="d-val">${escapePrintHtml(formatDobDisplay(student.dateOfBirth))}</span>
+                        </div>`
+                      : ""
+                  }
+                  ${
+                    hasMother
+                      ? `<div class="detail-item">
+                          <span class="d-lbl">Mother's Name:</span>
+                          <span class="d-val">${escapePrintHtml(student.motherName)}</span>
+                        </div>`
+                      : ""
+                  }
+                  <div class="detail-item">
+                    <span class="d-lbl">Exam Session:</span>
+                    <span class="d-val">${escapePrintHtml(`${exam.examName} • Session ${exam.session}`)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="score-box">
+              <div class="score-lbl">OVERALL PERCENTAGE</div>
+              <div class="score-pct">${exam.enteredCount > 0 ? `${escapePrintHtml(exam.percentage)}%` : "Pending"}</div>
+              <div class="score-marks">Marks: ${escapePrintHtml(exam.totalObtained)} / ${escapePrintHtml(exam.totalMax)}</div>
+              <div><span class="score-pill">GRADE ${escapePrintHtml(exam.overallGrade)} &bull; ${escapePrintHtml(exam.resultStatus)}</span></div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <div class="watermark"><img src="${logoUrl}" alt="" /></div>
+            <table class="marks-tbl">
+              <thead>
+                <tr>
+                  <th class="th-sub">SUBJECT NAME</th>
+                  <th>MAX MARKS</th>
+                  <th>MARKS OBTAINED</th>
+                  <th>GRADE</th>
+                  <th>RESULT</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${subjectRowsHtml}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td class="tot-lbl">GRAND TOTAL &amp; OVERALL RESULT</td>
+                  <td>${escapePrintHtml(exam.totalMax)}</td>
+                  <td class="tot-obt">${escapePrintHtml(`${exam.totalObtained} / ${exam.totalMax} (${exam.percentage}%)`)}</td>
+                  <td><span class="tot-grade">${escapePrintHtml(exam.overallGrade)}</span></td>
+                  <td><span class="tot-status">${escapePrintHtml(exam.resultStatus)}</span></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div class="remark-strip">PRINCIPAL'S REMARK: &nbsp;${escapePrintHtml(remarkText)}</div>
+
+          <div class="bottom-row">
+            <div class="qr-card">
+              ${qrHtml}
+              <div class="qr-text">
+                <h4>SCAN TO VERIFY</h4>
+                <p>100% Authentic<br />EMPHSS Digital<br />Exam Record</p>
+              </div>
+            </div>
+            <div class="sigs">
+              <div>
+                <div class="sig-line"></div>
+                <div class="sig-title">Class Form Teacher</div>
+                <div class="sig-sub">Class ${escapePrintHtml(student.currentClass)} &bull; EMPHSS</div>
+              </div>
+              <div>
+                <div class="sig-line"></div>
+                <div class="sig-title">Examination Cell</div>
+                <div class="sig-sub">EMPHSS Bawli</div>
+              </div>
+              <div>
+                <div class="sig-line"></div>
+                <div class="sig-title">Mr. Kafayat Hussain</div>
+                <div class="sig-sub principal">Principal &bull; EMPHSS Bawli</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="footer-bar">
+            <span>&#9733; OFFICIAL DIGITAL MARKS CERTIFICATE &nbsp;&bull;&nbsp; EMPHSS BAWLI (SAAI)${student.referenceId ? ` &nbsp;&bull;&nbsp; STUDENT ID: ${escapePrintHtml(student.referenceId)}` : ""}</span>
+            <span class="issued">Issued: ${escapePrintHtml(issuedDate)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var fired = false;
+      function triggerPrint() {
+        if (fired) return;
+        fired = true;
+        setTimeout(function () { window.focus(); window.print(); }, 180);
+      }
+      var imgs = Array.prototype.slice.call(document.querySelectorAll('img'));
+      if (imgs.length === 0) { window.onload = triggerPrint; return; }
+      var pending = imgs.length;
+      function done() { pending--; if (pending <= 0) triggerPrint(); }
+      imgs.forEach(function (img) {
+        if (img.complete && img.naturalWidth > 0) { done(); }
+        else { img.addEventListener('load', done); img.addEventListener('error', done); }
+      });
+      setTimeout(triggerPrint, 2500);
+    })();
+  </script>
+</body>
+</html>`;
+}
+
 async function renderReportCardCanvasDataUrl(
   student: ReportCardStudent,
   exam: ExamReportCard
 ): Promise<string | null> {
   const canvas = document.createElement("canvas");
-  // High-Definition Certificate Resolution (1080px wide)
-  canvas.width = 1080;
+  // Ultra-HD 3x Supersampled Certificate Resolution (3240px wide = ~390 DPI razor-sharp print & PNG!)
+  const HD_SCALE = 3;
+  const logicalW = 1080;
   const rowsCount = Math.max(exam.subjects.length, 5);
   const rowH = 50;
-  canvas.height = 750 + rowsCount * rowH;
+  const logicalH = 750 + rowsCount * rowH;
+  canvas.width = logicalW * HD_SCALE;
+  canvas.height = logicalH * HD_SCALE;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
+  ctx.scale(HD_SCALE, HD_SCALE);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
@@ -154,32 +931,32 @@ async function renderReportCardCanvasDataUrl(
   ]);
 
   // 1. Warm Ivory / Crisp White Certificate Surface
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, logicalH);
   bgGrad.addColorStop(0, "#FFFFFF");
   bgGrad.addColorStop(0.5, "#FFFDF9");
   bgGrad.addColorStop(1, "#FFFFFF");
   ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, logicalW, logicalH);
 
   // 2. Royal Navy & Metallic Gold Triple Certificate Border
   ctx.strokeStyle = "#0F2942";
   ctx.lineWidth = 8;
-  ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+  ctx.strokeRect(12, 12, logicalW - 24, logicalH - 24);
 
   ctx.strokeStyle = "#F59E0B";
   ctx.lineWidth = 2.5;
-  ctx.strokeRect(22, 22, canvas.width - 44, canvas.height - 44);
+  ctx.strokeRect(22, 22, logicalW - 44, logicalH - 44);
 
-  ctx.strokeStyle = "rgba(15, 41, 66, 0.18)";
+  ctx.strokeStyle = "rgba(15, 41, 66, 0.22)";
   ctx.lineWidth = 1;
-  ctx.strokeRect(28, 28, canvas.width - 56, canvas.height - 56);
+  ctx.strokeRect(28, 28, logicalW - 56, logicalH - 56);
 
   // Corner Gold L-Ornament Accents
   const corners = [
     [22, 22, 1, 1],
-    [canvas.width - 22, 22, -1, 1],
-    [22, canvas.height - 22, 1, -1],
-    [canvas.width - 22, canvas.height - 22, -1, -1],
+    [logicalW - 22, 22, -1, 1],
+    [22, logicalH - 22, 1, -1],
+    [logicalW - 22, logicalH - 22, -1, -1],
   ];
   ctx.fillStyle = "#F59E0B";
   for (const [cx, cy, dx, dy] of corners) {
@@ -194,7 +971,7 @@ async function renderReportCardCanvasDataUrl(
     const wmSize = 370;
     ctx.drawImage(
       logoImg,
-      (canvas.width - wmSize) / 2,
+      (logicalW - wmSize) / 2,
       360 + (rowsCount * rowH - wmSize) / 2,
       wmSize,
       wmSize
@@ -203,20 +980,20 @@ async function renderReportCardCanvasDataUrl(
   }
 
   // 4. Royal Navy & Gold Executive Header Banner
-  const hdrGrad = ctx.createLinearGradient(32, 32, canvas.width - 32, 186);
+  const hdrGrad = ctx.createLinearGradient(32, 32, logicalW - 32, 186);
   hdrGrad.addColorStop(0, "#061524");
   hdrGrad.addColorStop(0.5, "#0F2942");
   hdrGrad.addColorStop(1, "#163B5E");
   ctx.fillStyle = hdrGrad;
-  ctx.fillRect(32, 32, canvas.width - 64, 152);
+  ctx.fillRect(32, 32, logicalW - 64, 152);
 
   // Gold Ribbon Bottom Strip under Header
-  const goldStrip = ctx.createLinearGradient(32, 0, canvas.width - 32, 0);
+  const goldStrip = ctx.createLinearGradient(32, 0, logicalW - 32, 0);
   goldStrip.addColorStop(0, "#D97706");
   goldStrip.addColorStop(0.5, "#FDE047");
   goldStrip.addColorStop(1, "#D97706");
   ctx.fillStyle = goldStrip;
-  ctx.fillRect(32, 184, canvas.width - 64, 6);
+  ctx.fillRect(32, 184, logicalW - 64, 6);
 
   if (logoImg) {
     ctx.drawImage(logoImg, 54, 54, 108, 108);
@@ -260,7 +1037,7 @@ async function renderReportCardCanvasDataUrl(
   );
 
   // Top-Right Official Certificate ID / Roll Number Badge in Header
-  roundRectPath(ctx, canvas.width - 246, 54, 190, 104, 12);
+  roundRectPath(ctx, logicalW - 246, 54, 190, 104, 12);
   ctx.fillStyle = "rgba(255, 255, 255, 0.09)";
   ctx.fill();
   ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
@@ -273,7 +1050,7 @@ async function renderReportCardCanvasDataUrl(
   ctx.font = "bold 11px sans-serif";
   ctx.fillText(
     student.referenceId ? "OFFICIAL STUDENT ID" : "CLASS ROLL NUMBER",
-    canvas.width - 151,
+    logicalW - 151,
     78
   );
 
@@ -281,23 +1058,23 @@ async function renderReportCardCanvasDataUrl(
   ctx.font = "bold 22px sans-serif";
   ctx.fillText(
     student.referenceId || `Roll No. ${student.rollNumber ?? "-"}`,
-    canvas.width - 151,
+    logicalW - 151,
     108
   );
 
-  roundRectPath(ctx, canvas.width - 228, 120, 154, 26, 6);
+  roundRectPath(ctx, logicalW - 228, 120, 154, 26, 6);
   ctx.fillStyle = "rgba(16, 185, 129, 0.22)";
   ctx.fill();
   ctx.fillStyle = "#6EE7B7";
   ctx.font = "bold 11.5px sans-serif";
-  ctx.fillText("✓ VERIFIED RECORD", canvas.width - 151, 137);
+  ctx.fillText("✓ VERIFIED RECORD", logicalW - 151, 137);
   ctx.restore();
 
   // 5. Student Profile & Score Highlights Section (y=208..364)
-  roundRectPath(ctx, 42, 208, canvas.width - 84, 154, 14);
+  roundRectPath(ctx, 42, 208, logicalW - 84, 154, 14);
   ctx.fillStyle = "#F8FAFC";
   ctx.fill();
-  ctx.strokeStyle = "#CBD5E1";
+  ctx.strokeStyle = "#94A3B8";
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
@@ -393,11 +1170,11 @@ async function renderReportCardCanvasDataUrl(
   }
 
   // Right Royal Executive Score Box inside Profile Strip
-  roundRectPath(ctx, canvas.width - 256, 222, 196, 126, 12);
+  roundRectPath(ctx, logicalW - 256, 222, 196, 126, 12);
   const scoreGrad = ctx.createLinearGradient(
-    canvas.width - 256,
+    logicalW - 256,
     222,
-    canvas.width - 60,
+    logicalW - 60,
     348
   );
   scoreGrad.addColorStop(0, "#071829");
@@ -410,7 +1187,7 @@ async function renderReportCardCanvasDataUrl(
 
   ctx.save();
   ctx.textAlign = "center";
-  const scoreCenterX = canvas.width - 158;
+  const scoreCenterX = logicalW - 158;
   ctx.fillStyle = "#FBBF24";
   ctx.font = "bold 11.5px sans-serif";
   ctx.fillText("OVERALL PERCENTAGE", scoreCenterX, 245);
@@ -449,7 +1226,7 @@ async function renderReportCardCanvasDataUrl(
   // 6. Subject-Wise Statement of Marks Table (y=382)
   const tableTop = 382;
   const tableX = 42;
-  const tableW = canvas.width - 84; // 996px
+  const tableW = logicalW - 84; // 996px
 
   // Table Header Bar
   ctx.fillStyle = "#0F2942";
@@ -475,7 +1252,7 @@ async function renderReportCardCanvasDataUrl(
     ctx.fillStyle =
       idx % 2 === 0 ? "rgba(255, 255, 255, 0.88)" : "rgba(248, 250, 252, 0.92)";
     ctx.fillRect(tableX, rowY, tableW, rowH);
-    ctx.strokeStyle = "#E2E8F0";
+    ctx.strokeStyle = "#94A3B8";
     ctx.lineWidth = 1;
     ctx.strokeRect(tableX, rowY, tableW, rowH);
 
@@ -638,7 +1415,10 @@ async function renderReportCardCanvasDataUrl(
   if (qrImg) {
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(tableX + 12, rowY + 11, 100, 100);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(qrImg, tableX + 14, rowY + 13, 96, 96);
+    ctx.restore();
   }
 
   ctx.fillStyle = "#0F2942";
@@ -694,13 +1474,13 @@ async function renderReportCardCanvasDataUrl(
   ctx.restore();
 
   // 10. Bottom Navy Verification Footer Bar
-  const botY = canvas.height - 62;
+  const botY = logicalH - 62;
   ctx.fillStyle = "#0F2942";
-  ctx.fillRect(32, botY, canvas.width - 64, 30);
+  ctx.fillRect(32, botY, logicalW - 64, 30);
   ctx.fillStyle = "#FDE68A";
   ctx.font = "bold 11.5px sans-serif";
   ctx.fillText(
-    `★ OFFICIAL DIGITAL MARKS CERTIFICATE  •  EMPHSS BAWLI (SAAI)  •  STUDENT ID: ${student.referenceId}`,
+    `★ OFFICIAL DIGITAL MARKS CERTIFICATE  •  EMPHSS BAWLI (SAAI)${student.referenceId ? `  •  STUDENT ID: ${student.referenceId}` : ""}`,
     48,
     botY + 19
   );
@@ -709,12 +1489,12 @@ async function renderReportCardCanvasDataUrl(
   ctx.fillStyle = "#FFFFFF";
   ctx.fillText(
     `Issued: ${new Date().toLocaleDateString("en-GB").replace(/\//g, "-")}`,
-    canvas.width - 48,
+    logicalW - 48,
     botY + 19
   );
   ctx.restore();
 
-  return canvas.toDataURL("image/png");
+  return canvas.toDataURL("image/png", 1.0);
 }
 
 export function StudentReportCard({
@@ -900,28 +1680,15 @@ export function StudentReportCard({
     if (!student) return;
     setDownloading(true);
     try {
-      const dataUrl = await renderReportCardCanvasDataUrl(student, activeExam);
-      if (!dataUrl) {
-        window.print();
-        return;
-      }
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const qrData =
+        qrSvgDataUrl ||
+        generateQrSvgDataUrl(buildReportQrPayload(student, activeExam));
+      const html = buildReportCardPrintHtml(student, activeExam, qrData, origin);
       const win = window.open("", "_blank");
       if (win) {
         win.document.open();
-        win.document.write(`<!DOCTYPE html>
-<html>
-<head>
-  <title>${student.referenceId || `Roll No. ${student.rollNumber ?? "-"} — ${student.studentName}`} — ${activeExam.examFullLabel} Marks Certificate</title>
-  <style>
-    @page { size: A4 portrait; margin: 10mm; }
-    body { margin: 0; padding: 12px; display: flex; justify-content: center; background: #fff; font-family: sans-serif; }
-    img { width: 100%; max-width: 760px; height: auto; border-radius: 6px; }
-  </style>
-</head>
-<body>
-  <img src="${dataUrl}" onload="setTimeout(function(){ window.focus(); window.print(); }, 180);" />
-</body>
-</html>`);
+        win.document.write(html);
         win.document.close();
       } else {
         window.print();

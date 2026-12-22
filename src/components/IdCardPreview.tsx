@@ -996,7 +996,10 @@ function drawBackSide(
     ctx.stroke();
 
     if (qrImg) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
       ctx.drawImage(qrImg, 58, 110, 204, 204);
+      ctx.restore();
     }
 
     ctx.save();
@@ -1191,7 +1194,10 @@ function drawBackSide(
     ctx.stroke();
 
     if (qrImg) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
       ctx.drawImage(qrImg, 62, 116, 196, 196);
+      ctx.restore();
     }
 
     ctx.save();
@@ -1335,8 +1341,8 @@ async function renderCombinedCardDataUrl(
   card: IdCardData,
   qrDataUrl: string
 ): Promise<string | null> {
-  // ULTRA-SHARP 2.5x SUPERSAMPLED CANVAS (2500 x 3090 px) — Clean Rounded Sheet Margins for BOTH Student & VIP Teacher Cards!
-  const HD_SCALE = 2.5;
+  // ULTRA-SHARP 3x SUPERSAMPLED CANVAS (3000 x 3708 px = 360+ DPI) — Crisp on BOTH Color & B&W Printers!
+  const HD_SCALE = 3;
   const pad = 20;
   const gap = 36;
   const logicalW = 960 + pad * 2;
@@ -1438,6 +1444,7 @@ async function printOrSavePdfBothSides(card: IdCardData, qrDataUrl: string) {
       height: auto;
       display: block;
       border-radius: 10px;
+      image-rendering: -webkit-optimize-contrast;
     }
   </style>
 </head>
