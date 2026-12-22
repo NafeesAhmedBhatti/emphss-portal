@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v116 (Slim Mobile Admission Desk, 1st Month Bundle & Unified Admissions Register)
-const SW_VERSION = "emphss-pwa-v116";
-const STATIC_CACHE = "emphss-static-v116";
+// EMPHSS Official PWA & Push Service Worker — Version v117 (Separate Class Promotion, Roll Number Register & Admin Lock)
+const SW_VERSION = "emphss-pwa-v117";
+const STATIC_CACHE = "emphss-static-v117";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

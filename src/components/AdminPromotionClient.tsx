@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
   Check,
   CheckCircle2,
+  Hash,
   History,
   Loader2,
   Search,
@@ -20,6 +21,7 @@ import {
   PASSED_OUT_STATUS,
 } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
+import { RollNumberManagerPanel } from "@/components/RollNumberManagerPanel";
 
 interface ActiveStudentItem {
   id: string;
@@ -52,15 +54,21 @@ export function AdminPromotionClient({
   currentSession,
   activeStudents: initialActiveStudents,
   logs: initialLogs,
+  initialSection = "promote",
 }: {
   currentSession: string;
   activeStudents: ActiveStudentItem[];
   logs: PromotionLogItem[];
+  initialSection?: "promote" | "rolls";
 }) {
   const router = useRouter();
+  const [section, setSection] = useState<"promote" | "rolls">(initialSection);
   const [students, setStudents] = useState<ActiveStudentItem[]>(
     initialActiveStudents
   );
+  useEffect(() => {
+    setStudents(initialActiveStudents);
+  }, [initialActiveStudents]);
   const [logs, setLogs] = useState<PromotionLogItem[]>(initialLogs);
   const [mode, setMode] = useState<"manual_class" | "auto_all">("manual_class");
 
@@ -312,53 +320,109 @@ export function AdminPromotionClient({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-amber-300 uppercase">
-              Session {currentSession} • Promotion
+              Session {currentSession} • Manual Admin Control
             </span>
             <h1 className="font-heading mt-1 text-lg font-extrabold tracking-tight text-white sm:text-xl">
-              Class Promotion Center
+              {section === "rolls"
+                ? "Roll Number Register"
+                : "Class Promotion & ID Rollover"}
             </h1>
             <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
-              Promote one class at a time or transition the entire school to the next session.
+              {section === "rolls"
+                ? "Assign or Auto Re-Number (A→Z) roll numbers cleanly. ID Cards & Award Rolls sync automatically."
+                : "Promote classes & update Digital ID Cards manually — completely separate from roll numbering."}
             </p>
           </div>
 
-          {/* Clean 2-Mode Switcher */}
+          {/* Primary 2-Section Switcher: Promotion vs Roll Numbers */}
           <div className="grid shrink-0 grid-cols-2 gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
             <button
               type="button"
               onClick={() => {
-                setMode("manual_class");
+                setSection("promote");
                 setError("");
                 setSuccessMsg("");
               }}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-extrabold whitespace-nowrap transition ${
-                mode === "manual_class"
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-extrabold whitespace-nowrap transition ${
+                section === "promote"
                   ? "bg-amber-400 text-[#0F2942] shadow-2xs"
                   : "text-white hover:bg-white/15"
               }`}
             >
-              <Users className="h-3.5 w-3.5 shrink-0" />
-              <span>Class-Wise</span>
+              <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+              <span>Class Promotion</span>
             </button>
             <button
               type="button"
               onClick={() => {
-                setMode("auto_all");
+                setSection("rolls");
                 setError("");
                 setSuccessMsg("");
               }}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-extrabold whitespace-nowrap transition ${
-                mode === "auto_all"
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-extrabold whitespace-nowrap transition ${
+                section === "rolls"
                   ? "bg-amber-400 text-[#0F2942] shadow-2xs"
                   : "text-white hover:bg-white/15"
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span>Auto All</span>
+              <Hash className="h-3.5 w-3.5 shrink-0" />
+              <span>Roll Numbers</span>
             </button>
           </div>
         </div>
       </div>
+
+      {/* SEPARATE SECTION 2: ROLL NUMBER REGISTER */}
+      {section === "rolls" ? (
+        <RollNumberManagerPanel onSaved={() => router.refresh()} />
+      ) : (
+        <>
+          {/* Promotion Sub-Mode Switcher + Quick Roll No. Link */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("manual_class");
+                  setError("");
+                  setSuccessMsg("");
+                }}
+                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-extrabold whitespace-nowrap transition ${
+                  mode === "manual_class"
+                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                    : "text-slate-600 hover:text-[#0F2942]"
+                }`}
+              >
+                <Users className="h-3.5 w-3.5 shrink-0" />
+                <span>Class-Wise</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("auto_all");
+                  setError("");
+                  setSuccessMsg("");
+                }}
+                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-extrabold whitespace-nowrap transition ${
+                  mode === "auto_all"
+                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                    : "text-slate-600 hover:text-[#0F2942]"
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span>Auto All</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSection("rolls")}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-extrabold text-[#0F2942] hover:bg-amber-100"
+            >
+              <Hash className="h-3.5 w-3.5 text-amber-700" />
+              <span>Re-Number Roll Nos →</span>
+            </button>
+          </div>
 
       {error && (
         <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
@@ -750,6 +814,8 @@ export function AdminPromotionClient({
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

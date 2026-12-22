@@ -103,6 +103,7 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen = true,
   initialAdmissionsOpen = false,
   initialFeeCardOpen = false,
+  initialRollNumbersLocked = false,
   initialJuniorVotingStatus = "DRAFT",
   initialMiddleVotingStatus = "DRAFT",
   initialSeniorVotingStatus = "DRAFT",
@@ -119,6 +120,7 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen?: boolean;
   initialAdmissionsOpen?: boolean;
   initialFeeCardOpen?: boolean;
+  initialRollNumbersLocked?: boolean;
   initialJuniorVotingStatus?: string;
   initialMiddleVotingStatus?: string;
   initialSeniorVotingStatus?: string;
@@ -315,6 +317,26 @@ export function AdminSettingsClient({
 
   const [feeCardOpen, setFeeCardOpen] = useState(initialFeeCardOpen);
   const [togglingFeeCard, setTogglingFeeCard] = useState(false);
+
+  const [rollNumbersLocked, setRollNumbersLocked] = useState(
+    initialRollNumbersLocked
+  );
+  const [togglingRollLock, setTogglingRollLock] = useState(false);
+
+  async function handleToggleRollLock() {
+    setTogglingRollLock(true);
+    try {
+      const next = !rollNumbersLocked;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rollNumbersLocked: next }),
+      });
+      if (res.ok) setRollNumbersLocked(next);
+    } finally {
+      setTogglingRollLock(false);
+    }
+  }
 
   async function handleToggleAdmissions() {
     setTogglingAdmissions(true);
@@ -886,6 +908,72 @@ export function AdminSettingsClient({
                   )}
                   {teacherRegistrationOpen ? "Close" : "Open"}
                 </button>
+              </div>
+
+              {/* 5. Class Roll Numbers Lock (Protect Printed ID Cards from Teacher Edits) */}
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {rollNumbersLocked ? (
+                    <Lock className="h-4 w-4 shrink-0 text-amber-600" />
+                  ) : (
+                    <Unlock className="h-4 w-4 shrink-0 text-emerald-600" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                      Teacher Roll No. Editing
+                    </p>
+                    <p
+                      className={`text-xs font-extrabold ${
+                        rollNumbersLocked ? "text-amber-700" : "text-emerald-700"
+                      }`}
+                    >
+                      {rollNumbersLocked ? "LOCKED (IDs Safe)" : "UNLOCKED"}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={togglingRollLock}
+                  onClick={handleToggleRollLock}
+                  className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                    rollNumbersLocked
+                      ? "bg-emerald-600 hover:bg-emerald-700"
+                      : "bg-[#0F2942] hover:bg-[#163B5E]"
+                  }`}
+                >
+                  {togglingRollLock && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  {rollNumbersLocked ? "Unlock" : "Lock"}
+                </button>
+              </div>
+
+              {/* 6. Manual Class Promotion & Roll Re-Number Control Card */}
+              <div className="flex flex-col justify-between gap-2 rounded-2xl border border-[#0F2942]/15 bg-gradient-to-br from-slate-50 to-amber-50/40 px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[10px] font-bold tracking-wider text-amber-800 uppercase">
+                    Promotion &amp; Roll Numbers
+                  </p>
+                  <p className="text-[11px] font-semibold text-slate-600">
+                    Admin-controlled only — updates ID Cards &amp; Award Rolls live.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Link
+                    href="/admin/promotion"
+                    className="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-[#0F2942] px-2 text-[11px] font-extrabold text-amber-300 transition-colors hover:bg-[#163B5E]"
+                  >
+                    <span>Promote IDs</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                  <Link
+                    href="/admin/promotion?tab=rolls"
+                    className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[#0F2942]/25 bg-white px-2 text-[11px] font-extrabold text-[#0F2942] transition-colors hover:bg-slate-100"
+                  >
+                    <span>Roll Nos</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                </div>
               </div>
             </div>
 

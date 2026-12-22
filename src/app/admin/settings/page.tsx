@@ -174,6 +174,7 @@ export default async function AdminSettingsPage({
       initialTeacherRegistrationOpen={settings?.teacherRegistrationOpen ?? true}
       initialAdmissionsOpen={settings?.admissionsOpen ?? false}
       initialFeeCardOpen={settings?.feeCardOpen ?? false}
+      initialRollNumbersLocked={settings?.rollNumbersLocked ?? false}
       initialJuniorVotingStatus={juniorCamp?.status ?? "DRAFT"}
       initialMiddleVotingStatus={middleCamp?.status ?? "DRAFT"}
       initialSeniorVotingStatus={seniorCamp?.status ?? "DRAFT"}

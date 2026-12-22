@@ -100,9 +100,11 @@ export async function POST(request: Request) {
           ? {
               currentClass: PASSED_OUT_STATUS,
               status: "Passed Out",
+              academicYear: fromSession,
             }
           : {
               currentClass: targetClass,
+              academicYear: fromSession,
               ...(newSubjects ? { subjects: newSubjects } : {}),
             },
       });
@@ -124,6 +126,8 @@ export async function POST(request: Request) {
       revalidatePath("/admin/students");
       revalidatePath("/admin/promotion");
       revalidatePath("/teacher/dashboard");
+      revalidatePath("/student");
+      revalidatePath("/results");
 
       return privateJson({
         success: true,

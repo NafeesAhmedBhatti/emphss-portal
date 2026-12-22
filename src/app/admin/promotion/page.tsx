@@ -5,11 +5,18 @@ import { AdminPromotionClient } from "@/components/AdminPromotionClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPromotionPage() {
+export default async function AdminPromotionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const session = await getSession();
   if (!session || session.role !== "admin") {
     redirect("/login?tab=admin");
   }
+
+  const sp = await searchParams;
+  const initialSection = sp?.tab === "rolls" ? "rolls" : "promote";
 
   const [settings, activeStudents, logs] = await Promise.all([
     prisma.schoolSettings.findUnique({ where: { id: "main" } }),
@@ -45,6 +52,7 @@ export default async function AdminPromotionPage() {
       currentSession={settings?.currentSession ?? "2026-27"}
       activeStudents={activeStudents}
       logs={serializedLogs}
+      initialSection={initialSection}
     />
   );
 }

@@ -52,6 +52,10 @@ export async function PATCH(request: Request) {
         data.feeCardOpen = body.feeCardOpen;
       }
 
+      if (typeof body.rollNumbersLocked === "boolean") {
+        data.rollNumbersLocked = body.rollNumbersLocked;
+      }
+
       if (typeof body.currentSession === "string") {
         const cleanSession = body.currentSession.trim();
         if (!/^\d{4}-\d{2}$/.test(cleanSession)) {
@@ -91,6 +95,7 @@ export async function PATCH(request: Request) {
         teacherRegistrationOpen: true,
         admissionsOpen: true,
         feeCardOpen: true,
+        rollNumbersLocked: true,
       },
     });
 

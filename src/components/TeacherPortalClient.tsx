@@ -24,6 +24,7 @@ import {
   ClipboardList,
   CreditCard,
   FileCheck2,
+  Hash,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -92,6 +93,14 @@ const StudentStrengthClient = dynamic(
   () =>
     import("@/components/StudentStrengthClient").then(
       (m) => m.StudentStrengthClient
+    ),
+  { ssr: false, loading: PanelLoader }
+);
+
+const RollNumberManagerPanel = dynamic(
+  () =>
+    import("@/components/RollNumberManagerPanel").then(
+      (m) => m.RollNumberManagerPanel
     ),
   { ssr: false, loading: PanelLoader }
 );
@@ -515,6 +524,7 @@ export function TeacherPortalClient({
   });
   const [studentQuery, setStudentQuery] = useState("");
   const [studentClassFilter, setStudentClassFilter] = useState("MyClasses");
+  const [showRollManager, setShowRollManager] = useState(false);
 
   // Teacher Notification Sender Modal State (Send to Specific Student or Assigned Class)
   const [notifyModal, setNotifyModal] = useState<{
@@ -3516,76 +3526,113 @@ export function TeacherPortalClient({
               </div>
             </div>
 
-            {activeTeacherClasses.length > 0 && (
+            {(activeTeacherClasses.length > 0 ||
+              (activeTeacher?.formTeacherClass &&
+                activeTeacher.formTeacherClass !== "None")) && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-[11px] font-bold text-slate-500">
-                    Assigned Classes:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setStudentClassFilter("MyClasses")}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                      studentClassFilter === "MyClasses"
-                        ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                    }`}
-                  >
-                    All Assigned ({activeTeacherClasses.length})
-                  </button>
-                  {activeTeacherClasses.map((cls) => (
-                    <button
-                      key={cls}
-                      type="button"
-                      onClick={() => setStudentClassFilter(cls)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                        studentClassFilter === cls
-                          ? "bg-[#0F2942] font-bold text-white shadow-2xs"
-                          : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0F2942]/30 hover:bg-white"
-                      }`}
-                    >
-                      {cls}
-                    </button>
-                  ))}
+                  {activeTeacherClasses.length > 0 && (
+                    <>
+                      <span className="mr-1 text-[11px] font-bold text-slate-500">
+                        Assigned Classes:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setStudentClassFilter("MyClasses")}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                          studentClassFilter === "MyClasses"
+                            ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        }`}
+                      >
+                        All Assigned ({activeTeacherClasses.length})
+                      </button>
+                      {activeTeacherClasses.map((cls) => (
+                        <button
+                          key={cls}
+                          type="button"
+                          onClick={() => setStudentClassFilter(cls)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                            studentClassFilter === cls
+                              ? "bg-[#0F2942] font-bold text-white shadow-2xs"
+                              : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0F2942]/30 hover:bg-white"
+                          }`}
+                        >
+                          {cls}
+                        </button>
+                      ))}
+                    </>
+                  )}
                 </div>
 
-                {/* 1-Tap Class Alert Button for Teachers */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const targetCls =
-                      studentClassFilter !== "MyClasses"
-                        ? studentClassFilter
-                        : activeTeacher?.formTeacherClass ||
-                          activeTeacherClasses[0];
-                    if (!targetCls) return;
-                    setNotifyModal({
-                      targetType: "CLASS",
-                      targetValue: targetCls,
-                      recipientLabel: `Class ${targetCls} Students`,
-                      title: `Class ${targetCls} Notice — ${
-                        activeTeacher?.fullName || "Faculty"
-                      }`,
-                      message: "",
-                      sending: false,
-                      feedback: "",
-                    });
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-[#0F2942] shadow-2xs transition-colors hover:bg-amber-300"
-                >
-                  <BellRing className="h-3.5 w-3.5" />
-                  <span>
-                    Send Alert to{" "}
-                    {studentClassFilter !== "MyClasses"
-                      ? `Class ${studentClassFilter}`
-                      : activeTeacher?.formTeacherClass
-                      ? `Class ${activeTeacher.formTeacherClass}`
-                      : `Class ${activeTeacherClasses[0]}`}
-                  </span>
-                </button>
+                {/* Form Teacher Roll Number Manager Toggle + 1-Tap Class Alert */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeTeacher?.formTeacherClass &&
+                    activeTeacher.formTeacherClass !== "None" && (
+                      <button
+                        type="button"
+                        onClick={() => setShowRollManager((prev) => !prev)}
+                        className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold shadow-2xs transition-colors ${
+                          showRollManager
+                            ? "bg-[#0F2942] text-amber-300"
+                            : "border border-[#0F2942]/20 bg-[#0F2942]/5 text-[#0F2942] hover:bg-[#0F2942]/10"
+                        }`}
+                      >
+                        <Hash className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {showRollManager
+                            ? "Close Roll Nos"
+                            : `Roll Nos (${activeTeacher.formTeacherClass})`}
+                        </span>
+                      </button>
+                    )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetCls =
+                        studentClassFilter !== "MyClasses"
+                          ? studentClassFilter
+                          : activeTeacher?.formTeacherClass ||
+                            activeTeacherClasses[0];
+                      if (!targetCls) return;
+                      setNotifyModal({
+                        targetType: "CLASS",
+                        targetValue: targetCls,
+                        recipientLabel: `Class ${targetCls} Students`,
+                        title: `Class ${targetCls} Notice — ${
+                          activeTeacher?.fullName || "Faculty"
+                        }`,
+                        message: "",
+                        sending: false,
+                        feedback: "",
+                      });
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-amber-400 px-3 text-xs font-extrabold text-[#0F2942] shadow-2xs transition-colors hover:bg-amber-300"
+                  >
+                    <BellRing className="h-3.5 w-3.5" />
+                    <span>
+                      Send Alert to{" "}
+                      {studentClassFilter !== "MyClasses"
+                        ? `Class ${studentClassFilter}`
+                        : activeTeacher?.formTeacherClass
+                        ? `Class ${activeTeacher.formTeacherClass}`
+                        : `Class ${activeTeacherClasses[0]}`}
+                    </span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
+
+          {showRollManager &&
+            activeTeacher?.formTeacherClass &&
+            activeTeacher.formTeacherClass !== "None" && (
+              <RollNumberManagerPanel
+                fixedClass={activeTeacher.formTeacherClass}
+                onSaved={() => router.refresh()}
+              />
+            )}
 
           {filteredStudents.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
