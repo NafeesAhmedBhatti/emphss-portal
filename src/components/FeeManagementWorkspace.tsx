@@ -891,14 +891,14 @@ export function FeeManagementWorkspace({
                     key={t.key}
                     type="button"
                     onClick={() => setActiveTab(t.key)}
-                    className={`inline-flex h-10 items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-extrabold whitespace-nowrap transition-colors sm:h-11 sm:gap-1.5 sm:px-2 sm:text-xs ${
+                    className={`flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-2 text-[10.5px] font-extrabold whitespace-nowrap transition-colors sm:h-11 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-0 sm:text-xs ${
                       activeTab === t.key
                         ? "bg-[#0F2942] text-amber-300 shadow-xs"
                         : "text-slate-600 hover:bg-white"
                     }`}
                   >
                     <TabIcon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                    <span className="truncate">{t.label}</span>
+                    <span>{t.label}</span>
                   </button>
                 );
               })}
