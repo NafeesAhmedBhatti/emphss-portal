@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v132 (VIP Ivory-Gold Student of the Year, Sectionless Class Toppers CustomSelect & Polished Wishes Wall)
-const SW_VERSION = "emphss-pwa-v132";
-const STATIC_CACHE = "emphss-static-v132";
+// EMPHSS Official PWA & Push Service Worker — Version v133 (1-Tap Send Wish Floating Pill & Modal + Quick Section Jump Bar + Mobile Wrap Fixes)
+const SW_VERSION = "emphss-pwa-v133";
+const STATIC_CACHE = "emphss-static-v133";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

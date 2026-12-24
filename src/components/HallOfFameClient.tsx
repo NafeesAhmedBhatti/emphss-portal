@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  CheckCircle2,
   Crown,
   Loader2,
   Medal,
+  MessageSquareHeart,
   Sparkles,
   Trophy,
   User,
@@ -18,7 +20,11 @@ import { formatBoardPercentage } from "@/lib/jkbose-grading";
 import { HallOfFameVotingArena } from "@/components/HallOfFameVotingArena";
 import { BoardResultsShowcase } from "@/components/BoardResultsShowcase";
 import { HallOfFameCelebration } from "@/components/HallOfFameCelebration";
-import { HallOfFameWishesWall } from "@/components/HallOfFameWishesWall";
+import {
+  HallOfFameWishesWall,
+  SendWishModal,
+  type WishItem,
+} from "@/components/HallOfFameWishesWall";
 import { CustomSelect, type CustomSelectOption } from "@/components/CustomSelect";
 
 function formatPublicHallClass(rawClass: string): string {
@@ -107,6 +113,14 @@ export function HallOfFameClient() {
   const [celebrationKey, setCelebrationKey] = useState(0);
   const hasAutoCelebratedRef = useRef(false);
 
+  // Shared Wishes state so 1-tap Modal + Floating Pill + Bottom Wall stay 100% synced!
+  const [wishModalOpen, setWishModalOpen] = useState(false);
+  const [wishes, setWishes] = useState<WishItem[]>([]);
+  const [wishesCount, setWishesCount] = useState(0);
+  const [wishesAdmin, setWishesAdmin] = useState(false);
+  const [wishesLoading, setWishesLoading] = useState(false);
+  const [wishToast, setWishToast] = useState(false);
+
   useEffect(() => {
     let active = true;
     async function loadHallOfFame() {
@@ -162,6 +176,88 @@ export function HallOfFameClient() {
     };
   }, [selectedSession]);
 
+  const hasAnnualToppers = annualPublished && overallToppers.length > 0;
+  const hasAnyCelebration =
+    Boolean(hasBoardResults) || hasAnnualToppers || hasCrownedSoty;
+  const nothingPublishedYet =
+    !loading &&
+    hasBoardResults === false &&
+    !hasAnnualToppers &&
+    !hasCrownedSoty;
+
+  // Load community wishes ONLY when published results/winners are active
+  useEffect(() => {
+    if (!hasAnyCelebration) return;
+    let active = true;
+    setWishesLoading(true);
+    const isDemo =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("demo") === "1";
+    const qs = new URLSearchParams();
+    if (session) qs.set("session", session);
+    if (isDemo) qs.set("demo", "1");
+
+    fetch(`/api/hall-of-fame/wishes?${qs.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setWishes(Array.isArray(data.wishes) ? data.wishes : []);
+        setWishesCount(Number(data.totalCount) || 0);
+        setWishesAdmin(Boolean(data.isAdmin));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setWishesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [hasAnyCelebration, session]);
+
+  // Automatically shower flower petals & gold confetti once when published results or crowned winners load!
+  useEffect(() => {
+    if (hasAnyCelebration && !hasAutoCelebratedRef.current) {
+      hasAutoCelebratedRef.current = true;
+      setCelebrationKey((k) => k + 1);
+    }
+  }, [hasAnyCelebration]);
+
+  const handleWishPosted = useCallback((newWish: WishItem) => {
+    setWishes((prev) => [newWish, ...prev]);
+    setWishesCount((c) => c + 1);
+    setCelebrationKey((k) => k + 1);
+    setWishToast(true);
+    window.setTimeout(() => setWishToast(false), 5000);
+  }, []);
+
+  const handleApplaudWish = useCallback((id: string) => {
+    setWishes((prev) =>
+      prev.map((w) => (w.id === id ? { ...w, applause: w.applause + 1 } : w))
+    );
+    const isDemo =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("demo") === "1";
+    fetch(`/api/hall-of-fame/wishes${isDemo ? "?demo=1" : ""}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    }).catch(() => {});
+  }, []);
+
+  const handleDeleteWish = useCallback((id: string) => {
+    fetch(`/api/hall-of-fame/wishes?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    })
+      .then((res) => {
+        if (res.ok) {
+          setWishes((prev) => prev.filter((w) => w.id !== id));
+          setWishesCount((c) => Math.max(0, c - 1));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const classOptions: CustomSelectOption[] = useMemo(
     () =>
       classGroups.map((g) => {
@@ -192,34 +288,57 @@ export function HallOfFameClient() {
     [classGroups, selectedClassName]
   );
 
-  const hasAnnualToppers = annualPublished && overallToppers.length > 0;
-  const hasAnyCelebration =
-    Boolean(hasBoardResults) || hasAnnualToppers || hasCrownedSoty;
-  const nothingPublishedYet =
-    !loading &&
-    hasBoardResults === false &&
-    !hasAnnualToppers &&
-    !hasCrownedSoty;
-
-  // Automatically shower flower petals & gold confetti once when published results or crowned winners load!
-  useEffect(() => {
-    if (hasAnyCelebration && !hasAutoCelebratedRef.current) {
-      hasAutoCelebratedRef.current = true;
-      setCelebrationKey((k) => k + 1);
+  const quickJumpLinks = useMemo(() => {
+    const items: Array<{ href: string; label: string }> = [];
+    if (hasCrownedSoty) items.push({ href: "#voting", label: "Student of Year" });
+    if (hasBoardResults) items.push({ href: "#board-results", label: "Board Results" });
+    if (hasAnnualToppers) {
+      items.push({ href: "#school-toppers", label: "School Toppers" });
+      items.push({ href: "#class-toppers", label: "Class Toppers" });
     }
-  }, [hasAnyCelebration]);
+    if (hasAnyCelebration) {
+      items.push({
+        href: "#wishes",
+        label: wishesCount > 0 ? `Wishes (${wishesCount})` : "Wishes",
+      });
+    }
+    return items;
+  }, [hasCrownedSoty, hasBoardResults, hasAnnualToppers, hasAnyCelebration, wishesCount]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto max-w-6xl space-y-5 pb-14 sm:space-y-6">
       {/* Celebratory Flower Petals & Gold Confetti Burst (pointer-events-none, auto-cleans up) */}
       <HallOfFameCelebration triggerKey={celebrationKey} />
 
-      {/* Sleek Compact Royal Hero Header (Single-Row Crest + Title + Celebrate Action on Mobile!) */}
+      {/* 1-Tap Bottom-Sheet / Modal Wish Composer */}
+      <SendWishModal
+        open={wishModalOpen}
+        session={session}
+        onClose={() => setWishModalOpen(false)}
+        onWishPosted={handleWishPosted}
+      />
+
+      {/* Sleek Floating Confirmation Toast after Wish Posted */}
+      {wishToast && (
+        <div className="fixed bottom-18 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-300 bg-[#0F2942] px-4 py-2 text-xs font-extrabold whitespace-nowrap text-white shadow-xl">
+          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+          <span>Your wish is live!</span>
+          <a
+            href="#wishes"
+            onClick={() => setWishToast(false)}
+            className="ml-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-[#0F2942]"
+          >
+            View
+          </a>
+        </div>
+      )}
+
+      {/* Sleek Compact Royal Hero Header (Clean Mobile Spacing + 1-Tap Celebrate & Wish!) */}
       <div className="relative overflow-hidden rounded-3xl border border-amber-400/75 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-4 py-4 text-white shadow-md sm:px-6 sm:py-5">
         <div className="pointer-events-none absolute -top-20 -right-16 h-48 w-48 rounded-full bg-amber-400/20 blur-3xl" />
 
-        <div className="relative z-10 flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="relative z-10 flex items-center justify-between gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full drop-shadow-md sm:h-14 sm:w-14">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -242,18 +361,28 @@ export function HallOfFameClient() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            {hasAnyCelebration && (
+          {hasAnyCelebration && (
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setWishModalOpen(true)}
+                className="hidden h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-3.5 text-xs font-extrabold whitespace-nowrap text-white transition hover:bg-white/20 active:scale-95 sm:inline-flex"
+              >
+                <MessageSquareHeart className="h-3.5 w-3.5 text-amber-300" />
+                <span>Send Wish</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setCelebrationKey((k) => k + 1)}
-                className="inline-flex h-8.5 items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 px-3 text-[11px] font-black text-[#0F2942] shadow-sm transition hover:brightness-105 active:scale-95 sm:h-9 sm:px-3.5 sm:text-xs"
+                aria-label="Replay celebration confetti"
+                title="Celebrate!"
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 px-3 text-[11px] font-black whitespace-nowrap text-[#0F2942] shadow-sm transition hover:brightness-105 active:scale-95 sm:h-9 sm:px-3.5 sm:text-xs"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Celebrate</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {availableSessions.length > 1 && (
@@ -272,11 +401,31 @@ export function HallOfFameClient() {
         )}
       </div>
 
+      {/* Smart Single-Row Quick-Jump Pill Bar (Shown ONLY when 2+ sections are live, zero visible scrollbar!) */}
+      {quickJumpLinks.length >= 2 && (
+        <nav
+          aria-label="Jump to Hall of Fame section"
+          className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {quickJumpLinks.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className="shrink-0 rounded-full border border-slate-200/90 bg-white px-3 py-1.5 text-[11px] font-extrabold whitespace-nowrap text-[#0F2942] shadow-2xs transition hover:border-amber-400 hover:bg-amber-50/70"
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+      )}
+
       {/* 1. VIP Student of the Year (Gleaming Royal Ivory & Gold Showcase — Distinct From Navy Cards!) */}
       <HallOfFameVotingArena onHasCrownedChange={setHasCrownedSoty} />
 
       {/* 2. Unified JKBOSE Board Results Card (10th, 11th & 12th — ONLY published classes appear!) */}
-      <BoardResultsShowcase onHasDataChange={setHasBoardResults} />
+      <div id="board-results" className="scroll-mt-24">
+        <BoardResultsShowcase onHasDataChange={setHasBoardResults} />
+      </div>
 
       {/* 3. Annual School Toppers & Class Toppers Dropdown (Nursery–Class 9th, Admin Publish-Gated) */}
       {loading && hasBoardResults === null ? (
@@ -303,8 +452,11 @@ export function HallOfFameClient() {
         </div>
       ) : hasAnnualToppers ? (
         <>
-          {/* SECTION 3A: SCHOOL TOPPERS (Airy White + Gold-Accented Header — Breaks Visual Monotony!) */}
-          <section className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
+          {/* SECTION 3A: SCHOOL TOPPERS (Airy White + Gold-Accented Header) */}
+          <section
+            id="school-toppers"
+            className="scroll-mt-24 overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm"
+          >
             <div className="flex items-center justify-between gap-2 border-b border-amber-200/80 bg-gradient-to-r from-[#FFFDF7] via-white to-[#FFF8E7] px-4 py-3.5 sm:px-5">
               <div className="flex min-w-0 items-center gap-2.5">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#0F2942] shadow-xs">
@@ -315,11 +467,11 @@ export function HallOfFameClient() {
                     School Toppers
                   </h2>
                   <p className="truncate text-[11px] font-semibold text-slate-500">
-                    Annual Result • Session {session}
+                    Annual Result
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900">
+              <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-amber-900">
                 Top 3
               </span>
             </div>
@@ -419,7 +571,10 @@ export function HallOfFameClient() {
 
           {/* SECTION 3B: CLASS TOPPERS — ONE Compact Card with School-Styled CustomSelect Dropdown! */}
           {activeClassGroup && (
-            <section className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
+            <section
+              id="class-toppers"
+              className="scroll-mt-24 overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm"
+            >
               <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/75 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300 shadow-xs">
@@ -534,12 +689,30 @@ export function HallOfFameClient() {
         </>
       ) : null}
 
-      {/* 4. Public Result Wishes & Feedback Wall (Shown whenever results or winners are live) */}
+      {/* 4. Public Result Wishes & Feedback Wall (Compact Greeting Wall — Compose via 1-Tap Modal!) */}
       {hasAnyCelebration && (
         <HallOfFameWishesWall
-          session={session}
-          onCelebrate={() => setCelebrationKey((k) => k + 1)}
+          wishes={wishes}
+          totalCount={wishesCount}
+          isAdmin={wishesAdmin}
+          loading={wishesLoading}
+          justPostedNotice={wishToast}
+          onOpenCompose={() => setWishModalOpen(true)}
+          onApplaud={handleApplaudWish}
+          onDelete={handleDeleteWish}
         />
+      )}
+
+      {/* Floating 1-Tap "Send Wish" Action Pill — Instant Access From Anywhere Without Scrolling! */}
+      {hasAnyCelebration && !wishModalOpen && (
+        <button
+          type="button"
+          onClick={() => setWishModalOpen(true)}
+          className="fixed right-4 bottom-4 z-40 inline-flex h-11 items-center gap-2 rounded-full border-2 border-amber-400 bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 shadow-[0_10px_28px_-6px_rgba(15,41,66,0.55)] transition hover:scale-105 hover:bg-[#163B5E] active:scale-95"
+        >
+          <MessageSquareHeart className="h-4 w-4 text-amber-400" />
+          <span>Send Wish</span>
+        </button>
       )}
     </div>
   );

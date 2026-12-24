@@ -215,23 +215,23 @@ export function HallOfFameVotingArena({
       {/* 1. OFFICIAL CROWNED WINNERS — Royal Ivory & Gold VIP Stage (Visually Distinct From Navy Cards!) */}
       {crownedTracks.length > 0 && (
         <section className="space-y-3">
-          {/* Clean Light Section Title Bar */}
+          {/* Clean Light Section Title Bar — Zero Hyphen Wrap on Mobile! */}
           <div className="flex items-center justify-between gap-2 px-1">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#0F2942] shadow-xs">
                 <Crown className="h-4 w-4" />
               </span>
-              <div>
-                <h2 className="font-heading text-base leading-tight font-black text-[#0F2942] sm:text-lg">
+              <div className="min-w-0">
+                <h2 className="font-heading truncate text-base leading-tight font-black text-[#0F2942] sm:text-lg">
                   Student of the Year
                 </h2>
-                <p className="text-[11px] font-semibold text-amber-700">
-                  Crowned Champions • Session {sessionYear}
+                <p className="truncate text-[11px] font-semibold text-amber-700">
+                  Crowned Champions
                 </p>
               </div>
             </div>
-            <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900">
-              VIP Honor
+            <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-amber-900">
+              {sessionYear}
             </span>
           </div>
 
@@ -258,22 +258,17 @@ export function HallOfFameVotingArena({
                   <div className="p-4 text-center sm:p-5">
                     {/* Crisp Wing + Range Pill Row */}
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-300 uppercase">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide whitespace-nowrap text-amber-300 uppercase">
                         <Crown className="h-3 w-3 text-amber-400" />
                         {wingLabel}
                       </span>
-                      <span className="rounded-full border border-amber-300/80 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                      <span className="rounded-full border border-amber-300/80 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-amber-900">
                         {tr.badgeLabel}
                       </span>
                     </div>
 
-                    {/* Prominent Readable VIP Title */}
-                    <p className="font-heading mt-3 text-[11px] font-black tracking-widest text-amber-700 uppercase">
-                      {wingLabel} • Student of the Year
-                    </p>
-
                     {/* Centered VIP Royal Portrait (Auto-pulls student's R2 photo!) */}
-                    <div className="relative mx-auto mt-3 h-22 w-22 sm:h-24 sm:w-24">
+                    <div className="relative mx-auto mt-3.5 h-20 w-20 sm:h-24 sm:w-24">
                       <div className="h-full w-full overflow-hidden rounded-full border-3 border-amber-400 bg-gradient-to-br from-amber-50 to-white shadow-md ring-4 ring-amber-200/70">
                         {w.photoData ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -284,7 +279,7 @@ export function HallOfFameVotingArena({
                           />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0F2942]/5 to-amber-100/60 text-amber-600">
-                            <Trophy className="h-9 w-9" />
+                            <Trophy className="h-8 w-8 sm:h-9 sm:w-9" />
                           </div>
                         )}
                       </div>
@@ -293,8 +288,11 @@ export function HallOfFameVotingArena({
                       </span>
                     </div>
 
-                    {/* Clean Direct Name & Section-Free Class */}
-                    <h3 className="font-heading mt-3 truncate text-base font-black text-[#0F2942] sm:text-lg">
+                    {/* Clean Direct Name, Title & Section-Free Class */}
+                    <p className="mt-2.5 text-[10px] font-extrabold tracking-widest text-amber-700 uppercase">
+                      Student of the Year
+                    </p>
+                    <h3 className="font-heading mt-0.5 truncate text-base font-black text-[#0F2942] sm:text-lg">
                       {w.studentName}
                     </h3>
                     <span className="mt-1 inline-block rounded-full bg-[#0F2942]/8 px-3 py-0.5 text-xs font-extrabold text-[#0F2942]">
@@ -303,7 +301,7 @@ export function HallOfFameVotingArena({
 
                     {/* Clean Runner-Ups Strip (Zero Sections!) */}
                     {tr.runnerUps && tr.runnerUps.length > 0 && (
-                      <div className="mt-3.5 rounded-2xl border border-amber-200/80 bg-amber-50/60 px-3 py-2 text-[11px] leading-snug text-slate-700">
+                      <div className="mt-3 rounded-2xl border border-amber-200/80 bg-amber-50/60 px-3 py-2 text-[11px] leading-snug text-slate-700">
                         <span className="font-extrabold text-amber-900">
                           Runner-Ups:{" "}
                         </span>
