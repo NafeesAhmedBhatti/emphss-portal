@@ -1,3 +1,4 @@
+import { activeClassMarks } from "@/lib/active-attendance";
 import { redirect } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import Link from "@/components/IntentLink";
@@ -300,17 +301,9 @@ export const getAdminOverviewData = unstable_cache(
           createdAt: true,
         },
       }),
-      prisma.classAttendanceLog.findMany({
-        where: { date: todayIso },
-        select: {
-          className: true,
-          presentCount: true,
-          absentCount: true,
-          leaveCount: true,
-        },
-      }),
+      activeClassMarks(todayIso, activeSession),
       prisma.studentAttendance.findMany({
-        where: { date: todayIso, status: { in: ["A", "L"] } },
+        where: { date: todayIso, session: activeSession, status: { in: ["A", "L"] } },
         orderBy: [{ className: "asc" }, { updatedAt: "desc" }],
         take: 80,
         select: {
@@ -550,7 +543,7 @@ export const getAdminOverviewData = unstable_cache(
   const absentStuMeta =
     absentIdsForToday.length > 0
       ? await prisma.student.findMany({
-          where: { id: { in: absentIdsForToday } },
+          where: { id: { in: absentIdsForToday }, status: "Active" },
           select: {
             id: true,
             studentName: true,
@@ -577,7 +570,7 @@ export const getAdminOverviewData = unstable_cache(
     markedClasses: todayClassAttLogs.length,
     totalClasses: classGroupCounts.length,
     absentStudents: todayStuAbsences
-      .filter((a) => a.status === "A")
+      .filter((a) => a.status === "A" && absentMetaMap.get(a.studentId)?.currentClass === a.className)
       .map((a) => {
         const info = absentMetaMap.get(a.studentId);
         return {

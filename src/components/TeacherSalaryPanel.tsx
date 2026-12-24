@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Banknote,
-  Calendar,
   CheckCircle2,
-  Clock,
   Download,
   FileText,
   IndianRupee,
@@ -19,10 +17,12 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { getCurrentIstMonthKey, getTodayIstIso } from "@/lib/attendance";
 import { CustomSelect } from "@/components/CustomSelect";
 import { formatDateDMY } from "@/lib/constants";
 import {
   calculateHalfDayMetrics,
+  punctualityInSaveOrder,
   calculateLateEntryMetrics,
   formatTime12h,
   getDaysInMonth,
@@ -40,6 +40,7 @@ interface TeacherBasic {
 }
 
 interface AdjustmentRow {
+  createdAt: string;
   id: string;
   teacherId: string;
   billingMonth: string;
@@ -645,32 +646,22 @@ export default function TeacherSalaryPanel({
   previewRoleSummary?: string;
   previewTeacherId?: string;
 }) {
-  const [billingMonth, setBillingMonth] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  });
+  const [billingMonth, setBillingMonth] = useState(() => getCurrentIstMonthKey());
   const [loading, setLoading] = useState(true);
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [selfTeacherId, setSelfTeacherId] = useState<string | null>(null);
   const [setupFilter, setSetupFilter] = useState<"pending" | "configured">("pending");
   const [schoolStart, setSchoolStart] = useState("08:30");
   const [schoolEnd, setSchoolEnd] = useState("14:00");
-  const [subTab, setSubTab] = useState<"setup" | "halfday" | "cash" | "invoices">("setup");
+  const [subTab, setSubTab] = useState<"setup" | "halfday" | "cash" | "invoices">(() => {
+    if (mode !== "manage" || typeof window === "undefined") return "setup";
+    const tab = new URLSearchParams(window.location.search).get("salTab");
+    return tab === "halfday" || tab === "cash" || tab === "invoices" ? tab : "setup";
+  });
   const [entryFilter, setEntryFilter] = useState<"ALL" | "LATE_ENTRY" | "HALF_DAY" | "FULL_DAY" | "ADVANCE">("ALL");
   const [expandedEntryTeacherId, setExpandedEntryTeacherId] = useState<string | null>(null);
-  const salHydratedRef = useRef(false);
-
   useEffect(() => {
-    if (typeof window === "undefined" || mode !== "manage") return;
-    const t = new URLSearchParams(window.location.search).get("salTab");
-    if (t === "setup" || t === "halfday" || t === "cash" || t === "invoices") {
-      setSubTab(t);
-    }
-    salHydratedRef.current = true;
-  }, [mode]);
-
-  useEffect(() => {
-    if (!salHydratedRef.current || typeof window === "undefined" || mode !== "manage") return;
+    if (mode !== "manage") return;
     const url = new URL(window.location.href);
     if (url.searchParams.get("salTab") !== subTab) {
       url.searchParams.set("salTab", subTab);
@@ -712,7 +703,7 @@ export default function TeacherSalaryPanel({
 
   // Half-Day / Extra Leave / By-Hand Cash Advance Form State
   const [adjTeacherId, setAdjTeacherId] = useState("");
-  const [adjDate, setAdjDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [adjDate, setAdjDate] = useState(() => getTodayIstIso());
   const [adjKind, setAdjKind] = useState<
     "HALF_DAY" | "LATE_ENTRY" | "FULL_DAY" | "ADVANCE" | "BONUS"
   >("HALF_DAY");
@@ -728,19 +719,27 @@ export default function TeacherSalaryPanel({
   );
   const [downloadingSheet, setDownloadingSheet] = useState(false);
   const [downloadingPunctuality, setDownloadingPunctuality] = useState(false);
-  const [showManualEntryForm, setShowManualEntryForm] = useState(false);
+  const [entryPanel, setEntryPanel] = useState<"new" | "history" | null>(null);
+  const pendingAdjustment = useRef(false);
   const [editingCutId, setEditingCutId] = useState<string | null>(null);
   const [editingCutVal, setEditingCutVal] = useState("");
 
-  const loadData = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
+  function changeMonth(value: string) {
+    if (value === billingMonth) return;
+    setLoading(true);
+    setBillingMonth(value);
+    setEntryPanel(null);
+  }
+
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     try {
       const res = await fetch(
         `/api/salary?month=${encodeURIComponent(billingMonth)}`,
-        { cache: "no-store" }
+        { cache: "no-store", signal }
       );
       if (res.ok) {
         const data = await res.json();
+        if (signal?.aborted) return;
         const rows: StaffRow[] = Array.isArray(data.staff) ? data.staff : [];
         setStaff(rows);
         if (data.selfTeacherId) setSelfTeacherId(data.selfTeacherId);
@@ -778,17 +777,22 @@ export default function TeacherSalaryPanel({
           inputs[r.teacher.id] = String(r.teacher.monthlySalary || 0);
         }
         setSalaryInputs(inputs);
-        if (!adjTeacherId && rows.length > 0) {
-          setAdjTeacherId(rows[0].teacher.id);
-        }
-      }
+        setAdjTeacherId(prev => rows.some(r => r.teacher.id === prev) ? prev : rows[0]?.teacher.id ?? "");
+      } else throw new Error();
+    } catch {
+      if (!signal?.aborted) setFeedback({ type: "err", text: "Payroll could not refresh. Reload to check entries before retrying." });
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [billingMonth, adjTeacherId, previewRoleSummary]);
+  }, [billingMonth, previewRoleSummary]);
 
   useEffect(() => {
-    void loadData();
+    const controller = new AbortController();
+    // Skip the first request if the view is immediately replaced or unmounted.
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void loadData(controller.signal);
+    });
+    return () => controller.abort();
   }, [loadData]);
 
   // Live Half-Day / Late-Entry Preview before saving
@@ -816,6 +820,16 @@ export default function TeacherSalaryPanel({
     });
   }, [staff, adjTeacherId, adjKind, adjDate, billingMonth, adjTime, schoolStart, schoolEnd]);
 
+  async function submitEntry(payload: Record<string, unknown>, busyKey: string) {
+    if (pendingAdjustment.current) return null;
+    pendingAdjustment.current = true;
+    try {
+      return await postAction(payload, busyKey);
+    } finally {
+      pendingAdjustment.current = false;
+    }
+  }
+
   async function postAction(payload: Record<string, unknown>, busyKey: string) {
     setBusyId(busyKey);
     setFeedback(null);
@@ -827,10 +841,11 @@ export default function TeacherSalaryPanel({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 409 && payload.action === "add_adjustment") await loadData();
         setFeedback({ type: "err", text: data.error || "Action failed." });
         return null;
       }
-      await loadData(true);
+      await loadData();
       return data;
     } catch {
       setFeedback({ type: "err", text: "Network error. Please try again." });
@@ -882,7 +897,7 @@ export default function TeacherSalaryPanel({
                     size="sm"
                     ariaLabel="Select Month"
                     value={billingMonth}
-                    onChange={(v) => setBillingMonth(v)}
+                    onChange={changeMonth}
                     options={monthOptions}
                   />
                 </div>
@@ -943,9 +958,6 @@ export default function TeacherSalaryPanel({
               const earlyCount = myRow.adjustments.filter(
                 (a) => a.kind === "HALF_DAY"
               ).length;
-              const extraFullCount = myRow.adjustments.filter(
-                (a) => a.kind === "FULL_DAY"
-              ).length;
               return (
                 <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -978,7 +990,7 @@ export default function TeacherSalaryPanel({
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2.5">
                       <p className="text-[10px] font-bold text-slate-500 uppercase">Approved Leaves</p>
                       <p className="mt-0.5 text-sm font-extrabold text-[#0F2942]">
-                        {myRow.breakdown.approvedLeaveDays + extraFullCount}
+                        {myRow.breakdown.totalFullDays}
                       </p>
                     </div>
                     <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2.5">
@@ -1053,15 +1065,12 @@ export default function TeacherSalaryPanel({
 
                       {/* Point-Wise Adjustments Ledger */}
                       {(() => {
-                        let punctualitySeq = 0;
+                        const warning = punctualityInSaveOrder(myRow.adjustments)[0];
                         const sortedAdj = [...myRow.adjustments].sort((a, b) =>
                           a.entryDate.localeCompare(b.entryDate)
                         );
                         return sortedAdj.map((a) => {
-                          const isPunctuality =
-                            a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY";
-                          if (isPunctuality) punctualitySeq += 1;
-                          const isFirstWarning = isPunctuality && punctualitySeq === 1;
+                          const isFirstWarning = a.id === warning?.id;
 
                           return (
                             <div
@@ -1135,7 +1144,6 @@ export default function TeacherSalaryPanel({
   // =========================================================================
   // VIEW 2: MANAGEMENT PAYROLL DESK (Admin + Principal + Aaqib + Khalid)
   // =========================================================================
-  const allInvoices = staff.filter((s) => s.invoice !== null).map((s) => s.invoice!);
   const salariedStaff = staff.filter((s) => (s.teacher.monthlySalary || 0) > 0);
   const unpaidStaff = salariedStaff.filter((s) => s.invoice?.status !== "PAID");
   const unpaidTotal = unpaidStaff.reduce((acc, s) => acc + s.breakdown.netPayable, 0);
@@ -1501,9 +1509,7 @@ export default function TeacherSalaryPanel({
   const punctualityRows = staff.map((r) => {
     const lateCount = r.adjustments.filter((a) => a.kind === "LATE_ENTRY").length;
     const earlyCount = r.adjustments.filter((a) => a.kind === "HALF_DAY").length;
-    const fullCount =
-      r.breakdown.approvedLeaveDays +
-      r.adjustments.filter((a) => a.kind === "FULL_DAY").length;
+    const fullCount = r.breakdown.totalFullDays;
     const missedMins = r.adjustments
       .filter((a) => a.kind === "LATE_ENTRY" || a.kind === "HALF_DAY")
       .reduce((sum, a) => sum + (a.missedMinutes || 0), 0);
@@ -1831,6 +1837,23 @@ export default function TeacherSalaryPanel({
     }
   }
 
+  function openEntries(panel: "new" | "history" | null) {
+    setSubTab("halfday");
+    setEntryPanel(panel);
+    if (adjKind === "ADVANCE" || adjKind === "BONUS") setAdjKind("HALF_DAY");
+    if (panel === "new" && !adjDate.startsWith(billingMonth)) {
+      const day = Math.min(Number(adjDate.slice(-2)), getDaysInMonth(billingMonth));
+      setAdjDate(`${billingMonth}-${String(day).padStart(2, "0")}`);
+    }
+    if (panel === "history") {
+      setEntryFilter("ALL");
+      setExpandedEntryTeacherId(null);
+    }
+  }
+
+  const entryCount = staff.reduce((sum, r) => sum + r.adjustments.length, 0);
+  const inEntries = subTab === "halfday";
+
   const punctualityTableCard = (
     <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -1839,7 +1862,7 @@ export default function TeacherSalaryPanel({
             Monthly Punctuality &amp; Leave Sheet — {formatMonthTitle(billingMonth)}
           </h4>
           <p className="text-[11px] text-slate-500">
-            Instant browser export (uses 0 DB / 0 storage space)
+            Full-day totals count each date once, including approved leave.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
@@ -1945,7 +1968,7 @@ export default function TeacherSalaryPanel({
               <CustomSelect
                 ariaLabel="Select Month"
                 value={billingMonth}
-                onChange={(v) => setBillingMonth(v)}
+                onChange={changeMonth}
                 options={monthOptions}
               />
             </div>
@@ -1955,9 +1978,35 @@ export default function TeacherSalaryPanel({
           </div>
         </div>
 
+        {!loading && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Staff entry actions">
+            {caps.canSetSalary && (
+              <button
+                type="button"
+                onClick={() => openEntries(inEntries && entryPanel === "new" ? null : "new")}
+                aria-expanded={inEntries && entryPanel === "new"}
+                className="inline-flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] sm:flex-none sm:px-5"
+              >
+                {inEntries && entryPanel === "new" ? <X size={16} /> : <Plus size={16} />}
+                {inEntries && entryPanel === "new" ? "Close form" : "Record Entry"}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-expanded={inEntries && entryPanel === "history"}
+              onClick={() => openEntries(inEntries && entryPanel === "history" ? null : "history")}
+              className="inline-flex min-h-11 flex-auto items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 text-xs font-bold text-[#0F2942] hover:bg-slate-50 aria-expanded:bg-slate-100 sm:flex-none"
+            >
+              <Users size={16} />
+              Recorded Entries by Staff
+              <span className="rounded-md bg-slate-100 px-2 py-0.5">{entryCount}</span>
+            </button>
+          </div>
+        )}
+
         {/* Clean Role-Scoped Mobile-Friendly Tabs */}
         <div
-          className={`grid gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1 ${
+          className={`${loading ? "hidden" : "grid"} gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1 ${
             caps.canSetSalary ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2"
           }`}
         >
@@ -1977,8 +2026,7 @@ export default function TeacherSalaryPanel({
           <button
             type="button"
             onClick={() => {
-              setSubTab("halfday");
-              if (adjKind === "ADVANCE") setAdjKind("HALF_DAY");
+              openEntries(null);
             }}
             className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition text-center ${
               subTab === "halfday"
@@ -2439,30 +2487,11 @@ export default function TeacherSalaryPanel({
         </div>
       ) : subTab === "halfday" ? (
         <div className="space-y-4">
-          {/* Monthly Punctuality & Leave Sheet RIGHT AT THE TOP (with Download JPEG & Print/PDF for Aaqib Sir, Principal & Admin!) */}
-          {punctualityTableCard}
-
-          {/* Optional Collapsible Manual Entry Toggle for Admin / Fee Section (Since Monitor Desk has the 1-tap Mark Staff Late/Early button!) */}
-          {caps.canSetSalary && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
-                <span className="text-xs font-bold text-slate-600">
-                  Need to log a past Late / Early / Full-Day entry here?
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowManualEntryForm((v) => !v)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-[11px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>{showManualEntryForm ? "Hide Form" : "Record Entry"}</span>
-                </button>
-              </div>
-              {showManualEntryForm && (
+          {caps.canSetSalary && entryPanel === "new" && (
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              const res = await postAction(
+              const res = await submitEntry(
                 {
                   action: "add_adjustment",
                   teacherId: adjTeacherId,
@@ -2477,12 +2506,14 @@ export default function TeacherSalaryPanel({
               );
               if (res) {
                 setAdjNote("");
+                if (!adjDate.startsWith(billingMonth)) setLoading(true);
+                setBillingMonth(adjDate.slice(0, 7));
+                setEntryFilter("ALL");
+                setExpandedEntryTeacherId(adjTeacherId);
+                setEntryPanel("history");
                 setFeedback({
                   type: "ok",
-                  text:
-                    adjKind === "ADVANCE"
-                      ? "By-Hand Cash recorded, synced to Daily Budget & updated on staff salary!"
-                      : "Attendance adjustment saved & salary updated!",
+                  text: `Entry saved for ${staff.find(r => r.teacher.id === adjTeacherId)?.teacher.fullName} · ${formatDateDMY(adjDate)}`,
                 });
               }
             }}
@@ -2704,7 +2735,9 @@ export default function TeacherSalaryPanel({
                   School Timing {formatTime12h(schoolStart)}–{formatTime12h(schoolEnd)} → Missed{" "}
                   <strong>{liveHalfDayPreview.missedMinutes} mins</strong> out of{" "}
                   {liveHalfDayPreview.totalMinutes} mins →{" "}
-                  {isWarning ? (
+                  {!adjDate.startsWith(billingMonth) ? (
+                    <span>Check the selected month for its warning and deduction.</span>
+                  ) : isWarning ? (
                     <span className="text-emerald-800">
                       1st Warning This Month → ₹0 Cut (Next one will deduct{" "}
                       {fmt(liveHalfDayPreview.deductionAmount)})
@@ -2731,20 +2764,17 @@ export default function TeacherSalaryPanel({
               />
               <button
                 type="submit"
-                disabled={busyId === "add-adj"}
+                disabled={!adjTeacherId || busyId === "add-adj"}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
               >
                 <Plus className="h-4 w-4" />
-                <span>Save Entry</span>
+                <span>{busyId === "add-adj" ? "Saving…" : "Save Entry"}</span>
               </button>
             </div>
           </form>
-              )}
-            </div>
           )}
 
-          {/* Compact Grouped & Filterable Recorded Entries (No endless scroll on mobile!) */}
-          {(() => {
+          {entryPanel === "history" && (() => {
             const allEntries = staff.flatMap((r) =>
               r.adjustments
                 .filter((a) => entryFilter === "ALL" || a.kind === entryFilter)
@@ -2773,7 +2803,11 @@ export default function TeacherSalaryPanel({
               }))
               .filter((g) => g.items.length > 0);
 
-            if (totalAll === 0) return null;
+            if (totalAll === 0) return (
+              <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+                No entries recorded for {formatMonthTitle(billingMonth)}.
+              </p>
+            );
 
             return (
               <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
@@ -2783,7 +2817,7 @@ export default function TeacherSalaryPanel({
                       Recorded Entries by Staff ({groupedByTeacher.length} Staff • {allEntries.length} Entries)
                     </h4>
                     <p className="text-[11px] text-slate-500">
-                      Tap any staff member to view or delete their recorded entries.
+                      Select a staff member to see dates, times and notes.
                     </p>
                   </div>
                 </div>
@@ -2928,7 +2962,7 @@ export default function TeacherSalaryPanel({
               </div>
             );
           })()}
-
+          {punctualityTableCard}
         </div>
       ) : subTab === "cash" && caps.canPayPayroll ? (
         /* TAB: DEDICATED BY-HAND CASH / ADVANCE DESK (Mr. Aaqib Sir) */
@@ -2938,7 +2972,7 @@ export default function TeacherSalaryPanel({
               e.preventDefault();
               if (!adjTeacherId) return;
               const isBonus = adjKind === "BONUS";
-              const res = await postAction(
+              const res = await submitEntry(
                 {
                   action: "add_adjustment",
                   teacherId: adjTeacherId,

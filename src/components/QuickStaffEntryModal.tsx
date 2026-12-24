@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   CheckCircle2,
   Clock,
@@ -61,6 +61,7 @@ export function QuickStaffEntryModal({
   const [entryDate, setEntryDate] = useState(getTodayIstIso);
   const [entryTime, setEntryTime] = useState(getCurrentIstHHMM);
   const [note, setNote] = useState("");
+  const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -102,10 +103,12 @@ export function QuickStaffEntryModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting.current || success) return;
     if (!effectiveTeacherId || !selectedPerson) {
       setError("Please select a staff member.");
       return;
     }
+    submitting.current = true;
     setSaving(true);
     setError("");
     setSuccess("");
@@ -147,6 +150,7 @@ export function QuickStaffEntryModal({
     } catch {
       setError("Network error while saving entry.");
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
@@ -337,7 +341,7 @@ export function QuickStaffEntryModal({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || !!success}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs font-extrabold text-amber-300 shadow-xs hover:bg-[#163B5E] disabled:opacity-60"
             >
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

@@ -233,6 +233,17 @@ export interface SalaryBreakdownResult {
   netPayable: number;
 }
 
+// The first recorded occurrence receives the warning at save time. Display
+// order (newest first), backdated entries and invoice queries must agree.
+export function punctualityInSaveOrder<T extends { createdAt: Date | string; kind: string; id: string }>(
+  adjustments: T[]
+): T[] {
+  return adjustments
+    .filter(a => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY")
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() ||
+      a.id.localeCompare(b.id));
+}
+
 export function computeMonthlySalaryBreakdown(params: {
   billingMonth: string;
   baseSalary: number;

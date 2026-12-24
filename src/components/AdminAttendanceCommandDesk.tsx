@@ -131,8 +131,7 @@ export function AdminAttendanceCommandDesk() {
   const [savingHoliday, setSavingHoliday] = useState<boolean>(false);
   const [holidayMsg, setHolidayMsg] = useState<string>("");
 
-  const loadOverview = useCallback(async () => {
-    setLoading(true);
+  const loadOverview = useCallback(async (signal?: AbortSignal) => {
     try {
       const qs = new URLSearchParams({
         scope: "overview",
@@ -140,21 +139,29 @@ export function AdminAttendanceCommandDesk() {
         month: monthKey,
       });
       const res = await fetch(`/api/attendance?${qs.toString()}`, {
-        cache: "no-store",
+        cache: "no-store", signal,
       });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error();
       const json = (await res.json()) as OverviewResponse;
+      if (signal?.aborted) return;
       setData(json);
       setTargetClass(
         (prev) => prev || json.classStatuses?.[0]?.className || "LKG"
       );
+    } catch {
+      if (!signal?.aborted) setData(null);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [date, monthKey]);
 
   useEffect(() => {
-    void loadOverview();
+    const controller = new AbortController();
+    // Skip the first request if the view is immediately replaced or unmounted.
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void loadOverview(controller.signal);
+    });
+    return () => controller.abort();
   }, [loadOverview]);
 
   async function handleAddHoliday(e: React.FormEvent) {
@@ -274,6 +281,8 @@ export function AdminAttendanceCommandDesk() {
               <EmphssDatePicker
                 value={date}
                 onChange={(next) => {
+                  if (next === date && monthKey === next.slice(0, 7)) return;
+                  setLoading(true);
                   setDate(next);
                   setMonthKey(next.slice(0, 7));
                 }}
@@ -284,7 +293,7 @@ export function AdminAttendanceCommandDesk() {
             </div>
             <button
               type="button"
-              onClick={() => void loadOverview()}
+              onClick={() => { setLoading(true); void loadOverview(); }}
               disabled={loading}
               title="Refresh live attendance"
               aria-label="Refresh live attendance"
@@ -300,7 +309,7 @@ export function AdminAttendanceCommandDesk() {
 
       {/* TAB 1: LIVE SCHOOL OVERVIEW */}
       {tab === "overview" &&
-        (loading && !data ? (
+        (loading && data?.date !== date ? (
           <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white p-10 text-xs font-bold text-slate-500">
             <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
             Loading Live Student Attendance...
@@ -332,7 +341,7 @@ export function AdminAttendanceCommandDesk() {
               <div className="rounded-2xl border border-emerald-200/80 bg-white p-3.5 shadow-2xs">
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[10px] font-extrabold tracking-wide text-slate-500 uppercase">
-                    Present Today
+                    {data.date === data.todayIst ? "Present Today" : `Present · ${formatDateDMY(data.date)}`}
                   </span>
                   <UserCheck className="h-4 w-4 shrink-0 text-emerald-600" />
                 </div>
@@ -664,7 +673,11 @@ export function AdminAttendanceCommandDesk() {
               )}
             </div>
           </div>
-        ) : null)}
+        ) : (
+          <p role="alert" className="rounded-xl border bg-white p-4 text-sm">
+            Could not load attendance. Use Refresh to try again.
+          </p>
+        ))}
 
       {/* TAB 2: MARK / EDIT ANY CLASS ROLL CALL & REGISTER */}
       {tab === "roll-call" && (

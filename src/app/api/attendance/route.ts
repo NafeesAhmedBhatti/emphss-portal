@@ -1,3 +1,4 @@
+import { activeClassMarks } from "@/lib/active-attendance";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -280,7 +281,7 @@ export async function GET(request: Request) {
           },
         }),
         prisma.studentAttendance.findMany({
-          where: { className: targetClass, date },
+          where: { className: targetClass, date, session: activeSession },
           select: { studentId: true, status: true, remark: true, updatedAt: true },
         }),
         prisma.classAttendanceLog.findUnique({
@@ -296,6 +297,8 @@ export async function GET(request: Request) {
       ]);
 
     const existingMap = new Map(existingRecords.map((r) => [r.studentId, r]));
+    const alreadyMarked = students.some(s => existingMap.has(s.id));
+    const activeLog = alreadyMarked && classLog?.session === activeSession ? classLog : null;
     const monthByStu = new Map<string, Array<{ date: string; status: string }>>();
     for (const r of monthRecords) {
       const arr = monthByStu.get(r.studentId) || [];
@@ -344,9 +347,9 @@ export async function GET(request: Request) {
       className: targetClass,
       isSunday: isSundayIso(date),
       holiday: holiday ? { id: holiday.id, date: holiday.date, title: holiday.title } : null,
-      alreadyMarked: Boolean(classLog || existingRecords.length > 0),
-      markedByName: classLog?.markedByName || null,
-      markedAt: classLog?.updatedAt?.toISOString() || null,
+      alreadyMarked,
+      markedByName: activeLog?.markedByName || null,
+      markedAt: activeLog?.updatedAt?.toISOString() || null,
       canEdit: editCheck.allowed,
       lockReason: editCheck.reason || null,
       isAdminOrPrincipal,
@@ -461,9 +464,10 @@ export async function GET(request: Request) {
       };
     });
 
+    const roster = new Set(students.map(s => s.id));
     const recordedDatesInMonth = new Set(
       monthRecords
-        .filter((r) => !holidaysSet.has(r.date))
+        .filter((r) => roster.has(r.studentId) && !holidaysSet.has(r.date))
         .map((r) => r.date)
     );
     const shortageStudents = matrixRows
@@ -527,9 +531,7 @@ export async function GET(request: Request) {
         where: { status: "Active" },
         _count: { _all: true },
       }),
-      prisma.classAttendanceLog.findMany({
-        where: { date },
-      }),
+      activeClassMarks(date, activeSession),
       prisma.schoolHoliday.findMany({
         where: { session: activeSession },
         orderBy: { date: "desc" },
@@ -572,7 +574,7 @@ export async function GET(request: Request) {
       const log = logMap.get(className);
       return {
         className,
-        totalStudents: log ? log.totalStudents : strength,
+        totalStudents: strength,
         marked: Boolean(log),
         presentCount: log?.presentCount ?? 0,
         absentCount: log?.absentCount ?? 0,

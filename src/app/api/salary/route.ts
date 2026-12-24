@@ -1,3 +1,4 @@
+import { isValidIsoDate } from "@/lib/attendance";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -11,6 +12,7 @@ import {
   getApprovedLeaveDatesInMonth,
   getDaysInMonth,
   getSalaryCapabilities,
+  punctualityInSaveOrder,
   parseTimeToMinutes,
 } from "@/lib/salary";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
@@ -190,9 +192,7 @@ export async function GET(request: Request) {
       approvedDates,
       billingMonth
     );
-    const halfDayAdjs = tAdj.filter(
-      (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
-    );
+    const halfDayAdjs = punctualityInSaveOrder(tAdj);
     const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
     const bonusAdjs = tAdj.filter((a) => a.kind === "BONUS");
 
@@ -423,7 +423,7 @@ export async function POST(request: Request) {
         );
       }
 
-      if (!teacherId || !/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) {
+      if (!teacherId || !isValidIsoDate(entryDate)) {
         return privateJson(
           { error: "Valid staff member and date (YYYY-MM-DD) are required." },
           { status: 400 }
@@ -431,7 +431,7 @@ export async function POST(request: Request) {
       }
 
       const billingMonth = entryDate.slice(0, 7);
-      const [teacherRow, supportRow, settings, existingPaid] = await Promise.all([
+      const [teacherRow, supportRow, settings] = await Promise.all([
         prisma.teacher.findUnique({
           where: { id: teacherId },
           select: { id: true, teacherCode: true, fullName: true, monthlySalary: true },
@@ -448,10 +448,6 @@ export async function POST(request: Request) {
             salarySchoolEnd: true,
           },
         }),
-        prisma.teacherSalaryInvoice.findUnique({
-          where: { teacherId_billingMonth: { teacherId, billingMonth } },
-          select: { status: true },
-        }),
       ]);
 
       const person = teacherRow
@@ -463,145 +459,162 @@ export async function POST(request: Request) {
       if (!person) {
         return privateJson({ error: "Staff member not found." }, { status: 404 });
       }
-      if (existingPaid?.status === "PAID") {
-        return privateJson(
-          { error: "Cannot modify entries because this month's salary is already Paid." },
-          { status: 409 }
-        );
-      }
-
-      if (kind === "FULL_DAY") {
-        const [dupAdj, teacherLeaves] = await Promise.all([
-          prisma.teacherSalaryAdjustment.findFirst({
-            where: { teacherId, entryDate, kind: "FULL_DAY" },
-            select: { id: true },
-          }),
-          person.isTeaching
-            ? prisma.teacherLeave.findMany({
-                where: { teacherId, status: "Approved" },
-                select: { fromDate: true, toDate: true, status: true },
-              })
-            : Promise.resolve([]),
-        ]);
-        const approvedDates = getApprovedLeaveDatesInMonth(teacherLeaves, billingMonth);
-        if (dupAdj || approvedDates.has(entryDate)) {
+      // Serialize the check, monthly warning and write across admin and monitor
+      // requests. Transaction-scoped locks are also released on rollback.
+      const result = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(
+          hashtext(${teacherId}), hashtext(${billingMonth})
+        )`;
+        const existingPaid = await tx.teacherSalaryInvoice.findUnique({
+          where: { teacherId_billingMonth: { teacherId, billingMonth } },
+          select: { status: true },
+        });
+        if (existingPaid?.status === "PAID") {
           return privateJson(
-            {
-              error: `A full-day absence or approved leave is already recorded for ${person.fullName} on ${entryDate}. Duplicate entries are not allowed.`,
-            },
-            { status: 400 }
+            { error: "Cannot modify entries because this month's salary is already Paid." },
+            { status: 409 }
           );
         }
-      }
 
-      const schoolStart = settings?.salarySchoolStart || "08:30";
-      const schoolEnd = settings?.salarySchoolEnd || "14:00";
-      const daysInMonth = getDaysInMonth(billingMonth);
+        if (kind !== "ADVANCE" && kind !== "BONUS") {
+          const existing = await tx.teacherSalaryAdjustment.findFirst({
+            where: { teacherId, entryDate, kind },
+            select: { id: true },
+          });
+          const label = kind === "LATE_ENTRY" ? "Late arrival" : kind === "HALF_DAY" ? "Early departure" : "Full-day absence";
+          if (existing) {
+            return privateJson(
+              { error: `${label} already recorded for ${person.fullName} on ${entryDate}. No new entry was added.` },
+              { status: 409 }
+            );
+          }
+          if (kind === "FULL_DAY" && person.isTeaching) {
+            const leaves = await tx.teacherLeave.findMany({
+              where: { teacherId, status: "Approved" },
+              select: { fromDate: true, toDate: true, status: true },
+            });
+            if (getApprovedLeaveDatesInMonth(leaves, billingMonth).has(entryDate)) {
+              return privateJson(
+                { error: `Approved leave already covers ${entryDate}. No new entry was added.` },
+                { status: 409 }
+              );
+            }
+          }
+        }
 
-      let missedMinutes = 0;
-      let totalMinutes = 340;
-      let deductionAmount = 0;
-      let financeEntryId: string | null = null;
+        const schoolStart = settings?.salarySchoolStart || "08:30";
+        const schoolEnd = settings?.salarySchoolEnd || "14:00";
+        const daysInMonth = getDaysInMonth(billingMonth);
 
-      let isFirstPunctualityWarning = false;
-      if (kind === "HALF_DAY" || kind === "LATE_ENTRY") {
-        const existingPunctuality = await prisma.teacherSalaryAdjustment.count({
-          where: {
+        let missedMinutes = 0;
+        let totalMinutes = 340;
+        let deductionAmount = 0;
+        let financeEntryId: string | null = null;
+
+        let isFirstPunctualityWarning = false;
+        if (kind === "HALF_DAY" || kind === "LATE_ENTRY") {
+          const existingPunctuality = await tx.teacherSalaryAdjustment.count({
+            where: {
+              teacherId,
+              billingMonth,
+              kind: { in: ["HALF_DAY", "LATE_ENTRY"] },
+            },
+          });
+          isFirstPunctualityWarning = existingPunctuality === 0;
+        }
+
+        if (kind === "HALF_DAY") {
+          if (parseTimeToMinutes(departureTime) === null) {
+            return privateJson(
+              { error: "Please enter the departure time for half-day." },
+              { status: 400 }
+            );
+          }
+          const metrics = calculateHalfDayMetrics({
+            baseSalary: person.monthlySalary || 0,
+            daysInMonth,
+            departureTime,
+            schoolStartTime: schoolStart,
+            schoolEndTime: schoolEnd,
+          });
+          missedMinutes = metrics.missedMinutes;
+          totalMinutes = metrics.totalMinutes;
+          deductionAmount = isFirstPunctualityWarning ? 0 : metrics.deductionAmount;
+        } else if (kind === "LATE_ENTRY") {
+          if (parseTimeToMinutes(departureTime) === null) {
+            return privateJson(
+              { error: "Please enter the arrival/entry time for late arrival." },
+              { status: 400 }
+            );
+          }
+          const metrics = calculateLateEntryMetrics({
+            baseSalary: person.monthlySalary || 0,
+            daysInMonth,
+            arrivalTime: departureTime,
+            schoolStartTime: schoolStart,
+            schoolEndTime: schoolEnd,
+          });
+          missedMinutes = metrics.missedMinutes;
+          totalMinutes = metrics.totalMinutes;
+          deductionAmount = isFirstPunctualityWarning ? 0 : metrics.deductionAmount;
+        } else if (kind === "ADVANCE") {
+          if (advanceAmount <= 0) {
+            return privateJson(
+              { error: "Please enter a valid By-Hand Advance amount (> ₹0)." },
+              { status: 400 }
+            );
+          }
+          deductionAmount = advanceAmount;
+          // Immediately record By-Hand Cash Advance in School Daily Budget!
+          const fe = await tx.financeEntry.create({
+            data: {
+              entryType: "EXPENSE",
+              category: "Staff Salary Advance",
+              amount: advanceAmount,
+              paymentMode,
+              entryDate,
+              billingMonth,
+              sessionYear: settings?.currentSession || "2026-27",
+              description: `By-Hand Salary Advance: ${person.fullName}${note ? ` (${note})` : ""}`,
+              source: "MANUAL",
+              recordedBy: actorName,
+              recordedByRole: actorRole,
+            },
+          });
+          financeEntryId = fe.id;
+        } else if (kind === "BONUS") {
+          if (advanceAmount <= 0) {
+            return privateJson(
+              { error: "Please enter a valid Bonus / Extra Duty amount (> ₹0)." },
+              { status: 400 }
+            );
+          }
+          deductionAmount = advanceAmount;
+        }
+
+        const created = await tx.teacherSalaryAdjustment.create({
+          data: {
             teacherId,
             billingMonth,
-            kind: { in: ["HALF_DAY", "LATE_ENTRY"] },
-          },
-        });
-        isFirstPunctualityWarning = existingPunctuality === 0;
-      }
-
-      if (kind === "HALF_DAY") {
-        if (parseTimeToMinutes(departureTime) === null) {
-          return privateJson(
-            { error: "Please enter the departure time for half-day." },
-            { status: 400 }
-          );
-        }
-        const metrics = calculateHalfDayMetrics({
-          baseSalary: person.monthlySalary || 0,
-          daysInMonth,
-          departureTime,
-          schoolStartTime: schoolStart,
-          schoolEndTime: schoolEnd,
-        });
-        missedMinutes = metrics.missedMinutes;
-        totalMinutes = metrics.totalMinutes;
-        deductionAmount = isFirstPunctualityWarning ? 0 : metrics.deductionAmount;
-      } else if (kind === "LATE_ENTRY") {
-        if (parseTimeToMinutes(departureTime) === null) {
-          return privateJson(
-            { error: "Please enter the arrival/entry time for late arrival." },
-            { status: 400 }
-          );
-        }
-        const metrics = calculateLateEntryMetrics({
-          baseSalary: person.monthlySalary || 0,
-          daysInMonth,
-          arrivalTime: departureTime,
-          schoolStartTime: schoolStart,
-          schoolEndTime: schoolEnd,
-        });
-        missedMinutes = metrics.missedMinutes;
-        totalMinutes = metrics.totalMinutes;
-        deductionAmount = isFirstPunctualityWarning ? 0 : metrics.deductionAmount;
-      } else if (kind === "ADVANCE") {
-        if (advanceAmount <= 0) {
-          return privateJson(
-            { error: "Please enter a valid By-Hand Advance amount (> ₹0)." },
-            { status: 400 }
-          );
-        }
-        deductionAmount = advanceAmount;
-        // Immediately record By-Hand Cash Advance in School Daily Budget!
-        const fe = await prisma.financeEntry.create({
-          data: {
-            entryType: "EXPENSE",
-            category: "Staff Salary Advance",
-            amount: advanceAmount,
-            paymentMode,
             entryDate,
-            billingMonth,
-            sessionYear: settings?.currentSession || "2026-27",
-            description: `By-Hand Salary Advance: ${person.fullName}${note ? ` (${note})` : ""}`,
-            source: "MANUAL",
+            kind,
+            departureTime:
+              kind === "HALF_DAY" || kind === "LATE_ENTRY" ? departureTime : "",
+            schoolStartTime: schoolStart,
+            schoolEndTime: schoolEnd,
+            missedMinutes,
+            totalMinutes,
+            deductionAmount,
+            financeEntryId,
+            note,
             recordedBy: actorName,
-            recordedByRole: actorRole,
           },
         });
-        financeEntryId = fe.id;
-      } else if (kind === "BONUS") {
-        if (advanceAmount <= 0) {
-          return privateJson(
-            { error: "Please enter a valid Bonus / Extra Duty amount (> ₹0)." },
-            { status: 400 }
-          );
-        }
-        deductionAmount = advanceAmount;
-      }
 
-      const created = await prisma.teacherSalaryAdjustment.create({
-        data: {
-          teacherId,
-          billingMonth,
-          entryDate,
-          kind,
-          departureTime:
-            kind === "HALF_DAY" || kind === "LATE_ENTRY" ? departureTime : "",
-          schoolStartTime: schoolStart,
-          schoolEndTime: schoolEnd,
-          missedMinutes,
-          totalMinutes,
-          deductionAmount,
-          financeEntryId,
-          note,
-          recordedBy: actorName,
-        },
+        return { created, deductionAmount, isFirstPunctualityWarning, missedMinutes, schoolStart, schoolEnd };
       });
+      if (result instanceof Response) return result;
+      const { created, deductionAmount, isFirstPunctualityWarning, missedMinutes, schoolStart, schoolEnd } = result;
 
       // Notify teaching staff immediately when Half-Day, Leave, or Advance is recorded
       if (person.isTeaching && person.code) {
@@ -781,9 +794,7 @@ export async function POST(request: Request) {
         approvedDates,
         billingMonth
       );
-      const halfDayAdjs = tAdj.filter(
-        (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
-      );
+      const halfDayAdjs = punctualityInSaveOrder(tAdj);
       const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
       const bonusAdjs = tAdj.filter((a) => a.kind === "BONUS");
 
@@ -954,9 +965,7 @@ export async function POST(request: Request) {
           approvedDates,
           billingMonth
         );
-        const halfDayAdjs = tAdj.filter(
-      (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
-    );
+        const halfDayAdjs = punctualityInSaveOrder(tAdj);
         const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
         const bonusAdjs = tAdj.filter((a) => a.kind === "BONUS");
 

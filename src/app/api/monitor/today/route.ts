@@ -1,3 +1,5 @@
+import { getCachedPublicSettings } from "@/lib/public-settings";
+import { activeClassMarks } from "@/lib/active-attendance";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson } from "@/lib/http";
@@ -38,6 +40,7 @@ export async function GET(request: Request) {
     return privateJson(todayCache.payload);
   }
 
+  const { currentSession: activeSession } = await getCachedPublicSettings();
   const [
     teachers,
     supportStaff,
@@ -73,18 +76,9 @@ export async function GET(request: Request) {
       select: { id: true, teacherName: true, leaveType: true, fromDate: true, toDate: true },
     }),
     prisma.student.count({ where: { status: "Pending" } }),
-    prisma.classAttendanceLog.findMany({
-      where: { date },
-      select: {
-        className: true,
-        presentCount: true,
-        absentCount: true,
-        leaveCount: true,
-        totalStudents: true,
-      },
-    }),
+    activeClassMarks(date, activeSession),
     prisma.studentAttendance.findMany({
-      where: { date, status: { in: ["A", "L"] } },
+      where: { date, session: activeSession, status: { in: ["A", "L"] } },
       orderBy: [{ className: "asc" }, { updatedAt: "desc" }],
       take: 100,
       select: {
@@ -105,7 +99,7 @@ export async function GET(request: Request) {
   const absentStudentDetails =
     absentStudentIds.length > 0
       ? await prisma.student.findMany({
-          where: { id: { in: absentStudentIds } },
+          where: { id: { in: absentStudentIds }, status: "Active" },
           select: {
             id: true,
             studentName: true,
@@ -145,6 +139,7 @@ export async function GET(request: Request) {
   }> = [];
   for (const a of todayStudentAbsences) {
     const info = stuDetailMap.get(a.studentId);
+    if (!info || info.currentClass !== a.className) continue;
     const entry = {
       studentId: a.studentId,
       studentName: info?.studentName || "Student",
