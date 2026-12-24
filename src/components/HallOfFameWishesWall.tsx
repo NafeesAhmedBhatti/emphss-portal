@@ -10,6 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { CustomSelect, type CustomSelectOption } from "@/components/CustomSelect";
 
 interface WishItem {
   id: string;
@@ -21,7 +22,13 @@ interface WishItem {
   createdAt: string;
 }
 
-const ROLE_OPTIONS = ["Parent", "Student", "Alumni", "Teacher", "Well-Wisher"] as const;
+const ROLE_OPTIONS: CustomSelectOption[] = [
+  { value: "Parent", label: "Parent" },
+  { value: "Student", label: "Student" },
+  { value: "Alumni", label: "Alumni" },
+  { value: "Teacher", label: "Teacher" },
+  { value: "Well-Wisher", label: "Well-Wisher" },
+];
 
 const QUICK_WISH_CHIPS = [
   "Mubarakbaad to all toppers!",
@@ -39,19 +46,44 @@ function formatWishDate(iso: string): string {
   return `${dd}-${mm}-${yyyy}`;
 }
 
-function getRolePillClass(role: string): string {
+function getRoleStyle(role: string): { pill: string; avatar: string } {
   switch (role) {
     case "Parent":
-      return "bg-amber-100 text-amber-900";
+      return {
+        pill: "bg-amber-100 text-amber-900",
+        avatar: "bg-amber-100 text-amber-900 border-amber-300",
+      };
     case "Teacher":
-      return "bg-[#0F2942] text-amber-300";
+      return {
+        pill: "bg-[#0F2942] text-amber-300",
+        avatar: "bg-[#0F2942] text-amber-300 border-[#0F2942]",
+      };
     case "Student":
-      return "bg-sky-100 text-sky-900";
+      return {
+        pill: "bg-sky-100 text-sky-900",
+        avatar: "bg-sky-100 text-sky-900 border-sky-300",
+      };
     case "Alumni":
-      return "bg-emerald-100 text-emerald-900";
+      return {
+        pill: "bg-emerald-100 text-emerald-900",
+        avatar: "bg-emerald-100 text-emerald-900 border-emerald-300",
+      };
     default:
-      return "bg-slate-100 text-slate-700";
+      return {
+        pill: "bg-slate-100 text-slate-700",
+        avatar: "bg-slate-100 text-slate-700 border-slate-300",
+      };
   }
+}
+
+function getInitials(name: string): string {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "E";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export function HallOfFameWishesWall({
@@ -166,7 +198,7 @@ export function HallOfFameWishesWall({
       setMessage("");
       setFeedback({
         type: "ok",
-        text: "Thank you! Your congratulation & feedback is now live.",
+        text: "Thank you! Your congratulation is now live on the wall.",
       });
       onCelebrate?.();
     } catch {
@@ -220,48 +252,57 @@ export function HallOfFameWishesWall({
 
   return (
     <section className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
-      {/* Compact Single-Line Header */}
-      <div className="flex items-center justify-between gap-2 border-b-2 border-amber-400 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-4 py-3 text-white sm:px-5">
+      {/* Airy Warm-Ivory Header (Gives breathing room instead of another dark-navy bar!) */}
+      <div className="flex items-center justify-between gap-2 border-b border-amber-200/80 bg-gradient-to-r from-[#FFFDF7] via-white to-[#FFF8E7] px-4 py-3.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-[#0F2942] shadow-2xs">
-            <MessageSquareHeart className="h-4 w-4" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#0F2942] shadow-xs">
+            <MessageSquareHeart className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0">
-            <h2 className="font-heading truncate text-sm font-extrabold text-white sm:text-base">
+            <h2 className="font-heading truncate text-sm font-black text-[#0F2942] sm:text-base">
               Result Wishes &amp; Feedback
             </h2>
-            <p className="truncate text-[10.5px] text-amber-200">
-              Congratulate our toppers &amp; share your blessings
+            <p className="truncate text-[11px] font-medium text-slate-500">
+              Send your blessings &amp; congratulations to EMPHSS toppers
             </p>
           </div>
         </div>
-        <span className="shrink-0 rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-300">
+        <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-900">
           {totalCount} {totalCount === 1 ? "Wish" : "Wishes"}
         </span>
       </div>
 
-      <div className="space-y-4 p-3.5 sm:p-5">
-        {/* Compact Composer */}
+      <div className="space-y-4 p-4 sm:p-5">
+        {/* Refined Wish Composer with Official School CustomSelect */}
         <form
           onSubmit={handleSubmit}
-          className="space-y-2.5 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/55 via-white to-slate-50/70 p-3 sm:p-4"
+          className="space-y-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 sm:p-4"
         >
-          {/* 1-Tap Quick Congratulation Chips */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-800 uppercase">
-              <Sparkles className="h-3 w-3 text-amber-600" />
-              Quick Wish:
-            </span>
-            {QUICK_WISH_CHIPS.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => setMessage(chip)}
-                className="rounded-full border border-amber-300/80 bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#0F2942] transition hover:border-amber-400 hover:bg-amber-50"
-              >
-                {chip}
-              </button>
-            ))}
+          {/* Neat 2x2 Quick Wishes Grid on Mobile, Row on Desktop */}
+          <div>
+            <p className="mb-1.5 inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider text-amber-800 uppercase">
+              <Sparkles className="h-3 w-3 text-amber-500" />
+              Tap a Quick Wish
+            </p>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+              {QUICK_WISH_CHIPS.map((chip) => {
+                const isActive = message.trim() === chip;
+                return (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => setMessage(chip)}
+                    className={`rounded-xl border px-2.5 py-1.5 text-left text-[11px] font-bold transition ${
+                      isActive
+                        ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
+                        : "border-amber-200/90 bg-white text-[#0F2942] hover:border-amber-400 hover:bg-amber-50/60"
+                    }`}
+                  >
+                    {chip}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -271,20 +312,16 @@ export function HallOfFameWishesWall({
               onChange={(e) => setAuthorName(e.target.value)}
               placeholder="Your Name (e.g. Tariq Ahmed)"
               maxLength={45}
-              className="h-9.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942] sm:col-span-2"
+              className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-[#0F2942] outline-none transition focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/10 sm:col-span-2"
             />
-            <select
-              aria-label="Your Role"
+            <CustomSelect
               value={authorRole}
-              onChange={(e) => setAuthorRole(e.target.value)}
-              className="h-9.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-[#0F2942] outline-none focus:border-[#0F2942]"
-            >
-              {ROLE_OPTIONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
+              onChange={setAuthorRole}
+              options={ROLE_OPTIONS}
+              size="sm"
+              ariaLabel="Select your role"
+              placeholder="Select Role"
+            />
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
@@ -293,8 +330,8 @@ export function HallOfFameWishesWall({
               onChange={(e) => setMessage(e.target.value)}
               rows={2}
               maxLength={240}
-              placeholder="Write your congratulations for the toppers or feedback for EMPHSS Bawli..."
-              className="w-full flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-[#0F2942] outline-none focus:border-[#0F2942]"
+              placeholder="Write your congratulations for our toppers or feedback for EMPHSS Bawli..."
+              className="w-full flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-[#0F2942] outline-none transition focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/10"
             />
             <button
               type="submit"
@@ -312,7 +349,7 @@ export function HallOfFameWishesWall({
 
           {feedback && (
             <div
-              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold ${
+              className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-bold ${
                 feedback.type === "ok"
                   ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                   : "border-rose-200 bg-rose-50 text-rose-800"
@@ -324,7 +361,7 @@ export function HallOfFameWishesWall({
           )}
         </form>
 
-        {/* Wishes Feed */}
+        {/* Greeting-Card Wishes Feed */}
         {loading ? (
           <div className="flex items-center justify-center py-6 text-xs font-semibold text-slate-400">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -339,48 +376,56 @@ export function HallOfFameWishesWall({
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {visibleWishes.map((w) => {
                 const liked = Boolean(applaudedIds[w.id]);
+                const rs = getRoleStyle(w.authorRole);
                 return (
                   <div
                     key={w.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-slate-50/45 p-3 transition hover:border-amber-300/80 hover:bg-white"
+                    className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition hover:border-amber-300"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate text-xs font-extrabold text-[#0F2942]">
-                            {w.authorName}
-                          </span>
+                        <div className="flex min-w-0 items-center gap-2">
                           <span
-                            className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9.5px] font-extrabold ${getRolePillClass(
-                              w.authorRole
-                            )}`}
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[11px] font-black ${rs.avatar}`}
                           >
-                            {w.authorRole}
+                            {getInitials(w.authorName)}
                           </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                              {w.authorName}
+                            </p>
+                            <span
+                              className={`inline-block rounded-md px-1.5 py-0.5 text-[9.5px] font-extrabold ${rs.pill}`}
+                            >
+                              {w.authorRole}
+                            </span>
+                          </div>
                         </div>
                         <span className="shrink-0 text-[10px] font-semibold text-slate-400">
                           {formatWishDate(w.createdAt)}
                         </span>
                       </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
-                        {w.message}
+                      <p className="mt-2.5 text-xs leading-relaxed text-slate-700">
+                        “{w.message}”
                       </p>
                     </div>
 
-                    <div className="mt-2.5 flex items-center justify-between border-t border-slate-200/70 pt-2">
+                    <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2">
                       <button
                         type="button"
                         onClick={() => void handleApplaud(w.id)}
                         disabled={liked}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10.5px] font-extrabold transition ${
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold transition ${
                           liked
-                            ? "bg-amber-100 text-amber-900"
-                            : "bg-white text-slate-600 hover:bg-amber-50 hover:text-[#0F2942]"
+                            ? "bg-rose-50 text-rose-700"
+                            : "bg-slate-50 text-slate-600 hover:bg-amber-50 hover:text-[#0F2942]"
                         }`}
                       >
                         <Heart
                           className={`h-3 w-3 ${
-                            liked ? "fill-rose-500 text-rose-500" : "text-rose-500"
+                            liked
+                              ? "fill-rose-500 text-rose-500"
+                              : "text-rose-500"
                           }`}
                         />
                         <span>{w.applause > 0 ? w.applause : "Applaud"}</span>

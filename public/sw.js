@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v131 (All-in-One Hall of Fame: Student of the Year + JKBOSE Board Position/Distinction + Annual Whole-School & Class-Wise Top 3)
-const SW_VERSION = "emphss-pwa-v131";
-const STATIC_CACHE = "emphss-static-v131";
+// EMPHSS Official PWA & Push Service Worker — Version v132 (VIP Ivory-Gold Student of the Year, Sectionless Class Toppers CustomSelect & Polished Wishes Wall)
+const SW_VERSION = "emphss-pwa-v132";
+const STATIC_CACHE = "emphss-static-v132";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -43,8 +43,19 @@ interface TrackPublicPayload {
 
 function formatPublicHallClass(rawClass: string): string {
   return String(rawClass || "")
-    .replace(/\s*\((?:Medical|Non-Medical|Arts|Combined|Commerce)[^)]*\)/gi, "")
+    .replace(
+      /\s*\((?:Section\s*[A-Z0-9]+|Medical|Non-Medical|Arts|Combined|Commerce)[^)]*\)/gi,
+      ""
+    )
+    .replace(/\s*[-–]\s*Sec(?:tion)?\s*[A-Z0-9]+$/i, "")
     .trim();
+}
+
+function getWingDisplayTitle(track: AwardTrack, fallbackTitle: string): string {
+  if (track === "JUNIOR_N_3") return "Junior Wing";
+  if (track === "MIDDLE_4_10") return "Middle Wing";
+  if (track === "SENIOR_11_12") return "Senior Wing";
+  return fallbackTitle.replace(/\s*Student of the Year/i, "").trim() || "School Wing";
 }
 
 function formatCountdown(iso?: string | null): string {
@@ -201,77 +212,117 @@ export function HallOfFameVotingArena({
 
   return (
     <div id="voting" className="space-y-5 scroll-mt-24">
-      {/* 1. OFFICIAL CROWNED WINNERS (Strict Privacy: Name, Class, Photo & Award Title Only!) */}
+      {/* 1. OFFICIAL CROWNED WINNERS — Royal Ivory & Gold VIP Stage (Visually Distinct From Navy Cards!) */}
       {crownedTracks.length > 0 && (
-        <div
-          className={`grid gap-3.5 ${
-            crownedTracks.length === 3
-              ? "md:grid-cols-3"
-              : crownedTracks.length === 2
-                ? "md:grid-cols-2"
-                : "grid-cols-1"
-          }`}
-        >
-          {crownedTracks.map((tr) => {
-            const w = tr.winner!;
-            return (
-              <div
-                key={`crowned-${tr.track}`}
-                className="relative overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-gradient-to-br from-[#0F2942] via-[#133556] to-[#0B2034] p-4 text-white shadow-md sm:rounded-3xl sm:p-5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#0F2942] uppercase">
-                    <Crown className="h-3 w-3" />
-                    {tr.badgeLabel}
-                  </span>
-                  <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                    {sessionYear}
-                  </span>
-                </div>
+        <section className="space-y-3">
+          {/* Clean Light Section Title Bar */}
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#0F2942] shadow-xs">
+                <Crown className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="font-heading text-base leading-tight font-black text-[#0F2942] sm:text-lg">
+                  Student of the Year
+                </h2>
+                <p className="text-[11px] font-semibold text-amber-700">
+                  Crowned Champions • Session {sessionYear}
+                </p>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900">
+              VIP Honor
+            </span>
+          </div>
 
-                <div className="mt-3.5 flex items-center gap-3.5">
-                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400 bg-white/10 shadow-sm sm:h-20 sm:w-20">
-                    {w.photoData ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={w.photoData}
-                        alt={w.studentName}
-                        className="h-full w-full object-cover object-top"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-amber-300">
-                        <Trophy className="h-7 w-7" />
+          <div
+            className={`grid gap-3.5 ${
+              crownedTracks.length === 3
+                ? "md:grid-cols-3"
+                : crownedTracks.length === 2
+                  ? "md:grid-cols-2"
+                  : "grid-cols-1"
+            }`}
+          >
+            {crownedTracks.map((tr) => {
+              const w = tr.winner!;
+              const wingLabel = getWingDisplayTitle(tr.track, tr.title);
+              return (
+                <div
+                  key={`crowned-${tr.track}`}
+                  className="relative overflow-hidden rounded-3xl border-2 border-amber-300/95 bg-gradient-to-b from-[#FFFDF5] via-white to-[#FFF7E2] shadow-md transition-transform duration-200 hover:-translate-y-0.5"
+                >
+                  {/* Gleaming Gold Top Crown Strip */}
+                  <div className="h-1.5 w-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500" />
+
+                  <div className="p-4 text-center sm:p-5">
+                    {/* Crisp Wing + Range Pill Row */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-300 uppercase">
+                        <Crown className="h-3 w-3 text-amber-400" />
+                        {wingLabel}
+                      </span>
+                      <span className="rounded-full border border-amber-300/80 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                        {tr.badgeLabel}
+                      </span>
+                    </div>
+
+                    {/* Prominent Readable VIP Title */}
+                    <p className="font-heading mt-3 text-[11px] font-black tracking-widest text-amber-700 uppercase">
+                      {wingLabel} • Student of the Year
+                    </p>
+
+                    {/* Centered VIP Royal Portrait (Auto-pulls student's R2 photo!) */}
+                    <div className="relative mx-auto mt-3 h-22 w-22 sm:h-24 sm:w-24">
+                      <div className="h-full w-full overflow-hidden rounded-full border-3 border-amber-400 bg-gradient-to-br from-amber-50 to-white shadow-md ring-4 ring-amber-200/70">
+                        {w.photoData ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={w.photoData}
+                            alt={w.studentName}
+                            className="h-full w-full object-cover object-top"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0F2942]/5 to-amber-100/60 text-amber-600">
+                            <Trophy className="h-9 w-9" />
+                          </div>
+                        )}
+                      </div>
+                      <span className="absolute -right-0.5 -bottom-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-amber-400 to-amber-500 text-[#0F2942] shadow-sm">
+                        <Crown className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+
+                    {/* Clean Direct Name & Section-Free Class */}
+                    <h3 className="font-heading mt-3 truncate text-base font-black text-[#0F2942] sm:text-lg">
+                      {w.studentName}
+                    </h3>
+                    <span className="mt-1 inline-block rounded-full bg-[#0F2942]/8 px-3 py-0.5 text-xs font-extrabold text-[#0F2942]">
+                      Class {formatPublicHallClass(w.currentClass)}
+                    </span>
+
+                    {/* Clean Runner-Ups Strip (Zero Sections!) */}
+                    {tr.runnerUps && tr.runnerUps.length > 0 && (
+                      <div className="mt-3.5 rounded-2xl border border-amber-200/80 bg-amber-50/60 px-3 py-2 text-[11px] leading-snug text-slate-700">
+                        <span className="font-extrabold text-amber-900">
+                          Runner-Ups:{" "}
+                        </span>
+                        <span className="font-semibold text-[#0F2942]">
+                          {tr.runnerUps
+                            .map(
+                              (r) =>
+                                `${r.studentName} (${formatPublicHallClass(r.currentClass)})`
+                            )
+                            .join(" • ")}
+                        </span>
                       </div>
                     )}
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
-                      {tr.title}
-                    </p>
-                    <h2 className="font-heading mt-0.5 truncate text-base font-black text-white sm:text-lg">
-                      {w.studentName}
-                    </h2>
-                    <p className="text-xs font-semibold text-slate-200">
-                      Class {formatPublicHallClass(w.currentClass)}
-                    </p>
-                  </div>
                 </div>
-
-                {tr.runnerUps && tr.runnerUps.length > 0 && (
-                  <div className="mt-3 border-t border-white/10 pt-2.5 text-[11px] text-slate-200">
-                    <span className="font-bold text-amber-300">Runner-Ups: </span>
-                    {tr.runnerUps
-                      .map(
-                        (r) =>
-                          `${r.studentName} (${formatPublicHallClass(r.currentClass)})`
-                      )
-                      .join(" • ")}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* 2. LIVE AUTHENTICATED VOTING ARENA (Logged-In Students & Teachers Only!) */}

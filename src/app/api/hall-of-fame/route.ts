@@ -53,6 +53,13 @@ export interface ClassToppersGroup {
   toppers: TopperEntry[];
 }
 
+function stripSectionAndStream(rawClass: string): string {
+  return String(rawClass || "")
+    .replace(/\s*\((?:Section\s*[A-Z0-9]+|Medical|Non-Medical|Arts|Combined|Commerce)[^)]*\)/gi, "")
+    .replace(/\s*[-–]\s*Sec(?:tion)?\s*[A-Z0-9]+$/i, "")
+    .trim();
+}
+
 function computeSchoolDivision(pct: number): string {
   if (pct >= 90) return "Position";
   if (pct >= 75) return "Distinction";
@@ -133,7 +140,7 @@ function buildLocalhostAnnualDemo(session: string) {
       ],
     },
     {
-      className: "3rd (Section A)",
+      className: "3rd",
       totalMax: 400,
       toppers: [
         { name: "SAYAM UL HAQ", father: "SHOKIT HUSSAIN", roll: 1, obt: 386 },
@@ -142,7 +149,7 @@ function buildLocalhostAnnualDemo(session: string) {
       ],
     },
     {
-      className: "2nd (Section A)",
+      className: "2nd",
       totalMax: 400,
       toppers: [
         { name: "SUMAIYA FAROOQ", father: "MOHD FAROOQ", roll: 1, obt: 392 },
@@ -368,7 +375,14 @@ export async function GET(request: Request) {
   }
 
   const allSchoolQualifiedCandidates: Omit<TopperEntry, "rank">[] = [];
-  const classGroups: ClassToppersGroup[] = [];
+  const mergedClassBuckets = new Map<
+    string,
+    {
+      exams: Set<string>;
+      totalMax: number;
+      candidates: Omit<TopperEntry, "rank">[];
+    }
+  >();
 
   for (const clsName of HALL_OF_FAME_CLASSES) {
     const clsRolls = rollsByClass.get(clsName);
@@ -404,6 +418,7 @@ export async function GET(request: Request) {
     });
 
     const combinedClassMax = parsedRolls.reduce((s, r) => s + r.rollMax, 0);
+    const baseClassName = stripSectionAndStream(clsName);
     const clsStudents = studentsByClass.get(clsName) || [];
     const clsCandidates = computeClassAnnualCombinedCandidates(
       clsStudents.map((s) => ({
@@ -412,7 +427,7 @@ export async function GET(request: Request) {
         rollNumber: s.rollNumber,
         studentName: s.studentName,
         fatherName: s.fatherName,
-        currentClass: s.currentClass,
+        currentClass: baseClassName,
       })),
       parsedRolls.map((r) => ({
         examName: r.examName,
@@ -423,15 +438,30 @@ export async function GET(request: Request) {
     );
 
     allSchoolQualifiedCandidates.push(...clsCandidates);
-    const classToppers = assignAnnualTopThree(clsCandidates);
-    classGroups.push({
-      className: clsName,
-      examsIncluded: parsedRolls.map((r) => r.examName),
+
+    const bucket = mergedClassBuckets.get(baseClassName) || {
+      exams: new Set<string>(),
       totalMax: combinedClassMax,
-      qualifiedStudentsCount: clsCandidates.length,
-      toppers: classToppers,
-    });
+      candidates: [],
+    };
+    for (const r of parsedRolls) bucket.exams.add(r.examName);
+    bucket.totalMax = Math.max(bucket.totalMax, combinedClassMax);
+    bucket.candidates.push(...clsCandidates);
+    mergedClassBuckets.set(baseClassName, bucket);
   }
+
+  // Order Class Toppers cleanly from highest class (9th) down to Nursery
+  const classGroups: ClassToppersGroup[] = Array.from(
+    mergedClassBuckets.entries()
+  )
+    .reverse()
+    .map(([baseClassName, bucket]) => ({
+      className: baseClassName,
+      examsIncluded: Array.from(bucket.exams),
+      totalMax: bucket.totalMax,
+      qualifiedStudentsCount: bucket.candidates.length,
+      toppers: assignAnnualTopThree(bucket.candidates),
+    }));
 
   const overallSchoolToppers = assignAnnualTopThree(
     allSchoolQualifiedCandidates

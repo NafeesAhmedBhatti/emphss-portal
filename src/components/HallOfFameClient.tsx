@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Crown,
-  GraduationCap,
   Loader2,
   Medal,
   Sparkles,
@@ -20,10 +19,15 @@ import { HallOfFameVotingArena } from "@/components/HallOfFameVotingArena";
 import { BoardResultsShowcase } from "@/components/BoardResultsShowcase";
 import { HallOfFameCelebration } from "@/components/HallOfFameCelebration";
 import { HallOfFameWishesWall } from "@/components/HallOfFameWishesWall";
+import { CustomSelect, type CustomSelectOption } from "@/components/CustomSelect";
 
 function formatPublicHallClass(rawClass: string): string {
   return String(rawClass || "")
-    .replace(/\s*\((?:Medical|Non-Medical|Arts|Combined|Commerce)[^)]*\)/gi, "")
+    .replace(
+      /\s*\((?:Section\s*[A-Z0-9]+|Medical|Non-Medical|Arts|Combined|Commerce)[^)]*\)/gi,
+      ""
+    )
+    .replace(/\s*[-–]\s*Sec(?:tion)?\s*[A-Z0-9]+$/i, "")
     .trim();
 }
 
@@ -99,7 +103,7 @@ export function HallOfFameClient() {
   const [hasCrownedSoty, setHasCrownedSoty] = useState(false);
   const [overallToppers, setOverallToppers] = useState<TopperEntry[]>([]);
   const [classGroups, setClassGroups] = useState<ClassToppersGroup[]>([]);
-  const [selectedClassFilter, setSelectedClassFilter] = useState<string>("All");
+  const [selectedClassName, setSelectedClassName] = useState<string>("");
   const [celebrationKey, setCelebrationKey] = useState(0);
   const hasAutoCelebratedRef = useRef(false);
 
@@ -135,9 +139,17 @@ export function HallOfFameClient() {
             ? data.overallSchoolToppers
             : []
         );
-        setClassGroups(
-          Array.isArray(data.classGroups) ? data.classGroups : []
-        );
+        const groups: ClassToppersGroup[] = Array.isArray(data.classGroups)
+          ? data.classGroups
+          : [];
+        setClassGroups(groups);
+        if (groups.length > 0) {
+          setSelectedClassName((prev) =>
+            prev && groups.some((g) => g.className === prev)
+              ? prev
+              : groups[0].className
+          );
+        }
       } catch {
         // ignore network errors
       } finally {
@@ -150,16 +162,44 @@ export function HallOfFameClient() {
     };
   }, [selectedSession]);
 
-  const visibleClassGroups =
-    selectedClassFilter === "All"
-      ? classGroups
-      : classGroups.filter((g) => g.className === selectedClassFilter);
+  const classOptions: CustomSelectOption[] = useMemo(
+    () =>
+      classGroups.map((g) => {
+        const clean = formatPublicHallClass(g.className);
+        return {
+          value: g.className,
+          label: /^(Nursery|LKG|UKG)$/i.test(clean) ? clean : `Class ${clean}`,
+          badge: `Top ${g.toppers.length}`,
+        };
+      }),
+    [classGroups]
+  );
+
+  const sessionOptions: CustomSelectOption[] = useMemo(
+    () =>
+      availableSessions.map((s) => ({
+        value: s,
+        label: `Session ${s}`,
+      })),
+    [availableSessions]
+  );
+
+  const activeClassGroup = useMemo(
+    () =>
+      classGroups.find((g) => g.className === selectedClassName) ||
+      classGroups[0] ||
+      null,
+    [classGroups, selectedClassName]
+  );
 
   const hasAnnualToppers = annualPublished && overallToppers.length > 0;
   const hasAnyCelebration =
     Boolean(hasBoardResults) || hasAnnualToppers || hasCrownedSoty;
   const nothingPublishedYet =
-    !loading && hasBoardResults === false && !hasAnnualToppers && !hasCrownedSoty;
+    !loading &&
+    hasBoardResults === false &&
+    !hasAnnualToppers &&
+    !hasCrownedSoty;
 
   // Automatically shower flower petals & gold confetti once when published results or crowned winners load!
   useEffect(() => {
@@ -170,18 +210,17 @@ export function HallOfFameClient() {
   }, [hasAnyCelebration]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       {/* Celebratory Flower Petals & Gold Confetti Burst (pointer-events-none, auto-cleans up) */}
       <HallOfFameCelebration triggerKey={celebrationKey} />
 
-      {/* Clean Royal Hall of Fame Header (Zero U3/T2 or Marks Card clutter!) */}
-      <div className="relative overflow-hidden rounded-3xl border-2 border-amber-400/85 bg-gradient-to-br from-[#061525] via-[#0F2942] to-[#173E63] p-4 text-white shadow-lg sm:p-6">
-        <div className="pointer-events-none absolute -top-20 -right-16 h-52 w-52 rounded-full bg-amber-400/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 -left-16 h-52 w-52 rounded-full bg-sky-400/15 blur-3xl" />
+      {/* Sleek Compact Royal Hero Header (Single-Row Crest + Title + Celebrate Action on Mobile!) */}
+      <div className="relative overflow-hidden rounded-3xl border border-amber-400/75 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-4 py-4 text-white shadow-md sm:px-6 sm:py-5">
+        <div className="pointer-events-none absolute -top-20 -right-16 h-48 w-48 rounded-full bg-amber-400/20 blur-3xl" />
 
-        <div className="relative z-10 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full drop-shadow-md sm:h-15 sm:w-15">
+        <div className="relative z-10 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full drop-shadow-md sm:h-14 sm:w-14">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/emphss-crest-v3.png?v=5"
@@ -189,60 +228,57 @@ export function HallOfFameClient() {
                 className="h-full w-full object-contain"
               />
             </div>
-            <div className="min-w-0">
-              <div className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-[11px]">
+            <div className="min-w-0 flex-1">
+              <p className="flex max-w-full items-center gap-1 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
                 <Trophy className="h-3 w-3 shrink-0 text-amber-400" />
-                <span>EMPHSS Bawli • Hall of Fame</span>
-              </div>
-              <h1 className="font-heading mt-1 text-lg leading-tight font-extrabold tracking-tight text-white sm:text-2xl lg:text-3xl">
-                School Toppers &amp; Achievers
-              </h1>
-              <p className="mt-0.5 text-[11px] leading-snug text-slate-200 sm:text-xs">
-                Session {session} • Academic Excellence
+                <span className="truncate">
+                  <span className="hidden sm:inline">EMPHSS Bawli • </span>
+                  Session {session}
+                </span>
               </p>
+              <h1 className="font-heading truncate text-lg leading-tight font-black tracking-tight text-white sm:text-2xl">
+                Hall of Fame
+              </h1>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {hasAnyCelebration && (
               <button
                 type="button"
                 onClick={() => setCelebrationKey((k) => k + 1)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-300/50 bg-amber-400/20 px-3 text-xs font-extrabold text-amber-200 transition hover:bg-amber-400 hover:text-[#0F2942]"
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 px-3 text-[11px] font-black text-[#0F2942] shadow-sm transition hover:brightness-105 active:scale-95 sm:h-9 sm:px-3.5 sm:text-xs"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Celebrate</span>
               </button>
             )}
-
-            {availableSessions.length > 1 && (
-              <select
-                aria-label="Select Hall of Fame Session"
-                value={selectedSession || session}
-                onChange={(e) => {
-                  setSelectedSession(e.target.value);
-                  setSelectedClassFilter("All");
-                }}
-                className="h-9 rounded-xl border border-amber-300/50 bg-[#0B2034] px-3 text-xs font-extrabold text-amber-200 outline-none focus:border-amber-300"
-              >
-                {availableSessions.map((s) => (
-                  <option key={s} value={s} className="bg-[#0F2942] text-white">
-                    Session {s}
-                  </option>
-                ))}
-              </select>
-            )}
           </div>
         </div>
+
+        {availableSessions.length > 1 && (
+          <div className="relative z-10 mt-3 max-w-[200px]">
+            <CustomSelect
+              value={selectedSession || session}
+              onChange={(val) => {
+                setSelectedSession(val);
+                setSelectedClassName("");
+              }}
+              options={sessionOptions}
+              size="sm"
+              ariaLabel="Select Hall of Fame Session"
+            />
+          </div>
+        )}
       </div>
 
-      {/* Student of the Year Live Voting Arena / Crowned Winners (shown only when active/published) */}
+      {/* 1. VIP Student of the Year (Gleaming Royal Ivory & Gold Showcase — Distinct From Navy Cards!) */}
       <HallOfFameVotingArena onHasCrownedChange={setHasCrownedSoty} />
 
-      {/* VIP JKBOSE Board Results Showcase (10th, 11th & 12th — ONLY published classes appear!) */}
+      {/* 2. Unified JKBOSE Board Results Card (10th, 11th & 12th — ONLY published classes appear!) */}
       <BoardResultsShowcase onHasDataChange={setHasBoardResults} />
 
-      {/* Annual Combined Overall Toppers (Nursery–Class 9th) — Shown ONLY when Admin clicks Publish! */}
+      {/* 3. Annual School Toppers & Class Toppers Dropdown (Nursery–Class 9th, Admin Publish-Gated) */}
       {loading && hasBoardResults === null ? (
         <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white py-12 text-xs font-semibold text-slate-500 shadow-xs">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
@@ -254,7 +290,7 @@ export function HallOfFameClient() {
             <Trophy className="h-6 w-6" />
           </div>
           <span className="mt-3 inline-block rounded-full bg-amber-100 px-3 py-0.5 text-[10.5px] font-extrabold text-amber-900 uppercase">
-            Session {session} • Official Merit Board
+            Session {session}
           </span>
           <h2 className="font-heading mt-2 text-base font-extrabold text-[#0F2942] sm:text-xl">
             Annual &amp; Board Toppers Will Shine Here Soon
@@ -267,59 +303,182 @@ export function HallOfFameClient() {
         </div>
       ) : hasAnnualToppers ? (
         <>
-          {/* SECTION 1: WHOLE SCHOOL ANNUAL TOP 3 CHAMPIONS (Nursery–9th Combined Overall Result) */}
-          <section className="space-y-3">
-            <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
-              <div className="flex items-center justify-between gap-2 border-b-2 border-amber-400 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-4 py-3 text-white sm:px-5">
+          {/* SECTION 3A: SCHOOL TOPPERS (Airy White + Gold-Accented Header — Breaks Visual Monotony!) */}
+          <section className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
+            <div className="flex items-center justify-between gap-2 border-b border-amber-200/80 bg-gradient-to-r from-[#FFFDF7] via-white to-[#FFF8E7] px-4 py-3.5 sm:px-5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#0F2942] shadow-xs">
+                  <Crown className="h-4.5 w-4.5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-heading truncate text-base font-black text-[#0F2942] sm:text-lg">
+                    School Toppers
+                  </h2>
+                  <p className="truncate text-[11px] font-semibold text-slate-500">
+                    Annual Result • Session {session}
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900">
+                Top 3
+              </span>
+            </div>
+
+            <div className="grid gap-3.5 p-4 sm:gap-4 sm:p-5 md:grid-cols-3">
+              {overallToppers.map((stu) => {
+                const st = getSchoolTopperStyle(stu.rank);
+                const cleanCls = formatPublicHallClass(stu.currentClass);
+                return (
+                  <div
+                    key={`${stu.studentId}-overall`}
+                    className="relative overflow-hidden rounded-2xl p-[2px] shadow-sm transition-transform duration-300 hover:-translate-y-0.5"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className={`emphss-ring-spin-slow pointer-events-none absolute -inset-[130%] ${st.conicAura} opacity-95`}
+                    />
+
+                    <div
+                      className={`relative overflow-hidden rounded-[14px] ${st.cardBg} p-3.5`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold shadow-2xs ${st.pill}`}
+                        >
+                          {st.badge}
+                        </span>
+                        <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">
+                          {/^(Nursery|LKG|UKG)$/i.test(cleanCls)
+                            ? cleanCls
+                            : `Class ${cleanCls}`}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 flex items-center gap-3">
+                        <div
+                          className={`h-14 w-13 shrink-0 overflow-hidden rounded-xl border-2 bg-white shadow-2xs ${st.photoBorder}`}
+                        >
+                          {stu.photoData ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              loading="lazy"
+                              decoding="async"
+                              fetchPriority="low"
+                              src={stu.photoData}
+                              alt={stu.studentName}
+                              className="h-full w-full object-cover object-top"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-slate-400">
+                              <User className="h-5 w-5" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-heading truncate text-sm font-black text-[#0F2942] sm:text-base">
+                            {stu.studentName}
+                          </h3>
+                          <p className="truncate text-[11px] font-medium text-slate-600">
+                            C/O <strong>{stu.fatherName}</strong>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-slate-200/80 pt-2.5 text-center">
+                        <div className="rounded-xl border border-slate-200/80 bg-white px-2 py-1 shadow-2xs">
+                          <p className="text-[8.5px] font-extrabold text-slate-400 uppercase">
+                            Marks
+                          </p>
+                          <p className="font-heading text-xs font-extrabold text-[#0F2942]">
+                            {stu.totalObtained}/{stu.totalMax}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-amber-300/80 bg-amber-50/90 px-2 py-1 shadow-2xs">
+                          <p className="text-[8.5px] font-extrabold text-amber-800 uppercase">
+                            Percent
+                          </p>
+                          <p className="font-heading text-xs font-extrabold text-[#0F2942]">
+                            {formatBoardPercentage(stu.percentage)}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-2 py-1 shadow-2xs">
+                          <p className="text-[8.5px] font-extrabold text-emerald-800 uppercase">
+                            Standing
+                          </p>
+                          <p className="font-heading truncate text-xs font-extrabold text-emerald-800">
+                            {stu.division}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* SECTION 3B: CLASS TOPPERS — ONE Compact Card with School-Styled CustomSelect Dropdown! */}
+          {activeClassGroup && (
+            <section className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
+              <div className="flex flex-col gap-3 border-b border-slate-200/80 bg-slate-50/75 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400 font-extrabold text-[#0F2942] shadow-2xs">
-                    <Crown className="h-4 w-4" />
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300 shadow-xs">
+                    <Medal className="h-4.5 w-4.5" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="font-heading truncate text-sm font-extrabold text-white sm:text-base">
-                      Whole School Top 3
+                    <h2 className="font-heading truncate text-base font-black text-[#0F2942] sm:text-lg">
+                      Class Toppers
                     </h2>
-                    <p className="truncate text-[10.5px] text-amber-200">
-                      Annual Merit • Session {session} ({classGroups.length}{" "}
-                      Classes)
+                    <p className="truncate text-[11px] font-semibold text-slate-500">
+                      Select a class to view Top 3
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-300">
-                  Top 3
-                </span>
+
+                <div className="w-full sm:w-52">
+                  <CustomSelect
+                    value={activeClassGroup.className}
+                    onChange={setSelectedClassName}
+                    options={classOptions}
+                    size="sm"
+                    align="right"
+                    ariaLabel="Select Class for Toppers"
+                    placeholder="Select Class"
+                  />
+                </div>
               </div>
 
-              <div className="grid gap-3 p-3.5 sm:gap-4 sm:p-4 md:grid-cols-3">
-                {overallToppers.map((stu) => {
-                  const st = getSchoolTopperStyle(stu.rank);
-                  return (
-                    <div
-                      key={`${stu.studentId}-overall`}
-                      className="relative overflow-hidden rounded-2xl p-[2px] shadow-md transition-transform duration-300 hover:-translate-y-0.5"
-                    >
+              {activeClassGroup.toppers.length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-500">
+                  No qualified students recorded for this class yet.
+                </div>
+              ) : (
+                <div className="grid gap-3.5 p-4 sm:gap-4 sm:p-5 md:grid-cols-3">
+                  {activeClassGroup.toppers.map((stu) => {
+                    const cs = getClassTopperStyle(stu.rank);
+                    return (
                       <div
-                        aria-hidden="true"
-                        className={`emphss-ring-spin-slow pointer-events-none absolute -inset-[130%] ${st.conicAura} opacity-95`}
-                      />
-
-                      <div
-                        className={`relative overflow-hidden rounded-[14px] ${st.cardBg} p-3.5`}
+                        key={`${activeClassGroup.className}-${stu.studentId}`}
+                        className={`relative overflow-hidden rounded-2xl border p-3.5 shadow-xs transition-colors ${cs.cardBorder}`}
                       >
-                        <div className="flex items-center justify-between gap-2">
+                        <div
+                          className={`absolute top-0 right-0 left-0 h-1 ${cs.topStrip}`}
+                        />
+
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold shadow-2xs ${st.pill}`}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold shadow-2xs ${cs.pill}`}
                           >
-                            {st.badge}
+                            {cs.badge}
                           </span>
-                          <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">
-                            Class {formatPublicHallClass(stu.currentClass)}
+                          <span className="rounded-md bg-[#0F2942]/8 px-2 py-0.5 text-[10.5px] font-extrabold text-[#0F2942]">
+                            {stu.division}
                           </span>
                         </div>
 
-                        <div className="mt-2.5 flex items-center gap-3">
+                        <div className="mt-3 flex items-center gap-3">
                           <div
-                            className={`h-13 w-12 shrink-0 overflow-hidden rounded-xl border-2 bg-white shadow-2xs ${st.photoBorder}`}
+                            className={`h-14 w-13 shrink-0 overflow-hidden rounded-xl border-2 bg-white shadow-2xs ${cs.photoBorder}`}
                           >
                             {stu.photoData ? (
                               // eslint-disable-next-line @next/next/no-img-element
@@ -338,7 +497,7 @@ export function HallOfFameClient() {
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h3 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
+                            <h3 className="font-heading truncate text-sm font-black text-[#0F2942] sm:text-base">
                               {stu.studentName}
                             </h3>
                             <p className="truncate text-[11px] font-medium text-slate-600">
@@ -347,7 +506,7 @@ export function HallOfFameClient() {
                           </div>
                         </div>
 
-                        <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-slate-200/80 pt-2.5 text-center">
+                        <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-slate-200/80 pt-2.5 text-center">
                           <div className="rounded-xl border border-slate-200/80 bg-white px-2 py-1 shadow-2xs">
                             <p className="text-[8.5px] font-extrabold text-slate-400 uppercase">
                               Marks
@@ -364,179 +523,18 @@ export function HallOfFameClient() {
                               {formatBoardPercentage(stu.percentage)}
                             </p>
                           </div>
-                          <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-2 py-1 shadow-2xs">
-                            <p className="text-[8.5px] font-extrabold text-emerald-800 uppercase">
-                              Standing
-                            </p>
-                            <p className="font-heading truncate text-xs font-extrabold text-emerald-800">
-                              {stu.division}
-                            </p>
-                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          {/* SECTION 2: CLASS-WISE TOP 3 (Nursery–Class 9th) */}
-          <section className="space-y-3.5 pt-1">
-            <div className="flex flex-col justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:p-4">
-              <div>
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold tracking-wider text-amber-700 uppercase">
-                  <GraduationCap className="h-3.5 w-3.5 text-amber-600" />
-                  Class-By-Class Annual Merit
-                </span>
-                <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-xl">
-                  Class-Wise Top 3
-                </h2>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedClassFilter("All")}
-                  className={`rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold transition-colors sm:px-3 sm:text-xs ${
-                    selectedClassFilter === "All"
-                      ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                      : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                  }`}
-                >
-                  All ({classGroups.length})
-                </button>
-                {classGroups.map((g) => (
-                  <button
-                    key={g.className}
-                    type="button"
-                    onClick={() => setSelectedClassFilter(g.className)}
-                    className={`rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold transition-colors sm:px-3 sm:text-xs ${
-                      selectedClassFilter === g.className
-                        ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                        : "border border-slate-200 bg-slate-50 text-[#0F2942] hover:bg-slate-100"
-                    }`}
-                  >
-                    {g.className}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {visibleClassGroups.map((group) => (
-                <div
-                  key={group.className}
-                  className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm"
-                >
-                  <div className="flex items-center justify-between gap-2 border-b-2 border-amber-400 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] px-4 py-3 text-white sm:px-5">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-400 font-extrabold text-[#0F2942] shadow-2xs">
-                        <Medal className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className="font-heading truncate text-sm font-extrabold text-white sm:text-base">
-                          Class {formatPublicHallClass(group.className)} — Top 3
-                        </h3>
-                        <p className="truncate text-[10.5px] text-amber-200">
-                          Annual Result • Max Marks: {group.totalMax}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-300">
-                      Top {group.toppers.length}
-                    </span>
-                  </div>
-
-                  {group.toppers.length === 0 ? (
-                    <div className="p-5 text-center text-xs text-slate-500">
-                      No qualified students recorded for Class {group.className} yet.
-                    </div>
-                  ) : (
-                    <div className="grid gap-3 p-3.5 sm:gap-4 sm:p-4 md:grid-cols-3">
-                      {group.toppers.map((stu) => {
-                        const cs = getClassTopperStyle(stu.rank);
-                        return (
-                          <div
-                            key={`${group.className}-${stu.studentId}`}
-                            className={`relative overflow-hidden rounded-2xl border p-3.5 shadow-xs transition-colors ${cs.cardBorder}`}
-                          >
-                            <div
-                              className={`absolute top-0 right-0 left-0 h-1 ${cs.topStrip}`}
-                            />
-
-                            <div className="flex items-center justify-between gap-2 pt-0.5">
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold shadow-2xs ${cs.pill}`}
-                              >
-                                {cs.badge}
-                              </span>
-                              <span className="rounded-md bg-[#0F2942]/8 px-2 py-0.5 text-[10.5px] font-extrabold text-[#0F2942]">
-                                {stu.division}
-                              </span>
-                            </div>
-
-                            <div className="mt-2.5 flex items-center gap-3">
-                              <div
-                                className={`h-13 w-12 shrink-0 overflow-hidden rounded-xl border-2 bg-white shadow-2xs ${cs.photoBorder}`}
-                              >
-                                {stu.photoData ? (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img
-                                    loading="lazy"
-                                    decoding="async"
-                                    fetchPriority="low"
-                                    src={stu.photoData}
-                                    alt={stu.studentName}
-                                    className="h-full w-full object-cover object-top"
-                                  />
-                                ) : (
-                                  <div className="flex h-full w-full items-center justify-center text-slate-400">
-                                    <User className="h-5 w-5" />
-                                  </div>
-                                )}
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <h4 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
-                                  {stu.studentName}
-                                </h4>
-                                <p className="truncate text-[11px] font-medium text-slate-600">
-                                  C/O <strong>{stu.fatherName}</strong>
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-slate-200/80 pt-2.5 text-center">
-                              <div className="rounded-xl border border-slate-200/80 bg-white px-2 py-1 shadow-2xs">
-                                <p className="text-[8.5px] font-extrabold text-slate-400 uppercase">
-                                  Marks
-                                </p>
-                                <p className="font-heading text-xs font-extrabold text-[#0F2942]">
-                                  {stu.totalObtained}/{stu.totalMax}
-                                </p>
-                              </div>
-                              <div className="rounded-xl border border-amber-300/80 bg-amber-50/90 px-2 py-1 shadow-2xs">
-                                <p className="text-[8.5px] font-extrabold text-amber-800 uppercase">
-                                  Percent
-                                </p>
-                                <p className="font-heading text-xs font-extrabold text-[#0F2942]">
-                                  {formatBoardPercentage(stu.percentage)}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
-          </section>
+              )}
+            </section>
+          )}
         </>
       ) : null}
 
-      {/* Public Result Wishes & Community Feedback Wall (shown whenever results or winners are live) */}
+      {/* 4. Public Result Wishes & Feedback Wall (Shown whenever results or winners are live) */}
       {hasAnyCelebration && (
         <HallOfFameWishesWall
           session={session}
