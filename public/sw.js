@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v128 (Principal Monitor Teachers-Only Count & Clean Layout, Attendance Nav Under Principal Office, Mobile Roll Call Hero & Viewport-Safe Dropdowns)
-const SW_VERSION = "emphss-pwa-v128";
-const STATIC_CACHE = "emphss-static-v128";
+// EMPHSS Official PWA & Push Service Worker — Version v129 (Pure Monthly Punctuality & Leave Sheet in Payroll Punctuality Tab + Independent Staff Entry Modals)
+const SW_VERSION = "emphss-pwa-v129";
+const STATIC_CACHE = "emphss-static-v129";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

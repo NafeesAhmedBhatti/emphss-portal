@@ -1838,12 +1838,13 @@ export default function TeacherSalaryPanel({
   }
 
   function openEntries(panel: "new" | "history" | null) {
-    setSubTab("halfday");
     setEntryPanel(panel);
-    if (adjKind === "ADVANCE" || adjKind === "BONUS") setAdjKind("HALF_DAY");
-    if (panel === "new" && !adjDate.startsWith(billingMonth)) {
-      const day = Math.min(Number(adjDate.slice(-2)), getDaysInMonth(billingMonth));
-      setAdjDate(`${billingMonth}-${String(day).padStart(2, "0")}`);
+    if (panel === "new") {
+      if (adjKind === "ADVANCE" || adjKind === "BONUS") setAdjKind("HALF_DAY");
+      if (!adjDate.startsWith(billingMonth)) {
+        const day = Math.min(Number(adjDate.slice(-2)), getDaysInMonth(billingMonth));
+        setAdjDate(`${billingMonth}-${String(day).padStart(2, "0")}`);
+      }
     }
     if (panel === "history") {
       setEntryFilter("ALL");
@@ -1852,7 +1853,6 @@ export default function TeacherSalaryPanel({
   }
 
   const entryCount = staff.reduce((sum, r) => sum + r.adjustments.length, 0);
-  const inEntries = subTab === "halfday";
 
   const punctualityTableCard = (
     <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
@@ -1983,22 +1983,22 @@ export default function TeacherSalaryPanel({
             {caps.canSetSalary && (
               <button
                 type="button"
-                onClick={() => openEntries(inEntries && entryPanel === "new" ? null : "new")}
-                aria-expanded={inEntries && entryPanel === "new"}
-                className="inline-flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] sm:flex-none sm:px-5"
+                onClick={() => openEntries(entryPanel === "new" ? null : "new")}
+                aria-expanded={entryPanel === "new"}
+                className="inline-flex min-h-10 flex-auto items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] sm:flex-none sm:px-4"
               >
-                {inEntries && entryPanel === "new" ? <X size={16} /> : <Plus size={16} />}
-                {inEntries && entryPanel === "new" ? "Close form" : "Record Entry"}
+                <Plus size={15} />
+                Record Entry
               </button>
             )}
             <button
               type="button"
-              aria-expanded={inEntries && entryPanel === "history"}
-              onClick={() => openEntries(inEntries && entryPanel === "history" ? null : "history")}
-              className="inline-flex min-h-11 flex-auto items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 text-xs font-bold text-[#0F2942] hover:bg-slate-50 aria-expanded:bg-slate-100 sm:flex-none"
+              aria-expanded={entryPanel === "history"}
+              onClick={() => openEntries(entryPanel === "history" ? null : "history")}
+              className="inline-flex min-h-10 flex-auto items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 text-xs font-bold text-[#0F2942] hover:bg-slate-50 aria-expanded:bg-slate-100 sm:flex-none"
             >
-              <Users size={16} />
-              Recorded Entries by Staff
+              <Users size={15} />
+              Recorded Entries
               <span className="rounded-md bg-slate-100 px-2 py-0.5">{entryCount}</span>
             </button>
           </div>
@@ -2013,7 +2013,10 @@ export default function TeacherSalaryPanel({
           {caps.canSetSalary && (
             <button
               type="button"
-              onClick={() => setSubTab("setup")}
+              onClick={() => {
+                setEntryPanel(null);
+                setSubTab("setup");
+              }}
               className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition text-center ${
                 subTab === "setup"
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
@@ -2026,7 +2029,8 @@ export default function TeacherSalaryPanel({
           <button
             type="button"
             onClick={() => {
-              openEntries(null);
+              setEntryPanel(null);
+              setSubTab("halfday");
             }}
             className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition text-center ${
               subTab === "halfday"
@@ -2040,6 +2044,7 @@ export default function TeacherSalaryPanel({
             <button
               type="button"
               onClick={() => {
+                setEntryPanel(null);
                 setSubTab("cash");
                 if (adjKind !== "BONUS") setAdjKind("ADVANCE");
               }}
@@ -2054,7 +2059,10 @@ export default function TeacherSalaryPanel({
           )}
           <button
             type="button"
-            onClick={() => setSubTab("invoices")}
+            onClick={() => {
+              setEntryPanel(null);
+              setSubTab("invoices");
+            }}
             className={`rounded-xl px-2 py-2.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition text-center ${
               subTab === "invoices"
                 ? "bg-[#0F2942] text-amber-300 shadow-xs"
@@ -2486,482 +2494,8 @@ export default function TeacherSalaryPanel({
           </div>
         </div>
       ) : subTab === "halfday" ? (
+        /* Punctuality Tab: STRICTLY Monthly Punctuality & Leave Sheet ONLY! */
         <div className="space-y-4">
-          {caps.canSetSalary && entryPanel === "new" && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const res = await submitEntry(
-                {
-                  action: "add_adjustment",
-                  teacherId: adjTeacherId,
-                  entryDate: adjDate,
-                  kind: adjKind,
-                  departureTime: adjTime,
-                  amount: Number(adjAmount || 0),
-                  paymentMode: adjPayMode,
-                  note: adjNote,
-                },
-                "add-adj"
-              );
-              if (res) {
-                setAdjNote("");
-                if (!adjDate.startsWith(billingMonth)) setLoading(true);
-                setBillingMonth(adjDate.slice(0, 7));
-                setEntryFilter("ALL");
-                setExpandedEntryTeacherId(adjTeacherId);
-                setEntryPanel("history");
-                setFeedback({
-                  type: "ok",
-                  text: `Entry saved for ${staff.find(r => r.teacher.id === adjTeacherId)?.teacher.fullName} · ${formatDateDMY(adjDate)}`,
-                });
-              }
-            }}
-            className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3"
-          >
-            <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-              Record Early Leave, Late Arrival, or Full-Day Leave
-            </h3>
-
-            {/* Directly visible Entry Type pills */}
-            <div className="grid grid-cols-3 gap-1.5">
-              {[
-                { value: "HALF_DAY" as const, label: "Early Leave" },
-                { value: "LATE_ENTRY" as const, label: "Late Arrival" },
-                { value: "FULL_DAY" as const, label: "Full Leave" },
-              ].map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => {
-                    setAdjKind(opt.value);
-                    if (opt.value === "LATE_ENTRY") setAdjTime("09:30");
-                    if (opt.value === "HALF_DAY") setAdjTime("11:30");
-                  }}
-                  className={`rounded-xl border px-2.5 py-2 text-xs font-extrabold transition text-center ${
-                    adjKind === opt.value
-                      ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-xs"
-                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="min-w-0">
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
-                  Staff Member
-                </label>
-                <CustomSelect
-                  ariaLabel="Select Staff Member"
-                  value={adjTeacherId}
-                  onChange={(v) => setAdjTeacherId(v)}
-                  options={staff.map((r) => ({
-                    value: r.teacher.id,
-                    label:
-                      r.teacher.staffCategory && r.teacher.staffCategory !== "Teaching"
-                        ? `${r.teacher.fullName} (${r.teacher.staffCategory})`
-                        : r.teacher.fullName,
-                  }))}
-                />
-              </div>
-
-              <div className="min-w-0">
-                <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
-                  Date (Day / Month)
-                </label>
-                <div className="grid grid-cols-[78px_1fr] gap-1.5 min-w-0">
-                  <div className="min-w-0">
-                    <CustomSelect
-                      size="sm"
-                      ariaLabel="Select Day"
-                      value={adjDate.slice(8, 10) || "01"}
-                      onChange={(d) =>
-                        setAdjDate(
-                          `${adjDate.slice(0, 7) || billingMonth}-${d}`
-                        )
-                      }
-                      options={Array.from(
-                        {
-                          length: getDaysInMonth(
-                            adjDate.slice(0, 7) || billingMonth
-                          ),
-                        },
-                        (_, i) => {
-                          const dd = String(i + 1).padStart(2, "0");
-                          return { value: dd, label: `${dd}` };
-                        }
-                      )}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <CustomSelect
-                      size="sm"
-                      ariaLabel="Select Month"
-                      value={adjDate.slice(0, 7) || billingMonth}
-                      onChange={(ym) => {
-                        const maxD = getDaysInMonth(ym);
-                        const curD = Math.min(
-                          maxD,
-                          Number(adjDate.slice(8, 10) || 1)
-                        );
-                        setAdjDate(`${ym}-${String(curD).padStart(2, "0")}`);
-                      }}
-                      options={monthOptions}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {adjKind === "ADVANCE" && (
-                <div className="min-w-0">
-                  <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
-                    By-Hand Cash Amount (₹)
-                  </label>
-                  <div className="flex gap-1.5 min-w-0">
-                    <input
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={adjAmount}
-                      onChange={(e) => setAdjAmount(e.target.value)}
-                      className="h-10.5 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-[#0F2942]"
-                    />
-                    <div className="w-28 shrink-0">
-                      <CustomSelect
-                        size="sm"
-                        ariaLabel="Payment Mode"
-                        value={adjPayMode}
-                        onChange={(v) => setAdjPayMode(v)}
-                        options={[
-                          { value: "Offline (Cash)", label: "Cash" },
-                          { value: "Online (UPI / Bank)", label: "UPI" },
-                        ]}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {(adjKind === "HALF_DAY" || adjKind === "LATE_ENTRY") && (
-                <div className="min-w-0">
-                  <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
-                    {adjKind === "LATE_ENTRY"
-                      ? "Entry / Arrival Time"
-                      : "Time Left School"}
-                  </label>
-                  <div className="grid grid-cols-[1.3fr_1fr] gap-1.5 min-w-0">
-                    <div className="min-w-0">
-                      <CustomSelect
-                        size="sm"
-                        ariaLabel="Select Hour"
-                        value={adjTime.split(":")[0] || "11"}
-                        onChange={(hh) =>
-                          setAdjTime(`${hh}:${adjTime.split(":")[1] || "00"}`)
-                        }
-                        options={[
-                          { value: "08", label: "08 AM" },
-                          { value: "09", label: "09 AM" },
-                          { value: "10", label: "10 AM" },
-                          { value: "11", label: "11 AM" },
-                          { value: "12", label: "12 PM" },
-                          { value: "13", label: "01 PM" },
-                          { value: "14", label: "02 PM" },
-                        ]}
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <CustomSelect
-                        size="sm"
-                        ariaLabel="Select Minute"
-                        value={adjTime.split(":")[1] || "00"}
-                        onChange={(mm) =>
-                          setAdjTime(`${adjTime.split(":")[0] || "11"}:${mm}`)
-                        }
-                        options={Array.from({ length: 60 }, (_, i) =>
-                          String(i).padStart(2, "0")
-                        ).map((mm) => ({
-                          value: mm,
-                          label: `:${mm}`,
-                        }))}
-                      />
-                    </div>
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {(adjKind === "LATE_ENTRY"
-                      ? [
-                          { val: "09:00", lbl: "9:00 AM" },
-                          { val: "09:30", lbl: "9:30 AM" },
-                          { val: "10:00", lbl: "10:00 AM" },
-                          { val: "10:30", lbl: "10:30 AM" },
-                          { val: "11:00", lbl: "11:00 AM" },
-                        ]
-                      : [
-                          { val: "11:00", lbl: "11:00 AM" },
-                          { val: "11:30", lbl: "11:30 AM" },
-                          { val: "12:00", lbl: "12:00 PM" },
-                          { val: "12:30", lbl: "12:30 PM" },
-                          { val: "13:00", lbl: "1:00 PM" },
-                        ]
-                    ).map((preset) => (
-                      <button
-                        key={preset.val}
-                        type="button"
-                        onClick={() => setAdjTime(preset.val)}
-                        className={`rounded-lg px-2 py-0.5 text-[10px] font-bold border transition ${
-                          adjTime === preset.val
-                            ? "bg-[#0F2942] text-amber-300 border-[#0F2942]"
-                            : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-                        }`}
-                      >
-                        {preset.lbl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {liveHalfDayPreview && (() => {
-              const targetRow = staff.find((r) => r.teacher.id === adjTeacherId);
-              const existingPunc = (targetRow?.adjustments || []).filter(
-                (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
-              ).length;
-              const isWarning = existingPunc === 0;
-              return (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
-                  School Timing {formatTime12h(schoolStart)}–{formatTime12h(schoolEnd)} → Missed{" "}
-                  <strong>{liveHalfDayPreview.missedMinutes} mins</strong> out of{" "}
-                  {liveHalfDayPreview.totalMinutes} mins →{" "}
-                  {!adjDate.startsWith(billingMonth) ? (
-                    <span>Check the selected month for its warning and deduction.</span>
-                  ) : isWarning ? (
-                    <span className="text-emerald-800">
-                      1st Warning This Month → ₹0 Cut (Next one will deduct{" "}
-                      {fmt(liveHalfDayPreview.deductionAmount)})
-                    </span>
-                  ) : (
-                    <>
-                      Auto Deduction:{" "}
-                      <strong className="text-rose-700">
-                        {fmt(liveHalfDayPreview.deductionAmount)}
-                      </strong>
-                    </>
-                  )}
-                </div>
-              );
-            })()}
-
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                value={adjNote}
-                onChange={(e) => setAdjNote(e.target.value)}
-                placeholder="Reason / Note (optional)"
-                className="min-w-0 w-full sm:w-auto sm:flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
-              />
-              <button
-                type="submit"
-                disabled={!adjTeacherId || busyId === "add-adj"}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
-              >
-                <Plus className="h-4 w-4" />
-                <span>{busyId === "add-adj" ? "Saving…" : "Save Entry"}</span>
-              </button>
-            </div>
-          </form>
-          )}
-
-          {entryPanel === "history" && (() => {
-            const allEntries = staff.flatMap((r) =>
-              r.adjustments
-                .filter((a) => entryFilter === "ALL" || a.kind === entryFilter)
-                .map((a) => ({ row: r, adj: a }))
-            );
-            const totalAll = staff.reduce((acc, r) => acc + r.adjustments.length, 0);
-            const lateTotal = staff.reduce(
-              (acc, r) => acc + r.adjustments.filter((a) => a.kind === "LATE_ENTRY").length,
-              0
-            );
-            const earlyTotal = staff.reduce(
-              (acc, r) => acc + r.adjustments.filter((a) => a.kind === "HALF_DAY").length,
-              0
-            );
-            const fullTotal = staff.reduce(
-              (acc, r) => acc + r.adjustments.filter((a) => a.kind === "FULL_DAY").length,
-              0
-            );
-
-            const groupedByTeacher = staff
-              .map((r) => ({
-                row: r,
-                items: r.adjustments.filter(
-                  (a) => entryFilter === "ALL" || a.kind === entryFilter
-                ),
-              }))
-              .filter((g) => g.items.length > 0);
-
-            if (totalAll === 0) return (
-              <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
-                No entries recorded for {formatMonthTitle(billingMonth)}.
-              </p>
-            );
-
-            return (
-              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h4 className="font-heading text-xs sm:text-sm font-extrabold text-[#0F2942]">
-                      Recorded Entries by Staff ({groupedByTeacher.length} Staff • {allEntries.length} Entries)
-                    </h4>
-                    <p className="text-[11px] text-slate-500">
-                      Select a staff member to see dates, times and notes.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Filter Pills */}
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { key: "ALL" as const, label: `All (${totalAll})` },
-                    { key: "LATE_ENTRY" as const, label: `Late (${lateTotal})` },
-                    { key: "HALF_DAY" as const, label: `Early Leave (${earlyTotal})` },
-                    { key: "FULL_DAY" as const, label: `Full Day (${fullTotal})` },
-                  ].map((f) => (
-                    <button
-                      key={f.key}
-                      type="button"
-                      onClick={() => setEntryFilter(f.key)}
-                      className={`rounded-xl border px-2.5 py-1 text-[11px] font-bold transition-all ${
-                        entryFilter === f.key
-                          ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                          : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Grouped Accordion Rows */}
-                <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-slate-50/40">
-                  {groupedByTeacher.map(({ row: r, items }) => {
-                    const isOpen = expandedEntryTeacherId === r.teacher.id;
-                    const lCount = items.filter((a) => a.kind === "LATE_ENTRY").length;
-                    const eCount = items.filter((a) => a.kind === "HALF_DAY").length;
-                    const fCount = items.filter((a) => a.kind === "FULL_DAY").length;
-                    const cCount = items.filter((a) => a.kind === "ADVANCE").length;
-
-                    return (
-                      <div key={r.teacher.id}>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedEntryTeacherId(isOpen ? null : r.teacher.id)
-                          }
-                          className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-white"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-extrabold text-[#0F2942]">
-                              {r.teacher.fullName}
-                            </p>
-                            <div className="mt-0.5 flex flex-wrap gap-1">
-                              {lCount > 0 && (
-                                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
-                                  {lCount} Late
-                                </span>
-                              )}
-                              {eCount > 0 && (
-                                <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-900">
-                                  {eCount} Early
-                                </span>
-                              )}
-                              {fCount > 0 && (
-                                <span className="rounded-md bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-800">
-                                  {fCount} Full Day
-                                </span>
-                              )}
-                              {cCount > 0 && (
-                                <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
-                                  {cCount} Cash
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            {r.breakdown.totalDeduction > 0 && (
-                              <span className="text-xs font-extrabold text-rose-600">
-                                - {fmt(r.breakdown.totalDeduction)}
-                              </span>
-                            )}
-                            <span className="rounded-lg bg-slate-200/80 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">
-                              {isOpen ? "Hide ▲" : `${items.length} ▼`}
-                            </span>
-                          </div>
-                        </button>
-
-                        {isOpen && (
-                          <div className="space-y-1.5 border-t border-slate-200 bg-white px-3 py-2.5">
-                            {items.map((a) => (
-                              <div
-                                key={a.id}
-                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-                              >
-                                <div className="min-w-0">
-                                  <p className="font-bold text-[#0F2942]">{formatDateDMY(a.entryDate)}</p>
-                                  <p className="text-[11px] text-slate-600">
-                                    {a.kind === "ADVANCE"
-                                      ? "By-Hand Cash Taken"
-                                      : a.kind === "LATE_ENTRY"
-                                        ? `Late Arrival at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
-                                        : a.kind === "HALF_DAY"
-                                          ? `Early Leave at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
-                                          : a.kind === "BONUS"
-                                            ? "Bonus / Extra Duty"
-                                            : "Extra Full-Day Leave"}
-                                    {a.note ? ` — ${a.note}` : ""}
-                                  </p>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  {(a.kind === "HALF_DAY" ||
-                                    a.kind === "LATE_ENTRY" ||
-                                    a.kind === "ADVANCE") && (
-                                    <span
-                                      className={`font-extrabold ${
-                                        a.kind === "ADVANCE" ? "text-amber-700" : "text-rose-600"
-                                      }`}
-                                    >
-                                      - {fmt(a.deductionAmount)}
-                                    </span>
-                                  )}
-                                  {(a.kind !== "ADVANCE" || caps.canPayPayroll) && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        void postAction(
-                                          { action: "delete_adjustment", id: a.id },
-                                          `del-${a.id}`
-                                        )
-                                      }
-                                      className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
           {punctualityTableCard}
         </div>
       ) : subTab === "cash" && caps.canPayPayroll ? (
@@ -3482,6 +3016,477 @@ export default function TeacherSalaryPanel({
           )}
         </div>
       )}
+
+      {caps.canSetSalary && entryPanel === "new" && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-5"
+          onClick={() => setEntryPanel(null)}
+        >
+          <div
+            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-[#0F2942] px-4 py-3 text-white sm:px-5">
+              <div className="min-w-0">
+                <h3 className="font-heading text-sm font-extrabold text-amber-300">
+                  Record Early Leave, Late Arrival, or Full-Day Leave
+                </h3>
+                <p className="text-[11px] text-slate-200">
+                  {formatMonthTitle(billingMonth)} • {formatTime12h(schoolStart)} – {formatTime12h(schoolEnd)}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close record entry modal"
+                onClick={() => setEntryPanel(null)}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await submitEntry(
+                  {
+                    action: "add_adjustment",
+                    teacherId: adjTeacherId,
+                    entryDate: adjDate,
+                    kind: adjKind,
+                    departureTime: adjTime,
+                    amount: Number(adjAmount || 0),
+                    paymentMode: adjPayMode,
+                    note: adjNote,
+                  },
+                  "add-adj"
+                );
+                if (res) {
+                  setAdjNote("");
+                  if (!adjDate.startsWith(billingMonth)) setLoading(true);
+                  setBillingMonth(adjDate.slice(0, 7));
+                  setEntryPanel(null);
+                  setFeedback({
+                    type: "ok",
+                    text: `Entry saved for ${staff.find((r) => r.teacher.id === adjTeacherId)?.teacher.fullName} · ${formatDateDMY(adjDate)}`,
+                  });
+                }
+              }}
+              className="space-y-3 p-4 sm:p-5"
+            >
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { value: "HALF_DAY" as const, label: "Early Leave" },
+                  { value: "LATE_ENTRY" as const, label: "Late Arrival" },
+                  { value: "FULL_DAY" as const, label: "Full Leave" },
+                ].map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      setAdjKind(opt.value);
+                      if (opt.value === "LATE_ENTRY") setAdjTime("09:30");
+                      if (opt.value === "HALF_DAY") setAdjTime("11:30");
+                    }}
+                    className={`rounded-xl border px-2.5 py-2 text-xs font-extrabold transition text-center ${
+                      adjKind === opt.value
+                        ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-xs"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+                    Staff Member
+                  </label>
+                  <CustomSelect
+                    ariaLabel="Select Staff Member"
+                    value={adjTeacherId}
+                    onChange={(v) => setAdjTeacherId(v)}
+                    options={staff.map((r) => ({
+                      value: r.teacher.id,
+                      label:
+                        r.teacher.staffCategory && r.teacher.staffCategory !== "Teaching"
+                          ? `${r.teacher.fullName} (${r.teacher.staffCategory})`
+                          : r.teacher.fullName,
+                    }))}
+                  />
+                </div>
+
+                <div className="min-w-0">
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+                    Date (Day / Month)
+                  </label>
+                  <div className="grid grid-cols-[78px_1fr] gap-1.5 min-w-0">
+                    <div className="min-w-0">
+                      <CustomSelect
+                        size="sm"
+                        ariaLabel="Select Day"
+                        value={adjDate.slice(8, 10) || "01"}
+                        onChange={(d) =>
+                          setAdjDate(`${adjDate.slice(0, 7) || billingMonth}-${d}`)
+                        }
+                        options={Array.from(
+                          { length: getDaysInMonth(adjDate.slice(0, 7) || billingMonth) },
+                          (_, i) => {
+                            const dd = String(i + 1).padStart(2, "0");
+                            return { value: dd, label: `${dd}` };
+                          }
+                        )}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <CustomSelect
+                        size="sm"
+                        ariaLabel="Select Month"
+                        value={adjDate.slice(0, 7) || billingMonth}
+                        onChange={(ym) => {
+                          const maxD = getDaysInMonth(ym);
+                          const curD = Math.min(maxD, Number(adjDate.slice(8, 10) || 1));
+                          setAdjDate(`${ym}-${String(curD).padStart(2, "0")}`);
+                        }}
+                        options={monthOptions}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {(adjKind === "HALF_DAY" || adjKind === "LATE_ENTRY") && (
+                  <div className="min-w-0 sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600 uppercase">
+                      {adjKind === "LATE_ENTRY" ? "Entry / Arrival Time" : "Time Left School"}
+                    </label>
+                    <div className="grid grid-cols-[1.3fr_1fr] gap-1.5 min-w-0">
+                      <div className="min-w-0">
+                        <CustomSelect
+                          size="sm"
+                          ariaLabel="Select Hour"
+                          value={adjTime.split(":")[0] || "11"}
+                          onChange={(hh) =>
+                            setAdjTime(`${hh}:${adjTime.split(":")[1] || "00"}`)
+                          }
+                          options={[
+                            { value: "08", label: "08 AM" },
+                            { value: "09", label: "09 AM" },
+                            { value: "10", label: "10 AM" },
+                            { value: "11", label: "11 AM" },
+                            { value: "12", label: "12 PM" },
+                            { value: "13", label: "01 PM" },
+                            { value: "14", label: "02 PM" },
+                          ]}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <CustomSelect
+                          size="sm"
+                          ariaLabel="Select Minute"
+                          value={adjTime.split(":")[1] || "00"}
+                          onChange={(mm) =>
+                            setAdjTime(`${adjTime.split(":")[0] || "11"}:${mm}`)
+                          }
+                          options={Array.from({ length: 60 }, (_, i) =>
+                            String(i).padStart(2, "0")
+                          ).map((mm) => ({ value: mm, label: `:${mm}` }))}
+                        />
+                      </div>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {(adjKind === "LATE_ENTRY"
+                        ? [
+                            { val: "09:00", lbl: "9:00 AM" },
+                            { val: "09:30", lbl: "9:30 AM" },
+                            { val: "10:00", lbl: "10:00 AM" },
+                            { val: "10:30", lbl: "10:30 AM" },
+                            { val: "11:00", lbl: "11:00 AM" },
+                          ]
+                        : [
+                            { val: "11:00", lbl: "11:00 AM" },
+                            { val: "11:30", lbl: "11:30 AM" },
+                            { val: "12:00", lbl: "12:00 PM" },
+                            { val: "12:30", lbl: "12:30 PM" },
+                            { val: "13:00", lbl: "1:00 PM" },
+                          ]
+                      ).map((preset) => (
+                        <button
+                          key={preset.val}
+                          type="button"
+                          onClick={() => setAdjTime(preset.val)}
+                          className={`rounded-lg px-2 py-0.5 text-[10px] font-bold border transition ${
+                            adjTime === preset.val
+                              ? "bg-[#0F2942] text-amber-300 border-[#0F2942]"
+                              : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                          }`}
+                        >
+                          {preset.lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {liveHalfDayPreview && (() => {
+                const targetRow = staff.find((r) => r.teacher.id === adjTeacherId);
+                const existingPunc = (targetRow?.adjustments || []).filter(
+                  (a) => a.kind === "HALF_DAY" || a.kind === "LATE_ENTRY"
+                ).length;
+                const isWarning = existingPunc === 0;
+                return (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+                    School Timing {formatTime12h(schoolStart)}–{formatTime12h(schoolEnd)} → Missed{" "}
+                    <strong>{liveHalfDayPreview.missedMinutes} mins</strong> out of{" "}
+                    {liveHalfDayPreview.totalMinutes} mins →{" "}
+                    {!adjDate.startsWith(billingMonth) ? (
+                      <span>Check the selected month for its warning and deduction.</span>
+                    ) : isWarning ? (
+                      <span className="text-emerald-800">
+                        1st Warning This Month → ₹0 Cut (Next one will deduct{" "}
+                        {fmt(liveHalfDayPreview.deductionAmount)})
+                      </span>
+                    ) : (
+                      <>
+                        Auto Deduction:{" "}
+                        <strong className="text-rose-700">
+                          {fmt(liveHalfDayPreview.deductionAmount)}
+                        </strong>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <input
+                  type="text"
+                  value={adjNote}
+                  onChange={(e) => setAdjNote(e.target.value)}
+                  placeholder="Reason / Note (optional)"
+                  className="min-w-0 w-full sm:w-auto sm:flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
+                />
+                <button
+                  type="submit"
+                  disabled={!adjTeacherId || busyId === "add-adj"}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>{busyId === "add-adj" ? "Saving…" : "Save Entry"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {entryPanel === "history" && (() => {
+        const allEntries = staff.flatMap((r) =>
+          r.adjustments
+            .filter((a) => entryFilter === "ALL" || a.kind === entryFilter)
+            .map((a) => ({ row: r, adj: a }))
+        );
+        const totalAll = staff.reduce((acc, r) => acc + r.adjustments.length, 0);
+        const lateTotal = staff.reduce(
+          (acc, r) => acc + r.adjustments.filter((a) => a.kind === "LATE_ENTRY").length,
+          0
+        );
+        const earlyTotal = staff.reduce(
+          (acc, r) => acc + r.adjustments.filter((a) => a.kind === "HALF_DAY").length,
+          0
+        );
+        const fullTotal = staff.reduce(
+          (acc, r) => acc + r.adjustments.filter((a) => a.kind === "FULL_DAY").length,
+          0
+        );
+        const groupedByTeacher = staff
+          .map((r) => ({
+            row: r,
+            items: r.adjustments.filter(
+              (a) => entryFilter === "ALL" || a.kind === entryFilter
+            ),
+          }))
+          .filter((g) => g.items.length > 0);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-5"
+            onClick={() => setEntryPanel(null)}
+          >
+            <div
+              className="w-full max-w-xl max-h-[88vh] overflow-y-auto rounded-3xl bg-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-[#0F2942] px-4 py-3 text-white sm:px-5">
+                <div className="min-w-0">
+                  <h3 className="font-heading text-sm font-extrabold text-amber-300">
+                    Recorded Entries ({formatMonthTitle(billingMonth)})
+                  </h3>
+                  <p className="text-[11px] text-slate-200">
+                    {groupedByTeacher.length} Staff • {allEntries.length} Entries
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close recorded entries modal"
+                  onClick={() => setEntryPanel(null)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-3 p-4 sm:p-5">
+                {totalAll === 0 ? (
+                  <p className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center text-xs font-semibold text-slate-600">
+                    No entries recorded for {formatMonthTitle(billingMonth)}.
+                  </p>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { key: "ALL" as const, label: `All (${totalAll})` },
+                        { key: "LATE_ENTRY" as const, label: `Late (${lateTotal})` },
+                        { key: "HALF_DAY" as const, label: `Early Leave (${earlyTotal})` },
+                        { key: "FULL_DAY" as const, label: `Full Day (${fullTotal})` },
+                      ].map((f) => (
+                        <button
+                          key={f.key}
+                          type="button"
+                          onClick={() => setEntryFilter(f.key)}
+                          className={`rounded-xl border px-2.5 py-1 text-[11px] font-bold transition-all ${
+                            entryFilter === f.key
+                              ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                              : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-slate-50/40">
+                      {groupedByTeacher.map(({ row: r, items }) => {
+                        const isOpen = expandedEntryTeacherId === r.teacher.id;
+                        const lCount = items.filter((a) => a.kind === "LATE_ENTRY").length;
+                        const eCount = items.filter((a) => a.kind === "HALF_DAY").length;
+                        const fCount = items.filter((a) => a.kind === "FULL_DAY").length;
+                        const cCount = items.filter((a) => a.kind === "ADVANCE").length;
+
+                        return (
+                          <div key={r.teacher.id}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedEntryTeacherId(isOpen ? null : r.teacher.id)
+                              }
+                              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-white"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                                  {r.teacher.fullName}
+                                </p>
+                                <div className="mt-0.5 flex flex-wrap gap-1">
+                                  {lCount > 0 && (
+                                    <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                                      {lCount} Late
+                                    </span>
+                                  )}
+                                  {eCount > 0 && (
+                                    <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-900">
+                                      {eCount} Early
+                                    </span>
+                                  )}
+                                  {fCount > 0 && (
+                                    <span className="rounded-md bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-800">
+                                      {fCount} Full Day
+                                    </span>
+                                  )}
+                                  {cCount > 0 && (
+                                    <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                                      {cCount} Cash
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-2">
+                                {r.breakdown.totalDeduction > 0 && (
+                                  <span className="text-xs font-extrabold text-rose-600">
+                                    - {fmt(r.breakdown.totalDeduction)}
+                                  </span>
+                                )}
+                                <span className="rounded-lg bg-slate-200/80 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">
+                                  {isOpen ? "Hide ▲" : `${items.length} ▼`}
+                                </span>
+                              </div>
+                            </button>
+
+                            {isOpen && (
+                              <div className="space-y-1.5 border-t border-slate-200 bg-white px-3 py-2.5">
+                                {items.map((a) => (
+                                  <div
+                                    key={a.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="font-bold text-[#0F2942]">{formatDateDMY(a.entryDate)}</p>
+                                      <p className="text-[11px] text-slate-600">
+                                        {a.kind === "ADVANCE"
+                                          ? "By-Hand Cash Taken"
+                                          : a.kind === "LATE_ENTRY"
+                                            ? `Late Arrival at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
+                                            : a.kind === "HALF_DAY"
+                                              ? `Early Leave at ${formatTime12h(a.departureTime)} (${a.missedMinutes}m missed)`
+                                              : a.kind === "BONUS"
+                                                ? "Bonus / Extra Duty"
+                                                : "Extra Full-Day Leave"}
+                                        {a.note ? ` — ${a.note}` : ""}
+                                      </p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      {(a.kind === "HALF_DAY" ||
+                                        a.kind === "LATE_ENTRY" ||
+                                        a.kind === "ADVANCE") && (
+                                        <span
+                                          className={`font-extrabold ${
+                                            a.kind === "ADVANCE" ? "text-amber-700" : "text-rose-600"
+                                          }`}
+                                        >
+                                          - {fmt(a.deductionAmount)}
+                                        </span>
+                                      )}
+                                      {(a.kind !== "ADVANCE" || caps.canPayPayroll) && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            void postAction(
+                                              { action: "delete_adjustment", id: a.id },
+                                              `del-${a.id}`
+                                            )
+                                          }
+                                          className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {previewInvoice && (
         <SalaryInvoiceModal
