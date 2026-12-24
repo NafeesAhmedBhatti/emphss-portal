@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v129 (Pure Monthly Punctuality & Leave Sheet in Payroll Punctuality Tab + Independent Staff Entry Modals)
-const SW_VERSION = "emphss-pwa-v129";
-const STATIC_CACHE = "emphss-static-v129";
+// EMPHSS Official PWA & Push Service Worker — Version v130 (Official JKBOSE Division & 9-Point Grading + Elevated Top-3 Board Podium & Complete Merit Roll)
+const SW_VERSION = "emphss-pwa-v130";
+const STATIC_CACHE = "emphss-static-v130";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

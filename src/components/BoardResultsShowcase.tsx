@@ -13,6 +13,8 @@ import {
   User,
 } from "lucide-react";
 
+import { computeJkboseGrade, rankBoardPassedStudents } from "@/lib/jkbose-grading";
+
 interface BoardResultStudent {
   id: string;
   studentId: string | null;
@@ -27,8 +29,10 @@ interface BoardResultStudent {
   percentage: number;
   resultStatus: string;
   division: string;
+  grade?: string;
   jkboseMeritPosition: string;
   rank: number | null;
+  meritRank?: number;
 }
 
 interface PublishedBoardBatch {
@@ -107,33 +111,29 @@ export function BoardResultsShowcase({
     return Array.from(set);
   }, [activeBatch]);
 
-  const filteredPassed = useMemo(() => {
+  const rankedFiltered = useMemo(() => {
     if (!activeBatch) return [];
-    if (streamFilter === "All") return activeBatch.passedList;
-    return activeBatch.passedList.filter((s) => s.stream === streamFilter);
+    const base =
+      streamFilter === "All"
+        ? activeBatch.passedList
+        : activeBatch.passedList.filter((s) => s.stream === streamFilter);
+    return rankBoardPassedStudents(base);
   }, [activeBatch, streamFilter]);
 
-  const filteredToppers = useMemo(() => {
-    if (streamFilter === "All") return activeBatch?.toppers || [];
-    // Compute top 3 within chosen stream
-    const top: BoardResultStudent[] = [];
-    let rank = 0;
-    let lastPct: number | null = null;
-    for (const stu of filteredPassed) {
-      if (lastPct === null || Math.abs(stu.percentage - lastPct) > 0.001) {
-        rank += 1;
-        lastPct = stu.percentage;
-      }
-      if (rank > 3) break;
-      top.push({ ...stu, rank });
-    }
-    return top;
-  }, [activeBatch, streamFilter, filteredPassed]);
-
-  const filteredDistinctions = useMemo(
-    () => filteredPassed.filter((s) => s.division === "Distinction"),
-    [filteredPassed]
+  const filteredToppers = useMemo(
+    () => rankedFiltered.filter((s) => s.rank !== null),
+    [rankedFiltered]
   );
+
+  // Remaining students after Top 3 (zero duplication with Top 3 Podium!)
+  const remainingStudents = useMemo(
+    () => rankedFiltered.filter((s) => s.rank === null),
+    [rankedFiltered]
+  );
+
+  const visibleRemaining = showFullList
+    ? remainingStudents
+    : remainingStudents.slice(0, 12);
 
   if (loading) {
     return (
@@ -269,37 +269,67 @@ export function BoardResultsShowcase({
           </div>
         )}
 
-        {/* Section 1: VIP Top 3 Position Holders */}
+        {/* Section 1: VIP Elevated Top 3 Position Holders Podium */}
         <div className="space-y-5 p-4 sm:p-6">
           <div>
-            <div className="mb-3 flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-amber-600" />
-              <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                Top 3 Position Holders — Class {activeBatch.boardClass}
-                {streamFilter !== "All" ? ` (${streamFilter})` : ""}
-              </h3>
+            <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Trophy className="h-4 w-4 text-amber-600" />
+                <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                  Top 3 Position Holders — Class {activeBatch.boardClass}
+                  {streamFilter !== "All" ? ` (${streamFilter})` : ""}
+                </h3>
+              </div>
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900">
+                Ranked by Highest Marks
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
               {filteredToppers.map((stu) => {
                 const isFirst = stu.rank === 1;
                 const isSecond = stu.rank === 2;
+                const grade =
+                  stu.grade ||
+                  computeJkboseGrade(
+                    stu.percentage,
+                    stu.resultStatus,
+                    activeBatch.boardClass
+                  );
                 const rankBadge = isFirst
                   ? "🥇 1st Position"
                   : isSecond
                   ? "🥈 2nd Position"
                   : "🥉 3rd Position";
+                // Desktop classic podium order: 2nd (left), elevated 1st Champion (center), 3rd (right); Mobile stays natural 1st -> 2nd -> 3rd
+                const podiumOrderClass =
+                  filteredToppers.length === 3
+                    ? isFirst
+                      ? "sm:order-2 sm:-translate-y-1.5"
+                      : isSecond
+                      ? "sm:order-1"
+                      : "sm:order-3"
+                    : "";
                 return (
                   <div
                     key={stu.id}
-                    className={`relative overflow-hidden rounded-2xl border-2 p-4 text-center shadow-xs transition ${
+                    className={`relative overflow-hidden rounded-2xl border-2 text-center transition ${podiumOrderClass} ${
                       isFirst
-                        ? "border-amber-400 bg-gradient-to-b from-amber-50/90 via-white to-amber-50/35"
+                        ? "border-amber-400 bg-gradient-to-b from-amber-50 via-white to-amber-50/50 p-5 shadow-md ring-2 ring-amber-300/40"
                         : isSecond
-                        ? "border-[#0F2942]/30 bg-gradient-to-b from-slate-50 via-white to-sky-50/30"
-                        : "border-amber-300/70 bg-gradient-to-b from-orange-50/50 via-white to-amber-50/25"
+                        ? "border-[#0F2942]/35 bg-gradient-to-b from-slate-50 via-white to-sky-50/35 p-4 shadow-xs"
+                        : "border-amber-300/80 bg-gradient-to-b from-orange-50/55 via-white to-amber-50/30 p-4 shadow-xs"
                     }`}
                   >
+                    {isFirst && (
+                      <div className="mb-1.5 flex justify-center">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[9.5px] font-extrabold tracking-wider text-amber-300 uppercase">
+                          <Crown className="h-3 w-3 text-amber-400" />
+                          Class {activeBatch.boardClass} Topper
+                        </span>
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center justify-center gap-1.5">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
@@ -312,22 +342,27 @@ export function BoardResultsShowcase({
                       >
                         {rankBadge}
                       </span>
-                      {stu.jkboseMeritPosition && (
+                      {stu.jkboseMeritPosition ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
                           <Sparkles className="h-2.5 w-2.5" />
                           {stu.jkboseMeritPosition}
                         </span>
-                      )}
+                      ) : stu.percentage >= 90 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                          <Sparkles className="h-2.5 w-2.5" />
+                          90%+ Merit (A1)
+                        </span>
+                      ) : null}
                     </div>
 
                     {/* Framed R2 Portrait */}
                     <div
-                      className={`mx-auto mt-3 h-20 w-20 overflow-hidden rounded-full border-3 shadow-sm ${
+                      className={`mx-auto mt-3 overflow-hidden rounded-full border-3 shadow-sm ${
                         isFirst
-                          ? "border-amber-400"
+                          ? "h-24 w-24 border-amber-400 ring-4 ring-amber-200/70"
                           : isSecond
-                          ? "border-[#0F2942]"
-                          : "border-amber-500"
+                          ? "h-20 w-20 border-[#0F2942]"
+                          : "h-20 w-20 border-amber-500"
                       }`}
                     >
                       {stu.photoData ? (
@@ -344,7 +379,11 @@ export function BoardResultsShowcase({
                       )}
                     </div>
 
-                    <h4 className="font-heading mt-2.5 truncate text-sm font-extrabold text-[#0F2942]">
+                    <h4
+                      className={`font-heading mt-2.5 truncate font-extrabold text-[#0F2942] ${
+                        isFirst ? "text-base" : "text-sm"
+                      }`}
+                    >
                       {stu.studentName}
                     </h4>
                     <p className="truncate text-[11px] text-slate-500">
@@ -356,15 +395,13 @@ export function BoardResultsShowcase({
                       </span>
                     )}
 
-                    <div className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-3 py-2 text-white">
-                      <div>
-                        <p className="font-heading text-base font-black text-amber-300">
-                          {stu.marksObtained} / {stu.maxMarks}
-                        </p>
-                        <p className="text-[10.5px] font-bold text-slate-200">
-                          {stu.percentage.toFixed(2)}% • {stu.division}
-                        </p>
-                      </div>
+                    <div className="mt-3 rounded-xl bg-[#0F2942] px-3 py-2 text-white">
+                      <p className="font-heading text-base font-black text-amber-300">
+                        {stu.marksObtained} / {stu.maxMarks}
+                      </p>
+                      <p className="text-[10.5px] font-bold text-slate-200">
+                        {stu.percentage.toFixed(2)}% • Grade {grade} • {stu.division}
+                      </p>
                     </div>
                   </div>
                 );
@@ -372,108 +409,114 @@ export function BoardResultsShowcase({
             </div>
           </div>
 
-          {/* Section 2: Distinction Holders Honor Wall */}
-          {filteredDistinctions.length > 0 && (
+          {/* Section 2: Remaining Passed Students Merit Roll (Rank #4 onwards — Directly Visible Below Top 3!) */}
+          {remainingStudents.length > 0 && (
             <div className="border-t border-slate-100 pt-4">
-              <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Award className="h-4 w-4 text-emerald-600" />
                   <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                    Distinction Holders ({filteredDistinctions.length})
+                    Complete Merit List — Remaining Achievers ({remainingStudents.length})
                   </h3>
                 </div>
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800">
-                  75% &amp; Above
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
+                  75%+ Distinction • 60%+ 1st Div • 48%+ 2nd Div
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredDistinctions.map((stu) => (
-                  <div
-                    key={stu.id}
-                    className="flex items-center justify-between gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/35 px-3 py-2"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-emerald-300 bg-white">
-                        {stu.photoData ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={stu.photoData}
-                            alt={stu.studentName}
-                            className="h-full w-full object-cover object-top"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-slate-400">
-                            <User className="h-4 w-4" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-[#0F2942]">
-                          {stu.studentName}
-                        </p>
-                        <p className="truncate text-[10.5px] text-slate-500">
-                          {stu.stream ? `${stu.stream} • ` : ""}
-                          {stu.marksObtained}/{stu.maxMarks}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="shrink-0 rounded-lg bg-emerald-600 px-2 py-1 font-heading text-xs font-black text-white">
-                      {stu.percentage.toFixed(1)}%
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Section 3: Expandable Complete Passed Roll */}
-          {filteredPassed.length > 3 && (
-            <div className="border-t border-slate-100 pt-3">
-              <button
-                type="button"
-                onClick={() => setShowFullList((p) => !p)}
-                className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-extrabold text-[#0F2942] transition hover:bg-slate-100"
-              >
-                <span>
-                  {showFullList
-                    ? "Hide Complete Merit List"
-                    : `View All ${filteredPassed.length} Passed Students`}
-                </span>
-                {showFullList ? (
-                  <ChevronUp className="h-4 w-4" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" />
-                )}
-              </button>
-
-              {showFullList && (
-                <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                  {filteredPassed.map((stu, i) => (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {visibleRemaining.map((stu) => {
+                  const grade =
+                    stu.grade ||
+                    computeJkboseGrade(
+                      stu.percentage,
+                      stu.resultStatus,
+                      activeBatch.boardClass
+                    );
+                  const isDist = stu.division === "Distinction";
+                  const isFirstDiv = stu.division === "1st Division";
+                  return (
                     <div
                       key={stu.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                      className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 ${
+                        isDist
+                          ? "border-emerald-200/90 bg-emerald-50/35"
+                          : "border-slate-200 bg-white"
+                      }`}
                     >
-                      <div className="min-w-0">
-                        <p className="truncate font-extrabold text-[#0F2942]">
-                          {i + 1}. {stu.studentName}
-                        </p>
-                        <p className="truncate text-[10.5px] text-slate-500">
-                          S/D of {stu.fatherName || "—"}
-                          {stu.stream ? ` • ${stu.stream}` : ""}
-                        </p>
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0F2942]/8 font-heading text-[11px] font-black text-[#0F2942]">
+                          #{stu.meritRank}
+                        </span>
+                        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-white">
+                          {stu.photoData ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={stu.photoData}
+                              alt={stu.studentName}
+                              className="h-full w-full object-cover object-top"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-slate-400">
+                              <User className="h-4 w-4" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                            {stu.studentName}
+                          </p>
+                          <p className="truncate text-[10.5px] text-slate-500">
+                            {stu.fatherName ? `S/D of ${stu.fatherName}` : ""}
+                            {stu.stream ? `${stu.fatherName ? " • " : ""}${stu.stream}` : ""}
+                          </p>
+                        </div>
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="font-heading text-xs font-black text-[#0F2942]">
-                          {stu.marksObtained}/{stu.maxMarks} ({stu.percentage.toFixed(1)}%)
+                          {stu.marksObtained}/{stu.maxMarks}{" "}
+                          <span className="text-[10.5px] font-bold text-slate-500">
+                            ({stu.percentage.toFixed(1)}%)
+                          </span>
                         </p>
-                        <p className="text-[10px] font-bold text-emerald-700">
-                          {stu.division}
-                        </p>
+                        <span
+                          className={`mt-0.5 inline-block rounded-md px-1.5 py-0.5 text-[9.5px] font-extrabold ${
+                            stu.percentage >= 90
+                              ? "bg-amber-400 text-[#0F2942]"
+                              : isDist
+                              ? "bg-emerald-600 text-white"
+                              : isFirstDiv
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {stu.percentage >= 90
+                            ? "A1 • 90%+ Merit"
+                            : `${grade} • ${stu.division}`}
+                        </span>
                       </div>
                     </div>
-                  ))}
-                </div>
+                  );
+                })}
+              </div>
+
+              {remainingStudents.length > 12 && (
+                <button
+                  type="button"
+                  onClick={() => setShowFullList((p) => !p)}
+                  className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-extrabold text-[#0F2942] transition hover:bg-slate-100"
+                >
+                  <span>
+                    {showFullList
+                      ? "Show Top 12 Remaining"
+                      : `View All ${remainingStudents.length} Remaining Students`}
+                  </span>
+                  {showFullList ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                </button>
               )}
             </div>
           )}

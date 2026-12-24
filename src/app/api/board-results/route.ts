@@ -4,6 +4,12 @@ import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import {
+  computeJkboseDivision,
+  computeJkboseGrade,
+  getJkbosePassThreshold,
+  rankBoardPassedStudents,
+} from "@/lib/jkbose-grading";
 
 export const dynamic = "force-dynamic";
 
@@ -12,15 +18,6 @@ type BoardClass = (typeof BOARD_CLASSES)[number];
 
 function isValidBoardClass(v: unknown): v is BoardClass {
   return typeof v === "string" && (BOARD_CLASSES as readonly string[]).includes(v);
-}
-
-function computeDivision(pct: number, resultStatus: string): string {
-  if (resultStatus === "ABSENT") return "Absent";
-  if (resultStatus === "REAPPEAR" || pct < 33) return "Reappear";
-  if (pct >= 75) return "Distinction";
-  if (pct >= 60) return "1st Division";
-  if (pct >= 45) return "2nd Division";
-  return "Pass";
 }
 
 function extractStreamFromClass(cls?: string | null): string {
@@ -59,58 +56,44 @@ function decorateBatch(
   },
   livePhotoByStudentId: Map<string, string | null>
 ) {
-  const passedEntries = batch.entries
-    .filter((e) => e.resultStatus === "PASS" && e.marksObtained > 0)
-    .map((e) => ({
+  const enrichedAll = batch.entries.map((e) => {
+    const division = computeJkboseDivision(
+      e.percentage,
+      e.resultStatus,
+      batch.boardClass
+    );
+    const grade = computeJkboseGrade(
+      e.percentage,
+      e.resultStatus,
+      batch.boardClass
+    );
+    return {
       ...e,
+      division,
+      grade,
       photoData:
         (e.studentId ? livePhotoByStudentId.get(e.studentId) : null) ||
         e.photoData ||
         null,
-    }))
-    .sort((a, b) => {
-      if (b.percentage !== a.percentage) return b.percentage - a.percentage;
-      if (b.marksObtained !== a.marksObtained)
-        return b.marksObtained - a.marksObtained;
-      return a.studentName.localeCompare(b.studentName);
-    });
+    };
+  });
 
-  // Competition ranking (ties share rank)
-  const ranked: Array<(typeof passedEntries)[number] & { rank: number | null }> = [];
-  let currentRank = 0;
-  let lastPct: number | null = null;
-  for (const stu of passedEntries) {
-    if (lastPct === null || Math.abs(stu.percentage - lastPct) > 0.001) {
-      currentRank += 1;
-      lastPct = stu.percentage;
-    }
-    ranked.push({
-      ...stu,
-      rank: currentRank <= 3 ? currentRank : null,
-    });
-  }
+  // Strict merit ranking by highest percentage -> highest marks -> alphabetical (ties share rank)
+  const ranked = rankBoardPassedStudents(enrichedAll);
 
-  const allEntriesWithPhoto = batch.entries.map((e) => ({
-    ...e,
-    photoData:
-      (e.studentId ? livePhotoByStudentId.get(e.studentId) : null) ||
-      e.photoData ||
-      null,
-  }));
-
-  const distinctionCount = passedEntries.filter(
+  const distinctionCount = ranked.filter(
     (e) => e.division === "Distinction"
   ).length;
-  const firstDivCount = passedEntries.filter(
+  const firstDivCount = ranked.filter(
     (e) => e.division === "1st Division"
   ).length;
-  const secondDivCount = passedEntries.filter(
+  const secondDivCount = ranked.filter(
     (e) => e.division === "2nd Division"
   ).length;
   const effectiveAppeared =
     batch.totalAppeared > 0 ? batch.totalAppeared : batch.entries.length;
   const effectivePassed =
-    batch.totalPassed > 0 ? batch.totalPassed : passedEntries.length;
+    batch.totalPassed > 0 ? batch.totalPassed : ranked.length;
   const passPercentage =
     effectiveAppeared > 0
       ? Number(((effectivePassed / effectiveAppeared) * 100).toFixed(1))
@@ -133,7 +116,7 @@ function decorateBatch(
     toppers: ranked.filter((r) => r.rank !== null),
     distinctions: ranked.filter((r) => r.division === "Distinction"),
     passedList: ranked,
-    entries: allEntriesWithPhoto,
+    entries: enrichedAll,
   };
 }
 
@@ -447,13 +430,21 @@ export async function POST(request: Request) {
         typeof item?.resultStatus === "string"
           ? item.resultStatus.trim().toUpperCase()
           : "PASS";
-      const resultStatus =
+      let resultStatus =
         rawStatus === "REAPPEAR" || rawStatus === "ABSENT" ? rawStatus : "PASS";
       const percentage =
-        resultStatus === "PASS" && marksObtained > 0
+        resultStatus !== "ABSENT" && marksObtained > 0
           ? Number(((marksObtained / maxMarks) * 100).toFixed(2))
           : 0;
-      const division = computeDivision(percentage, resultStatus);
+      const passMin = getJkbosePassThreshold(boardClass);
+      if (resultStatus === "PASS" && marksObtained > 0 && percentage < passMin) {
+        resultStatus = "REAPPEAR";
+      }
+      const division = computeJkboseDivision(
+        percentage,
+        resultStatus,
+        boardClass
+      );
 
       cleanedEntries.push({
         studentId:

@@ -16,6 +16,12 @@ import {
   Users,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
+import {
+  computeJkboseDivision,
+  computeJkboseGrade,
+  getJkbosePassThreshold,
+  rankBoardPassedStudents,
+} from "@/lib/jkbose-grading";
 
 type BoardClass = "12th" | "11th" | "10th";
 
@@ -44,18 +50,30 @@ interface RosterStudent {
   status: string;
 }
 
-function calcPreview(marksStr: string, maxMarks: number, status: string) {
+function calcPreview(
+  marksStr: string,
+  maxMarks: number,
+  status: string,
+  boardClass: BoardClass
+) {
   const m = Number.parseInt(marksStr, 10);
-  if (status === "ABSENT") return { pct: 0, div: "Absent" };
+  if (status === "ABSENT") return { pct: 0, div: "Absent", grade: "AB" };
   if (status === "REAPPEAR" || Number.isNaN(m) || m <= 0) {
-    return { pct: 0, div: status === "REAPPEAR" ? "Reappear" : "—" };
+    return {
+      pct: 0,
+      div: status === "REAPPEAR" ? "Reappear" : "—",
+      grade: status === "REAPPEAR" ? "E" : "",
+    };
   }
-  const pct = Number(((m / Math.max(1, maxMarks)) * 100).toFixed(2));
-  if (pct >= 75) return { pct, div: "Distinction" };
-  if (pct >= 60) return { pct, div: "1st Div" };
-  if (pct >= 45) return { pct, div: "2nd Div" };
-  if (pct >= 33) return { pct, div: "Pass" };
-  return { pct, div: "Reappear" };
+  const safeM = Math.min(m, Math.max(1, maxMarks));
+  const pct = Number(((safeM / Math.max(1, maxMarks)) * 100).toFixed(2));
+  const divFull = computeJkboseDivision(pct, status, boardClass);
+  const div = divFull
+    .replace("1st Division", "1st Div")
+    .replace("2nd Division", "2nd Div")
+    .replace("3rd Division", "3rd Div");
+  const grade = computeJkboseGrade(pct, status, boardClass);
+  return { pct, div, grade };
 }
 
 export function AdminBoardResultsClient() {
@@ -236,14 +254,16 @@ export function AdminBoardResultsClient() {
     let passed = 0;
     let distinctions = 0;
     let firstDiv = 0;
+    const passMin = getJkbosePassThreshold(boardClass);
     for (const e of entries) {
       const m = Number.parseInt(e.marksObtained, 10);
       if (e.resultStatus !== "PASS" || (!Number.isNaN(m) && m > 0)) {
         entered += 1;
       }
       if (e.resultStatus === "PASS" && !Number.isNaN(m) && m > 0) {
-        const pct = (m / Math.max(1, e.maxMarks)) * 100;
-        if (pct >= 33) passed += 1;
+        const safeM = Math.min(m, Math.max(1, e.maxMarks));
+        const pct = (safeM / Math.max(1, e.maxMarks)) * 100;
+        if (pct >= passMin) passed += 1;
         if (pct >= 75) distinctions += 1;
         else if (pct >= 60) firstDiv += 1;
       }
@@ -251,7 +271,34 @@ export function AdminBoardResultsClient() {
     const passPct =
       entered > 0 ? Number(((passed / entered) * 100).toFixed(1)) : 0;
     return { entered, passed, passPct, distinctions, firstDiv };
-  }, [entries]);
+  }, [entries, boardClass]);
+
+  const liveRankByKey = useMemo(() => {
+    const passMin = getJkbosePassThreshold(boardClass);
+    const items = entries
+      .map((e) => {
+        const m = Number.parseInt(e.marksObtained, 10);
+        const safeM = Number.isNaN(m) ? 0 : Math.min(m, Math.max(1, e.maxMarks));
+        const pct =
+          safeM > 0 ? Number(((safeM / Math.max(1, e.maxMarks)) * 100).toFixed(2)) : 0;
+        return {
+          key: e.key,
+          studentName: e.studentName,
+          marksObtained: safeM,
+          percentage: pct,
+          resultStatus:
+            e.resultStatus === "PASS" && pct >= passMin ? "PASS" : "REAPPEAR",
+        };
+      })
+      .filter((x) => x.resultStatus === "PASS" && x.marksObtained > 0);
+
+    const ranked = rankBoardPassedStudents(items);
+    const map = new Map<string, number>();
+    for (const r of ranked) {
+      map.set(r.key, r.meritRank);
+    }
+    return map;
+  }, [entries, boardClass]);
 
   async function handleSaveDraft(): Promise<boolean> {
     setSaving(true);
@@ -445,6 +492,15 @@ export function AdminBoardResultsClient() {
           </div>
         </div>
 
+        {/* Official JKBOSE Grading & Division Reference Strip */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-[10.5px] font-semibold text-slate-600">
+          <strong className="text-[#0F2942]">JKBOSE Official Criteria:</strong>{" "}
+          <span className="font-bold text-emerald-700">75%+ Distinction</span> (90%+ A1, 80–89% A2, 75–79% B1) •{" "}
+          <span className="font-bold text-amber-800">60–74.9% 1st Div</span> •{" "}
+          <span>48–59.9% 2nd Div</span> •{" "}
+          <span>{boardClass === "10th" ? "33" : "36"}–47.9% 3rd Div</span>. Highest marks auto-rank as 🥇 1st, 🥈 2nd &amp; 🥉 3rd on Hall of Fame!
+        </div>
+
         {/* Optional Headline + Max Marks + Action Buttons */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
           <input
@@ -612,8 +668,10 @@ export function AdminBoardResultsClient() {
               const prev = calcPreview(
                 row.marksObtained,
                 row.maxMarks,
-                row.resultStatus
+                row.resultStatus,
+                boardClass
               );
+              const liveRank = liveRankByKey.get(row.key) ?? null;
               return (
                 <div
                   key={row.key}
@@ -635,6 +693,19 @@ export function AdminBoardResultsClient() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {liveRank !== null && liveRank <= 3 && (
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-black ${
+                              liveRank === 1
+                                ? "bg-amber-400 text-[#0F2942]"
+                                : liveRank === 2
+                                ? "bg-[#0F2942] text-amber-300"
+                                : "bg-amber-100 text-amber-900"
+                            }`}
+                          >
+                            {liveRank === 1 ? "🥇 #1" : liveRank === 2 ? "🥈 #2" : "🥉 #3"}
+                          </span>
+                        )}
                         <p className="truncate text-xs font-extrabold text-[#0F2942]">
                           {row.studentName}
                         </p>
@@ -659,10 +730,15 @@ export function AdminBoardResultsClient() {
                         inputMode="numeric"
                         value={row.marksObtained}
                         onChange={(e) => {
-                          const v = e.target.value.replace(/\D/g, "").slice(0, 4);
+                          const raw = e.target.value.replace(/\D/g, "").slice(0, 4);
+                          const num = Number.parseInt(raw, 10);
+                          const clamped =
+                            raw && !Number.isNaN(num) && num > row.maxMarks
+                              ? String(row.maxMarks)
+                              : raw;
                           setEntries((list) =>
                             list.map((item, i) =>
-                              i === idx ? { ...item, marksObtained: v } : item
+                              i === idx ? { ...item, marksObtained: clamped } : item
                             )
                           );
                         }}
@@ -685,25 +761,33 @@ export function AdminBoardResultsClient() {
                             )
                           );
                         }}
-                        placeholder="Merit Pos (opt)"
+                        placeholder="JKBOSE Pos (opt)"
                         className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
                       />
                     </div>
 
-                    <div className="col-span-3 flex items-center justify-center sm:w-28">
+                    <div className="col-span-3 flex items-center justify-center sm:w-36">
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-extrabold whitespace-nowrap ${
-                          prev.div === "Distinction"
+                          prev.pct >= 90
+                            ? "bg-amber-400/90 text-[#0F2942] ring-1 ring-amber-500"
+                            : prev.div === "Distinction"
                             ? "bg-emerald-100 text-emerald-800"
                             : prev.div === "1st Div"
                             ? "bg-amber-100 text-amber-900"
+                            : prev.div === "Reappear"
+                            ? "bg-rose-100 text-rose-800"
                             : "bg-slate-200/70 text-slate-600"
                         }`}
                       >
                         {prev.div === "Distinction" && (
                           <Award className="h-3 w-3 shrink-0" />
                         )}
-                        {prev.pct > 0 ? `${prev.pct}% • ${prev.div}` : prev.div}
+                        {prev.pct >= 90
+                          ? `${prev.pct}% • A1 Merit`
+                          : prev.pct > 0
+                          ? `${prev.pct}%${prev.grade ? ` • ${prev.grade}` : ""} • ${prev.div}`
+                          : prev.div}
                       </span>
                     </div>
 
