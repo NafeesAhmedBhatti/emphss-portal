@@ -6,14 +6,16 @@ import {
   ChevronDown,
   ChevronUp,
   Crown,
-  GraduationCap,
   Loader2,
   Sparkles,
   Trophy,
   User,
 } from "lucide-react";
 
-import { computeJkboseGrade, rankBoardPassedStudents } from "@/lib/jkbose-grading";
+import {
+  formatBoardPercentage,
+  rankBoardPassedStudents,
+} from "@/lib/jkbose-grading";
 
 interface BoardResultStudent {
   id: string;
@@ -42,6 +44,7 @@ interface PublishedBoardBatch {
   totalAppeared: number;
   totalPassed: number;
   passPercentage: number;
+  positionCount?: number;
   distinctionCount: number;
   firstDivCount: number;
   secondDivCount: number;
@@ -66,12 +69,18 @@ export function BoardResultsShowcase({
       ? initialClass
       : "12th"
   );
-  const [streamFilter, setStreamFilter] = useState<string>("All");
   const [showFullList, setShowFullList] = useState(false);
 
   useEffect(() => {
     let active = true;
-    fetch("/api/board-results?mode=public")
+    const qs =
+      typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const isDemo = qs?.get("demo") === "1";
+    const demoClasses = qs?.get("classes") || "";
+    const url = isDemo
+      ? `/api/board-results?mode=public&demo=1${demoClasses ? `&classes=${encodeURIComponent(demoClasses)}` : ""}`
+      : "/api/board-results?mode=public";
+    fetch(url)
       .then((r) => r.json())
       .then((data) => {
         if (!active) return;
@@ -102,23 +111,10 @@ export function BoardResultsShowcase({
     [batches, selectedClass]
   );
 
-  const availableStreams = useMemo(() => {
-    if (!activeBatch || activeBatch.boardClass === "10th") return [];
-    const set = new Set<string>();
-    for (const s of activeBatch.passedList) {
-      if (s.stream) set.add(s.stream);
-    }
-    return Array.from(set);
-  }, [activeBatch]);
-
   const rankedFiltered = useMemo(() => {
     if (!activeBatch) return [];
-    const base =
-      streamFilter === "All"
-        ? activeBatch.passedList
-        : activeBatch.passedList.filter((s) => s.stream === streamFilter);
-    return rankBoardPassedStudents(base);
-  }, [activeBatch, streamFilter]);
+    return rankBoardPassedStudents(activeBatch.passedList);
+  }, [activeBatch]);
 
   const filteredToppers = useMemo(
     () => rankedFiltered.filter((s) => s.rank !== null),
@@ -145,24 +141,7 @@ export function BoardResultsShowcase({
   }
 
   if (!activeBatch) {
-    return (
-      <div className="rounded-3xl border border-dashed border-amber-300 bg-white p-7 text-center shadow-xs sm:p-10">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-300">
-          <GraduationCap className="h-6 w-6" />
-        </div>
-        <span className="mt-3 inline-block rounded-full bg-amber-100 px-3 py-0.5 text-[10.5px] font-extrabold text-amber-900 uppercase">
-          JKBOSE Board Examinations • 10th, 11th &amp; 12th
-        </span>
-        <h2 className="font-heading mt-2 text-base font-extrabold text-[#0F2942] sm:text-lg">
-          Board Results Showcase — Awaiting JKBOSE Declaration
-        </h2>
-        <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-600">
-          As soon as JKBOSE declares Class 10th, 11th, or 12th Board Results,
-          EMPHSS Bawli&rsquo;s Position Holders, Distinction Achievers &amp;
-          Pass Percentage will shine here automatically!
-        </p>
-      </div>
-    );
+    return null;
   }
 
   return (
@@ -174,10 +153,10 @@ export function BoardResultsShowcase({
             <div>
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-[#0F2942] uppercase">
                 <Crown className="h-3 w-3" />
-                JKBOSE Board Results • Session {session}
+                JKBOSE Board • Session {session}
               </span>
-              <h2 className="font-heading mt-1.5 text-lg font-extrabold text-white sm:text-2xl">
-                Class {activeBatch.boardClass} Official Merit &amp; Distinctions
+              <h2 className="font-heading mt-1.5 text-lg leading-tight font-extrabold whitespace-nowrap text-white sm:text-2xl">
+                Class {activeBatch.boardClass} Results
               </h2>
               {activeBatch.headlineNote && (
                 <p className="mt-0.5 text-xs font-semibold text-amber-200">
@@ -186,102 +165,84 @@ export function BoardResultsShowcase({
               )}
             </div>
 
-            {/* Class Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {batches.map((b) => (
-                <button
-                  key={b.boardClass}
-                  type="button"
-                  onClick={() => {
-                    setSelectedClass(b.boardClass);
-                    setStreamFilter("All");
-                    setShowFullList(false);
-                  }}
-                  className={`h-9 rounded-xl px-3.5 text-xs font-extrabold transition ${
-                    activeBatch.boardClass === b.boardClass
-                      ? "bg-amber-400 text-[#0F2942] shadow-sm"
-                      : "border border-white/20 bg-white/10 text-white hover:bg-white/20"
-                  }`}
-                >
-                  Class {b.boardClass}
-                </button>
-              ))}
-            </div>
+            {/* Published-Only Class Pills: Hidden when only 1 class is published; balanced equal-width row on Mobile when 2 or 3 classes are published! */}
+            {batches.length > 1 && (
+              <div
+                className={`grid w-full gap-1.5 sm:flex sm:w-auto sm:items-center ${
+                  batches.length === 2 ? "grid-cols-2" : "grid-cols-3"
+                }`}
+              >
+                {batches.map((b) => (
+                  <button
+                    key={b.boardClass}
+                    type="button"
+                    onClick={() => {
+                      setSelectedClass(b.boardClass);
+                      setShowFullList(false);
+                    }}
+                    className={`h-9 rounded-xl px-2.5 text-xs font-extrabold whitespace-nowrap transition sm:px-3.5 ${
+                      activeBatch.boardClass === b.boardClass
+                        ? "bg-amber-400 text-[#0F2942] shadow-sm"
+                        : "border border-white/20 bg-white/10 text-white hover:bg-white/20"
+                    }`}
+                  >
+                    Class {b.boardClass}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 4-Tile VIP Result KPI Strip */}
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-2xl border border-amber-300/35 bg-white/10 px-3 py-2.5 text-center">
+          <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-2xl border border-amber-300/35 bg-white/10 px-3 py-2 text-center">
               <p className="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
-                Pass Percentage
+                Pass %
               </p>
-              <p className="font-heading mt-0.5 text-xl font-black text-white">
+              <p className="font-heading mt-0.5 text-lg font-black text-white sm:text-xl">
                 {activeBatch.passPercentage}%
               </p>
             </div>
-            <div className="rounded-2xl border border-emerald-300/35 bg-emerald-400/15 px-3 py-2.5 text-center">
-              <p className="text-[10px] font-bold tracking-wider text-emerald-200 uppercase">
-                Distinctions (75%+)
+            <div className="rounded-2xl border border-amber-400/55 bg-amber-400/20 px-3 py-2 text-center">
+              <p className="text-[10px] font-bold tracking-wider text-amber-200 uppercase">
+                Positions
               </p>
-              <p className="font-heading mt-0.5 text-xl font-black text-white">
+              <p className="font-heading mt-0.5 text-lg font-black text-white sm:text-xl">
+                {activeBatch.positionCount ??
+                  activeBatch.passedList.filter((s) => s.percentage >= 90).length}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-emerald-300/35 bg-emerald-400/15 px-3 py-2 text-center">
+              <p className="text-[10px] font-bold tracking-wider text-emerald-200 uppercase">
+                Distinctions
+              </p>
+              <p className="font-heading mt-0.5 text-lg font-black text-white sm:text-xl">
                 {activeBatch.distinctionCount}
               </p>
             </div>
-            <div className="rounded-2xl border border-white/15 bg-white/10 px-3 py-2.5 text-center">
+            <div className="rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-center">
               <p className="text-[10px] font-bold tracking-wider text-slate-200 uppercase">
-                1st Division
+                Passed
               </p>
-              <p className="font-heading mt-0.5 text-xl font-black text-white">
-                {activeBatch.firstDivCount}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/15 bg-white/10 px-3 py-2.5 text-center">
-              <p className="text-[10px] font-bold tracking-wider text-slate-200 uppercase">
-                Passed Students
-              </p>
-              <p className="font-heading mt-0.5 text-xl font-black text-white">
+              <p className="font-heading mt-0.5 text-lg font-black text-white sm:text-xl">
                 {activeBatch.totalPassed} / {activeBatch.totalAppeared}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Stream Filter Strip (for 11th & 12th) */}
-        {availableStreams.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 sm:px-6">
-            <span className="text-[10.5px] font-extrabold text-slate-500 uppercase">
-              Stream:
-            </span>
-            {["All", ...availableStreams].map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStreamFilter(st)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
-                  streamFilter === st
-                    ? "bg-[#0F2942] text-amber-300"
-                    : "border border-slate-200 bg-white text-slate-700 hover:border-[#0F2942]/40"
-                }`}
-              >
-                {st === "All" ? "All Streams" : st}
-              </button>
-            ))}
-          </div>
-        )}
-
         {/* Section 1: VIP Elevated Top 3 Position Holders Podium */}
         <div className="space-y-5 p-4 sm:p-6">
           <div>
-            <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Trophy className="h-4 w-4 text-amber-600" />
-                <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  Top 3 Position Holders — Class {activeBatch.boardClass}
-                  {streamFilter !== "All" ? ` (${streamFilter})` : ""}
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <Trophy className="h-4 w-4 shrink-0 text-amber-600" />
+                <h3 className="font-heading truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
+                  Top 3 — Class {activeBatch.boardClass}
                 </h3>
               </div>
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900">
-                Ranked by Highest Marks
+              <span className="hidden shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900 sm:inline-block">
+                Highest Marks
               </span>
             </div>
 
@@ -289,13 +250,6 @@ export function BoardResultsShowcase({
               {filteredToppers.map((stu) => {
                 const isFirst = stu.rank === 1;
                 const isSecond = stu.rank === 2;
-                const grade =
-                  stu.grade ||
-                  computeJkboseGrade(
-                    stu.percentage,
-                    stu.resultStatus,
-                    activeBatch.boardClass
-                  );
                 const rankBadge = isFirst
                   ? "🥇 1st Position"
                   : isSecond
@@ -342,17 +296,12 @@ export function BoardResultsShowcase({
                       >
                         {rankBadge}
                       </span>
-                      {stu.jkboseMeritPosition ? (
+                      {stu.jkboseMeritPosition && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
                           <Sparkles className="h-2.5 w-2.5" />
                           {stu.jkboseMeritPosition}
                         </span>
-                      ) : stu.percentage >= 90 ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                          <Sparkles className="h-2.5 w-2.5" />
-                          90%+ Merit (A1)
-                        </span>
-                      ) : null}
+                      )}
                     </div>
 
                     {/* Framed R2 Portrait */}
@@ -387,20 +336,15 @@ export function BoardResultsShowcase({
                       {stu.studentName}
                     </h4>
                     <p className="truncate text-[11px] text-slate-500">
-                      S/D of {stu.fatherName || "—"}
+                      C/O {stu.fatherName || "—"}
                     </p>
-                    {stu.stream && (
-                      <span className="mt-1 inline-block rounded-md bg-[#0F2942]/8 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
-                        {stu.stream}
-                      </span>
-                    )}
 
                     <div className="mt-3 rounded-xl bg-[#0F2942] px-3 py-2 text-white">
                       <p className="font-heading text-base font-black text-amber-300">
                         {stu.marksObtained} / {stu.maxMarks}
                       </p>
                       <p className="text-[10.5px] font-bold text-slate-200">
-                        {stu.percentage.toFixed(2)}% • Grade {grade} • {stu.division}
+                        {formatBoardPercentage(stu.percentage)} • {stu.division}
                       </p>
                     </div>
                   </div>
@@ -412,34 +356,30 @@ export function BoardResultsShowcase({
           {/* Section 2: Remaining Passed Students Merit Roll (Rank #4 onwards — Directly Visible Below Top 3!) */}
           {remainingStudents.length > 0 && (
             <div className="border-t border-slate-100 pt-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <Award className="h-4 w-4 text-emerald-600" />
-                  <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                    Complete Merit List — Remaining Achievers ({remainingStudents.length})
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <Award className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <h3 className="font-heading truncate text-sm font-extrabold text-[#0F2942]">
+                    Merit List ({remainingStudents.length})
                   </h3>
                 </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
-                  75%+ Distinction • 60%+ 1st Div • 48%+ 2nd Div
+                <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
+                  Class {activeBatch.boardClass}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {visibleRemaining.map((stu) => {
-                  const grade =
-                    stu.grade ||
-                    computeJkboseGrade(
-                      stu.percentage,
-                      stu.resultStatus,
-                      activeBatch.boardClass
-                    );
-                  const isDist = stu.division === "Distinction";
+                  const isPos = stu.division === "Position" || stu.percentage >= 90;
+                  const isDist = !isPos && stu.division === "Distinction";
                   const isFirstDiv = stu.division === "1st Division";
                   return (
                     <div
                       key={stu.id}
                       className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 ${
-                        isDist
+                        isPos
+                          ? "border-amber-300 bg-amber-50/45"
+                          : isDist
                           ? "border-emerald-200/90 bg-emerald-50/35"
                           : "border-slate-200 bg-white"
                       }`}
@@ -467,8 +407,7 @@ export function BoardResultsShowcase({
                             {stu.studentName}
                           </p>
                           <p className="truncate text-[10.5px] text-slate-500">
-                            {stu.fatherName ? `S/D of ${stu.fatherName}` : ""}
-                            {stu.stream ? `${stu.fatherName ? " • " : ""}${stu.stream}` : ""}
+                            {stu.fatherName ? `C/O ${stu.fatherName}` : ""}
                           </p>
                         </div>
                       </div>
@@ -476,12 +415,12 @@ export function BoardResultsShowcase({
                         <p className="font-heading text-xs font-black text-[#0F2942]">
                           {stu.marksObtained}/{stu.maxMarks}{" "}
                           <span className="text-[10.5px] font-bold text-slate-500">
-                            ({stu.percentage.toFixed(1)}%)
+                            ({formatBoardPercentage(stu.percentage)})
                           </span>
                         </p>
                         <span
                           className={`mt-0.5 inline-block rounded-md px-1.5 py-0.5 text-[9.5px] font-extrabold ${
-                            stu.percentage >= 90
+                            isPos
                               ? "bg-amber-400 text-[#0F2942]"
                               : isDist
                               ? "bg-emerald-600 text-white"
@@ -490,9 +429,7 @@ export function BoardResultsShowcase({
                               : "bg-slate-100 text-slate-700"
                           }`}
                         >
-                          {stu.percentage >= 90
-                            ? "A1 • 90%+ Merit"
-                            : `${grade} • ${stu.division}`}
+                          {stu.division}
                         </span>
                       </div>
                     </div>

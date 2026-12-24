@@ -225,6 +225,7 @@ export default async function AdminSettingsPage({
       initialStreamUpgradeOpen={settings?.streamUpgradeOpen ?? false}
       initialAttendanceOpen={settings?.attendanceOpen ?? true}
       initialAttendanceAbsentAlertsOpen={settings?.attendanceAbsentAlertsOpen ?? true}
+      initialHallOfFameToppersOpen={settings?.hallOfFameToppersOpen ?? false}
       initialAiEnabled={aiSettings?.enabled ?? true}
       initialJuniorVotingStatus={juniorCamp?.status ?? "DRAFT"}
       initialMiddleVotingStatus={middleCamp?.status ?? "DRAFT"}

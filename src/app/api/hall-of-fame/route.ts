@@ -1,12 +1,22 @@
 import { prisma } from "@/lib/prisma";
-import { getSubjectsForClass, sortSubjectsCanonically } from "@/lib/constants";
-import { privateJson } from "@/lib/http";
 import {
   getCurrentAcademicSession,
-  getExamOptionsForSession,
+  getSubjectsForClass,
+  sortSubjectsCanonically,
 } from "@/lib/constants";
+import { privateJson } from "@/lib/http";
+import {
+  assignAnnualTopThree,
+  computeClassAnnualCombinedCandidates,
+} from "@/lib/jkbose-grading";
 
+// Nursery to Class 9th (School Internal Annual Combined Result).
+// Board Classes (10th, 11th & 12th) are showcased separately in the JKBOSE Board Results section!
 export const HALL_OF_FAME_CLASSES = [
+  "Nursery",
+  "LKG",
+  "UKG (Section A)",
+  "UKG (Section B)",
   "1st",
   "2nd (Section A)",
   "2nd (Section B)",
@@ -18,15 +28,6 @@ export const HALL_OF_FAME_CLASSES = [
   "7th",
   "8th",
   "9th",
-  "10th",
-  "11th (Arts)",
-  "11th (Medical)",
-  "11th (Non-Medical)",
-  "11th (Combined)",
-  "12th (Arts)",
-  "12th (Medical)",
-  "12th (Non-Medical)",
-  "12th (Combined)",
 ] as const;
 
 export interface TopperEntry {
@@ -41,84 +42,193 @@ export interface TopperEntry {
   totalObtained: number;
   totalMax: number;
   percentage: number;
-  grade: string;
+  division: string;
 }
 
 export interface ClassToppersGroup {
   className: string;
-  examName: string;
-  maxMarksPerSubject: number;
+  examsIncluded: string[];
   totalMax: number;
   qualifiedStudentsCount: number;
   toppers: TopperEntry[];
 }
 
-const EXAM_FULL_LABELS: Record<string, string> = {
-  U3: "Unit Test 3 (U3)",
-  T2: "Final / Term 2 Examination (T2)",
-};
-
-const EXAM_PRIORITY_ORDER = ["U3", "T2"];
-
-function computeGrade(pct: number): string {
-  if (pct >= 90) return "A+";
-  if (pct >= 80) return "A";
-  if (pct >= 70) return "B+";
-  if (pct >= 60) return "B";
-  if (pct >= 50) return "C";
-  if (pct >= 33) return "D";
-  return "E";
+function computeSchoolDivision(pct: number): string {
+  if (pct >= 90) return "Position";
+  if (pct >= 75) return "Distinction";
+  if (pct >= 60) return "1st Division";
+  if (pct >= 48) return "2nd Division";
+  return "Pass";
 }
 
-/**
- * Ranks a list of qualified students into 1st, 2nd, and 3rd Positions using
- * competition ranking (ties share the same rank, e.g., two students at 97.50% both get 1st).
- */
-function assignTopThreePositions(
-  candidates: Omit<TopperEntry, "rank">[]
-): TopperEntry[] {
-  const sorted = [...candidates].sort((a, b) => {
-    if (b.percentage !== a.percentage) return b.percentage - a.percentage;
-    if (b.totalObtained !== a.totalObtained)
-      return b.totalObtained - a.totalObtained;
-    return a.studentName.localeCompare(b.studentName);
-  });
-
-  const result: TopperEntry[] = [];
-  let currentRank = 0;
-  let lastPct: number | null = null;
-
-  for (const stu of sorted) {
-    if (lastPct === null || Math.abs(stu.percentage - lastPct) > 0.001) {
-      currentRank += 1;
-      lastPct = stu.percentage;
-    }
-    if (currentRank > 3) break;
-    result.push({
-      ...stu,
-      rank: currentRank as 1 | 2 | 3,
-    });
-  }
-
-  return result;
-}
-
-// High-performance in-memory cache: prevents repeated expensive DB scans & recalculations
 let memoryCache: {
   key: string;
   timestamp: number;
   data: Record<string, unknown>;
 } | null = null;
-const CACHE_TTL_MS = 60_000; // 60 seconds
+const CACHE_TTL_MS = 60_000;
+
+export function invalidateHallOfFameCache() {
+  memoryCache = null;
+}
+
+function buildLocalhostAnnualDemo(session: string) {
+  const sampleClasses: Array<{
+    className: string;
+    totalMax: number;
+    toppers: Array<{ name: string; father: string; roll: number; obt: number }>;
+  }> = [
+    {
+      className: "9th",
+      totalMax: 500,
+      toppers: [
+        { name: "AYAAN TARIQ", father: "TARIQ AHMED", roll: 1, obt: 492 },
+        { name: "NOOR UL AIN", father: "SHAHID IQBAL", roll: 4, obt: 478 },
+        { name: "HAMZA FAROOQ", father: "FAROOQ AHMED", roll: 7, obt: 461 },
+      ],
+    },
+    {
+      className: "8th",
+      totalMax: 500,
+      toppers: [
+        { name: "MARIYAM FATIMA", father: "ZAKIR HUSSAIN", roll: 2, obt: 488 },
+        { name: "SAAD MANZOOR", father: "MANZOOR AHMED", roll: 5, obt: 471 },
+        { name: "ZARA PARVEEN", father: "MOHD RASHID", roll: 9, obt: 454 },
+      ],
+    },
+    {
+      className: "7th",
+      totalMax: 500,
+      toppers: [
+        { name: "ARHAM JAVED", father: "JAVED IQBAL", roll: 3, obt: 486 },
+        { name: "FATIMA NOOR", father: "NOOR HUSSAIN", roll: 6, obt: 465 },
+        { name: "BILAL AHMED", father: "BASHIR AHMED", roll: 11, obt: 450 },
+      ],
+    },
+    {
+      className: "6th",
+      totalMax: 500,
+      toppers: [
+        { name: "INAYA SHABIR", father: "SHABIR HUSSAIN", roll: 1, obt: 482 },
+        { name: "RAYAAN KHAN", father: "PERVAIZ KHAN", roll: 3, obt: 460 },
+        { name: "AIZAH BATOOL", father: "MOHD ARIF", roll: 8, obt: 446 },
+      ],
+    },
+    {
+      className: "5th",
+      totalMax: 500,
+      toppers: [
+        { name: "ZAINAB BASHARAT", father: "BASHARAT AHMED", roll: 2, obt: 490 },
+        { name: "UMER FAROOQ", father: "MOHD FAROOQ", roll: 5, obt: 468 },
+        { name: "SANA KOUSER", father: "ABDUL MAJEED", roll: 10, obt: 452 },
+      ],
+    },
+    {
+      className: "4th",
+      totalMax: 500,
+      toppers: [
+        { name: "ANAYA RASHAD", father: "MOHD RASHAD", roll: 1, obt: 484 },
+        { name: "REHAN AHMED", father: "SHAHZAD AHMED", roll: 4, obt: 462 },
+        { name: "HAFSA DAR", father: "MOHD SHAHRUK", roll: 7, obt: 448 },
+      ],
+    },
+    {
+      className: "3rd (Section A)",
+      totalMax: 400,
+      toppers: [
+        { name: "SAYAM UL HAQ", father: "SHOKIT HUSSAIN", roll: 1, obt: 386 },
+        { name: "ATIF IRFAN", father: "IRFAN MAJEED", roll: 2, obt: 374 },
+        { name: "INSHA FATIMA", father: "MOHD ZAKIR", roll: 3, obt: 360 },
+      ],
+    },
+    {
+      className: "2nd (Section A)",
+      totalMax: 400,
+      toppers: [
+        { name: "SUMAIYA FAROOQ", father: "MOHD FAROOQ", roll: 1, obt: 392 },
+        { name: "HAYA FATIMA", father: "ZAKIR HUSSAIN", roll: 2, obt: 380 },
+        { name: "ALIA RASHAD", father: "MOHD RASHAD", roll: 3, obt: 368 },
+      ],
+    },
+    {
+      className: "1st",
+      totalMax: 400,
+      toppers: [
+        { name: "AARIB AL HASAN", father: "MOHD ARIF", roll: 1, obt: 388 },
+        { name: "ALIZA IQBAL", father: "SHAHID IQBAL", roll: 2, obt: 372 },
+        { name: "AQSA BASHARAT", father: "BASHARAT AHMED", roll: 3, obt: 360 },
+      ],
+    },
+  ];
+
+  const allCandidates: Array<Omit<TopperEntry, "rank">> = [];
+  const classGroups: ClassToppersGroup[] = [];
+
+  for (const cls of sampleClasses) {
+    const clsCandidates = cls.toppers.map((t, i) => {
+      const pct = Number(((t.obt / cls.totalMax) * 100).toFixed(2));
+      const entry: Omit<TopperEntry, "rank"> = {
+        studentId: `demo-annual-${cls.className}-${i + 1}`,
+        referenceId: "",
+        rollNumber: t.roll,
+        studentName: t.name,
+        fatherName: t.father,
+        currentClass: cls.className,
+        photoData: null,
+        totalObtained: t.obt,
+        totalMax: cls.totalMax,
+        percentage: pct,
+        division: computeSchoolDivision(pct),
+      };
+      allCandidates.push(entry);
+      return entry;
+    });
+
+    classGroups.push({
+      className: cls.className,
+      examsIncluded: ["U1", "U2", "T1", "U3", "T2"],
+      totalMax: cls.totalMax,
+      qualifiedStudentsCount: 24,
+      toppers: assignAnnualTopThree(clsCandidates),
+    });
+  }
+
+  return {
+    session,
+    availableSessions: [session],
+    isPublished: true,
+    overallSchoolToppers: assignAnnualTopThree(allCandidates),
+    classGroups,
+    totalPublishedClasses: classGroups.length,
+  };
+}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const requestedExam = (searchParams.get("examName") || "").trim().toUpperCase();
   const requestedSession = (searchParams.get("session") || "").trim();
-  const cacheKey = `${requestedSession || "AUTO"}::${requestedExam || "DEFAULT"}`;
+  const host = (request.headers.get("host") || "").toLowerCase();
+  const isLocalDemo =
+    process.env.NODE_ENV !== "production" &&
+    (host.startsWith("localhost") || host.startsWith("127.0.0.1")) &&
+    searchParams.get("demo") === "1";
+
+  if (isLocalDemo) {
+    return new Response(
+      JSON.stringify(buildLocalhostAnnualDemo(requestedSession || "2026-27")),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      }
+    );
+  }
+  const cacheKey = `${requestedSession || "AUTO"}::ANNUAL`;
 
   const now = Date.now();
-  if (memoryCache && memoryCache.key === cacheKey && now - memoryCache.timestamp < CACHE_TTL_MS) {
+  if (
+    memoryCache &&
+    memoryCache.key === cacheKey &&
+    now - memoryCache.timestamp < CACHE_TTL_MS
+  ) {
     return new Response(JSON.stringify(memoryCache.data), {
       status: 200,
       headers: {
@@ -131,7 +241,7 @@ export async function GET(request: Request) {
   const [settings, distinctPublishedSessions] = await Promise.all([
     prisma.schoolSettings.findUnique({
       where: { id: "main" },
-      select: { currentSession: true },
+      select: { currentSession: true, hallOfFameToppersOpen: true },
     }),
     prisma.awardRoll.findMany({
       where: {
@@ -144,15 +254,16 @@ export async function GET(request: Request) {
       take: 10,
     }),
   ]);
+
   const activeSchoolSession =
     settings?.currentSession ?? getCurrentAcademicSession();
+  const isPublishedByAdmin = Boolean(settings?.hallOfFameToppersOpen);
+
   const availableSessions = distinctPublishedSessions
     .map((r) => r.session)
     .filter((s) => /^\d{4}-\d{2}$/.test(s))
     .sort((a, b) => b.localeCompare(a));
 
-  // Smart Hall of Fame Rule: NEVER wipe previous year's toppers when a new session opens!
-  // Default to the latest session that ACTUALLY has published results.
   const currentSession =
     requestedSession && /^\d{4}-\d{2}$/.test(requestedSession)
       ? requestedSession
@@ -162,7 +273,19 @@ export async function GET(request: Request) {
     availableSessions.unshift(currentSession);
   }
 
-  // Fetch all published award rolls for Classes 1st to 10th in current session
+  // Strictly gated by Admin "Publish Annual School Toppers" control!
+  if (!isPublishedByAdmin) {
+    return privateJson({
+      session: currentSession,
+      availableSessions,
+      isPublished: false,
+      overallSchoolToppers: [],
+      classGroups: [],
+      totalPublishedClasses: 0,
+    });
+  }
+
+  // Fetch ALL published Award Rolls for Nursery–9th in this session (combines U1 + U2 + T1 + U3 + T2!)
   const allPublishedRolls = await prisma.awardRoll.findMany({
     where: {
       session: currentSession,
@@ -171,48 +294,25 @@ export async function GET(request: Request) {
     },
   });
 
-  // Determine available published exams across 1st-10th
-  const publishedExamSet = new Set(allPublishedRolls.map((r) => r.examName));
-  const publishedExams = EXAM_PRIORITY_ORDER.filter((ex) =>
-    publishedExamSet.has(ex)
-  );
-
-  // Pick requestedExam if valid for the active session (U3/T2 in 2026-27; all 5 U1/U2/T1/U3/T2 from 1 Feb 2027 onwards)
-  const allowedSessionExams = getExamOptionsForSession(currentSession);
-  const activeExam =
-    requestedExam && allowedSessionExams.includes(requestedExam)
-      ? requestedExam
-      : publishedExams[0] || allowedSessionExams[0] || "U3";
-
-  const rollsForExam = allPublishedRolls.filter(
-    (r) => r.examName === activeExam
-  );
-
-  // For U3 Examination (Classes 4th to 10th): Do NOT unlock Hall of Fame until ALL 7 classes (4th–10th) have published their U3 results!
-  const REQUIRED_U3_CLASSES = ["4th", "5th", "6th", "7th", "8th", "9th", "10th"];
-  const publishedClassSet = new Set(rollsForExam.map((r) => r.className));
-  const isU3Incomplete =
-    activeExam === "U3" &&
-    REQUIRED_U3_CLASSES.some((cls) => !publishedClassSet.has(cls));
-
-  if (rollsForExam.length === 0 || isU3Incomplete) {
+  if (allPublishedRolls.length === 0) {
     return privateJson({
       session: currentSession,
       availableSessions,
-      examName: activeExam,
-      examFullLabel:
-        EXAM_FULL_LABELS[activeExam] || `Examination (${activeExam})`,
-      publishedExams,
+      isPublished: true,
       overallSchoolToppers: [],
       classGroups: [],
       totalPublishedClasses: 0,
     });
   }
 
-  // Collect ONLY the candidate student IDs that actually have marks in the published rolls
+  const rollsByClass = new Map<string, typeof allPublishedRolls>();
   const candidateIdSet = new Set<string>();
   const manualIdSet = new Set<string>();
-  for (const roll of rollsForExam) {
+
+  for (const roll of allPublishedRolls) {
+    const arr = rollsByClass.get(roll.className) || [];
+    arr.push(roll);
+    rollsByClass.set(roll.className, arr);
     try {
       const marksMap = JSON.parse(roll.marksJson) || {};
       for (const stuId of Object.keys(marksMap)) {
@@ -227,14 +327,10 @@ export async function GET(request: Request) {
     }
   }
 
-  // First fetch lightweight student metadata WITHOUT base64 photoData for fast math & ranking
   const [activeStudents, manualStudents] = await Promise.all([
     candidateIdSet.size > 0
       ? prisma.student.findMany({
-          where: {
-            id: { in: [...candidateIdSet] },
-            status: "Active",
-          },
+          where: { id: { in: [...candidateIdSet] }, status: "Active" },
           select: {
             id: true,
             referenceId: true,
@@ -247,10 +343,7 @@ export async function GET(request: Request) {
       : Promise.resolve([]),
     manualIdSet.size > 0
       ? prisma.manualAwardStudent.findMany({
-          where: {
-            id: { in: [...manualIdSet] },
-            session: currentSession,
-          },
+          where: { id: { in: [...manualIdSet] }, session: currentSession },
         })
       : Promise.resolve([]),
   ]);
@@ -278,91 +371,73 @@ export async function GET(request: Request) {
   const classGroups: ClassToppersGroup[] = [];
 
   for (const clsName of HALL_OF_FAME_CLASSES) {
-    const roll = rollsForExam.find((r) => r.className === clsName);
-    if (!roll) continue;
+    const clsRolls = rollsByClass.get(clsName);
+    if (!clsRolls || clsRolls.length === 0) continue;
 
-    let subjects = getSubjectsForClass(clsName);
-    let marksMap: Record<string, Record<string, string>> = {};
-    try {
-      marksMap = JSON.parse(roll.marksJson) || {};
-    } catch {
-      marksMap = {};
-    }
-    try {
-      const parsedSub = JSON.parse(roll.subjectsJson);
-      if (Array.isArray(parsedSub) && parsedSub.length > 0) {
-        subjects = sortSubjectsCanonically(parsedSub);
+    // Parse each exam roll for this class so we combine overall marks across U1, U2, T1, U3, T2!
+    const parsedRolls = clsRolls.map((roll) => {
+      let subjects = getSubjectsForClass(clsName);
+      let marksMap: Record<string, Record<string, string>> = {};
+      try {
+        marksMap = JSON.parse(roll.marksJson) || {};
+      } catch {
+        marksMap = {};
       }
-    } catch {
-      // fallback to default subjects
-    }
+      try {
+        const parsedSub = JSON.parse(roll.subjectsJson);
+        if (Array.isArray(parsedSub) && parsedSub.length > 0) {
+          subjects = sortSubjectsCanonically(parsedSub);
+        }
+      } catch {
+        // fallback to defaults
+      }
+      const maxPerSub = roll.maxMarksPerSubject || 50;
+      const passThreshold = Math.ceil(maxPerSub * 0.33);
+      return {
+        examName: roll.examName,
+        subjects,
+        marksMap,
+        maxPerSub,
+        passThreshold,
+        rollMax: subjects.length * maxPerSub,
+      };
+    });
 
-    const maxPerSub = roll.maxMarksPerSubject || 50;
-    const passThreshold = Math.ceil(maxPerSub * 0.33);
-    const totalMax = subjects.length * maxPerSub;
+    const combinedClassMax = parsedRolls.reduce((s, r) => s + r.rollMax, 0);
     const clsStudents = studentsByClass.get(clsName) || [];
+    const clsCandidates = computeClassAnnualCombinedCandidates(
+      clsStudents.map((s) => ({
+        studentId: s.id,
+        referenceId: s.referenceId,
+        rollNumber: s.rollNumber,
+        studentName: s.studentName,
+        fatherName: s.fatherName,
+        currentClass: s.currentClass,
+      })),
+      parsedRolls.map((r) => ({
+        examName: r.examName,
+        subjects: r.subjects,
+        maxMarksPerSubject: r.maxPerSub,
+        marksByStudentId: r.marksMap,
+      }))
+    );
 
-    const clsCandidates: Omit<TopperEntry, "rank">[] = [];
-
-    for (const stu of clsStudents) {
-      const stuMarks = marksMap[stu.id] || {};
-      let sum = 0;
-      let allEnteredAndPassed = subjects.length > 0;
-
-      for (const sub of subjects) {
-        const subKey =
-          Object.keys(stuMarks).find(
-            (k) => k.trim().toLowerCase() === sub.trim().toLowerCase()
-          ) ?? sub;
-        const raw = String(stuMarks[subKey] ?? "").trim().toUpperCase();
-        if (!raw || raw === "AB" || raw === "A") {
-          allEnteredAndPassed = false;
-          break;
-        }
-        const num = Number(raw);
-        if (Number.isNaN(num) || num < passThreshold || num > maxPerSub) {
-          allEnteredAndPassed = false;
-          break;
-        }
-        sum += num;
-      }
-
-      if (allEnteredAndPassed && totalMax > 0) {
-        const pct = Number(((sum / totalMax) * 100).toFixed(2));
-        const entry: Omit<TopperEntry, "rank"> = {
-          studentId: stu.id,
-          referenceId: stu.referenceId,
-          rollNumber: stu.rollNumber,
-          studentName: stu.studentName,
-          fatherName: stu.fatherName,
-          currentClass: stu.currentClass,
-          photoData: null,
-          totalObtained: sum,
-          totalMax,
-          percentage: pct,
-          grade: computeGrade(pct),
-        };
-        clsCandidates.push(entry);
-        allSchoolQualifiedCandidates.push(entry);
-      }
-    }
-
-    const classToppers = assignTopThreePositions(clsCandidates);
+    allSchoolQualifiedCandidates.push(...clsCandidates);
+    const classToppers = assignAnnualTopThree(clsCandidates);
     classGroups.push({
       className: clsName,
-      examName: activeExam,
-      maxMarksPerSubject: maxPerSub,
-      totalMax,
+      examsIncluded: parsedRolls.map((r) => r.examName),
+      totalMax: combinedClassMax,
       qualifiedStudentsCount: clsCandidates.length,
       toppers: classToppers,
     });
   }
 
-  const overallSchoolToppers = assignTopThreePositions(
+  const overallSchoolToppers = assignAnnualTopThree(
     allSchoolQualifiedCandidates
   );
 
-  // Fetch photoData ONLY for the winning Top 3 students (at most ~30 students instead of the entire school)
+  // Fetch photoData ONLY for winning Top 3 students
   const winningIds = new Set<string>();
   for (const t of overallSchoolToppers) winningIds.add(t.studentId);
   for (const g of classGroups) {
@@ -388,10 +463,7 @@ export async function GET(request: Request) {
   const responsePayload = {
     session: currentSession,
     availableSessions,
-    examName: activeExam,
-    examFullLabel:
-      EXAM_FULL_LABELS[activeExam] || `Examination (${activeExam})`,
-    publishedExams,
+    isPublished: true,
     overallSchoolToppers,
     classGroups,
     totalPublishedClasses: classGroups.length,

@@ -24,6 +24,12 @@ export function getJkbosePassThreshold(boardClass?: string): number {
   return boardClass === "10th" ? 33 : 36;
 }
 
+export function formatBoardPercentage(pct: number): string {
+  if (!Number.isFinite(pct) || pct <= 0) return "0%";
+  const rounded = Number(pct.toFixed(2));
+  return `${Number.isInteger(rounded) ? rounded : Number(rounded.toFixed(2))}%`;
+}
+
 export function computeJkboseDivision(
   pct: number,
   resultStatus: string,
@@ -32,6 +38,7 @@ export function computeJkboseDivision(
   if (resultStatus === "ABSENT") return "Absent";
   const passMin = getJkbosePassThreshold(boardClass);
   if (resultStatus === "REAPPEAR" || pct < passMin) return "Reappear";
+  if (pct >= 90) return "Position";
   if (pct >= 75) return "Distinction";
   if (pct >= 60) return "1st Division";
   if (pct >= 48) return "2nd Division";
@@ -101,5 +108,135 @@ export function rankBoardPassedStudents<T extends RankedBoardItem>(
     });
   }
 
+  return out;
+}
+
+export interface AnnualExamRollInput {
+  examName: string;
+  subjects: string[];
+  maxMarksPerSubject: number;
+  marksByStudentId: Record<string, Record<string, string | number | null | undefined>>;
+}
+
+export interface AnnualStudentInput {
+  studentId: string;
+  referenceId: string;
+  rollNumber: number;
+  studentName: string;
+  fatherName: string;
+  currentClass: string;
+  photoData?: string | null;
+}
+
+export interface AnnualTopperResult {
+  rank: 1 | 2 | 3;
+  studentId: string;
+  referenceId: string;
+  rollNumber: number;
+  studentName: string;
+  fatherName: string;
+  currentClass: string;
+  photoData: string | null;
+  totalObtained: number;
+  totalMax: number;
+  percentage: number;
+  division: string;
+}
+
+/**
+ * Pure, deterministic combined annual marks calculator for Nursery–Class 9th:
+ * Sums ALL published exams (U1 + U2 + T1 + U3 + T2) for each student in a class,
+ * enforces passing marks (>= 33% per subject in every exam, no absents),
+ * and assigns 1st / 2nd / 3rd positions with competition tie-handling.
+ */
+export function computeClassAnnualCombinedCandidates(
+  students: AnnualStudentInput[],
+  rolls: AnnualExamRollInput[]
+): Array<Omit<AnnualTopperResult, "rank">> {
+  if (rolls.length === 0 || students.length === 0) return [];
+  const candidates: Array<Omit<AnnualTopperResult, "rank">> = [];
+
+  for (const stu of students) {
+    let combinedObtained = 0;
+    let combinedMax = 0;
+    let passedAll = true;
+
+    for (const roll of rolls) {
+      const maxPerSub = roll.maxMarksPerSubject || 50;
+      const passThreshold = Math.ceil(maxPerSub * 0.33);
+      const stuMarks = roll.marksByStudentId[stu.studentId] || {};
+      const keys = Object.keys(stuMarks);
+
+      for (const sub of roll.subjects) {
+        const subKey =
+          keys.find(
+            (k) => k.trim().toLowerCase() === sub.trim().toLowerCase()
+          ) ?? sub;
+        const raw = String(stuMarks[subKey] ?? "").trim().toUpperCase();
+        if (!raw || raw === "AB" || raw === "A") {
+          passedAll = false;
+          break;
+        }
+        const num = Number(raw);
+        if (Number.isNaN(num) || num < passThreshold || num > maxPerSub) {
+          passedAll = false;
+          break;
+        }
+        combinedObtained += num;
+        combinedMax += maxPerSub;
+      }
+      if (!passedAll) break;
+    }
+
+    if (passedAll && combinedMax > 0) {
+      const pct = Number(((combinedObtained / combinedMax) * 100).toFixed(2));
+      candidates.push({
+        studentId: stu.studentId,
+        referenceId: stu.referenceId,
+        rollNumber: stu.rollNumber,
+        studentName: stu.studentName,
+        fatherName: stu.fatherName,
+        currentClass: stu.currentClass,
+        photoData: stu.photoData ?? null,
+        totalObtained: combinedObtained,
+        totalMax: combinedMax,
+        percentage: pct,
+        division: computeJkboseDivision(pct, "PASS", "10th"),
+      });
+    }
+  }
+
+  return candidates;
+}
+
+export function assignAnnualTopThree(
+  candidates: Array<Omit<AnnualTopperResult, "rank">>
+): AnnualTopperResult[] {
+  const sorted = [...candidates].sort((a, b) => {
+    if (b.percentage !== a.percentage) return b.percentage - a.percentage;
+    if (b.totalObtained !== a.totalObtained)
+      return b.totalObtained - a.totalObtained;
+    return a.studentName.localeCompare(b.studentName);
+  });
+
+  const out: AnnualTopperResult[] = [];
+  let currentRank = 0;
+  let lastPct: number | null = null;
+  let lastObt: number | null = null;
+
+  for (const stu of sorted) {
+    const isTie =
+      lastPct !== null &&
+      lastObt !== null &&
+      Math.abs(stu.percentage - lastPct) <= 0.001 &&
+      stu.totalObtained === lastObt;
+    if (!isTie) {
+      currentRank += 1;
+      lastPct = stu.percentage;
+      lastObt = stu.totalObtained;
+    }
+    if (currentRank > 3) break;
+    out.push({ ...stu, rank: currentRank as 1 | 2 | 3 });
+  }
   return out;
 }

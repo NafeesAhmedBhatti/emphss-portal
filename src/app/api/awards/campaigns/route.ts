@@ -247,6 +247,80 @@ async function handleExpiredCampaignDeadlines(sessionYear: string) {
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
+  const host = (request.headers.get("host") || "").toLowerCase();
+  const isLocalDemo =
+    process.env.NODE_ENV !== "production" &&
+    (host.startsWith("localhost") || host.startsWith("127.0.0.1")) &&
+    searchParams.get("demo") === "1";
+
+  if (isLocalDemo) {
+    const demoSession = (searchParams.get("session") || "2026-27").trim();
+    return new Response(
+      JSON.stringify({
+        session: demoSession,
+        viewerRole: "guest",
+        viewerId: null,
+        tracks: [
+          {
+            track: "JUNIOR_N_3",
+            title: AWARD_TRACKS.JUNIOR_N_3.defaultTitle,
+            badgeLabel: AWARD_TRACKS.JUNIOR_N_3.badgeLabel,
+            status: "CROWNED",
+            winner: {
+              id: "demo-soty-j",
+              studentName: "SUMAIYA FAROOQ",
+              currentClass: "2nd (Section A)",
+              photoData: null,
+            },
+            runnerUps: [
+              { id: "demo-soty-jr1", studentName: "SAYAM UL HAQ", currentClass: "3rd (Section A)", photoData: null },
+              { id: "demo-soty-jr2", studentName: "AARIB AL HASAN", currentClass: "1st", photoData: null },
+            ],
+            announcedAt: new Date().toISOString(),
+          },
+          {
+            track: "MIDDLE_4_10",
+            title: AWARD_TRACKS.MIDDLE_4_10.defaultTitle,
+            badgeLabel: AWARD_TRACKS.MIDDLE_4_10.badgeLabel,
+            status: "CROWNED",
+            winner: {
+              id: "demo-soty-m",
+              studentName: "AYAAN TARIQ",
+              currentClass: "9th",
+              photoData: null,
+            },
+            runnerUps: [
+              { id: "demo-soty-mr1", studentName: "MARIYAM FATIMA", currentClass: "8th", photoData: null },
+              { id: "demo-soty-mr2", studentName: "ZAINAB BASHARAT", currentClass: "5th", photoData: null },
+            ],
+            announcedAt: new Date().toISOString(),
+          },
+          {
+            track: "SENIOR_11_12",
+            title: AWARD_TRACKS.SENIOR_11_12.defaultTitle,
+            badgeLabel: AWARD_TRACKS.SENIOR_11_12.badgeLabel,
+            status: "CROWNED",
+            winner: {
+              id: "demo-soty-s",
+              studentName: "ZAINAB KOUSER",
+              currentClass: "12th (Medical)",
+              photoData: null,
+            },
+            runnerUps: [
+              { id: "demo-soty-sr1", studentName: "AFAQ AHMED", currentClass: "12th (Non-Medical)", photoData: null },
+              { id: "demo-soty-sr2", studentName: "HAYA FATIMA", currentClass: "11th (Medical)", photoData: null },
+            ],
+            announcedAt: new Date().toISOString(),
+          },
+        ],
+      }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      }
+    );
+  }
+
   const manageMode = searchParams.get("manage") === "1";
   const settings = await getCachedPublicSettings();
   const activeSession = (

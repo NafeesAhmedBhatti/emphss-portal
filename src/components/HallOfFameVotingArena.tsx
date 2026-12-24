@@ -41,6 +41,12 @@ interface TrackPublicPayload {
   announcedAt?: string | null;
 }
 
+function formatPublicHallClass(rawClass: string): string {
+  return String(rawClass || "")
+    .replace(/\s*\((?:Medical|Non-Medical|Arts|Combined|Commerce)[^)]*\)/gi, "")
+    .trim();
+}
+
 function formatCountdown(iso?: string | null): string {
   if (!iso) return "";
   const ms = new Date(iso).getTime() - Date.now();
@@ -59,7 +65,11 @@ function formatCountdown(iso?: string | null): string {
  * - Logged-in Active Students & Teachers see Live Voting Arena across all 3 Wings (Junior N–3rd, Middle 4th–10th, Senior 11th–12th).
  * - ZERO live vote counts or private scores exposed to voters (100% confidential & fair).
  */
-export function HallOfFameVotingArena() {
+export function HallOfFameVotingArena({
+  onHasCrownedChange,
+}: {
+  onHasCrownedChange?: (hasCrowned: boolean) => void;
+} = {}) {
   const [sessionYear, setSessionYear] = useState("2026-27");
   const [viewerRole, setViewerRole] = useState<string>("guest");
   const [viewerId, setViewerId] = useState<string | null>(null);
@@ -99,10 +109,16 @@ export function HallOfFameVotingArena() {
 
   const loadData = useCallback(async () => {
     try {
-      const res = await fetch("/api/awards/campaigns", {
-        cache: "no-store",
-        headers: getStudentHeaders(),
-      });
+      const isDemo =
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("demo") === "1";
+      const res = await fetch(
+        isDemo ? "/api/awards/campaigns?demo=1" : "/api/awards/campaigns",
+        {
+          cache: "no-store",
+          headers: getStudentHeaders(),
+        }
+      );
       if (!res.ok) return;
       const data = await res.json();
       setSessionYear(data.session || "2026-27");
@@ -160,6 +176,12 @@ export function HallOfFameVotingArena() {
     () => tracks.filter((t) => t.status === "CROWNED" && t.winner),
     [tracks]
   );
+
+  useEffect(() => {
+    if (loaded) {
+      onHasCrownedChange?.(crownedTracks.length > 0);
+    }
+  }, [loaded, crownedTracks.length, onHasCrownedChange]);
 
   const liveVotingTracks = useMemo(
     () =>
@@ -230,7 +252,7 @@ export function HallOfFameVotingArena() {
                       {w.studentName}
                     </h2>
                     <p className="text-xs font-semibold text-slate-200">
-                      Class {w.currentClass}
+                      Class {formatPublicHallClass(w.currentClass)}
                     </p>
                   </div>
                 </div>
@@ -239,7 +261,10 @@ export function HallOfFameVotingArena() {
                   <div className="mt-3 border-t border-white/10 pt-2.5 text-[11px] text-slate-200">
                     <span className="font-bold text-amber-300">Runner-Ups: </span>
                     {tr.runnerUps
-                      .map((r) => `${r.studentName} (${r.currentClass})`)
+                      .map(
+                        (r) =>
+                          `${r.studentName} (${formatPublicHallClass(r.currentClass)})`
+                      )
                       .join(" • ")}
                   </div>
                 )}
@@ -450,7 +475,7 @@ export function HallOfFameVotingArena() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1">
                             <span className="inline-block rounded bg-[#0F2942] px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-300">
-                              Class {nom.currentClass}
+                              Class {formatPublicHallClass(nom.currentClass)}
                             </span>
                             {nom.badge?.label && (
                               <span className="inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-800">

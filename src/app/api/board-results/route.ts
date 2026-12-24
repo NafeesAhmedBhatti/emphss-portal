@@ -81,6 +81,7 @@ function decorateBatch(
   // Strict merit ranking by highest percentage -> highest marks -> alphabetical (ties share rank)
   const ranked = rankBoardPassedStudents(enrichedAll);
 
+  const positionCount = ranked.filter((e) => e.division === "Position").length;
   const distinctionCount = ranked.filter(
     (e) => e.division === "Distinction"
   ).length;
@@ -106,6 +107,7 @@ function decorateBatch(
     totalAppeared: effectiveAppeared,
     totalPassed: effectivePassed,
     passPercentage,
+    positionCount,
     distinctionCount,
     firstDivCount,
     secondDivCount,
@@ -114,10 +116,89 @@ function decorateBatch(
     headlineNote: batch.headlineNote,
     updatedAt: batch.updatedAt.toISOString(),
     toppers: ranked.filter((r) => r.rank !== null),
+    positions: ranked.filter((r) => r.division === "Position"),
     distinctions: ranked.filter((r) => r.division === "Distinction"),
     passedList: ranked,
     entries: enrichedAll,
   };
+}
+
+function buildLocalhostDemoBatches(session: string) {
+  const mkBatch = (
+    boardClass: "12th" | "11th" | "10th",
+    headlineNote: string,
+    students: Array<{
+      name: string;
+      father: string;
+      stream: string;
+      marks: number;
+      meritPos?: string;
+    }>
+  ) => {
+    const now = new Date();
+    return decorateBatch(
+      {
+        id: `demo-${boardClass}`,
+        session,
+        boardClass,
+        totalAppeared: students.length,
+        totalPassed: students.length,
+        isPublished: true,
+        publishedAt: now,
+        headlineNote,
+        updatedAt: now,
+        entries: students.map((s, idx) => {
+          const pct = Number(((s.marks / 500) * 100).toFixed(2));
+          return {
+            id: `demo-${boardClass}-${idx + 1}`,
+            studentId: null,
+            referenceId: `EMPHSS-${boardClass}-${String(idx + 1).padStart(2, "0")}`,
+            studentName: s.name,
+            fatherName: s.father,
+            stream: s.stream,
+            photoData: null,
+            jkboseRollNo: `${boardClass}${1001 + idx}`,
+            marksObtained: s.marks,
+            maxMarks: 500,
+            percentage: pct,
+            resultStatus: "PASS",
+            division: computeJkboseDivision(pct, "PASS", boardClass),
+            jkboseMeritPosition: s.meritPos || "",
+          };
+        }),
+      },
+      new Map()
+    );
+  };
+
+  return [
+    mkBatch("12th", "100% Board Pass Result — Pride of EMPHSS Bawli (Demo Preview)", [
+      { name: "ZAINAB KOUSER", father: "MOHD RASHID", stream: "Medical", marks: 492 },
+      { name: "AFAQ AHMED", father: "SHABIR HUSSAIN", stream: "Non-Medical", marks: 478 },
+      { name: "MEHWISH FATIMA", father: "TARIQ MEHMOOD", stream: "Arts", marks: 450 },
+      { name: "SAHIL MANZOOR", father: "MANZOOR AHMED", stream: "Medical", marks: 432 },
+      { name: "SANA PARVEEN", father: "JAVED IQBAL", stream: "Arts", marks: 375 },
+      { name: "DANISH FAROOQ", father: "FAROOQ AHMED", stream: "Non-Medical", marks: 348 },
+      { name: "IQRA SHABNAM", father: "MOHD ARIF", stream: "Arts", marks: 295 },
+    ]),
+    mkBatch("11th", "Outstanding Class 11th Board Performance (Demo Preview)", [
+      { name: "HAYA FATIMA", father: "ZAKIR HUSSAIN", stream: "Medical", marks: 484 },
+      { name: "ARSLAN KHAN", father: "PERVAIZ AHMED", stream: "Non-Medical", marks: 462 },
+      { name: "MISBAH KOUSER", father: "ABDUL MAJEED", stream: "Arts", marks: 450 },
+      { name: "FAIZAN RAZA", father: "MOHD SADIQ", stream: "Medical", marks: 418 },
+      { name: "AYESHA NOOR", father: "NOOR HUSSAIN", stream: "Arts", marks: 378 },
+      { name: "ZUBAIR AHMED", father: "BASHIR AHMED", stream: "Non-Medical", marks: 326 },
+    ]),
+    mkBatch("10th", "Brilliant Class 10th JKBOSE Matric Result (Demo Preview)", [
+      { name: "SUMAIYA FAROOQ", father: "MOHD FAROOQ", stream: "", marks: 495 },
+      { name: "MOHAMMAD AWAIS", father: "SHAHZAD AHMED", stream: "", marks: 472 },
+      { name: "ALIA RASHAD", father: "MOHD RASHAD", stream: "", marks: 450 },
+      { name: "AREEB AJAZ", father: "AJAZ HUSSAIN", stream: "", marks: 425 },
+      { name: "ASMA DAR", father: "MOHD SHAHRUK DAR", stream: "", marks: 382 },
+      { name: "ZOYIA KOUSER", father: "ZABIR AHMED", stream: "", marks: 334 },
+      { name: "HAMAYA KOUSER", father: "SHAKOOR AHMED", stream: "", marks: 268 },
+    ]),
+  ];
 }
 
 export async function GET(request: Request) {
@@ -125,6 +206,37 @@ export async function GET(request: Request) {
   const mode = searchParams.get("mode") || "public";
   const requestedSession = (searchParams.get("session") || "").trim();
   const requestedClass = (searchParams.get("boardClass") || "").trim();
+  const host = (request.headers.get("host") || "").toLowerCase();
+  const isLocalDemo =
+    process.env.NODE_ENV !== "production" &&
+    (host.startsWith("localhost") || host.startsWith("127.0.0.1")) &&
+    searchParams.get("demo") === "1";
+
+  if (mode === "public" && isLocalDemo) {
+    const demoSession = requestedSession || "2026-27";
+    const classesParam = (searchParams.get("classes") || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const allDemo = buildLocalhostDemoBatches(demoSession);
+    const filteredDemo =
+      classesParam.length > 0
+        ? allDemo.filter((b) =>
+            classesParam.some((c) => b.boardClass.startsWith(c))
+          )
+        : allDemo;
+    return new Response(
+      JSON.stringify({
+        session: demoSession,
+        availableSessions: [demoSession],
+        batches: filteredDemo,
+      }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      }
+    );
+  }
 
   const settings = await prisma.schoolSettings.findUnique({
     where: { id: "main" },
@@ -208,7 +320,7 @@ export async function GET(request: Request) {
             },
           })
         : prisma.student.findMany({
-            where: { status: "Active", currentClass: "10th" },
+            where: { status: "Active", currentClass: { startsWith: "10th" } },
             orderBy: [{ rollNumber: "asc" }, { studentName: "asc" }],
             select: {
               id: true,

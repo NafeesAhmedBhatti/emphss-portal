@@ -127,6 +127,7 @@ model SchoolSettings {
   streamUpgradeOpen       Boolean  @default(false)
   attendanceOpen          Boolean  @default(true)
   attendanceAbsentAlertsOpen Boolean @default(true)
+  hallOfFameToppersOpen   Boolean  @default(false)
   quizWeekKey             String   @default("")
   lastWeekQuizWinners     String   @default("[]")
   updatedAt               DateTime @updatedAt
@@ -843,4 +844,17 @@ model SchoolHoliday {
 
   @@index([session, monthKey])
   @@index([monthKey])
+}
+
+model HallOfFameWish {
+  id         String   @id @default(cuid())
+  session    String   @default("2026-27")
+  authorName String
+  authorRole String   @default("Well-Wisher") // "Parent" | "Student" | "Teacher" | "Alumni" | "Well-Wisher"
+  message    String
+  applause   Int      @default(0)
+  isHidden   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([session, isHidden, createdAt])
 }

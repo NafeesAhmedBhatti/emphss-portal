@@ -19,6 +19,7 @@ import { CustomSelect } from "@/components/CustomSelect";
 import {
   computeJkboseDivision,
   computeJkboseGrade,
+  formatBoardPercentage,
   getJkbosePassThreshold,
   rankBoardPassedStudents,
 } from "@/lib/jkbose-grading";
@@ -252,8 +253,8 @@ export function AdminBoardResultsClient() {
   const liveStats = useMemo(() => {
     let entered = 0;
     let passed = 0;
+    let positions = 0;
     let distinctions = 0;
-    let firstDiv = 0;
     const passMin = getJkbosePassThreshold(boardClass);
     for (const e of entries) {
       const m = Number.parseInt(e.marksObtained, 10);
@@ -264,13 +265,13 @@ export function AdminBoardResultsClient() {
         const safeM = Math.min(m, Math.max(1, e.maxMarks));
         const pct = (safeM / Math.max(1, e.maxMarks)) * 100;
         if (pct >= passMin) passed += 1;
-        if (pct >= 75) distinctions += 1;
-        else if (pct >= 60) firstDiv += 1;
+        if (pct >= 90) positions += 1;
+        else if (pct >= 75) distinctions += 1;
       }
     }
     const passPct =
       entered > 0 ? Number(((passed / entered) * 100).toFixed(1)) : 0;
-    return { entered, passed, passPct, distinctions, firstDiv };
+    return { entered, passed, passPct, positions, distinctions };
   }, [entries, boardClass]);
 
   const liveRankByKey = useMemo(() => {
@@ -466,20 +467,20 @@ export function AdminBoardResultsClient() {
               {liveStats.passPct}%
             </p>
           </div>
+          <div className="rounded-xl border border-amber-300 bg-amber-50/80 px-3 py-2 text-center">
+            <p className="text-[9.5px] font-bold text-amber-900 uppercase">
+              Positions (90%+)
+            </p>
+            <p className="font-heading text-base font-black text-[#0F2942]">
+              {liveStats.positions}
+            </p>
+          </div>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-center">
             <p className="text-[9.5px] font-bold text-emerald-700 uppercase">
               Distinctions (75%+)
             </p>
             <p className="font-heading text-base font-black text-emerald-800">
               {liveStats.distinctions}
-            </p>
-          </div>
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-center">
-            <p className="text-[9.5px] font-bold text-amber-800 uppercase">
-              1st Division
-            </p>
-            <p className="font-heading text-base font-black text-amber-900">
-              {liveStats.firstDiv}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center">
@@ -492,13 +493,14 @@ export function AdminBoardResultsClient() {
           </div>
         </div>
 
-        {/* Official JKBOSE Grading & Division Reference Strip */}
+        {/* Board Division Reference Strip */}
         <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-[10.5px] font-semibold text-slate-600">
-          <strong className="text-[#0F2942]">JKBOSE Official Criteria:</strong>{" "}
-          <span className="font-bold text-emerald-700">75%+ Distinction</span> (90%+ A1, 80–89% A2, 75–79% B1) •{" "}
-          <span className="font-bold text-amber-800">60–74.9% 1st Div</span> •{" "}
-          <span>48–59.9% 2nd Div</span> •{" "}
-          <span>{boardClass === "10th" ? "33" : "36"}–47.9% 3rd Div</span>. Highest marks auto-rank as 🥇 1st, 🥈 2nd &amp; 🥉 3rd on Hall of Fame!
+          <strong className="text-[#0F2942]">Board Criteria (10th, 11th &amp; 12th):</strong>{" "}
+          <span className="font-bold text-amber-800">90%+ = Position</span> •{" "}
+          <span className="font-bold text-emerald-700">75%–89.9% = Distinction</span> •{" "}
+          <span>60%–74.9% = 1st Div</span> •{" "}
+          <span>48%–59.9% = 2nd Div</span> •{" "}
+          <span>{boardClass === "10th" ? "33" : "36"}%–47.9% = 3rd Div</span>. Highest marks auto-rank as 🥇 1st, 🥈 2nd &amp; 🥉 3rd!
         </div>
 
         {/* Optional Headline + Max Marks + Action Buttons */}
@@ -769,8 +771,8 @@ export function AdminBoardResultsClient() {
                     <div className="col-span-3 flex items-center justify-center sm:w-36">
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-extrabold whitespace-nowrap ${
-                          prev.pct >= 90
-                            ? "bg-amber-400/90 text-[#0F2942] ring-1 ring-amber-500"
+                          prev.div === "Position"
+                            ? "bg-amber-400 text-[#0F2942] ring-1 ring-amber-500"
                             : prev.div === "Distinction"
                             ? "bg-emerald-100 text-emerald-800"
                             : prev.div === "1st Div"
@@ -780,13 +782,11 @@ export function AdminBoardResultsClient() {
                             : "bg-slate-200/70 text-slate-600"
                         }`}
                       >
-                        {prev.div === "Distinction" && (
+                        {(prev.div === "Position" || prev.div === "Distinction") && (
                           <Award className="h-3 w-3 shrink-0" />
                         )}
-                        {prev.pct >= 90
-                          ? `${prev.pct}% • A1 Merit`
-                          : prev.pct > 0
-                          ? `${prev.pct}%${prev.grade ? ` • ${prev.grade}` : ""} • ${prev.div}`
+                        {prev.pct > 0
+                          ? `${formatBoardPercentage(prev.pct)} • ${prev.div}`
                           : prev.div}
                       </span>
                     </div>

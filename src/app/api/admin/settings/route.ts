@@ -6,6 +6,7 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 import { getAuthorizedTeacher, isPrincipalRole } from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import { invalidateHallOfFameCache } from "@/app/api/hall-of-fame/route";
 
 export async function PATCH(request: Request) {
   if (!verifySameOrigin(request)) {
@@ -77,6 +78,10 @@ export async function PATCH(request: Request) {
         data.attendanceAbsentAlertsOpen = body.attendanceAbsentAlertsOpen;
       }
 
+      if (typeof body.hallOfFameToppersOpen === "boolean") {
+        data.hallOfFameToppersOpen = body.hallOfFameToppersOpen;
+      }
+
       if (typeof body.aiEnabled === "boolean") {
         await prisma.aiSettings.upsert({
           where: { id: "main" },
@@ -132,6 +137,7 @@ export async function PATCH(request: Request) {
               streamUpgradeOpen: true,
               attendanceOpen: true,
               attendanceAbsentAlertsOpen: true,
+              hallOfFameToppersOpen: true,
             },
           })
         : await prisma.schoolSettings.findUnique({
@@ -148,6 +154,7 @@ export async function PATCH(request: Request) {
               streamUpgradeOpen: true,
               attendanceOpen: true,
               attendanceAbsentAlertsOpen: true,
+              hallOfFameToppersOpen: true,
             },
           });
 
@@ -167,7 +174,9 @@ export async function PATCH(request: Request) {
 
     invalidateSessionVersionCache();
     invalidateAdminOverview();
+    invalidateHallOfFameCache();
     revalidatePath("/");
+    revalidatePath("/hall-of-fame");
     revalidatePath("/register");
     revalidatePath("/admissions");
     revalidatePath("/record-office");

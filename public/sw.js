@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v130 (Official JKBOSE Division & 9-Point Grading + Elevated Top-3 Board Podium & Complete Merit Roll)
-const SW_VERSION = "emphss-pwa-v130";
-const STATIC_CACHE = "emphss-static-v130";
+// EMPHSS Official PWA & Push Service Worker — Version v131 (All-in-One Hall of Fame: Student of the Year + JKBOSE Board Position/Distinction + Annual Whole-School & Class-Wise Top 3)
+const SW_VERSION = "emphss-pwa-v131";
+const STATIC_CACHE = "emphss-static-v131";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -40,6 +40,8 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Never cache unhashed Turbopack/Next dev chunks on localhost.
+  if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return;
 
   const isImmutableAsset =
     url.pathname.startsWith("/_next/static/") ||

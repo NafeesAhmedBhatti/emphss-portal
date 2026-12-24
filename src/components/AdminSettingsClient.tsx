@@ -113,6 +113,7 @@ export function AdminSettingsClient({
   initialStreamUpgradeOpen = false,
   initialAttendanceOpen = true,
   initialAttendanceAbsentAlertsOpen = true,
+  initialHallOfFameToppersOpen = false,
   initialAiEnabled = true,
   initialJuniorVotingStatus = "DRAFT",
   initialMiddleVotingStatus = "DRAFT",
@@ -136,6 +137,7 @@ export function AdminSettingsClient({
   initialStreamUpgradeOpen?: boolean;
   initialAttendanceOpen?: boolean;
   initialAttendanceAbsentAlertsOpen?: boolean;
+  initialHallOfFameToppersOpen?: boolean;
   initialAiEnabled?: boolean;
   initialJuniorVotingStatus?: string;
   initialMiddleVotingStatus?: string;
@@ -360,6 +362,12 @@ export function AdminSettingsClient({
   );
   const [togglingAbsentAlerts, setTogglingAbsentAlerts] = useState(false);
 
+  const [hallOfFameToppersOpen, setHallOfFameToppersOpen] = useState(
+    initialHallOfFameToppersOpen
+  );
+  const [togglingHallOfFameToppers, setTogglingHallOfFameToppers] =
+    useState(false);
+
   const [aiEnabled, setAiEnabled] = useState(initialAiEnabled);
   const [togglingAi, setTogglingAi] = useState(false);
 
@@ -450,6 +458,21 @@ export function AdminSettingsClient({
       if (res.ok) setAttendanceAbsentAlertsOpen(next);
     } finally {
       setTogglingAbsentAlerts(false);
+    }
+  }
+
+  async function handleToggleHallOfFameToppers() {
+    setTogglingHallOfFameToppers(true);
+    try {
+      const next = !hallOfFameToppersOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hallOfFameToppersOpen: next }),
+      });
+      if (res.ok) setHallOfFameToppersOpen(next);
+    } finally {
+      setTogglingHallOfFameToppers(false);
     }
   }
 
@@ -1325,6 +1348,45 @@ export function AdminSettingsClient({
                   >
                     {togglingAbsentAlerts && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {attendanceAbsentAlertsOpen ? "Turn Off" : "Turn On"}
+                  </button>
+                </div>
+
+                {/* 12. Hall of Fame Annual School Toppers (Nursery - 9th Combined Overall Marks) */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-200/90 bg-amber-50/45 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {hallOfFameToppersOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Hall of Fame — Annual School Toppers (Nursery–9th)
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-600">
+                        Publishes combined overall annual marks (U1+U2+T1+U3+T2) Top 3 School &amp; Class Toppers on the public Hall of Fame.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          hallOfFameToppersOpen ? "text-emerald-700" : "text-amber-800"
+                        }`}
+                      >
+                        {hallOfFameToppersOpen ? "PUBLISHED LIVE" : "HIDDEN (DRAFT)"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingHallOfFameToppers}
+                    onClick={handleToggleHallOfFameToppers}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      hallOfFameToppersOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-600 hover:bg-emerald-700"
+                    }`}
+                  >
+                    {togglingHallOfFameToppers && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {hallOfFameToppersOpen ? "Hide" : "Publish"}
                   </button>
                 </div>
               </div>
