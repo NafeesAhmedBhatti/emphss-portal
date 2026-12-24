@@ -576,7 +576,7 @@ export function StudentFeeSetupPanel() {
                                   onClick={() => selectStudent(stu)}
                                   className="h-11 w-full rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] active:scale-[0.98] sm:h-9 sm:w-auto"
                                 >
-                                  Set Fee
+                                  Not set · Set Fee
                                 </button>
                               )}
                             </div>

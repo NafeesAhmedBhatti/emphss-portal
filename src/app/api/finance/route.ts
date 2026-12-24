@@ -2,27 +2,11 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getCurrentAcademicSession } from "@/lib/constants";
-import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export const dynamic = "force-dynamic";
 
-function checkFinanceAccess(role: string, roleSummary?: string | null) {
-  if (role === "admin") {
-    return { canManage: true, canMonitor: true };
-  }
-  const normalized = (roleSummary || "").trim().toLowerCase();
-  const isAccountant =
-    normalized.includes("accountant") || normalized.includes("fee section");
-  const isPrincipal = normalized === "principal";
-  const isOfficeRecord =
-    normalized.includes("office") || normalized.includes("administrative");
-
-  return {
-    canManage: isAccountant,
-    canMonitor: isAccountant || isPrincipal || isOfficeRecord,
-  };
-}
+import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -30,24 +14,9 @@ export async function GET(request: Request) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const authz = await getAuthorizedTeacher(session);
-  if (!authz) {
-    return privateJson(
-      { error: "Session expired or staff account inactive. Please sign in again." },
-      { status: 401 }
-    );
-  }
-
-  const roleSummary = authz.teacher?.roleSummary || null;
-
-  const access = checkFinanceAccess(session.role, roleSummary);
-  if (!access.canMonitor) {
-    return privateJson(
-      { error: "Access restricted to Fee Section, Principals, Office Staff, and Admin." },
-      { status: 403 }
-    );
-  }
-
+  const permission = await getFeeRegisterAccess(session);
+  if (!permission.ok) return privateJson({error:permission.error},{status:permission.status});
+  const access = { canMonitor: true, canManage: permission.actor.canWrite };
   const { searchParams } = new URL(request.url);
   const month = searchParams.get("month") || "";
   const sessionFilter = searchParams.get("session") || "";
@@ -97,23 +66,11 @@ export async function POST(request: Request) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const authz = await getAuthorizedTeacher(session);
-  if (!authz) {
-    return privateJson(
-      { error: "Session expired or staff account inactive. Please sign in again." },
-      { status: 401 }
-    );
-  }
-
-  const recordedBy = authz.isAdmin
-    ? "EMPHSS Admin"
-    : authz.teacher?.fullName || "Fee Section";
-  const recordedByRole = authz.isAdmin
-    ? "Administrator"
-    : authz.teacher?.roleSummary || "Accountant (Fee Section)";
-  const roleSummary = authz.teacher?.roleSummary || null;
-
-  const access = checkFinanceAccess(session.role, roleSummary);
+  const permission = await getFeeRegisterAccess(session);
+  if (!permission.ok) return privateJson({error:permission.error},{status:permission.status});
+  const recordedBy = permission.actor.actorName;
+  const recordedByRole = permission.actor.actorRole;
+  const access = { canMonitor: permission.ok, canManage: permission.ok && permission.actor.canWrite };
   if (!access.canManage) {
     return privateJson(
       { error: "Only Fee Section Accountant or Admin can add financial entries." },

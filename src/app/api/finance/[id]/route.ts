@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
-import { getAuthorizedTeacher } from "@/lib/teacher-authz";
+import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
 
 export const dynamic = "force-dynamic";
 
@@ -11,28 +11,9 @@ async function verifyCanManageFinance() {
     return { ok: false as const, status: 401, error: "Unauthorized" };
   }
 
-  const authz = await getAuthorizedTeacher(session);
-  if (!authz) {
-    return {
-      ok: false as const,
-      status: 401,
-      error: "Session expired or staff account inactive. Please sign in again.",
-    };
-  }
-
-  if (!authz.isAdmin) {
-    const normalized = (authz.teacher?.roleSummary || "").trim().toLowerCase();
-    const isAccountant =
-      normalized.includes("accountant") || normalized.includes("fee section");
-    if (!isAccountant) {
-      return {
-        ok: false as const,
-        status: 403,
-        error: "Only Fee Section Accountant or Admin can modify entries.",
-      };
-    }
-  }
-
+  const access = await getFeeRegisterAccess(session);
+  if (!access.ok) return access;
+  if (!access.actor.canWrite) return { ok: false as const, status: 403, error: "Read-only access." };
   return { ok: true as const };
 }
 

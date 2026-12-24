@@ -216,10 +216,11 @@ function formatRemaining(iso: string | null): string {
 }
 
 export function AdminAwardsCenterClient({
-  readOnly = false,
+  readOnly = false, teacherFirst = false,
 }: {
-  readOnly?: boolean;
+  readOnly?: boolean; teacherFirst?: boolean;
 }) {
+  const [teachers, setTeachers] = useState(teacherFirst);
   const [activeTab, setActiveTab] = useState<
     "voting" | "leaderboard" | "rate" | "quiz"
   >("voting");
@@ -426,7 +427,17 @@ export function AdminAwardsCenterClient({
 
   return (
     <div className="space-y-3.5">
-      <TeacherAwards manage />
+      <nav aria-label="Voting management" className="grid gap-2">
+        {["Student of the Year", "Teacher of the Year"].map((label,i) => (
+          <button type="button" key={label} aria-pressed={teachers === !!i}
+            onClick={() => {setTeachers(!!i);setActiveTab("voting");}}
+            className={"flex items-center gap-3 rounded-2xl border px-4 py-3 text-left text-sm font-bold " + (teachers === !!i ? "bg-[#0F2942] text-white border-[#0F2942]" : "bg-white text-[#0F2942] border-slate-200")}>
+            <Trophy size={18} className="text-amber-500" />{label}
+            <span className="ml-auto text-xs">{i ? 2 : 3} wings ›</span>
+          </button>
+        ))}
+      </nav>
+      {teachers ? <TeacherAwards manage /> : <>
       {/* Compact Executive Navy Header (Role-Accurate Label!) */}
       <div className="rounded-2xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-3.5 text-white shadow-sm sm:rounded-3xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1483,6 +1494,7 @@ export function AdminAwardsCenterClient({
           )}
         </div>
       )}
+      </>}
     </div>
   );
 }

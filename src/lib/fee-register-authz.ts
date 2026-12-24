@@ -43,7 +43,6 @@ export interface FeeRegisterResolutionInput {
   teacher: {
     id: string;
     fullName: string;
-    roleSummary?: string;
     pinVersion: number;
     isActive: boolean;
   } | null;
@@ -54,7 +53,7 @@ export interface FeeRegisterResolutionInput {
 
 /**
  * Pure server-side permission resolver for the Fee Register.
- * NEVER infers permissions from Teacher.roleSummary or self-selected titles.
+ * NEVER infers permissions from job titles or self-selected titles.
  * Always validates active status, PIN version, and explicit FeeRegisterGrant.
  */
 export function resolveFeeRegisterAccess({
@@ -98,24 +97,8 @@ export function resolveFeeRegisterAccess({
     };
   }
 
-  const roleLower = (teacher.roleSummary || "").trim().toLowerCase();
-  const isPureRecordSection =
-    (roleLower.includes("record") ||
-      roleLower.includes("office") ||
-      roleLower.includes("administrative")) &&
-    !roleLower.includes("fee") &&
-    !roleLower.includes("accountant");
-
-  // Record Section (Mr. Khalid) is ALWAYS strictly Read-Only on Fees & Budget
-  const effectivePermission: FeeRegisterPermission | null = isPureRecordSection
-    ? "RECORD_SECTION_READ"
-    : grant && isValidFeeRegisterPermission(grant.permission)
-      ? grant.permission
-      : roleLower.includes("fee") || roleLower.includes("accountant")
-        ? "FEE_RECORD"
-        : roleLower.includes("principal")
-          ? "PRINCIPAL_READ"
-          : null;
+  const effectivePermission = grant && isValidFeeRegisterPermission(grant.permission)
+    ? grant.permission : null;
 
   if (!effectivePermission) {
     return {
@@ -183,6 +166,11 @@ export async function getFeeRegisterAccess(
     return { ok: false, status: 401, error: "Unauthorized." };
   }
 
+  if (!isLocalFeeSandboxEnabled()) {
+    const settings = await prisma.schoolSettings.findUnique({where:{id:"main"},select:{sessionVersion:true}});
+    if (!settings || settings.sessionVersion !== session.v)
+      return {ok:false,status:401,error:"Please sign in again."};
+  }
   if (session.role === "admin") {
     return resolveFeeRegisterAccess({ session, teacher: null, grant: null });
   }
@@ -215,7 +203,6 @@ export async function getFeeRegisterAccess(
     teacher: {
       id: authz.teacher.id,
       fullName: authz.teacher.fullName,
-      roleSummary: authz.teacher.roleSummary,
       pinVersion: authz.teacher.pinVersion,
       isActive: authz.teacher.isActive,
     },

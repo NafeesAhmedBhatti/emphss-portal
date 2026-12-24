@@ -1,4 +1,5 @@
 "use client";
+import { saveDeviceStudent } from "@/lib/student-device";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -221,19 +222,7 @@ export function StudentRegistrationForm({
         return;
       }
       if (typeof window !== "undefined") {
-        window.localStorage.setItem("emphss_has_student", "1");
-        if (data.studentToken) {
-          window.localStorage.setItem(
-            "emphss_student_token",
-            data.studentToken
-          );
-        }
-        if (data.student) {
-          window.localStorage.setItem(
-            "emphss_student_profile",
-            JSON.stringify(data.student)
-          );
-        }
+        saveDeviceStudent(data.student, data.studentToken);
         window.dispatchEvent(new Event("emphss-student-auth"));
       }
       setShowConfirmModal(false);

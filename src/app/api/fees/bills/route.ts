@@ -123,6 +123,8 @@ export async function POST(request: Request) {
     );
   }
 
+  const year = Number(billingMonth.slice(0,4)) - (Number(billingMonth.slice(5)) < 3 ? 1 : 0);
+  const sessionYear = String(year) + "-" + String(year+1).slice(-2);
   if (isLocalFeeSandboxEnabled()) {
     const sb = readSandbox();
     const targets = sb.students.filter((s) => {
@@ -146,7 +148,7 @@ export async function POST(request: Request) {
       }
       const stuRates = sb.rates.filter((r) => r.studentId === stu.id);
       const effective = resolveEffectiveFeeRate(stuRates, billingMonth);
-      if (!effective) {
+      if (effective.status !== "SET") {
         skippedNotSet += 1;
         continue;
       }
@@ -155,7 +157,7 @@ export async function POST(request: Request) {
         id: `bill_${stu.id}_${billingMonth}`,
         studentId: stu.id,
         billingMonth,
-        sessionYear: stu.academicYear || "2026-27",
+        sessionYear,
         tuitionAmount: effective.tuitionFee ?? 0,
         transportAmount: effective.transportFee,
         totalAmount: effective.totalFee ?? 0,
@@ -215,7 +217,7 @@ export async function POST(request: Request) {
     }
     const stuRates = allRates.filter((r) => r.studentId === stu.id);
     const effective = resolveEffectiveFeeRate(stuRates, billingMonth);
-    if (!effective) {
+    if (effective.status !== "SET") {
       skippedNotSet += 1;
       continue;
     }
@@ -224,7 +226,7 @@ export async function POST(request: Request) {
       data: {
         studentId: stu.id,
         billingMonth,
-        sessionYear: stu.academicYear || "2026-27",
+        sessionYear,
         tuitionAmount: effective.tuitionFee ?? 0,
         transportAmount: effective.transportFee,
         totalAmount: effective.totalFee ?? 0,

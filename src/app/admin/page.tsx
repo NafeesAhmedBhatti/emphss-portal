@@ -1,3 +1,4 @@
+import SchoolOperations from "@/components/SchoolOperations";
 import { activeClassMarks } from "@/lib/active-attendance";
 import { redirect } from "next/navigation";
 import { unstable_cache } from "next/cache";
@@ -75,7 +76,7 @@ function getLastSixMonths(currentMonth: string) {
   return result;
 }
 
-export const getAdminOverviewData = unstable_cache(
+const getAdminOverviewData = unstable_cache(
   async () => {
     const { todayIso, currentMonth, todayLabel, monthLabel } = getIstDates();
     const publicSettings = await getCachedPublicSettings();
@@ -700,6 +701,7 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
+      <SchoolOperations />
       {/* Live School Operations Pulse Hub (Approvals, Staff Today, Finance & Exam Readiness) */}
       <AdminSchoolPulseHub
         todayLabel={todayLabel}

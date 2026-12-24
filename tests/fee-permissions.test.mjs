@@ -218,11 +218,16 @@ test("Source verification: Fee Register & Budget routes enforce verifySameOrigin
   assert.doesNotMatch(feeAuthzCode, /roleSummary/, "fee-register-authz must never infer from roleSummary");
   assert.match(feePermRoute, /verifySameOrigin/);
   assert.match(feePermRoute, /privateJson/);
-  assert.match(financeRoute, /getAuthorizedTeacher/);
+  assert.match(feeAuthzCode, /await getAuthorizedTeacher\(session\)/);
+  assert.match(financeRoute, /await getFeeRegisterAccess\(session\)/);
+  assert.match(financeRoute, /permission\.actor\.canWrite/);
+  assert.doesNotMatch(financeRoute, /roleSummary/);
   assert.match(financeRoute, /verifySameOrigin/);
   assert.match(financeRoute, /privateJson/);
   assert.doesNotMatch(financeRoute, /NextResponse\.json/);
-  assert.match(financeIdRoute, /getAuthorizedTeacher/);
+  assert.match(financeIdRoute, /await getFeeRegisterAccess\(session\)/);
+  assert.match(financeIdRoute, /!access\.actor\.canWrite/);
+  assert.doesNotMatch(financeIdRoute, /roleSummary/);
   assert.match(financeIdRoute, /verifySameOrigin/);
   assert.match(financeIdRoute, /privateJson/);
   assert.doesNotMatch(financeIdRoute, /NextResponse\.json/);

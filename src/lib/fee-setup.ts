@@ -87,3 +87,11 @@ export function parseNonNegativeRupees(raw: unknown): number | null {
   }
   return null;
 }
+
+// A missing rate must never appear as a zero charge or a payable bill.
+export function cardRate(rates: Parameters<typeof resolveEffectiveFeeRate>[0], month: string) {
+  const r = resolveEffectiveFeeRate(rates, month);
+  if (r.status !== "SET" || r.tuitionFee === null || r.totalFee === null || !r.effectiveMonth) return null;
+  return { tuitionAmount: r.tuitionFee, transportAmount: r.transportFee,
+    totalAmount: r.totalFee, effectiveFromMonth: r.effectiveMonth };
+}

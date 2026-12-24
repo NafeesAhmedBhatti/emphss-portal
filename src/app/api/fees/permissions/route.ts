@@ -1,3 +1,4 @@
+import {allowedFeeGrant} from "@/lib/fee-roles";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -99,7 +100,7 @@ export async function PUT(request: Request) {
 
   if (!access.actor.canManageGrants) {
     return privateJson(
-      { error: "Only Admin or Fee Record manager can assign Fee Register permissions." },
+      { error: "Only Admin can assign Fee Register permissions." },
       { status: 403 }
     );
   }
@@ -153,7 +154,7 @@ export async function PUT(request: Request) {
 
   const targetTeacher = await prisma.teacher.findFirst({
     where: { id: teacherId, isActive: true },
-    select: { id: true, fullName: true, teacherCode: true },
+    select: { id: true, fullName: true, teacherCode: true, roleSummary:true },
   });
 
   if (!targetTeacher) {
@@ -163,6 +164,8 @@ export async function PUT(request: Request) {
     );
   }
 
+  const allowed = allowedFeeGrant(targetTeacher.roleSummary);
+  if(permission !== allowed) return privateJson({error:"This permission does not match the admin-assigned role."},{status:403});
   const grant = await prisma.feeRegisterGrant.upsert({
     where: { teacherId: targetTeacher.id },
     update: {
@@ -194,7 +197,7 @@ export async function DELETE(request: Request) {
 
   if (!access.actor.canManageGrants) {
     return privateJson(
-      { error: "Only Admin or Fee Record manager can revoke Fee Register permissions." },
+      { error: "Only Admin can revoke Fee Register permissions." },
       { status: 403 }
     );
   }

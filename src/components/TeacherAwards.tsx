@@ -429,7 +429,7 @@ export function TeacherAwards({
                 {!view.done && (
                   <p className="mt-1 text-xs text-slate-600">
                     5 days qualifying · Top 3 per wing plus ties · 3 days finale
-                    with fresh votes
+                    with fresh votes. Each wing needs 25% participation and at least 15 votes (or all voters in smaller groups).
                   </p>
                 )}
               </div>

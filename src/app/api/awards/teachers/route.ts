@@ -1,3 +1,4 @@
+import { evaluateParticipation } from "@/lib/discipline-awards";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
@@ -227,6 +228,15 @@ export async function POST(req: Request) {
             (action === "publish" && state.round === 2)
           ) {
             const ranked = await tally(tx, session, state);
+            for (const wing of wings) {
+              const participation = evaluateParticipation({
+                eligibleVoters: state.electorate || 0,
+                actualUniqueVoters: ranked[wing].reduce((sum, r) => sum + r.points, 0),
+                minParticipationPct: 25, minTotalVotes: 15,
+              });
+              if (!participation.meetsParticipation)
+                throw new AwardError(wing + " Wing. " + participation.reason);
+            }
             const junior = nextRound(
               ranked.Junior,
               state.round === 2,

@@ -1,4 +1,6 @@
 "use client";
+import SchoolTimetable from "@/components/SchoolTimetable";
+import {enabled} from "@/lib/timetable";
 
 import { TeachingFields } from "@/components/TeacherAwards";
 import type { Assignment } from "@/lib/teacher-awards";
@@ -19,7 +21,7 @@ import {
   BellRing,
   BookOpen,
   CalendarCheck2,
-  CalendarDays,
+  CalendarDays, Clock,
   Camera,
   Check,
   CheckCircle2,
@@ -345,6 +347,7 @@ const EMPTY_FORM: TeacherFormState = {
 };
 
 export function TeacherPortalClient({
+  schoolSession="",
   initialTeachers,
   students: initialActiveStudents = [],
   initialPendingStudents = [],
@@ -354,6 +357,7 @@ export function TeacherPortalClient({
   pendingMobile = "",
   hasPendingPin = false,
 }: {
+  schoolSession?: string;
   initialTeachers: TeacherRecord[];
   students?: TeacherStudentLookupItem[];
   initialPendingStudents?: PendingStudentItem[];
@@ -400,6 +404,7 @@ export function TeacherPortalClient({
     | "strength"
     | "attendance"
     | "discipline"
+    | "timetable"
     | "calendar"
     | "awards"
     | "homework"
@@ -422,6 +427,7 @@ export function TeacherPortalClient({
     initialTab === "strength" ||
     initialTab === "attendance" ||
     initialTab === "discipline" ||
+    (initialTab === "timetable" && enabled(schoolSession)) ||
     initialTab === "calendar" ||
     initialTab === "awards" ||
     initialTab === "homework" ||
@@ -686,11 +692,11 @@ export function TeacherPortalClient({
 
   // Fee Accountant gets full Accounts & Budget; Principal gets Read-Only view.
   // Record Section checks Student Fee Clearance cleanly right inside Student 360° & Certificates.
-  const canMonitorFinance = canManageFinance || isPrincipalProfile;
+  const canMonitorFinance = canManageFinance || isPrincipalProfile || isRecordProfile;
 
   // Payroll tab for Fee Accountant (Full) & Principal (Read-Only).
   // Record Section marks Late/Early/Absent via the 1-tap button on their Desk.
-  const canViewSchoolPayroll = canManageFinance || isPrincipalProfile;
+  const canViewSchoolPayroll = canManageFinance || isPrincipalProfile || isRecordProfile;
 
   const canAccessCertificates = isRecordProfile;
   const canViewCertificates = isRecordProfile || isPrincipalProfile;
@@ -716,9 +722,9 @@ export function TeacherPortalClient({
           (!/principal|record|office|administrative/i.test(nextSummary) ||
             /accountant|fee/.test(nextSummary))) ||
         (activeTab === "finance" &&
-          !/accountant|fee|principal/i.test(nextSummary)) ||
+          !/accountant|fee|principal|office|record/i.test(nextSummary)) ||
         (activeTab === "payroll" &&
-          !/principal|fee|accountant/i.test(nextSummary)) ||
+          !/principal|fee|accountant|office|record/i.test(nextSummary)) ||
         (activeTab === "staff-performance" &&
           !/\bprincipal\b/i.test(nextSummary)) ||
         (activeTab === "calendar" && !isCalendarPrincipal(nextSummary)) ||
@@ -1492,6 +1498,18 @@ export function TeacherPortalClient({
               <TrendingUp className="h-3.5 w-3.5" />
               Performance
             </button>
+              {enabled(schoolSession) && <button
+              type="button"
+              onClick={() => setActiveTab("timetable")}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                activeTab === "timetable"
+                  ? "bg-amber-500 text-[#0F2942]"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5" />
+              Timetable
+            </button>}
             {(canAccessSchoolMonitor || canMonitorFinance) && (
               <div ref={officeMenuRef} className="relative">
                 <button
@@ -2143,6 +2161,21 @@ export function TeacherPortalClient({
                     <TrendingUp className="h-4 w-4 shrink-0" />
                     <span>My Performance</span>
                   </button>
+              {enabled(schoolSession) && <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("timetable");
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                      activeTab === "timetable"
+                        ? "bg-amber-500 text-[#0F2942]"
+                        : "text-slate-200 hover:bg-white/10"
+                    }`}
+                  >
+                    <Clock className="h-4 w-4 shrink-0" />
+                    <span>My Timetable</span>
+                  </button>}
                 </div>
               </div>
 
@@ -3333,6 +3366,7 @@ export function TeacherPortalClient({
           </div>
         )}
 
+      {activeTab === "timetable" && enabled(schoolSession) && <SchoolTimetable/>}
       {activeTab === "calendar" && canSeeCalendar && <AcademicCalendar />}
 
       {/* TAB: Principal Private Discipline Leaderboard & Live Voting Monitor */}

@@ -1,8 +1,11 @@
 "use client";
+import SchoolTimetable from "@/components/SchoolTimetable";
+import { enabled } from "@/lib/timetable";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { clearDeviceStudent, savedStudentToken, saveDeviceStudent } from "@/lib/student-device";
 import { cachedFetchJson, invalidateClientFetchCache } from "@/lib/client-fetch";
 import {
   AlertCircle,
@@ -117,13 +120,14 @@ export function StudentPortalClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeStudentTab, setActiveStudentTab] = useState<
-    "idcard" | "attendance" | "homework" | "result" | "fees" | "certificates"
+    "idcard" | "attendance" | "homework" | "result" | "fees" | "certificates" | "timetable"
   >(() => {
     if (fixedMode) return fixedMode;
     const t = searchParams.get("tab");
     if (t === "attendance") return "attendance";
     if (t === "homework") return "homework";
     if (t === "result") return "result";
+    if (t === "timetable") return "timetable";
     if (t === "fees") return "fees";
     if (t === "certificates") return "certificates";
     return "idcard";
@@ -131,7 +135,7 @@ export function StudentPortalClient({
   const [resultSubTab, setResultSubTab] = useState<"marks" | "progress">("marks");
 
   function handleSelectStudentTab(
-    next: "idcard" | "attendance" | "homework" | "result" | "fees" | "certificates"
+    next: "idcard" | "attendance" | "homework" | "result" | "fees" | "certificates" | "timetable"
   ) {
     setActiveStudentTab(next);
     if (typeof window !== "undefined") {
@@ -155,36 +159,13 @@ export function StudentPortalClient({
   const [motherName, setMotherName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [student, setStudent] = useState<StudentProfile | null>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = window.localStorage.getItem("emphss_student_profile");
-        if (cached) return JSON.parse(cached) as StudentProfile;
-      } catch {
-        // ignore malformed cache
-      }
-    }
-    return null;
-  });
+  const [student, setStudent] = useState<StudentProfile | null>(null);
+  const [connectionLost, setConnectionLost] = useState(false);
+  const [sessionSettings, setSessionSettings] = useState<{currentSession:string; feeCardOpen:boolean} | null>(null);
 
-  function persistStudentLocally(
-    profile: StudentProfile,
-    token?: string | null
-  ) {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem("emphss_has_student", "1");
-      window.localStorage.setItem(
-        "emphss_student_profile",
-        JSON.stringify(profile)
-      );
-      if (token) {
-        window.localStorage.setItem("emphss_student_token", token);
-      }
-      window.dispatchEvent(new Event("emphss-student-auth"));
-    } catch {
-      // ignore storage quota errors
-    }
+  function persistStudentLocally(profile: StudentProfile, token?: string | null) {
+    saveDeviceStudent(profile, token);
+    window.dispatchEvent(new Event("emphss-student-auth"));
   }
 
   // Correction Request state
@@ -209,7 +190,7 @@ export function StudentPortalClient({
 
   function getStudentAuthHeaders(): Record<string, string> {
     if (typeof window === "undefined") return {};
-    const tok = window.localStorage.getItem("emphss_student_token");
+    const tok = savedStudentToken();
     return tok ? { "x-emphss-student-token": tok } : {};
   }
 
@@ -220,7 +201,14 @@ export function StudentPortalClient({
         cache: "no-store",
         headers: getStudentAuthHeaders(),
       });
+      if (!res.ok) return;
       const data = await res.json();
+      if (!data.student && !data.deletedNotice && !data.graduatedNotice) {
+        clearDeviceStudent();
+        setStudent(null);
+        return;
+      }
+      if (data.settings) setSessionSettings(data.settings);
       if (data.student) {
         persistStudentLocally(data.student, data.studentToken);
         setStudent(data.student);
@@ -266,6 +254,8 @@ export function StudentPortalClient({
       setActiveStudentTab("homework");
     } else if (tabParam === "result") {
       setActiveStudentTab("result");
+    } else if (tabParam === "timetable") {
+      setActiveStudentTab("timetable");
     } else if (tabParam === "fees") {
       setActiveStudentTab("fees");
     } else if (tabParam === "certificates") {
@@ -308,11 +298,14 @@ export function StudentPortalClient({
     let active = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     cachedFetchJson<any>("/api/students/me", {
-      ttlMs: 15_000,
+      ttlMs: 0,
       headers: getStudentAuthHeaders(),
     })
       .then((data) => {
-        if (!active || !data) return;
+        if (!active) return;
+        if (!data) { setConnectionLost(true); return; }
+        if (data.settings) setSessionSettings(data.settings);
+        if (!data.student && !data.graduatedNotice && !data.deletedNotice) clearDeviceStudent();
         if (data.student) {
           persistStudentLocally(data.student, data.studentToken);
           setStudent(data.student);
@@ -341,7 +334,7 @@ export function StudentPortalClient({
         }
       })
       .catch(() => {
-        // If offline or transient error, keep cached student profile from localStorage
+        if (active) setConnectionLost(true);
       })
       .finally(() => {
         if (active) setInitializing(false);
@@ -354,9 +347,9 @@ export function StudentPortalClient({
   // Auto-check approval status every 60 seconds while a student's ID card is
   // Pending. Hidden tabs stay paused; returning to the tab checks immediately.
   useEffect(() => {
-    if (!student || student.status !== "Pending") return;
+    if (!student) return;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
+      if (student.status === "Pending" && document.visibilityState === "visible") {
         refreshStudentStatus(true);
       }
     }, 60_000);
@@ -404,6 +397,8 @@ export function StudentPortalClient({
         return;
       }
 
+      invalidateClientFetchCache();
+      setSessionSettings(data.settings || null);
       setDeletedNotice(null);
       persistStudentLocally(data.student, data.studentToken);
       setStudent(data.student);
@@ -423,14 +418,9 @@ export function StudentPortalClient({
   }
 
   async function handleLogoutStudent() {
-    await fetch("/api/students/lookup", { method: "DELETE" });
-    invalidateClientFetchCache();
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem("emphss_has_student");
-      window.localStorage.removeItem("emphss_student_token");
-      window.localStorage.removeItem("emphss_student_profile");
-      window.dispatchEvent(new Event("emphss-student-auth"));
-    }
+    const response = await fetch("/api/students/lookup", { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) { window.alert("Could not sign out. Please reconnect and retry."); return; }
+    clearDeviceStudent();
     setStudent(null);
     setCorrections([]);
     setReferenceId("");
@@ -472,6 +462,23 @@ export function StudentPortalClient({
     }
   }
 
+  useEffect(() => {
+    const reset = () => { setStudent(null); setCorrections([]); };
+    const sync = (e: StorageEvent) => {
+      if (e.key === "emphss_student_token" && !e.newValue && !savedStudentToken()) reset();
+      if (e.key === "emphss_student_profile" && e.newValue && student && JSON.parse(e.newValue).referenceId !== student.referenceId) location.reload();
+    };
+    window.addEventListener("emphss-student-signed-out", reset);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("emphss-student-signed-out", reset);
+      window.removeEventListener("storage", sync);
+    };
+  }, [student]);
+  if (connectionLost) return <div className="mx-auto max-w-md rounded-2xl bg-white p-6 text-center">
+    <p>Unable to check your saved login. Please check your connection.</p>
+    <button className="mt-3 rounded-xl bg-[#0F2942] px-5 py-2 text-white" onClick={() => location.reload()}>Retry</button>
+  </div>;
   if (initializing) {
     return (
       <div className="flex items-center justify-center py-16 text-sm text-slate-500">
@@ -613,6 +620,7 @@ export function StudentPortalClient({
   }
 
   if (student) {
+    const visible = enabled(sessionSettings?.currentSession || "");
     const STUDENT_TABS = [
       {
         id: "idcard" as const,
@@ -654,6 +662,7 @@ export function StudentPortalClient({
         hint: "Bonafide, TC & more",
         icon: FileCheck2,
       },
+      ...(visible ? [{id:"timetable" as const, label:"Timetable",hint:"Class schedule",icon:Clock}] : []),
     ];
 
     return (
@@ -732,7 +741,7 @@ export function StudentPortalClient({
                 className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20 active:scale-[0.98]"
               >
                 <LogOut className="h-3.5 w-3.5 shrink-0" />
-                <span>Switch ID</span>
+                <span>Sign out</span>
               </button>
             </div>
           </div>
@@ -777,7 +786,7 @@ export function StudentPortalClient({
                   );
                 })}
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className={STUDENT_TABS.length===6?"grid grid-cols-3 gap-1.5":"grid grid-cols-2 gap-1.5"}>
                 {STUDENT_TABS.slice(3).map((t) => {
                   const Icon = t.icon;
                   const active = activeStudentTab === t.id;
@@ -807,7 +816,7 @@ export function StudentPortalClient({
             </div>
 
             {/* Tablet & Desktop: Sleek Single-Row 5-Pill Bar */}
-            <div className="hidden grid-cols-5 gap-1.5 sm:grid">
+            <div className={"hidden gap-1.5 sm:grid "+(STUDENT_TABS.length===6?"grid-cols-3 md:grid-cols-6":"grid-cols-5")}>
               {STUDENT_TABS.map((t) => {
                 const Icon = t.icon;
                 const active = activeStudentTab === t.id;
@@ -1089,7 +1098,7 @@ export function StudentPortalClient({
           </div>
         ) : (
           <>
-            {activeStudentTab === "attendance" ? (
+            {activeStudentTab === "timetable" && visible ? <SchoolTimetable student/> : activeStudentTab === "attendance" ? (
               <StudentAttendancePanel />
             ) : activeStudentTab === "homework" ? (
               <StudentHomeworkPanel />
@@ -1143,7 +1152,7 @@ export function StudentPortalClient({
                 )}
               </div>
             ) : activeStudentTab === "fees" ? (
-              feeCardOpen ? (
+              (sessionSettings?.feeCardOpen ?? feeCardOpen) ? (
                 <StudentDigitalFeeCard />
               ) : (
                 <div className="rounded-3xl border border-amber-200 bg-white p-6 text-center shadow-xs sm:p-8">

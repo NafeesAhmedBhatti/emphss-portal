@@ -72,7 +72,7 @@ function hmac(key: Buffer | string, data: string): Buffer {
  */
 function signedR2Request(
   config: R2Config,
-  method: "GET" | "PUT",
+  method: "GET" | "PUT" | "HEAD",
   key: string,
   body?: Buffer,
   contentType?: string,
@@ -217,6 +217,15 @@ export async function fetchR2Object(key: string): Promise<Response | null> {
   if (!config) return null;
   const { url, headers } = signedR2Request(config, "GET", key);
   return fetch(url, { method: "GET", headers });
+}
+
+export async function checkPrivateStorage() {
+  const config = getR2Config();
+  if (!config) return "Not configured";
+  const { url, headers } = signedR2Request(config, "HEAD", "private/academic-calendar-2027.json");
+  const response = await fetch(url, { method: "HEAD", headers, cache:"no-store", signal: AbortSignal.timeout(3500) });
+  if (response.status === 404) return "Reachable · file absent";
+  return response.ok ? "Reachable" : "Check connection";
 }
 
 export function isAllowedMediaKey(key: string): boolean {

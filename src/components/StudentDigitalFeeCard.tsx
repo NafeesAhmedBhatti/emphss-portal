@@ -1,4 +1,5 @@
 "use client";
+import { savedStudentToken } from "@/lib/student-device";
 
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Download, Loader2, Wallet } from "lucide-react";
@@ -44,6 +45,7 @@ export interface ParentCardData {
     academicYear: string;
   };
   asOfMonth: string;
+  monthlyRates?: Record<string, ParentCardData["currentRate"]>;
   currentRate?: {
     tuitionAmount: number;
     transportAmount: number | null;
@@ -87,6 +89,7 @@ const MONTH_NAMES = [
 ];
 
 function fmt(n: number): string {
+  if (!Number.isFinite(n)) return "—";
   return `₹${n.toLocaleString("en-IN")}`;
 }
 
@@ -238,10 +241,7 @@ export function StudentDigitalFeeCard({
       setLoading(true);
       setError("");
       try {
-        const savedToken =
-          typeof window !== "undefined"
-            ? localStorage.getItem("emphss_student_token") || ""
-            : "";
+        const savedToken = savedStudentToken();
         const res = await fetch("/api/fees/student-card", {
           cache: "no-store",
           headers: savedToken ? { "x-emphss-student-token": savedToken } : undefined,
@@ -301,7 +301,7 @@ export function StudentDigitalFeeCard({
             <Wallet className="h-3.5 w-3.5" />
             <span>Official Digital Fee Card</span>
           </div>
-          <span
+          {adm && adm.setAmount > 0 && <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${
               adm?.status === "CONFIRMED"
                 ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40"
@@ -313,7 +313,7 @@ export function StudentDigitalFeeCard({
               : adm && adm.setAmount > 0
               ? `⏳ Admission Pending (${fmt(adm.remaining)} Due)`
               : "⏳ Admission Pending"}
-          </span>
+          </span>}
         </div>
         <h2 className="font-heading mt-1 text-lg font-extrabold">
           {data.student.studentName}
@@ -342,12 +342,12 @@ export function StudentDigitalFeeCard({
         {data.currentRate && (
           <div className="mt-3.5 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-xs">
             <p className="font-bold text-amber-300">
-              Monthly Fee Plan (Effective from {data.currentRate.effectiveFromMonth})
+              Monthly Fee Plan (From {formatMonthTag(data.currentRate.effectiveFromMonth)})
             </p>
             <p className="mt-1 text-slate-100">
               Tuition: <strong>{fmt(data.currentRate.tuitionAmount)}</strong> • Transport:{" "}
               <strong>
-                {data.currentRate.transportAmount
+                {data.currentRate.transportAmount !== null
                   ? fmt(data.currentRate.transportAmount)
                   : "No Transport (Tuition Only)"}
               </strong>{" "}
@@ -431,9 +431,10 @@ export function StudentDigitalFeeCard({
                 const bill = billByMonth.get(m.ym);
                 const isPaid = bill?.status === "PAID";
                 const isPartial = bill?.status === "PARTIAL";
-                const tuition = bill ? bill.tuitionAmount : data.currentRate?.tuitionAmount ?? null;
-                const transport = bill ? bill.transportAmount : data.currentRate?.transportAmount ?? null;
-                const total = bill ? bill.totalAmount : data.currentRate?.totalAmount ?? null;
+                const plan = data.monthlyRates ? data.monthlyRates[m.ym] : data.currentRate;
+                const tuition = bill ? bill.tuitionAmount : plan?.tuitionAmount ?? null;
+                const transport = bill ? bill.transportAmount : plan?.transportAmount ?? null;
+                const total = bill ? bill.totalAmount : plan?.totalAmount ?? null;
                 const paid = bill ? bill.paidAmount : 0;
                 const bal = bill ? bill.dueAmount : 0;
                 return (
@@ -454,7 +455,7 @@ export function StudentDigitalFeeCard({
                       {tuition !== null ? fmt(tuition) : "—"}
                     </td>
                     <td className="px-3 py-2.5 text-right font-medium text-slate-700">
-                      {transport ? fmt(transport) : "—"}
+                      {transport !== null ? fmt(transport) : "—"}
                     </td>
                     <td className="px-3 py-2.5 text-right font-bold text-[#0F2942]">
                       <div>{total !== null ? fmt(total) : "—"}</div>
@@ -481,7 +482,7 @@ export function StudentDigitalFeeCard({
                         </span>
                       ) : (
                         <span className="text-[11px] font-semibold text-slate-400">
-                          Pending
+                          {bill ? "Pending" : plan ? "Not billed" : "Not set"}
                         </span>
                       )}
                     </td>

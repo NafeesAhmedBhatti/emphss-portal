@@ -225,6 +225,14 @@ export async function PATCH(
     }
 
     const teacher = await prisma.$transaction(async tx => {
+      const previous = session.role === "admin" ? await tx.teacher.findUniqueOrThrow({
+        where:{id}, select:{roleSummary:true}
+      }) : null;
+      if (previous && (previous.roleSummary !== roleSummary || data.isActive === false)) {
+        // A changed staff role must never inherit the previous fee grant.
+        await tx.feeRegisterGrant.deleteMany({where:{teacherId:id}});
+        data.pinVersion={increment:1};
+      }
       const saved = await tx.teacher.update({
         where: { id },
         data,

@@ -37,7 +37,7 @@ export async function GET() {
     return response;
   }
 
-  const [student, corrections] = await Promise.all([
+  const [student, corrections, settings] = await Promise.all([
     prisma.student.findUnique({
       where: { id: stuSession.studentId },
     }),
@@ -45,16 +45,14 @@ export async function GET() {
       where: { studentId: stuSession.studentId },
       orderBy: { createdAt: "desc" },
     }),
+    prisma.schoolSettings.findUnique({where:{id:"main"},select:{currentSession:true, feeCardOpen:true}}),
   ]);
 
   if (!student) {
     // Check if this student's ID was deleted with a reason so we can clearly inform them on their device
     const deletedNotice = await prisma.deletedStudentNotice.findFirst({
       where: {
-        OR: [
-          { studentId: stuSession.studentId },
-          { referenceId: stuSession.referenceId },
-        ],
+        studentId: stuSession.studentId,
       },
       orderBy: { deletedAt: "desc" },
     });
@@ -97,7 +95,7 @@ export async function GET() {
   });
 
   const response = privateJson({
-    student: safeStudent,
+    student: safeStudent, settings,
     studentToken: refreshedToken,
     corrections,
   });

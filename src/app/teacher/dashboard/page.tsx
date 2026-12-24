@@ -17,6 +17,7 @@ export default async function TeacherDashboardPage({
 
   const resolvedSearchParams = searchParams ? await searchParams : {};
   const now = new Date();
+  const school = await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true}});
   const isAdminSession = session.role === "admin";
   const isTeacherSession = session.role === "teacher" && Boolean(session.teacherId);
 
@@ -156,6 +157,7 @@ export default async function TeacherDashboardPage({
 
   return (
     <TeacherPortalClient
+      schoolSession={school.currentSession}
       initialTeachers={serializedTeachers}
       students={activeStudents}
       initialPendingStudents={pendingStudents}

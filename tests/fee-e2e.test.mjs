@@ -129,16 +129,25 @@ test("Full E2E: reset -> permissions -> fee setup + bulk -> bill -> partial paym
   assert.equal(previewJson.preview.length, 1);
   assert.equal(previewJson.preview[0].totalFee, 0);
 
+  const notStarted = await api("/api/fees/bills", {
+    method: "POST", cookie: aqibCookie,
+    body: {billingMonth:"2026-11",studentId:"demo_stu_1"}
+  });
+  const untouched = await notStarted.json();
+  assert.equal(untouched.generatedCount,0);
+  assert.equal(untouched.skippedNotSet,1);
   // 4. Generate December bills (1 per student per month)
   const genDec = await api("/api/fees/bills", {
     method: "POST",
     cookie: aqibCookie,
     body: { billingMonth: "2026-12", className: "8th" },
   });
-  assert.equal(genDec.status, 201);
+  assert.equal(genDec.status, 200);
   const decJson = await genDec.json();
   assert.equal(decJson.generatedCount, 2);
-  const aaravDecBill = decJson.bills.find((b) => b.studentId === "demo_stu_1");
+  const decRegister = await api("/api/fees/bills?billingMonth=2026-12", { cookie: aqibCookie });
+  assert.equal(decRegister.status, 200);
+  const aaravDecBill = (await decRegister.json()).bills.find((b) => b.studentId === "demo_stu_1");
   assert.equal(aaravDecBill.totalAmount, 1800);
 
   // Rate change from next month (2027-01 = ₹2,050) + generate Jan bill -> Dec bill MUST stay ₹1,800!
@@ -165,7 +174,7 @@ test("Full E2E: reset -> permissions -> fee setup + bulk -> bill -> partial paym
         body: { billingMonth: "2027-01", studentId: "demo_stu_1" },
       })
     ).status,
-    201
+    200
   );
 
   // Budget before any payment: confirmedFeeCollections MUST be ₹0 (bills do not count as income!)
@@ -244,7 +253,7 @@ test("Full E2E: reset -> permissions -> fee setup + bulk -> bill -> partial paym
 
   const budAfterRev = await (await api("/api/fees/budget", { cookie: adminCookie })).json();
   assert.equal(budAfterRev.totals.confirmedFeeCollections, 1000);
-  assert.equal(budAfterRev.totals.feeReversals, -1000);
+  assert.equal(budAfterRev.totals.feeReversals, 1000); // Positive magnitude deducted once in net collections.
   assert.equal(budAfterRev.totals.netFeeCollections, 0);
   assert.equal(budAfterRev.totals.totalIncome, 25000);
   assert.equal(budAfterRev.totals.netBalance, 20500);

@@ -429,6 +429,9 @@ export async function POST(request: Request) {
     }
 
     await resetRateLimit(rateKey);
+    const settings = await prisma.schoolSettings.findUnique({
+      where: { id: "main" }, select: { currentSession: true, feeCardOpen: true }
+    });
 
     const token = await signStudentToken({
       studentId: student.id,
@@ -439,7 +442,7 @@ export async function POST(request: Request) {
       student.status === "Pending" ? { ...student, photoData: null } : student;
 
     const response = privateJson({
-      student: safeStudent,
+      student: safeStudent, settings,
       studentToken: token,
     });
     response.cookies.set(STUDENT_COOKIE_NAME, token, {

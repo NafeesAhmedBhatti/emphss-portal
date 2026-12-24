@@ -1431,19 +1431,14 @@ export function AdminSettingsClient({
 
             {/* Compact 3-Wing Student of the Year Controls Strip */}
             <div className="space-y-2 border-t border-slate-100 pt-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-wider text-amber-900 uppercase">
-                  <Trophy className="h-3.5 w-3.5 text-amber-600" />
-                  Student of the Year — 3 Wings
-                </p>
-                <Link
-                  href="/admin/awards"
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[11px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
-                >
-                  <span>Manage All</span>
-                  <ArrowRight className="h-3 w-3" />
+              {["Student of the Year", "Teacher of the Year"].map((title, i) => (
+                <Link key={title} href={i ? "/admin/awards?group=teacher" : "/admin/awards"}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-3 text-xs font-bold text-[#0F2942] hover:border-amber-400">
+                  <Trophy className="h-4 w-4 shrink-0 text-amber-600" />{title}
+                  <span className="ml-auto shrink-0 rounded-lg bg-[#0F2942] px-2 py-1.5 text-[11px] text-amber-300">Manage voting ›</span>
                 </Link>
-              </div>
+              ))}
+              <details><summary className="cursor-pointer py-1 text-xs font-bold text-slate-600">Student voting status</summary>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {[
                   {
@@ -1492,7 +1487,7 @@ export function AdminSettingsClient({
                     </Link>
                   );
                 })}
-              </div>
+              </div></details>
             </div>
           </div>
 
