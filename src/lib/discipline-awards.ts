@@ -34,11 +34,15 @@ export const ALL_AWARD_TRACKS: AwardTrack[] = [
 ];
 
 export const SCORING_WEIGHTS = {
-  discipline: 50,
-  academic: 25,
-  studentVote: 15,
-  teacherVote: 10,
+  discipline: 2,
+  voting: 1,
+  teacherPoints: 3,
+  studentPoints: 1,
 } as const;
+
+export function awardMonths(session: string) {
+  return session === "2026-27" ? ["2026-12", "2027-01"] : undefined;
+}
 
 export const RATING_GUIDELINES: Array<{
   score: 1 | 2 | 3 | 4 | 5;
@@ -103,7 +107,7 @@ export const AWARD_TRACKS: Record<
     defaultTitle: "Junior Wing Student of the Year",
     badgeLabel: "Nursery – 3rd",
     description:
-      "Independent 2-round award for Nursery, LKG, UKG, 1st, 2nd & 3rd — 50% Discipline, 25% Academics, 15% Student Votes & 10% Teacher Votes.",
+      "Independent 2-round award for Nursery, LKG, UKG, 1st, 2nd & 3rd — conduct ratings and voting. A student ballot counts once and a teacher ballot counts three times.",
     defaultSampleClass: "3rd (Section A)",
   },
   MIDDLE_4_10: {
@@ -113,7 +117,7 @@ export const AWARD_TRACKS: Record<
     defaultTitle: "Middle Wing Student of the Year",
     badgeLabel: "Class 4th – 10th",
     description:
-      "Independent 2-round award for Class 4th to 10th — 50% Discipline, 25% Academics, 15% Student Votes & 10% Teacher Votes.",
+      "Independent 2-round award for Class 4th to 10th — conduct ratings and voting. A student ballot counts once and a teacher ballot counts three times.",
     defaultSampleClass: "10th",
   },
   SENIOR_11_12: {
@@ -123,7 +127,7 @@ export const AWARD_TRACKS: Record<
     defaultTitle: "Senior Wing Student of the Year",
     badgeLabel: "Class 11th & 12th",
     description:
-      "Independent 2-round Farewell award for Class 11th & 12th — 50% Discipline, 25% Academics, 15% Student Votes & 10% Teacher Votes.",
+      "Independent 2-round Farewell award for Class 11th & 12th — conduct ratings and voting. A student ballot counts once and a teacher ballot counts three times.",
     defaultSampleClass: "12th (Arts)",
   },
 };
@@ -415,8 +419,8 @@ export interface EligibilityOptions {
   officialMonthsByClass?: Map<string, string[]>;
   /** Approved excused months per studentId (medical / exceptional circumstances). */
   excusedMonthsByStudent?: Map<string, number>;
-  /** Published academic percentage (0–100 full float precision) per studentId, or null if unavailable. */
-  academicPctByStudent?: Map<string, number | null>;
+  session?: string;
+
 }
 
 /**
@@ -445,7 +449,9 @@ export function computeClassTop3ByTrack(
   const byStudent = new Map<string, DisciplineRatingRow[]>();
   const byClassMonth = new Map<string, Map<string, Set<string>>>();
 
+  const windowMonths = awardMonths(options?.session ?? "");
   for (const r of ratings) {
+    if (windowMonths && !windowMonths.includes(r.monthKey)) continue;
     const arr = byStudent.get(r.studentId) || [];
     arr.push(r);
     byStudent.set(r.studentId, arr);
@@ -490,7 +496,7 @@ export function computeClassTop3ByTrack(
     // Use provided officialMonthsByClass if present; otherwise count months where >= 50% of active students were rated
     // (fallback to all rated months if a class only has partial ratings so teachers still see preview).
     let officialMonths: string[] = [];
-    const provided = options?.officialMonthsByClass?.get(cls);
+    const provided = windowMonths ?? options?.officialMonthsByClass?.get(cls);
     if (provided && provided.length > 0) {
       officialMonths = Array.from(new Set(provided)).sort();
     } else {
@@ -528,7 +534,7 @@ export function computeClassTop3ByTrack(
         );
         const requiredMonths =
           effectiveDenom > 0 ? Math.max(1, Math.ceil(effectiveDenom * 0.6)) : 1;
-        const academicPct = options?.academicPctByStudent?.get(stu.id) ?? null;
+        const academicPct = null;
         return {
           stu,
           summary,
@@ -546,11 +552,6 @@ export function computeClassTop3ByTrack(
         if (Math.abs(b.summary.precisePct - a.summary.precisePct) > EPS) {
           return b.summary.precisePct - a.summary.precisePct;
         }
-        const aAcad = a.academicPct ?? -1;
-        const bAcad = b.academicPct ?? -1;
-        if (aAcad >= 0 && bAcad >= 0 && Math.abs(bAcad - aAcad) > EPS) {
-          return bAcad - aAcad;
-        }
         if (b.summary.monthsRated !== a.summary.monthsRated) {
           return b.summary.monthsRated - a.summary.monthsRated;
         }
@@ -567,13 +568,9 @@ export function computeClassTop3ByTrack(
         const third = selected[2];
         const sameDisc =
           Math.abs(item.summary.precisePct - third.summary.precisePct) <= EPS;
-        const sameAcad =
-          item.academicPct === null || third.academicPct === null
-            ? true
-            : Math.abs(item.academicPct - third.academicPct) <= EPS;
         const sameMonths =
           item.summary.monthsRated === third.summary.monthsRated;
-        if (sameDisc && sameAcad && sameMonths) {
+        if (sameDisc && sameMonths) {
           selected.push(item);
         } else {
           break;
@@ -646,6 +643,7 @@ export interface CompositeScoreBreakdown {
   studentVotes: number;
   teacherVotes: number;
   totalVotes: number;
+  votePoints: number;
   // Normalized 0..100 components (full floating-point precision)
   disciplinePct: number;
   academicPct: number | null;
@@ -685,29 +683,11 @@ function compareNomineeMerit(
   if (Math.abs(b.disciplinePct - a.disciplinePct) > EPS) {
     return b.disciplinePct - a.disciplinePct;
   }
-  // 3. Higher precise academic percentage (when both have published results)
-  if (
-    a.academicPct !== null &&
-    b.academicPct !== null &&
-    Math.abs(b.academicPct - a.academicPct) > EPS
-  ) {
-    return b.academicPct - a.academicPct;
-  }
-  // 4. Higher precise teacher voting percentage
-  if (Math.abs(b.teacherVotePct - a.teacherVotePct) > EPS) {
-    return b.teacherVotePct - a.teacherVotePct;
-  }
-  // 5. Unresolved tie — NEVER break by roll number, ID, or alphabetical order!
   return 0;
 }
 
-/**
- * Mathematically normalized fair winner calculation:
- * - Discipline Performance: 50%
- * - Academic Performance: 25% (missing published exams are NEVER treated as 0; remaining active weights normalize to 100%)
- * - Student Voting: 15% (normalized 0..100 relative to highest student-voted nominee in round)
- * - Teacher Voting: 10% (normalized 0..100 relative to highest teacher-voted nominee in round — ZERO double-weighting)
- */
+// Ratings retain their 2:1 share against a single pool of weighted votes.
+// Turnout always counts distinct ballots, never points.
 export function scoreAndRankRound(
   nomineeIds: string[],
   votes: Array<{
@@ -746,13 +726,10 @@ export function scoreAndRankRound(
     }
   }
 
-  let maxStuVotes = 0;
-  let maxTchVotes = 0;
+  let maxPoints = 1;
   for (const id of nomineeIds) {
-    const sv = stuVoteCount.get(id) || 0;
-    const tv = tchVoteCount.get(id) || 0;
-    if (sv > maxStuVotes) maxStuVotes = sv;
-    if (tv > maxTchVotes) maxTchVotes = tv;
+    maxPoints = Math.max(maxPoints, (stuVoteCount.get(id) || 0) +
+      (tchVoteCount.get(id) || 0) * SCORING_WEIGHTS.teacherPoints);
   }
 
   const rows: CompositeScoreBreakdown[] = nomineeIds.map((id) => {
@@ -763,42 +740,22 @@ export function scoreAndRankRound(
       academicPct: null,
     };
     const disciplinePct = Math.max(0, Math.min(100, metric.disciplinePct));
-    const academicPct =
-      metric.academicPct !== null && metric.academicPct !== undefined
-        ? Math.max(0, Math.min(100, metric.academicPct))
-        : null;
-
-    const studentVotePct = maxStuVotes > 0 ? (sv / maxStuVotes) * 100 : 0;
-    const teacherVotePct = maxTchVotes > 0 ? (tv / maxTchVotes) * 100 : 0;
-
-    const hasAcademic = academicPct !== null;
-    const activeWeightSum =
-      SCORING_WEIGHTS.discipline +
-      (hasAcademic ? SCORING_WEIGHTS.academic : 0) +
-      SCORING_WEIGHTS.studentVote +
-      SCORING_WEIGHTS.teacherVote;
-
-    const disciplineContribution =
-      (disciplinePct * SCORING_WEIGHTS.discipline) / activeWeightSum;
-    const academicContribution = hasAcademic
-      ? (academicPct * SCORING_WEIGHTS.academic) / activeWeightSum
-      : 0;
-    const studentVoteContribution =
-      (studentVotePct * SCORING_WEIGHTS.studentVote) / activeWeightSum;
-    const teacherVoteContribution =
-      (teacherVotePct * SCORING_WEIGHTS.teacherVote) / activeWeightSum;
-
-    const compositeScore =
-      disciplineContribution +
-      academicContribution +
-      studentVoteContribution +
-      teacherVoteContribution;
+    const academicPct = null;
+    const studentVotePct = sv * 100 / maxPoints;
+    const teacherVotePct = tv * SCORING_WEIGHTS.teacherPoints * 100 / maxPoints;
+    const denominator = SCORING_WEIGHTS.discipline + SCORING_WEIGHTS.voting;
+    const disciplineContribution = disciplinePct * SCORING_WEIGHTS.discipline / denominator;
+    const academicContribution = 0;
+    const studentVoteContribution = studentVotePct * SCORING_WEIGHTS.voting / denominator;
+    const teacherVoteContribution = teacherVotePct * SCORING_WEIGHTS.voting / denominator;
+    const compositeScore = disciplineContribution + studentVoteContribution + teacherVoteContribution;
 
     return {
       studentId: id,
       studentVotes: sv,
       teacherVotes: tv,
       totalVotes: sv + tv,
+      votePoints: sv + tv * SCORING_WEIGHTS.teacherPoints,
       disciplinePct,
       academicPct,
       studentVotePct,
@@ -807,7 +764,7 @@ export function scoreAndRankRound(
       academicContribution,
       studentVoteContribution,
       teacherVoteContribution,
-      academicMissingNotPenalized: !hasAcademic,
+      academicMissingNotPenalized: true,
       compositeScore,
       rank: 1,
       tiedWithNext: false,

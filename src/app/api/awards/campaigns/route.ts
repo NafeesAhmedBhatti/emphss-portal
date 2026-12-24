@@ -6,6 +6,7 @@ import { getCachedPublicSettings } from "@/lib/public-settings";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 import {
   ALL_AWARD_TRACKS,
+  awardMonths,
   AWARD_TRACKS,
   SCORING_WEIGHTS,
   canStudentVoteInTrack,
@@ -24,52 +25,9 @@ import {
 
 export const dynamic = "force-dynamic";
 
-async function computePublishedAcademicPctMap(
-  sessionYear: string
-): Promise<Map<string, number | null>> {
-  const awardRolls = await prisma.awardRoll.findMany({
-    where: { session: sessionYear },
-    select: { marksJson: true, maxMarksPerSubject: true },
-  });
-
-  const totals = new Map<string, { obt: number; max: number }>();
-  for (const roll of awardRolls) {
-    try {
-      const parsed = JSON.parse(roll.marksJson || "{}");
-      const maxPerSub = roll.maxMarksPerSubject || 20;
-      for (const [stuId, subjMap] of Object.entries(parsed)) {
-        if (!subjMap || typeof subjMap !== "object") continue;
-        const acc = totals.get(stuId) || { obt: 0, max: 0 };
-        for (const val of Object.values(subjMap as Record<string, unknown>)) {
-          const num = Number(val);
-          if (
-            val !== "" &&
-            val !== null &&
-            val !== undefined &&
-            !Number.isNaN(num)
-          ) {
-            acc.obt += num;
-            acc.max += maxPerSub;
-          }
-        }
-        totals.set(stuId, acc);
-      }
-    } catch {
-      // ignore malformed JSON
-    }
-  }
-
-  const out = new Map<string, number | null>();
-  for (const [stuId, acc] of totals.entries()) {
-    out.set(stuId, acc.max > 0 ? (acc.obt / acc.max) * 100 : null);
-  }
-  return out;
-}
-
 function buildMetricsFromSnapshot(
   snapshot: FrozenCampaignSnapshot | null,
-  fallbackDiscipline: Map<string, number>,
-  fallbackAcademic: Map<string, number | null>
+  fallbackDiscipline: Map<string, number>
 ): Map<string, { disciplinePct: number; academicPct: number | null }> {
   const map = new Map<
     string,
@@ -79,7 +37,7 @@ function buildMetricsFromSnapshot(
     for (const [id, nom] of Object.entries(snapshot.nominees)) {
       map.set(id, {
         disciplinePct: nom.disciplinePct,
-        academicPct: nom.academicPct ?? null,
+        academicPct: null,
       });
     }
   }
@@ -87,7 +45,7 @@ function buildMetricsFromSnapshot(
     if (!map.has(id)) {
       map.set(id, {
         disciplinePct: disc,
-        academicPct: fallbackAcademic.get(id) ?? null,
+        academicPct: null,
       });
     }
   }
@@ -162,11 +120,7 @@ async function handleExpiredCampaignDeadlines(sessionYear: string) {
       continue;
     }
 
-    const metricsMap = buildMetricsFromSnapshot(
-      snapshot,
-      new Map(),
-      new Map()
-    );
+    const metricsMap = buildMetricsFromSnapshot(snapshot, new Map());
     const evalRes = scoreAndRankRound(nomineeIds, votes, metricsMap);
 
     if (isR1) {
@@ -385,7 +339,6 @@ export async function GET(request: Request) {
     activeTeachersCount,
     allSessionRatings,
     allSessionVotes,
-    academicPctByStudent,
     monthLocks,
     exceptions,
     auditLogs,
@@ -410,7 +363,7 @@ export async function GET(request: Request) {
     }),
     prisma.teacher.count({ where: { isActive: true } }),
     prisma.studentDisciplineRating.findMany({
-      where: { session: activeSession },
+      where: { session: activeSession, monthKey: { in: awardMonths(activeSession) } },
     }),
     prisma.studentOfYearVote.findMany({
       where: { session: activeSession },
@@ -423,7 +376,6 @@ export async function GET(request: Request) {
         nomineeStudentId: true,
       },
     }),
-    manageMode ? computePublishedAcademicPctMap(activeSession) : Promise.resolve(new Map<string, number | null>()),
     manageMode
       ? prisma.disciplineMonthLock.findMany({ where: { session: activeSession } })
       : Promise.resolve([]),
@@ -551,15 +503,7 @@ export async function GET(request: Request) {
         disciplinePct: Number(
           (snap?.disciplinePct ?? sum?.precisePct ?? 0).toFixed(2)
         ),
-        academicPct:
-          snap?.academicPct !== undefined
-            ? snap.academicPct !== null
-              ? Number(snap.academicPct.toFixed(2))
-              : null
-            : academicPctByStudent.get(id) !== null &&
-                academicPctByStudent.get(id) !== undefined
-              ? Number((academicPctByStudent.get(id) as number).toFixed(2))
-              : null,
+        academicPct: null,
         badge: snap?.badge ?? sum?.badge ?? { label: "Good", tone: "amber" as const },
       };
     };
@@ -628,7 +572,7 @@ export async function GET(request: Request) {
       }
 
       const activeRound =
-        status === "ROUND1_OPEN" ? 1 : status === "ROUND2_OPEN" ? 2 : null;
+        activeSession !== settings.currentSession ? null : status === "ROUND1_OPEN" ? 1 : status === "ROUND2_OPEN" ? 2 : null;
       const activeIds =
         activeRound === 1 ? r1Ids : activeRound === 2 ? r2Ids : [];
       const studentEligibleForTrack =
@@ -681,10 +625,10 @@ export async function GET(request: Request) {
       allSessionRatings,
       track,
       {
+        session: activeSession,
         officialMonthsByClass:
           officialMonthsByClass.size > 0 ? officialMonthsByClass : undefined,
         excusedMonthsByStudent,
-        academicPctByStudent,
       }
     );
     const autoQualifiedNominees = classTop3Groups.flatMap((g) =>
@@ -727,11 +671,7 @@ export async function GET(request: Request) {
       minTotalVotes,
     });
 
-    const metricsMap = buildMetricsFromSnapshot(
-      snapshot,
-      disciplinePctByStudent,
-      academicPctByStudent
-    );
+    const metricsMap = buildMetricsFromSnapshot(snapshot, disciplinePctByStudent);
 
     const r1Eval = scoreAndRankRound(r1Ids, r1Votes, metricsMap);
     const r2Eval = scoreAndRankRound(r2Ids, r2Votes, metricsMap);
@@ -882,7 +822,7 @@ export async function POST(request: Request) {
         ? body.title.trim().slice(0, 80)
         : meta.defaultTitle;
 
-    // 1. OPEN ROUND 1 (Freezes nominees, discipline %, academic %, eligible voter count & scoring weights!)
+    // 1. OPEN ROUND 1 (Freezes nominees, discipline %, eligible voter count & scoring weights!)
     if (action === "open_round1") {
       const existingActive = await prisma.studentOfYearCampaign.findFirst({
         where: { session: activeSession, track, isArchived: false },
@@ -901,7 +841,6 @@ export async function POST(request: Request) {
         students,
         activeTeachersCount,
         ratings,
-        academicPctByStudent,
         monthLocks,
         exceptions,
       ] = await Promise.all([
@@ -921,9 +860,8 @@ export async function POST(request: Request) {
         }),
         prisma.teacher.count({ where: { isActive: true } }),
         prisma.studentDisciplineRating.findMany({
-          where: { session: activeSession },
+          where: { session: activeSession, monthKey: { in: awardMonths(activeSession) } },
         }),
-        computePublishedAcademicPctMap(activeSession),
         prisma.disciplineMonthLock.findMany({
           where: { session: activeSession },
         }),
@@ -952,10 +890,10 @@ export async function POST(request: Request) {
       }));
 
       const classGroups = computeClassTop3ByTrack(cleanStudents, ratings, track, {
+        session: activeSession,
         officialMonthsByClass:
           officialMonthsByClass.size > 0 ? officialMonthsByClass : undefined,
         excusedMonthsByStudent,
-        academicPctByStudent,
       });
 
       const qualifiedNominees = classGroups.flatMap((g) => g.top3);
@@ -1011,7 +949,7 @@ export async function POST(request: Request) {
               status: "ROUND1_OPEN",
               round1ClosesAt: closesAt,
               allowTeacherVotes,
-              teacherVoteWeight: 1,
+              teacherVoteWeight: SCORING_WEIGHTS.teacherPoints,
               minParticipationPct,
               minTotalVotes,
               frozenEligibleVoters: eligibleVotersCount,
@@ -1029,7 +967,7 @@ export async function POST(request: Request) {
               status: "ROUND1_OPEN",
               round1ClosesAt: closesAt,
               allowTeacherVotes,
-              teacherVoteWeight: 1,
+              teacherVoteWeight: SCORING_WEIGHTS.teacherPoints,
               minParticipationPct,
               minTotalVotes,
               frozenEligibleVoters: eligibleVotersCount,
@@ -1213,7 +1151,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const metricsMap = buildMetricsFromSnapshot(snapshot, new Map(), new Map());
+      const metricsMap = buildMetricsFromSnapshot(snapshot, new Map());
       const evalRes = scoreAndRankRound(nomineeIds, votes, metricsMap);
       const top3Ids = evalRes.ranked.slice(0, 3).map((r) => r.studentId);
 
@@ -1414,7 +1352,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const metricsMap = buildMetricsFromSnapshot(snapshot, new Map(), new Map());
+      const metricsMap = buildMetricsFromSnapshot(snapshot, new Map());
       const evalRes = scoreAndRankRound(finalistIds, votes, metricsMap);
       const winnerId = evalRes.unresolvedTieAtTop
         ? null

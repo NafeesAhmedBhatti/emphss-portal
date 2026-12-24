@@ -1,3 +1,5 @@
+import { saveTeaching } from "@/lib/teacher-award-store";
+import { AwardError } from "@/lib/teacher-awards";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -297,29 +299,33 @@ export async function POST(request: Request) {
       const teacherCode = `EMPHSS-T${String(nextNum).padStart(2, "0")}`;
 
       try {
-        teacher = await prisma.teacher.create({
-          data: {
-            teacherCode,
-            fullName,
-            fatherName,
-            motherName,
-            address,
-            mobileNumber,
-            qualification,
-            classesTaught,
-            formTeacherClass:
-              formTeacherClass && formTeacherClass !== "None"
-                ? formTeacherClass
-                : null,
-            subjects,
-            roleSummary,
-            photoData: storedPhoto,
-            pinHash,
-            enrollmentCodeHash,
-            enrollmentCodeExpiresAt,
-            isActive: true,
-          },
-          select: SAFE_TEACHER_SELECT,
+        teacher = await prisma.$transaction(async tx => {
+          const saved = await tx.teacher.create({
+            data: {
+              teacherCode,
+              fullName,
+              fatherName,
+              motherName,
+              address,
+              mobileNumber,
+              qualification,
+              classesTaught,
+              formTeacherClass:
+                formTeacherClass && formTeacherClass !== "None"
+                  ? formTeacherClass
+                  : null,
+              subjects,
+              roleSummary,
+              photoData: storedPhoto,
+              pinHash,
+              enrollmentCodeHash,
+              enrollmentCodeExpiresAt,
+              isActive: true,
+            },
+            select: SAFE_TEACHER_SELECT,
+          });
+          await saveTeaching(tx, saved, body.teaching, body.teachingSession);
+          return saved;
         });
         break;
       } catch (err: unknown) {
@@ -379,6 +385,7 @@ export async function POST(request: Request) {
 
     return response;
   } catch (error) {
+    if (error instanceof AwardError) return privateJson({ error: error.message }, { status: 409 });
     console.error("Create teacher error:", error);
     return privateJson(
       { error: "Unable to save teacher profile. Please try again." },

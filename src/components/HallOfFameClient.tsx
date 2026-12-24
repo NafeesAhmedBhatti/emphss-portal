@@ -1,5 +1,6 @@
 "use client";
 
+import { TeacherAwards } from "@/components/TeacherAwards";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
@@ -106,6 +107,8 @@ export function HallOfFameClient() {
   const [loading, setLoading] = useState(true);
   const [annualPublished, setAnnualPublished] = useState(false);
   const [hasBoardResults, setHasBoardResults] = useState<boolean | null>(null);
+  const [showTeachers,setShowTeachers]=useState(false);
+  const [showStudents,setShowStudents]=useState(false);
   const [hasCrownedSoty, setHasCrownedSoty] = useState(false);
   const [overallToppers, setOverallToppers] = useState<TopperEntry[]>([]);
   const [classGroups, setClassGroups] = useState<ClassToppersGroup[]>([]);
@@ -183,13 +186,13 @@ export function HallOfFameClient() {
     !loading &&
     hasBoardResults === false &&
     !hasAnnualToppers &&
-    !hasCrownedSoty;
+    !hasCrownedSoty && !showTeachers && !showStudents;
 
   // Load community wishes ONLY when published results/winners are active
   useEffect(() => {
     if (!hasAnyCelebration) return;
     let active = true;
-    setWishesLoading(true);
+    const timer = setTimeout(() => setWishesLoading(true), 0);
     const isDemo =
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).get("demo") === "1";
@@ -207,10 +210,12 @@ export function HallOfFameClient() {
       })
       .catch(() => {})
       .finally(() => {
+        clearTimeout(timer);
         if (active) setWishesLoading(false);
       });
 
     return () => {
+      clearTimeout(timer);
       active = false;
     };
   }, [hasAnyCelebration, session]);
@@ -290,7 +295,8 @@ export function HallOfFameClient() {
 
   const quickJumpLinks = useMemo(() => {
     const items: Array<{ href: string; label: string }> = [];
-    if (hasCrownedSoty) items.push({ href: "#voting", label: "Student of Year" });
+    if(showTeachers)items.push({href:"#teacher-awards",label:"Teacher of the Year"});
+    if (showStudents || hasCrownedSoty) items.push({ href: "#voting", label: "Student of the Year" });
     if (hasBoardResults) items.push({ href: "#board-results", label: "Board Results" });
     if (hasAnnualToppers) {
       items.push({ href: "#school-toppers", label: "School Toppers" });
@@ -303,7 +309,7 @@ export function HallOfFameClient() {
       });
     }
     return items;
-  }, [hasCrownedSoty, hasBoardResults, hasAnnualToppers, hasAnyCelebration, wishesCount]);
+  }, [showTeachers, showStudents, hasCrownedSoty, hasBoardResults, hasAnnualToppers, hasAnyCelebration, wishesCount]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 pb-14 sm:space-y-6">
@@ -420,7 +426,8 @@ export function HallOfFameClient() {
       )}
 
       {/* 1. VIP Student of the Year (Gleaming Royal Ivory & Gold Showcase — Distinct From Navy Cards!) */}
-      <HallOfFameVotingArena onHasCrownedChange={setHasCrownedSoty} />
+      <TeacherAwards session={selectedSession} onVisibility={setShowTeachers} />
+      <HallOfFameVotingArena onHasCrownedChange={setHasCrownedSoty} key={selectedSession} requestedSession={selectedSession} onVisibility={setShowStudents} />
 
       {/* 2. Unified JKBOSE Board Results Card (10th, 11th & 12th — ONLY published classes appear!) */}
       <div id="board-results" className="scroll-mt-24">

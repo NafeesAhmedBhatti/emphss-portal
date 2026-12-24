@@ -1,3 +1,4 @@
+import { readSeason, writeSeason } from "@/lib/teacher-award-store";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import {
@@ -423,7 +424,7 @@ export async function POST(request: Request) {
         ? null
         : existingRoll?.publishedAt ?? null;
 
-    const saved = await prisma.awardRoll.upsert({
+    const save = (db: Pick<typeof prisma, "awardRoll">) => db.awardRoll.upsert({
       where: {
         className_examName_session: {
           className,
@@ -453,6 +454,18 @@ export async function POST(request: Request) {
         publishedAt: nextPublishedAt,
       },
     });
+
+    // The first release fixes teaching credit even after a correction or republication.
+    const saved = publishAction === "publish" ? await prisma.$transaction(async tx => {
+      const state = await readSeason(tx, currentSession, "edit");
+      const result = await save(tx);
+      const first = (state.firstPublished ??= {});
+      if (!first[result.id]) {
+        first[result.id] = (existingRoll?.publishedAt ?? new Date()).toISOString();
+        await writeSeason(tx, currentSession, state);
+      }
+      return result;
+    }) : await save(prisma);
 
     if (publishAction === "publish" && !existingRoll?.isPublished) {
       createNotificationAndDispatchPush({

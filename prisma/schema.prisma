@@ -668,7 +668,7 @@ model StudentOfYearCampaign {
   round1ClosesAt         DateTime?
   round2ClosesAt         DateTime?
   allowTeacherVotes      Boolean   @default(true)
-  teacherVoteWeight      Int       @default(1) // Teacher votes normalized separately as 10% bucket (no double-weighting)
+  teacherVoteWeight      Int       @default(1) // New campaigns explicitly set 3
   minParticipationPct    Int       @default(25)
   minTotalVotes          Int       @default(15)
   frozenEligibleVoters   Int       @default(0)
@@ -857,4 +857,24 @@ model HallOfFameWish {
   createdAt  DateTime @default(now())
 
   @@index([session, isHidden, createdAt])
+}
+
+// Private session configuration, dated teaching assignments and frozen slates.
+model TeacherAwardSeason {
+  session   String   @id
+  state     Json
+  updatedAt DateTime @updatedAt
+}
+
+model TeacherAwardVote {
+  session   String
+  round     Int
+  wing      String
+  voter     String
+  teacherId String
+  createdAt DateTime @default(now())
+
+  @@id([session, round, voter, wing])
+  @@unique([session, round, voter, teacherId])
+  @@index([session, round, wing, teacherId])
 }

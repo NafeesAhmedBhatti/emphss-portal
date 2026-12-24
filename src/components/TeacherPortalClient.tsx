@@ -1,5 +1,7 @@
 "use client";
 
+import { TeachingFields } from "@/components/TeacherAwards";
+import type { Assignment } from "@/lib/teacher-awards";
 import { useDirectoryBatch } from "./useDirectoryBatch";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -450,6 +452,7 @@ export function TeacherPortalClient({
     ...EMPTY_FORM,
     mobileNumber: pendingMobile,
   }));
+  const [mapping, setMapping] = useState<{rows:Assignment[];session?:string}>();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [creatingNew, setCreatingNew] = useState<boolean>(false);
   const [classesDropdownOpen, setClassesDropdownOpen] = useState(false);
@@ -928,6 +931,7 @@ export function TeacherPortalClient({
   }
 
   function startEdit(teacher: TeacherRecord) {
+    setMapping(undefined);
     setEditingId(teacher.id);
     setActiveTab("profile");
     setError("");
@@ -1035,6 +1039,8 @@ export function TeacherPortalClient({
         mobileNumber: form.mobileNumber.replace(/\D/g, ""),
         qualification: form.qualification.trim(),
         classesTaught: effectiveClasses,
+        teaching: mapping?.rows.filter(r=>form.selectedClasses.some(c=>c===r.className || r.className.startsWith(c+" ("))),
+        teachingSession: mapping?.session,
         formTeacherClass: form.formTeacherClass,
         subjects: effectiveSubjects,
         roleSummary: effectiveRole,
@@ -2294,6 +2300,7 @@ export function TeacherPortalClient({
                             onClick={() => {
                               setEditingId(null);
                               setForm(EMPTY_FORM);
+                              setMapping(undefined);
                               setCreatingNew(true);
                               setError("");
                               setSuccess("");
@@ -3181,6 +3188,7 @@ export function TeacherPortalClient({
                   )}
                 </div>
 
+                <TeachingFields key={editingId || "new"} id={editingId} classes={form.selectedClasses} onChange={setMapping}/>
                 {!editingId && hasPendingPin ? (
                   <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />

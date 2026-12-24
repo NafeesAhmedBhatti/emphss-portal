@@ -348,6 +348,7 @@ export function computeTeachersPerformance(params: {
   awardRolls: PerformanceAwardRollInput[];
   billingMonth: string;
   currentSession: string;
+  subjectOwner?: (rollId: string, subject: string) => string | undefined;
 }): {
   teachers: TeacherPerformanceSummary[];
   overview: SchoolPerformanceOverview;
@@ -492,7 +493,7 @@ export function computeTeachersPerformance(params: {
 
     for (const roll of parsedRolls) {
       if (
-        !doesTeacherTeachClass(
+        !params.subjectOwner && !doesTeacherTeachClass(
           teacher.classesTaught,
           teacher.formTeacherClass,
           roll.className
@@ -504,8 +505,9 @@ export function computeTeachersPerformance(params: {
       const rollSubjects = roll.subjects.length > 0 ? roll.subjects : [];
       for (const rollSubj of rollSubjects) {
         const canonRollSubj = canonicalizeAwardSubject(rollSubj);
-        const teachesThisSubject =
-          normSubjects.length === 0
+        const teachesThisSubject = params.subjectOwner
+          ? params.subjectOwner(roll.id, rollSubj) === teacher.id
+          : normSubjects.length === 0
             ? teacher.formTeacherClass === roll.className
             : normSubjects.includes(canonRollSubj);
 
@@ -528,7 +530,7 @@ export function computeTeachersPerformance(params: {
           }
 
           const numeric = Number(rawVal);
-          if (!Number.isFinite(numeric)) continue;
+          if (!Number.isFinite(numeric) || numeric < 0 || numeric > roll.maxMarks) continue;
 
           appeared += 1;
           sumScore += numeric;

@@ -77,8 +77,10 @@ function formatCountdown(iso?: string | null): string {
  * - ZERO live vote counts or private scores exposed to voters (100% confidential & fair).
  */
 export function HallOfFameVotingArena({
-  onHasCrownedChange,
+  onHasCrownedChange, onVisibility, requestedSession="",
 }: {
+  requestedSession?: string;
+  onVisibility?: (visible:boolean)=>void;
   onHasCrownedChange?: (hasCrowned: boolean) => void;
 } = {}) {
   const [sessionYear, setSessionYear] = useState("2026-27");
@@ -100,6 +102,7 @@ export function HallOfFameVotingArena({
     nominee: SafeNomineeCard;
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [feedbackWing, setFeedbackWing] = useState<AwardTrack>();
   const [voteFeedback, setVoteFeedback] = useState<{
     type: "ok" | "err";
     text: string;
@@ -124,7 +127,7 @@ export function HallOfFameVotingArena({
         typeof window !== "undefined" &&
         new URLSearchParams(window.location.search).get("demo") === "1";
       const res = await fetch(
-        isDemo ? "/api/awards/campaigns?demo=1" : "/api/awards/campaigns",
+        isDemo ? "/api/awards/campaigns?demo=1" : "/api/awards/campaigns?session="+encodeURIComponent(requestedSession),
         {
           cache: "no-store",
           headers: getStudentHeaders(),
@@ -139,7 +142,7 @@ export function HallOfFameVotingArena({
     } finally {
       setLoaded(true);
     }
-  }, []);
+  }, [requestedSession]);
 
   useEffect(() => {
     void loadData();
@@ -147,6 +150,7 @@ export function HallOfFameVotingArena({
 
   async function handleConfirmVote() {
     if (!confirmTarget) return;
+    setFeedbackWing(confirmTarget.track);
     setSubmitting(true);
     setVoteFeedback(null);
     try {
@@ -158,6 +162,8 @@ export function HallOfFameVotingArena({
         },
         body: JSON.stringify({
           track: confirmTarget.track,
+          round: confirmTarget.round,
+          session: sessionYear,
           nomineeStudentId: confirmTarget.nominee.id,
         }),
       });
@@ -206,6 +212,7 @@ export function HallOfFameVotingArena({
     [tracks, viewerRole]
   );
 
+  useEffect(()=>{ onVisibility?.(crownedTracks.length+liveVotingTracks.length>0); },[onVisibility,crownedTracks.length,liveVotingTracks.length]);
   if (!loaded || (crownedTracks.length === 0 && liveVotingTracks.length === 0)) {
     return null;
   }
@@ -389,8 +396,8 @@ export function HallOfFameVotingArena({
               </h2>
               <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
                 {isFinale
-                  ? "Vote for 1 of the Top 3 Finalists. All votes are confidential and combined fairly with Discipline & Academics."
-                  : "Vote for 1 deserving nominee to advance to the Top 3 Grand Finale. Every student & teacher has 1 confidential vote per wing."}
+                  ? "Vote for 1 of the Top 3 Finalists. Student vote = 1 point. Teacher vote = 3 points."
+                  : "Vote for 1 deserving nominee to advance to the Top 3 Grand Finale. Student vote = 1 point. Teacher vote = 3 points."}
               </p>
 
               {votedNominee && (
@@ -405,7 +412,7 @@ export function HallOfFameVotingArena({
             </div>
 
             <div className="space-y-3 p-3.5 sm:p-5">
-              {voteFeedback && (
+              {voteFeedback && feedbackWing === tr.track && (
                 <div
                   className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${
                     voteFeedback.type === "ok"

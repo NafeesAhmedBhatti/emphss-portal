@@ -15,48 +15,6 @@ import { computeStudentAttendanceSummary } from "@/lib/attendance";
 
 export const dynamic = "force-dynamic";
 
-async function computePublishedAcademicPctMap(
-  sessionYear: string
-): Promise<Map<string, number | null>> {
-  const awardRolls = await prisma.awardRoll.findMany({
-    where: { session: sessionYear },
-    select: { marksJson: true, maxMarksPerSubject: true },
-  });
-
-  const totals = new Map<string, { obt: number; max: number }>();
-  for (const roll of awardRolls) {
-    try {
-      const parsed = JSON.parse(roll.marksJson || "{}");
-      const maxPerSub = roll.maxMarksPerSubject || 20;
-      for (const [stuId, subjMap] of Object.entries(parsed)) {
-        if (!subjMap || typeof subjMap !== "object") continue;
-        const acc = totals.get(stuId) || { obt: 0, max: 0 };
-        for (const val of Object.values(subjMap as Record<string, unknown>)) {
-          const num = Number(val);
-          if (
-            val !== "" &&
-            val !== null &&
-            val !== undefined &&
-            !Number.isNaN(num)
-          ) {
-            acc.obt += num;
-            acc.max += maxPerSub;
-          }
-        }
-        totals.set(stuId, acc);
-      }
-    } catch {
-      // ignore malformed JSON
-    }
-  }
-
-  const out = new Map<string, number | null>();
-  for (const [stuId, acc] of totals.entries()) {
-    out.set(stuId, acc.max > 0 ? (acc.obt / acc.max) * 100 : null);
-  }
-  return out;
-}
-
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const scope = (searchParams.get("scope") || "").trim();
@@ -334,7 +292,6 @@ export async function GET(request: Request) {
       students,
       ratings,
       allMonthKeysRaw,
-      academicPctByStudent,
       monthLocks,
       exceptions,
       recentAudits,
@@ -362,7 +319,6 @@ export async function GET(request: Request) {
         select: { monthKey: true },
         orderBy: { monthKey: "desc" },
       }),
-      computePublishedAcademicPctMap(activeSession),
       prisma.disciplineMonthLock.findMany({
         where: { session: activeSession },
       }),
@@ -404,10 +360,10 @@ export async function GET(request: Request) {
     }));
 
     const classGroups = computeClassTop3ByTrack(cleanStudents, ratings, track, {
+      session: monthFilter === "ALL" ? activeSession : undefined,
       officialMonthsByClass:
         officialMonthsByClass.size > 0 ? officialMonthsByClass : undefined,
       excusedMonthsByStudent,
-      academicPctByStudent,
     }).map((grp) => {
       const classLockedCount = ratings.filter(
         (r) => r.className === grp.className && r.isLocked

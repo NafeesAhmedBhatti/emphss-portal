@@ -1,5 +1,6 @@
 "use client";
 
+import { TeacherAwards } from "@/components/TeacherAwards";
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -317,14 +318,16 @@ export function AdminAwardsCenterClient({
   }, [lbMonth, lbTrack]);
 
   useEffect(() => {
-    void loadCampaigns();
+    const timer = setTimeout(loadCampaigns, 0);
+    return () => clearTimeout(timer);
   }, [loadCampaigns]);
 
   useEffect(() => {
     if (activeTab === "leaderboard") {
-      void loadLeaderboard();
+      const timer = setTimeout(loadLeaderboard, 0);
+      return () => clearTimeout(timer);
     } else if (activeTab === "quiz" && quizLeaders.length === 0) {
-      setQuizLoading(true);
+      const timer = setTimeout(() => setQuizLoading(true), 0);
       fetch("/api/quiz-leaderboard", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
@@ -333,7 +336,8 @@ export function AdminAwardsCenterClient({
           }
         })
         .catch(() => {})
-        .finally(() => setQuizLoading(false));
+        .finally(() => { clearTimeout(timer); setQuizLoading(false); });
+      return () => clearTimeout(timer);
     }
   }, [activeTab, loadLeaderboard, quizLeaders.length]);
 
@@ -422,6 +426,7 @@ export function AdminAwardsCenterClient({
 
   return (
     <div className="space-y-3.5">
+      <TeacherAwards manage />
       {/* Compact Executive Navy Header (Role-Accurate Label!) */}
       <div className="rounded-2xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-3.5 text-white shadow-sm sm:rounded-3xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -432,14 +437,14 @@ export function AdminAwardsCenterClient({
               : `Session ${sessionYear} • Admin Awards Desk`}
           </span>
           <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-slate-200">
-            50% Disc • 25% Acad • 15% Stu • 10% Tch
+            Student vote +1 • Teacher vote +3
           </span>
         </div>
         <h1 className="font-heading mt-1.5 text-lg font-extrabold tracking-tight text-white sm:text-xl">
           Discipline &amp; Student of the Year
         </h1>
         <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
-          Three independent wings (Junior N–3rd, Middle 4th–10th, Senior 11th–12th) with fair normalized scoring and audited archival.
+          {sessionYear === "2026-27" ? "December and January ratings" : "Session ratings"} • Two-thirds conduct, one-third voting points. No exam marks.
         </p>
       </div>
 
@@ -743,11 +748,6 @@ export function AdminAwardsCenterClient({
                                 <span className="text-emerald-700">
                                   Disc {n.disciplinePct.toFixed(1)}%
                                 </span>
-                                <span className="ml-1.5 text-slate-500">
-                                  {n.academicPct !== null
-                                    ? `Acad ${n.academicPct.toFixed(1)}%`
-                                    : "Acad N/A"}
-                                </span>
                               </div>
                             </div>
                           ))}
@@ -825,12 +825,7 @@ export function AdminAwardsCenterClient({
                               Disc: {row.disciplinePct.toFixed(1)}% (+
                               {row.disciplineContribution.toFixed(1)})
                             </span>
-                            <span>
-                              Acad:{" "}
-                              {row.academicPct !== null
-                                ? `${row.academicPct.toFixed(1)}% (+${row.academicContribution.toFixed(1)})`
-                                : "N/A (scaled)"}
-                            </span>
+                            <span>{row.votePoints} vote points</span>
                             <span>
                               Stu: {row.studentVotes} (+
                               {row.studentVoteContribution.toFixed(1)})
@@ -855,7 +850,7 @@ export function AdminAwardsCenterClient({
                         Unresolved Exact Merit Tie — Documented Review Required
                       </p>
                       <p className="text-[11px] text-amber-900">
-                        Candidates remain tied after Discipline %, Academic %, and Teacher Voting %. Select the verified candidate and document the review reason:
+                        Candidates remain tied after conduct ratings and weighted votes. Select the verified candidate and document the review reason:
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {activeWingData.tiedStudents.map((ts) => (
@@ -1373,11 +1368,7 @@ export function AdminAwardsCenterClient({
                               <Award className="h-2.5 w-2.5" />
                               {stu.disciplinePct}%
                             </span>
-                            <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-200">
-                              {stu.academicPct !== null
-                                ? `${stu.academicPct}%`
-                                : "—"}
-                            </span>
+                            <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-200">{stu.monthsRated} months</span>
                           </div>
                         </div>
                       ))}

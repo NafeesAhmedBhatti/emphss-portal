@@ -1,3 +1,5 @@
+import { saveTeaching } from "@/lib/teacher-award-store";
+import { AwardError } from "@/lib/teacher-awards";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -222,14 +224,18 @@ export async function PATCH(
       data.enrollmentCodeExpiresAt = null;
     }
 
-    const teacher = await prisma.teacher.update({
-      where: { id },
-      data,
-      select: {
-        ...SAFE_TEACHER_SELECT,
-        pinHash: true,
-        pinVersion: true,
-      },
+    const teacher = await prisma.$transaction(async tx => {
+      const saved = await tx.teacher.update({
+        where: { id },
+        data,
+        select: {
+          ...SAFE_TEACHER_SELECT,
+          pinHash: true,
+          pinVersion: true,
+        },
+      });
+      await saveTeaching(tx, saved, saved.isActive ? body.teaching : [], body.teachingSession);
+      return saved;
     });
 
     const { pinHash, pinVersion, ...rest } = teacher;
@@ -256,6 +262,7 @@ export async function PATCH(
 
     return response;
   } catch (error) {
+    if (error instanceof AwardError) return privateJson({ error: error.message }, { status: 409 });
     console.error("Update teacher error:", error);
     return privateJson(
       { error: "Unable to update teacher profile." },

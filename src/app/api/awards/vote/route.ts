@@ -4,6 +4,7 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { getCachedPublicSettings } from "@/lib/public-settings";
 import {
+  SCORING_WEIGHTS,
   canStudentVoteInTrack,
   isValidAwardTrack,
   parseStringArrayJson,
@@ -111,6 +112,10 @@ export async function POST(request: Request) {
       }
 
       const round = camp.status === "ROUND1_OPEN" ? 1 : 2;
+      if ((body.round !== undefined && body.round !== round) ||
+          (body.session !== undefined && body.session !== activeSession)) {
+        return { ok: false as const, status: 409, error: "The round changed. Refresh before voting." };
+      }
       const closesAt = round === 1 ? camp.round1ClosesAt : camp.round2ClosesAt;
       if (closesAt && closesAt <= new Date()) {
         return {
@@ -149,7 +154,6 @@ export async function POST(request: Request) {
         };
       }
 
-      // Every vote is recorded with weight = 1 (Student Voting = 15% normalized, Teacher Voting = 10% normalized — zero double-weighting!)
       await tx.studentOfYearVote.create({
         data: {
           campaignId: camp.id,
@@ -159,7 +163,7 @@ export async function POST(request: Request) {
           voterType: voterType!,
           voterId: voterId!,
           nomineeStudentId,
-          weight: 1,
+          weight: voterType === "TEACHER" ? SCORING_WEIGHTS.teacherPoints : SCORING_WEIGHTS.studentPoints,
         },
       });
 

@@ -117,7 +117,7 @@ test("enforces explicit 4-criteria discipline validation and mandatory remarks f
   assert.equal(good.normalized?.totalScore, 18);
 });
 
-test("computes mathematically normalized fair scoring (50% Disc, 25% Acad, 15% Stu, 10% Tch) and prevents popularity alone from winning", () => {
+test("computes mathematically normalized fair scoring (2 parts conduct, 1 part voting points) and prevents popularity alone from winning", () => {
   // Merit Student: 95% Discipline, 92% Academic, 10 Student Votes (50% of max), 4 Teacher Votes (100% of max)
   // Popular Student: 60% Discipline, 65% Academic, 20 Student Votes (100% of max), 0 Teacher Votes (0% of max)
   const metrics = new Map([
@@ -144,11 +144,10 @@ test("computes mathematically normalized fair scoring (50% Disc, 25% Acad, 15% S
   assert.equal(res.ranked[0].studentId, "merit");
   assert.equal(res.unresolvedTieAtTop, false);
 
-  // Exact math check:
-  // merit = 0.50*95 (47.5) + 0.25*92 (23.0) + 0.15*50 (7.5) + 0.10*100 (10.0) = 88.00
-  // popular = 0.50*60 (30.0) + 0.25*65 (16.25) + 0.15*100 (15.0) + 0.10*0 (0.0) = 61.25
-  assert.ok(Math.abs(res.ranked[0].compositeScore - 88.0) < 1e-6);
-  assert.ok(Math.abs(res.ranked[1].compositeScore - 61.25) < 1e-6);
+  assert.equal(res.ranked[0].votePoints, 22);
+  assert.equal(res.totalUniqueVotes, 34);
+  assert.ok(Math.abs(res.ranked[0].compositeScore - 290/3) < 1e-6);
+  assert.ok(Math.abs(res.ranked[1].compositeScore - (120 + 2000/22)/3) < 1e-6);
 });
 
 test("never treats missing published academic results as zero — scales active weights fairly to 100%", () => {
@@ -168,8 +167,8 @@ test("never treats missing published academic results as zero — scales active 
   assert.ok(Math.abs(res.ranked[0].compositeScore - 7000 / 75) < 1e-6);
 });
 
-test("enforces exact tie-breaking hierarchy (Discipline -> Academic -> Teacher Votes) and flags unresolved ties instead of using roll/ID/alphabet", () => {
-  // Case A: Identical composite score, broken by higher precise Discipline %
+test("enforces exact tie-breaking hierarchy (Combined -> Discipline) and flags unresolved ties instead of using roll/ID/alphabet", () => {
+  // Case A: Academics do not affect rankings
   const metricsA = new Map([
     ["a_first_alpha", { disciplinePct: 80, academicPct: 100 }], // 40 + 25 = 65
     ["z_last_alpha", { disciplinePct: 90, academicPct: 80 }], // 45 + 20 = 65
@@ -316,4 +315,20 @@ test("computeDisciplineSummary preserves full floating-point precision", () => {
   assert.equal(sum.hasRatings, true);
   assert.equal(sum.precisePct, 90);
   assert.equal(sum.badge.label, "Exemplary");
+});
+
+
+test("one teacher equals three students even when exam scores differ",()=>{
+ const votes=["TEACHER","STUDENT","STUDENT","STUDENT"].map((v,i)=>({voterType:v,nomineeStudentId:i?"b":"a"}));
+ const result=scoreAndRankRound(["a","b"],votes,new Map([["a",{disciplinePct:90,academicPct:0}],["b",{disciplinePct:90,academicPct:100}]]));
+ assert.equal(result.unresolvedTieAtTop,true);
+ assert.equal(result.totalUniqueVotes,4);
+ assert.deepEqual(result.ranked.map(r=>r.votePoints),[3,3])
+});
+test("launch student shortlist only takes December and January conduct",()=>{
+ const students=[{id:"s",studentName:"A",currentClass:"5th"}];
+ const ratings=["2026-11","2026-12","2027-01","2027-02"].map((monthKey,i)=>({studentId:"s",className:"5th",monthKey,uniform:5,behavior:5,discipline:5,regularity:5,totalScore:i===1||i===2?20:4}));
+ const group=computeClassTop3ByTrack(students,ratings,"MIDDLE_4_10",{session:"2026-27"}).find(g=>g.className==="5th");
+ assert.equal(group.top3[0].monthsRated,2);
+ assert.equal(group.top3[0].preciseDisciplinePct,100)
 });
