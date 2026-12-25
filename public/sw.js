@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v141 (Collision-Proof Receipt Allocator + Reliable Multi-Month Confirm Payment)
-const SW_VERSION = "emphss-pwa-v141";
-const STATIC_CACHE = "emphss-static-v141";
+// EMPHSS Official PWA & Push Service Worker — Version v142 (Auto-Fit Fee Receipt Header — Zero Logo Overlap)
+const SW_VERSION = "emphss-pwa-v142";
+const STATIC_CACHE = "emphss-static-v142";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

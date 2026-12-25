@@ -280,23 +280,41 @@ export async function downloadFeeReceiptPng(
       logo.onerror = () => rej();
       logo.src = "/emphss-crest-v3.png?v=5";
     });
-    ctx.drawImage(logo, 48, 43, 92, 92);
+    ctx.drawImage(logo, 46, 46, 86, 86);
   } catch {
     // fallback cleanly without logo if offline
   }
 
+  // Safe text zone strictly to the right of the crest (logo ends at x=132, right gold border at x=870)
+  const headerTextLeft = 150;
+  const headerTextRight = 852;
+  const headerTextMaxW = headerTextRight - headerTextLeft; // 702px
+  const headerCenterX = (headerTextLeft + headerTextRight) / 2; // 501px
+  const schoolTitle = "ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI";
+
+  // Auto-fit font size so school name stays on ONE clean line and NEVER overlaps the logo or right border on any OS/device
+  let titleFontSize = 19.5;
+  ctx.font = `bold ${titleFontSize}px Georgia, serif`;
+  while (ctx.measureText(schoolTitle).width > headerTextMaxW && titleFontSize > 13.5) {
+    titleFontSize -= 0.5;
+    ctx.font = `bold ${titleFontSize}px Georgia, serif`;
+  }
+
   ctx.fillStyle = "#FCD34D";
-  ctx.font = "bold 20.5px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText(
-    "ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI",
-    492,
-    80
-  );
+  ctx.fillText(schoolTitle, headerCenterX, 82, headerTextMaxW);
+
+  // Subtle gold divider rule under school title
+  ctx.strokeStyle = "rgba(252, 211, 77, 0.35)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(headerCenterX - 140, 95);
+  ctx.lineTo(headerCenterX + 140, 95);
+  ctx.stroke();
 
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 15px Arial, sans-serif";
-  ctx.fillText("OFFICIAL FEE RECEIPT", 492, 116);
+  ctx.font = "bold 14.5px Arial, sans-serif";
+  ctx.fillText("OFFICIAL FEE RECEIPT", headerCenterX, 118);
 
   // Receipt No + Status Pill
   const cleanReceiptNo = String(p.receiptNo || "—").split("/")[0];
