@@ -542,9 +542,9 @@ export function AdminShell({
         onClose={() => setDrawerStudentId(null)}
       />
 
-      {/* Full-Width Edge-to-Edge Admin Layout (Left Sidebar Flush Left + Full Content) */}
+      {/* Full-Width Edge-to-Edge Admin Layout (Royal Navy Connected-Cutout Glassy Sidebar + Seamless #F8FAFC Canvas) */}
       <div className="flex w-full items-start">
-        <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 md:flex">
+        <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-60 shrink-0 flex-col justify-between overflow-x-hidden overflow-y-auto bg-gradient-to-b from-[#0F2942] via-[#0C2238] to-[#081726] py-5 pl-3 pr-0 text-white shadow-[inset_-1px_0_0_rgba(255,255,255,0.06)] md:flex">
           <nav
             ref={sidebarNavRef}
             onMouseLeave={() =>
@@ -552,7 +552,7 @@ export function AdminShell({
             }
             className="relative space-y-4"
           >
-            {/* Reel-Style Magnetic Sliding Hover Pill */}
+            {/* Reel-Style Glassy Sliding Magnetic Hover Pill */}
             <div
               aria-hidden="true"
               style={{
@@ -562,11 +562,11 @@ export function AdminShell({
                 transition:
                   "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms ease, opacity 180ms ease",
               }}
-              className="pointer-events-none absolute inset-x-0 top-0 z-0 rounded-xl border-l-[3px] border-amber-500 bg-gradient-to-r from-[#0F2942]/[0.09] via-amber-400/[0.12] to-transparent shadow-[inset_0_0_0_1px_rgba(15,41,66,0.06)]"
+              className="pointer-events-none absolute left-0 right-3 top-0 z-0 rounded-xl border-l-[3px] border-amber-400 bg-white/[0.11] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-6px_rgba(0,0,0,0.35)] backdrop-blur-md"
             />
             {NAV_GROUPS.map((group) => (
               <div key={group.title} className="relative z-10 space-y-1">
-                <p className="mb-1.5 px-3 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">
+                <p className="mb-1.5 px-3 text-[10px] font-extrabold tracking-widest text-slate-400/90 uppercase">
                   {group.title}
                 </p>
                 {group.items.map((item) => {
@@ -596,20 +596,24 @@ export function AdminShell({
                         setShowDeveloperProfile(false);
                         setMobileMenuOpen(false);
                       }}
-                      className={`group relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-bold transition-all duration-200 active:scale-[0.98] ${
+                      className={`group relative flex items-center gap-2.5 py-2.5 pl-3.5 text-[13px] font-bold transition-colors duration-200 ${
                         active
-                          ? "bg-[#0F2942] text-amber-300 shadow-sm ring-1 ring-amber-400/25"
-                          : "text-slate-600 hover:text-[#0F2942]"
+                          ? "admin-nav-cutout z-20 pr-4 font-extrabold text-[#0F2942]"
+                          : "mr-3 rounded-xl pr-3 text-slate-200/90 hover:text-white active:scale-[0.98]"
                       }`}
                     >
                       <Icon
                         className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
                           active
-                            ? "text-amber-400"
-                            : "text-slate-400 group-hover:scale-110 group-hover:text-amber-600"
+                            ? "text-amber-600"
+                            : "text-slate-400 group-hover:scale-110 group-hover:text-amber-300"
                         }`}
                       />
-                      <span className="truncate transition-transform duration-200 group-hover:translate-x-0.5">
+                      <span
+                        className={`truncate transition-transform duration-200 ${
+                          active ? "" : "group-hover:translate-x-0.5"
+                        }`}
+                      >
                         {item.label}
                       </span>
                     </Link>
@@ -619,13 +623,13 @@ export function AdminShell({
             ))}
           </nav>
 
-          <div className="mt-6 border-t border-slate-100 pt-3">
+          <div className="mt-6 mr-3 border-t border-white/10 pt-3">
             <Link
               href="/"
               target="_blank"
-              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#0F2942]"
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-300 transition-colors hover:bg-white/10 hover:text-amber-300"
             >
-              <ArrowUpRight className="h-4 w-4 text-amber-600" />
+              <ArrowUpRight className="h-4 w-4 text-amber-400" />
               <span>Open Public Site</span>
             </Link>
           </div>

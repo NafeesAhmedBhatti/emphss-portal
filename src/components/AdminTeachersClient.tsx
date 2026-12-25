@@ -19,6 +19,7 @@ import {
   Phone,
   Search,
   Trash2,
+  Trophy,
   User,
   UserPlus,
   X,
@@ -87,6 +88,9 @@ export function AdminTeachersClient({
   const [viewTab, setViewTab] = useState<"directory" | "performance">(
     "directory"
   );
+  const [inspectPerfTeacherId, setInspectPerfTeacherId] = useState<
+    string | undefined
+  >(undefined);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [idCardTeacher, setIdCardTeacher] = useState<TeacherRecord | null>(
     null
@@ -209,20 +213,20 @@ export function AdminTeachersClient({
           </p>
         </div>
 
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           <Link
             href="/admin/settings?tab=controls#teacher-invite"
-            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-extrabold text-white transition-colors hover:bg-white/20 sm:w-auto"
+            className="inline-flex h-9.5 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 text-xs font-extrabold whitespace-nowrap text-white transition-colors hover:bg-white/20 sm:px-4"
           >
-            <UserPlus className="h-4 w-4 text-amber-300" />
-            Invite New Teacher
+            <UserPlus className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+            <span>Invite Teacher</span>
           </Link>
           <Link
             href="/teacher/dashboard"
-            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:w-auto"
+            className="inline-flex h-9.5 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 text-xs font-extrabold whitespace-nowrap text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:px-4"
           >
-            <User className="h-4 w-4" />
-            Open Teacher Portal
+            <User className="h-3.5 w-3.5 shrink-0" />
+            <span>Teacher Portal</span>
           </Link>
         </div>
       </div>
@@ -240,36 +244,52 @@ export function AdminTeachersClient({
         </div>
       )}
 
-      {/* Faculty Directory / Performance Dashboard Switcher */}
-      <div className="inline-flex w-full rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs sm:w-auto">
-        <button
-          type="button"
-          onClick={() => setViewTab("directory")}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition sm:flex-initial ${
-            viewTab === "directory"
-              ? "bg-[#0F2942] text-white shadow-xs"
-              : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-          }`}
+      {/* Faculty Directory / Performance / Teacher of the Year Bar */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="inline-flex w-full rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs sm:w-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setViewTab("directory");
+              setInspectPerfTeacherId(undefined);
+            }}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold whitespace-nowrap transition sm:flex-initial ${
+              viewTab === "directory"
+                ? "bg-[#0F2942] text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+            }`}
+          >
+            <User className="h-3.5 w-3.5 shrink-0" />
+            <span>Staff Directory ({teachers.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewTab("performance")}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold whitespace-nowrap transition sm:flex-initial ${
+              viewTab === "performance"
+                ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+            }`}
+          >
+            <BarChart3 className="h-3.5 w-3.5 shrink-0" />
+            <span>Performance</span>
+          </button>
+        </div>
+
+        <Link
+          href="/admin/awards?group=teacher"
+          className="inline-flex h-9.5 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 text-xs font-extrabold whitespace-nowrap text-[#0F2942] shadow-2xs transition hover:bg-amber-100"
         >
-          <User className="h-3.5 w-3.5" />
-          Staff Directory ({teachers.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewTab("performance")}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition sm:flex-initial ${
-            viewTab === "performance"
-              ? "bg-[#0F2942] text-amber-300 shadow-xs"
-              : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-          }`}
-        >
-          <BarChart3 className="h-3.5 w-3.5" />
-          Teacher Performance
-        </button>
+          <Trophy className="h-3.5 w-3.5 text-amber-600" />
+          <span>Teacher of the Year &amp; Voting →</span>
+        </Link>
       </div>
 
       {viewTab === "performance" ? (
-        <TeacherPerformanceDashboard mode="manage" />
+        <TeacherPerformanceDashboard
+          mode="manage"
+          initialInspectTeacherId={inspectPerfTeacherId}
+        />
       ) : teachers.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 sm:p-10">
           No teacher profiles registered yet. Teachers can log in on the Teacher
@@ -289,7 +309,7 @@ export function AdminTeachersClient({
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
             {directory.visible.map((t) => {
             const isExpanded = expandedId === t.id;
             const isPrincipal =
@@ -302,10 +322,12 @@ export function AdminTeachersClient({
             return (
               <div
                 key={t.id}
-                className={`flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-3.5 shadow-xs sm:p-4 ${
-                  isPrincipal
-                    ? "border-amber-200/90"
-                    : "border-slate-200"
+                className={`flex flex-col overflow-hidden rounded-2xl border bg-white p-3.5 shadow-xs transition-shadow hover:shadow-sm sm:p-4 ${
+                  isExpanded
+                    ? "border-[#0F2942]/35 ring-1 ring-[#0F2942]/10"
+                    : isPrincipal
+                      ? "border-amber-200/90"
+                      : "border-slate-200"
                 }`}
               >
                 {/* Compact Tap-to-Expand Header Row */}
@@ -369,15 +391,28 @@ export function AdminTeachersClient({
                 {isExpanded && (
                 <div className="mt-3 border-t border-slate-100 pt-3">
                 <div>
-                  {/* 1. Open Portal Quick Link & Contact */}
+                  {/* 1. Open Portal + Performance + Contact */}
                   <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <Link
-                      href={`/teacher/dashboard?teacherId=${t.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-[#163B5E]"
-                    >
-                      <UserPlus className="h-3 w-3" />
-                      Open Portal
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        href={`/teacher/dashboard?teacherId=${t.id}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-[#163B5E]"
+                      >
+                        <UserPlus className="h-3 w-3" />
+                        Open Portal
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInspectPerfTeacherId(t.id);
+                          setViewTab("performance");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+                      >
+                        <BarChart3 className="h-3 w-3" />
+                        Performance
+                      </button>
+                    </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="font-bold text-amber-700">
                         {t.qualification}

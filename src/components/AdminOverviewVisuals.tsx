@@ -19,14 +19,17 @@ import {
 
 type WingKey = "primary" | "pre" | "higher" | "all";
 
-function useInViewOnce(threshold = 0.18) {
+/**
+ * Triggers once the section actually scrolls into the user's viewport.
+ */
+function useInViewOnce(threshold = 0.22) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === "undefined") {
-      const t = window.setTimeout(() => setInView(true), 120);
+      const t = window.setTimeout(() => setInView(true), 140);
       return () => window.clearTimeout(t);
     }
     const observer = new IntersectionObserver(
@@ -36,7 +39,7 @@ function useInViewOnce(threshold = 0.18) {
           observer.disconnect();
         }
       },
-      { threshold }
+      { threshold, rootMargin: "0px 0px -30px 0px" }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -45,33 +48,40 @@ function useInViewOnce(threshold = 0.18) {
   return { ref, inView };
 }
 
-function useCountUp(target: number, active: boolean, durationMs = 850): number {
-  const [display, setDisplay] = useState(0);
+/**
+ * Single shared 60fps requestAnimationFrame 0 -> 1 eased progress scalar.
+ * Drives live count-up numbers + smooth bar/curve/donut animations together with zero jank!
+ */
+function useEasedProgress(
+  active: boolean,
+  durationMs = 950,
+  replayKey = ""
+): number {
+  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    if (!active) return;
-    const end = Math.round(Number(target) || 0);
-    if (end === 0) {
-      setDisplay(0);
+    if (!active) {
+      setProgress(0);
       return;
     }
     let raf = 0;
     const startTs = performance.now();
+    setProgress(0);
     const tick = (now: number) => {
-      const progress = Math.min(1, (now - startTs) / durationMs);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(Math.round(end * eased));
-      if (progress < 1) {
+      const raw = Math.min(1, (now - startTs) / durationMs);
+      const eased = 1 - Math.pow(1 - raw, 3);
+      setProgress(eased);
+      if (raw < 1) {
         raf = requestAnimationFrame(tick);
       } else {
-        setDisplay(end);
+        setProgress(1);
       }
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [target, active, durationMs]);
+  }, [active, durationMs, replayKey]);
 
-  return display;
+  return progress;
 }
 
 export function AdminOverviewKpiGrid({
@@ -97,11 +107,15 @@ export function AdminOverviewKpiGrid({
   totalRatings: number;
   averageRating: number;
 }) {
-  const { ref, inView } = useInViewOnce(0.1);
-  const animTotal = useCountUp(totalStudents, inView, 900);
-  const animLocal = useCountUp(localCount, inView, 900);
-  const animTransport = useCountUp(transportCount, inView, 900);
-  const animTeachers = useCountUp(teachersCount, inView, 750);
+  const { ref, inView } = useInViewOnce(0.15);
+  const p = useEasedProgress(inView, 950);
+
+  const animTotal = Math.round(totalStudents * p);
+  const animLocal = Math.round(localCount * p);
+  const animTransport = Math.round(transportCount * p);
+  const animTeachers = Math.round(teachersCount * p);
+  const animLocalPct = Math.round(localSharePct * p);
+  const animTransportPct = Math.round(transportSharePct * p);
 
   return (
     <div ref={ref} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -149,8 +163,8 @@ export function AdminOverviewKpiGrid({
           <span className="truncate text-[11px] font-medium text-slate-500">
             Self / Walking
           </span>
-          <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
-            {localSharePct}%
+          <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-emerald-700">
+            {animLocalPct}%
           </span>
         </div>
       </Link>
@@ -174,8 +188,8 @@ export function AdminOverviewKpiGrid({
           <span className="truncate text-[11px] font-medium text-slate-500">
             {activeRoutesCount} routes
           </span>
-          <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-            {transportSharePct}%
+          <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-amber-800">
+            {animTransportPct}%
           </span>
         </div>
       </Link>
@@ -222,10 +236,6 @@ function getWingForClass(cls: string): Exclude<WingKey, "all"> {
   return "higher";
 }
 
-/**
- * Compact axis labels so 11th/12th streams (e.g. "11th (Medical + Non-Medical Combined)")
- * NEVER stretch a column wider than other classes. Full names appear in the inspector header.
- */
 function shortClassLabel(cls: string): string {
   const c = String(cls || "").trim();
   if (c === "Nursery") return "Nur";
@@ -283,23 +293,28 @@ export function AdminOverviewAnalytics({
   transportCount: number;
   routeSummary: Array<{ route: string; count: number }>;
 }) {
-  const { ref: sectionRef, inView } = useInViewOnce(0.15);
+  // Independent scroll triggers so on mobile BOTH Class Analytics and Transport Analytics animate right when each enters view!
+  const { ref: enrollRef, inView: enrollInView } = useInViewOnce(0.22);
+  const { ref: transportRef, inView: transportInView } = useInViewOnce(0.24);
+
   const [wing, setWing] = useState<WingKey>("all");
   const [chartType, setChartType] = useState<"columns" | "curve">("columns");
   const [selectedCls, setSelectedCls] = useState<string | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<string | null>(null);
-  const [chartRevealed, setChartRevealed] = useState(false);
 
-  // Trigger rise/draw animation whenever the chart enters view, wing changes, or user switches Columns <-> Curve
-  useEffect(() => {
-    if (!inView) return;
-    setChartRevealed(false);
-    const id = requestAnimationFrame(() => {
-      const id2 = requestAnimationFrame(() => setChartRevealed(true));
-      return () => cancelAnimationFrame(id2);
-    });
-    return () => cancelAnimationFrame(id);
-  }, [inView, wing, chartType]);
+  // Live 0 -> 1 progress for Enrollment (replays on scroll-in, wing change, or Columns <-> Curve toggle!)
+  const enrollProg = useEasedProgress(
+    enrollInView,
+    980,
+    `${wing}-${chartType}`
+  );
+  // Live 0 -> 1 progress for Transport Donut + Route counts (replays when user clicks a different route too!)
+  const transportProg = useEasedProgress(transportInView, 1050, "init");
+  const routeFocusProg = useEasedProgress(
+    transportInView,
+    650,
+    selectedRoute || "default"
+  );
 
   const wingTotals = useMemo(() => {
     const pre = classCounts
@@ -334,7 +349,7 @@ export function AdminOverviewAnalytics({
   const maxClassCount = Math.max(1, ...filteredClasses.map((c) => c.count));
   const yMaxNice = Math.max(5, Math.ceil(maxClassCount / 5) * 5);
 
-  // Dynamic full-width Curve SVG geometry so curve ALWAYS fills 100% of the card cleanly and labels align pixel-for-pixel!
+  // Live rising & drawing Curve SVG geometry driven smoothly by enrollProg!
   const curveGeom = useMemo(() => {
     const n = filteredClasses.length;
     const padLeft = 36;
@@ -342,7 +357,10 @@ export function AdminOverviewAnalytics({
     const padTop = 26;
     const padBottom = 34;
     const colSpacing = n <= 6 ? 88 : n <= 12 ? 56 : 44;
-    const vbW = Math.max(540, padLeft + padRight + Math.max(1, n - 1) * colSpacing + 28);
+    const vbW = Math.max(
+      540,
+      padLeft + padRight + Math.max(1, n - 1) * colSpacing + 28
+    );
     const vbH = 216;
     const usableW = vbW - padLeft - padRight;
     const usableH = vbH - padTop - padBottom;
@@ -356,10 +374,16 @@ export function AdminOverviewAnalytics({
         padLeft,
         padRight,
         gridLines: [] as Array<{ y: number; value: number }>,
-        pts: [] as Array<{ x: number; y: number; cls: string; short: string; count: number }>,
+        pts: [] as Array<{
+          x: number;
+          y: number;
+          cls: string;
+          short: string;
+          count: number;
+          displayCount: number;
+        }>,
         line: "",
         area: "",
-        pathLengthApprox: 1000,
       };
     }
 
@@ -368,23 +392,21 @@ export function AdminOverviewAnalytics({
         n === 1
           ? padLeft + usableW / 2
           : padLeft + 14 + (idx / (n - 1)) * (usableW - 28);
-      const y = padTop + usableH - (item.count / yMaxNice) * usableH;
+      // Smoothly rise every point up from baseline while counting up live!
+      const animatedVal = item.count * enrollProg;
+      const y = padTop + usableH - (animatedVal / yMaxNice) * usableH;
       return {
         x,
         y,
         cls: item.cls,
         short: shortClassLabel(item.cls),
         count: item.count,
+        displayCount: Math.round(animatedVal),
       };
     });
 
     const line = buildSmoothPath(pts);
     const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${baseY} L ${pts[0].x.toFixed(1)} ${baseY} Z`;
-
-    let len = 0;
-    for (let i = 0; i < pts.length - 1; i++) {
-      len += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y) * 1.2;
-    }
 
     const gridLines = [
       { value: yMaxNice, y: padTop },
@@ -402,9 +424,8 @@ export function AdminOverviewAnalytics({
       pts,
       line,
       area,
-      pathLengthApprox: Math.max(400, Math.ceil(len)),
     };
-  }, [filteredClasses, yMaxNice]);
+  }, [filteredClasses, yMaxNice, enrollProg]);
 
   // Transport Donut Data
   const sortedRoutes = useMemo(
@@ -430,7 +451,9 @@ export function AdminOverviewAnalytics({
     activeRouteObj && transportCount > 0
       ? Math.round((activeRouteObj.count / transportCount) * 100)
       : 0;
-  const animatedRoutePct = useCountUp(activeRoutePct, inView, 850);
+  const animRoutePct = Math.round(activeRoutePct * routeFocusProg);
+  const animRouteCount = Math.round((activeRouteObj?.count || 0) * routeFocusProg);
+  const animTransportTotal = Math.round(transportCount * transportProg);
 
   const computedWheel = useMemo(() => {
     if (sortedRoutes.length === 0 || transportCount <= 0) return [];
@@ -455,9 +478,12 @@ export function AdminOverviewAnalytics({
   }, [sortedRoutes, transportCount, ringCirc]);
 
   return (
-    <div ref={sectionRef} className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      {/* LEFT (7/12): Interactive Enrollment Chart (Animated Vertical Columns / Full-Width Smooth Area Curve) */}
-      <div className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:col-span-7">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      {/* LEFT (7/12): Live-Counting Class Enrollment Analytics (Columns + Full-Width Curve) */}
+      <div
+        ref={enrollRef}
+        className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:col-span-7"
+      >
         <div>
           {/* Top Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -474,7 +500,7 @@ export function AdminOverviewAnalytics({
                   Class Enrollment Analytics
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Tap any wing or class bar/point to inspect &amp; open directory
+                  Tap any wing or class to inspect &amp; open directory
                 </p>
               </div>
             </div>
@@ -505,13 +531,13 @@ export function AdminOverviewAnalytics({
             </div>
           </div>
 
-          {/* Wing Filter Pills */}
+          {/* Wing Filter Pills (Live-Counting Totals!) */}
           <div className="mt-3 flex flex-wrap gap-1.5">
             {[
-              { key: "all" as const, label: `All (${totalStudents})` },
-              { key: "pre" as const, label: `Pre-Primary (${wingTotals.pre})` },
-              { key: "primary" as const, label: `1st–8th (${wingTotals.primary})` },
-              { key: "higher" as const, label: `9th–12th (${wingTotals.higher})` },
+              { key: "all" as const, label: `All (${Math.round(totalStudents * enrollProg)})` },
+              { key: "pre" as const, label: `Pre-Primary (${Math.round(wingTotals.pre * enrollProg)})` },
+              { key: "primary" as const, label: `1st–8th (${Math.round(wingTotals.primary * enrollProg)})` },
+              { key: "higher" as const, label: `9th–12th (${Math.round(wingTotals.higher * enrollProg)})` },
             ].map((w) => (
               <button
                 key={w.key}
@@ -520,7 +546,7 @@ export function AdminOverviewAnalytics({
                   setWing(w.key);
                   setSelectedCls(null);
                 }}
-                className={`rounded-xl border px-2.5 py-1 text-[11px] font-extrabold transition-all active:scale-95 ${
+                className={`rounded-xl border px-2.5 py-1 text-[11px] font-extrabold tabular-nums transition-all active:scale-95 ${
                   wing === w.key
                     ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
                     : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
@@ -531,7 +557,7 @@ export function AdminOverviewAnalytics({
             ))}
           </div>
 
-          {/* Animated Inspection Banner for Selected Class (Shows Full Stream Name!) */}
+          {/* Animated Inspection Banner for Selected Class */}
           {activeClassItem && (
             <div
               key={`${wing}-${activeClassItem.cls}`}
@@ -541,13 +567,15 @@ export function AdminOverviewAnalytics({
                 <span className="rounded-lg bg-[#0F2942] px-2 py-0.5 text-[11px] font-extrabold text-amber-300">
                   {fullClassLabel(activeClassItem.cls)}
                 </span>
-                <span className="font-extrabold text-[#0F2942]">
-                  {activeClassItem.count} Students
+                <span className="font-extrabold tabular-nums text-[#0F2942]">
+                  {Math.round(activeClassItem.count * enrollProg)} Students
                 </span>
                 <span className="text-[11px] font-semibold text-slate-500">
                   (
                   {totalStudents > 0
-                    ? Math.round((activeClassItem.count / totalStudents) * 100)
+                    ? Math.round(
+                        (activeClassItem.count / totalStudents) * 100 * enrollProg
+                      )
                     : 0}
                   % of school)
                 </span>
@@ -575,18 +603,18 @@ export function AdminOverviewAnalytics({
                     : "100%",
               }}
             >
-              {/* Subtle Horizontal Reference Gridlines */}
               <div className="pointer-events-none absolute inset-x-0 top-1/4 border-t border-dashed border-slate-200/75" />
               <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-slate-200/75" />
               <div className="pointer-events-none absolute inset-x-0 top-3/4 border-t border-dashed border-slate-200/75" />
 
-              {filteredClasses.map((item, idx) => {
-                const pct =
+              {filteredClasses.map((item) => {
+                const targetPct =
                   item.count > 0
                     ? Math.max(10, Math.round((item.count / maxClassCount) * 100))
                     : 4;
+                const liveHeightPct = targetPct * enrollProg;
+                const liveCount = Math.round(item.count * enrollProg);
                 const isSel = activeClassItem?.cls === item.cls;
-                const delayMs = Math.min(idx * 24, 360);
                 return (
                   <button
                     key={item.cls}
@@ -600,23 +628,16 @@ export function AdminOverviewAnalytics({
                     }`}
                   >
                     <span
-                      className={`text-[10px] font-extrabold tabular-nums transition-opacity duration-500 ${
-                        chartRevealed ? "opacity-100" : "opacity-0"
-                      } ${isSel ? "text-amber-700" : "text-slate-500"}`}
-                      style={{ transitionDelay: `${delayMs + 120}ms` }}
+                      className={`text-[10px] font-extrabold tabular-nums ${
+                        isSel ? "text-amber-700" : "text-slate-500"
+                      }`}
                     >
-                      {item.count}
+                      {liveCount}
                     </span>
                     <div className="flex w-full flex-1 items-end justify-center">
                       <div
-                        style={{
-                          height: chartRevealed ? `${pct}%` : "0%",
-                          transitionProperty: "height, background-color",
-                          transitionDuration: "720ms",
-                          transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
-                          transitionDelay: `${delayMs}ms`,
-                        }}
-                        className={`w-4 sm:w-5 rounded-t-lg ${
+                        style={{ height: `${liveHeightPct.toFixed(1)}%` }}
+                        className={`w-4 sm:w-5 rounded-t-lg transition-colors ${
                           isSel
                             ? "bg-gradient-to-t from-amber-500 to-amber-400 shadow-xs"
                             : "bg-gradient-to-t from-[#0F2942] to-[#1D4E7A] group-hover:from-amber-500 group-hover:to-amber-400"
@@ -653,8 +674,8 @@ export function AdminOverviewAnalytics({
               >
                 <defs>
                   <linearGradient id="overviewEnrollGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0F2942" stopOpacity="0.26" />
-                    <stop offset="65%" stopColor="#F59E0B" stopOpacity="0.08" />
+                    <stop offset="0%" stopColor="#0F2942" stopOpacity="0.28" />
+                    <stop offset="65%" stopColor="#F59E0B" stopOpacity="0.09" />
                     <stop offset="100%" stopColor="#0F2942" stopOpacity="0.01" />
                   </linearGradient>
                 </defs>
@@ -684,19 +705,12 @@ export function AdminOverviewAnalytics({
                   </g>
                 ))}
 
-                {/* Smooth Animated Gradient Area Under Curve */}
+                {/* Live Rising Gradient Area Under Curve */}
                 {curveGeom.area && (
-                  <path
-                    d={curveGeom.area}
-                    fill="url(#overviewEnrollGrad)"
-                    style={{
-                      opacity: chartRevealed ? 1 : 0,
-                      transition: "opacity 800ms ease-out 200ms",
-                    }}
-                  />
+                  <path d={curveGeom.area} fill="url(#overviewEnrollGrad)" />
                 )}
 
-                {/* Live Left-to-Right Drawing Curve Stroke */}
+                {/* Live Rising Smooth Curve Stroke */}
                 {curveGeom.line && (
                   <path
                     d={curveGeom.line}
@@ -705,12 +719,6 @@ export function AdminOverviewAnalytics({
                     strokeWidth="3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    strokeDasharray={curveGeom.pathLengthApprox}
-                    strokeDashoffset={chartRevealed ? 0 : curveGeom.pathLengthApprox}
-                    style={{
-                      transition:
-                        "stroke-dashoffset 1050ms cubic-bezier(0.22, 1, 0.36, 1)",
-                    }}
                   />
                 )}
 
@@ -730,10 +738,9 @@ export function AdminOverviewAnalytics({
                     />
                   ))}
 
-                {/* Interactive Points, Value Labels & Pixel-Aligned X-Axis Labels */}
-                {curveGeom.pts.map((pt, idx) => {
+                {/* Interactive Points, Live-Counting Value Labels & Pixel-Aligned X-Axis Labels */}
+                {curveGeom.pts.map((pt) => {
                   const isSel = activeClassItem?.cls === pt.cls;
-                  const delayMs = Math.min(idx * 30, 420);
                   return (
                     <g
                       key={pt.cls}
@@ -741,7 +748,6 @@ export function AdminOverviewAnalytics({
                       className="cursor-pointer"
                     >
                       <title>{`${fullClassLabel(pt.cls)}: ${pt.count} students`}</title>
-                      {/* Invisible wide hit target for easy touch on mobile */}
                       <rect
                         x={pt.x - 18}
                         y={8}
@@ -750,7 +756,6 @@ export function AdminOverviewAnalytics({
                         fill="transparent"
                       />
 
-                      {/* Student Count Above Point */}
                       {isSel ? (
                         <g>
                           <rect
@@ -769,7 +774,7 @@ export function AdminOverviewAnalytics({
                             fontSize="10"
                             fontWeight="800"
                           >
-                            {pt.count}
+                            {pt.displayCount}
                           </text>
                         </g>
                       ) : (
@@ -780,16 +785,11 @@ export function AdminOverviewAnalytics({
                           fill="#475569"
                           fontSize="9.5"
                           fontWeight="700"
-                          style={{
-                            opacity: chartRevealed ? 1 : 0,
-                            transition: `opacity 450ms ease ${delayMs + 240}ms`,
-                          }}
                         >
-                          {pt.count}
+                          {pt.displayCount}
                         </text>
                       )}
 
-                      {/* Data Dot */}
                       <circle
                         cx={pt.x}
                         cy={pt.y}
@@ -797,13 +797,8 @@ export function AdminOverviewAnalytics({
                         fill={isSel ? "#F59E0B" : "#0F2942"}
                         stroke="#FFFFFF"
                         strokeWidth="2.2"
-                        style={{
-                          opacity: chartRevealed ? 1 : 0,
-                          transition: `opacity 350ms ease ${delayMs + 120}ms`,
-                        }}
                       />
 
-                      {/* Pixel-Aligned X-Axis Short Class Label */}
                       {isSel && (
                         <rect
                           x={pt.x - 20}
@@ -833,8 +828,11 @@ export function AdminOverviewAnalytics({
         )}
       </div>
 
-      {/* RIGHT (5/12): Interactive Animated School Transport Donut & Inspector */}
-      <div className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:col-span-5">
+      {/* RIGHT (5/12): Live-Counting Animated School Transport Donut & Inspector */}
+      <div
+        ref={transportRef}
+        className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:col-span-5"
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
@@ -844,15 +842,15 @@ export function AdminOverviewAnalytics({
               <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
                 Transport Analytics
               </h2>
-              <p className="text-[11px] text-slate-500">
-                {transportCount} van students • {sortedRoutes.length} routes
+              <p className="text-[11px] tabular-nums text-slate-500">
+                {animTransportTotal} van students • {sortedRoutes.length} routes
               </p>
             </div>
           </div>
           <PieChart className="h-4 w-4 shrink-0 text-amber-600" />
         </div>
 
-        {/* Animated Multi-Slice Donut Ring (Sweeps Smoothly on Scroll Into View!) */}
+        {/* Live Sweeping Multi-Slice Donut Ring */}
         <div className="my-3 flex flex-col items-center justify-center">
           <div className="relative flex h-40 w-40 items-center justify-center">
             <svg className="h-40 w-40 -rotate-90 overflow-visible" viewBox="0 0 116 116">
@@ -877,14 +875,10 @@ export function AdminOverviewAnalytics({
                     strokeOpacity="0.48"
                     strokeWidth="11"
                     strokeLinecap="butt"
-                    strokeDasharray={`${inView ? seg.len : 0} ${ringCirc}`}
-                    strokeDashoffset={seg.offset}
+                    strokeDasharray={`${seg.len * transportProg} ${ringCirc}`}
+                    strokeDashoffset={seg.offset * transportProg}
                     onClick={() => setSelectedRoute(seg.route)}
                     className="cursor-pointer hover:opacity-90"
-                    style={{
-                      transition:
-                        "stroke-dasharray 1.05s cubic-bezier(0.22, 1, 0.36, 1), stroke-width 250ms ease",
-                    }}
                   >
                     <title>{`${seg.route}: ${seg.count} students (${seg.pct}%)`}</title>
                   </circle>
@@ -902,13 +896,11 @@ export function AdminOverviewAnalytics({
                     strokeOpacity="1"
                     strokeWidth="16"
                     strokeLinecap="butt"
-                    strokeDasharray={`${inView ? seg.len : 0} ${ringCirc}`}
-                    strokeDashoffset={seg.offset}
+                    strokeDasharray={`${seg.len * transportProg} ${ringCirc}`}
+                    strokeDashoffset={seg.offset * transportProg}
                     onClick={() => setSelectedRoute(seg.route)}
                     className="cursor-pointer"
                     style={{
-                      transition:
-                        "stroke-dasharray 1.05s cubic-bezier(0.22, 1, 0.36, 1), stroke-width 250ms ease",
                       filter: "drop-shadow(0 2px 4px rgba(15,41,66,0.22))",
                     }}
                   >
@@ -918,10 +910,10 @@ export function AdminOverviewAnalytics({
             </svg>
             <div
               key={activeRouteObj?.route || "none"}
-              className="animate-emphss-pop pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center"
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center"
             >
               <span className="font-heading text-2xl font-black tabular-nums text-[#0F2942]">
-                {animatedRoutePct}%
+                {animRoutePct}%
               </span>
               <span className="max-w-[82px] truncate text-[9.5px] font-extrabold text-slate-500 uppercase">
                 {activeRouteObj?.route || "Transport"}
@@ -932,10 +924,10 @@ export function AdminOverviewAnalytics({
           {activeRouteObj && (
             <div
               key={`pill-${activeRouteObj.route}`}
-              className="animate-emphss-pop mt-1 flex flex-wrap items-center justify-center gap-2"
+              className="mt-1 flex flex-wrap items-center justify-center gap-2"
             >
-              <span className="text-xs font-extrabold text-[#0F2942]">
-                {activeRouteObj.route}: {activeRouteObj.count} Students
+              <span className="text-xs font-extrabold tabular-nums text-[#0F2942]">
+                {activeRouteObj.route}: {animRouteCount} Students
               </span>
               <Link
                 href={`/admin/students?transport=${encodeURIComponent(
@@ -950,17 +942,18 @@ export function AdminOverviewAnalytics({
           )}
         </div>
 
-        {/* Compact Route Selector Chips */}
+        {/* Compact Route Selector Chips (Live-Counting Counts!) */}
         <div className="flex flex-wrap justify-center gap-1.5">
           {sortedRoutes.map((r, idx) => {
             const isSel = activeRouteObj?.route === r.route;
             const dotColor = ROUTE_COLORS[idx % ROUTE_COLORS.length];
+            const liveCount = Math.round(r.count * transportProg);
             return (
               <button
                 key={r.route}
                 type="button"
                 onClick={() => setSelectedRoute(r.route)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[10.5px] font-extrabold transition-all active:scale-95 ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[10.5px] font-extrabold tabular-nums transition-all active:scale-95 ${
                   isSel
                     ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-2xs"
                     : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-white"
@@ -972,7 +965,7 @@ export function AdminOverviewAnalytics({
                 />
                 <span>{r.route}</span>
                 <span className={isSel ? "text-white/90" : "text-slate-400"}>
-                  ({r.count})
+                  ({liveCount})
                 </span>
               </button>
             );
@@ -1016,10 +1009,14 @@ export function AdminBudgetOverviewCard({
 }: {
   budget: BudgetOverviewData;
 }) {
-  const { ref, inView } = useInViewOnce(0.15);
+  const { ref, inView } = useInViewOnce(0.22);
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(
     budget.monthlyTrend[budget.monthlyTrend.length - 1]?.monthKey || ""
   );
+
+  // Shared 0 -> 1 live count-up + bar rise progress triggered when scrolled into view!
+  const prog = useEasedProgress(inView, 1000, "budget");
+  const monthPickProg = useEasedProgress(inView, 520, selectedMonthKey);
 
   const selectedMonth =
     budget.monthlyTrend.find((m) => m.monthKey === selectedMonthKey) ||
@@ -1032,11 +1029,6 @@ export function AdminBudgetOverviewCard({
   const incomeSharePct =
     totalVol > 0 ? Math.round((budget.monthIncome / totalVol) * 100) : 0;
   const expenseSharePct = totalVol > 0 ? 100 - incomeSharePct : 0;
-
-  const animMonthIncome = useCountUp(budget.monthIncome, inView, 850);
-  const animMonthExpense = useCountUp(budget.monthExpense, inView, 850);
-  const animMonthNet = useCountUp(Math.abs(monthNet), inView, 850);
-  const animSessionNet = useCountUp(Math.abs(sessionNet), inView, 850);
 
   const maxBarAmount = Math.max(
     1,
@@ -1069,7 +1061,7 @@ export function AdminBudgetOverviewCard({
               </span>
             </div>
             <p className="truncate text-[10.5px] text-slate-500 sm:text-[11px]">
-              {budget.currentMonthLabel} cashflow &amp; 6-month bar comparison
+              {budget.currentMonthLabel} cashflow &amp; 6-month live comparison
             </p>
           </div>
         </div>
@@ -1084,7 +1076,7 @@ export function AdminBudgetOverviewCard({
         </Link>
       </div>
 
-      {/* Top 4 Executive Summary Tiles (Live Count-Up!) */}
+      {/* Top 4 Executive Summary Tiles (100% Live Count-Up on Scroll!) */}
       <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-3">
           <div className="flex items-center justify-between gap-1">
@@ -1094,10 +1086,10 @@ export function AdminBudgetOverviewCard({
             <ArrowUpRight className="h-3.5 w-3.5 text-emerald-600" />
           </div>
           <p className="font-heading mt-1 text-lg font-black tabular-nums text-emerald-900 sm:text-xl">
-            {fmtInr(animMonthIncome)}
+            {fmtInr(budget.monthIncome * prog)}
           </p>
-          <p className="mt-0.5 text-[10.5px] font-semibold text-emerald-700">
-            Today: {fmtInr(budget.todayIncome)}
+          <p className="mt-0.5 text-[10.5px] font-semibold tabular-nums text-emerald-700">
+            Today: {fmtInr(budget.todayIncome * prog)}
           </p>
         </div>
 
@@ -1109,10 +1101,10 @@ export function AdminBudgetOverviewCard({
             <ArrowDownRight className="h-3.5 w-3.5 text-rose-600" />
           </div>
           <p className="font-heading mt-1 text-lg font-black tabular-nums text-rose-900 sm:text-xl">
-            {fmtInr(animMonthExpense)}
+            {fmtInr(budget.monthExpense * prog)}
           </p>
-          <p className="mt-0.5 text-[10.5px] font-semibold text-rose-700">
-            Today: {fmtInr(budget.todayExpense)}
+          <p className="mt-0.5 text-[10.5px] font-semibold tabular-nums text-rose-700">
+            Today: {fmtInr(budget.todayExpense * prog)}
           </p>
         </div>
 
@@ -1142,11 +1134,11 @@ export function AdminBudgetOverviewCard({
               monthNet >= 0 ? "text-[#0F2942]" : "text-rose-700"
             }`}
           >
-            {fmtInr(monthNet < 0 ? -animMonthNet : animMonthNet)}
+            {fmtInr(monthNet * prog)}
           </p>
-          <p className="mt-0.5 text-[10.5px] font-semibold text-slate-500">
+          <p className="mt-0.5 text-[10.5px] font-semibold tabular-nums text-slate-500">
             {totalVol > 0
-              ? `${incomeSharePct}% In • ${expenseSharePct}% Out`
+              ? `${Math.round(incomeSharePct * prog)}% In • ${Math.round(expenseSharePct * prog)}% Out`
               : "No entries this month yet"}
           </p>
         </div>
@@ -1163,15 +1155,16 @@ export function AdminBudgetOverviewCard({
               sessionNet >= 0 ? "text-[#0F2942]" : "text-rose-700"
             }`}
           >
-            {fmtInr(sessionNet < 0 ? -animSessionNet : animSessionNet)}
+            {fmtInr(sessionNet * prog)}
           </p>
-          <p className="mt-0.5 truncate text-[10.5px] font-semibold text-slate-600">
-            In {fmtInr(budget.sessionIncome)} • Out {fmtInr(budget.sessionExpense)}
+          <p className="mt-0.5 truncate text-[10.5px] font-semibold tabular-nums text-slate-600">
+            In {fmtInr(budget.sessionIncome * prog)} • Out{" "}
+            {fmtInr(budget.sessionExpense * prog)}
           </p>
         </div>
       </div>
 
-      {/* Bottom 2-Column Data Visualization: Animated 6-Month Bar Chart + Breakdown */}
+      {/* Bottom 2-Column Data Visualization: Animated 6-Month Bar Chart + Live-Counting Breakdown */}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* LEFT (7/12): Interactive 6-Month Income vs Expense Grouped Bar Chart */}
         <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 sm:p-4 lg:col-span-7">
@@ -1201,12 +1194,12 @@ export function AdminBudgetOverviewCard({
               <span className="font-extrabold text-[#0F2942]">
                 {selectedMonth.label}
               </span>
-              <div className="flex flex-wrap items-center gap-3 font-bold">
+              <div className="flex flex-wrap items-center gap-3 font-bold tabular-nums">
                 <span className="text-emerald-700">
-                  In: {fmtInr(selectedMonth.income)}
+                  In: {fmtInr(selectedMonth.income * monthPickProg)}
                 </span>
                 <span className="text-rose-700">
-                  Out: {fmtInr(selectedMonth.expense)}
+                  Out: {fmtInr(selectedMonth.expense * monthPickProg)}
                 </span>
                 <span
                   className={`rounded-md px-1.5 py-0.5 font-extrabold ${
@@ -1215,18 +1208,18 @@ export function AdminBudgetOverviewCard({
                       : "bg-rose-50 text-rose-800"
                   }`}
                 >
-                  Net: {fmtInr(selectedMonth.net)}
+                  Net: {fmtInr(selectedMonth.net * monthPickProg)}
                 </span>
               </div>
             </div>
           )}
 
-          {/* Animated Grouped Vertical Bar Chart */}
+          {/* Live Rising Grouped Vertical Bar Chart */}
           <div className="relative mt-3 grid h-40 grid-cols-6 items-end gap-1.5 border-b border-slate-200 pt-3 pb-1.5 sm:gap-2.5">
             <div className="pointer-events-none absolute inset-x-0 top-1/4 border-t border-dashed border-slate-200/80" />
             <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-slate-200/80" />
             <div className="pointer-events-none absolute inset-x-0 top-3/4 border-t border-dashed border-slate-200/80" />
-            {budget.monthlyTrend.map((m, idx) => {
+            {budget.monthlyTrend.map((m) => {
               const incH =
                 m.income > 0
                   ? Math.max(12, Math.round((m.income / maxBarAmount) * 100))
@@ -1236,7 +1229,6 @@ export function AdminBudgetOverviewCard({
                   ? Math.max(12, Math.round((m.expense / maxBarAmount) * 100))
                   : 4;
               const isSel = selectedMonth?.monthKey === m.monthKey;
-              const delayMs = idx * 65;
               return (
                 <button
                   key={m.monthKey}
@@ -1250,10 +1242,7 @@ export function AdminBudgetOverviewCard({
                 >
                   <div className="flex w-full flex-1 items-end justify-center gap-1">
                     <div
-                      style={{
-                        height: inView ? `${incH}%` : "0%",
-                        transition: `height 750ms cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms`,
-                      }}
+                      style={{ height: `${(incH * prog).toFixed(1)}%` }}
                       className={`w-3 sm:w-4 rounded-t-md ${
                         m.income > 0
                           ? "bg-gradient-to-t from-emerald-600 to-emerald-400 shadow-2xs"
@@ -1261,10 +1250,7 @@ export function AdminBudgetOverviewCard({
                       }`}
                     />
                     <div
-                      style={{
-                        height: inView ? `${expH}%` : "0%",
-                        transition: `height 750ms cubic-bezier(0.22, 1, 0.36, 1) ${delayMs + 50}ms`,
-                      }}
+                      style={{ height: `${(expH * prog).toFixed(1)}%` }}
                       className={`w-3 sm:w-4 rounded-t-md ${
                         m.expense > 0
                           ? "bg-gradient-to-t from-rose-600 to-rose-400 shadow-2xs"
@@ -1285,30 +1271,26 @@ export function AdminBudgetOverviewCard({
           </div>
         </div>
 
-        {/* RIGHT (5/12): Ratio Meter, Cash/UPI Split & Top Expense Categories */}
+        {/* RIGHT (5/12): Live-Counting Cash/UPI Split & Top Expense Categories */}
         <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 sm:p-4 lg:col-span-5">
           <div>
             <div className="flex items-center justify-between text-[11px] font-extrabold text-[#0F2942]">
               <span>Monthly Cashflow Split</span>
-              <span className="text-slate-500">
-                {totalVol > 0 ? `${incomeSharePct}% In / ${expenseSharePct}% Out` : "₹0 Activity"}
+              <span className="tabular-nums text-slate-500">
+                {totalVol > 0
+                  ? `${Math.round(incomeSharePct * prog)}% In / ${Math.round(expenseSharePct * prog)}% Out`
+                  : "₹0 Activity"}
               </span>
             </div>
             <div className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
               {totalVol > 0 && (
                 <>
                   <div
-                    style={{
-                      width: inView ? `${incomeSharePct}%` : "0%",
-                      transition: "width 850ms cubic-bezier(0.22, 1, 0.36, 1)",
-                    }}
+                    style={{ width: `${(incomeSharePct * prog).toFixed(1)}%` }}
                     className="h-full bg-emerald-500"
                   />
                   <div
-                    style={{
-                      width: inView ? `${expenseSharePct}%` : "0%",
-                      transition: "width 850ms cubic-bezier(0.22, 1, 0.36, 1) 120ms",
-                    }}
+                    style={{ width: `${(expenseSharePct * prog).toFixed(1)}%` }}
                     className="h-full bg-rose-500"
                   />
                 </>
@@ -1320,16 +1302,16 @@ export function AdminBudgetOverviewCard({
                 <p className="text-[9.5px] font-bold text-slate-400 uppercase">
                   Cash Received
                 </p>
-                <p className="font-extrabold text-[#0F2942]">
-                  {fmtInr(budget.cashIncome)}
+                <p className="font-extrabold tabular-nums text-[#0F2942]">
+                  {fmtInr(budget.cashIncome * prog)}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
                 <p className="text-[9.5px] font-bold text-slate-400 uppercase">
                   UPI / Bank
                 </p>
-                <p className="font-extrabold text-[#0F2942]">
-                  {fmtInr(budget.onlineIncome)}
+                <p className="font-extrabold tabular-nums text-[#0F2942]">
+                  {fmtInr(budget.onlineIncome * prog)}
                 </p>
               </div>
             </div>
@@ -1345,7 +1327,7 @@ export function AdminBudgetOverviewCard({
               </p>
             ) : (
               <div className="mt-2 space-y-2">
-                {budget.topExpenseCategories.slice(0, 4).map((cat, idx) => {
+                {budget.topExpenseCategories.slice(0, 4).map((cat) => {
                   const pct = Math.max(
                     10,
                     Math.round((cat.amount / maxCategoryAmount) * 100)
@@ -1359,16 +1341,13 @@ export function AdminBudgetOverviewCard({
                         <span className="truncate font-bold text-[#0F2942]">
                           {cat.category}
                         </span>
-                        <span className="shrink-0 font-extrabold text-rose-700">
-                          {fmtInr(cat.amount)}
+                        <span className="shrink-0 font-extrabold tabular-nums text-rose-700">
+                          {fmtInr(cat.amount * prog)}
                         </span>
                       </div>
                       <div className="h-2.5 w-full overflow-hidden rounded-lg bg-slate-100">
                         <div
-                          style={{
-                            width: inView ? `${pct}%` : "0%",
-                            transition: `width 800ms cubic-bezier(0.22, 1, 0.36, 1) ${idx * 70}ms`,
-                          }}
+                          style={{ width: `${(pct * prog).toFixed(1)}%` }}
                           className="h-full rounded-lg bg-gradient-to-r from-rose-600 to-amber-500"
                         />
                       </div>

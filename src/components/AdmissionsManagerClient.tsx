@@ -358,13 +358,13 @@ export function AdmissionsManagerClient({
       : Boolean(actor?.canToggleOpen);
 
   return (
-    <div className="space-y-5">
-      {/* Sleek Compact Admissions Header (Open/Close restricted strictly to Admin & Principal) */}
-      <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133352] to-[#0B1F33] p-4 text-white shadow-sm sm:p-5">
+    <div className="space-y-4">
+      {/* Compact Royal Navy Header (Open/Close restricted strictly to Admin & Principal) */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-4 text-white shadow-sm sm:rounded-3xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
+              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
                 Session {admissionSession}
               </span>
               <span
@@ -382,12 +382,14 @@ export function AdmissionsManagerClient({
                 {admissionsOpen ? "Admissions Open" : "Admissions Closed"}
               </span>
             </div>
-            <h1 className="font-heading mt-1.5 text-lg font-extrabold tracking-tight text-white sm:text-xl">
+            <h1 className="font-heading mt-1.5 text-lg font-extrabold tracking-tight text-white sm:text-2xl">
               Admissions Desk
             </h1>
+            <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
+              Confirmed new &amp; re-admissions, pending continuing students, and online enquiries.
+            </p>
           </div>
 
-          {/* Open / Close Toggle — Visible ONLY to Admin & Principal (NEVER Khalid Sir / Record Section) */}
           {canShowToggle && (
             <button
               type="button"
@@ -410,93 +412,113 @@ export function AdmissionsManagerClient({
             </button>
           )}
         </div>
-
-        {/* Clean 4-Column KPI Divider Strip (Total, New, Re-Admit & Pending Old) */}
-        <div className="mt-3.5 grid grid-cols-4 divide-x divide-white/15 rounded-2xl border border-white/12 bg-white/8 py-2.5 text-center">
-          <button
-            type="button"
-            onClick={() => {
-              setSectionTab("completed");
-              setCompletedFilter("ALL");
-            }}
-            className="px-1 transition hover:bg-white/5"
-          >
-            <p className="whitespace-nowrap text-[9.5px] font-bold text-slate-300 uppercase">
-              Total Adm
-            </p>
-            <p className="font-heading mt-0.5 text-base font-extrabold text-white sm:text-lg">
-              {counts.completedTotal}
-            </p>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSectionTab("completed");
-              setCompletedFilter("NEW");
-            }}
-            className="px-1 transition hover:bg-white/5"
-          >
-            <p className="whitespace-nowrap text-[9.5px] font-bold text-emerald-300 uppercase">
-              New Adm
-            </p>
-            <p className="font-heading mt-0.5 text-base font-extrabold text-emerald-300 sm:text-lg">
-              {counts.newAdm}
-            </p>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSectionTab("completed");
-              setCompletedFilter("READM");
-            }}
-            className="px-1 transition hover:bg-white/5"
-          >
-            <p className="whitespace-nowrap text-[9.5px] font-bold text-sky-300 uppercase">
-              Re-Adm
-            </p>
-            <p className="font-heading mt-0.5 text-base font-extrabold text-sky-300 sm:text-lg">
-              {counts.reAdm}
-            </p>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSectionTab("pending_old")}
-            className="px-1 transition hover:bg-white/5"
-          >
-            <p className="whitespace-nowrap text-[9.5px] font-bold text-amber-300 uppercase">
-              Pending Old
-            </p>
-            <p className="font-heading mt-0.5 text-base font-extrabold text-amber-300 sm:text-lg">
-              {admissionStats?.pendingOldCount ?? pendingOldList.length}
-            </p>
-            {(admissionStats?.graduating12thCount ?? 0) > 0 && (
-              <p className="text-[9px] font-semibold text-amber-100/80">
-                Excl. {admissionStats?.graduating12thCount} in 12th
-              </p>
-            )}
-          </button>
-        </div>
-
-        {/* Sleek Re-Admission Progress Bar (Nursery–11th Continuing Roster) */}
-        {admissionStats && admissionStats.eligibleOldCount > 0 && (
-          <div className="mt-3 rounded-2xl border border-white/10 bg-black/20 px-3.5 py-2">
-            <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span className="font-extrabold text-amber-200">
-                Re-Admission Progress ({admissionStats.session})
-              </span>
-              <span className="font-extrabold text-white">
-                {admissionStats.reAdmittedCount} / {admissionStats.eligibleOldCount} Done ({admissionStats.reAdmissionPct}%)
-              </span>
-            </div>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-500"
-                style={{ width: `${Math.min(100, Math.max(0, admissionStats.reAdmissionPct))}%` }}
-              />
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* 4 Clean White Executive KPI Cards (2x2 Mobile / 4-Col Desktop — Matches Overview & Strength!) */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => {
+            setSectionTab("completed");
+            setCompletedFilter("ALL");
+          }}
+          className={`rounded-2xl border border-t-4 border-t-[#0F2942] bg-white p-3.5 text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm ${
+            sectionTab === "completed" && completedFilter === "ALL"
+              ? "border-[#0F2942]/50 ring-1 ring-[#0F2942]/15"
+              : "border-slate-200"
+          }`}
+        >
+          <p className="text-[11px] font-bold text-slate-500">Total Confirmed</p>
+          <p className="font-heading mt-1 text-2xl font-extrabold tabular-nums text-[#0F2942]">
+            {counts.completedTotal}
+          </p>
+          <p className="mt-0.5 text-[10.5px] font-semibold text-slate-500">
+            Session {admissionSession}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSectionTab("completed");
+            setCompletedFilter("NEW");
+          }}
+          className={`rounded-2xl border border-t-4 border-t-emerald-500 bg-white p-3.5 text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm ${
+            sectionTab === "completed" && completedFilter === "NEW"
+              ? "border-emerald-400 ring-1 ring-emerald-200"
+              : "border-slate-200"
+          }`}
+        >
+          <p className="text-[11px] font-bold text-slate-500">New Admissions</p>
+          <p className="font-heading mt-1 text-2xl font-extrabold tabular-nums text-emerald-700">
+            {counts.newAdm}
+          </p>
+          <p className="mt-0.5 text-[10.5px] font-semibold text-emerald-700">
+            Fresh students
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSectionTab("completed");
+            setCompletedFilter("READM");
+          }}
+          className={`rounded-2xl border border-t-4 border-t-sky-600 bg-white p-3.5 text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm ${
+            sectionTab === "completed" && completedFilter === "READM"
+              ? "border-sky-400 ring-1 ring-sky-200"
+              : "border-slate-200"
+          }`}
+        >
+          <p className="text-[11px] font-bold text-slate-500">Re-Admissions</p>
+          <p className="font-heading mt-1 text-2xl font-extrabold tabular-nums text-sky-700">
+            {counts.reAdm}
+          </p>
+          <p className="mt-0.5 text-[10.5px] font-semibold text-slate-500">
+            Continuing roster
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSectionTab("pending_old")}
+          className={`rounded-2xl border border-t-4 border-t-amber-500 bg-white p-3.5 text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-sm ${
+            sectionTab === "pending_old"
+              ? "border-amber-400 ring-1 ring-amber-200"
+              : "border-slate-200"
+          }`}
+        >
+          <p className="text-[11px] font-bold text-slate-500">Pending Old</p>
+          <p className="font-heading mt-1 text-2xl font-extrabold tabular-nums text-amber-700">
+            {admissionStats?.pendingOldCount ?? pendingOldList.length}
+          </p>
+          <p className="mt-0.5 truncate text-[10.5px] font-semibold text-slate-500">
+            {(admissionStats?.graduating12thCount ?? 0) > 0
+              ? `Excl. ${admissionStats?.graduating12thCount} in 12th`
+              : "Nursery–11th left"}
+          </p>
+        </button>
+      </div>
+
+      {/* Clean White Re-Admission Progress Bar Card */}
+      {admissionStats && admissionStats.eligibleOldCount > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-extrabold text-[#0F2942]">
+              Re-Admission Progress ({admissionStats.session})
+            </span>
+            <span className="font-extrabold tabular-nums text-amber-700">
+              {admissionStats.reAdmittedCount} / {admissionStats.eligibleOldCount} Done ({admissionStats.reAdmissionPct}%)
+            </span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#0F2942] to-amber-500 transition-all duration-700"
+              style={{ width: `${Math.min(100, Math.max(0, admissionStats.reAdmissionPct))}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Clean 3-Section Switcher: Confirmed Admissions, Pending Old Students, Online Requests */}
       <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">

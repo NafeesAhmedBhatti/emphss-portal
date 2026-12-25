@@ -196,25 +196,30 @@ export default function RecordCertificateQueuePanel({
 
   return (
     <div className="space-y-4">
-      {/* Crisp Single-Line Certificate Desk Header */}
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 shadow-2xs sm:px-5">
-        <div className="min-w-0">
-          <h2 className="font-heading truncate text-base font-extrabold text-[#0F2942] sm:text-lg">
-            Certificate Desk
-          </h2>
-          <p className="mt-0.5 truncate text-[11px] text-slate-500">
-            Student fee clearance &amp; certificate requests
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {effectiveReadOnly && (
-            <span className="whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[10.5px] font-bold text-slate-600">
-              View Only
+      {/* Matching Compact Royal Navy Certificate Desk Header */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-4 text-white shadow-sm sm:rounded-3xl sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="inline-flex rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
+              Records &amp; Clearance
             </span>
-          )}
-          <span className="whitespace-nowrap rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900">
-            {pendingItems.length} Pending
-          </span>
+            <h2 className="font-heading mt-1 truncate text-lg font-extrabold text-white sm:text-2xl">
+              Certificate Desk
+            </h2>
+            <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
+              Check student fee clearance and issue Bonafide, Character &amp; TC certificates.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {effectiveReadOnly && (
+              <span className="whitespace-nowrap rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10.5px] font-bold text-slate-200">
+                View Only
+              </span>
+            )}
+            <span className="whitespace-nowrap rounded-full bg-amber-400 px-3 py-1 text-xs font-extrabold text-[#0F2942]">
+              {pendingItems.length} Pending
+            </span>
+          </div>
         </div>
       </div>
 

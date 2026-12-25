@@ -42,6 +42,7 @@ interface TeacherPerformanceDashboardProps {
   mode: "manage" | "self";
   compact?: boolean;
   teacherIdFilter?: string;
+  initialInspectTeacherId?: string;
 }
 
 type CategoryFilter = "all" | "teaching" | "admin" | "support" | "with_results";
@@ -226,6 +227,7 @@ export function TeacherPerformanceDashboard({
   mode,
   compact = false,
   teacherIdFilter,
+  initialInspectTeacherId,
 }: TeacherPerformanceDashboardProps) {
   const [selectedMonth, setSelectedMonth] = useState<string>("");
   const [data, setData] = useState<ApiResponse | null>(null);
@@ -268,6 +270,16 @@ export function TeacherPerformanceDashboard({
   useEffect(() => {
     fetchPerformance(selectedMonth || undefined);
   }, [selectedMonth, fetchPerformance]);
+
+  useEffect(() => {
+    if (!initialInspectTeacherId || !data?.teachers?.length) return;
+    const match = data.teachers.find(
+      (t) => t.teacherId === initialInspectTeacherId
+    );
+    if (match) {
+      setInspectedTeacher(match);
+    }
+  }, [initialInspectTeacherId, data?.teachers]);
 
   const monthOptions = useMemo(() => {
     const months =

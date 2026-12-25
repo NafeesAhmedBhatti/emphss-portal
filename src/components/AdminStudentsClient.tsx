@@ -334,18 +334,17 @@ export function AdminStudentsClient({
   )}`;
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-5 text-white shadow-sm sm:flex-row sm:items-center sm:p-6">
-        <div>
-          <span className="rounded-full bg-white/15 px-3 py-0.5 text-[10.5px] font-bold tracking-wider text-amber-300 uppercase">
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-col justify-between gap-3.5 rounded-2xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-4 text-white shadow-sm sm:flex-row sm:items-center sm:rounded-3xl sm:p-5">
+        <div className="min-w-0">
+          <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
             Student Directory
           </span>
-          <h1 className="font-heading mt-1.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+          <h1 className="font-heading mt-1 text-lg font-extrabold tracking-tight text-white sm:text-2xl">
             Student Register ({filtered.length})
           </h1>
-          <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
-            Search, filter by class or transport route, approve pending entries,
-            view ID cards, or export to CSV.
+          <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
+            Search, filter by class or route, approve pending entries, view ID cards, or export CSV.
           </p>
         </div>
 
@@ -376,27 +375,31 @@ export function AdminStudentsClient({
               <span>12th Alumni</span>
             </button>
           </div>
-          {directoryView === "active" && pendingInFiltered.length > 0 && (
-            <button
-              type="button"
-              disabled={approvingAll}
-              onClick={handleApproveAllFiltered}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-emerald-600 disabled:opacity-60 sm:w-auto"
-            >
-              <Check className="h-4 w-4" />
-              {approvingAll
-                ? "Approving..."
-                : `Approve All Pending (${pendingInFiltered.length})`}
-            </button>
-          )}
           {directoryView === "active" && (
-            <a
-              href={exportUrl}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:w-auto"
-            >
-              <Download className="h-4 w-4" />
-              Export Filtered CSV
-            </a>
+            <div className="flex items-center gap-2">
+              {pendingInFiltered.length > 0 && (
+                <button
+                  type="button"
+                  disabled={approvingAll}
+                  onClick={handleApproveAllFiltered}
+                  className="inline-flex h-9.5 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 text-xs font-extrabold whitespace-nowrap text-white shadow-sm transition-colors hover:bg-emerald-600 disabled:opacity-60 sm:flex-initial sm:px-4"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>
+                    {approvingAll
+                      ? "Approving..."
+                      : `Approve (${pendingInFiltered.length})`}
+                  </span>
+                </button>
+              )}
+              <a
+                href={exportUrl}
+                className="inline-flex h-9.5 flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 text-xs font-extrabold whitespace-nowrap text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:flex-initial sm:px-4"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Export CSV</span>
+              </a>
+            </div>
           )}
         </div>
       </div>

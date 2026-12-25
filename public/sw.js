@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v143 (Admin Overview Live Animations + Reel-Style Hover Sidebar + Smart Timetable & Universal Royal Controls)
-const SW_VERSION = "emphss-pwa-v143";
-const STATIC_CACHE = "emphss-static-v143";
+// EMPHSS Official PWA & Push Service Worker — Version v144 (Connected-Cutout Glassy Sidebar + Full Scroll Live-Counting Analytics + Clean Strength/Teachers/Admissions Mobile UI)
+const SW_VERSION = "emphss-pwa-v144";
+const STATIC_CACHE = "emphss-static-v144";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
