@@ -359,8 +359,27 @@ export async function POST(request: Request) {
     let remaining = amount;
     // If a specific concessionMonth is chosen, apply concession to that month directly after the loop
     let remainingConcession = concessionMonth ? 0 : concessionAmount;
-    const createdPayments = [];
+    const createdPayments: Array<{
+      id: string;
+      billId: string;
+      studentId: string;
+      billingMonth: string;
+      sessionYear: string;
+      amount: number;
+      paymentMode: string;
+      paymentDate: string;
+      receiptNo: string;
+      idempotencyKey: string;
+      status: string;
+      reversalReason: string | null;
+      reversedBy: string | null;
+      reversedAt: string | null;
+      recordedBy: string;
+      recordedByRole: string;
+      createdAt: string;
+    }> = [];
     const baseSeq = await prisma.feePayment.count();
+    const masterReceiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(baseSeq + 1).padStart(5, "0")}`;
 
     for (let i = 0; i < billingMonthsArr.length; i++) {
       if (remaining <= 0 && remainingConcession <= 0) break;
@@ -439,7 +458,9 @@ export async function POST(request: Request) {
       });
 
       if (alloc > 0) {
-        const receiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(baseSeq + i + 1).padStart(5, "0")}`;
+        const partIdx = createdPayments.length + 1;
+        const receiptNo =
+          partIdx === 1 ? masterReceiptNo : `${masterReceiptNo}/${partIdx}`;
         const finalKey = idempotencyKey
           ? `${idempotencyKey}_${m}`
           : `pay_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
@@ -469,7 +490,7 @@ export async function POST(request: Request) {
             amount: alloc,
             entryDate: paymentDate,
             paymentMode,
-            description: `Fee Receipt ${receiptNo} — ${bill.studentNameSnapshot} (${bill.classSnapshot}, ${m}, ${reqSessionYear}) [${bill.referenceIdSnapshot}]`,
+            description: `Fee Receipt ${masterReceiptNo} — ${bill.studentNameSnapshot} (${bill.classSnapshot}, ${m}, ${reqSessionYear}) [${bill.referenceIdSnapshot}]`,
             recordedBy: access.actor.actorName,
             source: "FEE_REGISTER",
             feePaymentId: pay.id,
@@ -556,9 +577,27 @@ export async function POST(request: Request) {
       });
     }
 
+    const combinedTotal = createdPayments.reduce((s, p) => s + p.amount, 0);
     return privateJson({
-      payment: createdPayments[0] || { receiptNo: "WAIVER", amount: 0 },
+      payment: createdPayments[0]
+        ? {
+            ...createdPayments[0],
+            receiptNo: masterReceiptNo,
+            amount: combinedTotal,
+          }
+        : { receiptNo: "WAIVER", amount: 0 },
       payments: createdPayments,
+      combinedReceipt:
+        createdPayments.length > 0
+          ? {
+              receiptNo: masterReceiptNo,
+              totalAmount: combinedTotal,
+              monthBreakdown: createdPayments.map((p) => ({
+                billingMonth: p.billingMonth,
+                amount: p.amount,
+              })),
+            }
+          : null,
       count: createdPayments.length,
       concessionApplied: concessionAmount,
     });

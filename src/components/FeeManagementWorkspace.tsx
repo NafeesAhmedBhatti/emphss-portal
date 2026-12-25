@@ -28,7 +28,12 @@ import {
   FeePaymentSuccessModal,
   type FeeSuccessModalData,
 } from "@/components/FeePaymentSuccessModal";
-import { downloadFeeReceiptPng } from "@/lib/fee-receipt-image";
+import {
+  downloadFeeReceiptPng,
+  groupPaymentsIntoReceipts,
+  type GroupedFeeReceipt,
+  type ReceiptMonthLine,
+} from "@/lib/fee-receipt-image";
 import { CLASS_ORDER, formatDateDMY } from "@/lib/constants";
 
 function sortClassNames(names: string[]): string[] {
@@ -80,6 +85,7 @@ interface PaymentRow {
   paymentMode: string;
   paymentDate: string;
   receiptNo: string;
+  idempotencyKey?: string | null;
   status: "CONFIRMED" | "REVERSED";
   reversalReason: string | null;
   reversedBy: string | null;
@@ -192,17 +198,23 @@ function downloadReceiptPng(
   p: PaymentRow,
   studentName: string,
   refId: string,
-  cls: string
+  cls: string,
+  override?: {
+    receiptNo?: string;
+    totalAmount?: number;
+    monthBreakdown?: ReceiptMonthLine[];
+  }
 ) {
   void downloadFeeReceiptPng({
-    receiptNo: p.receiptNo,
+    receiptNo: override?.receiptNo || p.receiptNo,
     studentName: studentName || p.studentName || "Student",
     referenceId: refId || p.referenceId || "",
     currentClass: cls || p.currentClass || "",
     billingMonth: p.billingMonth,
+    monthBreakdown: override?.monthBreakdown,
     paymentDate: p.paymentDate,
     paymentMode: p.paymentMode,
-    amount: p.amount,
+    amount: override?.totalAmount ?? p.amount,
     status: p.status,
     recordedBy: p.recordedBy || "School Office",
     reversalReason: p.reversalReason,
@@ -489,6 +501,16 @@ export function FeeManagementWorkspace({
     const count = typeof data.count === "number" ? data.count : 1;
     const concVal = Number(concessionAmount) || 0;
     const paidVal = Number(payAmount) || 0;
+    const combinedRec = data.combinedReceipt as
+      | {
+          receiptNo: string;
+          totalAmount: number;
+          monthBreakdown: ReceiptMonthLine[];
+        }
+      | null
+      | undefined;
+    const masterReceiptNo =
+      combinedRec?.receiptNo || data.payment?.receiptNo || undefined;
     const billedFor =
       feeKind === "previous"
         ? "PREVIOUS-BALANCE"
@@ -503,9 +525,14 @@ export function FeeManagementWorkspace({
       concVal > 0 && paidVal === 0
         ? `School Concession of ${fmt(concVal)} applied — pending balance cleared!`
         : count > 1
-          ? `Payment confirmed for ${count} months (${fmt(paidVal)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) — receipts & Budget updated!`
-          : `Payment confirmed! Receipt ${data.payment.receiptNo} (${fmt(data.payment.amount)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
+          ? `Payment confirmed for ${count} months! Combined Receipt ${masterReceiptNo || ""} (${fmt(combinedRec?.totalAmount ?? paidVal)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
+          : `Payment confirmed! Receipt ${masterReceiptNo || ""} (${fmt(data.payment.amount)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
     );
+    const totalShownAmount =
+      paidVal > 0
+        ? combinedRec?.totalAmount ??
+          (count > 1 ? paidVal : Number(data.payment?.amount ?? paidVal))
+        : 0;
     setFeeSuccessModal({
       title:
         concVal > 0 && paidVal === 0
@@ -513,9 +540,9 @@ export function FeeManagementWorkspace({
           : "Fee Collected!",
       subtitle:
         count > 1
-          ? `${count} monthly receipts confirmed & synced to Budget`
+          ? `Combined receipt for ${count} months synced to Budget`
           : "Payment recorded & synced to School Budget",
-      amount: paidVal > 0 ? (count > 1 ? paidVal : Number(data.payment?.amount ?? paidVal)) : 0,
+      amount: totalShownAmount,
       concessionAmount: concVal,
       studentName: stuName,
       referenceId: stuRef,
@@ -523,18 +550,19 @@ export function FeeManagementWorkspace({
       billingLabel: billedFor,
       paymentMode: payMode,
       paymentDate: payDate,
-      receiptNo: data.payment?.receiptNo || undefined,
+      receiptNo: masterReceiptNo,
       receiptPayload:
-        paidVal > 0 && data.payment?.receiptNo
+        paidVal > 0 && masterReceiptNo
           ? {
-              receiptNo: data.payment.receiptNo,
+              receiptNo: masterReceiptNo,
               studentName: stuName,
               referenceId: stuRef,
               currentClass: stuCls,
-              billingMonth: data.payment.billingMonth || billedFor,
+              billingMonth: data.payment?.billingMonth || billedFor,
+              monthBreakdown: combinedRec?.monthBreakdown,
               paymentDate: payDate,
               paymentMode: payMode,
-              amount: Number(data.payment.amount ?? paidVal),
+              amount: totalShownAmount,
               status: "CONFIRMED",
               recordedBy: actor?.actorName || "School Office",
             }
@@ -547,26 +575,33 @@ export function FeeManagementWorkspace({
     await refreshStaffData();
   }
 
-  async function handleDeletePayment(p: PaymentRow) {
+  async function handleDeleteGroupedReceipt(g: GroupedFeeReceipt<PaymentRow>) {
+    const label =
+      g.monthBreakdown.length > 1
+        ? `${g.receiptNo} (${g.summaryLabel}, ${fmt(g.totalAmount)} for ${g.primary.studentName})`
+        : `${g.receiptNo} (${fmt(g.totalAmount)} for ${g.primary.studentName})`;
     if (
       !window.confirm(
-        `Delete payment ${p.receiptNo} (${fmt(p.amount)} for ${p.studentName}) permanently? This will also update the student's Fee Card and School Budget.`
+        `Delete receipt ${label} permanently? This will also update the student's Fee Card and School Budget.`
       )
     ) {
       return;
     }
     setStatusBanner("");
     setAccessError("");
-    const res = await fetch(
-      `/api/fees/payments?id=${encodeURIComponent(p.id)}`,
-      { method: "DELETE" }
-    );
-    const data = await res.json();
-    if (!res.ok) {
-      setAccessError(data.error || "Failed to delete payment.");
-      return;
+    for (const pid of g.paymentIds) {
+      const res = await fetch(
+        `/api/fees/payments?id=${encodeURIComponent(pid)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setAccessError(data.error || "Failed to delete payment.");
+        await refreshStaffData();
+        return;
+      }
     }
-    setStatusBanner(`Deleted payment ${p.receiptNo} and updated Fee Card & Budget.`);
+    setStatusBanner(`Deleted receipt ${g.receiptNo} and updated Fee Card & Budget.`);
     await refreshStaffData();
   }
 
@@ -575,17 +610,25 @@ export function FeeManagementWorkspace({
     if (!revPaymentId) return;
     setStatusBanner("");
     setAccessError("");
-    const res = await fetch(`/api/fees/payments/${revPaymentId}/reverse`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: revReason }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setAccessError(data.error || "Reversal failed.");
-      return;
+    const idsToReverse = revPaymentId.split(",").filter(Boolean);
+    for (const pid of idsToReverse) {
+      const res = await fetch(`/api/fees/payments/${pid}/reverse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: revReason }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAccessError(data.error || "Reversal failed.");
+        await refreshStaffData();
+        return;
+      }
     }
-    setStatusBanner(`Reversed ${data.payment.receiptNo} with audit trail and updated Budget.`);
+    setStatusBanner(
+      idsToReverse.length > 1
+        ? `Reversed combined receipt (${idsToReverse.length} months) with audit trail and updated Budget.`
+        : `Reversed payment with audit trail and updated Budget.`
+    );
     setRevPaymentId("");
     setRevReason("");
     await refreshStaffData();
@@ -1334,30 +1377,35 @@ export function FeeManagementWorkspace({
                 </form>
               )}
 
+              {(() => {
+                const groupedReceipts = groupPaymentsIntoReceipts(payments);
+                return (
               <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
                 <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                   <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
                     {actor.canWrite ? "Recent Payments" : "Fee Receipts"}
                   </h2>
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
-                    {payments.length}
+                    {groupedReceipts.length}
                   </span>
                 </div>
-                {payments.length === 0 ? (
+                {groupedReceipts.length === 0 ? (
                   <p className="p-6 text-center text-xs text-slate-500">
                     No payments recorded yet.
                   </p>
                 ) : (
                   <ul className="divide-y divide-slate-100">
-                    {payments.map((p) => (
-                      <li key={p.id} className="p-3.5 sm:p-4">
+                    {groupedReceipts.map((g) => {
+                      const p = g.primary;
+                      return (
+                      <li key={g.id} className="p-3.5 sm:p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="truncate font-heading text-sm font-extrabold text-[#0F2942]">
                               {p.studentName || "Unregistered student"}
                             </p>
                             <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                              {p.receiptNo}
+                              {g.receiptNo}
                               {p.currentClass ? ` • Class ${p.currentClass}` : ""}
                             </p>
                           </div>
@@ -1369,7 +1417,7 @@ export function FeeManagementWorkspace({
                                   : "text-emerald-700"
                               }`}
                             >
-                              {fmt(p.amount)}
+                              {fmt(g.totalAmount)}
                             </p>
                             <span
                               className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
@@ -1383,7 +1431,7 @@ export function FeeManagementWorkspace({
                           </div>
                         </div>
                         <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
-                          {monthLabel(p.billingMonth)} • {formatDateDMY(p.paymentDate)} • {p.paymentMode}
+                          {g.summaryLabel} • {formatDateDMY(p.paymentDate)} • {p.paymentMode}
                         </p>
                         {p.reversalReason && (
                           <p className="mt-1 text-[11px] font-semibold text-rose-700">
@@ -1398,7 +1446,12 @@ export function FeeManagementWorkspace({
                                 p,
                                 p.studentName || "",
                                 p.referenceId || "",
-                                p.currentClass || ""
+                                p.currentClass || "",
+                                {
+                                  receiptNo: g.receiptNo,
+                                  totalAmount: g.totalAmount,
+                                  monthBreakdown: g.monthBreakdown,
+                                }
                               )
                             }
                             className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#0F2942] active:bg-slate-50"
@@ -1409,7 +1462,7 @@ export function FeeManagementWorkspace({
                           {actor.canWrite && p.status === "CONFIRMED" && (
                             <button
                               type="button"
-                              onClick={() => setRevPaymentId(p.id)}
+                              onClick={() => setRevPaymentId(g.paymentIds.join(","))}
                               className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 active:bg-amber-100"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
@@ -1419,7 +1472,7 @@ export function FeeManagementWorkspace({
                           {actor.isAdmin && (
                             <button
                               type="button"
-                              onClick={() => void handleDeletePayment(p)}
+                              onClick={() => void handleDeleteGroupedReceipt(g)}
                               className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-rose-300 bg-rose-50 text-xs font-bold text-rose-800 active:bg-rose-100"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -1428,10 +1481,13 @@ export function FeeManagementWorkspace({
                           )}
                         </div>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 )}
               </div>
+                );
+              })()}
             </div>
           )}
 

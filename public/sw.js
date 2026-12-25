@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v137 (Advanced Student Strength: New vs Re-Admission + Pending Old Students Tracking & Clear Collect Button)
-const SW_VERSION = "emphss-pwa-v137";
-const STATIC_CACHE = "emphss-static-v137";
+// EMPHSS Official PWA & Push Service Worker — Version v138 (Combined Multi-Month Single Fee Receipt + Clean Bawli-Only Receipt Header)
+const SW_VERSION = "emphss-pwa-v138";
+const STATIC_CACHE = "emphss-static-v138";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
