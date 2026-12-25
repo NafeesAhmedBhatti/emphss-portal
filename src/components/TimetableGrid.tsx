@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Download, Printer, ChevronLeft, MoveHorizontal } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import { BASE_CLASS_ORDER } from "@/lib/constants";
-import { days, time, type Week, type Lesson } from "@/lib/timetable";
+import { days, time, repeatsDaily, swapDaily, type Week, type Lesson } from "@/lib/timetable";
 import "./TimetableGrid.css";
 import Image from "next/image";
 
@@ -58,8 +58,9 @@ export default function TimetableGrid({ week, names, monitor, student, session, 
   const columns = [...periods];
   if (plan.breakMinutes && plan.breakAfter < count) columns.splice(plan.breakAfter, 0, -1);
   const lunch = time(plan, plan.breakAfter - 1).slice(-5) + "–" + time(plan, plan.breakAfter).slice(0, 5);
-  const pages = master ? days : ["Weekly timetable"];
-  const rows = master ? groups : days;
+  const fixed = repeatsDaily(week);
+  const pages = fixed ? ["Monday–Saturday"] : master ? days : ["Weekly timetable"];
+  const rows = master ? groups : fixed ? ["Mon–Sat"] : days;
   const status = edit ? "Private draft" : "Published";
   const selected = picked && lessons.includes(picked) ? picked : undefined;
   function switchTo(value: string) {
@@ -78,7 +79,7 @@ export default function TimetableGrid({ week, names, monitor, student, session, 
     const data = [["Session", "Status", "Day", staff ? "Teacher" : "Class",
       ...columns.map(i => i < 0 ? "Lunch " + lunch : "P" + (i+1) + " " + time(plan, i))]];
     pages.forEach((date, index) => rows.forEach((row, r) => {
-      data.push([session, status, master ? date : row, master ? row : title, ...columns.map(i => {
+      data.push([session, status, fixed ? pages[0] : master ? date : row, master ? row : title, ...columns.map(i => {
         if (i < 0) return "Lunch";
         const { subject, detail } = cell(r, index, i);
         return [subject, detail].filter(Boolean).join(" · ");
@@ -97,6 +98,7 @@ export default function TimetableGrid({ week, names, monitor, student, session, 
   }
   function swap(dest: number) {
     if (!selected || !edit) return;
+    if(fixed){edit(swapDaily(week,selected,dest)); setPicked(undefined);return;}
     const other = slots.get(duties[selected.duty].group + "|" + dest);
     edit({ plan, lessons: lessons.map(l => l === selected ? {...l, slot:dest}
       : l === other ? {...l, slot:selected.slot} : l) });
@@ -115,11 +117,11 @@ export default function TimetableGrid({ week, names, monitor, student, session, 
       <tbody>{rows.map((row,r) => <tr key={row}>
         <th scope="row">{master && !printing ?
           <button type="button" onClick={()=>switchTo(row)}>{row.replace(" (Section ", " (")}</button>
-          : !printing && !master ? <><span className="sm:hidden">{row.slice(0,3)}</span><span className="hidden sm:inline">{row}</span></> : row.replace(" (Section ", " (")}</th>
+          : !printing && !master && !fixed ? <><span className="sm:hidden">{row.slice(0,3)}</span><span className="hidden sm:inline">{row}</span></> : row.replace(" (Section ", " (")}</th>
         {columns.map(i => {
           if (i < 0) return r ? null : <td key={i} rowSpan={rows.length} className="emphss-tt-lunch"><span>Lunch · {plan.breakMinutes} min</span></td>;
           const {l,subject,detail} = cell(r,date,i);
-          const content = l ? <><b>{subject}</b><small>{detail}</small></> : <span className="emphss-tt-empty">{subject}</span>;
+          const content = l ? <><b title={subject}>{subject==="IP (Information Practice)"?"IP":subject}</b><small>{detail}</small></> : <span className="emphss-tt-empty">{subject}</span>;
           return <td key={i}>{edit && l && !printing ?
             <button type="button" aria-pressed={selected===l} onClick={()=>setPicked(selected===l?undefined:l)}>{content}</button> : content}</td>;
         })}
@@ -146,26 +148,26 @@ export default function TimetableGrid({ week, names, monitor, student, session, 
       {monitor ? <div className="flex min-w-0 items-center gap-1">
         {!master && <button type="button" className="emphss-tt-back" onClick={()=>switchTo("all")} aria-label="All classes"><ChevronLeft size={16}/></button>}
         <CustomSelect ariaLabel="Class or teacher" size="sm" value={current} options={options} onChange={switchTo}/>
-      </div> : <strong>{title} · Weekly timetable</strong>}
+      </div> : <strong>{title} · {fixed?"Mon–Sat":"Weekly timetable"}</strong>}
       <div className="emphss-tt-tools">
         <button type="button" onClick={download}><Download size={14}/>Download CSV</button>
         <button type="button" onClick={printWeek}><Printer size={14}/>Print / Save PDF</button>
       </div>
     </div>
-    {master && <div className="emphss-tt-days">{days.map((d,i) =>
+    {master && !fixed && <div className="emphss-tt-days">{days.map((d,i) =>
       <button key={d} type="button" aria-pressed={day===i} onClick={()=>{setDay(i);setPicked(undefined)}}>
         {d.slice(0,3)}<span className="hidden sm:inline">{d.slice(3)}</span>
       </button>)}</div>}
-    {master && <p className="emphss-tt-tip">Select a class to see its full week. Downloads include all six days.</p>}
+    {master && <p className="emphss-tt-tip">{fixed?"Monday–Saturday · Same periods every day":"Select a class to see its full week."}</p>}
     {selected && edit && <div className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-2 text-xs font-bold">
       Move {duties[selected.duty].group} · {duties[selected.duty].subject} to
       <div className="w-36"><CustomSelect ariaLabel="Move period" value={String(selected.slot)} size="sm"
-        options={days.flatMap((d,j)=>periods.map(i=>({value:String(j*count+i),label:d.slice(0,3)+" · P"+(i+1)})))}
+        options={fixed?periods.map(i=>({value:String(i),label:"P"+(i+1)+" · "+time(plan,i)})):days.flatMap((d,j)=>periods.map(i=>({value:String(j*count+i),label:d.slice(0,3)+" · P"+(i+1)})))}
         onChange={val=>swap(Number(val))}/></div>
       <button type="button" onClick={()=>setPicked(undefined)}>Cancel</button>
     </div>}
     <div className="emphss-tt-scroll" tabIndex={0} role="region" aria-label="Schedule">
-      {table(master?day:0)}
+      {table(master&&!fixed?day:0)}
     </div>
     <p className="emphss-tt-swipe"><MoveHorizontal size={15}/> Swipe to see more periods</p>
     {printing && <div hidden id={edit ? "draft-week-print" : "published-week-print"}>

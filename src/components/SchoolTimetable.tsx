@@ -24,7 +24,7 @@ import {
   type Week,
   type Plan,
   type Duty,
-  type Lesson,
+  fitHours, dailyCount, repeatsDaily, time,
 } from "@/lib/timetable";
 
 type Data = {
@@ -39,7 +39,8 @@ type Data = {
   start: string;
   end: string;
   version?: string;
-  cover?: (Lesson & { cover: string | null })[];
+  date?:string;
+  changes?: {period:number;group:string;subject:string;name:string|null;original?:string}[];
 };
 
 const INPUT_CLS =
@@ -58,6 +59,7 @@ export default function SchoolTimetable({
     text: string;
   } | null>(null);
   const [excluded,setExcluded]=useState<string[]>([]);
+  const [showLive,setShowLive]=useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -72,12 +74,13 @@ export default function SchoolTimetable({
       if (v.admin) {
         setExcluded(v.excluded||[]);
         const draft: Week | undefined = v.draft;
+        const legacy = draft && !repeatsDaily(draft);
         const duties: Duty[] = v.duties.map(
           (d: Duty) =>
-            draft?.plan.duties.find((x) => identity(x) === identity(d)) || d
+            draft?.plan.duties.find((x) => identity(x) === identity(d) && x.periods===d.periods) || d
         );
         const match =
-          draft &&
+          draft && !legacy &&
           duties.length === draft.plan.duties.length &&
           duties.every((d) => draft.plan.duties.includes(d));
         setPlan(
@@ -88,10 +91,10 @@ export default function SchoolTimetable({
                   start: v.start,
                   end: v.end,
                   length: 40,
-                  count: 7,
                   breakAfter: 4,
                   breakMinutes: 15,
                 }),
+                count: legacy ? Math.max(draft.plan.count,dailyCount(v.courses||[])) : draft?.plan.count || dailyCount(v.courses||[]),
                 duties,
               }
         );
@@ -99,7 +102,7 @@ export default function SchoolTimetable({
         if (draft && !match) {
           setMessage({
             tone: "info",
-            text: "Teaching assignments changed. Review the weekly counts and regenerate.",
+            text: "Teaching assignments changed. Review daily periods and regenerate.",
           });
         }
       }
@@ -116,7 +119,49 @@ export default function SchoolTimetable({
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  const published=!!data?.published;
+  useEffect(()=>{
+    if (!published) return;
+    let active=true;
+    const refresh=async()=>{
+      if(document.hidden)return;
+      try{
+        const r=await fetch("/api/timetable"+(student?"?view=student":""),{cache:"no-store"});
+        if(r.status===403 || r.status===401){
+          if(active){setData(undefined);setPlan(undefined);setWeek(undefined);setMessage({tone:"err",text:"Access changed. Sign in again."});}
+          return;
+        }
+        if (!r.ok) throw Error();
+        const v=await r.json();
+        if(!active)return;
+        setData(old=>old?.admin ? (v.version===old.version && v.session===old.session ?
+          {...old,changes:v.changes,date:v.date,names:v.names}:{...old,changes:[],date:undefined}) : v);
+      }catch{
+        if(active)setData(old=>old?{...old,changes:[],date:undefined}:old);
+      }
+    };
+    const id=setInterval(()=>{if(!document.hidden)void refresh()},60000);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{active=false;clearInterval(id);document.removeEventListener("visibilitychange",refresh)};
+  },[student,published]);
+
+  function retime(next:Plan){
+    setPlan(next);
+    setShowLive(false);
+    try{
+      const updated=fitHours(next);
+      if(updated.breakMinutes<10||updated.breakMinutes>20||updated.breakAfter<1||updated.breakAfter>=updated.count)throw Error("Choose a 10–20 minute lunch between periods.");
+      if(week){
+        const timed={...week,plan:updated};
+        checkWeek(timed);
+        setWeek(timed);
+      }
+      setPlan(updated);
+      setMessage(null);
+    }catch(e){setMessage({tone:"err",text:(e as Error).message});}
+  }
   function change(p: Plan) {
+    setShowLive(false);
     setWeek(undefined);
     setPlan(p);
     setMessage(null);
@@ -129,11 +174,12 @@ export default function SchoolTimetable({
     const courses=data.courses.filter(c=>!next.includes(c.group+"|"+c.subject));
     const updated={...plan,duties:allocate(courses,plan.count,plan.duties)};
     change(updated);
-    if(updated.duties.length&&updated.duties.every(d=>d.teacher))preview(()=>generate(updated));
+    if(updated.duties.length&&updated.duties.every(d=>d.teacher))preview(()=>generate(fitHours(updated)));
   }
   function preview(fn: () => Week) {
     try {
       const w = fn();
+      setPlan(w.plan);setShowLive(false);
       if(w.plan.breakMinutes<10||w.plan.breakMinutes>20||w.plan.breakAfter>=w.plan.count)throw Error("Schedule 10–20 minutes for lunch between periods.");
       checkWeek(w);
       setWeek(w);
@@ -180,6 +226,7 @@ export default function SchoolTimetable({
               ? "Timetable published live to students and staff!"
               : "Published timetable withdrawn.",
       });
+      setShowLive(action==="publish");
       await load();
     } catch (e) {
       setMessage({ tone: "err", text: (e as Error).message });
@@ -280,18 +327,33 @@ export default function SchoolTimetable({
         </div>
       )}
 
+      {data?.published && !!data.changes?.length && <details open className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-[#0F2942]">
+        <summary className="cursor-pointer font-bold"><UserCheck className="mr-1 inline h-4 w-4"/>Today’s cover · {data.date} ({data.changes.length})</summary>
+        {data.changes.map((c,i)=><div key={i} className="mt-2 flex flex-wrap justify-between gap-1 border-t border-amber-200 pt-2">
+          <span>P{c.period+1} · {time(data.published!.plan,c.period)} · {c.group} · {c.subject}{c.original && " · "+(data.names[c.original]||"Staff")}</span>
+          <strong>{c.name||"No eligible teacher free · cover needed"}</strong>
+        </div>)}
+      </details>}
+      {data?.published && !data.date && <p className="text-xs text-amber-900">Today’s cover could not be verified. Refresh to retry.</p>}
       {/* Admin Timetable Builder */}
       {data?.admin && plan && (
         <details open={!week} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-          <summary className="cursor-pointer text-sm font-bold text-[#0F2942]">Schedule settings &amp; class assignments</summary>
+          <summary className="cursor-pointer text-sm font-bold text-[#0F2942]">Timings &amp; assignments · {plan.start}–{plan.end}</summary>
           <fieldset disabled={busy} className="mt-4 min-w-0 space-y-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {["08:30","08:00"].map((start,i)=><button key={start} type="button"
+                aria-pressed={plan.start===start && plan.end==="14:00"}
+                className="rounded-xl border border-slate-200 px-3 py-2 font-bold text-[#0F2942] aria-pressed:bg-[#0F2942] aria-pressed:text-white"
+                onClick={()=>retime({...plan,start,end:"14:00"})}>{i?"Summer":"Winter"} · {start}–14:00</button>)}
+              <span>Change hours without moving lessons. Publish to apply.</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {(
                 [
                   { k: "start" as const, label: "School Start", type: "time" },
                   { k: "end" as const, label: "School Finish", type: "time" },
                   { k: "count" as const, label: "Periods / Day", type: "number" },
-                  { k: "length" as const, label: "Minutes Each", type: "number" },
+
                   { k: "breakAfter" as const, label: "Break After", type: "number" },
                   { k: "breakMinutes" as const, label: "Break (Min)", type: "number" },
                 ]
@@ -305,7 +367,7 @@ export default function SchoolTimetable({
                     className={INPUT_CLS}
                     value={plan[k]}
                     onChange={(e) =>
-                      change({
+                      (k==="count" ? change : retime)({
                         ...plan,
                         [k]: type === "time" ? e.target.value : Number(e.target.value),
                       })
@@ -316,12 +378,38 @@ export default function SchoolTimetable({
             </div>
 
             <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
-              Monday–Saturday · Review weekly period counts per class before generating.
-              Unassigned slots remain free periods. Use the same Room name for shared labs.
+              Same periods Monday–Saturday. Use the same room name for shared labs.
             </p>
 
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={!plan.duties.length}
+                onClick={() => {
+                  const duties=allocate((data.courses||[]).filter(c=>!excluded.includes(c.group+"|"+c.subject)),plan.count,plan.duties);
+                  const next={...plan,duties};change(next);
+                  if(duties.every(d=>d.teacher))preview(()=>generate(fitHours(next)));
+                }}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 shadow-xs transition hover:bg-[#163B5E] disabled:opacity-40"
+              >
+                <Sparkles className="h-4 w-4" />
+                <span>Generate timetable</span>
+              </button>
+              {data.published && (
+                <button
+                  type="button"
+                  onClick={() => save("withdraw")}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                >
+                  <XCircle className="h-4 w-4" />
+                  <span>Withdraw timetable</span>
+                </button>
+              )}
+            </div>
+            {plan.duties.some(d=>!d.teacher)&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Missing subject or available teacher hours. Review profiles or daily periods before generating. {plan.duties.filter(d=>!d.teacher).map(d=>d.group+" · "+d.subject).join(", ")}</p>}
+            <details className="rounded-xl border border-slate-200 p-3">
+              <summary className="cursor-pointer text-xs font-bold text-[#0F2942]">Subjects, rooms &amp; daily counts · {new Set(plan.duties.map(d=>d.group)).size} classes</summary>
             {excluded.length>0&&<div className="flex flex-wrap gap-2">{excluded.map(k=><button key={k} onClick={()=>toggleCourse(k)} className="rounded-xl border px-3 py-2 text-xs">Restore {k.replace("|"," · ")}</button>)}</div>}
-            {plan.duties.some(d=>!d.teacher)&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Missing subject or available teacher hours. Review profiles or weekly counts before generating. {plan.duties.filter(d=>!d.teacher).map(d=>d.group+" · "+d.subject).join(", ")}</p>}
             {!plan.duties.length ? (
               <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-4 text-xs font-semibold text-amber-900">
                 No active subjects. Check enrolment or restore an excluded subject.
@@ -346,7 +434,7 @@ export default function SchoolTimetable({
                               : "bg-[#0F2942]/10 text-[#0F2942]"
                           }`}
                         >
-                          {totalAssigned} / {maxWeekly} periods
+                          {totalAssigned/6} / {plan.count} per day
                         </span>
                       </summary>
                       <div className="divide-y divide-slate-200/70 border-t border-slate-200/70 pb-2">
@@ -366,18 +454,18 @@ export default function SchoolTimetable({
                             </div>
                             <div className="flex items-center gap-2">
                               <label className="text-[10.5px] font-bold text-slate-500">
-                                Weekly
+                                Daily
                                 <input
                                   type="number"
-                                  min={0}
+                                  min={1} max={plan.count}
                                   className="mt-0.5 block h-9 w-16 rounded-lg border border-slate-300 bg-white px-2 text-xs font-bold text-[#0F2942]"
-                                  value={d.periods}
+                                  value={d.periods/6}
                                   onChange={(e) =>
                                     change({
                                       ...plan,
                                       duties: plan.duties.map((x) =>
                                         x === d
-                                          ? { ...d, periods: +e.target.value }
+                                          ? { ...d, periods: 6 * +e.target.value }
                                           : x
                                       ),
                                     })
@@ -413,31 +501,7 @@ export default function SchoolTimetable({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                type="button"
-                disabled={!plan.duties.length}
-                onClick={() => {
-                  const duties=allocate((data.courses||[]).filter(c=>!excluded.includes(c.group+"|"+c.subject)),plan.count,plan.duties);
-                  const next={...plan,duties};change(next);
-                  if(duties.every(d=>d.teacher))preview(()=>generate(next));
-                }}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 shadow-xs transition hover:bg-[#163B5E] disabled:opacity-40"
-              >
-                <Sparkles className="h-4 w-4" />
-                <span>Generate Smart Timetable</span>
-              </button>
-              {data.published && (
-                <button
-                  type="button"
-                  onClick={() => save("withdraw")}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-bold text-rose-700 hover:bg-rose-100"
-                >
-                  <XCircle className="h-4 w-4" />
-                  <span>Withdraw Published Week</span>
-                </button>
-              )}
-            </div>
+            </details>
           </fieldset>
         </details>
       )}
@@ -463,22 +527,27 @@ export default function SchoolTimetable({
         </div>
       )}
 
+      {week && data?.admin && data.published && <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+        {["Edit draft","Live timetable"].map((label,i)=><button key={label} type="button"
+          aria-pressed={showLive===!!i} className="rounded-lg px-4 py-2 aria-pressed:bg-white aria-pressed:shadow-sm"
+          onClick={()=>setShowLive(!!i)}>{label}</button>)}
+      </div>}
       {/* Private Draft Inspector */}
-      {week && data?.admin && (
-        <div className="space-y-4 rounded-3xl border border-amber-200 bg-white p-4 shadow-xs sm:p-6">
+      {week && data?.admin && (!showLive||!data.published) && (
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
               <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
                 Private Draft Preview
               </h2>
               <p className="text-[11px] text-slate-500">
-                Select a lesson to move or swap it before publishing.
+                Select a lesson to swap it for all six days.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || week.plan!==plan}
                 onClick={() => save("draft")}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-[#0F2942] hover:bg-slate-50 disabled:opacity-50"
               >
@@ -487,7 +556,7 @@ export default function SchoolTimetable({
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || week.plan!==plan}
                 onClick={() => save("publish")}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
               >
@@ -503,7 +572,7 @@ export default function SchoolTimetable({
             names={data.names}
             monitor
             edit={(w) => {
-              if (!busy) preview(() => w);
+              if (!busy && week.plan===plan) preview(() => w);
             }}
           />
         </div>
@@ -517,45 +586,17 @@ export default function SchoolTimetable({
       )}
 
       {/* Live Published Week + Substitute Cover */}
-      {data?.published && (
+      {data?.published && (!week || !data.admin || showLive) && (
         <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
           {data.monitor && (
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                Published Weekly Schedule
+                Published timetable
               </h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-700">
                 Live
               </span>
             </div>
-          )}
-
-          {!!data.cover?.length && (
-            <aside className="space-y-1.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs">
-              <p className="flex items-center gap-1.5 font-extrabold text-amber-900">
-                <UserCheck className="h-4 w-4 text-amber-700" />
-                <span>Suggested Substitute Cover Today</span>
-              </p>
-              <div className="divide-y divide-amber-200/60">
-                {data.cover.map((l) => {
-                  const d = data.published!.plan.duties[l.duty];
-                  return (
-                    <p
-                      key={l.slot + "-" + l.duty}
-                      className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-[#0F2942]"
-                    >
-                      <span className="font-bold">
-                        P{1 + (l.slot % data.published!.plan.count)} · {d.group} ·{" "}
-                        {d.subject}
-                      </span>
-                      <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-extrabold text-amber-900">
-                        {l.cover ? data.names[l.cover] : "No free subject teacher"}
-                      </span>
-                    </p>
-                  );
-                })}
-              </div>
-            </aside>
           )}
 
           <TimetableGrid

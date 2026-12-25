@@ -6,6 +6,7 @@ export type Duty = {
   room: string;
 };
 export type Plan = {
+  fit?: boolean;
   start: string;
   end: string;
   length: number;
@@ -32,13 +33,16 @@ function minutes(s: string) {
   return Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
 }
 export function time(p: Plan, i: number) {
-  const t =
-    minutes(p.start) + p.length * i + (i >= p.breakAfter ? p.breakMinutes : 0);
+  const start = minutes(p.start);
+  const duration = p.fit ? (minutes(p.end) - start - p.breakMinutes) / p.count : p.length;
+  const offset = start + (i >= p.breakAfter ? p.breakMinutes : 0);
+  const t = offset + Math.floor(duration*i);
+  const finish = offset + Math.floor(duration*(i+1)+1e-8);
   const fmt = (v: number) =>
     String(Math.floor(v / 60)).padStart(2, "0") +
     ":" +
     String(v % 60).padStart(2, "0");
-  return fmt(t) + "–" + fmt(t + p.length);
+  return fmt(t) + "–" + fmt(finish);
 }
 function resources(d: Duty) {
   return [
@@ -59,6 +63,7 @@ export function validate(p: Plan) {
     breakAfter > count ||
     breakMinutes < 0 ||
     breakMinutes > 120 ||
+    (p.fit && fitHours(p).length !== length) ||
     minutes(p.start) + length * count + breakMinutes > minutes(p.end)
   )
     throw Error("Periods and break must fit within school hours.");
@@ -129,15 +134,48 @@ export function checkWeek(w: Week) {
   if (totals.some((n, i) => n !== p.duties[i].periods))
     throw Error("Weekly period counts do not match.");
 }
-// Colour class–teacher edges with weekly slots. A two-colour alternating
-// path frees a common slot even when both teacher and class are nearly full.
+// Preserve the period order and split leftover minutes across the day.
+export function fitHours(p: Plan): Plan {
+  const available = minutes(p.end) - minutes(p.start) - p.breakMinutes;
+  const length = Math.floor(available / p.count);
+  if (!Number.isInteger(p.count) || p.count < 2 || p.count > 12 || length < 10 || available > 120*p.count)
+    throw Error("Check school start, finish and daily periods.");
+  return {...p, fit:true, length};
+}
+
+export function repeatsDaily(w:Week) {
+  const first = new Set(w.lessons.filter(l=>l.slot<w.plan.count).map(l=>l.duty+"|"+l.slot));
+  return w.lessons.length === first.size * days.length &&
+    w.lessons.every(l=>first.has(l.duty+"|"+l.slot%w.plan.count));
+}
+
+export function swapDaily(w:Week, selected:Lesson, destination:number):Week {
+  const {plan,lessons}=w;
+  const group=plan.duties[selected.duty].group;
+  const from=selected.slot%plan.count;
+  return {plan,lessons:lessons.map(l=>{
+    if(plan.duties[l.duty].group!==group)return l;
+    const i=l.slot%plan.count;
+    const to=i===from?destination:i===destination?from:i;
+    return {...l,slot:l.slot-i+to};
+  })};
+}
+
+export function dailyCount(courses:Course[]){
+  const sizes = new Map<string,number>();
+  for (const c of courses) sizes.set(c.group,1+(sizes.get(c.group)||0));
+  return Math.max(7,...sizes.values());
+}
 export function generate(plan: Plan): Week {
+  if(plan.duties.some(d=>d.periods%6 || !d.teacher)) throw Error("Assign a teacher and whole daily periods for each subject.");
+  const over=plan.duties.find(d=>plan.duties.reduce((sum,x)=>sum+(x.group===d.group?x.periods:0),0)>plan.count*6);
+  if(over)throw Error(over.group+" needs more periods. Increase periods per day or review subjects.");
   const load = validate(plan),
     n = plan.count,
-    size = n * 6,
+    size = n,
     duties = plan.duties;
   const items = duties.flatMap((d, i) =>
-    Array.from({ length: d.periods }, (_, r) => ({
+    Array.from({ length: d.periods / 6 }, (_, r) => ({
       i,
       r,
       weight: Math.max(...resources(d).map((k) => load.get(k)!)),
@@ -221,7 +259,7 @@ export function generate(plan: Plan): Week {
       put(lesson);
     }
     if (lessons.length === items.length) {
-      const week = { plan, lessons };
+      const week = { plan, lessons:days.flatMap((_,day)=>lessons.map(l=>({...l,slot:l.slot+day*n}))) };
       checkWeek(week);
       return week;
     }
@@ -230,29 +268,63 @@ export function generate(plan: Plan): Week {
     "No safe slot found for " + conflict + ". Check the room or weekly load.",
   );
 }
-export function substitutes(w: Week, absent: string[]) {
-  const busy = new Set(
-    w.lessons.map((l) => l.slot + "|" + w.plan.duties[l.duty].teacher),
-  );
-  return w.lessons
-    .filter((l) => absent.includes(w.plan.duties[l.duty].teacher))
-    .map((l) => {
-      const d = w.plan.duties[l.duty];
-      const options = [
-        ...new Set(
-          w.plan.duties
-            .filter(
-              (x) =>
-                x.subject === d.subject &&
-                !absent.includes(x.teacher) &&
-                !busy.has(l.slot + "|" + x.teacher),
-            )
-            .map((x) => x.teacher),
-        ),
-      ];
-      if (options.length) busy.add(l.slot + "|" + options[0]);
-      return { ...l, cover: options[0] || null };
-    });
+type Adjustment = {teacherId:string; kind:string; departureTime:string};
+export function substitutes(w:Week, absent:string[], courses?:Course[], entries:Adjustment[]=[], day?:number){
+  const result:(Lesson & {cover:string|null})[]=[];
+  const loads=new Map<string,number>();
+  const slots=[...new Set(w.lessons.map(l=>l.slot))].sort((a,b)=>a-b);
+  for(const slot of slots){
+    if(day!==undefined && Math.floor(slot/w.plan.count)!==day) continue;
+    const [start,end]=time(w.plan,slot%w.plan.count).split("–");
+    const unavailable=new Set(absent);
+    for(const a of entries){
+      const clock=a.departureTime.trim().padStart(5,"0");
+      if(a.kind==="FULL_DAY" || !/^\d\d:\d\d$/.test(clock) ||
+        (a.kind==="LATE_ENTRY" && clock>start) ||
+        (a.kind==="HALF_DAY" && clock<end)) unavailable.add(a.teacherId);
+    }
+    const lessons=w.lessons.filter(l=>l.slot===slot);
+    const busy=new Set(lessons.map(l=>w.plan.duties[l.duty].teacher));
+    const needs=lessons.filter(l=>unavailable.has(w.plan.duties[l.duty].teacher));
+    const owners=new Map<string,Lesson>();
+    function match(l:Lesson,seen:Set<string>):boolean {
+      const d=w.plan.duties[l.duty];
+      const ids=courses ? courses.find(c=>c.group===d.group && c.subject===d.subject)?.eligible || []
+        : w.plan.duties.filter(x=>x.subject===d.subject).map(x=>x.teacher);
+      const available=ids.filter(id=>!busy.has(id)&&!unavailable.has(id))
+        .sort((a,b)=>(loads.get(a)||0)-(loads.get(b)||0));
+      for(const id of available){
+        if(seen.has(id))continue;
+        seen.add(id);
+        const previous=owners.get(id);
+        if(!previous || match(previous,seen)){owners.set(id,l);return true;}
+      }
+      return false;
+    }
+    for(const l of needs) match(l,new Set());
+    for(const l of needs){
+      const cover=[...owners].find(([,owner])=>owner===l)?.[0]||null;
+      if(cover)loads.set(cover,1+(loads.get(cover)||0));
+      result.push({...l,cover});
+    }
+  }
+  return result;
+}
+
+export function subjectKey(subject:string){
+  const key=subject.trim().toUpperCase();
+  return /^IP(?:$| )/.test(key) ? "IP" : key;
+}
+export function timetableSubjects(group:string, catalog:string[], chosen:Set<string>){
+  if(!/^(11th|12th)/.test(group))return catalog;
+  const options=[...new Set([...catalog,"Computer","IP (Information Practice)"])];
+  const ip=chosen.has("IP");
+  return options.filter(subject=>{
+    const key=subjectKey(subject);
+    if(key==="IP")return ip;
+    if(key==="COMPUTER")return !ip && chosen.has("COMPUTER");
+    return !chosen.size || chosen.has(key);
+  });
 }
 
 export type Course = {group:string;subject:string;eligible:string[]};
@@ -261,8 +333,8 @@ export function allocate(courses:Course[], count:number, edits:Duty[]=[]):Duty[]
  const capacity=6*count;
  const targets=courses.map(c=>{
    const old=edits.find(d=>d.group===c.group&&d.subject===c.subject);
-   const size=courses.filter(x=>x.group===c.group).length;
-   return {...c,periods:old?.periods??Math.min(6,Math.floor(capacity/size)),room:old?.room??""};
+
+   return {...c,periods:old?.periods && old.periods%6===0 ? old.periods : 6,room:old?.room??""};
  });
  // Schedule the subjects with fewest alternatives first.
  const assigned=new Map<typeof targets[number],string>();

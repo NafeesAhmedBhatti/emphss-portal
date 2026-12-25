@@ -10,9 +10,9 @@
 .emphss-tt-root button:hover { box-shadow:inset 0 0 0 2px #d7a84c }
 .emphss-tt-tip,.emphss-tt-swipe { color:#52657a; font-size:12px }
 .emphss-tt-swipe { display:none }
-.emphss-tt-scroll { overflow:auto; max-height:68vh; border-radius:13px; border:1px solid #d7e0e9; scrollbar-color:#91a3b7 #eef3f7 }
+.emphss-tt-scroll { overflow:auto; max-height:72vh; border-radius:13px; border:1px solid #d7e0e9; scrollbar-color:#91a3b7 #eef3f7 }
 .emphss-tt-grid { border-collapse:separate; border-spacing:0; width:100%; color:#0f2942; text-align:center; font-size:12px; line-height:1.32 }
-.emphss-tt-grid th,.emphss-tt-grid td { border-right:1px solid #dce4ec; border-bottom:1px solid #dce4ec; padding:9px 4px; min-width:87px; overflow-wrap:anywhere; vertical-align:middle }
+.emphss-tt-grid th,.emphss-tt-grid td { border-right:1px solid #dce4ec; border-bottom:1px solid #dce4ec; padding:8px 4px; min-width:84px; overflow-wrap:anywhere; vertical-align:middle }
 .emphss-tt-grid thead th { position:sticky; top:0; z-index:2; background:#0f2942; color:white; font-weight:800; font-size:13px }
 .emphss-tt-grid small { display:block; margin-top:3px; font-size:11px; color:#52657a; font-weight:500 }
 .emphss-tt-grid thead small { color:#def0ff; white-space:nowrap; font-size:10px }

@@ -11,7 +11,7 @@ import {
   checkWeek,
   enabled,
   allocate,verifyCourses,
-  substitutes,
+  substitutes, repeatsDaily, dailyCount, timetableSubjects, subjectKey,
   type Week,
   type Course,
 } from "@/lib/timetable";
@@ -67,10 +67,9 @@ async function profile(){
  ]);
  const courses:Course[]=[];
  for(const group of new Set(students.map(s=>s.currentClass))){
-   const chosen=new Set(students.filter(s=>s.currentClass===group).flatMap(s=>s.subjects.split(",").map(x=>x.trim().toUpperCase())).filter(Boolean));
-   for(const subject of getSubjectsForClass(group)){
-     if(/^(11th|12th)/.test(group)&&chosen.size&&!chosen.has(subject.toUpperCase()))continue;
-     const eligible=staff.map(t=>({t,rank:t.subjects.toUpperCase().split(",").map(x=>x.trim()).slice(0,2).indexOf(subject.toUpperCase())}))
+   const chosen=new Set(students.filter(s=>s.currentClass===group).flatMap(s=>s.subjects.split(",").map(subjectKey)).filter(Boolean));
+   for(const subject of timetableSubjects(group,getSubjectsForClass(group),chosen)){
+     const eligible=staff.map(t=>({t,rank:t.subjects.split(",").map(subjectKey).slice(0,2).indexOf(subjectKey(subject))}))
        .filter(({t,rank})=>rank>=0&&permits(t.id,t.classesTaught,group,subject))
        .sort((a,b)=>a.rank-b.rank).map(({t})=>t.id);
      courses.push({group,subject,eligible});
@@ -111,6 +110,23 @@ export async function GET(req: Request) {
     const { names,courses } = await profile();
     const excluded=(state.excluded||[]).filter(key=>courses.some(c=>key===c.group+"|"+c.subject));
     const week = state.published;
+    const today = new Date(Date.now() + 19800000), date = today.toISOString().slice(0,10);
+    const [absent,entries]=week && today.getUTCDay() ? await Promise.all([
+      prisma.teacherLeave.findMany({
+        where:{status:"Approved",fromDate:{lte:date},toDate:{gte:date}},
+        select:{teacherId:true}
+      }),
+      prisma.teacherSalaryAdjustment.findMany({
+        where:{entryDate:date,kind:{in:["FULL_DAY","HALF_DAY","LATE_ENTRY"]}},
+        select:{teacherId:true,kind:true,departureTime:true}
+      })
+    ]):[[],[]];
+    const cover=week && (absent.length || entries.length)
+      ? substitutes(week,absent.map(a=>a.teacherId),courses,entries,today.getUTCDay()-1):[];
+    const todayDuties=week ? cover.map(l=>{
+      const d=week.plan.duties[l.duty];
+      return {period:l.slot%week.plan.count,group:d.group,subject:d.subject,original:d.teacher,cover:l.cover};
+    }):[];
     if (!monitor && week) {
       const plan = week.plan;
       const chosen = plan.duties.filter((d) =>
@@ -120,8 +136,10 @@ export async function GET(req: Request) {
         const duty = chosen.indexOf(plan.duties[l.duty]);
         return duty < 0 ? [] : [{ ...l, duty }];
       });
+      const visible=todayDuties.filter(d=>pupil ? d.group===pupil.currentClass : d.cover===ctx?.teacher?.id);
       return privateJson({
-        session,
+        session, date,
+        changes:visible.map(d=>({period:d.period,group:d.group,subject:d.subject,name:d.cover?names[d.cover]:null})),
         publishedAt: state.publishedAt,
         published: { plan: { ...plan, duties: chosen }, lessons },
         names: Object.fromEntries(
@@ -129,24 +147,6 @@ export async function GET(req: Request) {
         ),
       });
     }
-    const today = new Date(Date.now() + 19800000),
-      date = today.toISOString().slice(0, 10);
-    const absent = await prisma.teacherLeave.findMany({
-      where: {
-        status: "Approved",
-        fromDate: { lte: date },
-        toDate: { gte: date },
-      },
-      select: { teacherId: true },
-    });
-    const cover = week
-      ? substitutes(
-          week,
-          absent.map((a) => a.teacherId),
-        ).filter(
-          (l) => Math.floor(l.slot / week.plan.count) === today.getUTCDay() - 1,
-        )
-      : [];
     return privateJson({
       session,
       admin,
@@ -154,13 +154,13 @@ export async function GET(req: Request) {
       names,
       published: week,
       publishedAt: state.publishedAt,
-      cover,
+      date,changes:todayDuties.map(d=>({...d,name:d.cover?names[d.cover]:null})),
       ...(admin
         ? {
             version,
             draft: state.draft,
             courses,excluded,
-            duties:allocate(courses.filter(c=>!excluded.includes(c.group+"|"+c.subject)),state.draft?.plan.count||7,state.draft?.plan.duties),
+            duties:allocate(courses.filter(c=>!excluded.includes(c.group+"|"+c.subject)),state.draft?.plan.count||dailyCount(courses),state.draft?.plan.duties),
             start: s.salarySchoolStart,
             end: s.salarySchoolEnd,
           }
@@ -205,12 +205,14 @@ export async function PUT(req: Request) {
           { status: 400 },
         );
       }
+      if(!repeatsDaily(w))return privateJson({error:"All six days must have the same timetable."},{status:400});
       const { courses } = await profile();
       if(!verifyCourses(courses,w.plan,data.excluded))return stale();
       state.excluded=data.excluded;
       const { start, end, length, count, breakAfter, breakMinutes } = w.plan;
       const clean: Week = {
         plan: {
+          fit: w.plan.fit === true,
           start,
           end,
           length,
