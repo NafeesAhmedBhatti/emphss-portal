@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v140 (Live Remaining Old Balance Fix + Clean Separation of Student Strength vs Admissions Desk)
-const SW_VERSION = "emphss-pwa-v140";
-const STATIC_CACHE = "emphss-static-v140";
+// EMPHSS Official PWA & Push Service Worker — Version v141 (Collision-Proof Receipt Allocator + Reliable Multi-Month Confirm Payment)
+const SW_VERSION = "emphss-pwa-v141";
+const STATIC_CACHE = "emphss-static-v141";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

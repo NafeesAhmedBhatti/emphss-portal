@@ -337,6 +337,8 @@ export function FeeManagementWorkspace({
   const [concessionNote, setConcessionNote] = useState("");
   const [payDate, setPayDate] = useState(getTodayDate);
   const [payMode, setPayMode] = useState("Offline (Cash)");
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [formError, setFormError] = useState("");
   const [revReason, setRevReason] = useState("");
   const [revPaymentId, setRevPaymentId] = useState("");
 
@@ -351,7 +353,7 @@ export function FeeManagementWorkspace({
         setActor(null);
         setAccessError(permData.error || "Access denied.");
         setLoading(false);
-        return;
+        return { bills: [] as BillRow[] };
       }
       const rawSelf = permData.self || null;
       setActor(
@@ -365,9 +367,11 @@ export function FeeManagementWorkspace({
         fetch("/api/fees/payments", { cache: "no-store" }),
         fetch("/api/fees/setup?className=ALL&month=2028-02", { cache: "no-store" }),
       ]);
+      let freshBills: BillRow[] = [];
       if (billsRes.ok) {
         const bd = await billsRes.json();
-        setBills(bd.bills || []);
+        freshBills = bd.bills || [];
+        setBills(freshBills);
       }
       if (payRes.ok) {
         const pd = await payRes.json();
@@ -377,10 +381,12 @@ export function FeeManagementWorkspace({
         const sd = await setupRes.json();
         setSetupStudents(sd.students || []);
       }
+      return { bills: freshBills };
     } catch {
       setLoading(false);
+      return { bills: [] as BillRow[] };
     }
-  }, []);
+  }, [forceReadOnly]);
 
   const refreshParentCard = useCallback(async () => {
     setLoading(true);
@@ -428,34 +434,36 @@ export function FeeManagementWorkspace({
 
   async function handleRecordPayment(e: React.FormEvent) {
     e.preventDefault();
+    if (savingPayment) return;
     setStatusBanner("");
     setAccessError("");
+    setFormError("");
     if (!selectedStudentId) {
-      setAccessError("Please choose a student first.");
+      setFormError("Please choose a student first.");
       return;
     }
     if (feeKind === "current" && selectedMonths.length === 0) {
-      setAccessError("Please select at least one month.");
+      setFormError("Please select at least one month.");
       return;
     }
     const amtNum = Math.max(0, Math.round(Number(payAmount) || 0));
     const concNum = Math.max(0, Math.round(Number(concessionAmount) || 0));
     if (amtNum <= 0 && concNum <= 0) {
-      setAccessError("Please enter a positive payment or concession amount.");
+      setFormError("Please enter a positive payment or concession amount.");
       return;
     }
     const maxDue =
       feeKind === "previous" ? previousDue : dueForSelectedMonths;
     if (maxDue <= 0) {
-      setAccessError(
+      setFormError(
         feeKind === "previous"
           ? "Previous Session Balance is already ₹0 (Cleared). Cannot collect here."
-          : "Selected month(s) already have ₹0 due (Paid / Cleared)."
+          : "Selected month(s) already have ₹0 due (Paid / Cleared). Please choose unpaid month(s)."
       );
       return;
     }
     if (amtNum + concNum > maxDue) {
-      setAccessError(
+      setFormError(
         `Entered amount + concession (${fmt(amtNum + concNum)}) exceeds remaining due (${fmt(maxDue)}). Please enter ${fmt(maxDue)} or less.`
       );
       return;
@@ -470,109 +478,173 @@ export function FeeManagementWorkspace({
     ) {
       return;
     }
+
+    const unpaidSelectedMonths =
+      feeKind === "previous"
+        ? ["PREVIOUS-BALANCE"]
+        : selectedMonths.filter((m) => {
+            const bill = bills.find(
+              (b) => b.studentId === selectedStudentId && b.billingMonth === m
+            );
+            return bill ? bill.dueAmount > 0 : true;
+          });
+    const monthsToSend =
+      unpaidSelectedMonths.length > 0
+        ? unpaidSelectedMonths
+        : feeKind === "previous"
+          ? ["PREVIOUS-BALANCE"]
+          : selectedMonths;
+
     const payload = {
       studentId: selectedStudentId,
       sessionYear: feeSession,
-      billingMonth:
-        feeKind === "previous" ? "PREVIOUS-BALANCE" : selectedMonths[0],
-      billingMonths:
-        feeKind === "previous" ? ["PREVIOUS-BALANCE"] : selectedMonths,
+      billingMonth: monthsToSend[0],
+      billingMonths: monthsToSend,
       billId: payBillId || undefined,
-      amount: Number(payAmount) || 0,
-      concessionAmount: Number(concessionAmount) || 0,
+      amount: amtNum,
+      concessionAmount: concNum,
       concessionMonth: concessionMonth || undefined,
       concessionNote: concessionNote.trim(),
       paymentMode: payMode,
       paymentDate: payDate,
-      idempotencyKey: `ui_${selectedStudentId || payBillId}_${
-        feeKind === "previous" ? "PREV" : selectedMonths.join("_")
+      idempotencyKey: `ui_${selectedStudentId.slice(-8)}_${
+        feeKind === "previous" ? "PREV" : `${monthsToSend.length}m`
       }_${Date.now()}`,
     };
-    const res = await fetch("/api/fees/payments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setAccessError(data.error || "Payment failed.");
-      return;
-    }
-    const count = typeof data.count === "number" ? data.count : 1;
-    const concVal = Number(concessionAmount) || 0;
-    const paidVal = Number(payAmount) || 0;
-    const combinedRec = data.combinedReceipt as
-      | {
-          receiptNo: string;
-          totalAmount: number;
-          monthBreakdown: ReceiptMonthLine[];
-        }
-      | null
-      | undefined;
-    const masterReceiptNo =
-      combinedRec?.receiptNo || data.payment?.receiptNo || undefined;
-    const billedFor =
-      feeKind === "previous"
-        ? "PREVIOUS-BALANCE"
-        : selectedMonths.length > 1
-          ? `${selectedMonths.length} Months (${monthLabel(selectedMonths[0])} – ${monthLabel(selectedMonths[selectedMonths.length - 1])})`
-          : selectedMonths[0] || "";
-    const stuName = selectedSetupStudent?.studentName || data.payment?.studentName || "Student";
-    const stuRef = selectedSetupStudent?.referenceId || data.payment?.referenceId || "";
-    const stuCls = selectedSetupStudent?.currentClass || data.payment?.currentClass || "";
 
-    setStatusBanner(
-      concVal > 0 && paidVal === 0
-        ? `School Concession of ${fmt(concVal)} applied — pending balance cleared!`
-        : count > 1
-          ? `Payment confirmed for ${count} months! Combined Receipt ${masterReceiptNo || ""} (${fmt(combinedRec?.totalAmount ?? paidVal)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
-          : `Payment confirmed! Receipt ${masterReceiptNo || ""} (${fmt(data.payment.amount)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
-    );
-    const totalShownAmount =
-      paidVal > 0
-        ? combinedRec?.totalAmount ??
-          (count > 1 ? paidVal : Number(data.payment?.amount ?? paidVal))
-        : 0;
-    setFeeSuccessModal({
-      title:
+    setSavingPayment(true);
+    try {
+      const res = await fetch("/api/fees/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const rawText = await res.text();
+      let data: Record<string, unknown> = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+      } catch {
+        data = {
+          error: `Server returned an unexpected response (${res.status}). Please try again.`,
+        };
+      }
+      if (!res.ok) {
+        const msg =
+          typeof data.error === "string" && data.error
+            ? data.error
+            : `Payment failed (${res.status}). Please try again.`;
+        setFormError(msg);
+        return;
+      }
+
+      const count = typeof data.count === "number" ? data.count : 1;
+      const concVal = concNum;
+      const paidVal = amtNum;
+      const combinedRec = data.combinedReceipt as
+        | {
+            receiptNo: string;
+            totalAmount: number;
+            monthBreakdown: ReceiptMonthLine[];
+          }
+        | null
+        | undefined;
+      const paymentObj = (data.payment || {}) as {
+        receiptNo?: string;
+        amount?: number;
+        billingMonth?: string;
+        studentName?: string;
+        referenceId?: string;
+        currentClass?: string;
+      };
+      const masterReceiptNo =
+        combinedRec?.receiptNo || paymentObj.receiptNo || undefined;
+      const billedFor =
+        feeKind === "previous"
+          ? "PREVIOUS-BALANCE"
+          : monthsToSend.length > 1
+            ? `${monthsToSend.length} Months (${monthLabel(monthsToSend[0])} – ${monthLabel(monthsToSend[monthsToSend.length - 1])})`
+            : monthsToSend[0] || "";
+      const stuName =
+        selectedSetupStudent?.studentName || paymentObj.studentName || "Student";
+      const stuRef =
+        selectedSetupStudent?.referenceId || paymentObj.referenceId || "";
+      const stuCls =
+        selectedSetupStudent?.currentClass || paymentObj.currentClass || "";
+
+      setStatusBanner(
         concVal > 0 && paidVal === 0
-          ? "Fee Concession Applied!"
-          : "Fee Collected!",
-      subtitle:
-        count > 1
-          ? `Combined receipt for ${count} months synced to Budget`
-          : "Payment recorded & synced to School Budget",
-      amount: totalShownAmount,
-      concessionAmount: concVal,
-      studentName: stuName,
-      referenceId: stuRef,
-      currentClass: stuCls,
-      billingLabel: billedFor,
-      paymentMode: payMode,
-      paymentDate: payDate,
-      receiptNo: masterReceiptNo,
-      receiptPayload:
-        paidVal > 0 && masterReceiptNo
-          ? {
-              receiptNo: masterReceiptNo,
-              studentName: stuName,
-              referenceId: stuRef,
-              currentClass: stuCls,
-              billingMonth: data.payment?.billingMonth || billedFor,
-              monthBreakdown: combinedRec?.monthBreakdown,
-              paymentDate: payDate,
-              paymentMode: payMode,
-              amount: totalShownAmount,
-              status: "CONFIRMED",
-              recordedBy: actor?.actorName || "School Office",
-            }
-          : null,
-    });
-    setPayAmount("");
-    setConcessionAmount("");
-    setConcessionMonth("");
-    setConcessionNote("");
-    await refreshStaffData();
+          ? `School Concession of ${fmt(concVal)} applied — pending balance cleared!`
+          : count > 1
+            ? `Payment confirmed for ${count} months! Combined Receipt ${masterReceiptNo || ""} (${fmt(combinedRec?.totalAmount ?? paidVal)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
+            : `Payment confirmed! Receipt ${masterReceiptNo || ""} (${fmt(paymentObj.amount ?? paidVal)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
+      );
+      const totalShownAmount =
+        paidVal > 0
+          ? combinedRec?.totalAmount ??
+            (count > 1 ? paidVal : Number(paymentObj.amount ?? paidVal))
+          : 0;
+      setFeeSuccessModal({
+        title:
+          concVal > 0 && paidVal === 0
+            ? "Fee Concession Applied!"
+            : "Fee Collected!",
+        subtitle:
+          count > 1
+            ? `Combined receipt for ${count} months synced to Budget`
+            : "Payment recorded & synced to School Budget",
+        amount: totalShownAmount,
+        concessionAmount: concVal,
+        studentName: stuName,
+        referenceId: stuRef,
+        currentClass: stuCls,
+        billingLabel: billedFor,
+        paymentMode: payMode,
+        paymentDate: payDate,
+        receiptNo: masterReceiptNo,
+        receiptPayload:
+          paidVal > 0 && masterReceiptNo
+            ? {
+                receiptNo: masterReceiptNo,
+                studentName: stuName,
+                referenceId: stuRef,
+                currentClass: stuCls,
+                billingMonth: paymentObj.billingMonth || billedFor,
+                monthBreakdown: combinedRec?.monthBreakdown,
+                paymentDate: payDate,
+                paymentMode: payMode,
+                amount: totalShownAmount,
+                status: "CONFIRMED",
+                recordedBy: actor?.actorName || "School Office",
+              }
+            : null,
+      });
+      setPayAmount("");
+      setConcessionAmount("");
+      setConcessionMonth("");
+      setConcessionNote("");
+      const refreshed = await refreshStaffData();
+      if (feeKind === "current" && selectedStudentId && refreshed?.bills) {
+        const nextUnpaid = sessionMonths.find((sm) => {
+          const b = refreshed.bills.find(
+            (row) => row.studentId === selectedStudentId && row.billingMonth === sm.value
+          );
+          return !b || b.dueAmount > 0;
+        });
+        if (nextUnpaid) {
+          setSelectedMonths([nextUnpaid.value]);
+        } else {
+          setSelectedMonths([]);
+        }
+      }
+    } catch (err) {
+      setFormError(
+        err instanceof Error && err.message
+          ? `Network error: ${err.message}`
+          : "Could not reach server. Please check your internet connection and try again."
+      );
+    } finally {
+      setSavingPayment(false);
+    }
   }
 
   async function handleDeleteGroupedReceipt(g: GroupedFeeReceipt<PaymentRow>) {
@@ -678,6 +750,7 @@ export function FeeManagementWorkspace({
   }
 
   function toggleMonth(monthVal: string) {
+    setFormError("");
     setSelectedMonths((prev) => {
       const exists = prev.includes(monthVal);
       const next = exists
@@ -996,7 +1069,9 @@ export function FeeManagementWorkspace({
             <AdmissionDeskPanel
               canWrite={actor.canWrite}
               students={setupStudents}
-              onAdmissionCompleted={refreshStaffData}
+              onAdmissionCompleted={async () => {
+                await refreshStaffData();
+              }}
             />
           )}
 
@@ -1070,12 +1145,26 @@ export function FeeManagementWorkspace({
                             ariaLabel="Select Student"
                             value={selectedStudentId}
                             onChange={(val) => {
+                              setFormError("");
                               setSelectedStudentId(val);
                               const chosen = setupStudents.find((s) => s.id === val);
                               const nextKind =
                                 (chosen?.previousBalance ?? 0) > 0 ? feeKind : "current";
                               if (nextKind !== feeKind) setFeeKind(nextKind);
-                              suggestAmount(val, nextKind, selectedMonths);
+                              const firstUnpaid = sessionMonths.find((sm) => {
+                                const b = bills.find(
+                                  (row) => row.studentId === val && row.billingMonth === sm.value
+                                );
+                                return !b || b.dueAmount > 0;
+                              });
+                              const nextMonths =
+                                nextKind === "current" && firstUnpaid
+                                  ? [firstUnpaid.value]
+                                  : selectedMonths;
+                              if (nextKind === "current" && firstUnpaid) {
+                                setSelectedMonths(nextMonths);
+                              }
+                              suggestAmount(val, nextKind, nextMonths);
                             }}
                             placeholder="Choose student"
                             options={filteredPayStudents.map((s) => ({
@@ -1134,10 +1223,22 @@ export function FeeManagementWorkspace({
                                 ariaLabel="Fee Session"
                                 value={feeSession}
                                 onChange={(val) => {
+                                  setFormError("");
                                   setFeeSession(val);
-                                  const firstMonth = getMonthsForSession(val)[0].value;
-                                  setSelectedMonths([firstMonth]);
-                                  suggestAmount(selectedStudentId, "current", [firstMonth]);
+                                  const nextSessionMonths = getMonthsForSession(val);
+                                  const firstUnpaid = nextSessionMonths.find((sm) => {
+                                    const b = bills.find(
+                                      (row) =>
+                                        row.studentId === selectedStudentId &&
+                                        row.billingMonth === sm.value
+                                    );
+                                    return !b || b.dueAmount > 0;
+                                  });
+                                  const picked = firstUnpaid
+                                    ? [firstUnpaid.value]
+                                    : [nextSessionMonths[0].value];
+                                  setSelectedMonths(picked);
+                                  suggestAmount(selectedStudentId, "current", picked);
                                 }}
                                 options={FEE_SESSIONS}
                               />
@@ -1178,26 +1279,57 @@ export function FeeManagementWorkspace({
                                     </div>
                                     {sessionMonths.map((m) => {
                                       const active = selectedMonths.includes(m.value);
+                                      const existingBill = selectedStudentId
+                                        ? bills.find(
+                                            (b) =>
+                                              b.studentId === selectedStudentId &&
+                                              b.billingMonth === m.value
+                                          )
+                                        : undefined;
+                                      const isPaid = Boolean(
+                                        existingBill && existingBill.dueAmount <= 0
+                                      );
+                                      const mDue = existingBill
+                                        ? existingBill.dueAmount
+                                        : monthlyRate;
                                       return (
                                         <button
                                           key={m.value}
                                           type="button"
+                                          disabled={isPaid}
                                           onClick={() => toggleMonth(m.value)}
                                           className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
-                                            active
-                                              ? "bg-[#0F2942]/10 text-[#0F2942]"
-                                              : "text-slate-700 hover:bg-slate-50"
+                                            isPaid
+                                              ? "cursor-not-allowed bg-emerald-50/60 text-emerald-700/80"
+                                              : active
+                                                ? "bg-[#0F2942]/10 text-[#0F2942]"
+                                                : "text-slate-700 hover:bg-slate-50"
                                           }`}
                                         >
-                                          <span>{m.label}</span>
+                                          <span className="flex items-center gap-2">
+                                            <span>{m.label}</span>
+                                            {isPaid ? (
+                                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                                                Paid
+                                              </span>
+                                            ) : selectedStudentId && mDue > 0 ? (
+                                              <span className="text-[10px] font-semibold text-slate-400">
+                                                {fmt(mDue)}
+                                              </span>
+                                            ) : null}
+                                          </span>
                                           <span
                                             className={`flex h-4 w-4 items-center justify-center rounded border ${
-                                              active
-                                                ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                                                : "border-slate-300 bg-white"
+                                              isPaid
+                                                ? "border-emerald-300 bg-emerald-500 text-white"
+                                                : active
+                                                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                                                  : "border-slate-300 bg-white"
                                             }`}
                                           >
-                                            {active && <Check className="h-3 w-3" />}
+                                            {(active || isPaid) && (
+                                              <Check className="h-3 w-3" />
+                                            )}
                                           </span>
                                         </button>
                                       );
@@ -1343,12 +1475,29 @@ export function FeeManagementWorkspace({
                       </div>
                     </div>
 
+                    {formError && (
+                      <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                        <span>{formError}</span>
+                      </div>
+                    )}
+
                     <button
                       type="submit"
-                      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 shadow-sm transition-all hover:bg-[#163B5E] active:scale-[0.98]"
+                      disabled={savingPayment}
+                      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 shadow-sm transition-all hover:bg-[#163B5E] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-65"
                     >
-                      <CheckCircle2 className="h-4 w-4" />
-                      Confirm Payment{payAmount ? ` • ${fmt(Number(payAmount) || 0)}` : ""}
+                      {savingPayment ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Recording Payment...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-4 w-4" />
+                          Confirm Payment{payAmount ? ` • ${fmt(Number(payAmount) || 0)}` : ""}
+                        </>
+                      )}
                     </button>
                   </div>
                 </form>

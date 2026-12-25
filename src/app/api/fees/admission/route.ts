@@ -13,6 +13,7 @@ import {
   getSubjectsForClass,
 } from "@/lib/constants";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
+import { createFeePaymentWithUniqueReceipt } from "@/lib/fee-receipt-seq";
 
 export const dynamic = "force-dynamic";
 
@@ -162,6 +163,7 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null);
+  try {
   const mode = body?.mode === "readmission" ? "readmission" : "new";
 
   const sessionYear =
@@ -493,25 +495,29 @@ export async function POST(request: Request) {
     }
 
     if (admissionPaid > 0) {
-      const receiptSeq = (await prisma.feePayment.count()) + 1;
-      const receiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(receiptSeq).padStart(5, "0")}`;
-
-      paymentRecord = await prisma.feePayment.create({
-        data: {
-          billId: bill.id,
-          studentId: targetStudent.id,
-          billingMonth: "ADMISSION-FEE",
-          sessionYear,
-          amount: admissionPaid,
-          paymentMode,
-          paymentDate,
-          receiptNo,
-          idempotencyKey,
-          status: "CONFIRMED",
-          recordedBy: access.actor.actorName,
-          recordedByRole: access.actor.actorRole,
-        },
-      });
+      const allocatedAdm = await createFeePaymentWithUniqueReceipt(
+        prisma,
+        paymentDate.slice(0, 4),
+        (receiptNo) =>
+          prisma.feePayment.create({
+            data: {
+              billId: bill.id,
+              studentId: targetStudent.id,
+              billingMonth: "ADMISSION-FEE",
+              sessionYear,
+              amount: admissionPaid,
+              paymentMode,
+              paymentDate,
+              receiptNo,
+              idempotencyKey,
+              status: "CONFIRMED",
+              recordedBy: access.actor.actorName,
+              recordedByRole: access.actor.actorRole,
+            },
+          })
+      );
+      paymentRecord = allocatedAdm.result;
+      const receiptNo = allocatedAdm.receiptNo;
 
       await prisma.financeEntry.create({
         data: {
@@ -601,24 +607,29 @@ export async function POST(request: Request) {
     );
 
     if (mRemaining > 0) {
-      const mSeq = (await prisma.feePayment.count()) + 1;
-      const mReceiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(mSeq).padStart(5, "0")}`;
-      firstMonthPayment = await prisma.feePayment.create({
-        data: {
-          billId: mBill.id,
-          studentId: targetStudent.id,
-          billingMonth: effectiveMonth,
-          sessionYear,
-          amount: mRemaining,
-          paymentMode,
-          paymentDate,
-          receiptNo: mReceiptNo,
-          idempotencyKey: `${idempotencyKey}_m1`,
-          status: "CONFIRMED",
-          recordedBy: access.actor.actorName,
-          recordedByRole: access.actor.actorRole,
-        },
-      });
+      const allocatedFirst = await createFeePaymentWithUniqueReceipt(
+        prisma,
+        paymentDate.slice(0, 4),
+        (mReceiptNo) =>
+          prisma.feePayment.create({
+            data: {
+              billId: mBill.id,
+              studentId: targetStudent.id,
+              billingMonth: effectiveMonth,
+              sessionYear,
+              amount: mRemaining,
+              paymentMode,
+              paymentDate,
+              receiptNo: mReceiptNo,
+              idempotencyKey: `${idempotencyKey}_m1`,
+              status: "CONFIRMED",
+              recordedBy: access.actor.actorName,
+              recordedByRole: access.actor.actorRole,
+            },
+          })
+      );
+      firstMonthPayment = allocatedFirst.result;
+      const mReceiptNo = allocatedFirst.receiptNo;
 
       await prisma.financeEntry.create({
         data: {
@@ -677,4 +688,12 @@ export async function POST(request: Request) {
     },
     { status: 201 }
   );
+  } catch (err) {
+    console.error("[api/fees/admission POST]", err);
+    const msg =
+      err instanceof Error && err.message
+        ? err.message
+        : "Could not save admission payment. Please try again.";
+    return privateJson({ error: msg }, { status: 500 });
+  }
 }

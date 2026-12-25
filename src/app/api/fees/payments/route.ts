@@ -4,6 +4,13 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
 import { parseNonNegativeRupees, resolveEffectiveFeeRate } from "@/lib/fee-setup";
 import {
+  allocateNextReceiptSeq,
+  createFeePaymentWithUniqueReceipt,
+  formatMasterReceiptNo,
+  formatReceiptPartNo,
+  isUniqueReceiptNoError,
+} from "@/lib/fee-receipt-seq";
+import {
   isLocalFeeSandboxEnabled,
   readSandbox,
   recomputeBillStatus,
@@ -303,6 +310,7 @@ export async function POST(request: Request) {
   }
 
   // Production PostgreSQL path — supports billId, OR direct studentId + billingMonth (auto-creates bill!), OR manualStudent
+  try {
   if (idempotencyKey) {
     const existing = await prisma.feePayment.findUnique({
       where: { idempotencyKey },
@@ -378,8 +386,9 @@ export async function POST(request: Request) {
       recordedByRole: string;
       createdAt: string;
     }> = [];
-    const baseSeq = await prisma.feePayment.count();
-    const masterReceiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(baseSeq + 1).padStart(5, "0")}`;
+    const receiptYear = paymentDate.slice(0, 4);
+    let masterSeq = await allocateNextReceiptSeq(prisma, receiptYear);
+    let masterReceiptNo = formatMasterReceiptNo(receiptYear, masterSeq);
 
     for (let i = 0; i < billingMonthsArr.length; i++) {
       if (remaining <= 0 && remainingConcession <= 0) break;
@@ -459,28 +468,43 @@ export async function POST(request: Request) {
 
       if (alloc > 0) {
         const partIdx = createdPayments.length + 1;
-        const receiptNo =
-          partIdx === 1 ? masterReceiptNo : `${masterReceiptNo}/${partIdx}`;
         const finalKey = idempotencyKey
-          ? `${idempotencyKey}_${m}`
+          ? `${idempotencyKey.slice(0, 100)}_${m}`
           : `pay_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
 
-        const pay = await prisma.feePayment.create({
-          data: {
-            billId: bill.id,
-            studentId: bill.studentId,
-            billingMonth: bill.billingMonth,
-            sessionYear: reqSessionYear,
-            amount: alloc,
-            paymentMode,
-            paymentDate,
-            receiptNo,
-            idempotencyKey: finalKey,
-            status: "CONFIRMED",
-            recordedBy: access.actor.actorName,
-            recordedByRole: access.actor.actorRole,
-          },
-        });
+        let pay = null;
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const receiptNo = formatReceiptPartNo(masterReceiptNo, partIdx);
+          try {
+            pay = await prisma.feePayment.create({
+              data: {
+                billId: bill.id,
+                studentId: bill.studentId,
+                billingMonth: bill.billingMonth,
+                sessionYear: reqSessionYear,
+                amount: alloc,
+                paymentMode,
+                paymentDate,
+                receiptNo,
+                idempotencyKey: finalKey,
+                status: "CONFIRMED",
+                recordedBy: access.actor.actorName,
+                recordedByRole: access.actor.actorRole,
+              },
+            });
+            break;
+          } catch (createErr) {
+            if (isUniqueReceiptNoError(createErr) && partIdx === 1 && attempt < 5) {
+              masterSeq += 1;
+              masterReceiptNo = formatMasterReceiptNo(receiptYear, masterSeq);
+              continue;
+            }
+            throw createErr;
+          }
+        }
+        if (!pay) {
+          throw new Error("Could not allocate a unique receipt number. Please try again.");
+        }
 
         await prisma.financeEntry.create({
           data: {
@@ -492,9 +516,11 @@ export async function POST(request: Request) {
             paymentMode,
             description: `Fee Receipt ${masterReceiptNo} — ${bill.studentNameSnapshot} (${bill.classSnapshot}, ${m}, ${reqSessionYear}) [${bill.referenceIdSnapshot}]`,
             recordedBy: access.actor.actorName,
+            recordedByRole: access.actor.actorRole,
             source: "FEE_REGISTER",
             feePaymentId: pay.id,
             studentId: bill.studentId.startsWith("manual_") ? null : bill.studentId,
+            studentRefId: bill.referenceIdSnapshot,
             studentName: bill.studentNameSnapshot,
             studentClass: bill.classSnapshot,
             sessionYear: reqSessionYear,
@@ -575,6 +601,16 @@ export async function POST(request: Request) {
             concessionNote || cBill.concessionNote || "School Concession",
         },
       });
+    }
+
+    if (createdPayments.length === 0 && concessionAmount === 0) {
+      return privateJson(
+        {
+          error:
+            "Selected month(s) are already paid (₹0 remaining). Please select unpaid month(s).",
+        },
+        { status: 400 }
+      );
     }
 
     const combinedTotal = createdPayments.reduce((s, p) => s + p.amount, 0);
@@ -769,26 +805,32 @@ export async function POST(request: Request) {
 
   let payment = null;
   if (amount > 0) {
-    const receiptSeq = (await prisma.feePayment.count()) + 1;
-    const receiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(receiptSeq).padStart(5, "0")}`;
-    const finalKey = idempotencyKey || `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const finalKey =
+      idempotencyKey || `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-    payment = await prisma.feePayment.create({
-      data: {
-        billId: targetBill.id,
-        studentId: targetBill.studentId,
-        billingMonth: targetBill.billingMonth,
-        sessionYear: targetBill.sessionYear,
-        amount,
-        paymentMode,
-        paymentDate,
-        receiptNo,
-        idempotencyKey: finalKey,
-        status: "CONFIRMED",
-        recordedBy: access.actor.actorName,
-        recordedByRole: access.actor.actorRole,
-      },
-    });
+    const allocated = await createFeePaymentWithUniqueReceipt(
+      prisma,
+      paymentDate.slice(0, 4),
+      (receiptNo) =>
+        prisma.feePayment.create({
+          data: {
+            billId: targetBill.id,
+            studentId: targetBill.studentId,
+            billingMonth: targetBill.billingMonth,
+            sessionYear: targetBill.sessionYear,
+            amount,
+            paymentMode,
+            paymentDate,
+            receiptNo,
+            idempotencyKey: finalKey,
+            status: "CONFIRMED",
+            recordedBy: access.actor.actorName,
+            recordedByRole: access.actor.actorRole,
+          },
+        })
+    );
+    payment = allocated.result;
+    const receiptNo = allocated.receiptNo;
 
     await prisma.financeEntry.create({
       data: {
@@ -800,8 +842,14 @@ export async function POST(request: Request) {
         paymentMode,
         description: `Fee Receipt ${receiptNo} — ${targetBill.studentNameSnapshot} (${targetBill.classSnapshot}, ${targetBill.billingMonth}) [${targetBill.referenceIdSnapshot}]`,
         recordedBy: access.actor.actorName,
+        recordedByRole: access.actor.actorRole,
         source: "FEE_REGISTER",
         feePaymentId: payment.id,
+        studentId: targetBill.studentId.startsWith("manual_") ? null : targetBill.studentId,
+        studentRefId: targetBill.referenceIdSnapshot,
+        studentName: targetBill.studentNameSnapshot,
+        studentClass: targetBill.classSnapshot,
+        sessionYear: targetBill.sessionYear,
       },
     });
   }
@@ -876,6 +924,14 @@ export async function POST(request: Request) {
     },
     { status: 201 }
   );
+  } catch (err) {
+    console.error("[api/fees/payments POST]", err);
+    const msg =
+      err instanceof Error && err.message
+        ? err.message
+        : "Could not record payment due to a server error. Please try again.";
+    return privateJson({ error: msg }, { status: 500 });
+  }
 }
 
 export async function DELETE(request: Request) {
