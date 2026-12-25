@@ -521,6 +521,9 @@ export async function GET(request: Request) {
     (r) => r.admissionType === "READMISSION"
   ).length;
   const totalConfirmedAdmissions = newAdmissionsCount + reAdmissionsCount;
+  const graduating12thCount = activeStudents.filter((s) =>
+    isGraduatingClass(s.currentClass)
+  ).length;
   const pendingReAdmissionsCount = pendingOldStudents.length;
   const eligibleOldStudentsCount = reAdmissionsCount + pendingReAdmissionsCount;
   const reAdmissionPct =
@@ -541,6 +544,7 @@ export async function GET(request: Request) {
       local: totalLocal,
       leftCount: combinedLeftRecords.length,
       passedOutCount,
+      graduating12thCount,
       approvedAdmissionsCount: totalConfirmedAdmissions,
       newAdmissionsCount,
       reAdmissionsCount,

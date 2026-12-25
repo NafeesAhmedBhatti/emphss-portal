@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v138 (Combined Multi-Month Single Fee Receipt + Clean Bawli-Only Receipt Header)
-const SW_VERSION = "emphss-pwa-v138";
-const STATIC_CACHE = "emphss-static-v138";
+// EMPHSS Official PWA & Push Service Worker — Version v139 (Clear Class 12th Exclusion Label on Student Strength Pending Card)
+const SW_VERSION = "emphss-pwa-v139";
+const STATIC_CACHE = "emphss-static-v139";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

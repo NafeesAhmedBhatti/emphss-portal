@@ -30,6 +30,7 @@ interface StrengthPayload {
     local: number;
     leftCount: number;
     passedOutCount: number;
+    graduating12thCount?: number;
     approvedAdmissionsCount: number;
     newAdmissionsCount: number;
     reAdmissionsCount: number;
@@ -334,7 +335,9 @@ export function StudentStrengthClient({
               {data.totals.pendingReAdmissionsCount}
             </p>
             <p className="text-[10px] font-semibold text-amber-100">
-              Nursery–11th Left
+              {(data.totals.graduating12thCount ?? 0) > 0
+                ? `Excl. ${data.totals.graduating12thCount} in 12th`
+                : "Nursery–11th Left"}
             </p>
           </button>
 
