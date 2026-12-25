@@ -4,7 +4,11 @@ import {
   getSubjectsForClass,
   PASSED_OUT_STATUS,
 } from "@/lib/constants";
-import { planClassRollNumbers } from "@/lib/roll-number-plan";
+import {
+  findUnpromotedTenthStudents,
+  isClassTenth,
+  planClassRollNumbers,
+} from "@/lib/roll-number-plan";
 
 export interface AutoPromotionSummary {
   fromSession: string;
@@ -161,6 +165,12 @@ export async function runAutoPromotion(
     select: { id: true, currentClass: true },
   });
 
+  const unpromotedTenthIds = findUnpromotedTenthStudents(
+    activeStudents,
+    heldBackSet
+  );
+  const hasUnpromotedTenth = unpromotedTenthIds.length > 0;
+
   let promotedCount = 0;
   let heldBackCount = 0;
   let passedOutCount = 0;
@@ -178,11 +188,16 @@ export async function runAutoPromotion(
     }
     // SAFETY GUARD: Never blindly push Class 10th students into 11th (Medical)!
     // Class 10th must be promoted through the 10th -> 11th Stream Selection Desk.
-    if (s.currentClass === "10th" || s.currentClass.startsWith("10th (Section ")) {
+    if (isClassTenth(s.currentClass)) {
       skippedTenthCount += 1;
       continue;
     }
     const nextClass = getNextClass(s.currentClass);
+    // COLLISION GUARD: Never move Class 9th into Class 10th while unpromoted
+    // Class 10th students are still sitting in Class 10th!
+    if (hasUnpromotedTenth && isClassTenth(nextClass)) {
+      continue;
+    }
     if (nextClass === PASSED_OUT_STATUS) {
       passedOutCount += 1;
       const streamList = passedOutByStream.get(s.currentClass) ?? [];

@@ -80,3 +80,24 @@ export function planClassRollNumbers(
 
   return { updates, classesUpdated, rollByStudentId };
 }
+
+export function isClassTenth(className: string): boolean {
+  return className === "10th" || className.startsWith("10th (Section ");
+}
+
+/**
+ * Returns active Class 10th student IDs that are NOT marked as Held Back.
+ * Used as a safety guard so Auto-All promotion never merges incoming Class 9th
+ * students into Class 10th while current Class 10th students are still awaiting
+ * their 11th Stream Selection.
+ */
+export function findUnpromotedTenthStudents(
+  students: Array<{ id: string; currentClass: string }>,
+  heldBackIds: Iterable<string> = []
+): string[] {
+  const heldSet = heldBackIds instanceof Set ? heldBackIds : new Set(heldBackIds);
+  return students
+    .filter((s) => isClassTenth(s.currentClass) && !heldSet.has(s.id))
+    .map((s) => s.id);
+}
+

@@ -7,6 +7,8 @@ import {
   PASSED_OUT_STATUS,
 } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
+import { findUnpromotedTenthStudents } from "@/lib/roll-number-plan";
 import {
   renumberClassesAlphabetically,
   runAutoPromotion,
@@ -148,6 +150,18 @@ export async function POST(request: Request) {
             })
           );
         }
+
+        // Remove web push subscriptions for permanently logged-out 12th graduates
+        const targetRefs = selectedStudents
+          .map((s) => s.referenceId)
+          .filter(Boolean);
+        if (targetRefs.length > 0) {
+          await prisma.pushSubscription
+            .deleteMany({
+              where: { role: "student", referenceId: { in: targetRefs } },
+            })
+            .catch(() => {});
+        }
       } else if (isPassingOut) {
         // Group by each student's exact Class 12th stream so graduatedStream tag is preserved accurately!
         const byStream = new Map<string, string[]>();
@@ -185,7 +199,11 @@ export async function POST(request: Request) {
       let renumberedStudents = 0;
       let updatedRolls: Record<string, number> = {};
       if (!isPassingOut && autoRenumber) {
-        const renum = await renumberClassesAlphabetically([targetClass]);
+        const classesToRenumber = [targetClass];
+        if (heldBackCount > 0 && !isAllTwelfth) {
+          classesToRenumber.push(fromClass);
+        }
+        const renum = await renumberClassesAlphabetically(classesToRenumber);
         renumberedStudents = renum.updatedStudents;
         updatedRolls = renum.rollByStudentId;
       }
@@ -203,6 +221,7 @@ export async function POST(request: Request) {
         },
       });
 
+      invalidateAdminOverview();
       revalidatePath("/admin");
       revalidatePath("/admin/students");
       revalidatePath("/admin/promotion");
@@ -241,13 +260,27 @@ export async function POST(request: Request) {
         ) as string[])
       : [];
 
-    const activeCount = await prisma.student.count({
+    const activeList = await prisma.student.findMany({
       where: { status: "Active" },
+      select: { id: true, currentClass: true },
     });
-    if (activeCount === 0) {
+    if (activeList.length === 0) {
       return privateJson(
         { error: "There are no active students to promote." },
         { status: 400 }
+      );
+    }
+
+    const unpromotedTenth = findUnpromotedTenthStudents(
+      activeList,
+      heldBackIds
+    );
+    if (unpromotedTenth.length > 0) {
+      return privateJson(
+        {
+          error: `Please promote Class 10th (${unpromotedTenth.length} active student${unpromotedTenth.length === 1 ? "" : "s"}) in the 10th → 11th tab first so Class 9th does not mix with unpromoted Class 10th students.`,
+        },
+        { status: 409 }
       );
     }
 
@@ -258,6 +291,7 @@ export async function POST(request: Request) {
       { autoRenumber }
     );
 
+    invalidateAdminOverview();
     revalidatePath("/");
     revalidatePath("/register");
     revalidatePath("/admin");

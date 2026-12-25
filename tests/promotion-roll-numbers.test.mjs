@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   compareStudentsAlphabetically,
+  findUnpromotedTenthStudents,
+  isClassTenth,
   planClassRollNumbers,
 } from "../src/lib/roll-number-plan.ts";
 
@@ -82,4 +84,27 @@ test("produces zero updates when class is already perfectly numbered A -> Z", ()
 
   assert.equal(plan.updates.length, 0);
   assert.equal(plan.classesUpdated, 0);
+});
+
+test("detects unpromoted Class 10th students (including sections) while allowing held-back repeaters", () => {
+  assert.equal(isClassTenth("10th"), true);
+  assert.equal(isClassTenth("10th (Section A)"), true);
+  assert.equal(isClassTenth("11th (Medical)"), false);
+  assert.equal(isClassTenth("9th"), false);
+
+  const roster = [
+    { id: "t1", currentClass: "10th" },
+    { id: "t2", currentClass: "10th (Section A)" },
+    { id: "n1", currentClass: "9th" },
+    { id: "e1", currentClass: "11th (Medical)" },
+  ];
+
+  // Blocks Auto-All while t1 & t2 are unpromoted
+  assert.deepEqual(findUnpromotedTenthStudents(roster, []), ["t1", "t2"]);
+
+  // If t1 is held back to repeat 10th, only t2 blocks Auto-All
+  assert.deepEqual(findUnpromotedTenthStudents(roster, ["t1"]), ["t2"]);
+
+  // Once all remaining 10th students are either promoted to 11th or held back, Auto-All is safe!
+  assert.deepEqual(findUnpromotedTenthStudents(roster, ["t1", "t2"]), []);
 });

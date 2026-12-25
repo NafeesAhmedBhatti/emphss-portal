@@ -224,7 +224,10 @@ export function AlumniBatchesPanel() {
               <CustomSelect
                 ariaLabel="Select Alumni Batch"
                 value={currentBatchObj.batch}
-                onChange={setSelectedBatch}
+                onChange={(nextBatch) => {
+                  setSelectedBatch(nextBatch);
+                  setStreamFilter("ALL");
+                }}
                 size="sm"
                 options={batches.map((b) => ({
                   value: b.batch,
