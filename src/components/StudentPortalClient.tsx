@@ -701,7 +701,7 @@ export function StudentPortalClient({
         {/* Class 10th -> 11th Stream & Subject Self-Update Card (Only when Admin opens switch) */}
         {streamUpgradeOpen &&
           student.status === "Active" &&
-          student.currentClass === "10th" && (
+          ["10th","10th (Section A)","10th (Section B)"].includes(student.currentClass) && (
             <StudentStreamUpgradeCard
               studentName={student.studentName}
               studentAuthHeaders={getStudentAuthHeaders()}
@@ -1387,13 +1387,13 @@ export function StudentPortalClient({
 
               {(parseClassSelection(currentClass).baseClass === "UKG" ||
                 parseClassSelection(currentClass).baseClass === "2nd" ||
-                parseClassSelection(currentClass).baseClass === "3rd") && (
+                parseClassSelection(currentClass).baseClass === "3rd" || /^([4-9]|10)th/.test(currentClass)) && (
                 <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-1.5">
                   <span className="pl-2 text-xs font-extrabold text-amber-900">
                     Section:
                   </span>
                   <div className="grid flex-1 grid-cols-2 gap-1.5">
-                    {CLASS_SECTIONS.map((sec) => {
+                    {(/^([4-9]|10)th/.test(currentClass)?["Unsectioned",...CLASS_SECTIONS]:CLASS_SECTIONS).map((sec) => {
                       const base = parseClassSelection(currentClass).baseClass;
                       const full = formatFullClassName(base, sec);
                       const active = currentClass === full;

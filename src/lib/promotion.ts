@@ -115,7 +115,7 @@ export async function runAutoPromotion(
     }
     // SAFETY GUARD: Never blindly push Class 10th students into 11th (Medical)!
     // Class 10th must be promoted through the 10th -> 11th Stream Selection Desk.
-    if (s.currentClass === "10th") {
+    if (s.currentClass === "10th" || s.currentClass.startsWith("10th (Section ")) {
       skippedTenthCount += 1;
       continue;
     }

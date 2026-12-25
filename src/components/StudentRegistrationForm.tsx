@@ -496,13 +496,13 @@ export function StudentRegistrationForm({
               {/* Compact Inline Section Selector directly under Class (UKG, 2nd & 3rd) */}
               {(parseClassSelection(form.currentClass).baseClass === "UKG" ||
                 parseClassSelection(form.currentClass).baseClass === "2nd" ||
-                parseClassSelection(form.currentClass).baseClass === "3rd") && (
+                parseClassSelection(form.currentClass).baseClass === "3rd" || /^([4-9]|10)th/.test(form.currentClass)) && (
                 <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
                   <span className="pl-2 text-xs font-bold text-slate-500">
                     Section:
                   </span>
                   <div className="grid flex-1 grid-cols-2 gap-1.5">
-                    {CLASS_SECTIONS.map((sec) => {
+                    {(/^([4-9]|10)th/.test(form.currentClass)?["Unsectioned",...CLASS_SECTIONS]:CLASS_SECTIONS).map((sec) => {
                       const base = parseClassSelection(
                         form.currentClass
                       ).baseClass;

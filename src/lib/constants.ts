@@ -27,12 +27,26 @@ export const CLASS_ORDER = [
   "3rd (Section A)",
   "3rd (Section B)",
   "4th",
+  "4th (Section A)",
+  "4th (Section B)",
   "5th",
+  "5th (Section A)",
+  "5th (Section B)",
   "6th",
+  "6th (Section A)",
+  "6th (Section B)",
   "7th",
+  "7th (Section A)",
+  "7th (Section B)",
   "8th",
+  "8th (Section A)",
+  "8th (Section B)",
   "9th",
+  "9th (Section A)",
+  "9th (Section B)",
   "10th",
+  "10th (Section A)",
+  "10th (Section B)",
   "11th (Arts)",
   "11th (Medical)",
   "11th (Non-Medical)",
@@ -81,6 +95,7 @@ export function formatFullClassName(
   subOption?: string
 ): string {
   if (!baseClass || baseClass === "None") return baseClass;
+  if (/^([4-9]|10)th$/.test(baseClass) && /^Section [AB]$/.test(subOption||""))return baseClass+" ("+subOption+")";
   if (baseClass === "UKG" || baseClass === "2nd" || baseClass === "3rd") {
     const sec =
       subOption === "Section B" ? "Section B" : subOption === "Section A" ? "Section A" : "";
@@ -425,6 +440,7 @@ export const STREAM_SUBJECT_CATALOG: Record<
 };
 
 export function getSubjectsForClass(cls: string): string[] {
+  cls=cls.replace(/ \(Section [AB]\)$/,"");
   if (["Nursery", "LKG", "UKG", "UKG (Section A)", "UKG (Section B)"].includes(cls)) {
     return ["English", "Math", "Science", "Urdu", "Hindi"];
   }
@@ -523,6 +539,9 @@ export function getSubjectsForClass(cls: string): string[] {
  * Given a student's current class, returns the next class upon annual promotion.
  */
 export function getNextClass(currentClass: string): string {
+  const section=currentClass.match(/^(3rd|[4-9]th) \(Section ([AB])\)$/);
+  if(section)return (parseInt(section[1])+1)+"th (Section "+section[2]+")";
+  if(/^10th \(Section [AB]\)$/.test(currentClass))return getNextClass("10th");
   switch (currentClass) {
     case "Nursery":
       return "LKG";
@@ -540,8 +559,6 @@ export function getNextClass(currentClass: string): string {
     case "2nd (Section B)":
       return "3rd (Section B)";
     case "3rd":
-    case "3rd (Section A)":
-    case "3rd (Section B)":
       return "4th";
     case "4th":
       return "5th";

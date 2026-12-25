@@ -254,3 +254,34 @@ export function substitutes(w: Week, absent: string[]) {
       return { ...l, cover: options[0] || null };
     });
 }
+
+export type Course = {group:string;subject:string;eligible:string[]};
+export function allocate(courses:Course[], count:number, edits:Duty[]=[]):Duty[]{
+ const loads=new Map<string,number>();
+ const capacity=6*count;
+ const targets=courses.map(c=>{
+   const old=edits.find(d=>d.group===c.group&&d.subject===c.subject);
+   const size=courses.filter(x=>x.group===c.group).length;
+   return {...c,periods:old?.periods??Math.min(6,Math.floor(capacity/size)),room:old?.room??""};
+ });
+ // Schedule the subjects with fewest alternatives first.
+ const assigned=new Map<typeof targets[number],string>();
+ for(const c of [...targets].sort((a,b)=>a.eligible.length-b.eligible.length||b.periods-a.periods)){
+   const teacher=c.eligible.filter(id=>(loads.get(id)||0)+c.periods<=capacity)
+     .sort((a,b)=>(loads.get(a)||0)-(loads.get(b)||0))[0]||"";
+   assigned.set(c,teacher);
+   if(teacher)loads.set(teacher,(loads.get(teacher)||0)+c.periods);
+ }
+ return targets.map(({group,subject,periods,room},i)=>({group,subject,periods,room,teacher:assigned.get(targets[i])!}));
+}
+export function verifyCourses(courses:Course[],plan:Plan,excluded:string[]){
+ if(!Array.isArray(excluded)||plan.breakMinutes<10||plan.breakMinutes>20||plan.breakAfter>=plan.count)return false;
+ const left=new Map(courses.map(c=>[c.group+"|"+c.subject,c]));
+ for(const d of plan.duties){
+   const key=d.group+"|"+d.subject;
+   if(!left.get(key)?.eligible.includes(d.teacher))return false;
+   left.delete(key);
+ }
+ for(const key of excluded)if(!left.delete(key))return false;
+ return !left.size;
+}

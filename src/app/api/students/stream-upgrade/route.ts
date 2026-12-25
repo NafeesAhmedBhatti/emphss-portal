@@ -1,3 +1,4 @@
+const tenthGrades=["10th","10th (Section A)","10th (Section B)"];
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
@@ -63,7 +64,7 @@ export async function GET() {
   if (staffSession && staffSession.role === "admin") {
     const [tenthStudents, requests] = await Promise.all([
       prisma.student.findMany({
-        where: { status: "Active", currentClass: "10th" },
+        where: { status: "Active", currentClass: {in:tenthGrades} },
         orderBy: [{ rollNumber: "asc" }, { studentName: "asc" }],
         select: {
           id: true,
@@ -123,7 +124,7 @@ export async function GET() {
       currentSession,
       streamUpgradeOpen,
       eligible: Boolean(
-        student && student.status === "Active" && student.currentClass === "10th"
+        student && student.status === "Active" && tenthGrades.includes(student.currentClass)
       ),
       request: existing
         ? {
@@ -181,7 +182,7 @@ export async function POST(request: Request) {
     },
   });
 
-  if (!student || student.status !== "Active" || student.currentClass !== "10th") {
+  if (!student || student.status !== "Active" || !tenthGrades.includes(student.currentClass)) {
     return privateJson(
       {
         error:
@@ -285,7 +286,7 @@ export async function PATCH(request: Request) {
     const currentSession = settings?.currentSession ?? "2026-27";
 
     const activeTenth = await prisma.student.findMany({
-      where: { status: "Active", currentClass: "10th" },
+      where: { status: "Active", currentClass: {in:tenthGrades} },
       select: { id: true, referenceId: true, studentName: true },
     });
     const activeMap = new Map(activeTenth.map((s) => [s.id, s]));

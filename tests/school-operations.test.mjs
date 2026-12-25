@@ -62,3 +62,21 @@ test("fee rates stop at session boundaries, opening charges have stable per-year
  assert.equal(cardRate(rates,"2028-02").totalAmount,100);
  assert.equal(cardRate(rates,"2028-03"),null);
 });
+
+import {allocate,verifyCourses} from "../src/lib/timetable.ts";
+import {getNextClass,getSubjectsForClass} from "../src/lib/constants.ts";
+test("section promotion, shared teachers, exclusions and lunch",()=>{
+ const groups=["A","B"].map(x=>getNextClass("3rd (Section "+x+")"));
+ assert.deepEqual(groups,["4th (Section A)","4th (Section B)"]);
+ const courses=groups.flatMap(group=>getSubjectsForClass(group).map(subject=>({group,subject,eligible:[subject]})));
+ assert.equal(courses.length,16);
+ const p={...plan,duties:allocate(courses,7),breakMinutes:15};
+ checkWeek(generate(p));
+ assert.ok(verifyCourses(courses,p,[]));
+ assert.ok(!verifyCourses(courses,{...p,breakMinutes:0},[]));
+ const reduced={...p,duties:allocate(courses.slice(1),7,p.duties)};
+ checkWeek(generate(reduced));
+ assert.ok(!verifyCourses(courses,reduced,[]));
+ assert.ok(verifyCourses(courses,reduced,[groups[0]+"|English"]));
+ assert.equal(allocate([{...courses[0],eligible:[]}],7)[0].teacher,"");
+});

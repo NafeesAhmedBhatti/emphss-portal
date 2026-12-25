@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import {
-  checkWeek,
+  checkWeek,allocate,type Course,
   days,
   generate,
   identity,
@@ -36,7 +36,7 @@ type Data = {
   admin?: boolean;
   monitor?: boolean;
   names: Record<string, string>;
-  duties?: Duty[];
+  duties?: Duty[];courses?:Course[];excluded?:string[];
   draft?: Week;
   published?: Week;
   start: string;
@@ -254,6 +254,7 @@ export default function SchoolTimetable({
     tone: "info" | "ok" | "err";
     text: string;
   } | null>(null);
+  const [excluded,setExcluded]=useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -266,6 +267,7 @@ export default function SchoolTimetable({
       if (!r.ok) throw Error(v.error || "Unable to load timetable.");
       setData(v);
       if (v.admin) {
+        setExcluded(v.excluded||[]);
         const draft: Week | undefined = v.draft;
         const duties: Duty[] = v.duties.map(
           (d: Duty) =>
@@ -285,7 +287,7 @@ export default function SchoolTimetable({
                   length: 40,
                   count: 7,
                   breakAfter: 4,
-                  breakMinutes: 20,
+                  breakMinutes: 15,
                 }),
                 duties,
               }
@@ -317,9 +319,19 @@ export default function SchoolTimetable({
     setMessage(null);
   }
 
+  function toggleCourse(key:string){
+    if(!plan||!data?.courses)return;
+    const next=excluded.includes(key)?excluded.filter(x=>x!==key):[...excluded,key];
+    setExcluded(next);
+    const courses=data.courses.filter(c=>!next.includes(c.group+"|"+c.subject));
+    const updated={...plan,duties:allocate(courses,plan.count,plan.duties)};
+    change(updated);
+    if(updated.duties.length&&updated.duties.every(d=>d.teacher))preview(()=>generate(updated));
+  }
   function preview(fn: () => Week) {
     try {
       const w = fn();
+      if(w.plan.breakMinutes<10||w.plan.breakMinutes>20||w.plan.breakAfter>=w.plan.count)throw Error("Schedule 10–20 minutes for lunch between periods.");
       checkWeek(w);
       setWeek(w);
       setMessage({
@@ -348,7 +360,7 @@ export default function SchoolTimetable({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action,
+          action,excluded,
           session: data?.session,
           version: data?.version,
           week,
@@ -504,9 +516,11 @@ export default function SchoolTimetable({
               Unassigned slots remain free periods. Use the same Room name for shared labs.
             </p>
 
+            {excluded.length>0&&<div className="flex flex-wrap gap-2">{excluded.map(k=><button key={k} onClick={()=>toggleCourse(k)} className="rounded-xl border px-3 py-2 text-xs">Restore {k.replace("|"," · ")}</button>)}</div>}
+            {plan.duties.some(d=>!d.teacher)&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Missing subject or available teacher hours. Review profiles or weekly counts before generating. {plan.duties.filter(d=>!d.teacher).map(d=>d.group+" · "+d.subject).join(", ")}</p>}
             {!plan.duties.length ? (
               <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-4 text-xs font-semibold text-amber-900">
-                Complete class, section and subject assignments in Teacher profiles first to generate a clash-free timetable.
+                No active subjects. Check enrolment or restore an excluded subject.
               </div>
             ) : (
               <div className="space-y-2">
@@ -542,8 +556,9 @@ export default function SchoolTimetable({
                                 {d.subject}
                               </p>
                               <p className="text-[11px] font-semibold text-slate-500">
-                                {data.names[d.teacher]}
+                                {data.names[d.teacher]||"Unassigned"}
                               </p>
+                              <button className="text-xs font-bold text-rose-700" onClick={()=>toggleCourse(g+"|"+d.subject)}>Exclude subject</button>
                             </div>
                             <div className="flex items-center gap-2">
                               <label className="text-[10.5px] font-bold text-slate-500">
@@ -598,7 +613,11 @@ export default function SchoolTimetable({
               <button
                 type="button"
                 disabled={!plan.duties.length}
-                onClick={() => preview(() => generate(plan))}
+                onClick={() => {
+                  const duties=allocate((data.courses||[]).filter(c=>!excluded.includes(c.group+"|"+c.subject)),plan.count,plan.duties);
+                  const next={...plan,duties};change(next);
+                  if(duties.every(d=>d.teacher))preview(()=>generate(next));
+                }}
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 shadow-xs transition hover:bg-[#163B5E] disabled:opacity-40"
               >
                 <Sparkles className="h-4 w-4" />

@@ -5,18 +5,18 @@ import {
   getAuthorizedTeacher,
   hasSchoolWideMonitoringAccess,
 } from "@/lib/teacher-authz";
-import { readSeason } from "@/lib/teacher-award-store";
+import {getSubjectsForClass} from "@/lib/constants";
 import { fetchR2Object, putPrivateJson } from "@/lib/r2-storage";
 import {
   checkWeek,
   enabled,
-  identity,
+  allocate,verifyCourses,
   substitutes,
   type Week,
-  type Duty,
+  type Course,
 } from "@/lib/timetable";
 export const dynamic = "force-dynamic";
-type Store = { draft?: Week; published?: Week; publishedAt?: string };
+type Store = { excluded?:string[]; draft?: Week; published?: Week; publishedAt?: string };
 async function read(key: string) {
   const res = await fetchR2Object(key);
   if (res?.status === 404) return { version: "initial", state: {} as Store };
@@ -43,36 +43,41 @@ const settings = () =>
       salarySchoolEnd: true,
     },
   });
-async function profile(session: string) {
-  const [staff, record] = await Promise.all([
-    prisma.teacher.findMany({
-      where: { isActive: true },
-      select: { id: true, fullName: true },
-      orderBy: { teacherCode: "asc" },
-    }),
-    readSeason(prisma, session),
-  ]);
-  const duties: Duty[] = staff.flatMap((t) =>
-    (record.teaching?.[t.id]?.at(-1)?.rows || []).map((r) => ({
-      group:
-        r.className +
-        (!/Section [A-Z]/.test(r.className) && r.section !== "A"
-          ? " (Section " + r.section + ")"
-          : ""),
-      subject: r.subject,
-      teacher: t.id,
-      periods: 1,
-      room: "",
-    })),
-  );
-  return {
-    names: Object.fromEntries(staff.map((t) => [t.id, t.fullName])),
-    duties,
-  };
+// Locked by stable account ID, independent of editable classes and designations.
+const foundation=new Set(["cmwym6hoj0000jr08efhubb0v","cmwyn2ijo000mjw07hutklvj9","cmwyn8ik6000bjv08999k849r"]);
+const primary=new Set(["cmwxp69g60000jx08ng4ykxg8","cmwydwvh70000jv08khq152nc","cmwyehqpb000ejw088jslemo9"]);
+function permits(id:string,classes:string,group:string,subject:string){
+ const base=group.split(" ")[0];
+ const early=["Nursery","LKG","UKG"].includes(base);
+ const junior=["1st","2nd","3rd"].includes(base);
+ if(foundation.has(id))return early;
+ if(primary.has(id))return junior;
+ if(id==="cmwym9zt1000kl507yl738iqr")return early||group==="3rd (Section B)";
+ if(id==="cmwx3uav60000ku08sv5wejf5")return /^(11th|12th) /.test(group)&&subject==="Chemistry";
+ const grades=classes.split(",").map(c=>c.trim().split(" ")[0]);
+ if(early)return grades.includes(base);
+ if(junior)return grades.some(g=>["1st","2nd","3rd"].includes(g));
+ if(["11th","12th"].includes(base))return grades.some(g=>["11th","12th"].includes(g));
+ return grades.some(g=>/^([4-9]|10)th$/.test(g)) || classes==="Awaiting timetable";
 }
-const same = (a: Duty[], b: Duty[]) =>
-  JSON.stringify(a.map(identity).sort()) ===
-  JSON.stringify(b.map(identity).sort());
+async function profile(){
+ const [staff,students]=await Promise.all([
+  prisma.teacher.findMany({where:{isActive:true},select:{id:true,fullName:true,classesTaught:true,subjects:true},orderBy:{teacherCode:"asc"}}),
+  prisma.student.findMany({where:{status:"Active"},select:{currentClass:true,subjects:true},orderBy:{currentClass:"asc"}})
+ ]);
+ const courses:Course[]=[];
+ for(const group of new Set(students.map(s=>s.currentClass))){
+   const chosen=new Set(students.filter(s=>s.currentClass===group).flatMap(s=>s.subjects.split(",").map(x=>x.trim().toUpperCase())).filter(Boolean));
+   for(const subject of getSubjectsForClass(group)){
+     if(/^(11th|12th)/.test(group)&&chosen.size&&!chosen.has(subject.toUpperCase()))continue;
+     const eligible=staff.map(t=>({t,rank:t.subjects.toUpperCase().split(",").map(x=>x.trim()).slice(0,2).indexOf(subject.toUpperCase())}))
+       .filter(({t,rank})=>rank>=0&&permits(t.id,t.classesTaught,group,subject))
+       .sort((a,b)=>a.rank-b.rank).map(({t})=>t.id);
+     courses.push({group,subject,eligible});
+   }
+ }
+ return {courses,names:Object.fromEntries(staff.map(t=>[t.id,t.fullName]))};
+}
 const keyFor = (s: string) => "private/timetable-" + s + ".json";
 export async function GET(req: Request) {
   try {
@@ -103,7 +108,8 @@ export async function GET(req: Request) {
       monitor = !!ctx && hasSchoolWideMonitoringAccess(ctx);
     const { state, version } = await read(keyFor(session));
     if (!admin && !state.published) return privateJson({ session });
-    const { names, duties } = await profile(session);
+    const { names,courses } = await profile();
+    const excluded=(state.excluded||[]).filter(key=>courses.some(c=>key===c.group+"|"+c.subject));
     const week = state.published;
     if (!monitor && week) {
       const plan = week.plan;
@@ -153,7 +159,8 @@ export async function GET(req: Request) {
         ? {
             version,
             draft: state.draft,
-            duties,
+            courses,excluded,
+            duties:allocate(courses.filter(c=>!excluded.includes(c.group+"|"+c.subject)),state.draft?.plan.count||7,state.draft?.plan.duties),
             start: s.salarySchoolStart,
             end: s.salarySchoolEnd,
           }
@@ -198,8 +205,9 @@ export async function PUT(req: Request) {
           { status: 400 },
         );
       }
-      const { duties } = await profile(session);
-      if (!same(w.plan.duties, duties)) return stale();
+      const { courses } = await profile();
+      if(!verifyCourses(courses,w.plan,data.excluded))return stale();
+      state.excluded=data.excluded;
       const { start, end, length, count, breakAfter, breakMinutes } = w.plan;
       const clean: Week = {
         plan: {
