@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CustomSelect } from "@/components/CustomSelect";
+import { RoyalDatePicker } from "@/components/RoyalDatePicker";
 import Image from "next/image";
 import {
   CalendarDays,
@@ -326,16 +327,17 @@ function DateField({year,
 }) {
   const {start,end}=calendarBounds(year);
   return (
-    <label>
-      <span>{label}</span>
-      <input
-        type="date"
+    <div className="flex flex-col gap-1">
+      <span className="text-[11px] font-bold text-slate-600">{label}</span>
+      <RoyalDatePicker
+        ariaLabel={label}
+        value={value}
         min={start}
         max={end}
-        value={value}
-        onChange={(e) => change(e.target.value)}
+        size="sm"
+        onChange={change}
       />
-    </label>
+    </div>
   );
 }
 

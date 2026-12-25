@@ -26,6 +26,17 @@ import { AdmissionDeskPanel } from "@/components/AdmissionDeskPanel";
 import { StudentFeeSetupPanel } from "@/components/StudentFeeSetupPanel";
 import { ReadOnlyFeeOverview } from "@/components/ReadOnlyFeeOverview";
 import { CustomSelect } from "@/components/CustomSelect";
+import { RoyalDatePicker } from "@/components/RoyalDatePicker";
+import {
+  FeePaymentSuccessModal,
+  type FeeSuccessModalData,
+} from "@/components/FeePaymentSuccessModal";
+import {
+  downloadFeeReceiptPng,
+  groupPaymentsIntoReceipts,
+  type GroupedFeeReceipt,
+  type ReceiptMonthLine,
+} from "@/lib/fee-receipt-image";
 import { CLASS_ORDER, formatDateDMY } from "@/lib/constants";
 
 function sortClassNames(names: string[]): string[] {
@@ -77,6 +88,7 @@ interface PaymentRow {
   paymentMode: string;
   paymentDate: string;
   receiptNo: string;
+  idempotencyKey?: string | null;
   status: "CONFIRMED" | "REVERSED";
   reversalReason: string | null;
   reversedBy: string | null;
@@ -110,15 +122,6 @@ interface ParentCardData {
 function fmt(n: number): string {
   return `₹${n.toLocaleString("en-IN")}`;
 }
-
-function escHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 
 function getTodayDate(): string {
   const now = new Date();
@@ -178,40 +181,31 @@ function Field({
   );
 }
 
-function downloadReceiptHtml(
+function downloadReceiptPng(
   p: PaymentRow,
   studentName: string,
   refId: string,
-  cls: string
+  cls: string,
+  override?: {
+    receiptNo?: string;
+    totalAmount?: number;
+    monthBreakdown?: ReceiptMonthLine[];
+  }
 ) {
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(p.receiptNo)}</title>
-  <style>body{font-family:Arial,sans-serif;padding:24px;max-width:520px;margin:0 auto;color:#0F2942}
-  .box{border:2px solid #0F2942;border-radius:12px;padding:20px}
-  h1{font-size:16px;margin:0} .sub{font-size:12px;color:#475569;margin-top:4px}
-  table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
-  td{padding:6px 0;border-bottom:1px solid #E2E8F0} td:last-child{text-align:right;font-weight:700}
-  .badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;background:${p.status === "REVERSED" ? "#FEE2E2;color:#991B1B" : "#DCFCE7;color:#166534"}}
-  </style></head><body><div class="box">
-  <h1>EMPHSS Bawli — Official Fee Receipt</h1>
-  <div class="sub">Receipt No: <strong>${escHtml(p.receiptNo)}</strong> &bull; <span class="badge">${escHtml(p.status)}</span></div>
-  <table>
-    <tr><td>Student Name</td><td>${escHtml(studentName)}</td></tr>
-    <tr><td>Student ID</td><td>${escHtml(refId)}</td></tr>
-    <tr><td>Class</td><td>${escHtml(cls)}</td></tr>
-    <tr><td>Billing Month</td><td>${escHtml(p.billingMonth)}</td></tr>
-    <tr><td>Payment Date</td><td>${escHtml(formatDateDMY(p.paymentDate))}</td></tr>
-    <tr><td>Payment Mode</td><td>${escHtml(p.paymentMode)}</td></tr>
-    <tr><td>Amount Paid</td><td>${fmt(p.amount)}</td></tr>
-    <tr><td>Recorded By</td><td>${escHtml(p.recordedBy)}</td></tr>
-    ${p.status === "REVERSED" ? `<tr><td>Reversal Reason</td><td>${escHtml(p.reversalReason || "")}</td></tr>` : ""}
-  </table></div></body></html>`;
-  const blob = new Blob([html], { type: "text/html" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${p.receiptNo}.html`;
-  a.click();
-  URL.revokeObjectURL(url);
+  void downloadFeeReceiptPng({
+    receiptNo: override?.receiptNo || p.receiptNo,
+    studentName: studentName || p.studentName || "Student",
+    referenceId: refId || p.referenceId || "",
+    currentClass: cls || p.currentClass || "",
+    billingMonth: p.billingMonth,
+    monthBreakdown: override?.monthBreakdown,
+    paymentDate: p.paymentDate,
+    paymentMode: p.paymentMode,
+    amount: override?.totalAmount ?? p.amount,
+    status: p.status,
+    recordedBy: p.recordedBy || "School Office",
+    reversalReason: p.reversalReason,
+  });
 }
 
 export function FeeManagementWorkspace({
@@ -233,6 +227,8 @@ export function FeeManagementWorkspace({
   const [reminderBusy, setReminderBusy] = useState<string | null>(null);
   const [actor, setActor] = useState<ActorInfo | null>(null);
   const [accessError, setAccessError] = useState("");
+  const [feeSuccessModal, setFeeSuccessModal] =
+    useState<FeeSuccessModalData | null>(null);
   const errorBannerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -306,6 +302,7 @@ export function FeeManagementWorkspace({
   const [concessionNote, setConcessionNote] = useState("");
   const [payDate, setPayDate] = useState(getTodayDate);
   const [payMode, setPayMode] = useState("Offline (Cash)");
+  const [formError, setFormError] = useState("");
   const [revReason, setRevReason] = useState("");
   const [revPaymentId, setRevPaymentId] = useState("");
 
@@ -321,7 +318,7 @@ export function FeeManagementWorkspace({
         setActor(null);
         setAccessError(permData.error || "Access denied.");
         setLoading(false);
-        return;
+        return { bills: [] as BillRow[] };
       }
       if(current!==refreshId.current)return;
       setDefaultYear(permData.feeSession);
@@ -343,9 +340,11 @@ export function FeeManagementWorkspace({
       ]);
       if(current!==refreshId.current)return;
       if(!billsRes.ok||!payRes.ok||!setupRes.ok) throw Error();
+      let freshBills: BillRow[] = [];
       if (billsRes.ok) {
         const bd = await billsRes.json();
-        setBills(bd.bills || []);
+        freshBills = bd.bills || [];
+        setBills(freshBills);
       }
       if (payRes.ok) {
         const pd = await payRes.json();
@@ -356,6 +355,7 @@ export function FeeManagementWorkspace({
         setSetupStudents(sd.students || []);
         setLoading(false);
       }
+      return { bills: freshBills };
     } catch {
       if(current!==refreshId.current)return;
       setLoading(false);
@@ -410,26 +410,28 @@ export function FeeManagementWorkspace({
 
   async function handleRecordPayment(e: React.FormEvent) {
     e.preventDefault();
+    if (savingPayment || paymentLock.current) return;
     setStatusBanner("");
     setAccessError("");
+    setFormError("");
     if (!selectedStudentId) {
-      setAccessError("Please choose a student first.");
+      setFormError("Please choose a student first.");
       return;
     }
     if (feeKind === "current" && selectedMonths.length === 0) {
-      setAccessError("Please select at least one month.");
+      setFormError("Please select at least one month.");
       return;
     }
     const amtNum = Math.max(0, Math.round(Number(payAmount) || 0));
     const concNum = Math.max(0, Math.round(Number(concessionAmount) || 0));
     if (amtNum <= 0 && concNum <= 0) {
-      setAccessError("Please enter a positive payment or concession amount.");
+      setFormError("Please enter a positive payment or concession amount.");
       return;
     }
     const maxDue =
       feeKind === "current" ? dueForSelectedMonths : specialDue;
     if (maxDue <= 0) {
-      setAccessError(
+      setFormError(
         feeKind !== "current"
           ? "No outstanding charge for this fee in the selected session."
           : "Selected month(s) already have ₹0 due (Paid / Cleared)."
@@ -437,7 +439,7 @@ export function FeeManagementWorkspace({
       return;
     }
     if (amtNum + concNum > maxDue) {
-      setAccessError(
+      setFormError(
         `Entered amount + concession (${fmt(amtNum + concNum)}) exceeds remaining due (${fmt(maxDue)}). Please enter ${fmt(maxDue)} or less.`
       );
       return;
@@ -452,76 +454,204 @@ export function FeeManagementWorkspace({
     ) {
       return;
     }
-    if(paymentLock.current)return;
-    paymentLock.current=true; setSavingPayment(true);
-    try{
+
+    const unpaidSelectedMonths =
+      feeKind !== "current"
+        ? [specialMonth]
+        : selectedMonths.filter((m) => {
+            const bill = bills.find(
+              (b) => b.studentId === selectedStudentId && b.billingMonth === m
+            );
+            return bill ? bill.dueAmount > 0 : true;
+          });
+    const monthsToSend =
+      unpaidSelectedMonths.length > 0
+        ? unpaidSelectedMonths
+        : feeKind === "previous"
+          ? ["PREVIOUS-BALANCE"]
+          : selectedMonths;
+
     const payload = {
       studentId: selectedStudentId,
       sessionYear: feeSession,
-      billingMonth:
-        feeKind === "current" ? selectedMonths[0] : specialMonth,
-      billingMonths:
-        feeKind === "current" ? selectedMonths : [specialMonth],
-      amount: Number(payAmount) || 0,
-      concessionAmount: Number(concessionAmount) || 0,
+      billingMonth: monthsToSend[0],
+      billingMonths: monthsToSend,
+      amount: amtNum,
+      concessionAmount: concNum,
       concessionMonth: feeKind==="current" ? concessionMonth || undefined : undefined,
       concessionNote: concessionNote.trim(),
       paymentMode: payMode,
       paymentDate: payDate,
       idempotencyKey: "",
     };
-    const signature=JSON.stringify({...payload,idempotencyKey:undefined});
-    if(attempt.current.signature!==signature) attempt.current={signature,key:crypto.randomUUID()};
+    const signature=JSON.stringify(payload);
+    if(attempt.current.signature!==signature)attempt.current={signature,key:crypto.randomUUID()};
     payload.idempotencyKey=attempt.current.key;
-    const res = await fetch("/api/fees/payments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setAccessError(data.error || "Payment failed.");
-      return;
+    paymentLock.current=true;
+    setSavingPayment(true);
+    try {
+      const res = await fetch("/api/fees/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const rawText = await res.text();
+      let data: Record<string, unknown> = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+      } catch {
+        data = {
+          error: `Server returned an unexpected response (${res.status}). Please try again.`,
+        };
+      }
+      if (!res.ok) {
+        const msg =
+          typeof data.error === "string" && data.error
+            ? data.error
+            : `Payment failed (${res.status}). Please try again.`;
+        setFormError(msg);
+        return;
+      }
+
+      const count = typeof data.count === "number" ? data.count : 1;
+      const concVal = concNum;
+      const paidVal = amtNum;
+      const combinedRec = data.combinedReceipt as
+        | {
+            receiptNo: string;
+            totalAmount: number;
+            monthBreakdown: ReceiptMonthLine[];
+          }
+        | null
+        | undefined;
+      const paymentObj = (data.payment || {}) as {
+        receiptNo?: string;
+        amount?: number;
+        billingMonth?: string;
+        studentName?: string;
+        referenceId?: string;
+        currentClass?: string;
+      };
+      const masterReceiptNo =
+        combinedRec?.receiptNo || paymentObj.receiptNo || undefined;
+      const billedFor =
+        feeKind !== "current"
+          ? specialMonth
+          : monthsToSend.length > 1
+            ? `${monthsToSend.length} Months (${monthLabel(monthsToSend[0])} – ${monthLabel(monthsToSend[monthsToSend.length - 1])})`
+            : monthsToSend[0] || "";
+      const stuName =
+        selectedSetupStudent?.studentName || paymentObj.studentName || "Student";
+      const stuRef =
+        selectedSetupStudent?.referenceId || paymentObj.referenceId || "";
+      const stuCls =
+        selectedSetupStudent?.currentClass || paymentObj.currentClass || "";
+
+      setStatusBanner(
+        concVal > 0 && paidVal === 0
+          ? `School concession of ${fmt(concVal)} applied. No receipt issued.`
+          : count > 1
+            ? `Payment confirmed for ${count} months! Combined Receipt ${masterReceiptNo || ""} (${fmt(combinedRec?.totalAmount ?? paidVal)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
+            : `Payment confirmed! Receipt ${masterReceiptNo || ""} (${fmt(paymentObj.amount ?? paidVal)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
+      );
+      const totalShownAmount =
+        paidVal > 0
+          ? combinedRec?.totalAmount ??
+            (count > 1 ? paidVal : Number(paymentObj.amount ?? paidVal))
+          : 0;
+      setFeeSuccessModal({
+        title:
+          concVal > 0 && paidVal === 0
+            ? "Fee Concession Applied!"
+            : "Fee Collected!",
+        subtitle: paidVal===0 ? "No payment collected or receipt issued" :
+          count > 1
+            ? `Combined receipt for ${count} months synced to Budget`
+            : "Payment recorded & synced to School Budget",
+        amount: totalShownAmount,
+        concessionAmount: concVal,
+        studentName: stuName,
+        referenceId: stuRef,
+        currentClass: stuCls,
+        billingLabel: billedFor,
+        paymentMode: payMode,
+        paymentDate: payDate,
+        receiptNo: masterReceiptNo,
+        receiptPayload:
+          paidVal > 0 && masterReceiptNo
+            ? {
+                receiptNo: masterReceiptNo,
+                studentName: stuName,
+                referenceId: stuRef,
+                currentClass: stuCls,
+                billingMonth: paymentObj.billingMonth || billedFor,
+                monthBreakdown: combinedRec?.monthBreakdown,
+                paymentDate: payDate,
+                paymentMode: payMode,
+                amount: totalShownAmount,
+                status: "CONFIRMED",
+                recordedBy: actor?.actorName || "School Office",
+              }
+            : null,
+      });
+      attempt.current={signature:"",key:""};
+      setPayAmount("");
+      setConcessionAmount("");
+      setConcessionMonth("");
+      setConcessionNote("");
+      const refreshed = await refreshStaffData();
+      if(feeKind==="previous")setFeeKind("current");
+      if (feeKind === "current" && selectedStudentId && refreshed?.bills) {
+        const nextUnpaid = sessionMonths.find((sm) => {
+          const b = refreshed.bills.find(
+            (row) => row.studentId === selectedStudentId && row.billingMonth === sm.value
+          );
+          return !b || b.dueAmount > 0;
+        });
+        if (nextUnpaid) {
+          setSelectedMonths([nextUnpaid.value]);
+        } else {
+          setSelectedMonths([]);
+        }
+      }
+    } catch (err) {
+      setFormError(
+        err instanceof Error && err.message
+          ? `Network error: ${err.message}`
+          : "Could not reach server. Please check your internet connection and try again."
+      );
+    } finally {
+      paymentLock.current=false;setSavingPayment(false);
     }
-    attempt.current.signature="";
-    const count = typeof data.count === "number" ? data.count : 1;
-    const concVal = Number(concessionAmount) || 0;
-    setStatusBanner(
-      concVal > 0 && (Number(payAmount) || 0) === 0
-        ? `School Concession of ${fmt(concVal)} applied. No payment receipt issued.`
-        : count > 1
-          ? `Payment confirmed for ${count} months (${fmt(Number(payAmount) || 0)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) — receipts & Budget updated!`
-          : `Payment confirmed! Receipt ${data.payment.receiptNo} (${fmt(data.payment.amount)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
-    );
-    setPayAmount("");
-    setConcessionAmount("");
-    setConcessionMonth("");
-    setConcessionNote("");
-    await refreshStaffData();
-    }catch{setAccessError("Check the student's receipts before retrying. Confirmation was interrupted.")}
-    finally{paymentLock.current=false;setSavingPayment(false)}
   }
 
-  async function handleDeletePayment(p: PaymentRow) {
+  async function handleDeleteGroupedReceipt(g: GroupedFeeReceipt<PaymentRow>) {
+    const label =
+      g.monthBreakdown.length > 1
+        ? `${g.receiptNo} (${g.summaryLabel}, ${fmt(g.totalAmount)} for ${g.primary.studentName})`
+        : `${g.receiptNo} (${fmt(g.totalAmount)} for ${g.primary.studentName})`;
     if (
       !window.confirm(
-        `Delete payment ${p.receiptNo} (${fmt(p.amount)} for ${p.studentName}) permanently? This will also update the student's Fee Card and School Budget.`
+        `Delete receipt ${label} permanently? This will also update the student's Fee Card and School Budget.`
       )
     ) {
       return;
     }
     setStatusBanner("");
     setAccessError("");
-    const res = await fetch(
-      `/api/fees/payments?id=${encodeURIComponent(p.id)}`,
-      { method: "DELETE" }
-    );
-    const data = await res.json();
-    if (!res.ok) {
-      setAccessError(data.error || "Failed to delete payment.");
-      return;
+    for (const pid of g.paymentIds) {
+      const res = await fetch(
+        `/api/fees/payments?id=${encodeURIComponent(pid)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setAccessError(data.error || "Failed to delete payment.");
+        await refreshStaffData();
+        return;
+      }
     }
-    setStatusBanner(`Deleted payment ${p.receiptNo} and updated Fee Card & Budget.`);
+    setStatusBanner(`Deleted receipt ${g.receiptNo} and updated Fee Card & Budget.`);
     await refreshStaffData();
   }
 
@@ -530,17 +660,25 @@ export function FeeManagementWorkspace({
     if (!revPaymentId) return;
     setStatusBanner("");
     setAccessError("");
-    const res = await fetch(`/api/fees/payments/${revPaymentId}/reverse`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: revReason }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setAccessError(data.error || "Reversal failed.");
-      return;
+    const idsToReverse = revPaymentId.split(",").filter(Boolean);
+    for (const pid of idsToReverse) {
+      const res = await fetch(`/api/fees/payments/${pid}/reverse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: revReason }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAccessError(data.error || "Reversal failed.");
+        await refreshStaffData();
+        return;
+      }
     }
-    setStatusBanner(`Reversed ${data.payment.receiptNo} with audit trail and updated Budget.`);
+    setStatusBanner(
+      idsToReverse.length > 1
+        ? `Reversed combined receipt (${idsToReverse.length} months) with audit trail and updated Budget.`
+        : `Reversed payment with audit trail and updated Budget.`
+    );
     setRevPaymentId("");
     setRevReason("");
     await refreshStaffData();
@@ -576,7 +714,7 @@ export function FeeManagementWorkspace({
 
   function selectSession(val:string) {
     if(val===feeSession)return;
-    setFeeSession(val);
+    setFeeSession(val);setFeeKind("current");setFormError("");
     setSelectedMonths([getMonthsForSession(val)[0].value]);
     setBills([]);setPayments([]);setPayAmount("");setSetupStudents([]);
     setConcessionAmount("");setConcessionMonth("");setConcessionNote("");setSelectedStudentId("");
@@ -603,6 +741,7 @@ export function FeeManagementWorkspace({
 
   function toggleMonth(monthVal: string) {
     setConcessionMonth("");
+    setFormError("");
     setSelectedMonths((prev) => {
       const exists = prev.includes(monthVal);
       const next = exists
@@ -818,7 +957,7 @@ export function FeeManagementWorkspace({
                       <button
                         type="button"
                         onClick={() =>
-                          downloadReceiptHtml(
+                          downloadReceiptPng(
                             r,
                             parentCard.student.studentName,
                             parentCard.student.referenceId,
@@ -843,32 +982,34 @@ export function FeeManagementWorkspace({
         )
       ) : actor ? (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
-                <IndianRupee className="h-5 w-5" />
+          <div className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-3.5">
+            {!embedded && (
+              <div className="mb-3 flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
+                  <IndianRupee className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h1 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
+                    Student Fee Desk
+                  </h1>
+                  <p className="text-[11px] leading-snug text-slate-500 sm:text-xs">
+                    Set monthly fees, collect payments and print receipts.
+                  </p>
+                </div>
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-extrabold ${
+                    actor.canWrite
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-slate-200 bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  <ShieldCheck className="h-3 w-3" />
+                  {actor.canWrite ? "Can Edit" : "View Only"}
+                </span>
               </div>
-              <div className="min-w-0 flex-1">
-                <h1 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-                  Student Fee Desk
-                </h1>
-                <p className="text-[11px] leading-snug text-slate-500 sm:text-xs">
-                  Set monthly fees, collect payments and print receipts.
-                </p>
-              </div>
-              <span
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-extrabold ${
-                  actor.canWrite
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : "border-slate-200 bg-slate-100 text-slate-600"
-                }`}
-              >
-                <ShieldCheck className="h-3 w-3" />
-                {actor.canWrite ? "Can Edit" : "View Only"}
-              </span>
-            </div>
+            )}
 
-            <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-4">
               {[
                 {
                   key: "admission" as const,
@@ -922,7 +1063,9 @@ export function FeeManagementWorkspace({
             <AdmissionDeskPanel initialSession={defaultYear} selectedYear={feeSession} onYearChange={selectSession}
               canWrite={actor.canWrite}
               students={setupStudents}
-              onAdmissionCompleted={refreshStaffData}
+              onAdmissionCompleted={async () => {
+                await refreshStaffData();
+              }}
             />
           )}
 
@@ -949,14 +1092,6 @@ export function FeeManagementWorkspace({
                         Select a student to check dues and view their receipts.
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("admission")}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#0F2942]/20 bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#0F2942] transition-colors hover:bg-[#0F2942] hover:text-amber-300"
-                    >
-                      <UserPlus className="h-3.5 w-3.5" />
-                      <span>Admission Desk</span>
-                    </button>
                   </div>
 
                   <div className="space-y-4 p-4 sm:p-5">
@@ -996,8 +1131,26 @@ export function FeeManagementWorkspace({
                             ariaLabel="Select Student"
                             value={selectedStudentId}
                             onChange={(val) => {
+                              setFormError("");
                               setSelectedStudentId(val);setConcessionAmount("");setConcessionMonth("");setConcessionNote("");
-                              suggestAmount(val, feeKind, selectedMonths);
+                              const chosen = setupStudents.find((s) => s.id === val);
+                              const nextKind =
+                                (chosen?.previousBalance ?? 0) > 0 ? feeKind : "current";
+                              if (nextKind !== feeKind) setFeeKind(nextKind);
+                              const firstUnpaid = sessionMonths.find((sm) => {
+                                const b = bills.find(
+                                  (row) => row.studentId === val && row.billingMonth === sm.value
+                                );
+                                return !b || b.dueAmount > 0;
+                              });
+                              const nextMonths =
+                                nextKind === "current" && firstUnpaid
+                                  ? [firstUnpaid.value]
+                                  : selectedMonths;
+                              if (nextKind === "current" && firstUnpaid) {
+                                setSelectedMonths(nextMonths);
+                              }
+                              suggestAmount(val, nextKind, nextMonths);
                             }}
                             placeholder="Choose student"
                             options={filteredPayStudents.map((s) => ({
@@ -1009,11 +1162,11 @@ export function FeeManagementWorkspace({
                         </Field>
 
                         <Field label="3. Which fee?">
-                          <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
-                            {(["current","admission","previous"] as const).map(kind=>(
+                          <div className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                            {(["current","admission","previous"] as const).filter(k=>k!=="previous"||previousDue>0).map(kind=>(
                               <button type="button" key={kind} aria-pressed={feeKind===kind}
                                 onClick={()=>{
-                                  setFeeKind(kind);setConcessionMonth("");setConcessionAmount("");setConcessionNote("");
+                                  setFormError("");setFeeKind(kind);setConcessionMonth("");setConcessionAmount("");setConcessionNote("");
                                   suggestAmount(selectedStudentId,kind,selectedMonths);
                                 }}
                                 className={`min-h-10 rounded-lg px-1 py-1.5 text-xs font-extrabold leading-tight transition-colors ${feeKind===kind?"bg-[#0F2942] text-amber-300":"text-slate-600 hover:bg-white"}`}>
@@ -1068,26 +1221,57 @@ export function FeeManagementWorkspace({
                                     </div>
                                     {sessionMonths.map((m) => {
                                       const active = selectedMonths.includes(m.value);
+                                      const existingBill = selectedStudentId
+                                        ? bills.find(
+                                            (b) =>
+                                              b.studentId === selectedStudentId &&
+                                              b.billingMonth === m.value
+                                          )
+                                        : undefined;
+                                      const isPaid = Boolean(
+                                        existingBill && existingBill.dueAmount <= 0
+                                      );
+                                      const mDue = existingBill
+                                        ? existingBill.dueAmount
+                                        : monthlyRate;
                                       return (
                                         <button
                                           key={m.value}
                                           type="button"
+                                          disabled={isPaid}
                                           onClick={() => toggleMonth(m.value)}
                                           className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
-                                            active
-                                              ? "bg-[#0F2942]/10 text-[#0F2942]"
-                                              : "text-slate-700 hover:bg-slate-50"
+                                            isPaid
+                                              ? "cursor-not-allowed bg-emerald-50/60 text-emerald-700/80"
+                                              : active
+                                                ? "bg-[#0F2942]/10 text-[#0F2942]"
+                                                : "text-slate-700 hover:bg-slate-50"
                                           }`}
                                         >
-                                          <span>{m.label}</span>
+                                          <span className="flex items-center gap-2">
+                                            <span>{m.label}</span>
+                                            {isPaid ? (
+                                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                                                Paid
+                                              </span>
+                                            ) : selectedStudentId && mDue > 0 ? (
+                                              <span className="text-[10px] font-semibold text-slate-400">
+                                                {fmt(mDue)}
+                                              </span>
+                                            ) : null}
+                                          </span>
                                           <span
                                             className={`flex h-4 w-4 items-center justify-center rounded border ${
-                                              active
-                                                ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                                                : "border-slate-300 bg-white"
+                                              isPaid
+                                                ? "border-emerald-300 bg-emerald-500 text-white"
+                                                : active
+                                                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                                                  : "border-slate-300 bg-white"
                                             }`}
                                           >
-                                            {active && <Check className="h-3 w-3" />}
+                                            {(active || isPaid) && (
+                                              <Check className="h-3 w-3" />
+                                            )}
                                           </span>
                                         </button>
                                       );
@@ -1104,7 +1288,11 @@ export function FeeManagementWorkspace({
                               {selectedSetupStudent.studentName} • Class{" "}
                               {selectedSetupStudent.currentClass}
                             </p>
-                            <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                            <div
+                              className={`mt-2 grid gap-2 text-center ${
+                                previousDue > 0 ? "grid-cols-3" : "grid-cols-2"
+                              }`}
+                            >
                               <div className="rounded-xl bg-white p-2">
                                 <p className="text-[10px] font-bold text-slate-500">{selectedMonths.length>1?"First month":"Monthly"}</p>
                                 <p className="text-sm font-extrabold text-[#0F2942]">
@@ -1119,12 +1307,14 @@ export function FeeManagementWorkspace({
                                   {fmt(dueForSelectedMonths)}
                                 </p>
                               </div>
-                              <div className="rounded-xl bg-white p-2">
-                                <p className="text-[10px] font-bold text-rose-700">Old Balance</p>
-                                <p className="text-sm font-extrabold text-rose-700">
-                                  {fmt(previousDue)}
-                                </p>
-                              </div>
+                              {previousDue > 0 && (
+                                <div className="rounded-xl bg-white p-2">
+                                  <p className="text-[10px] font-bold text-rose-700">Old Balance</p>
+                                  <p className="text-sm font-extrabold text-rose-700">
+                                    {fmt(previousDue)}
+                                  </p>
+                                </div>
+                              )}
                             </div>
                             {feeKind === "current" && selectedMonths.some(m=>resolveEffectiveFeeRate(selectedSetupStudent?.history||[],m).status==="NOT_SET") && (
                               <p className="mt-2 text-[11px] font-semibold text-rose-700">
@@ -1206,12 +1396,10 @@ export function FeeManagementWorkspace({
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <Field label="Payment Date">
-                          <input
-                            type="date"
-                            required
+                          <RoyalDatePicker
+                            ariaLabel="Payment Date"
                             value={payDate}
-                            onChange={(e) => setPayDate(e.target.value)}
-                            className={INPUT_CLS}
+                            onChange={setPayDate}
                           />
                         </Field>
                         <Field label="Paid By">
@@ -1228,12 +1416,28 @@ export function FeeManagementWorkspace({
                       </div>
                     </div>
 
+                    {formError && (
+                      <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                        <span>{formError}</span>
+                      </div>
+                    )}
+
                     <button
                       type="submit" disabled={savingPayment || loading || !selectedSetupStudent}
                       className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 shadow-sm transition-all hover:bg-[#163B5E] active:scale-[0.98]"
                     >
-                      <CheckCircle2 className="h-4 w-4" />
-                      Confirm Payment{payAmount ? ` • ${fmt(Number(payAmount) || 0)}` : ""}
+                      {savingPayment ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Recording Payment...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-4 w-4" />
+                          Confirm Payment{payAmount ? ` • ${fmt(Number(payAmount) || 0)}` : ""}
+                        </>
+                      )}
                     </button>
                   </div>
                 </form>
@@ -1274,6 +1478,9 @@ export function FeeManagementWorkspace({
                 </form>
               )}
 
+              {(() => {
+                const groupedReceipts = groupPaymentsIntoReceipts(shownPayments);
+                return (
               <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
                 <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                   <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
@@ -1281,24 +1488,26 @@ export function FeeManagementWorkspace({
                     {selectedSetupStudent && <span className="mt-1 block text-xs font-medium">{settled.length} months cleared · {settled.map(b=>monthLabel(b.billingMonth)).reverse().join(", ")}</span>}
                   </h2>
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
-                    {shownPayments.length}
+                    {groupedReceipts.length}
                   </span>
                 </div>
-                {shownPayments.length === 0 ? (
+                {groupedReceipts.length === 0 ? (
                   <p className="p-6 text-center text-xs text-slate-500">
                     No payments recorded yet.
                   </p>
                 ) : (
                   <ul className="divide-y divide-slate-100">
-                    {shownPayments.map((p) => (
-                      <li key={p.id} className="p-3.5 sm:p-4">
+                    {groupedReceipts.map((g) => {
+                      const p = g.primary;
+                      return (
+                      <li key={g.id} className="p-3.5 sm:p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="truncate font-heading text-sm font-extrabold text-[#0F2942]">
                               {p.studentName || "Unregistered student"}
                             </p>
                             <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                              {p.receiptNo}
+                              {g.receiptNo}
                               {p.currentClass ? ` • Class ${p.currentClass}` : ""}
                             </p>
                           </div>
@@ -1310,7 +1519,7 @@ export function FeeManagementWorkspace({
                                   : "text-emerald-700"
                               }`}
                             >
-                              {fmt(p.amount)}
+                              {fmt(g.totalAmount)}
                             </p>
                             <span
                               className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
@@ -1324,7 +1533,7 @@ export function FeeManagementWorkspace({
                           </div>
                         </div>
                         <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
-                          {monthLabel(p.billingMonth)} • {formatDateDMY(p.paymentDate)} • {p.paymentMode}
+                          {g.summaryLabel} • {formatDateDMY(p.paymentDate)} • {p.paymentMode}
                         </p>
                         {p.reversalReason && (
                           <p className="mt-1 text-[11px] font-semibold text-rose-700">
@@ -1335,11 +1544,16 @@ export function FeeManagementWorkspace({
                           {p.status==="CONFIRMED" && p.amount>0 && <button
                             type="button"
                             onClick={() =>
-                              downloadReceiptHtml(
+                              downloadReceiptPng(
                                 p,
                                 p.studentName || "",
                                 p.referenceId || "",
-                                p.currentClass || ""
+                                p.currentClass || "",
+                                {
+                                  receiptNo: g.receiptNo,
+                                  totalAmount: g.totalAmount,
+                                  monthBreakdown: g.monthBreakdown,
+                                }
                               )
                             }
                             className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#0F2942] active:bg-slate-50"
@@ -1350,17 +1564,17 @@ export function FeeManagementWorkspace({
                           {actor.canWrite && p.status === "CONFIRMED" && (
                             <button
                               type="button"
-                              onClick={() => setRevPaymentId(p.id)}
+                              onClick={() => setRevPaymentId(g.paymentIds.join(","))}
                               className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 active:bg-amber-100"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                               Reverse
                             </button>
                           )}
-                          {actor.isAdmin && (
+                          {actor.isAdmin && p.status==="CONFIRMED" && (
                             <button
                               type="button"
-                              onClick={() => void handleDeletePayment(p)}
+                              onClick={() => void handleDeleteGroupedReceipt(g)}
                               className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-rose-300 bg-rose-50 text-xs font-bold text-rose-800 active:bg-rose-100"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -1369,10 +1583,13 @@ export function FeeManagementWorkspace({
                           )}
                         </div>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 )}
               </div>
+                );
+              })()}
             </div>
           )}
 
@@ -1859,6 +2076,10 @@ export function FeeManagementWorkspace({
             : "Select a demo staff or parent role above to test the Fee Management System locally."}
         </div>
       )}
+      <FeePaymentSuccessModal
+        data={feeSuccessModal}
+        onClose={() => setFeeSuccessModal(null)}
+      />
     </div>
   );
 }

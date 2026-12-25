@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
+import { DobPicker } from "@/components/DobPicker";
 
 const ADMISSION_CLASSES = [
   "Nursery",
@@ -527,12 +528,7 @@ export function AdmissionEnquiryForm({
               <label className="mb-1 block text-xs font-bold text-slate-700">
                 Date of Birth (Optional)
               </label>
-              <input
-                type="date"
-                value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
-              />
+              <DobPicker value={dateOfBirth} onChange={setDateOfBirth} />
             </div>
 
             <div>

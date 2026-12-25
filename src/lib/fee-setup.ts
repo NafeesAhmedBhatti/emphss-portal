@@ -105,6 +105,3 @@ export function billKey(month:string, session:string) {
 export function billKind(key:string) {
   return key.split("@")[0];
 }
-export function receiptNumber(date:string) {
-  return "RCPT-"+date.slice(0,4)+"-"+crypto.randomUUID().replaceAll("-","").slice(0,14).toUpperCase();
-}

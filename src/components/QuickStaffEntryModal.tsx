@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
+import { RoyalDatePicker } from "@/components/RoyalDatePicker";
 import { formatDateDMY } from "@/lib/constants";
 
 export interface StaffEntryTeacherOption {
@@ -274,12 +275,11 @@ export function QuickStaffEntryModal({
                   {formatDateDMY(entryDate)}
                 </span>
               </label>
-              <input
-                type="date"
-                required
+              <RoyalDatePicker
+                ariaLabel="Select Staff Entry Date"
                 value={entryDate}
-                onChange={(e) => setEntryDate(e.target.value)}
-                className="h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-[#0F2942] focus:border-[#0F2942] focus:outline-none"
+                onChange={setEntryDate}
+                size="sm"
               />
             </div>
 

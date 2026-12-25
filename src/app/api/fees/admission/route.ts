@@ -1,4 +1,4 @@
-import {billKey,receiptNumber} from "@/lib/fee-setup";
+import {billKey} from "@/lib/fee-setup";
 import {feeSessionForWrite,defaultFeeSession} from "@/lib/fee-session";
 import {sessionOfMonth} from "@/lib/constants";
 import type { Prisma } from "@prisma/client";
@@ -17,6 +17,7 @@ import {
   getSubjectsForClass,
 } from "@/lib/constants";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
+import { createFeePaymentWithUniqueReceipt } from "@/lib/fee-receipt-seq";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +57,7 @@ export async function GET(request:Request) {
     prisma.feeBill.findMany({
       where: {sessionYear, billingMonth:{in:["ADMISSION-FEE",billKey("ADMISSION-FEE",sessionYear)]} },
       orderBy: { createdAt: "desc" },
-      take: 100,
+
     }),
     prisma.feePayment.findMany({
       where: {sessionYear, billingMonth: "ADMISSION-FEE", status: "CONFIRMED" },
@@ -128,7 +129,7 @@ export async function GET(request:Request) {
       fatherName: b.fatherNameSnapshot || stu?.fatherName || "",
       currentClass: b.classSnapshot,
       sessionYear: b.sessionYear,
-      isNewAdmission: b.isNewAdmission || Boolean(stu?.isNewAdmission),
+      isNewAdmission: Boolean(b.isNewAdmission),
       photoPending: stu ? !stu.photoData : true,
       admissionTotal: b.totalAmount,
       concessionAmount: b.concessionAmount || 0,
@@ -234,15 +235,19 @@ export async function POST(request: Request) {
   const result=await prisma.$transaction(async tx=>{
     const prisma=tx;
   // Idempotent replay check
-  const existingPay = await prisma.feePayment.findFirst({
+  const priorPayments = await prisma.feePayment.findMany({
     where: { idempotencyKey:{in:[idempotencyKey,idempotencyKey+"_m1"]} },
   });
+  const existingPay=priorPayments[0];
   if (existingPay) {
-    if(existingPay.sessionYear!==sessionYear || (mode!=="new" && body.studentId!==existingPay.studentId))
+    if(priorPayments.some(p=>p.status!=="CONFIRMED"||p.studentId!==existingPay.studentId)||existingPay.sessionYear!==sessionYear || (mode!=="new" && body.studentId!==existingPay.studentId))
       return privateJson({error:"Payment key already used."},{status:409});
     const student=await tx.student.findUnique({where:{id:existingPay.studentId},select:{studentName:true,referenceId:true,currentClass:true}});
     if(!student)return privateJson({error:"Student unavailable."},{status:409});
-    return privateJson({ deduplicated:true,student,...(existingPay.idempotencyKey===idempotencyKey?{payment:existingPay}:{firstMonthPayment:existingPay}) });
+    return privateJson({deduplicated:true,student,
+      payment:priorPayments.find(p=>p.idempotencyKey===idempotencyKey)??null,
+      firstMonthPayment:priorPayments.find(p=>p.idempotencyKey===idempotencyKey+"_m1")??null,
+    });
   }
 
   let targetStudent: {
@@ -428,13 +433,13 @@ export async function POST(request: Request) {
     },
   });
 
-  // 2. Create/Update Admission Fee Bill + Record Payment Receipt + Sync School Budget
+  // 2. Always Create/Update Admission Fee Bill (even if ₹0 scholarship/waived so Re-Admissions & New Admissions ALWAYS count in Student Strength!)
   let paymentRecord = null;
   let billRecord = null;
   const effectiveAdmTotal =
     admissionTotal > 0 ? admissionTotal : admissionPaid + admissionConcession;
 
-  if (effectiveAdmTotal > 0) {
+  {
     let bill = await prisma.feeBill.findUnique({
       where: {
         studentId_billingMonth: {
@@ -458,7 +463,7 @@ export async function POST(request: Request) {
             admissionConcession > 0
               ? concessionNote || "Admission Concession"
               : null,
-          status: "UNPAID",
+          status: effectiveAdmTotal === 0 ? "PAID" : "UNPAID",
           studentNameSnapshot: targetStudent.studentName,
           fatherNameSnapshot: targetStudent.fatherName,
           referenceIdSnapshot: targetStudent.referenceId,
@@ -468,6 +473,8 @@ export async function POST(request: Request) {
         },
       });
     } else {
+      const sameSession=bill.sessionYear===sessionYear;
+      if(!sameSession)throw new RangeError("Admission session mismatch.");
       const paid=(await tx.feePayment.aggregate({where:{billId:bill.id,status:"CONFIRMED"},_sum:{amount:true}}))._sum.amount||0;
       if(paid+bill.concessionAmount+admissionPaid+admissionConcession>Math.max(bill.totalAmount,effectiveAdmTotal))
         throw new RangeError("Payment exceeds the outstanding admission charge.");
@@ -476,36 +483,49 @@ export async function POST(request: Request) {
         where: { id: bill.id },
         data: {
           sessionYear,
-          totalAmount: Math.max(bill.totalAmount, effectiveAdmTotal),
-          tuitionAmount: Math.max(bill.tuitionAmount, effectiveAdmTotal),
+          totalAmount: sameSession
+            ? Math.max(bill.totalAmount, effectiveAdmTotal)
+            : effectiveAdmTotal,
+          tuitionAmount: sameSession
+            ? Math.max(bill.tuitionAmount, effectiveAdmTotal)
+            : effectiveAdmTotal,
           concessionAmount: nextConc,
           ...(admissionConcession > 0
             ? { concessionNote: concessionNote || bill.concessionNote || "Admission Concession" }
             : {}),
-          ...(mode === "new" ? { isNewAdmission: true } : {}),
+          isNewAdmission: mode === "new",
+          classSnapshot: targetStudent.currentClass,
+          studentNameSnapshot: targetStudent.studentName,
+          fatherNameSnapshot: targetStudent.fatherName,
+          referenceIdSnapshot: targetStudent.referenceId,
         },
       });
     }
 
     if (admissionPaid > 0) {
-      const receiptNo = receiptNumber(paymentDate);
-
-      paymentRecord = await prisma.feePayment.create({
-        data: {
-          billId: bill.id,
-          studentId: targetStudent.id,
-          billingMonth: "ADMISSION-FEE",
-          sessionYear,
-          amount: admissionPaid,
-          paymentMode,
-          paymentDate,
-          receiptNo,
-          idempotencyKey,
-          status: "CONFIRMED",
-          recordedBy: actor.actorName,
-          recordedByRole: actor.actorRole,
-        },
-      });
+      const allocatedAdm = await createFeePaymentWithUniqueReceipt(
+        prisma,
+        paymentDate.slice(0, 4),
+        (receiptNo) =>
+          prisma.feePayment.create({
+            data: {
+              billId: bill.id,
+              studentId: targetStudent.id,
+              billingMonth: "ADMISSION-FEE",
+              sessionYear,
+              amount: admissionPaid,
+              paymentMode,
+              paymentDate,
+              receiptNo,
+              idempotencyKey,
+              status: "CONFIRMED",
+              recordedBy: actor.actorName,
+              recordedByRole: actor.actorRole,
+            },
+          })
+      );
+      paymentRecord = allocatedAdm.result;
+      const receiptNo = allocatedAdm.receiptNo;
 
       await prisma.financeEntry.create({
         data: {
@@ -532,13 +552,14 @@ export async function POST(request: Request) {
     const totalConfirmed =
       (
         await prisma.feePayment.aggregate({
-          where: { billId: bill.id, status: "CONFIRMED" },
+          where: { billId: bill.id, sessionYear, status: "CONFIRMED" },
           _sum: { amount: true },
         })
       )._sum.amount || 0;
     const netTarget = Math.max(0, bill.totalAmount - (bill.concessionAmount || 0));
     const finalStatus =
-      totalConfirmed >= netTarget && (netTarget > 0 || (bill.concessionAmount || 0) > 0)
+      effectiveAdmTotal === 0 ||
+      (totalConfirmed >= netTarget && (netTarget > 0 || (bill.concessionAmount || 0) > 0))
         ? "PAID"
         : totalConfirmed > 0
           ? "PARTIAL"
@@ -594,23 +615,29 @@ export async function POST(request: Request) {
     );
 
     if (mRemaining > 0) {
-      const mReceiptNo = receiptNumber(paymentDate);
-      firstMonthPayment = await prisma.feePayment.create({
-        data: {
-          billId: mBill.id,
-          studentId: targetStudent.id,
-          billingMonth: effectiveMonth,
-          sessionYear,
-          amount: mRemaining,
-          paymentMode,
-          paymentDate,
-          receiptNo: mReceiptNo,
-          idempotencyKey: `${idempotencyKey}_m1`,
-          status: "CONFIRMED",
-          recordedBy: actor.actorName,
-          recordedByRole: actor.actorRole,
-        },
-      });
+      const allocatedFirst = await createFeePaymentWithUniqueReceipt(
+        prisma,
+        paymentDate.slice(0, 4),
+        (mReceiptNo) =>
+          prisma.feePayment.create({
+            data: {
+              billId: mBill.id,
+              studentId: targetStudent.id,
+              billingMonth: effectiveMonth,
+              sessionYear,
+              amount: mRemaining,
+              paymentMode,
+              paymentDate,
+              receiptNo: mReceiptNo,
+              idempotencyKey: `${idempotencyKey}_m1`,
+              status: "CONFIRMED",
+              recordedBy: actor.actorName,
+              recordedByRole: actor.actorRole,
+            },
+          })
+      );
+      firstMonthPayment = allocatedFirst.result;
+      const mReceiptNo = allocatedFirst.receiptNo;
 
       await prisma.financeEntry.create({
         data: {

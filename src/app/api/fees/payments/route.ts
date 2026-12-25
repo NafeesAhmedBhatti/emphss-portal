@@ -1,5 +1,6 @@
 import {feeSessionForWrite,defaultFeeSession} from "@/lib/fee-session";
-import {billKey,billKind,receiptNumber} from "@/lib/fee-setup";
+import {allocateNextReceiptSeq,formatMasterReceiptNo,formatReceiptPartNo} from "@/lib/fee-receipt-seq";
+import {billKey,billKind} from "@/lib/fee-setup";
 import {getSessionMonths} from "@/lib/constants";
 import {invalidateAdminOverview} from "@/lib/admin-cache";
 import { prisma } from "@/lib/prisma";
@@ -321,7 +322,13 @@ export async function POST(request: Request) {
       if(existing){
         if(existing.sessionYear!==sessionYear || (studentId && existing.studentId!==studentId))
           throw new RangeError("Payment key already used.");
-        return {payment:existing,deduplicated:true};
+        const payments=await tx.feePayment.findMany({where:{
+          studentId:existing.studentId,sessionYear,
+          OR:[{receiptNo:existing.receiptNo},{receiptNo:{startsWith:existing.receiptNo+"/"}}],
+        },orderBy:{billingMonth:"asc"}});
+        if(payments.some(p=>p.status!=="CONFIRMED") || payments.reduce((sum,p)=>sum+p.amount,0)!==amount)
+          throw new RangeError("Receipt changed. Check the payment history.");
+        return {payment:existing,payments,count:payments.length,deduplicated:true};
       }
       const explicit=billId ? await tx.feeBill.findUnique({where:{id:billId}}) : null;
       if(billId && (!explicit || explicit.sessionYear!==sessionYear || (studentId && explicit.studentId!==studentId)))
@@ -342,6 +349,8 @@ export async function POST(request: Request) {
       const rates=student ? await tx.studentFeeRate.findMany({where:{studentId}}) : [];
       let remaining=amount, waiver=concessionAmount;
       const payments:import("@prisma/client").FeePayment[]=[];
+      const year=paymentDate.slice(0,4);
+      const master=amount?formatMasterReceiptNo(year,await allocateNextReceiptSeq(tx,year)):"";
       for(const month of months.sort()){
         if(!remaining && !waiver) break;
         const key=billKey(month,sessionYear);
@@ -376,7 +385,7 @@ export async function POST(request: Request) {
         if(month==="ADMISSION-FEE" && body.isNewAdmission && student)
           await tx.student.update({where:{id:student.id},data:{isNewAdmission:true}});
         if(!collected) continue;
-        const receiptNo=receiptNumber(paymentDate);
+        const receiptNo=formatReceiptPartNo(master,payments.length+1);
         const payment=await tx.feePayment.create({data:{
           billId:bill.id,studentId:bill.studentId,billingMonth:month,sessionYear,amount:collected,paymentMode,paymentDate,
           receiptNo,idempotencyKey:payments.length?idempotencyKey+"_"+month:idempotencyKey,status:"CONFIRMED",
@@ -394,7 +403,12 @@ export async function POST(request: Request) {
       return {payment:payments[0]??null,payments,count:payments.length,concessionApplied:concessionAmount,deduplicated:false};
     },{isolationLevel:"Serializable",timeout:20000});
     invalidateAdminOverview();
-    return privateJson(result,{status:result.deduplicated?200:201});
+    const combinedReceipt=result.payment?{
+      receiptNo:result.payment.receiptNo,
+      totalAmount:result.payments.reduce((sum,p)=>sum+p.amount,0),
+      monthBreakdown:result.payments.map(({billingMonth,amount})=>({billingMonth,amount})),
+    }:null;
+    return privateJson({...result,combinedReceipt},{status:result.deduplicated?200:201});
   } catch(error) {
     if(error instanceof RangeError) return privateJson({error:error.message},{status:400});
     if(["P2034","P2002"].includes((error as {code?:string}).code||""))

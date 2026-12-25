@@ -9,6 +9,10 @@ import {
   getCurrentAcademicSession,
   getSessionMonths,
 } from "@/lib/constants";
+import {
+  downloadFeeReceiptPng,
+  groupPaymentsIntoReceipts,
+} from "@/lib/fee-receipt-image";
 
 interface BillRow {
   id: string;
@@ -31,6 +35,7 @@ interface PaymentRow {
   paymentMode: string;
   paymentDate: string;
   receiptNo: string;
+  idempotencyKey?: string | null;
   status: "CONFIRMED" | "REVERSED";
   reversalReason: string | null;
   recordedBy: string;
@@ -104,123 +109,6 @@ function formatMonthTag(m: string): string {
     if (idx >= 0 && idx < 12) return `${MONTH_NAMES[idx]} ${match[1]}`;
   }
   return m;
-}
-
-async function downloadReceiptJpg(
-  p: PaymentRow,
-  studentName: string,
-  refId: string,
-  cls: string
-) {
-  // Ultra-HD 2.5x 300+ DPI Receipt Canvas (2250 x 1700 px lossless PNG)
-  const HD_SCALE = 2.5;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(900 * HD_SCALE);
-  canvas.height = Math.round(680 * HD_SCALE);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.scale(HD_SCALE, HD_SCALE);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(0, 0, 900, 680);
-
-  // Outer Navy & Gold Border
-  ctx.strokeStyle = "#0F2942";
-  ctx.lineWidth = 6;
-  ctx.strokeRect(20, 20, 860, 640);
-  ctx.strokeStyle = "#D97706";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(30, 30, 840, 620);
-
-  // Header Banner
-  ctx.fillStyle = "#0F2942";
-  ctx.fillRect(30, 30, 840, 120);
-  try {
-    const logo = new Image();
-    logo.crossOrigin = "anonymous";
-    await new Promise<void>((res, rej) => {
-      logo.onload = () => res();
-      logo.onerror = () => rej();
-      logo.src = "/emphss-crest-v3.png?v=5";
-    });
-    ctx.drawImage(logo, 48, 44, 92, 92);
-  } catch {
-    // ignore
-  }
-  ctx.fillStyle = "#FCD34D";
-  ctx.font = "bold 22px Georgia, serif";
-  ctx.textAlign = "center";
-  ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 485, 76);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 16px Arial, sans-serif";
-  ctx.fillText("Bawli, Saaj, Thana Mandi, Rajouri (J&K) • OFFICIAL FEE RECEIPT", 485, 114);
-
-  // Receipt No & Status
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#0F2942";
-  ctx.font = "bold 20px Arial, sans-serif";
-  ctx.fillText(`Receipt No: ${p.receiptNo}`, 58, 195);
-  ctx.textAlign = "right";
-  ctx.fillStyle = p.status === "REVERSED" ? "#B91C1C" : "#047857";
-  ctx.fillText(`Status: ${p.status}`, 842, 195);
-
-  const rows: Array<[string, string]> = [
-    ["Student Name", studentName],
-    ["Student ID", refId],
-    ["Class", cls],
-    ["Fee For", formatMonthTag(p.billingMonth)],
-    ["Payment Date", formatDateDMY(p.paymentDate)],
-    ["Payment Mode", p.paymentMode],
-    ["Recorded By", p.recordedBy],
-  ];
-
-  let y = 240;
-  for (const [label, val] of rows) {
-    ctx.fillStyle = "#F8FAFC";
-    ctx.fillRect(58, y, 784, 42);
-    ctx.strokeStyle = "#94A3B8";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(58, y, 784, 42);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#475569";
-    ctx.font = "bold 16px Arial, sans-serif";
-    ctx.fillText(label, 74, y + 27);
-
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#0F2942";
-    ctx.font = "bold 16px Arial, sans-serif";
-    ctx.fillText(val, 826, y + 27);
-    y += 42;
-  }
-
-  // Amount Paid Highlight Box
-  y += 14;
-  ctx.fillStyle = "#ECFDF5";
-  ctx.fillRect(58, y, 784, 58);
-  ctx.strokeStyle = "#10B981";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(58, y, 784, 58);
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#065F46";
-  ctx.font = "bold 20px Arial, sans-serif";
-  ctx.fillText("AMOUNT PAID", 76, y + 36);
-  ctx.textAlign = "right";
-  ctx.font = "bold 26px Arial, sans-serif";
-  ctx.fillText(fmt(p.amount), 824, y + 38);
-
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#64748B";
-  ctx.font = "13px Arial, sans-serif";
-  ctx.fillText("System-generated official fee receipt • EMPHSS Bawli", 450, 636);
-
-  const url = canvas.toDataURL("image/png", 1.0);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `EMPHSS-Receipt-${p.receiptNo}.png`;
-  a.click();
 }
 
 export function StudentDigitalFeeCard({
@@ -538,14 +426,16 @@ export function StudentDigitalFeeCard({
                   </span>
                 </div>
               ))}
-            {data.receipts.filter(r=>r.status==="CONFIRMED" && r.amount>0).map((r) => (
+            {groupPaymentsIntoReceipts(data.receipts.filter(r=>r.status==="CONFIRMED"&&r.amount>0)).map((g) => {
+              const r = g.primary;
+              return (
               <div
-                key={r.id}
+                key={g.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-3"
               >
                 <div>
                   <p className="font-bold text-[#0F2942]">
-                    {r.receiptNo} • {fmt(r.amount)} ({formatMonthTag(r.billingMonth)})
+                    {g.receiptNo} • {fmt(g.totalAmount)} ({g.summaryLabel})
                   </p>
                   <p className="text-[11px] text-slate-500">
                     {formatDateDMY(r.paymentDate)} • {r.paymentMode} • {r.status}
@@ -554,12 +444,20 @@ export function StudentDigitalFeeCard({
                 <button
                   type="button"
                   onClick={() =>
-                    void downloadReceiptJpg(
-                      r,
-                      data.student.studentName,
-                      data.student.referenceId,
-                      data.student.currentClass
-                    )
+                    void downloadFeeReceiptPng({
+                      receiptNo: g.receiptNo,
+                      studentName: data.student.studentName,
+                      referenceId: data.student.referenceId,
+                      currentClass: data.student.currentClass,
+                      billingMonth: r.billingMonth,
+                      monthBreakdown: g.monthBreakdown,
+                      paymentDate: r.paymentDate,
+                      paymentMode: r.paymentMode,
+                      amount: g.totalAmount,
+                      status: r.status,
+                      recordedBy: r.recordedBy,
+                      reversalReason: r.reversalReason,
+                    })
                   }
                   className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-3 py-1.5 font-bold text-amber-300"
                 >
@@ -567,7 +465,8 @@ export function StudentDigitalFeeCard({
                   <span>Receipt</span>
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

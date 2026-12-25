@@ -1428,8 +1428,11 @@ export function AdminSettingsClient({
                   <span className="ml-auto shrink-0 rounded-lg bg-[#0F2942] px-2 py-1.5 text-[11px] text-amber-300">Manage voting ›</span>
                 </Link>
               ))}
-              <details><summary className="cursor-pointer py-1 text-xs font-bold text-slate-600">Student voting status</summary>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <details className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2">
+                <summary className="cursor-pointer text-xs font-extrabold text-[#0F2942] select-none">
+                  View Wing-Wise Student Voting Status
+                </summary>
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {[
                   {
                     label: "Junior Wing (N–3rd)",

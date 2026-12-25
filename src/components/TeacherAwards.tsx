@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
 } from "react";
 import { Trophy, Check, ChevronDown, Clock3 } from "lucide-react";
+import { CustomSelect } from "@/components/CustomSelect";
 import { CLASS_ORDER, getSubjectsForClass } from "@/lib/constants";
 import {
   wings,
@@ -654,20 +655,21 @@ export function TeachingFields({
             <div className="border-t border-slate-100 py-2" key={c}>
               <strong className="text-sm">{c}</strong>
               {!fixed && (
-                <label className="ml-3 text-xs">
-                  Section{" "}
-                  <select
-                    className="rounded-lg border border-slate-200 p-1"
-                    value={sec}
-                    onChange={(e) =>
-                      change({ ...section, [c]: e.target.value })
-                    }
-                  >
-                    {Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </label>
+                <div className="mt-1.5 flex items-center gap-2 text-xs">
+                  <span className="font-bold text-slate-600">Section</span>
+                  <div className="w-24">
+                    <CustomSelect
+                      ariaLabel={`Section for ${c}`}
+                      size="sm"
+                      value={sec}
+                      onChange={(val) => change({ ...section, [c]: val })}
+                      options={Array.from("ABCDEF").map((x) => ({
+                        value: x,
+                        label: `Sec ${x}`,
+                      }))}
+                    />
+                  </div>
+                </div>
               )}
               <div className="mt-2 flex flex-wrap gap-2">
                 {getSubjectsForClass(c).map((subject) => {

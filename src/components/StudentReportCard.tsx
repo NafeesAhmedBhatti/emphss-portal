@@ -21,6 +21,7 @@ import {
   getExamTabsForSession,
 } from "@/lib/constants";
 import type { ExamReportCard } from "@/app/api/students/results/route";
+import { CustomSelect } from "@/components/CustomSelect";
 
 interface ReportCardStudent {
   id: string;
@@ -1726,18 +1727,19 @@ export function StudentReportCard({
             Select Examination Term
           </span>
           {availableSessions.length > 1 ? (
-            <select
-              aria-label="Select Academic Session"
-              value={selectedSession || session}
-              onChange={(e) => setSelectedSession(e.target.value)}
-              className="rounded-lg border border-amber-300 bg-amber-50/70 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942]"
-            >
-              {availableSessions.map((s) => (
-                <option key={s} value={s}>
-                  Session {s}
-                </option>
-              ))}
-            </select>
+            <div className="w-40">
+              <CustomSelect
+                ariaLabel="Select Academic Session"
+                value={selectedSession || session}
+                onChange={setSelectedSession}
+                size="sm"
+                align="right"
+                options={availableSessions.map((s) => ({
+                  value: s,
+                  label: `Session ${s}`,
+                }))}
+              />
+            </div>
           ) : (
             <span className="text-[11px] font-semibold text-amber-700">
               Session {session}

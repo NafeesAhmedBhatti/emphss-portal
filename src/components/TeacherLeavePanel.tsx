@@ -16,6 +16,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
+import { RoyalDatePicker } from "@/components/RoyalDatePicker";
 
 export interface TeacherLeaveRecord {
   id: string;
@@ -326,29 +327,25 @@ export function TeacherLeavePanel({
                   <label className="mb-1 block text-xs font-bold text-slate-700">
                     From Date
                   </label>
-                  <input
-                    type="date"
+                  <RoyalDatePicker
+                    ariaLabel="Leave From Date"
                     value={fromDate}
-                    onChange={(e) => {
-                      const val = e.target.value;
+                    onChange={(val) => {
                       setFromDate(val);
                       if (toDate < val) setToDate(val);
                     }}
-                    required
-                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-[#0F2942] focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-700">
                     To Date ({computedDays} day{computedDays > 1 ? "s" : ""})
                   </label>
-                  <input
-                    type="date"
-                    min={fromDate}
+                  <RoyalDatePicker
+                    ariaLabel="Leave To Date"
                     value={toDate}
-                    onChange={(e) => setToDate(e.target.value)}
-                    required
-                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-[#0F2942] focus:border-[#0F2942] focus:outline-none"
+                    min={fromDate}
+                    align="right"
+                    onChange={setToDate}
                   />
                 </div>
               </div>

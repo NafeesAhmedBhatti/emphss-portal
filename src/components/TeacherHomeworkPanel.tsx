@@ -18,6 +18,7 @@ import {
 import { CLASS_ORDER, formatDateDMY, getSubjectsForClass } from "@/lib/constants";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import { CustomSelect } from "@/components/CustomSelect";
+import { RoyalDatePicker } from "@/components/RoyalDatePicker";
 
 interface CompletionRow {
   studentId: string;
@@ -214,30 +215,28 @@ export default function TeacherHomeworkPanel({
             <label className="mb-1.5 block text-[11px] font-extrabold tracking-wide text-slate-600 uppercase">
               Homework Date
             </label>
-            <div className="relative">
-              <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
-              <input
-                type="date"
-                value={assignedDate}
-                onChange={(e) => setAssignedDate(e.target.value)}
-                className="h-10.5 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs font-bold text-[#0F2942] shadow-2xs transition-colors focus:border-[#0F2942] focus:outline-none"
-              />
-            </div>
+            <RoyalDatePicker
+              ariaLabel="Homework Assigned Date"
+              value={assignedDate}
+              onChange={setAssignedDate}
+              size="sm"
+            />
           </div>
 
           <div>
             <label className="mb-1.5 block text-[11px] font-extrabold tracking-wide text-slate-600 uppercase">
               Submission Date (Optional)
             </label>
-            <div className="relative">
-              <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-600" />
-              <input
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="h-10.5 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-xs font-bold text-[#0F2942] shadow-2xs transition-colors focus:border-[#0F2942] focus:outline-none"
-              />
-            </div>
+            <RoyalDatePicker
+              ariaLabel="Homework Submission Date"
+              value={dueDate}
+              onChange={setDueDate}
+              min={assignedDate}
+              placeholder="Optional"
+              clearable
+              size="sm"
+              align="right"
+            />
           </div>
         </div>
 

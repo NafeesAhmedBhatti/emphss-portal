@@ -19,6 +19,27 @@ import {
 } from "lucide-react";
 
 import { formatDateDMY } from "@/lib/constants";
+import { CustomSelect, type CustomSelectOption } from "@/components/CustomSelect";
+
+interface PendingOldStudentItem {
+  id: string;
+  referenceId: string;
+  rollNumber: number;
+  studentName: string;
+  fatherName: string;
+  currentClass: string;
+  mobileNumber: string;
+  transportMode: string;
+}
+
+interface AdmissionStatsInfo {
+  session: string;
+  graduating12thCount: number;
+  reAdmittedCount: number;
+  pendingOldCount: number;
+  eligibleOldCount: number;
+  reAdmissionPct: number;
+}
 
 interface CompletedAdmissionItem {
   id: string;
@@ -77,8 +98,11 @@ export function AdmissionsManagerClient({
 }) {
   const [items, setItems] = useState<AdmissionItem[]>([]);
   const [completedList, setCompletedList] = useState<CompletedAdmissionItem[]>([]);
-  const [sectionTab, setSectionTab] = useState<"completed" | "enquiries">("completed");
+  const [pendingOldList, setPendingOldList] = useState<PendingOldStudentItem[]>([]);
+  const [admissionStats, setAdmissionStats] = useState<AdmissionStatsInfo | null>(null);
+  const [sectionTab, setSectionTab] = useState<"completed" | "pending_old" | "enquiries">("completed");
   const [completedFilter, setCompletedFilter] = useState<"ALL" | "NEW" | "READM">("ALL");
+  const [pendingClassFilter, setPendingClassFilter] = useState<string>("ALL");
   const [actor, setActor] = useState<ActorInfo | null>(null);
   const [admissionSession, setAdmissionSession] = useState(initialSession);
   const [admissionsOpen, setAdmissionsOpen] = useState(initialAdmissionsOpen);
@@ -114,6 +138,8 @@ export function AdmissionsManagerClient({
       }
       setItems(data.enquiries || []);
       setCompletedList(Array.isArray(data.completedAdmissions) ? data.completedAdmissions : []);
+      setPendingOldList(Array.isArray(data.pendingOldStudents) ? data.pendingOldStudents : []);
+      setAdmissionStats(data.admissionStats || null);
       setActor(data.actor || null);
       if (typeof data.admissionsOpen === "boolean") {
         if(data.admissionSession) setAdmissionSession(data.admissionSession);
@@ -263,6 +289,38 @@ export function AdmissionsManagerClient({
     };
   }, [items, completedList]);
 
+  const pendingClassOptions: CustomSelectOption[] = useMemo(() => {
+    const classCounts = new Map<string, number>();
+    for (const s of pendingOldList) {
+      classCounts.set(s.currentClass, (classCounts.get(s.currentClass) || 0) + 1);
+    }
+    return [
+      {
+        value: "ALL",
+        label: "All Classes",
+        badge: String(pendingOldList.length),
+      },
+      ...Array.from(classCounts.entries()).map(([cls, count]) => ({
+        value: cls,
+        label: `Class ${cls}`,
+        badge: String(count),
+      })),
+    ];
+  }, [pendingOldList]);
+
+  const filteredPendingOld = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return pendingOldList.filter((s) => {
+      if (pendingClassFilter !== "ALL" && s.currentClass !== pendingClassFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return `${s.studentName} ${s.fatherName} ${s.referenceId} ${s.currentClass} ${s.mobileNumber}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [pendingOldList, pendingClassFilter, search]);
+
   const filteredCompleted = useMemo(() => {
     const q = search.trim().toLowerCase();
     return completedList.filter((c) => {
@@ -353,66 +411,127 @@ export function AdmissionsManagerClient({
           )}
         </div>
 
-        {/* Clean 4-Column KPI Divider Strip (Completed Admissions + Online Requests) */}
+        {/* Clean 4-Column KPI Divider Strip (Total, New, Re-Admit & Pending Old) */}
         <div className="mt-3.5 grid grid-cols-4 divide-x divide-white/15 rounded-2xl border border-white/12 bg-white/8 py-2.5 text-center">
-          <div className="px-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSectionTab("completed");
+              setCompletedFilter("ALL");
+            }}
+            className="px-1 transition hover:bg-white/5"
+          >
             <p className="whitespace-nowrap text-[9.5px] font-bold text-slate-300 uppercase">
               Total Adm
             </p>
             <p className="font-heading mt-0.5 text-base font-extrabold text-white sm:text-lg">
               {counts.completedTotal}
             </p>
-          </div>
-          <div className="px-1">
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSectionTab("completed");
+              setCompletedFilter("NEW");
+            }}
+            className="px-1 transition hover:bg-white/5"
+          >
             <p className="whitespace-nowrap text-[9.5px] font-bold text-emerald-300 uppercase">
               New Adm
             </p>
             <p className="font-heading mt-0.5 text-base font-extrabold text-emerald-300 sm:text-lg">
               {counts.newAdm}
             </p>
-          </div>
-          <div className="px-1">
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSectionTab("completed");
+              setCompletedFilter("READM");
+            }}
+            className="px-1 transition hover:bg-white/5"
+          >
             <p className="whitespace-nowrap text-[9.5px] font-bold text-sky-300 uppercase">
               Re-Adm
             </p>
             <p className="font-heading mt-0.5 text-base font-extrabold text-sky-300 sm:text-lg">
               {counts.reAdm}
             </p>
-          </div>
-          <div className="px-1">
+          </button>
+          <button
+            type="button"
+            onClick={() => setSectionTab("pending_old")}
+            className="px-1 transition hover:bg-white/5"
+          >
             <p className="whitespace-nowrap text-[9.5px] font-bold text-amber-300 uppercase">
-              Pending Req
+              Pending Old
             </p>
             <p className="font-heading mt-0.5 text-base font-extrabold text-amber-300 sm:text-lg">
-              {counts.pending}
+              {admissionStats?.pendingOldCount ?? pendingOldList.length}
             </p>
-          </div>
+            {(admissionStats?.graduating12thCount ?? 0) > 0 && (
+              <p className="text-[9px] font-semibold text-amber-100/80">
+                Excl. {admissionStats?.graduating12thCount} in 12th
+              </p>
+            )}
+          </button>
         </div>
+
+        {/* Sleek Re-Admission Progress Bar (Nursery–11th Continuing Roster) */}
+        {admissionStats && admissionStats.eligibleOldCount > 0 && (
+          <div className="mt-3 rounded-2xl border border-white/10 bg-black/20 px-3.5 py-2">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="font-extrabold text-amber-200">
+                Re-Admission Progress ({admissionStats.session})
+              </span>
+              <span className="font-extrabold text-white">
+                {admissionStats.reAdmittedCount} / {admissionStats.eligibleOldCount} Done ({admissionStats.reAdmissionPct}%)
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-500"
+                style={{ width: `${Math.min(100, Math.max(0, admissionStats.reAdmissionPct))}%` }}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Clean 2-Section Switcher: Completed Admissions (Fee Desk) vs Online Requests */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+      {/* Clean 3-Section Switcher: Confirmed Admissions, Pending Old Students, Online Requests */}
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
         <button
           type="button"
           onClick={() => setSectionTab("completed")}
-          className={`h-9 rounded-xl px-2 text-xs font-extrabold transition-colors ${
+          className={`h-9 rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap transition-colors sm:text-xs ${
             sectionTab === "completed"
               ? "bg-[#0F2942] text-amber-300 shadow-xs"
               : "text-slate-600 hover:bg-slate-50"
           }`}
         >
-          Admissions ({counts.completedTotal})
+          Confirmed ({counts.completedTotal})
+        </button>
+        <button
+          type="button"
+          onClick={() => setSectionTab("pending_old")}
+          className={`h-9 rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap transition-colors sm:text-xs ${
+            sectionTab === "pending_old"
+              ? "bg-[#0F2942] text-amber-300 shadow-xs"
+              : "text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          Pending ({admissionStats?.pendingOldCount ?? pendingOldList.length})
         </button>
         <button
           type="button"
           onClick={() => setSectionTab("enquiries")}
-          className={`h-9 rounded-xl px-2 text-xs font-extrabold transition-colors ${
+          className={`h-9 rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap transition-colors sm:text-xs ${
             sectionTab === "enquiries"
               ? "bg-[#0F2942] text-amber-300 shadow-xs"
               : "text-slate-600 hover:bg-slate-50"
           }`}
         >
-          Online Requests ({counts.total})
+          Online ({counts.total})
         </button>
       </div>
 
@@ -543,6 +662,88 @@ export function AdmissionsManagerClient({
                 </div>
               ))}
             </div>
+          )}
+        </div>
+      ) : sectionTab === "pending_old" ? (
+        <div className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                Pending Old Students ({filteredPendingOld.length})
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Existing students (Nursery–11th) who have not completed Re-Admission for Session{" "}
+                {admissionStats?.session || admissionSession}.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="w-full sm:w-44">
+                <CustomSelect
+                  size="sm"
+                  align="right"
+                  ariaLabel="Filter pending students by class"
+                  value={pendingClassFilter}
+                  onChange={setPendingClassFilter}
+                  options={pendingClassOptions}
+                />
+              </div>
+              <div className="relative w-full sm:w-52">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search name, ID, phone..."
+                  className="h-9.5 w-full rounded-xl border border-slate-300 pr-3 pl-8 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {filteredPendingOld.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/40 py-10 text-center text-xs font-bold text-emerald-800">
+              All existing students in this selection have completed Re-Admission!
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {filteredPendingOld.slice(0, 120).map((s) => (
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-[#0F2942] px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-300">
+                        Class {s.currentClass}
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-500">
+                        {s.referenceId} • Roll #{s.rollNumber}
+                      </span>
+                    </div>
+                    <p className="font-heading mt-1 truncate text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                      {s.studentName}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      C/O <strong>{s.fatherName}</strong>
+                    </p>
+                  </div>
+                  {s.mobileNumber && (
+                    <a
+                      href={`tel:${s.mobileNumber}`}
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-extrabold text-emerald-800 transition hover:bg-emerald-100"
+                    >
+                      <Phone className="h-3 w-3" />
+                      <span>Call</span>
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {filteredPendingOld.length > 120 && (
+            <p className="text-center text-[11px] font-semibold text-slate-500">
+              Showing first 120 students — select a Class above to view all pending students in that class.
+            </p>
           )}
         </div>
       ) : (

@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v135 (iPhone/iOS Safari Permanent Student Login Fix: Dual Cookie Max-Age+Expires, IndexedDB Vault, Credentials Include & Safe Wake-Up)
-const SW_VERSION = "emphss-pwa-v135";
-const STATIC_CACHE = "emphss-static-v135";
+// EMPHSS Official PWA & Push Service Worker — Version v143 (Admin Overview Live Animations + Reel-Style Hover Sidebar + Smart Timetable & Universal Royal Controls)
+const SW_VERSION = "emphss-pwa-v143";
+const STATIC_CACHE = "emphss-static-v143";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -88,13 +88,46 @@ export async function GET(request: Request) {
   });
 
   const studentIds = students.map((s) => s.id);
-  const rates =
+  const feeYear=sessionOfMonth(targetMonth);
+  const [rates, prevBills, prevPayments] =
     studentIds.length > 0
-      ? await prisma.studentFeeRate.findMany({
-          where: { studentId: { in: studentIds } },
-          orderBy: [{ effectiveMonth: "desc" }, { createdAt: "desc" }],
-        })
-      : [];
+      ? await Promise.all([
+          prisma.studentFeeRate.findMany({
+            where: { studentId: { in: studentIds } },
+            orderBy: [{ effectiveMonth: "desc" }, { createdAt: "desc" }],
+          }),
+          prisma.feeBill.findMany({
+            where: {
+              studentId: { in: studentIds },
+              sessionYear:feeYear,billingMonth: {in:["PREVIOUS-BALANCE",billKey("PREVIOUS-BALANCE",feeYear)]},
+            },
+            select: { studentId: true, concessionAmount: true },
+          }),
+          prisma.feePayment.findMany({
+            where: {
+              studentId: { in: studentIds },
+              sessionYear:feeYear,billingMonth: "PREVIOUS-BALANCE",
+              status: "CONFIRMED",
+            },
+            select: { studentId: true, amount: true },
+          }),
+        ])
+      : [[], [], []];
+
+  const prevConcByStu = new Map<string, number>();
+  for (const pb of prevBills) {
+    prevConcByStu.set(
+      pb.studentId,
+      (prevConcByStu.get(pb.studentId) || 0) + (pb.concessionAmount || 0)
+    );
+  }
+  const prevPaidByStu = new Map<string, number>();
+  for (const pp of prevPayments) {
+    prevPaidByStu.set(
+      pp.studentId,
+      (prevPaidByStu.get(pp.studentId) || 0) + (pp.amount || 0)
+    );
+  }
 
   const ratesByStudent = new Map<string, typeof rates>();
   for (const r of rates) {
@@ -103,7 +136,7 @@ export async function GET(request: Request) {
     ratesByStudent.set(r.studentId, list);
   }
 
-  const feeYear=sessionOfMonth(targetMonth);
+
   const openings=await prisma.feeBill.findMany({where:{sessionYear:feeYear,studentId:{in:studentIds},
     billingMonth:{in:["ADMISSION-FEE","PREVIOUS-BALANCE"].flatMap(kind=>[kind,billKey(kind,feeYear)])}},
     select:{studentId:true,billingMonth:true,totalAmount:true}});
@@ -118,10 +151,16 @@ export async function GET(request: Request) {
     classes,
     students: students.map((s) => {
       const history = ratesByStudent.get(s.id) || [];
+      const openingPrev = amounts.get(s.id+"PREVIOUS-BALANCE")??0;
+      const remainingPrev = Math.max(
+        0,
+        openingPrev - (prevConcByStu.get(s.id) || 0) - (prevPaidByStu.get(s.id) || 0)
+      );
       return {
         ...s,
-        previousBalance: amounts.get(s.id+"PREVIOUS-BALANCE")??0,
-        admissionFee: amounts.get(s.id+"ADMISSION-FEE")??0,
+        openingPreviousBalance: openingPrev,
+        admissionFee:amounts.get(s.id+"ADMISSION-FEE")??0,
+        previousBalance: remainingPrev,
         effectiveRate: resolveEffectiveFeeRate(history, targetMonth),
         history: history.map((h) => ({
           id: h.id,

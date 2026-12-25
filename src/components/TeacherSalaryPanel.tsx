@@ -176,7 +176,7 @@ function SalaryInvoiceModal({
       ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 680, 118);
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "600 21px Arial, sans-serif";
-      ctx.fillText("Bawli, Saaj, Thana Mandi, Rajouri (J&K) • Staff Salary Invoice", 680, 162);
+      ctx.fillText("Bawli • Official Staff Salary Invoice", 680, 162);
       ctx.fillStyle = "#CBD5E1";
       ctx.font = "500 18px Arial, sans-serif";
       ctx.fillText(
@@ -428,7 +428,7 @@ function SalaryInvoiceModal({
       <img src="${logoUrl}" alt="EMPHSS Crest" />
       <div class="hdr-text">
         <h1>ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL</h1>
-        <div class="sub">Bawli, Saaj, Thana Mandi, Rajouri (J&amp;K) &bull; Staff Salary Invoice</div>
+        <div class="sub">Bawli &bull; Official Staff Salary Invoice</div>
         <div class="meta">Invoice No: ${esc(invoice.invoiceNo)} &nbsp;|&nbsp; Month: ${esc(formatMonthTitle(invoice.billingMonth))}</div>
       </div>
     </div>
@@ -531,7 +531,7 @@ function SalaryInvoiceModal({
                   ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL
                 </p>
                 <p className="mt-0.5 text-[10px] text-blue-100/90">
-                  Bawli, Saaj, Thana Mandi, Rajouri (J&amp;K) • Official Staff Salary Slip
+                  Bawli • Official Staff Salary Slip
                 </p>
               </div>
             </div>

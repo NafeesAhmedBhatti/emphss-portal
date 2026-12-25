@@ -168,7 +168,7 @@ export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:
     }
     setNoteInput("");
     setPrevBalanceInput(
-      String((stu as { previousBalance?: number }).previousBalance ?? 0)
+      String((stu as { openingPreviousBalance?: number }).openingPreviousBalance ?? 0)
     );
     setAdmFeeInput(
       String((stu as { admissionFee?: number }).admissionFee ?? 0)

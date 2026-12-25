@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { CLASS_ORDER, sessionRange } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
+import { RoyalDatePicker } from "@/components/RoyalDatePicker";
 import { SchoolFinanceVisuals } from "@/components/SchoolFinanceVisuals";
 
 interface FinanceEntryRecord {
@@ -768,15 +769,13 @@ export function SchoolFinancePanel({
                 <label className="mb-1 block text-xs font-bold text-slate-700">
                   Entry Date
                 </label>
-                <input
-                  type="date"
-                  required
+                <RoyalDatePicker
+                  ariaLabel="Entry Date"
                   value={entryDate}
-                  onChange={(e) => {
-                    setEntryDate(e.target.value);
-                    setBillingMonth(e.target.value.slice(0, 7));
+                  onChange={(nextIso) => {
+                    setEntryDate(nextIso);
+                    setBillingMonth(nextIso.slice(0, 7));
                   }}
-                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-[#0F2942] focus:border-[#0F2942] focus:outline-none"
                 />
               </div>
 
@@ -1195,22 +1194,21 @@ export function SchoolFinancePanel({
                   <label className="mb-1 block text-xs font-bold text-slate-700">
                     Entry Date
                   </label>
-                  <input
-                    type="date"
-                    required
+                  <RoyalDatePicker
+                    size="sm"
+                    ariaLabel="Edit Entry Date"
                     value={editingEntry.entryDate}
-                    onChange={(e) =>
+                    onChange={(nextIso) =>
                       setEditingEntry((prev) =>
                         prev
                           ? {
                               ...prev,
-                              entryDate: e.target.value,
-                              billingMonth: e.target.value.slice(0, 7),
+                              entryDate: nextIso,
+                              billingMonth: nextIso.slice(0, 7),
                             }
                           : null
                       )
                     }
-                    className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm font-semibold text-[#0F2942] focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
 
