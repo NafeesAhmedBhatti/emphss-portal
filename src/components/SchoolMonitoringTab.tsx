@@ -1035,12 +1035,12 @@ export function SchoolMonitoringTab({
 
       {/* 4. SCHOOL STRENGTH & TRANSPORT VISUAL OVERVIEW (Directly below Search — Performance lives in Staff tab!) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        {/* 3 Clean Student Strength Cards */}
-        <div className="grid grid-cols-3 gap-2.5 lg:col-span-2 lg:grid-cols-1">
+        {/* 3 Clean Student Strength Cards (Zero Mobile Icon/Text Overlap!) */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-2.5 lg:col-span-2 lg:grid-cols-1">
           <button
             type="button"
             onClick={() => jumpToFilteredStudents({})}
-            className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-2xs transition-all ${
+            className={`flex flex-col justify-between rounded-2xl border p-2.5 text-left shadow-2xs transition-all sm:p-3.5 ${
               openSection === "students" &&
               selectedTransport === "All" &&
               selectedClass === "All"
@@ -1048,19 +1048,20 @@ export function SchoolMonitoringTab({
                 : "border-slate-200 bg-white hover:border-[#0F2942]/40"
             }`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold opacity-75">
-                Total Students
+            <div className="flex items-center justify-between gap-1">
+              <span className="truncate text-[10.5px] font-bold opacity-75 sm:text-[11px]">
+                <span className="sm:hidden">Students</span>
+                <span className="hidden sm:inline">Total Students</span>
               </span>
-              <Users className="h-4 w-4 text-amber-500" />
+              <Users className="h-3.5 w-3.5 shrink-0 text-amber-500 sm:h-4 sm:w-4" />
             </div>
-            <p className="font-heading mt-1 text-2xl font-extrabold">
+            <p className="font-heading mt-1 text-xl font-extrabold sm:text-2xl">
               {totalActiveStudents}
             </p>
-            <p className="text-[10.5px] font-semibold opacity-75">
+            <p className="truncate text-[10px] font-semibold opacity-75 sm:text-[10.5px]">
               {totalPendingStudents > 0
                 ? `+${totalPendingStudents} pending`
-                : "Browse list →"}
+                : "Browse →"}
             </p>
           </button>
 
@@ -1069,23 +1070,24 @@ export function SchoolMonitoringTab({
             onClick={() =>
               jumpToFilteredStudents({ transport: "School Transport" })
             }
-            className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-2xs transition-all ${
+            className={`flex flex-col justify-between rounded-2xl border p-2.5 text-left shadow-2xs transition-all sm:p-3.5 ${
               openSection === "students" &&
               selectedTransport === "School Transport"
                 ? "border-[#0F2942] bg-[#0F2942] text-white"
                 : "border-slate-200 bg-white hover:border-[#0F2942]/40"
             }`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold opacity-75">
-                School Van
+            <div className="flex items-center justify-between gap-1">
+              <span className="truncate text-[10.5px] font-bold opacity-75 sm:text-[11px]">
+                <span className="sm:hidden">Van</span>
+                <span className="hidden sm:inline">School Van</span>
               </span>
-              <Bus className="h-4 w-4 text-amber-600" />
+              <Bus className="h-3.5 w-3.5 shrink-0 text-amber-600 sm:h-4 sm:w-4" />
             </div>
-            <p className="font-heading mt-1 text-2xl font-extrabold">
+            <p className="font-heading mt-1 text-xl font-extrabold sm:text-2xl">
               {transportStudentsCount}
             </p>
-            <p className="text-[10.5px] font-semibold opacity-75">
+            <p className="truncate text-[10px] font-semibold opacity-75 sm:text-[10.5px]">
               {activeRoutesCount} routes →
             </p>
           </button>
@@ -1093,20 +1095,22 @@ export function SchoolMonitoringTab({
           <button
             type="button"
             onClick={() => jumpToFilteredStudents({ transport: "Local" })}
-            className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-2xs transition-all ${
+            className={`flex flex-col justify-between rounded-2xl border p-2.5 text-left shadow-2xs transition-all sm:p-3.5 ${
               openSection === "students" && selectedTransport === "Local"
                 ? "border-[#0F2942] bg-[#0F2942] text-white"
                 : "border-slate-200 bg-white hover:border-[#0F2942]/40"
             }`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold opacity-75">Local</span>
-              <Home className="h-4 w-4 text-emerald-600" />
+            <div className="flex items-center justify-between gap-1">
+              <span className="truncate text-[10.5px] font-bold opacity-75 sm:text-[11px]">
+                Local
+              </span>
+              <Home className="h-3.5 w-3.5 shrink-0 text-emerald-600 sm:h-4 sm:w-4" />
             </div>
-            <p className="font-heading mt-1 text-2xl font-extrabold">
+            <p className="font-heading mt-1 text-xl font-extrabold sm:text-2xl">
               {localStudentsCount}
             </p>
-            <p className="text-[10.5px] font-semibold opacity-75">
+            <p className="truncate text-[10px] font-semibold opacity-75 sm:text-[10.5px]">
               Self / Walk →
             </p>
           </button>

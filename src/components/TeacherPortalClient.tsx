@@ -548,13 +548,20 @@ export function TeacherPortalClient({
     busy: boolean;
   } | null>(null);
 
-  const [selectedTeacherId, setSelectedTeacherId] = useState<string>(() => {
-    if (initialVerifiedTeacherId) return initialVerifiedTeacherId;
-    if (typeof window !== "undefined") {
-      return window.localStorage.getItem("emphss_active_teacher_id") || "";
+  const [selectedTeacherId, setSelectedTeacherId] = useState<string>(
+    initialVerifiedTeacherId || ""
+  );
+
+  // Restore last viewed teacher strictly on client mount (prevents React hydration mismatch #418!)
+  useEffect(() => {
+    if (initialVerifiedTeacherId) return;
+    try {
+      const saved = window.localStorage.getItem("emphss_active_teacher_id");
+      if (saved) setSelectedTeacherId(saved);
+    } catch {
+      // ignore storage errors
     }
-    return "";
-  });
+  }, [initialVerifiedTeacherId]);
   const [studentQuery, setStudentQuery] = useState("");
   const [studentClassFilter, setStudentClassFilter] = useState("MyClasses");
   const [showRollManager, setShowRollManager] = useState(false);
@@ -2409,7 +2416,9 @@ export function TeacherPortalClient({
                         </div>
                         <p className="truncate text-[13px] sm:text-sm font-extrabold text-[#0F2942]">
                           {ownClass
-                            ? `Class ${ownClass}`
+                            ? /^(Nursery|LKG|UKG|\d+(st|nd|rd|th))\b/i.test(ownClass)
+                              ? `Class ${ownClass}`
+                              : ownClass
                             : activeTeacher.classesTaught || "Assigned"}
                         </p>
                         <p className="truncate text-[11px] font-bold text-sky-700">

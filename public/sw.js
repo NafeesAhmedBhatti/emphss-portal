@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v144 (Connected-Cutout Glassy Sidebar + Full Scroll Live-Counting Analytics + Clean Strength/Teachers/Admissions Mobile UI)
-const SW_VERSION = "emphss-pwa-v144";
-const STATIC_CACHE = "emphss-static-v144";
+// EMPHSS Official PWA & Push Service Worker — Version v145 (QA Polish: Fix Teacher Portal Hydration #418, Overview Pill Wrapping & Mobile Monitor Van Card)
+const SW_VERSION = "emphss-pwa-v145";
+const STATIC_CACHE = "emphss-static-v145";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

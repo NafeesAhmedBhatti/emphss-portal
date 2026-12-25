@@ -442,9 +442,9 @@ export function AdminSchoolPulseHub({
               className="col-span-2 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left text-[11px] font-bold text-slate-700 transition-all hover:bg-slate-100 active:scale-95"
             >
               <span className="truncate">
-                Corrections ({pendingCorrectionsCount}) • Admissions ({pendingAdmissionsCount}) • Certs ({pendingCertificatesCount})
+                Fixes ({pendingCorrectionsCount}) • Admit ({pendingAdmissionsCount}) • Certs ({pendingCertificatesCount})
               </span>
-              <span className="shrink-0 font-extrabold text-[#0F2942]">Open →</span>
+              <span className="shrink-0 whitespace-nowrap font-extrabold text-[#0F2942]">Open →</span>
             </button>
           </div>
         </div>
@@ -463,7 +463,7 @@ export function AdminSchoolPulseHub({
             <button
               type="button"
               onClick={() => setActiveModal("staff_today")}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10.5px] font-extrabold text-[#0F2942] transition hover:bg-slate-100"
+              className="shrink-0 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10.5px] font-extrabold text-[#0F2942] transition hover:bg-slate-100"
             >
               Inspect →
             </button>
@@ -551,7 +551,7 @@ export function AdminSchoolPulseHub({
             </div>
             <Link
               href="/admin/finance"
-              className="rounded-xl bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#173D61]"
+              className="shrink-0 whitespace-nowrap rounded-xl bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#173D61]"
             >
               Ledger →
             </Link>
