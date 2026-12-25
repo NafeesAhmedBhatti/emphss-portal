@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v133 (1-Tap Send Wish Floating Pill & Modal + Quick Section Jump Bar + Mobile Wrap Fixes)
-const SW_VERSION = "emphss-pwa-v133";
-const STATIC_CACHE = "emphss-static-v133";
+// EMPHSS Official PWA & Push Service Worker — Version v134 (Clean Admin Overview + Dedicated School Health & Staff Activity Nav Pages)
+const SW_VERSION = "emphss-pwa-v134";
+const STATIC_CACHE = "emphss-static-v134";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

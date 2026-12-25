@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "@/components/IntentLink";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  Activity,
   ArrowUpRight,
   Banknote,
   BarChart3,
@@ -14,6 +15,7 @@ import {
   ClipboardList,
   Edit3,
   FileCheck2,
+  History,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -52,6 +54,8 @@ const NAV_ITEMS = [
   { href: "/admin/calendar", label: "Academic Calendar", shortLabel: "Calendar", icon: CalendarDays },
   { href: "/admin/attendance", label: "Attendance", shortLabel: "Attend", icon: CalendarCheck2 },
   { href: "/admin/timetable", label:"Smart Timetable", shortLabel:"Timetable", icon:CalendarDays },
+  { href: "/admin/operations?tab=health", label: "School Health", shortLabel: "Health", icon: Activity },
+  { href: "/admin/operations?tab=activity", label: "Staff Activity", shortLabel: "Activity", icon: History },
 ];
 
 const NAV_GROUPS = [
@@ -82,7 +86,14 @@ const NAV_GROUPS = [
   },
   {
     title: "Finance & Controls",
-    items: [NAV_ITEMS[12], NAV_ITEMS[13], NAV_ITEMS[14], NAV_ITEMS[15]],
+    items: [
+      NAV_ITEMS[12],
+      NAV_ITEMS[13],
+      NAV_ITEMS[14],
+      NAV_ITEMS[15],
+      NAV_ITEMS[19],
+      NAV_ITEMS[20],
+    ],
   },
 ];
 
@@ -117,6 +128,9 @@ export function AdminShell({
         return true;
       }
       if (q === "controls" && !currentTabParam) {
+        return true;
+      }
+      if (q === "health" && base === "/admin/operations" && !currentTabParam) {
         return true;
       }
       return currentTabParam === q;

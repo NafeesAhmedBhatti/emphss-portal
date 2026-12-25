@@ -1,4 +1,3 @@
-import SchoolOperations from "@/components/SchoolOperations";
 import { activeClassMarks } from "@/lib/active-attendance";
 import { redirect } from "next/navigation";
 import { unstable_cache } from "next/cache";
@@ -701,7 +700,6 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
-      <SchoolOperations />
       {/* Live School Operations Pulse Hub (Approvals, Staff Today, Finance & Exam Readiness) */}
       <AdminSchoolPulseHub
         todayLabel={todayLabel}
