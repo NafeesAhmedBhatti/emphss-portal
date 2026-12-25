@@ -21,6 +21,8 @@ export default async function AdminPromotionPage({
       ? "rolls"
       : sp?.tab === "streams"
       ? "streams"
+      : sp?.tab === "alumni"
+      ? "alumni"
       : "promote";
 
   const [settings, activeStudents, logs] = await Promise.all([

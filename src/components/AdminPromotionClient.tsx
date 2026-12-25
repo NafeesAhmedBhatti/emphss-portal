@@ -24,6 +24,18 @@ import {
 import { CustomSelect } from "@/components/CustomSelect";
 import { RollNumberManagerPanel } from "@/components/RollNumberManagerPanel";
 import { TenthStreamUpgradePanel } from "@/components/TenthStreamUpgradePanel";
+import { AlumniBatchesPanel } from "@/components/AlumniBatchesPanel";
+
+const ALL_12TH_CLASS = "ALL_12TH";
+
+function formatShortStream(cls: string): string {
+  const s = cls.toLowerCase();
+  if (s.includes("med + non-med") || s.includes("combined")) return "Med + Non-Med";
+  if (s.includes("non-medical")) return "Non-Medical";
+  if (s.includes("medical")) return "Medical";
+  if (s.includes("arts")) return "Arts";
+  return cls;
+}
 
 interface ActiveStudentItem {
   id: string;
@@ -61,13 +73,14 @@ export function AdminPromotionClient({
   currentSession: string;
   activeStudents: ActiveStudentItem[];
   logs: PromotionLogItem[];
-  initialSection?: "promote" | "streams" | "rolls";
+  initialSection?: "promote" | "streams" | "rolls" | "alumni";
 }) {
   const router = useRouter();
-  const [section, setSection] = useState<"promote" | "streams" | "rolls">(
+  const [section, setSection] = useState<"promote" | "streams" | "rolls" | "alumni">(
     initialSection
   );
-  const [revokeAndFreeIds, setRevokeAndFreeIds] = useState(true);
+  const [revokeAndFreeIds, setRevokeAndFreeIds] = useState(false);
+  const [justPassedOut, setJustPassedOut] = useState(false);
   const [students, setStudents] = useState<ActiveStudentItem[]>(
     initialActiveStudents
   );
@@ -80,21 +93,49 @@ export function AdminPromotionClient({
   const classCounts = useMemo(() => {
     const map: Record<string, number> = {};
     for (const c of CLASS_ORDER) map[c] = 0;
+    let total12th = 0;
     for (const s of students) {
       map[s.currentClass] = (map[s.currentClass] ?? 0) + 1;
+      if (s.currentClass.startsWith("12th")) total12th += 1;
     }
+    map[ALL_12TH_CLASS] = total12th;
     return map;
   }, [students]);
 
+  const fromClassOptions = useMemo(() => {
+    const nonTwelfth = CLASS_ORDER.filter((c) => !c.startsWith("12th")).map((c) => ({
+      value: c,
+      label:
+        c === "Nursery" || c === "LKG" || c.startsWith("UKG")
+          ? `${c} (${classCounts[c] ?? 0})`
+          : `Class ${c} (${classCounts[c] ?? 0})`,
+      badge: `${classCounts[c] ?? 0} Stu`,
+    }));
+    const total12th = classCounts[ALL_12TH_CLASS] ?? 0;
+    return [
+      ...nonTwelfth,
+      {
+        value: ALL_12TH_CLASS,
+        label: `Class 12th — All Streams (${total12th})`,
+        badge: `${total12th} Stu`,
+      },
+    ];
+  }, [classCounts]);
+
   const initialPopulatedClass = useMemo(() => {
-    return (
-      CLASS_ORDER.find((c) => (classCounts[c] ?? 0) > 0) ?? CLASS_ORDER[0]
+    const nonTwelfth = CLASS_ORDER.filter((c) => !c.startsWith("12th")).find(
+      (c) => (classCounts[c] ?? 0) > 0
     );
+    if (nonTwelfth) return nonTwelfth;
+    if ((classCounts[ALL_12TH_CLASS] ?? 0) > 0) return ALL_12TH_CLASS;
+    return CLASS_ORDER[0];
   }, [classCounts]);
 
   const [fromClass, setFromClass] = useState<string>(initialPopulatedClass);
   const [targetClass, setTargetClass] = useState<string>(() =>
-    getNextClass(initialPopulatedClass)
+    initialPopulatedClass === ALL_12TH_CLASS
+      ? PASSED_OUT_STATUS
+      : getNextClass(initialPopulatedClass)
   );
   const [excludedIdsInClass, setExcludedIdsInClass] = useState<string[]>([]);
   const [classSearch, setClassSearch] = useState("");
@@ -110,7 +151,10 @@ export function AdminPromotionClient({
   const [successMsg, setSuccessMsg] = useState("");
 
   const studentsInFromClass = useMemo(
-    () => students.filter((s) => s.currentClass === fromClass),
+    () =>
+      fromClass === ALL_12TH_CLASS
+        ? students.filter((s) => s.currentClass.startsWith("12th"))
+        : students.filter((s) => s.currentClass === fromClass),
     [students, fromClass]
   );
 
@@ -122,7 +166,8 @@ export function AdminPromotionClient({
         s.studentName.toLowerCase().includes(q) ||
         s.referenceId.toLowerCase().includes(q) ||
         String(s.rollNumber ?? "").includes(q) ||
-        s.fatherName.toLowerCase().includes(q)
+        s.fatherName.toLowerCase().includes(q) ||
+        s.currentClass.toLowerCase().includes(q)
     );
   }, [studentsInFromClass, classSearch]);
 
@@ -141,11 +186,14 @@ export function AdminPromotionClient({
 
   function handleChangeFromClass(nextFrom: string) {
     setFromClass(nextFrom);
-    setTargetClass(getNextClass(nextFrom));
+    setTargetClass(
+      nextFrom === ALL_12TH_CLASS ? PASSED_OUT_STATUS : getNextClass(nextFrom)
+    );
     setExcludedIdsInClass([]);
     setClassSearch("");
     setError("");
     setSuccessMsg("");
+    setJustPassedOut(false);
   }
 
   function toggleStudentInClass(id: string) {
@@ -163,11 +211,15 @@ export function AdminPromotionClient({
       setError("Target class must be different from the current class.");
       return;
     }
+    const fromLabel =
+      fromClass === ALL_12TH_CLASS
+        ? "Class 12th (All Streams)"
+        : `Class ${fromClass}`;
     if (
       !window.confirm(
-        `Promote ${selectedIdsForClassPromotion.length} student(s) from Class ${fromClass} to ${
+        `Promote ${selectedIdsForClassPromotion.length} student(s) from ${fromLabel} to ${
           targetClass === PASSED_OUT_STATUS
-            ? "Passed Out"
+            ? "Passed Out (12th Alumni)"
             : `Class ${targetClass}`
         }?`
       )
@@ -178,6 +230,7 @@ export function AdminPromotionClient({
     setPromoting(true);
     setError("");
     setSuccessMsg("");
+    setJustPassedOut(false);
     try {
       const res = await fetch("/api/admin/promotion", {
         method: "POST",
@@ -212,9 +265,14 @@ export function AdminPromotionClient({
       }
 
       setExcludedIdsInClass([]);
+      if (targetClass === PASSED_OUT_STATUS) {
+        setJustPassedOut(true);
+      }
       setSuccessMsg(
-        `Promoted ${selectedIdsForClassPromotion.length} student(s) from ${fromClass} → ${
-          targetClass === PASSED_OUT_STATUS ? "Passed Out" : targetClass
+        `Promoted ${selectedIdsForClassPromotion.length} student(s) from ${fromLabel} → ${
+          targetClass === PASSED_OUT_STATUS
+            ? "Passed Out (moved to 12th Alumni tab with stream tags preserved)"
+            : targetClass
         }.`
       );
       router.refresh();
@@ -286,6 +344,9 @@ export function AdminPromotionClient({
         return;
       }
 
+      if (data.summary?.passedOutCount > 0) {
+        setJustPassedOut(true);
+      }
       setSuccessMsg(
         `All classes promoted! Promoted: ${data.summary.promotedCount}, Passed Out: ${data.summary.passedOutCount}, Held Back: ${data.summary.heldBackCount}.${
           data.summary.skippedTenthCount > 0
@@ -306,7 +367,10 @@ export function AdminPromotionClient({
   }
 
   const targetClassOptions = useMemo(() => {
-    const suggested = getNextClass(fromClass);
+    const suggested =
+      fromClass === ALL_12TH_CLASS
+        ? PASSED_OUT_STATUS
+        : getNextClass(fromClass);
     return [
       ...CLASS_ORDER.map((c) => ({
         value: c,
@@ -338,6 +402,8 @@ export function AdminPromotionClient({
                 ? "Roll Number Register"
                 : section === "streams"
                 ? "10th → 11th Stream Selection"
+                : section === "alumni"
+                ? "12th Alumni Batches"
                 : "Class Promotion & ID Rollover"}
             </h1>
             <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
@@ -345,12 +411,14 @@ export function AdminPromotionClient({
                 ? "Assign or Auto Re-Number (A→Z) roll numbers cleanly. ID Cards & Award Rolls sync automatically."
                 : section === "streams"
                 ? "Assign Medical, Non-Medical, Combined or Arts streams & exact subjects for Class 10th students."
-                : "Promote classes & update Digital ID Cards manually — 11th → 12th preserves exact chosen subjects."}
+                : section === "alumni"
+                ? "Passed Out Class 12th batches with stream tags & photos — Logout & Free EMPHSS IDs anytime in 1 click."
+                : "Promote classes & update Digital ID Cards — promote all Class 12th streams together into 12th Alumni."}
             </p>
           </div>
 
-          {/* Primary 3-Section Switcher: Promotion | 10th->11th | Roll Numbers */}
-          <div className="grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
+          {/* Primary 4-Section Switcher: Promotion | 10th->11th | Roll Nos | 12th Alumni */}
+          <div className="grid shrink-0 grid-cols-2 gap-1 rounded-xl border border-white/15 bg-white/10 p-1 sm:grid-cols-4">
             <button
               type="button"
               onClick={() => {
@@ -399,12 +467,30 @@ export function AdminPromotionClient({
               <Hash className="h-3.5 w-3.5 shrink-0" />
               <span>Roll Nos</span>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSection("alumni");
+                setError("");
+                setSuccessMsg("");
+              }}
+              className={`inline-flex h-9 items-center justify-center gap-1 rounded-lg px-2.5 text-[11px] font-extrabold whitespace-nowrap transition sm:text-xs ${
+                section === "alumni"
+                  ? "bg-amber-400 text-[#0F2942] shadow-2xs"
+                  : "text-white hover:bg-white/15"
+              }`}
+            >
+              <Users className="h-3.5 w-3.5 shrink-0" />
+              <span>12th Alumni</span>
+            </button>
           </div>
         </div>
       </div>
 
-      {/* SEPARATE SECTIONS: ROLL NUMBERS vs 10th->11th STREAMS vs CLASS PROMOTION */}
-      {section === "rolls" ? (
+      {/* SEPARATE SECTIONS: ALUMNI vs ROLL NUMBERS vs 10th->11th STREAMS vs CLASS PROMOTION */}
+      {section === "alumni" ? (
+        <AlumniBatchesPanel />
+      ) : section === "rolls" ? (
         <RollNumberManagerPanel onSaved={() => router.refresh()} />
       ) : section === "streams" ? (
         <TenthStreamUpgradePanel onPromoted={() => router.refresh()} />
@@ -465,9 +551,20 @@ export function AdminPromotionClient({
       )}
 
       {successMsg && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span>{successMsg}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>{successMsg}</span>
+          </div>
+          {justPassedOut && (
+            <button
+              type="button"
+              onClick={() => setSection("alumni")}
+              className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 text-[11px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
+            >
+              <span>Open 12th Alumni →</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -486,14 +583,7 @@ export function AdminPromotionClient({
                   value={fromClass}
                   onChange={handleChangeFromClass}
                   size="sm"
-                  options={CLASS_ORDER.map((c) => ({
-                    value: c,
-                    label:
-                      c === "Nursery" || c === "LKG" || c.startsWith("UKG")
-                        ? `${c} (${classCounts[c] ?? 0})`
-                        : `Class ${c} (${classCounts[c] ?? 0})`,
-                    badge: `${classCounts[c] ?? 0} Stu`,
-                  }))}
+                  options={fromClassOptions}
                 />
               </div>
 
@@ -521,10 +611,10 @@ export function AdminPromotionClient({
                 />
                 <span>
                   <strong>Auto-Logout &amp; Free EMPHSS IDs immediately</strong>{" "}
-                  — Passed Out 12th students are permanently logged out and their
-                  EMPHSS-XXX IDs become free for new admissions (full record stays
-                  safe in Admin → Students → Alumni Batches). Uncheck if you want
-                  to logout the batch later.
+                  — Optional: tick only if you want to close their portal IDs
+                  right now. Leave unchecked to move them into the{" "}
+                  <strong>12th Alumni</strong> tab first (with stream tags &amp;
+                  photos intact) and Logout &amp; Free IDs anytime later.
                 </span>
               </label>
             )}
@@ -610,7 +700,13 @@ export function AdminPromotionClient({
 
             {studentsInFromClass.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs font-medium text-slate-500">
-                No active students in <strong>{fromClass}</strong>. Pick another class above.
+                No active students in{" "}
+                <strong>
+                  {fromClass === ALL_12TH_CLASS
+                    ? "Class 12th (All Streams)"
+                    : fromClass}
+                </strong>
+                . Pick another class above.
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -633,9 +729,16 @@ export function AdminPromotionClient({
                           className="h-4 w-4 shrink-0 rounded accent-[#0F2942]"
                         />
                         <div className="min-w-0">
-                          <p className="truncate font-extrabold text-[#0F2942]">
-                            #{s.rollNumber ?? 1} • {s.studentName}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate font-extrabold text-[#0F2942]">
+                              #{s.rollNumber ?? 1} • {s.studentName}
+                            </p>
+                            {fromClass === ALL_12TH_CLASS && (
+                              <span className="rounded bg-[#0F2942]/10 px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#0F2942]">
+                                {formatShortStream(s.currentClass)}
+                              </span>
+                            )}
+                          </div>
                           <p className="truncate text-[10.5px] text-slate-500">
                             S/D of {s.fatherName}
                           </p>
@@ -729,22 +832,13 @@ export function AdminPromotionClient({
               </div>
             </div>
 
-            {targetClass === PASSED_OUT_STATUS && (
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-2.5 text-xs text-[#0F2942]">
-                <input
-                  type="checkbox"
-                  checked={revokeAndFreeIds}
-                  onChange={(e) => setRevokeAndFreeIds(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#0F2942]"
-                />
-                <span>
-                  <strong>Auto-Logout &amp; Free EMPHSS IDs immediately</strong>{" "}
-                  — Passed Out 12th students are permanently logged out and their
-                  EMPHSS-XXX IDs become free for new admissions (full record stays
-                  safe in Admin → Students → Alumni Batches). Uncheck if you want
-                  to logout the batch later.
-                </span>
-              </label>
+            {autoCounts.passedOut > 0 && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[11px] font-medium text-[#0F2942]">
+                All <strong>{autoCounts.passedOut} Class 12th</strong> graduates
+                will move cleanly into the <strong>12th Alumni</strong> tab with
+                their stream tags &amp; photos intact — you can click{" "}
+                <strong>Logout &amp; Free IDs</strong> there whenever ready.
+              </div>
             )}
 
             <button

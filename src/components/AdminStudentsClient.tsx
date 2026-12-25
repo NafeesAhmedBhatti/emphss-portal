@@ -12,13 +12,11 @@ import {
   CreditCard,
   Download,
   FileCheck2,
-  GraduationCap,
   Loader2,
   Pencil,
   Phone,
   Search,
   Trash2,
-  Users,
   X,
 } from "lucide-react";
 import {
@@ -36,7 +34,6 @@ import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
 import { CustomSelect } from "@/components/CustomSelect";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import { DobPicker } from "@/components/DobPicker";
-import { AlumniBatchesPanel } from "@/components/AlumniBatchesPanel";
 
 export interface StudentRecord {
   id: string;
@@ -73,11 +70,6 @@ export function AdminStudentsClient({
   initialStatusFilter?: string;
 }) {
   const router = useRouter();
-  const [directoryView, setDirectoryView] = useState<"active" | "alumni">(
-    initialStatusFilter === "Passed Out" || initialClassFilter === "Passed Out"
-      ? "alumni"
-      : "active"
-  );
   const [students, setStudents] = useState<StudentRecord[]>(initialStudents);
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState(initialClassFilter);
@@ -348,66 +340,31 @@ export function AdminStudentsClient({
           </p>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
+        <div className="flex items-center gap-2">
+          {pendingInFiltered.length > 0 && (
             <button
               type="button"
-              onClick={() => setDirectoryView("active")}
-              className={`inline-flex h-8.5 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-extrabold whitespace-nowrap transition ${
-                directoryView === "active"
-                  ? "bg-amber-400 text-[#0F2942] shadow-2xs"
-                  : "text-white hover:bg-white/15"
-              }`}
+              disabled={approvingAll}
+              onClick={handleApproveAllFiltered}
+              className="inline-flex h-9.5 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 text-xs font-extrabold whitespace-nowrap text-white shadow-sm transition-colors hover:bg-emerald-600 disabled:opacity-60 sm:flex-initial sm:px-4"
             >
-              <Users className="h-3.5 w-3.5 shrink-0" />
-              <span>Students</span>
+              <Check className="h-3.5 w-3.5" />
+              <span>
+                {approvingAll
+                  ? "Approving..."
+                  : `Approve (${pendingInFiltered.length})`}
+              </span>
             </button>
-            <button
-              type="button"
-              onClick={() => setDirectoryView("alumni")}
-              className={`inline-flex h-8.5 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-extrabold whitespace-nowrap transition ${
-                directoryView === "alumni"
-                  ? "bg-amber-400 text-[#0F2942] shadow-2xs"
-                  : "text-white hover:bg-white/15"
-              }`}
-            >
-              <GraduationCap className="h-3.5 w-3.5 shrink-0" />
-              <span>12th Alumni</span>
-            </button>
-          </div>
-          {directoryView === "active" && (
-            <div className="flex items-center gap-2">
-              {pendingInFiltered.length > 0 && (
-                <button
-                  type="button"
-                  disabled={approvingAll}
-                  onClick={handleApproveAllFiltered}
-                  className="inline-flex h-9.5 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 text-xs font-extrabold whitespace-nowrap text-white shadow-sm transition-colors hover:bg-emerald-600 disabled:opacity-60 sm:flex-initial sm:px-4"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  <span>
-                    {approvingAll
-                      ? "Approving..."
-                      : `Approve (${pendingInFiltered.length})`}
-                  </span>
-                </button>
-              )}
-              <a
-                href={exportUrl}
-                className="inline-flex h-9.5 flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 text-xs font-extrabold whitespace-nowrap text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:flex-initial sm:px-4"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Export CSV</span>
-              </a>
-            </div>
           )}
+          <a
+            href={exportUrl}
+            className="inline-flex h-9.5 flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 text-xs font-extrabold whitespace-nowrap text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:flex-initial sm:px-4"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export CSV</span>
+          </a>
         </div>
       </div>
-
-      {directoryView === "alumni" ? (
-        <AlumniBatchesPanel />
-      ) : (
-        <>
 
       {/* Filters Bar */}
       <div className="space-y-2.5 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4">
@@ -1401,8 +1358,6 @@ export function AdminStudentsClient({
         studentId={student360Id}
         onClose={() => setStudent360Id(null)}
       />
-        </>
-      )}
     </div>
   );
 }

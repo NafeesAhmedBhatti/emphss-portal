@@ -30,8 +30,45 @@ interface AlumniStudent {
   graduatedStream: string | null;
   subjects: string;
   address: string;
+  photoData: string | null;
   portalAccessRevoked: boolean;
   createdAt: string;
+}
+
+function formatStreamTag(stream: string | null): {
+  label: string;
+  badgeClass: string;
+} | null {
+  if (!stream) return null;
+  const s = stream.toLowerCase();
+  if (s.includes("med + non-med") || s.includes("combined")) {
+    return {
+      label: "Med + Non-Med",
+      badgeClass: "bg-violet-100 text-violet-800 border border-violet-200",
+    };
+  }
+  if (s.includes("non-medical")) {
+    return {
+      label: "Non-Medical",
+      badgeClass: "bg-sky-100 text-sky-800 border border-sky-200",
+    };
+  }
+  if (s.includes("medical")) {
+    return {
+      label: "Medical",
+      badgeClass: "bg-emerald-100 text-emerald-800 border border-emerald-200",
+    };
+  }
+  if (s.includes("arts")) {
+    return {
+      label: "Arts",
+      badgeClass: "bg-amber-100 text-amber-900 border border-amber-200",
+    };
+  }
+  return {
+    label: stream.replace(/^12th\s*\(|\)$/g, "").trim() || stream,
+    badgeClass: "bg-slate-100 text-[#0F2942] border border-slate-200",
+  };
 }
 
 interface AlumniBatchGroup {
@@ -46,6 +83,7 @@ export function AlumniBatchesPanel() {
   const [loading, setLoading] = useState(true);
   const [batches, setBatches] = useState<AlumniBatchGroup[]>([]);
   const [selectedBatch, setSelectedBatch] = useState<string>("");
+  const [streamFilter, setStreamFilter] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [busyBatch, setBusyBatch] = useState(false);
   const [error, setError] = useState("");
@@ -86,19 +124,34 @@ export function AlumniBatchesPanel() {
     [batches, selectedBatch]
   );
 
+  const streamCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!currentBatchObj) return counts;
+    for (const s of currentBatchObj.students) {
+      const tag = formatStreamTag(s.graduatedStream)?.label;
+      if (tag) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    return counts;
+  }, [currentBatchObj]);
+
   const filteredStudents = useMemo(() => {
     if (!currentBatchObj) return [];
     const q = search.trim().toLowerCase();
-    if (!q) return currentBatchObj.students;
-    return currentBatchObj.students.filter(
-      (s) =>
+    return currentBatchObj.students.filter((s) => {
+      if (streamFilter !== "ALL") {
+        const tag = formatStreamTag(s.graduatedStream)?.label;
+        if (tag !== streamFilter) return false;
+      }
+      if (!q) return true;
+      return (
         s.studentName.toLowerCase().includes(q) ||
         s.fatherName.toLowerCase().includes(q) ||
         s.referenceId.toLowerCase().includes(q) ||
         (s.alumniOriginalId || "").toLowerCase().includes(q) ||
         (s.graduatedStream || "").toLowerCase().includes(q)
-    );
-  }, [currentBatchObj, search]);
+      );
+    });
+  }, [currentBatchObj, search, streamFilter]);
 
   async function handleRevokeAndFreeBatch(batch: string) {
     if (!currentBatchObj) return;
@@ -258,54 +311,111 @@ export function AlumniBatchesPanel() {
               )}
             </div>
 
-            {/* Search */}
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={`Search Batch ${currentBatchObj.batch} alumni by name, stream, or original ID...`}
-                className="h-9 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-9 text-xs font-medium text-[#0F2942] outline-none focus:border-[#0F2942]"
-              />
+            {/* Search + Stream Filter Pills */}
+            <div className="space-y-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={`Search Batch ${currentBatchObj.batch} alumni by name, stream, or original ID...`}
+                  className="h-9 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-9 text-xs font-medium text-[#0F2942] outline-none focus:border-[#0F2942]"
+                />
+              </div>
+
+              {streamCounts.size > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setStreamFilter("ALL")}
+                    className={`rounded-full px-2.5 py-1 text-[10.5px] font-extrabold transition ${
+                      streamFilter === "ALL"
+                        ? "bg-[#0F2942] text-amber-300"
+                        : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    All Streams ({currentBatchObj.totalCount})
+                  </button>
+                  {Array.from(streamCounts.entries()).map(([label, count]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setStreamFilter(label)}
+                      className={`rounded-full px-2.5 py-1 text-[10.5px] font-extrabold transition ${
+                        streamFilter === label
+                          ? "bg-[#0F2942] text-amber-300"
+                          : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      {label} ({count})
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Alumni Cards Grid */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {filteredStudents.map((stu) => (
-                <div
-                  key={stu.id}
-                  className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="truncate text-xs font-extrabold text-[#0F2942]">
-                        {stu.studentName}
-                      </p>
-                      {stu.graduatedStream && (
-                        <span className="rounded bg-[#0F2942]/10 px-1.5 py-0.5 text-[9.5px] font-bold text-[#0F2942]">
-                          {stu.graduatedStream}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 truncate text-[10.5px] text-slate-500">
-                      S/D of {stu.fatherName} • Old ID:{" "}
-                      <span className="font-mono font-bold text-slate-700">
-                        {stu.alumniOriginalId || stu.referenceId}
-                      </span>
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
-                      stu.portalAccessRevoked
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-amber-100 text-amber-900"
-                    }`}
+              {filteredStudents.map((stu) => {
+                const streamTag = formatStreamTag(stu.graduatedStream);
+                const initials = stu.studentName
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((p) => p[0] || "")
+                  .join("")
+                  .toUpperCase();
+                return (
+                  <div
+                    key={stu.id}
+                    className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5"
                   >
-                    {stu.portalAccessRevoked ? "Logged Out" : "ID Active"}
-                  </span>
-                </div>
-              ))}
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      {stu.photoData ? (
+                        <img
+                          src={stu.photoData}
+                          alt={stu.studentName}
+                          loading="lazy"
+                          className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover object-top bg-white"
+                        />
+                      ) : (
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0F2942] text-xs font-extrabold text-amber-300">
+                          {initials || "AL"}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                            {stu.studentName}
+                          </p>
+                          {streamTag && (
+                            <span
+                              className={`rounded-md px-1.5 py-0.5 text-[9.5px] font-extrabold ${streamTag.badgeClass}`}
+                            >
+                              {streamTag.label}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 truncate text-[10.5px] text-slate-500">
+                          S/D of {stu.fatherName} • Old ID:{" "}
+                          <span className="font-mono font-bold text-slate-700">
+                            {stu.alumniOriginalId || stu.referenceId}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
+                        stu.portalAccessRevoked
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {stu.portalAccessRevoked ? "Logged Out" : "ID Active"}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </>
         )}

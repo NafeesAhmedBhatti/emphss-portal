@@ -65,10 +65,15 @@ export async function POST(request: Request) {
         );
       }
 
+      const isAllTwelfth = fromClass === "ALL_12TH";
+      const displayFromClass = isAllTwelfth ? "Class 12th (All Streams)" : fromClass;
+
       const classStudents = await prisma.student.findMany({
         where: {
           status: "Active",
-          currentClass: fromClass,
+          ...(isAllTwelfth
+            ? { currentClass: { startsWith: "12th" } }
+            : { currentClass: fromClass }),
         },
         select: { id: true, currentClass: true, referenceId: true },
       });
@@ -139,22 +144,37 @@ export async function POST(request: Request) {
             })
           );
         }
-      } else {
-        await prisma.student.updateMany({
-          where: { id: { in: idsToPromote } },
-          data: isPassingOut
-            ? {
+      } else if (isPassingOut) {
+        // Group by each student's exact Class 12th stream so graduatedStream tag is preserved accurately!
+        const byStream = new Map<string, string[]>();
+        for (const stu of selectedStudents) {
+          const streamKey = stu.currentClass || displayFromClass;
+          const bucket = byStream.get(streamKey) ?? [];
+          bucket.push(stu.id);
+          byStream.set(streamKey, bucket);
+        }
+        await prisma.$transaction(
+          Array.from(byStream.entries()).map(([streamName, ids]) =>
+            prisma.student.updateMany({
+              where: { id: { in: ids } },
+              data: {
                 currentClass: PASSED_OUT_STATUS,
                 status: "Passed Out",
                 academicYear: fromSession,
                 graduatedBatch: fromSession,
-                graduatedStream: fromClass,
-              }
-            : {
-                currentClass: targetClass,
-                academicYear: fromSession,
-                ...(newSubjects ? { subjects: newSubjects } : {}),
+                graduatedStream: streamName,
               },
+            })
+          )
+        );
+      } else {
+        await prisma.student.updateMany({
+          where: { id: { in: idsToPromote } },
+          data: {
+            currentClass: targetClass,
+            academicYear: fromSession,
+            ...(newSubjects ? { subjects: newSubjects } : {}),
+          },
         });
       }
 
@@ -163,7 +183,7 @@ export async function POST(request: Request) {
 
       const logEntry = await prisma.promotionLog.create({
         data: {
-          fromSession: `${fromSession} (${fromClass})`,
+          fromSession: `${fromSession} (${displayFromClass})`,
           toSession: `${fromSession} (${targetClass})`,
           promotedCount,
           heldBackCount,

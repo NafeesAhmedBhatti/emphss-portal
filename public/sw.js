@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v148 (Full-Height Seamless Sidebar Footer Fix + Live Quiz Leaderboard & Pure Urdu Quiz Fixes)
-const SW_VERSION = "emphss-pwa-v148";
-const STATIC_CACHE = "emphss-static-v148";
+// EMPHSS Official PWA & Push Service Worker — Version v149 (Unified 12th Pass-Out Promotion + 12th Alumni Hub in Class Promotion)
+const SW_VERSION = "emphss-pwa-v149";
+const STATIC_CACHE = "emphss-static-v149";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

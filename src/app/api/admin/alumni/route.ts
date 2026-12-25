@@ -32,6 +32,7 @@ export async function GET() {
       graduatedStream: true,
       subjects: true,
       address: true,
+      photoData: true,
       portalAccessRevoked: true,
       createdAt: true,
     },
