@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v145 (QA Polish: Fix Teacher Portal Hydration #418, Overview Pill Wrapping & Mobile Monitor Van Card)
-const SW_VERSION = "emphss-pwa-v145";
-const STATIC_CACHE = "emphss-static-v145";
+// EMPHSS Official PWA & Push Service Worker — Version v146 (Zero-Scrollbar Seamless Sidebar + Independent 2-Column Staff Directory)
+const SW_VERSION = "emphss-pwa-v146";
+const STATIC_CACHE = "emphss-static-v146";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

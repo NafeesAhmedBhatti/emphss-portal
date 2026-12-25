@@ -60,13 +60,24 @@
   animation: emphss-pop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Connected Cutout Active Tab for Desktop Royal Navy Sidebar (Merges into #F8FAFC Main Canvas) */
+/* Hide native scrollbars cleanly while preserving smooth wheel/touch scrolling */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Connected Cutout Active Tab for Desktop Royal Navy Sidebar (Merges seamlessly into #F8FAFC Main Canvas) */
 .admin-nav-cutout {
   position: relative;
   background-color: #f8fafc;
   color: #0f2942;
-  border-top-left-radius: 1rem;
-  border-bottom-left-radius: 1rem;
+  border-top-left-radius: 0.9rem;
+  border-bottom-left-radius: 0.9rem;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
@@ -75,20 +86,20 @@
   content: "";
   position: absolute;
   right: 0;
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
   background: transparent;
   pointer-events: none;
 }
 .admin-nav-cutout::before {
-  top: -18px;
-  border-bottom-right-radius: 18px;
-  box-shadow: 7px 7px 0 7px #f8fafc;
+  top: -14px;
+  border-bottom-right-radius: 14px;
+  box-shadow: 5px 5px 0 5px #f8fafc;
 }
 .admin-nav-cutout::after {
-  bottom: -18px;
-  border-top-right-radius: 18px;
-  box-shadow: 7px -7px 0 7px #f8fafc;
+  bottom: -14px;
+  border-top-right-radius: 14px;
+  box-shadow: 5px -5px 0 5px #f8fafc;
 }
 
 /* ---------- Hero Animations ---------- */

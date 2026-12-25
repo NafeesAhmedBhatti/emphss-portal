@@ -309,8 +309,8 @@ export function AdminTeachersClient({
             />
           </div>
 
-          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-            {directory.visible.map((t) => {
+          {(() => {
+            const renderTeacherCard = (t: TeacherRecord) => {
             const isExpanded = expandedId === t.id;
             const isPrincipal =
               /\bprincipal\b/i.test(t.roleSummary || "") &&
@@ -589,8 +589,27 @@ export function AdminTeachersClient({
                 )}
               </div>
             );
-          })}
-          </div>
+            };
+            const leftCol = directory.visible.filter((_, idx) => idx % 2 === 0);
+            const rightCol = directory.visible.filter((_, idx) => idx % 2 === 1);
+            return (
+              <>
+                {/* Mobile: Single Ordered Column */}
+                <div className="flex flex-col gap-3 md:hidden">
+                  {directory.visible.map(renderTeacherCard)}
+                </div>
+                {/* Desktop: Two Independent Vertical Columns (Zero Empty Void When Expanding Any Card!) */}
+                <div className="hidden md:grid md:grid-cols-2 md:items-start md:gap-3">
+                  <div className="flex flex-col gap-3">
+                    {leftCol.map(renderTeacherCard)}
+                  </div>
+                  <div className="flex flex-col gap-3">
+                    {rightCol.map(renderTeacherCard)}
+                  </div>
+                </div>
+              </>
+            );
+          })()}
           {directory.more}
         </div>
       )}
