@@ -1,0 +1,58 @@
+.emphss-tt-root { min-width:0; color:#0f2942; font-size:13px; display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
+.emphss-tt-actions,.emphss-tt-tools,.emphss-tt-days,.emphss-tt-tools button,.emphss-tt-back,.emphss-tt-swipe { display:flex; align-items:center; gap:8px }
+.emphss-tt-actions { flex-wrap:wrap; justify-content:space-between }
+.emphss-tt-actions>div:first-child { flex:1 1 215px; max-width:330px }
+.emphss-tt-tools button,.emphss-tt-back { border:1px solid #d5dee7; padding:9px 12px; border-radius:10px; font-size:12px; font-weight:700 }
+.emphss-tt-tools button:last-child,.emphss-tt-days button[aria-pressed=true] { background:#0f2942;color:white; border-color:#0f2942 }
+.emphss-tt-days { background:#f1f5f9; border-radius:13px; padding:4px; gap:2px }
+.emphss-tt-days button { flex:1; padding:9px 0; font-size:12px; font-weight:750; border-radius:10px }
+.emphss-tt-root button { cursor:pointer }
+.emphss-tt-root button:hover { box-shadow:inset 0 0 0 2px #d7a84c }
+.emphss-tt-tip,.emphss-tt-swipe { color:#52657a; font-size:12px }
+.emphss-tt-swipe { display:none }
+.emphss-tt-scroll { overflow:auto; max-height:68vh; border-radius:13px; border:1px solid #d7e0e9; scrollbar-color:#91a3b7 #eef3f7 }
+.emphss-tt-grid { border-collapse:separate; border-spacing:0; width:100%; color:#0f2942; text-align:center; font-size:12px; line-height:1.32 }
+.emphss-tt-grid th,.emphss-tt-grid td { border-right:1px solid #dce4ec; border-bottom:1px solid #dce4ec; padding:9px 4px; min-width:87px; overflow-wrap:anywhere; vertical-align:middle }
+.emphss-tt-grid thead th { position:sticky; top:0; z-index:2; background:#0f2942; color:white; font-weight:800; font-size:13px }
+.emphss-tt-grid small { display:block; margin-top:3px; font-size:11px; color:#52657a; font-weight:500 }
+.emphss-tt-grid thead small { color:#def0ff; white-space:nowrap; font-size:10px }
+.emphss-tt-grid th:first-child { position:sticky; left:0; min-width:88px; max-width:125px; z-index:1 }
+.emphss-tt-grid thead th:first-child { z-index:3; color:#ffd374 }
+.emphss-tt-grid tbody th { font-weight:800; background:#eaf0f6 }
+.emphss-tt-grid tbody tr:nth-child(even) { background:#f8fafc }
+.emphss-tt-grid tbody tr:hover { background:#eff6fb }
+.emphss-tt-grid td.emphss-tt-lunch { background:#fff5da; color:#83540c; min-width:38px; padding:0; width:38px; font-weight:800 }
+.emphss-tt-lunch span { writing-mode:vertical-rl; letter-spacing:1.4px; text-transform:uppercase; white-space:nowrap }
+.emphss-tt-grid th:has(+th) { white-space:nowrap }
+.emphss-tt-grid thead th:has(+th) { min-width:84px }
+.emphss-tt-grid button { display:block; width:100%; min-height:36px; padding:4px; border-radius:6px }
+.emphss-tt-grid td:has(button) { padding:3px }
+.emphss-tt-grid button[aria-pressed=true] { background:#ffefbc }
+.emphss-tt-grid th button { text-decoration:underline; text-decoration-color:#a1b2c4; text-underline-offset:3px }
+.emphss-tt-empty { color:#677789; font-size:11px; font-weight:500 }
+.emphss-tt-paper { display:none }
+@media(max-width:950px) {
+ .emphss-tt-swipe { display:flex; justify-content:center }
+ .emphss-tt-tools { flex-wrap:wrap; gap:5px }
+ .emphss-tt-tools button { padding:9px 7px; font-size:11px; gap:4px }
+ .emphss-tt-grid th:first-child { min-width:78px; max-width:84px }
+}
+@media print {
+ @page timetable { size:A4 landscape; margin:8mm }
+ body:has(> .emphss-tt-paper) > :not(.emphss-tt-paper) { display:none!important }
+ body:has(> .emphss-tt-paper),html:has(.emphss-tt-paper) { overflow:visible!important; height:auto!important; margin:0!important; padding:0!important }
+ .emphss-tt-paper { display:block!important; page:timetable; font-family:Arial,sans-serif; color:#0f2942 }
+ .emphss-tt-paper section+section { break-before:page }
+ .emphss-tt-paper header { display:flex; align-items:center; gap:10px; font-size:10pt; margin-bottom:3mm }
+ .emphss-tt-paper header strong { font-size:15pt }
+ .emphss-tt-paper header b { margin-left:auto; font-size:13pt }
+ .emphss-tt-paper header img { height:13mm; width:13mm; object-fit:contain }
+ .emphss-tt-paper .emphss-tt-grid { table-layout:fixed; border:1px solid #ccd6e1; border-width:1px 0 0 1px; font-size:8pt }
+ .emphss-tt-paper .emphss-tt-grid tr { break-inside:avoid }
+ .emphss-tt-paper .emphss-tt-grid th,.emphss-tt-paper .emphss-tt-grid td { position:static; min-width:0; padding:0.45mm 0.6mm; white-space:normal; font-size:7.8pt; line-height:1.1 }
+ .emphss-tt-paper .emphss-tt-grid small,.emphss-tt-paper .emphss-tt-grid .emphss-tt-empty { font-size:7pt; margin:0.8px 0 0; white-space:normal }
+ .emphss-tt-paper .emphss-tt-grid .emphss-tt-lunch { width:auto }
+ .emphss-tt-paper .emphss-tt-grid thead th { background:#0f2942; color:white; print-color-adjust:exact }
+ .emphss-tt-paper .emphss-tt-weekly .emphss-tt-grid :is(th,td) { padding:4mm 1mm; font-size:10pt; line-height:1.35 }
+ .emphss-tt-paper .emphss-tt-weekly .emphss-tt-grid small { font-size:8.5pt }
+}

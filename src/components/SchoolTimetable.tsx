@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import {
   AlertCircle,
@@ -8,7 +8,6 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
-  Coffee,
   Loader2,
   Lock,
   Save,
@@ -17,13 +16,11 @@ import {
   UserCheck,
   XCircle,
 } from "lucide-react";
-import { CustomSelect } from "@/components/CustomSelect";
+import TimetableGrid from "./TimetableGrid";
 import {
   checkWeek,allocate,type Course,
-  days,
   generate,
   identity,
-  time,
   type Week,
   type Plan,
   type Duty,
@@ -47,200 +44,6 @@ type Data = {
 
 const INPUT_CLS =
   "h-10 min-w-0 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-[#0F2942] outline-none focus:border-[#0F2942] sm:text-sm";
-
-function Viewer({
-  week,
-  names,
-  monitor,
-  edit,
-}: {
-  week: Week;
-  names: Data["names"];
-  monitor?: boolean;
-  edit?: (w: Week) => void;
-}) {
-  const [scope, setScope] = useState("");
-  const [day, setDay] = useState(() => {
-    const d = (new Date(Date.now() + 19800000).getUTCDay() + 6) % 7;
-    return d >= 6 ? 0 : d; // Default Sunday to Monday cleanly
-  });
-
-  const { plan: p, lessons } = week;
-  const groups = useMemo(
-    () => [...new Set(p.duties.map((d) => d.group))].sort(),
-    [p.duties]
-  );
-  const teachers = useMemo(
-    () => [...new Set(p.duties.map((d) => d.teacher))],
-    [p.duties]
-  );
-
-  const current =
-    groups.includes(scope) || teachers.some((t) => "t:" + t === scope)
-      ? scope
-      : groups[0] || "";
-
-  const scopeOptions = useMemo(
-    () => [
-      ...groups.map((g) => ({ value: g, label: g, badge: "Class" })),
-      ...teachers.map((t) => ({
-        value: `t:${t}`,
-        label: names[t] || "Teacher",
-        badge: "Staff",
-      })),
-    ],
-    [groups, teachers, names]
-  );
-
-  const slotOptions = useMemo(
-    () =>
-      Array.from({ length: 6 * p.count }, (_, k) => ({
-        value: String(k),
-        label: `${days[Math.floor(k / p.count)].slice(0, 3)} · P${(k % p.count) + 1}`,
-      })),
-    [p.count]
-  );
-
-  if (!groups.length) {
-    return (
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center text-xs font-semibold text-slate-500">
-        No assigned periods for this profile yet.
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3.5">
-      {monitor && scopeOptions.length > 0 && (
-        <div className="max-w-md">
-          <label className="mb-1 block text-[11px] font-extrabold tracking-wide text-slate-500 uppercase">
-            Inspect Class or Staff Timetable
-          </label>
-          <CustomSelect
-            ariaLabel="Class or teacher"
-            value={current}
-            onChange={setScope}
-            size="sm"
-            options={scopeOptions}
-          />
-        </div>
-      )}
-
-      {/* Royal Navy & Gold 6-Day Switcher */}
-      <div className="grid grid-cols-6 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1">
-        {days.map((d, i) => (
-          <button
-            key={d}
-            type="button"
-            aria-pressed={day === i}
-            onClick={() => setDay(i)}
-            className={`rounded-xl py-2.5 text-xs font-extrabold transition-all active:scale-95 ${
-              day === i
-                ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
-            }`}
-          >
-            {d.slice(0, 3)}
-          </button>
-        ))}
-      </div>
-
-      {/* Period Schedule Cards */}
-      <div className="space-y-2">
-        {Array.from({ length: p.count }, (_, i) => {
-          const slot = day * p.count + i;
-          const l = lessons.find(
-            (x) =>
-              x.slot === slot &&
-              (!monitor ||
-                p.duties[x.duty].group === current ||
-                "t:" + p.duties[x.duty].teacher === current)
-          );
-          const d = l && p.duties[l.duty];
-          return (
-            <div key={i} className="space-y-2">
-              {p.breakAfter === i && p.breakMinutes > 0 && (
-                <div className="flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs font-extrabold text-amber-900">
-                  <Coffee className="h-3.5 w-3.5 text-amber-600" />
-                  <span>Recess / Break · {p.breakMinutes} mins</span>
-                </div>
-              )}
-              <div
-                className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3 transition-colors ${
-                  d
-                    ? "border-slate-200 bg-white shadow-2xs"
-                    : "border-dashed border-slate-200 bg-slate-50/60"
-                }`}
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <div
-                    className={`flex h-11 w-14 shrink-0 flex-col items-center justify-center rounded-xl text-center ${
-                      d
-                        ? "bg-[#0F2942] text-amber-300"
-                        : "bg-slate-200/80 text-slate-500"
-                    }`}
-                  >
-                    <span className="text-[11px] font-black leading-none">
-                      P{i + 1}
-                    </span>
-                    <span className="mt-1 text-[9.5px] font-bold opacity-85 leading-none">
-                      {time(p, i)}
-                    </span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={`truncate text-sm font-extrabold ${
-                        d ? "text-[#0F2942]" : "text-slate-400"
-                      }`}
-                    >
-                      {d?.subject || "Free Period"}
-                    </p>
-                    {d && (
-                      <p className="mt-0.5 truncate text-xs font-semibold text-slate-500">
-                        {d.group} · {names[d.teacher]}
-                        {d.room ? ` · Room ${d.room}` : ""}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {edit && l && (
-                  <div className="w-32 shrink-0">
-                    <CustomSelect
-                      ariaLabel={"Move period " + (i + 1)}
-                      value={String(slot)}
-                      size="sm"
-                      align="right"
-                      options={slotOptions}
-                      onChange={(val) => {
-                        const dest = Number(val);
-                        const other = lessons.find(
-                          (x) =>
-                            x.slot === dest &&
-                            p.duties[x.duty].group === d?.group
-                        );
-                        edit({
-                          plan: p,
-                          lessons: lessons.map((x) =>
-                            x === l
-                              ? { ...x, slot: dest }
-                              : x === other
-                                ? { ...x, slot }
-                                : x
-                          ),
-                        });
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 export default function SchoolTimetable({
   student = false,
@@ -479,8 +282,9 @@ export default function SchoolTimetable({
 
       {/* Admin Timetable Builder */}
       {data?.admin && plan && (
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-          <fieldset disabled={busy} className="min-w-0 space-y-4">
+        <details open={!week} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+          <summary className="cursor-pointer text-sm font-bold text-[#0F2942]">Schedule settings &amp; class assignments</summary>
+          <fieldset disabled={busy} className="mt-4 min-w-0 space-y-4">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {(
                 [
@@ -635,7 +439,7 @@ export default function SchoolTimetable({
               )}
             </div>
           </fieldset>
-        </div>
+        </details>
       )}
 
       {/* Status Message Banner */}
@@ -668,7 +472,7 @@ export default function SchoolTimetable({
                 Private Draft Preview
               </h2>
               <p className="text-[11px] text-slate-500">
-                Swap any period below before publishing to the school.
+                Select a lesson to move or swap it before publishing.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -692,7 +496,9 @@ export default function SchoolTimetable({
               </button>
             </div>
           </div>
-          <Viewer
+          <TimetableGrid
+            session={data.session}
+            student={student}
             week={week}
             names={data.names}
             monitor
@@ -752,7 +558,9 @@ export default function SchoolTimetable({
             </aside>
           )}
 
-          <Viewer
+          <TimetableGrid
+            session={data.session}
+            student={student}
             week={data.published}
             names={data.names}
             monitor={data.monitor}
