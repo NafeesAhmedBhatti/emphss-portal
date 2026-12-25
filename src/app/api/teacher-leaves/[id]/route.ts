@@ -39,7 +39,10 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
   const status = String(body.status || "").trim();
   const reviewNote = String(body.reviewNote || "").trim().slice(0, 300);
 

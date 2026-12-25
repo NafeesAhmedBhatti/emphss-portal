@@ -37,7 +37,10 @@ export async function PATCH(
   if(!existing)return privateJson({error:"Entry not found."},{status:404});
   if(existing.source==="FEE_REGISTER"||existing.feePaymentId)
     return privateJson({error:"Use the fee register to reverse this receipt."},{status:409});
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return privateJson({ error: "Invalid JSON body." }, { status: 400 });
+  }
 
   const amount = Number(body.amount);
   const category = String(body.category || "").trim();

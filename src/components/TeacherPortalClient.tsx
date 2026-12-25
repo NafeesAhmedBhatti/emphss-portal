@@ -279,6 +279,7 @@ export interface TeacherStudentLookupItem {
   fatherName: string;
   motherName: string;
   currentClass: string;
+  academicYear?: string;
   gender: string;
   dateOfBirth?: string;
   mobileNumber: string;
@@ -3841,7 +3842,7 @@ export function TeacherPortalClient({
                               dateOfBirth: s.dateOfBirth || "",
                               currentClass: s.currentClass,
                               rollNumber: s.rollNumber,
-                              academicYear: "2026-27",
+                              academicYear: s.academicYear || "2026-27",
                               address: s.address || "",
                               photoData: s.photoData ?? null,
                             })

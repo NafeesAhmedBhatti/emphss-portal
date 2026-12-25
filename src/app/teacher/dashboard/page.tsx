@@ -45,6 +45,7 @@ export default async function TeacherDashboardPage({
             gender: true,
             dateOfBirth: true,
             mobileNumber: true,
+            academicYear: true,
             subjects: true,
             address: true,
             transportMode: true,

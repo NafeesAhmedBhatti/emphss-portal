@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v151 (Class 9th/10th Auto-All Collision Guard + Cache/Push/Held-Back Roll Fixes)
-const SW_VERSION = "emphss-pwa-v151";
-const STATIC_CACHE = "emphss-static-v151";
+// EMPHSS Official PWA & Push Service Worker — Version v152 (Full-Site Audit Fixes: Quiz /student Link, CSRF & Cache-Control Hardening, Dynamic Cert Session, Safe JSON Guards)
+const SW_VERSION = "emphss-pwa-v152";
+const STATIC_CACHE = "emphss-static-v152";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

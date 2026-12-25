@@ -78,7 +78,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return privateJson({ error: "Invalid JSON body." }, { status: 400 });
+  }
   const entryType = String(body.entryType || "").toUpperCase();
   const category = String(body.category || "").trim();
   const amount = Number(body.amount);

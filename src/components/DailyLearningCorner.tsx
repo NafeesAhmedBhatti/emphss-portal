@@ -1328,7 +1328,7 @@ export function DailyLearningCorner() {
                     Sign in to your Student ID to save your points &amp; appear on the Leaderboard!
                   </span>
                   <Link
-                    href="/student-corner"
+                    href="/student"
                     className="shrink-0 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
                   >
                     Student Login →
@@ -1360,22 +1360,6 @@ export function DailyLearningCorner() {
                 <strong className="text-amber-700">Example:</strong> &ldquo;
                 {todayWord.example}&rdquo;
               </p>
-              {guestSaveHint && !isLoggedInStudent && (
-                <div
-                  dir="ltr"
-                  className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-950"
-                >
-                  <span>
-                    Sign in to your Student ID to save your points &amp; appear on the Leaderboard!
-                  </span>
-                  <Link
-                    href="/student-corner"
-                    className="shrink-0 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
-                  >
-                    Student Login →
-                  </Link>
-                </div>
-              )}
             </div>
           )}
 
@@ -1393,22 +1377,6 @@ export function DailyLearningCorner() {
               <p className="font-heading mt-3 text-base leading-relaxed font-extrabold text-[#0F2942] sm:text-lg">
                 {todayFact.fact}
               </p>
-              {guestSaveHint && !isLoggedInStudent && (
-                <div
-                  dir="ltr"
-                  className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-950"
-                >
-                  <span>
-                    Sign in to your Student ID to save your points &amp; appear on the Leaderboard!
-                  </span>
-                  <Link
-                    href="/student-corner"
-                    className="shrink-0 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
-                  >
-                    Student Login →
-                  </Link>
-                </div>
-              )}
             </div>
           )}
 

@@ -109,7 +109,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Teacher account not found." }, { status: 404 });
   }
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
   const leaveType = String(body.leaveType || "Casual Leave").trim();
   const fromDate = String(body.fromDate || "").trim();
   const toDate = String(body.toDate || fromDate).trim();

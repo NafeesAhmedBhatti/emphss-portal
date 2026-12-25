@@ -1,7 +1,7 @@
 import { revalidateTag, unstable_cache } from "next/cache";
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getStudentSession } from "@/lib/auth";
+import { privateJson, verifySameOrigin } from "@/lib/http";
 import { ensureCurrentQuizWeek } from "@/lib/quiz-weekly";
 
 export const dynamic = "force-dynamic";
@@ -81,7 +81,7 @@ export async function GET() {
     }
   }
 
-  return NextResponse.json({
+  return privateJson({
     leaderboard: topPlayers,
     lastWeekWinners: weekly.lastWeekWinners,
     weekKey: weekly.weekKey,
@@ -93,10 +93,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
   await ensureCurrentQuizWeek();
   const stuSession = await getStudentSession();
   if (!stuSession?.studentId) {
-    return NextResponse.json({ saved: false, reason: "guest" });
+    return privateJson({ saved: false, reason: "guest" });
   }
 
   const body = await request.json().catch(() => ({}));
@@ -113,7 +116,7 @@ export async function POST(request: Request) {
   });
 
   if (!student) {
-    return NextResponse.json({ saved: false, reason: "not_found" });
+    return privateJson({ saved: false, reason: "not_found" });
   }
 
   const pointsDelta = isCorrect ? 10 : 0;
@@ -148,5 +151,5 @@ export async function POST(request: Request) {
   });
 
   revalidateTag("quiz-leaderboard", { expire: 0 });
-  return NextResponse.json({ saved: true, myScore: updated });
+  return privateJson({ saved: true, myScore: updated });
 }

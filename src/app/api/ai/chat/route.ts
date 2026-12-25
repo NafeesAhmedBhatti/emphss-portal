@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getProactiveAlert, resolveAiIdentity } from "@/lib/ai/tools";
 import { processAiMessage, type ChatTurn } from "@/lib/ai/engine";
 import type { AiLanguage, AiRole } from "@/lib/ai/knowledge";
@@ -71,7 +72,7 @@ export async function GET(request: Request) {
   ]);
   const proactiveAlert = await getProactiveAlert(identity);
 
-  return NextResponse.json({
+  return privateJson({
     enabled: settings?.enabled ?? true,
     voiceEnabled: settings?.voiceEnabled ?? true,
     role: identity.role,
@@ -82,6 +83,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
   const startedAt = Date.now();
 
   let body: {
