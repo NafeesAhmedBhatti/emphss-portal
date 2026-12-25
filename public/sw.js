@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v146 (Zero-Scrollbar Seamless Sidebar + Independent 2-Column Staff Directory)
-const SW_VERSION = "emphss-pwa-v146";
-const STATIC_CACHE = "emphss-static-v146";
+// EMPHSS Official PWA & Push Service Worker — Version v147 (Comfortable Executive Nav Item Size with Zero-Scrollbar Seamless Cutout Sidebar)
+const SW_VERSION = "emphss-pwa-v147";
+const STATIC_CACHE = "emphss-static-v147";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

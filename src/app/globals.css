@@ -76,8 +76,8 @@
   position: relative;
   background-color: #f8fafc;
   color: #0f2942;
-  border-top-left-radius: 0.9rem;
-  border-bottom-left-radius: 0.9rem;
+  border-top-left-radius: 1rem;
+  border-bottom-left-radius: 1rem;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
@@ -86,20 +86,20 @@
   content: "";
   position: absolute;
   right: 0;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   background: transparent;
   pointer-events: none;
 }
 .admin-nav-cutout::before {
-  top: -14px;
-  border-bottom-right-radius: 14px;
-  box-shadow: 5px 5px 0 5px #f8fafc;
+  top: -16px;
+  border-bottom-right-radius: 16px;
+  box-shadow: 6px 6px 0 6px #f8fafc;
 }
 .admin-nav-cutout::after {
-  bottom: -14px;
-  border-top-right-radius: 14px;
-  box-shadow: 5px -5px 0 5px #f8fafc;
+  bottom: -16px;
+  border-top-right-radius: 16px;
+  box-shadow: 6px -6px 0 6px #f8fafc;
 }
 
 /* ---------- Hero Animations ---------- */

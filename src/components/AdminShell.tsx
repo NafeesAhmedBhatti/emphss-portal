@@ -542,15 +542,15 @@ export function AdminShell({
         onClose={() => setDrawerStudentId(null)}
       />
 
-      {/* Full-Width Edge-to-Edge Admin Layout (Zero-Scrollbar Seamless Cutout Glassy Sidebar + #F8FAFC Canvas) */}
+      {/* Full-Width Edge-to-Edge Admin Layout (Zero-Scrollbar Executive Cutout Glassy Sidebar + #F8FAFC Canvas) */}
       <div className="flex w-full items-start">
-        <aside className="no-scrollbar sticky top-[65px] hidden h-[calc(100vh-65px)] w-58 shrink-0 flex-col justify-between overflow-x-hidden overflow-y-auto bg-gradient-to-b from-[#0F2942] via-[#0C2238] to-[#081726] py-3.5 pl-2.5 pr-0 text-white md:flex">
+        <aside className="no-scrollbar sticky top-[65px] hidden h-[calc(100vh-65px)] w-62 shrink-0 flex-col justify-between overflow-x-hidden overflow-y-auto bg-gradient-to-b from-[#0F2942] via-[#0C2238] to-[#081726] py-5 pl-3 pr-0 text-white md:flex">
           <nav
             ref={sidebarNavRef}
             onMouseLeave={() =>
               setHoverIndicator((prev) => ({ ...prev, visible: false }))
             }
-            className="relative space-y-2.5"
+            className="relative space-y-4"
           >
             {/* Reel-Style Glassy Sliding Magnetic Hover Pill */}
             <div
@@ -562,11 +562,11 @@ export function AdminShell({
                 transition:
                   "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms ease, opacity 180ms ease",
               }}
-              className="pointer-events-none absolute left-0 right-2.5 top-0 z-0 rounded-xl border-l-[3px] border-amber-400 bg-white/[0.11] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-6px_rgba(0,0,0,0.35)] backdrop-blur-md"
+              className="pointer-events-none absolute left-0 right-3 top-0 z-0 rounded-xl border-l-[3px] border-amber-400 bg-white/[0.11] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-6px_rgba(0,0,0,0.35)] backdrop-blur-md"
             />
             {NAV_GROUPS.map((group) => (
-              <div key={group.title} className="relative z-10 space-y-0.5">
-                <p className="mb-1 px-3 text-[9.5px] font-extrabold tracking-widest text-slate-400/85 uppercase">
+              <div key={group.title} className="relative z-10 space-y-1">
+                <p className="mb-1.5 px-3.5 text-[10px] font-extrabold tracking-widest text-slate-400/90 uppercase">
                   {group.title}
                 </p>
                 {group.items.map((item) => {
@@ -596,14 +596,14 @@ export function AdminShell({
                         setShowDeveloperProfile(false);
                         setMobileMenuOpen(false);
                       }}
-                      className={`group relative flex items-center gap-2.5 pl-3 text-[12.5px] font-bold transition-colors duration-200 ${
+                      className={`group relative flex items-center gap-3 py-2.5 pl-3.5 text-[13.5px] font-bold transition-colors duration-200 ${
                         active
-                          ? "admin-nav-cutout z-20 py-2 pr-3.5 font-extrabold text-[#0F2942]"
-                          : "mr-2.5 rounded-xl py-1.5 pr-2.5 text-slate-200/90 hover:text-white active:scale-[0.98]"
+                          ? "admin-nav-cutout z-20 pr-4 font-extrabold text-[#0F2942]"
+                          : "mr-3 rounded-xl pr-3 text-slate-200/90 hover:text-white active:scale-[0.98]"
                       }`}
                     >
                       <Icon
-                        className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                        className={`h-[18px] w-[18px] shrink-0 transition-transform duration-200 ${
                           active
                             ? "text-amber-600"
                             : "text-slate-400 group-hover:scale-110 group-hover:text-amber-300"
@@ -623,13 +623,13 @@ export function AdminShell({
             ))}
           </nav>
 
-          <div className="mt-4 mr-2.5 border-t border-white/10 pt-2.5">
+          <div className="mt-5 mr-3 border-t border-white/10 pt-3">
             <Link
               href="/"
               target="_blank"
-              className="flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-300 transition-colors hover:bg-white/10 hover:text-amber-300"
+              className="flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-[13px] font-bold text-slate-300 transition-colors hover:bg-white/10 hover:text-amber-300"
             >
-              <ArrowUpRight className="h-3.5 w-3.5 text-amber-400" />
+              <ArrowUpRight className="h-4 w-4 text-amber-400" />
               <span>Open Public Site</span>
             </Link>
           </div>
