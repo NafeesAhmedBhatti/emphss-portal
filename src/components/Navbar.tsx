@@ -19,7 +19,12 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { saveDeviceStudent, savedStudentToken, clearDeviceStudent } from "@/lib/student-device";
+import {
+  clearDeviceStudent,
+  resolveStudentToken,
+  saveDeviceStudent,
+  savedStudentToken,
+} from "@/lib/student-device";
 import { cachedFetchJson } from "@/lib/client-fetch";
 import { NotificationBellButton } from "@/components/NotificationCenter";
 
@@ -101,35 +106,34 @@ export function Navbar() {
     }
 
     function loadStudentBadge() {
-      const savedToken = savedStudentToken();
-      // A persistent cookie may exist even when the browser has cleared local storage.
-      if (!savedToken && location.pathname !== "/" && location.pathname !== "/student") return;
+      void (async () => {
+        const savedToken = await resolveStudentToken();
+        // A persistent cookie may exist even when the browser has cleared local storage.
+        if (!savedToken && location.pathname !== "/" && location.pathname !== "/student") return;
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      cachedFetchJson<any>("/api/students/me", {
-        ttlMs: 0,
-        headers: savedToken
-          ? { "x-emphss-student-token": savedToken }
-          : undefined,
-      })
-        .then((data) => {
-          if (!mounted || !data) return;
-          if (savedToken !== savedStudentToken()) return;
-          if (data.student) {
-            saveDeviceStudent(data.student, data.studentToken);
-            setActiveStudent({
-              referenceId: data.student.referenceId,
-              studentName: data.student.studentName,
-              photoData: data.student.photoData,
-            });
-          } else {
-            if (typeof window !== "undefined") {
-              window.localStorage.removeItem("emphss_has_student");
-            }
-            setActiveStudent(null);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const data = await cachedFetchJson<any>("/api/students/me", {
+          ttlMs: 0,
+          headers: savedToken
+            ? { "x-emphss-student-token": savedToken }
+            : undefined,
+        }).catch(() => null);
+        if (!mounted || !data) return;
+        if (savedToken !== savedStudentToken()) return;
+        if (data.student) {
+          saveDeviceStudent(data.student, data.studentToken);
+          setActiveStudent({
+            referenceId: data.student.referenceId,
+            studentName: data.student.studentName,
+            photoData: data.student.photoData,
+          });
+        } else {
+          if (typeof window !== "undefined") {
+            window.localStorage.removeItem("emphss_has_student");
           }
-        })
-        .catch(() => {});
+          setActiveStudent(null);
+        }
+      })();
     }
     loadStudentBadge();
     window.addEventListener("emphss-student-auth", loadStudentBadge);
@@ -166,7 +170,10 @@ export function Navbar() {
   };
 
   async function handleStudentSignOutFromNavbar() {
-    const response = await fetch("/api/students/lookup", { method: "DELETE" }).catch(() => null);
+    const response = await fetch("/api/students/lookup", {
+      method: "DELETE",
+      credentials: "include",
+    }).catch(() => null);
     if (!response?.ok) { window.alert("Could not sign out. Please reconnect and retry."); return; }
     clearDeviceStudent();
     setActiveStudent(null);

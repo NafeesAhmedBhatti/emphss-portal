@@ -46,6 +46,7 @@ export async function cachedFetchJson<T = unknown>(
     try {
       const res = await fetch(url, {
         cache: "no-store",
+        credentials: "include",
         headers: options?.headers,
       });
       if (!res.ok) return null;

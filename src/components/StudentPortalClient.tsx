@@ -2,10 +2,16 @@
 import SchoolTimetable from "@/components/SchoolTimetable";
 import { enabled } from "@/lib/timetable";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useEffectEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { clearDeviceStudent, savedStudentToken, saveDeviceStudent } from "@/lib/student-device";
+import {
+  clearDeviceStudent,
+  isIosInAppBrowser,
+  resolveStudentToken,
+  savedStudentToken,
+  saveDeviceStudent,
+} from "@/lib/student-device";
 import { cachedFetchJson, invalidateClientFetchCache } from "@/lib/client-fetch";
 import {
   AlertCircle,
@@ -161,7 +167,12 @@ export function StudentPortalClient({
   const [error, setError] = useState("");
   const [student, setStudent] = useState<StudentProfile | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
+  const [iosInAppTip, setIosInAppTip] = useState(false);
   const [sessionSettings, setSessionSettings] = useState<{currentSession:string; feeCardOpen:boolean} | null>(null);
+
+  useEffect(() => {
+    setIosInAppTip(isIosInAppBrowser());
+  }, []);
 
   function persistStudentLocally(profile: StudentProfile, token?: string | null) {
     saveDeviceStudent(profile, token);
@@ -175,7 +186,7 @@ export function StudentPortalClient({
   const [reason, setReason] = useState("");
   const [submittingCorr, setSubmittingCorr] = useState(false);
   const [corrMsg, setCorrMsg] = useState<{ text: string; ok: boolean } | null>(null);
-  const [corrections, setCorrections] = useState<CorrectionReqItem[]>([]);
+  const [, setCorrections] = useState<CorrectionReqItem[]>([]);
   const [deletedNotice, setDeletedNotice] = useState<DeletedNoticeInfo | null>(
     null
   );
@@ -197,15 +208,24 @@ export function StudentPortalClient({
   async function refreshStudentStatus(silent = false) {
     if (!silent) setCheckingApproval(true);
     try {
+      const tok = await resolveStudentToken();
+      const headers: Record<string, string> = tok
+        ? { "x-emphss-student-token": tok }
+        : {};
       const res = await fetch("/api/students/me", {
         cache: "no-store",
-        headers: getStudentAuthHeaders(),
+        credentials: "include",
+        headers,
       });
       if (!res.ok) return;
       const data = await res.json();
       if (!data.student && !data.deletedNotice && !data.graduatedNotice) {
-        clearDeviceStudent();
-        setStudent(null);
+        // NEVER kick out an already signed-in student during a silent iOS background wake-up!
+        // Only clear when there is no active in-memory student AND no token recovered.
+        if (!silent && !tok) {
+          clearDeviceStudent();
+          setStudent(null);
+        }
         return;
       }
       if (data.settings) setSessionSettings(data.settings);
@@ -220,20 +240,11 @@ export function StudentPortalClient({
       } else if (data.graduatedNotice) {
         setStudent(null);
         setGraduatedNotice(data.graduatedNotice);
-        if (typeof window !== "undefined") {
-          window.localStorage.removeItem("emphss_has_student");
-          window.localStorage.removeItem("emphss_student_profile");
-          window.localStorage.removeItem("emphss_student_token");
-          window.dispatchEvent(new Event("emphss-student-auth"));
-        }
+        clearDeviceStudent();
       } else if (data.deletedNotice) {
         setStudent(null);
         setDeletedNotice(data.deletedNotice);
-        if (typeof window !== "undefined") {
-          window.localStorage.removeItem("emphss_has_student");
-          window.localStorage.removeItem("emphss_student_profile");
-          window.dispatchEvent(new Event("emphss-student-auth"));
-        }
+        clearDeviceStudent();
       }
     } catch {
       // ignore transient network errors during background poll
@@ -243,6 +254,7 @@ export function StudentPortalClient({
   }
 
   useEffect(() => {
+    const timer=window.setTimeout(()=>{
     if (fixedMode) {
       setActiveStudentTab(fixedMode);
       return;
@@ -263,6 +275,8 @@ export function StudentPortalClient({
     } else if (tabParam === "idcard" || tabParam === "stream") {
       setActiveStudentTab("idcard");
     }
+    },0);
+    return ()=>window.clearTimeout(timer);
   }, [searchParams, fixedMode]);
 
   // Instant notification "View" tab switch even when student is ALREADY on /student!
@@ -296,16 +310,38 @@ export function StudentPortalClient({
 
   useEffect(() => {
     let active = true;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    cachedFetchJson<any>("/api/students/me", {
-      ttlMs: 0,
-      headers: getStudentAuthHeaders(),
-    })
-      .then((data) => {
+    (async () => {
+      try {
+        const tok = await resolveStudentToken();
+        const headers: Record<string, string> = tok
+          ? { "x-emphss-student-token": tok }
+          : {};
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let data = await cachedFetchJson<any>("/api/students/me", {
+          ttlMs: 0,
+          force: true,
+          headers,
+        });
+        // If we had a saved token but got an empty response (e.g. iOS wake-up race), retry once directly
+        if (active && tok && data && !data.student && !data.graduatedNotice && !data.deletedNotice) {
+          const retryRes = await fetch("/api/students/me", {
+            cache: "no-store",
+            credentials: "include",
+            headers,
+          }).catch(() => null);
+          if (retryRes?.ok) {
+            data = await retryRes.json().catch(() => data);
+          }
+        }
         if (!active) return;
-        if (!data) { setConnectionLost(true); return; }
+        if (!data) {
+          setConnectionLost(true);
+          return;
+        }
         if (data.settings) setSessionSettings(data.settings);
-        if (!data.student && !data.graduatedNotice && !data.deletedNotice) clearDeviceStudent();
+        if (!data.student && !data.graduatedNotice && !data.deletedNotice) {
+          clearDeviceStudent();
+        }
         if (data.student) {
           persistStudentLocally(data.student, data.studentToken);
           setStudent(data.student);
@@ -317,45 +353,36 @@ export function StudentPortalClient({
         } else if (data.graduatedNotice) {
           setStudent(null);
           setGraduatedNotice(data.graduatedNotice);
-          if (typeof window !== "undefined") {
-            window.localStorage.removeItem("emphss_has_student");
-            window.localStorage.removeItem("emphss_student_profile");
-            window.localStorage.removeItem("emphss_student_token");
-            window.dispatchEvent(new Event("emphss-student-auth"));
-          }
+          clearDeviceStudent();
         } else if (data.deletedNotice) {
           setStudent(null);
           setDeletedNotice(data.deletedNotice);
-          if (typeof window !== "undefined") {
-            window.localStorage.removeItem("emphss_has_student");
-            window.localStorage.removeItem("emphss_student_profile");
-            window.dispatchEvent(new Event("emphss-student-auth"));
-          }
+          clearDeviceStudent();
         }
-      })
-      .catch(() => {
+      } catch {
         if (active) setConnectionLost(true);
-      })
-      .finally(() => {
+      } finally {
         if (active) setInitializing(false);
-      });
+      }
+    })();
     return () => {
       active = false;
     };
   }, []);
 
+  const refreshOnReturn=useEffectEvent(()=>void refreshStudentStatus(true));
   // Auto-check approval status every 60 seconds while a student's ID card is
   // Pending. Hidden tabs stay paused; returning to the tab checks immediately.
   useEffect(() => {
     if (!student) return;
     const timer = window.setInterval(() => {
       if (student.status === "Pending" && document.visibilityState === "visible") {
-        refreshStudentStatus(true);
+        refreshOnReturn();
       }
     }, 60_000);
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        refreshStudentStatus(true);
+        refreshOnReturn();
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -373,6 +400,7 @@ export function StudentPortalClient({
     try {
       const res = await fetch("/api/students/lookup", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lookupMode,
@@ -418,7 +446,10 @@ export function StudentPortalClient({
   }
 
   async function handleLogoutStudent() {
-    const response = await fetch("/api/students/lookup", { method: "DELETE" }).catch(() => null);
+    const response = await fetch("/api/students/lookup", {
+      method: "DELETE",
+      credentials: "include",
+    }).catch(() => null);
     if (!response?.ok) { window.alert("Could not sign out. Please reconnect and retry."); return; }
     clearDeviceStudent();
     setStudent(null);
@@ -628,7 +659,7 @@ export function StudentPortalClient({
         hint: "Official digital card",
         icon: CreditCard,
       },
-      ...(attendanceOpen
+      ...(attendanceOpen && visible
         ? [
             {
               id: "attendance" as const,
@@ -709,7 +740,7 @@ export function StudentPortalClient({
                   {student.studentName}
                 </h1>
                 <p className="text-[11px] font-medium text-slate-300">
-                  Session {student.academicYear}
+                  Session {sessionSettings?.currentSession || student.academicYear}
                   {student.transportMode === "School Transport" && student.vehicleRoute
                     ? ` • Bus: ${student.vehicleRoute}`
                     : " • Local"}
@@ -1098,8 +1129,8 @@ export function StudentPortalClient({
           </div>
         ) : (
           <>
-            {activeStudentTab === "timetable" && visible ? <SchoolTimetable student/> : activeStudentTab === "attendance" ? (
-              <StudentAttendancePanel />
+            {activeStudentTab === "timetable" && visible ? <SchoolTimetable key={student.referenceId+"-"+sessionSettings?.currentSession} student/> : activeStudentTab === "attendance" ? (
+              <StudentAttendancePanel key={student.referenceId+"-"+sessionSettings?.currentSession} />
             ) : activeStudentTab === "homework" ? (
               <StudentHomeworkPanel />
             ) : activeStudentTab === "result" ? (
@@ -1141,9 +1172,9 @@ export function StudentPortalClient({
                 </div>
 
                 {resultSubTab === "marks" ? (
-                  <StudentReportCard referenceId={student.referenceId} />
+                  <StudentReportCard key={student.referenceId+"-"+sessionSettings?.currentSession} referenceId={student.referenceId} />
                 ) : (
-                  <StudentProgressGraph
+                  <StudentProgressGraph key={student.referenceId+"-"+sessionSettings?.currentSession}
                     referenceId={student.referenceId}
                     studentName={student.studentName}
                     studentClass={student.currentClass}
@@ -1153,7 +1184,7 @@ export function StudentPortalClient({
               </div>
             ) : activeStudentTab === "fees" ? (
               (sessionSettings?.feeCardOpen ?? feeCardOpen) ? (
-                <StudentDigitalFeeCard />
+                <StudentDigitalFeeCard key={student.referenceId+"-"+sessionSettings?.currentSession} />
               ) : (
                 <div className="rounded-3xl border border-amber-200 bg-white p-6 text-center shadow-xs sm:p-8">
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
@@ -1186,7 +1217,7 @@ export function StudentPortalClient({
                     primaryBadge: `Class: ${student.currentClass}${
                       student.rollNumber ? ` • Roll No: ${student.rollNumber}` : ""
                     }`,
-                    sessionOrRole: `Session ${student.academicYear}`,
+                    sessionOrRole: `Session ${sessionSettings?.currentSession || student.academicYear}`,
                     fields: [
                       { label: "Father's Name", value: student.fatherName },
                       { label: "Mother's Name", value: student.motherName },
@@ -1250,6 +1281,14 @@ export function StudentPortalClient({
             <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
               <span>{error}</span>
+            </div>
+          )}
+
+          {iosInAppTip && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[11px] leading-snug font-semibold text-amber-950">
+              <strong>iPhone Tip:</strong> Tap the Safari / Compass icon to open in{" "}
+              <strong>Safari</strong> (not WhatsApp/Instagram) so your Student ID stays
+              permanently signed in.
             </div>
           )}
 

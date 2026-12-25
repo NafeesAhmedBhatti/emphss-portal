@@ -33,6 +33,7 @@ export async function GET() {
       secure: false,
       path: "/",
       maxAge: 60 * 60 * 24 * 365,
+      expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
     });
     return response;
   }
@@ -81,6 +82,7 @@ export async function GET() {
       secure: process.env.NODE_ENV === "production",
       path: "/",
       maxAge: 0,
+      expires: new Date(0),
     });
     return response;
   }
@@ -100,13 +102,14 @@ export async function GET() {
     corrections,
   });
 
-  // Always refresh the 365-day cookie so returning students stay permanently signed in
+  // Always refresh the 365-day cookie with BOTH Max-Age and Expires so iPhone Safari & iOS PWA stay permanently signed in
   response.cookies.set(STUDENT_COOKIE_NAME, refreshedToken, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
+    expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
   });
 
   return response;

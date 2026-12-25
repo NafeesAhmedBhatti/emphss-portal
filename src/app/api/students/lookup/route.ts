@@ -445,12 +445,14 @@ export async function POST(request: Request) {
       student: safeStudent, settings,
       studentToken: token,
     });
+    const cookieExpires = new Date(Date.now() + 1000 * 60 * 60 * 24 * 365);
     response.cookies.set(STUDENT_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
       path: "/",
       maxAge: 60 * 60 * 24 * 365,
+      expires: cookieExpires,
     });
     return response;
   } catch (error) {
@@ -474,6 +476,7 @@ export async function DELETE(request: Request) {
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 0,
+    expires: new Date(0),
   });
   return response;
 }
