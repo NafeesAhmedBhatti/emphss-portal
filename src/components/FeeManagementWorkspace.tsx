@@ -23,6 +23,12 @@ import { AdmissionDeskPanel } from "@/components/AdmissionDeskPanel";
 import { StudentFeeSetupPanel } from "@/components/StudentFeeSetupPanel";
 import { ReadOnlyFeeOverview } from "@/components/ReadOnlyFeeOverview";
 import { CustomSelect } from "@/components/CustomSelect";
+import { RoyalDatePicker } from "@/components/RoyalDatePicker";
+import {
+  FeePaymentSuccessModal,
+  type FeeSuccessModalData,
+} from "@/components/FeePaymentSuccessModal";
+import { downloadFeeReceiptPng } from "@/lib/fee-receipt-image";
 import { CLASS_ORDER, formatDateDMY } from "@/lib/constants";
 
 function sortClassNames(names: string[]): string[] {
@@ -182,40 +188,25 @@ function Field({
   );
 }
 
-function downloadReceiptHtml(
+function downloadReceiptPng(
   p: PaymentRow,
   studentName: string,
   refId: string,
   cls: string
 ) {
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(p.receiptNo)}</title>
-  <style>body{font-family:Arial,sans-serif;padding:24px;max-width:520px;margin:0 auto;color:#0F2942}
-  .box{border:2px solid #0F2942;border-radius:12px;padding:20px}
-  h1{font-size:16px;margin:0} .sub{font-size:12px;color:#475569;margin-top:4px}
-  table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
-  td{padding:6px 0;border-bottom:1px solid #E2E8F0} td:last-child{text-align:right;font-weight:700}
-  .badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;background:${p.status === "REVERSED" ? "#FEE2E2;color:#991B1B" : "#DCFCE7;color:#166534"}}
-  </style></head><body><div class="box">
-  <h1>EMPHSS Bawli — Official Fee Receipt</h1>
-  <div class="sub">Receipt No: <strong>${escHtml(p.receiptNo)}</strong> &bull; <span class="badge">${escHtml(p.status)}</span></div>
-  <table>
-    <tr><td>Student Name</td><td>${escHtml(studentName)}</td></tr>
-    <tr><td>Student ID</td><td>${escHtml(refId)}</td></tr>
-    <tr><td>Class</td><td>${escHtml(cls)}</td></tr>
-    <tr><td>Billing Month</td><td>${escHtml(p.billingMonth)}</td></tr>
-    <tr><td>Payment Date</td><td>${escHtml(formatDateDMY(p.paymentDate))}</td></tr>
-    <tr><td>Payment Mode</td><td>${escHtml(p.paymentMode)}</td></tr>
-    <tr><td>Amount Paid</td><td>${fmt(p.amount)}</td></tr>
-    <tr><td>Recorded By</td><td>${escHtml(p.recordedBy)}</td></tr>
-    ${p.status === "REVERSED" ? `<tr><td>Reversal Reason</td><td>${escHtml(p.reversalReason || "")}</td></tr>` : ""}
-  </table></div></body></html>`;
-  const blob = new Blob([html], { type: "text/html" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${p.receiptNo}.html`;
-  a.click();
-  URL.revokeObjectURL(url);
+  void downloadFeeReceiptPng({
+    receiptNo: p.receiptNo,
+    studentName: studentName || p.studentName || "Student",
+    referenceId: refId || p.referenceId || "",
+    currentClass: cls || p.currentClass || "",
+    billingMonth: p.billingMonth,
+    paymentDate: p.paymentDate,
+    paymentMode: p.paymentMode,
+    amount: p.amount,
+    status: p.status,
+    recordedBy: p.recordedBy || "School Office",
+    reversalReason: p.reversalReason,
+  });
 }
 
 const FEE_SESSIONS = (() => {
@@ -265,6 +256,8 @@ export function FeeManagementWorkspace({
   const [reminderBusy, setReminderBusy] = useState<string | null>(null);
   const [actor, setActor] = useState<ActorInfo | null>(null);
   const [accessError, setAccessError] = useState("");
+  const [feeSuccessModal, setFeeSuccessModal] =
+    useState<FeeSuccessModalData | null>(null);
   const errorBannerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -495,13 +488,58 @@ export function FeeManagementWorkspace({
     }
     const count = typeof data.count === "number" ? data.count : 1;
     const concVal = Number(concessionAmount) || 0;
+    const paidVal = Number(payAmount) || 0;
+    const billedFor =
+      feeKind === "previous"
+        ? "PREVIOUS-BALANCE"
+        : selectedMonths.length > 1
+          ? `${selectedMonths.length} Months (${monthLabel(selectedMonths[0])} – ${monthLabel(selectedMonths[selectedMonths.length - 1])})`
+          : selectedMonths[0] || "";
+    const stuName = selectedSetupStudent?.studentName || data.payment?.studentName || "Student";
+    const stuRef = selectedSetupStudent?.referenceId || data.payment?.referenceId || "";
+    const stuCls = selectedSetupStudent?.currentClass || data.payment?.currentClass || "";
+
     setStatusBanner(
-      concVal > 0 && (Number(payAmount) || 0) === 0
+      concVal > 0 && paidVal === 0
         ? `School Concession of ${fmt(concVal)} applied — pending balance cleared!`
         : count > 1
-          ? `Payment confirmed for ${count} months (${fmt(Number(payAmount) || 0)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) — receipts & Budget updated!`
+          ? `Payment confirmed for ${count} months (${fmt(paidVal)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) — receipts & Budget updated!`
           : `Payment confirmed! Receipt ${data.payment.receiptNo} (${fmt(data.payment.amount)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
     );
+    setFeeSuccessModal({
+      title:
+        concVal > 0 && paidVal === 0
+          ? "Fee Concession Applied!"
+          : "Fee Collected!",
+      subtitle:
+        count > 1
+          ? `${count} monthly receipts confirmed & synced to Budget`
+          : "Payment recorded & synced to School Budget",
+      amount: paidVal > 0 ? (count > 1 ? paidVal : Number(data.payment?.amount ?? paidVal)) : 0,
+      concessionAmount: concVal,
+      studentName: stuName,
+      referenceId: stuRef,
+      currentClass: stuCls,
+      billingLabel: billedFor,
+      paymentMode: payMode,
+      paymentDate: payDate,
+      receiptNo: data.payment?.receiptNo || undefined,
+      receiptPayload:
+        paidVal > 0 && data.payment?.receiptNo
+          ? {
+              receiptNo: data.payment.receiptNo,
+              studentName: stuName,
+              referenceId: stuRef,
+              currentClass: stuCls,
+              billingMonth: data.payment.billingMonth || billedFor,
+              paymentDate: payDate,
+              paymentMode: payMode,
+              amount: Number(data.payment.amount ?? paidVal),
+              status: "CONFIRMED",
+              recordedBy: actor?.actorName || "School Office",
+            }
+          : null,
+    });
     setPayAmount("");
     setConcessionAmount("");
     setConcessionMonth("");
@@ -812,7 +850,7 @@ export function FeeManagementWorkspace({
                       <button
                         type="button"
                         onClick={() =>
-                          downloadReceiptHtml(
+                          downloadReceiptPng(
                             r,
                             parentCard.student.studentName,
                             parentCard.student.referenceId,
@@ -1230,12 +1268,10 @@ export function FeeManagementWorkspace({
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <Field label="Payment Date">
-                          <input
-                            type="date"
-                            required
+                          <RoyalDatePicker
+                            ariaLabel="Payment Date"
                             value={payDate}
-                            onChange={(e) => setPayDate(e.target.value)}
-                            className={INPUT_CLS}
+                            onChange={setPayDate}
                           />
                         </Field>
                         <Field label="Paid By">
@@ -1358,7 +1394,7 @@ export function FeeManagementWorkspace({
                           <button
                             type="button"
                             onClick={() =>
-                              downloadReceiptHtml(
+                              downloadReceiptPng(
                                 p,
                                 p.studentName || "",
                                 p.referenceId || "",
@@ -1882,6 +1918,10 @@ export function FeeManagementWorkspace({
             : "Select a demo staff or parent role above to test the Fee Management System locally."}
         </div>
       )}
+      <FeePaymentSuccessModal
+        data={feeSuccessModal}
+        onClose={() => setFeeSuccessModal(null)}
+      />
     </div>
   );
 }

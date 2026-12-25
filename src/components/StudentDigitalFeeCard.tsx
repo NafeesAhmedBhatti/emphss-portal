@@ -8,6 +8,7 @@ import {
   getCurrentAcademicSession,
   getSessionMonths,
 } from "@/lib/constants";
+import { downloadFeeReceiptPng } from "@/lib/fee-receipt-image";
 
 interface BillRow {
   id: string;
@@ -538,12 +539,19 @@ export function StudentDigitalFeeCard({
                 <button
                   type="button"
                   onClick={() =>
-                    void downloadReceiptJpg(
-                      r,
-                      data.student.studentName,
-                      data.student.referenceId,
-                      data.student.currentClass
-                    )
+                    void downloadFeeReceiptPng({
+                      receiptNo: r.receiptNo,
+                      studentName: data.student.studentName,
+                      referenceId: data.student.referenceId,
+                      currentClass: data.student.currentClass,
+                      billingMonth: r.billingMonth,
+                      paymentDate: r.paymentDate,
+                      paymentMode: r.paymentMode,
+                      amount: r.amount,
+                      status: r.status,
+                      recordedBy: r.recordedBy,
+                      reversalReason: r.reversalReason,
+                    })
                   }
                   className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-3 py-1.5 font-bold text-amber-300"
                 >

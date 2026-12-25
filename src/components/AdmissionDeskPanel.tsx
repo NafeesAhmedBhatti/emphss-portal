@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import { DobPicker } from "@/components/DobPicker";
+import { RoyalDatePicker } from "@/components/RoyalDatePicker";
+import {
+  FeePaymentSuccessModal,
+  type FeeSuccessModalData,
+} from "@/components/FeePaymentSuccessModal";
 import {
   CLASS_ORDER,
   GENDER_OPTIONS,
@@ -144,6 +149,8 @@ export function AdmissionDeskPanel({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [admissionSuccessModal, setAdmissionSuccessModal] =
+    useState<FeeSuccessModalData | null>(null);
 
   // Shared Fee & Session fields
   const [sessionYear, setSessionYear] = useState("2027-28");
@@ -397,6 +404,44 @@ export function AdmissionDeskPanel({
           ? `New Admission Saved! ${stu.studentName} (${stu.referenceId} • Class ${stu.currentClass})${rcpt}${m1Note} • Monthly Fee: ${fmt(rateTotal)}/mo. View all records in Admissions.`
           : `Re-Admission Saved! ${stu.studentName} (${stu.referenceId})${rcpt}${m1Note} • Monthly Fee: ${fmt(rateTotal)}/mo.`
       );
+      const totalCollectedNow =
+        (Number(data.payment?.amount) || 0) +
+        (Number(data.firstMonthPayment?.amount) || 0);
+      const primaryPayment = data.payment || data.firstMonthPayment || null;
+      setAdmissionSuccessModal({
+        title:
+          mode === "new"
+            ? "Admission & Fee Saved!"
+            : "Re-Admission & Fee Saved!",
+        subtitle: `Monthly Fee set to ${fmt(rateTotal)}/mo • Synced to Budget`,
+        amount: totalCollectedNow,
+        concessionAmount: Math.max(0, Math.round(Number(admissionConcession) || 0)),
+        studentName: stu.studentName,
+        referenceId: stu.referenceId,
+        currentClass: stu.currentClass,
+        billingLabel:
+          data.payment && data.firstMonthPayment
+            ? `Admission + ${selectedStartMonthLabel}`
+            : primaryPayment?.billingMonth || "ADMISSION-FEE",
+        paymentMode,
+        paymentDate,
+        receiptNo: primaryPayment?.receiptNo || undefined,
+        receiptPayload:
+          primaryPayment && primaryPayment.amount > 0
+            ? {
+                receiptNo: primaryPayment.receiptNo,
+                studentName: stu.studentName,
+                referenceId: stu.referenceId,
+                currentClass: stu.currentClass,
+                billingMonth: primaryPayment.billingMonth || "ADMISSION-FEE",
+                paymentDate,
+                paymentMode,
+                amount: Number(primaryPayment.amount),
+                status: "CONFIRMED",
+                recordedBy: primaryPayment.recordedBy || "School Office",
+              }
+            : null,
+      });
 
       setStudentName("");
       setFatherName("");
@@ -909,12 +954,12 @@ export function AdmissionDeskPanel({
                 />
               </DeskField>
               <DeskField label="Date">
-                <input
-                  type="date"
-                  required
+                <RoyalDatePicker
+                  size="sm"
+                  align="right"
+                  ariaLabel="Admission Payment Date"
                   value={paymentDate}
-                  onChange={(e) => setPaymentDate(e.target.value)}
-                  className={INPUT_CLS}
+                  onChange={setPaymentDate}
                 />
               </DeskField>
             </div>
@@ -947,6 +992,11 @@ export function AdmissionDeskPanel({
           </button>
         </div>
       </form>
+
+      <FeePaymentSuccessModal
+        data={admissionSuccessModal}
+        onClose={() => setAdmissionSuccessModal(null)}
+      />
     </div>
   );
 }
