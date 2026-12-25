@@ -983,9 +983,13 @@ export function AdmissionDeskPanel({
               <>
                 <IndianRupee className="h-4 w-4" />
                 <span>
-                  {mode === "new"
-                    ? "Save New Admission & Fee"
-                    : "Save Re-Admission & Fee"}
+                  {grandTotalToday > 0
+                    ? mode === "new"
+                      ? `Collect ${fmt(grandTotalToday)} & Confirm New Admission`
+                      : `Collect ${fmt(grandTotalToday)} & Confirm Re-Admission`
+                    : mode === "new"
+                      ? "Confirm New Admission"
+                      : "Confirm Re-Admission"}
                 </span>
               </>
             )}

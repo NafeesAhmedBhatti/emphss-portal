@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v136 (Crisp 300+ DPI PNG Fee Receipts, Royal EMPHSS Date Picker & Animated Green Checkmark Payment Confirmation)
-const SW_VERSION = "emphss-pwa-v136";
-const STATIC_CACHE = "emphss-static-v136";
+// EMPHSS Official PWA & Push Service Worker — Version v137 (Advanced Student Strength: New vs Re-Admission + Pending Old Students Tracking & Clear Collect Button)
+const SW_VERSION = "emphss-pwa-v137";
+const STATIC_CACHE = "emphss-static-v137";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

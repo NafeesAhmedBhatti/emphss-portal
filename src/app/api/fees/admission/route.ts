@@ -123,7 +123,7 @@ export async function GET() {
       fatherName: b.fatherNameSnapshot || stu?.fatherName || "",
       currentClass: b.classSnapshot,
       sessionYear: b.sessionYear,
-      isNewAdmission: b.isNewAdmission || Boolean(stu?.isNewAdmission),
+      isNewAdmission: Boolean(b.isNewAdmission),
       photoPending: stu ? !stu.photoData : true,
       admissionTotal: b.totalAmount,
       concessionAmount: b.concessionAmount || 0,
@@ -424,13 +424,13 @@ export async function POST(request: Request) {
     },
   });
 
-  // 2. Create/Update Admission Fee Bill + Record Payment Receipt + Sync School Budget
+  // 2. Always Create/Update Admission Fee Bill (even if ₹0 scholarship/waived so Re-Admissions & New Admissions ALWAYS count in Student Strength!)
   let paymentRecord = null;
   let billRecord = null;
   const effectiveAdmTotal =
     admissionTotal > 0 ? admissionTotal : admissionPaid + admissionConcession;
 
-  if (effectiveAdmTotal > 0) {
+  {
     let bill = await prisma.feeBill.findUnique({
       where: {
         studentId_billingMonth: {
@@ -454,7 +454,7 @@ export async function POST(request: Request) {
             admissionConcession > 0
               ? concessionNote || "Admission Concession"
               : null,
-          status: "UNPAID",
+          status: effectiveAdmTotal === 0 ? "PAID" : "UNPAID",
           studentNameSnapshot: targetStudent.studentName,
           fatherNameSnapshot: targetStudent.fatherName,
           referenceIdSnapshot: targetStudent.referenceId,
@@ -464,19 +464,30 @@ export async function POST(request: Request) {
         },
       });
     } else {
-      // Update bill total/session if re-admitting for a new session
-      const nextConc = (bill.concessionAmount || 0) + admissionConcession;
+      // Update bill total/session/type cleanly if re-admitting for a new session
+      const sameSession = bill.sessionYear === sessionYear;
+      const nextConc = sameSession
+        ? (bill.concessionAmount || 0) + admissionConcession
+        : admissionConcession;
       bill = await prisma.feeBill.update({
         where: { id: bill.id },
         data: {
           sessionYear,
-          totalAmount: Math.max(bill.totalAmount, effectiveAdmTotal),
-          tuitionAmount: Math.max(bill.tuitionAmount, effectiveAdmTotal),
+          totalAmount: sameSession
+            ? Math.max(bill.totalAmount, effectiveAdmTotal)
+            : effectiveAdmTotal,
+          tuitionAmount: sameSession
+            ? Math.max(bill.tuitionAmount, effectiveAdmTotal)
+            : effectiveAdmTotal,
           concessionAmount: nextConc,
           ...(admissionConcession > 0
             ? { concessionNote: concessionNote || bill.concessionNote || "Admission Concession" }
             : {}),
-          ...(mode === "new" ? { isNewAdmission: true } : {}),
+          isNewAdmission: mode === "new",
+          classSnapshot: targetStudent.currentClass,
+          studentNameSnapshot: targetStudent.studentName,
+          fatherNameSnapshot: targetStudent.fatherName,
+          referenceIdSnapshot: targetStudent.referenceId,
         },
       });
     }
@@ -527,13 +538,14 @@ export async function POST(request: Request) {
     const totalConfirmed =
       (
         await prisma.feePayment.aggregate({
-          where: { billId: bill.id, status: "CONFIRMED" },
+          where: { billId: bill.id, sessionYear, status: "CONFIRMED" },
           _sum: { amount: true },
         })
       )._sum.amount || 0;
     const netTarget = Math.max(0, bill.totalAmount - (bill.concessionAmount || 0));
     const finalStatus =
-      totalConfirmed >= netTarget && (netTarget > 0 || (bill.concessionAmount || 0) > 0)
+      effectiveAdmTotal === 0 ||
+      (totalConfirmed >= netTarget && (netTarget > 0 || (bill.concessionAmount || 0) > 0))
         ? "PAID"
         : totalConfirmed > 0
           ? "PARTIAL"

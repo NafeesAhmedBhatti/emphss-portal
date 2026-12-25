@@ -199,7 +199,7 @@ export async function GET() {
       fatherName: b.fatherNameSnapshot || stu?.fatherName || "",
       currentClass: b.classSnapshot,
       sessionYear: b.sessionYear,
-      isNewAdmission: b.isNewAdmission || Boolean(stu?.isNewAdmission),
+      isNewAdmission: Boolean(b.isNewAdmission),
       photoPending: stu ? !stu.photoData : true,
       admissionTotal: b.totalAmount,
       paidAmount,
