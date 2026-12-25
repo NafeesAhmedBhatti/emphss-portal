@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v139 (Clear Class 12th Exclusion Label on Student Strength Pending Card)
-const SW_VERSION = "emphss-pwa-v139";
-const STATIC_CACHE = "emphss-static-v139";
+// EMPHSS Official PWA & Push Service Worker — Version v140 (Live Remaining Old Balance Fix + Clean Separation of Student Strength vs Admissions Desk)
+const SW_VERSION = "emphss-pwa-v140";
+const STATIC_CACHE = "emphss-static-v140";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

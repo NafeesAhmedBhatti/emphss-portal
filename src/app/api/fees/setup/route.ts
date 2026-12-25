@@ -91,13 +91,45 @@ export async function GET(request: Request) {
   });
 
   const studentIds = students.map((s) => s.id);
-  const rates =
+  const [rates, prevBills, prevPayments] =
     studentIds.length > 0
-      ? await prisma.studentFeeRate.findMany({
-          where: { studentId: { in: studentIds } },
-          orderBy: [{ effectiveMonth: "desc" }, { createdAt: "desc" }],
-        })
-      : [];
+      ? await Promise.all([
+          prisma.studentFeeRate.findMany({
+            where: { studentId: { in: studentIds } },
+            orderBy: [{ effectiveMonth: "desc" }, { createdAt: "desc" }],
+          }),
+          prisma.feeBill.findMany({
+            where: {
+              studentId: { in: studentIds },
+              billingMonth: "PREVIOUS-BALANCE",
+            },
+            select: { studentId: true, concessionAmount: true },
+          }),
+          prisma.feePayment.findMany({
+            where: {
+              studentId: { in: studentIds },
+              billingMonth: "PREVIOUS-BALANCE",
+              status: "CONFIRMED",
+            },
+            select: { studentId: true, amount: true },
+          }),
+        ])
+      : [[], [], []];
+
+  const prevConcByStu = new Map<string, number>();
+  for (const pb of prevBills) {
+    prevConcByStu.set(
+      pb.studentId,
+      (prevConcByStu.get(pb.studentId) || 0) + (pb.concessionAmount || 0)
+    );
+  }
+  const prevPaidByStu = new Map<string, number>();
+  for (const pp of prevPayments) {
+    prevPaidByStu.set(
+      pp.studentId,
+      (prevPaidByStu.get(pp.studentId) || 0) + (pp.amount || 0)
+    );
+  }
 
   const ratesByStudent = new Map<string, typeof rates>();
   for (const r of rates) {
@@ -116,8 +148,15 @@ export async function GET(request: Request) {
     classes,
     students: students.map((s) => {
       const history = ratesByStudent.get(s.id) || [];
+      const openingPrev = s.previousBalance || 0;
+      const remainingPrev = Math.max(
+        0,
+        openingPrev - (prevConcByStu.get(s.id) || 0) - (prevPaidByStu.get(s.id) || 0)
+      );
       return {
         ...s,
+        openingPreviousBalance: openingPrev,
+        previousBalance: remainingPrev,
         effectiveRate: resolveEffectiveFeeRate(history, targetMonth),
         history: history.map((h) => ({
           id: h.id,

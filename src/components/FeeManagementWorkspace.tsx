@@ -1071,7 +1071,11 @@ export function FeeManagementWorkspace({
                             value={selectedStudentId}
                             onChange={(val) => {
                               setSelectedStudentId(val);
-                              suggestAmount(val, feeKind, selectedMonths);
+                              const chosen = setupStudents.find((s) => s.id === val);
+                              const nextKind =
+                                (chosen?.previousBalance ?? 0) > 0 ? feeKind : "current";
+                              if (nextKind !== feeKind) setFeeKind(nextKind);
+                              suggestAmount(val, nextKind, selectedMonths);
                             }}
                             placeholder="Choose student"
                             options={filteredPayStudents.map((s) => ({
@@ -1082,44 +1086,46 @@ export function FeeManagementWorkspace({
                           />
                         </Field>
 
-                        <Field label="3. Which fee?">
-                          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setFeeKind("current");
-                                suggestAmount(selectedStudentId, "current", selectedMonths);
-                              }}
-                              className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                feeKind === "current"
-                                  ? "bg-[#0F2942] text-amber-300"
-                                  : "text-slate-600 hover:bg-white"
-                              }`}
-                            >
-                              Session Fee
-                              <span className="block text-[10px] font-semibold opacity-80">
-                                Monthly
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setFeeKind("previous");
-                                suggestAmount(selectedStudentId, "previous", selectedMonths);
-                              }}
-                              className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                feeKind === "previous"
-                                  ? "bg-amber-500 text-[#0F2942]"
-                                  : "text-slate-600 hover:bg-white"
-                              }`}
-                            >
-                              Old Balance
-                              <span className="block text-[10px] font-semibold opacity-80">
-                                Arrears
-                              </span>
-                            </button>
-                          </div>
-                        </Field>
+                        {previousDue > 0 && (
+                          <Field label="3. Which fee?">
+                            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFeeKind("current");
+                                  suggestAmount(selectedStudentId, "current", selectedMonths);
+                                }}
+                                className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
+                                  feeKind === "current"
+                                    ? "bg-[#0F2942] text-amber-300"
+                                    : "text-slate-600 hover:bg-white"
+                                }`}
+                              >
+                                Session Fee
+                                <span className="block text-[10px] font-semibold opacity-80">
+                                  Monthly
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFeeKind("previous");
+                                  suggestAmount(selectedStudentId, "previous", selectedMonths);
+                                }}
+                                className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
+                                  feeKind === "previous"
+                                    ? "bg-amber-500 text-[#0F2942]"
+                                    : "text-slate-600 hover:bg-white"
+                                }`}
+                              >
+                                Old Balance
+                                <span className="block text-[10px] font-semibold opacity-80">
+                                  {fmt(previousDue)} Due
+                                </span>
+                              </button>
+                            </div>
+                          </Field>
+                        )}
 
                         {feeKind === "current" && (
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1209,7 +1215,11 @@ export function FeeManagementWorkspace({
                               {selectedSetupStudent.studentName} • Class{" "}
                               {selectedSetupStudent.currentClass}
                             </p>
-                            <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                            <div
+                              className={`mt-2 grid gap-2 text-center ${
+                                previousDue > 0 ? "grid-cols-3" : "grid-cols-2"
+                              }`}
+                            >
                               <div className="rounded-xl bg-white p-2">
                                 <p className="text-[10px] font-bold text-slate-500">Monthly</p>
                                 <p className="text-sm font-extrabold text-[#0F2942]">
@@ -1224,12 +1234,14 @@ export function FeeManagementWorkspace({
                                   {fmt(dueForSelectedMonths)}
                                 </p>
                               </div>
-                              <div className="rounded-xl bg-white p-2">
-                                <p className="text-[10px] font-bold text-rose-700">Old Balance</p>
-                                <p className="text-sm font-extrabold text-rose-700">
-                                  {fmt(previousDue)}
-                                </p>
-                              </div>
+                              {previousDue > 0 && (
+                                <div className="rounded-xl bg-white p-2">
+                                  <p className="text-[10px] font-bold text-rose-700">Old Balance</p>
+                                  <p className="text-sm font-extrabold text-rose-700">
+                                    {fmt(previousDue)}
+                                  </p>
+                                </div>
+                              )}
                             </div>
                             {monthlyRate <= 0 && feeKind === "current" && (
                               <p className="mt-2 text-[11px] font-semibold text-rose-700">

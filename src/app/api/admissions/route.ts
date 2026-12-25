@@ -11,7 +11,13 @@ import {
   isPrincipalRole,
 } from "@/lib/teacher-authz";
 import { isLocalFeeSandboxEnabled } from "@/lib/local-fee-sandbox";
+import { CLASS_ORDER, getAdmissionSessionForDate } from "@/lib/constants";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
+
+function isGraduating12th(cls: string): boolean {
+  const c = String(cls || "").trim();
+  return c === "12th" || c.startsWith("12th (");
+}
 
 export interface AdmissionEnquiryRecord {
   id: string;
@@ -115,26 +121,42 @@ export async function GET() {
     });
   }
 
-  const [rows, settings, admissionBills, admissionPayments] = await Promise.all([
-    prisma.admissionEnquiry.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 500,
-    }),
-    prisma.schoolSettings.findUnique({
-      where: { id: "main" },
-      select: { admissionsOpen: true },
-    }),
-    prisma.feeBill.findMany({
-      where: { billingMonth: "ADMISSION-FEE" },
-      orderBy: { createdAt: "desc" },
-      take: 200,
-    }),
-    prisma.feePayment.findMany({
-      where: { billingMonth: "ADMISSION-FEE", status: "CONFIRMED" },
-      orderBy: { createdAt: "desc" },
-      take: 250,
-    }),
-  ]);
+  const [rows, settings, admissionBills, admissionPayments, activeStudents] =
+    await Promise.all([
+      prisma.admissionEnquiry.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 500,
+      }),
+      prisma.schoolSettings.findUnique({
+        where: { id: "main" },
+        select: { admissionsOpen: true, currentSession: true },
+      }),
+      prisma.feeBill.findMany({
+        where: { billingMonth: "ADMISSION-FEE" },
+        orderBy: { createdAt: "desc" },
+        take: 400,
+      }),
+      prisma.feePayment.findMany({
+        where: { billingMonth: "ADMISSION-FEE", status: "CONFIRMED" },
+        orderBy: { createdAt: "desc" },
+        take: 500,
+      }),
+      prisma.student.findMany({
+        where: { status: "Active" },
+        select: {
+          id: true,
+          referenceId: true,
+          rollNumber: true,
+          studentName: true,
+          fatherName: true,
+          currentClass: true,
+          mobileNumber: true,
+          transportMode: true,
+          isNewAdmission: true,
+          academicYear: true,
+        },
+      }),
+    ]);
 
   const paidByBill = new Map<
     string,
@@ -229,9 +251,83 @@ export async function GET() {
     createdAt: r.createdAt.toISOString(),
   }));
 
+  // Compute Pending Old Students (Nursery–11th, excluding graduating 12th) for active admission session
+  const activeSchoolSess = settings?.currentSession || "2026-27";
+  const latestBillSess =
+    admissionBills
+      .map((b) => b.sessionYear)
+      .filter((s) => /^\d{4}-\d{2}$/.test(s))
+      .sort((a, b) => b.localeCompare(a))[0] || "";
+  const targetAdmSession =
+    latestBillSess || getAdmissionSessionForDate(activeSchoolSess);
+
+  const admittedInTargetIds = new Set<string>();
+  let reAdmittedInTarget = 0;
+  for (const b of admissionBills) {
+    if (b.sessionYear === targetAdmSession) {
+      admittedInTargetIds.add(b.studentId);
+      if (!b.isNewAdmission) reAdmittedInTarget += 1;
+    }
+  }
+  const classOrderIdx = new Map<string, number>(
+    CLASS_ORDER.map((c, i) => [c, i])
+  );
+  let graduating12thCount = 0;
+  const pendingOldStudents: Array<{
+    id: string;
+    referenceId: string;
+    rollNumber: number;
+    studentName: string;
+    fatherName: string;
+    currentClass: string;
+    mobileNumber: string;
+    transportMode: string;
+  }> = [];
+
+  for (const s of activeStudents) {
+    if (isGraduating12th(s.currentClass)) {
+      graduating12thCount += 1;
+      continue;
+    }
+    if (admittedInTargetIds.has(s.id)) continue;
+    if (s.isNewAdmission && s.academicYear === targetAdmSession) continue;
+    pendingOldStudents.push({
+      id: s.id,
+      referenceId: s.referenceId,
+      rollNumber: s.rollNumber,
+      studentName: s.studentName,
+      fatherName: s.fatherName,
+      currentClass: s.currentClass,
+      mobileNumber: s.mobileNumber,
+      transportMode: s.transportMode,
+    });
+  }
+  pendingOldStudents.sort((a, b) => {
+    const ca = classOrderIdx.get(a.currentClass) ?? 999;
+    const cb = classOrderIdx.get(b.currentClass) ?? 999;
+    if (ca !== cb) return ca - cb;
+    if (a.rollNumber !== b.rollNumber) return a.rollNumber - b.rollNumber;
+    return a.studentName.localeCompare(b.studentName);
+  });
+
+  const eligibleOldCount = reAdmittedInTarget + pendingOldStudents.length;
+  const reAdmissionPct =
+    eligibleOldCount > 0
+      ? Math.round((reAdmittedInTarget / eligibleOldCount) * 100)
+      : 0;
+
   return privateJson({
     enquiries,
     completedAdmissions,
+    pendingOldStudents,
+    admissionStats: {
+      session: targetAdmSession,
+      graduating12thCount,
+      reAdmittedCount: reAdmittedInTarget,
+      pendingOldCount: pendingOldStudents.length,
+      eligibleOldCount,
+      reAdmissionPct,
+    },
     actor: actorPayload,
     admissionsOpen: Boolean(settings?.admissionsOpen),
   });
