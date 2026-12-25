@@ -1,20 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import {
   AlertCircle,
   Bus,
   CheckCircle2,
   Clock,
   Edit3,
-  ExternalLink,
   Loader2,
   Lock,
   MapPin,
   Phone,
   Search,
-  ShieldCheck,
   Trash2,
   Unlock,
   UserPlus,
@@ -71,7 +68,7 @@ interface ActorInfo {
 
 export function AdmissionsManagerClient({
   initialAdmissionsOpen = false,
-  admissionSession = "2027-28",
+  admissionSession: initialSession = "",
   allowOpenClose,
 }: {
   initialAdmissionsOpen?: boolean;
@@ -83,6 +80,7 @@ export function AdmissionsManagerClient({
   const [sectionTab, setSectionTab] = useState<"completed" | "enquiries">("completed");
   const [completedFilter, setCompletedFilter] = useState<"ALL" | "NEW" | "READM">("ALL");
   const [actor, setActor] = useState<ActorInfo | null>(null);
+  const [admissionSession, setAdmissionSession] = useState(initialSession);
   const [admissionsOpen, setAdmissionsOpen] = useState(initialAdmissionsOpen);
   const [togglingOpen, setTogglingOpen] = useState(false);
 
@@ -118,6 +116,7 @@ export function AdmissionsManagerClient({
       setCompletedList(Array.isArray(data.completedAdmissions) ? data.completedAdmissions : []);
       setActor(data.actor || null);
       if (typeof data.admissionsOpen === "boolean") {
+        if(data.admissionSession) setAdmissionSession(data.admissionSession);
         setAdmissionsOpen(data.admissionsOpen);
       }
     } catch {
@@ -128,7 +127,8 @@ export function AdmissionsManagerClient({
   }, []);
 
   useEffect(() => {
-    void loadData();
+    const timer=window.setTimeout(()=>void loadData(),0);
+    return ()=>window.clearTimeout(timer);
   }, [loadData]);
 
   async function handleToggleAdmissions() {

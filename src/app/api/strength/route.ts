@@ -94,7 +94,7 @@ export async function GET() {
         },
       }),
       prisma.feeBill.findMany({
-        where: { billingMonth: "ADMISSION-FEE", isNewAdmission: true },
+        where: { billingMonth: {startsWith:"ADMISSION-FEE"}, isNewAdmission: true },
         orderBy: { createdAt: "desc" },
         take: 150,
         select: {

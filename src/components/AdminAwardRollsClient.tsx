@@ -19,11 +19,13 @@ export function AdminAwardRollsClient({
   classStudentCounts,
   savedRolls,
   initialClass,
+  currentSession,
   initialView = "award-roll",
 }: {
   classStudentCounts: Record<string, number>;
   savedRolls: SavedRollSummary[];
   initialClass: string;
+  currentSession:string;
   initialView?: "award-roll" | "marks-cards" | "board-results" | "hall-of-fame";
 }) {
   const [selectedClass, setSelectedClass] = useState(initialClass);
@@ -155,7 +157,7 @@ export function AdminAwardRollsClient({
           defaultClass={selectedClass}
         />
       ) : viewMode === "board-results" ? (
-        <AdminBoardResultsClient />
+        <AdminBoardResultsClient currentSession={currentSession} />
       ) : (
         <HallOfFameClient />
       )}

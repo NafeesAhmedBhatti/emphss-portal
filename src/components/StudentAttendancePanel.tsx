@@ -37,6 +37,7 @@ interface AttendanceSummary {
 interface AttendanceApiData {
   attendanceOpen: boolean;
   session: string;
+  availableSessions?:string[];
   monthKey: string;
   monthLabel: string;
   availableMonths: Array<{ ym: string; label: string }>;
@@ -53,6 +54,7 @@ export function StudentAttendancePanel({
 }: {
   referenceId?: string;
 }) {
+  const [year,setYear]=useState("");
   const [monthKey, setMonthKey] = useState<string>("");
   const [data, setData] = useState<AttendanceApiData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -64,6 +66,7 @@ export function StudentAttendancePanel({
       setLoading(true);
       try {
         const params = new URLSearchParams({ scope: "me" });
+        if(year) params.set("session",year);
         if (monthKey) params.set("month", monthKey);
         if (referenceId) params.set("referenceId", referenceId);
         const res = await fetch(`/api/attendance?${params.toString()}`, {
@@ -84,7 +87,7 @@ export function StudentAttendancePanel({
     return () => {
       cancelled = true;
     };
-  }, [monthKey, referenceId]);
+  }, [monthKey, referenceId,year]);
 
   if (loading && !data) {
     return (
@@ -131,6 +134,8 @@ export function StudentAttendancePanel({
           </div>
 
           <div className="w-full sm:w-48">
+            {(data.availableSessions?.length??0)>1 && <CustomSelect size="sm" ariaLabel="Attendance session" value={data.session}
+              options={data.availableSessions!.map(value=>({value,label:"Session "+value}))} onChange={value=>{setYear(value);setMonthKey("")}}/>}
             <CustomSelect
               value={monthKey || data.monthKey}
               onChange={setMonthKey}

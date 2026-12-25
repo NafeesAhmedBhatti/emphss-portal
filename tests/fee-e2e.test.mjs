@@ -63,18 +63,18 @@ test("Full E2E: reset -> permissions -> fee setup + bulk -> bill -> partial paym
     ).status,
     403
   );
-  // Fee Record (Aqib) cannot manage grants — only Admin can
+  // Only the designated fee manager may delegate fee access
   assert.equal(
     (
       await api("/api/fees/permissions", {
         method: "PUT",
         cookie: aqibCookie,
-        body: { teacherId: "demo_t_teacher", permission: "PRINCIPAL_READ" },
+        body: { teacherId: "demo_t_teacher", permission: "FEE_READ" },
       })
     ).status,
-    403
+    200
   );
-  // Admin CAN manage grants
+  // Admin is not the designated manager
   assert.equal(
     (
       await api("/api/fees/permissions", {
@@ -83,8 +83,12 @@ test("Full E2E: reset -> permissions -> fee setup + bulk -> bill -> partial paym
         body: { teacherId: "demo_t_aqib", permission: "FEE_RECORD" },
       })
     ).status,
-    200
+    403
   );
+  assert.equal((await api("/api/fees/permissions",{method:"PUT",cookie:ordinaryCookie,body:{teacherId:"demo_t_teacher",permission:"FEE_RECORD"}})).status,403);
+  assert.equal((await api("/api/fees/permissions",{method:"DELETE",cookie:aqibCookie,body:{teacherId:"demo_t_aqib"}})).status,403);
+  assert.equal((await api("/api/fees/permissions?teacherId=demo_t_teacher",{method:"DELETE",cookie:aqibCookie})).status,200);
+  assert.equal((await api("/api/fees/setup",{cookie:ordinaryCookie})).status,403);
 
   // 3. Fee Setup: Aqib sets individual fee for Aarav (₹1,200 + ₹600 = ₹1,800) & Zoya (₹900 + no transport)
   const setA = await api("/api/fees/setup", {

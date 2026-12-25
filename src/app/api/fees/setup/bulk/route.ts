@@ -1,3 +1,5 @@
+import {sessionOfMonth} from "@/lib/constants";
+import {feeSessionForWrite} from "@/lib/fee-session";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
@@ -118,6 +120,8 @@ export async function POST(request: Request) {
     });
   }
 
+  if(!await feeSessionForWrite(sessionOfMonth(effectiveMonth)))
+    return privateJson({error:"Choose an available fee session."},{status:409});
   const classStudents = await prisma.student.findMany({
     where: { status: "Active", currentClass: className },
     orderBy: [{ rollNumber: "asc" }, { studentName: "asc" }],

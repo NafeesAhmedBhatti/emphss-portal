@@ -1,3 +1,4 @@
+import {defaultFeeSession} from "@/lib/fee-session";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { StudentFeeSetupPanel } from "@/components/StudentFeeSetupPanel";
@@ -10,5 +11,5 @@ export default async function AdminFeeSetupPage() {
     redirect("/login?tab=admin");
   }
 
-  return <StudentFeeSetupPanel />;
+  return <StudentFeeSetupPanel initialSession={await defaultFeeSession()} />;
 }

@@ -18,7 +18,7 @@ export const SCHOOL_KNOWLEDGE = {
   schoolName: "English Medium Public Higher Secondary School (EMPHSS), Bawli",
   shortName: "EMPHSS Bawli",
   classes: "Nursery, LKG, UKG (Section A & B), and Classes 1st to 12th (Medical, Non-Medical, Arts)",
-  session: "2026-27",
+
   timings: "Monday to Saturday, 9:00 AM to 2:00 PM",
   contacts: [
     { role: "Office Helpline 1 (Principal)", name: "Office Helpline 1", phone: "+91 91032 14843" },

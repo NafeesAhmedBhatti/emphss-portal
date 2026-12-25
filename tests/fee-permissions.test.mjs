@@ -23,7 +23,7 @@ function resolveFeeRegisterAccess({ session, teacher, grant }) {
         permission: "ADMIN",
         canRead: true,
         canWrite: true,
-        canManageGrants: true,
+        canManageGrants: false,
       },
     };
   }
@@ -83,7 +83,7 @@ function checkBudgetAccess({ session, teacher }) {
   return { ok: true, canManage: isAccountant, canMonitor };
 }
 
-test("Admin has full Fee Register read/write and grant/revoke access", () => {
+test("Admin has full Fee Register read/write without delegation", () => {
   const res = resolveFeeRegisterAccess({
     session: { role: "admin", email: "admin@emphss.edu.in" },
     teacher: null,
@@ -92,10 +92,10 @@ test("Admin has full Fee Register read/write and grant/revoke access", () => {
   assert.equal(res.ok, true);
   assert.equal(res.actor.canRead, true);
   assert.equal(res.actor.canWrite, true);
-  assert.equal(res.actor.canManageGrants, true);
+  assert.equal(res.actor.canManageGrants, false);
 });
 
-test("Explicit FEE_RECORD assignee (e.g., Aqib) has read/write management access but only Admin assigns grants", () => {
+test("Delegated writers cannot grant access", () => {
   const res = resolveFeeRegisterAccess({
     session: { role: "teacher", teacherId: "t_aqib", tv: 2 },
     teacher: { id: "t_aqib", fullName: "Aqib Abbas", pinVersion: 2, isActive: true, roleSummary: "Staff" },

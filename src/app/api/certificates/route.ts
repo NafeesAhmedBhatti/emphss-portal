@@ -1,3 +1,4 @@
+import {operationalSession,getSessionMonths} from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -31,14 +32,18 @@ function certLabel(type: string): string {
   return "Bonafide Certificate";
 }
 
-export async function GET() {
+function mayDelete(authz:Awaited<ReturnType<typeof getAuthorizedTeacher>>) {
+  return !!authz && (authz.isAdmin || (authz.teacher?.id==="cmwwzv3970008kz08dupztwfh" && isRecordOfficeOrAdmin(authz)));
+}
+
+export async function GET(request:Request) {
   const [staffSession, stuSession] = await Promise.all([
     getSession(),
     getStudentSession(),
   ]);
 
   // 1. Record Section (Mr. Khalid), Admin -> Full queue; Principal -> Read-Only view
-  if (staffSession && (staffSession.role === "admin" || staffSession.role === "teacher")) {
+  if (new URL(request.url).searchParams.get("scope")!=="mine" && staffSession && (staffSession.role === "admin" || staffSession.role === "teacher")) {
     const authz = await getAuthorizedTeacher(staffSession);
     const canManage = isRecordOfficeOrAdmin(authz);
     const canView = canManage || isPrincipalRole(authz);
@@ -51,7 +56,7 @@ export async function GET() {
 
     const items = await prisma.certificateRequest.findMany({
       orderBy: [{ createdAt: "desc" }],
-      take: 100,
+
     });
 
     // Localhost-only demo preview when no real certificate requests exist yet
@@ -122,6 +127,9 @@ export async function GET() {
     // Compute live Fee Pending Balance across ALL active school students
     // so Record Section (Mr. Khalid) can verify fee clearance for ANY student —
     // AND accurately distinguish "Fee Not Set" from "Fee Cleared ✓"!
+    const {currentSession}=await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true}});
+    const sessionYear=operationalSession(currentSession);
+    const months=getSessionMonths(sessionYear);
     const [activeStudents, allBills, allPayments, allRates] = await Promise.all([
       prisma.student.findMany({
         where: { status: "Active" },
@@ -137,14 +145,14 @@ export async function GET() {
           vehicleRoute: true,
         },
       }),
-      prisma.feeBill.findMany({
+      prisma.feeBill.findMany({where:{sessionYear},
         select: { studentId: true, totalAmount: true, concessionAmount: true },
       }),
       prisma.feePayment.findMany({
-        where: { status: "CONFIRMED" },
+        where: { status: "CONFIRMED",sessionYear },
         select: { studentId: true, amount: true },
       }),
-      prisma.studentFeeRate.findMany({
+      prisma.studentFeeRate.findMany({where:{effectiveMonth:{gte:months[0].ym,lte:months[11].ym}},
         select: { studentId: true },
       }),
     ]);
@@ -190,6 +198,7 @@ export async function GET() {
     return privateJson({
       role: staffSession.role,
       readOnly: !canManage,
+      canDelete:mayDelete(authz),
       studentFeeRoster,
       items: items.map((r) => {
         const feePendingAmount = getPendingFor(r.studentId);
@@ -210,7 +219,7 @@ export async function GET() {
     const items = await prisma.certificateRequest.findMany({
       where: { studentId: stuSession.studentId },
       orderBy: { createdAt: "desc" },
-      take: 25,
+
     });
 
     return privateJson({
@@ -260,7 +269,7 @@ export async function POST(request: Request) {
 
     const settings = await prisma.schoolSettings.findUnique({
       where: { id: "main" },
-      select: { certificatesOpen: true },
+      select: { certificatesOpen: true,currentSession:true },
     });
     if (settings && settings.certificatesOpen === false) {
       return privateJson(
@@ -312,7 +321,7 @@ export async function POST(request: Request) {
         dateOfBirth: student.dateOfBirth,
         currentClass: student.currentClass,
         rollNumber: student.rollNumber,
-        academicYear: student.academicYear,
+        academicYear: settings?.currentSession || student.academicYear,
         address: student.address,
         photoData: student.photoData,
         certType,
@@ -454,7 +463,7 @@ export async function PATCH(request: Request) {
             : `Record Office note: ${remarks || "Please visit the Record Office for verification."}`,
         category: "GENERAL",
         senderName: reviewerName,
-        linkUrl: "/student?tab=certificates",
+        linkUrl: "/student?tab=certificates&request="+encodeURIComponent(id),
       });
     } catch {
       // ignore push errors
@@ -476,4 +485,27 @@ export async function PATCH(request: Request) {
       { status: 500 }
     );
   }
+}
+
+export async function DELETE(request:Request){
+  if(!verifySameOrigin(request))return privateJson({error:"Invalid origin."},{status:403});
+  const session=await getSession();
+  if(!session || !mayDelete(await getAuthorizedTeacher(session)))
+    return privateJson({error:"Only Admin and the designated record officer can delete certificates."},{status:403});
+  const body=await request.json().catch(()=>null);
+  if(typeof body?.id!=="string" || !body.id || typeof body.updatedAt!=="string")
+    return privateJson({error:"Select a certificate and refresh its status."},{status:400});
+  const deleted=await prisma.$transaction(async tx=>{
+    const item=await tx.certificateRequest.findUnique({where:{id:body.id}});
+    if(!item || item.updatedAt.toISOString()!==body.updatedAt)return false;
+    const result=await tx.certificateRequest.deleteMany({where:{id:item.id,updatedAt:item.updatedAt}});
+    if(!result.count)return false;
+    // Only the notification belonging to this request. Student photos and enrolment remain intact.
+    await tx.portalNotification.deleteMany({where:{targetType:"STUDENT",targetValue:item.referenceId,
+      linkUrl:"/student?tab=certificates&request="+encodeURIComponent(item.id)}});
+    return true;
+  });
+  if(!deleted)return privateJson({error:"Certificate changed or was already removed. Refresh and check again."},{status:409});
+  invalidateAdminOverview();
+  return privateJson({deleted:true});
 }

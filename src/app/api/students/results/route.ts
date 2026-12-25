@@ -134,6 +134,7 @@ export async function GET(request: Request) {
     photoData: string | null;
     status: string;
   } | null = null;
+  let activeYear = "";
   let currentSession = "2026-27";
 
   if (isManualRef) {
@@ -221,6 +222,7 @@ export async function GET(request: Request) {
     }
     student = foundStu;
     const defaultSess = settings?.currentSession ?? foundStu.academicYear ?? "2026-27";
+    activeYear=defaultSess;
     const reqSess = (searchParams.get("session") || "").trim();
     currentSession = /^\d{4}-\d{2}$/.test(reqSess) ? reqSess : defaultSess;
   }
@@ -279,7 +281,7 @@ export async function GET(request: Request) {
       distinct: ["session"],
       select: { session: true },
       orderBy: { session: "desc" },
-      take: 10,
+
     }),
     !student.isManualEntry
       ? prisma.boardResultEntry.findMany({
@@ -302,6 +304,7 @@ export async function GET(request: Request) {
   ]);
 
   const stuSessionSet = new Set<string>([currentSession]);
+  if (activeYear) stuSessionSet.add(activeYear);
   if (student.academicYear && /^\d{4}-\d{2}$/.test(student.academicYear)) {
     stuSessionSet.add(student.academicYear);
   }
@@ -312,6 +315,11 @@ export async function GET(request: Request) {
     b.localeCompare(a)
   );
 
+  const resultOwner=student.id;
+  const historicalRoll=awardRolls.find(row=>{
+    try{return Object.hasOwn(JSON.parse(row.marksJson),resultOwner)}catch{return false}
+  });
+  if(historicalRoll) student={...student,currentClass:historicalRoll.className,academicYear:currentSession};
   const defaultSubjects = getSubjectsForClass(student.currentClass);
   const exams: ExamReportCard[] = [];
 

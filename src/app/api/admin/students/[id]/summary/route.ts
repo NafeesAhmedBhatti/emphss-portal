@@ -1,3 +1,5 @@
+import {operationalSession} from "@/lib/constants";
+import {billKind} from "@/lib/fee-setup";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { canReadAwardRoll, getAuthorizedTeacher, hasSchoolWideMonitoringAccess } from "@/lib/teacher-authz";
@@ -36,8 +38,6 @@ export async function GET(
       transportMode: true,
       vehicleRoute: true,
       status: true,
-      previousBalance: true,
-      admissionFee: true,
       photoData: true,
       createdAt: true,
     },
@@ -47,10 +47,12 @@ export async function GET(
     return NextResponse.json({ error: "Student not found" }, { status: 404 });
   }
 
+  const {currentSession}=await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true}});
+  const sessionYear=operationalSession(currentSession);
   const canViewResults = canReadAwardRoll(authz, student.currentClass);
   const [bills, payments, awardRolls, attendanceRows, schoolHolidays] = await Promise.all([
     prisma.feeBill.findMany({
-      where: { studentId: student.id },
+      where: { studentId: student.id,sessionYear },
       orderBy: { billingMonth: "desc" },
       select: {
         id: true,
@@ -61,7 +63,7 @@ export async function GET(
       },
     }),
     prisma.feePayment.findMany({
-      where: { studentId: student.id, status: "CONFIRMED" },
+      where: { studentId: student.id, sessionYear,status: "CONFIRMED" },
       orderBy: { createdAt: "desc" },
       take: 10,
       select: {
@@ -74,7 +76,7 @@ export async function GET(
       },
     }),
     canViewResults ? prisma.awardRoll.findMany({
-      where: { className: student.currentClass },
+      where: { className: student.currentClass,session:currentSession },
       orderBy: { updatedAt: "desc" },
       select: {
         id: true,
@@ -87,11 +89,11 @@ export async function GET(
       },
     }) : [],
     prisma.studentAttendance.findMany({
-      where: { studentId: student.id, session: student.academicYear },
+      where: { studentId: student.id, session: currentSession },
       select: { date: true, status: true },
     }),
     prisma.schoolHoliday.findMany({
-      where: { session: student.academicYear },
+      where: { session: currentSession },
       select: { date: true },
     }),
   ]);
@@ -113,24 +115,29 @@ export async function GET(
     totalBilled += b.totalAmount;
     totalConcession += b.concessionAmount || 0;
   }
-  const [allPaymentsSum, admissionPaymentsSum] = await Promise.all([
+  const [allPaymentsSum, admissionPaymentsSum, balancePaymentsSum] = await Promise.all([
     prisma.feePayment.aggregate({
-      where: { studentId: student.id, status: "CONFIRMED" },
+      where: { studentId: student.id, sessionYear,status: "CONFIRMED" },
       _sum: { amount: true },
     }),
     prisma.feePayment.aggregate({
       where: {
         studentId: student.id,
-        billingMonth: "ADMISSION-FEE",
+        sessionYear,billingMonth: "ADMISSION-FEE",
         status: "CONFIRMED",
       },
       _sum: { amount: true },
     }),
+    prisma.feePayment.aggregate({
+      where: {studentId:student.id,sessionYear,billingMonth:"PREVIOUS-BALANCE",status:"CONFIRMED"},
+      _sum:{amount:true},
+    }),
   ]);
   const totalPaid = allPaymentsSum._sum.amount ?? 0;
   const admissionPaid = admissionPaymentsSum._sum.amount ?? 0;
-  const admissionDue = Math.max(0, student.admissionFee || 0);
-  const previousBalance = Math.max(0, student.previousBalance || 0);
+  const openAmount=(kind:string)=>bills.filter(b=>billKind(b.billingMonth)===kind).reduce((sum,b)=>sum+b.totalAmount-b.concessionAmount,0);
+  const admissionDue = Math.max(0, openAmount("ADMISSION-FEE")-admissionPaid);
+  const previousBalance = Math.max(0, openAmount("PREVIOUS-BALANCE")-(balancePaymentsSum._sum.amount??0));
 
   const admissionStatus =
     student.status !== "Active"
@@ -202,7 +209,7 @@ export async function GET(
       totalConcession,
       totalPaid,
       totalDue,
-      bills,
+      bills:bills.map(b=>({...b,billingMonth:billKind(b.billingMonth)})),
       payments,
     },
     canViewResults,

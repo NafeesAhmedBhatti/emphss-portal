@@ -1,3 +1,5 @@
+import { invalidateAdminOverview } from "@/lib/admin-cache";
+import {validSession} from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -31,6 +33,10 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
+  const existing=await prisma.financeEntry.findUnique({where:{id},select:{source:true,feePaymentId:true}});
+  if(!existing)return privateJson({error:"Entry not found."},{status:404});
+  if(existing.source==="FEE_REGISTER"||existing.feePaymentId)
+    return privateJson({error:"Use the fee register to reverse this receipt."},{status:409});
   const body = await request.json();
 
   const amount = Number(body.amount);
@@ -38,7 +44,8 @@ export async function PATCH(
   const paymentMode = String(body.paymentMode || "Offline (Cash)").trim();
   const entryDate = String(body.entryDate || "").trim();
   const billingMonth = String(body.billingMonth || entryDate.slice(0, 7)).trim();
-  const sessionYear = String(body.sessionYear || "2026-27").trim();
+  const sessionYear = body.sessionYear===undefined ? undefined : String(body.sessionYear).trim();
+  if(sessionYear!==undefined&&!validSession(sessionYear))return privateJson({error:"Invalid session."},{status:400});
   const description = String(body.description || "").trim().slice(0, 500);
 
   if (!category) {
@@ -72,6 +79,7 @@ export async function PATCH(
     },
   });
 
+  invalidateAdminOverview();
   return privateJson({ entry: updated });
 }
 
@@ -89,6 +97,11 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  const existing=await prisma.financeEntry.findUnique({where:{id},select:{source:true,feePaymentId:true}});
+  if(!existing)return privateJson({error:"Entry not found."},{status:404});
+  if(existing.source==="FEE_REGISTER"||existing.feePaymentId)
+    return privateJson({error:"Use the fee register to reverse this receipt."},{status:409});
   await prisma.financeEntry.delete({ where: { id } });
+  invalidateAdminOverview();
   return privateJson({ success: true });
 }

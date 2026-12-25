@@ -1,3 +1,4 @@
+import {getAdmissionSessionForDate} from "@/lib/constants";
 import { NextRequest, NextResponse } from "next/server";
 import fs from "node:fs";
 import os from "node:os";
@@ -122,10 +123,10 @@ export async function GET() {
     }),
     prisma.schoolSettings.findUnique({
       where: { id: "main" },
-      select: { admissionsOpen: true },
+      select: { admissionsOpen: true, currentSession:true },
     }),
     prisma.feeBill.findMany({
-      where: { billingMonth: "ADMISSION-FEE" },
+      where: { billingMonth: {startsWith:"ADMISSION-FEE"} },
       orderBy: { createdAt: "desc" },
       take: 200,
     }),
@@ -234,6 +235,7 @@ export async function GET() {
     completedAdmissions,
     actor: actorPayload,
     admissionsOpen: Boolean(settings?.admissionsOpen),
+    admissionSession:getAdmissionSessionForDate(settings?.currentSession || ""),
   });
 }
 
@@ -252,7 +254,12 @@ export async function POST(request: NextRequest) {
       .replace(/\D/g, "")
       .slice(-10);
     const address = String(body.address || "").trim();
-    const sessionYear = String(body.sessionYear || "2027-28").trim();
+    const settings = isLocalFeeSandboxEnabled() ? null : await prisma.schoolSettings.findUniqueOrThrow({
+      where:{id:"main"},select:{currentSession:true,admissionsOpen:true},
+    });
+    const sessionYear = getAdmissionSessionForDate(settings?.currentSession || "");
+    if (body.sessionYear && body.sessionYear !== sessionYear)
+      return privateJson({error:"Admission session changed. Reload the form."},{status:409});
     const transportNeeded = Boolean(body.transportNeeded);
 
     if (!studentName || !fatherName || !applyingClass || mobileNumber.length !== 10) {
@@ -295,10 +302,6 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if admissions are open in production
-    const settings = await prisma.schoolSettings.findUnique({
-      where: { id: "main" },
-      select: { admissionsOpen: true },
-    });
     if (!settings?.admissionsOpen) {
       return NextResponse.json(
         { error: "Admissions are currently closed." },

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calendarError, storedCalendarError, isCalendarPrincipal, todayIST, holidayNotices, offset } from "../src/lib/academic-calendar.ts";
+import { planningCalendar,proposeSchedule, calendarError, storedCalendarError, isCalendarPrincipal, todayIST, holidayNotices, offset } from "../src/lib/academic-calendar.ts";
 import { initialCalendar } from "../src/lib/calendar-defaults.ts";
 
 test("ten actual paper days, full annual marks and result gaps", () => {
@@ -110,4 +110,87 @@ test("U2 leaves the Eid window and Raksha Bandhan free for papers and results", 
   u2.result = "2027-08-17";
   assert.match(calendarError(draft), /Raksha Bandhan/);
   assert.equal(holidayNotices(draft.holidays, "2027-08-17").length,0);
+});
+
+const plan = (draft, today = "2027-03-01") => proposeSchedule(initialCalendar, draft, today);
+function summer(to) {
+  const draft = structuredClone(initialCalendar);
+  const holiday = draft.holidays.find(h => h.title === "Summer vacation");
+  Object.assign(holiday, { from: "2027-06-10", to });
+  return draft;
+}
+
+test("extended summer vacation cascades only as far as December allows, without mutating dates", () => {
+  const draft = summer("2027-07-30");
+  const before = structuredClone(draft);
+  const { data, shortened } = plan(draft);
+  assert.equal(shortened, true);
+  assert.deepEqual(draft, before);
+  assert.deepEqual(data.holidays, before.holidays);
+  assert.deepEqual(data.exams[0], before.exams[0]);
+  assert.deepEqual(data.exams[4], before.exams[4]);
+  assert.deepEqual(data.exams.slice(1,4).map(e => [e.days[0],e.days[9],e.result]), [
+    ["2027-08-06", "2027-08-21", "2027-08-26"],
+    ["2027-10-06", "2027-10-19", "2027-10-25"],
+    ["2027-12-04", "2027-12-15", "2027-12-20"],
+  ]);
+  assert.equal(calendarError(data), null);
+  assert.equal(proposeSchedule(data, structuredClone(data), "2027-03-01"), null);
+});
+
+test("earlier reopening can bring U2 forward without moving other exams", () => {
+  const { data, shortened } = plan(summer("2027-07-16"));
+  assert.equal(shortened, false);
+  assert.equal(data.exams[1].days[0], "2027-07-28");
+  assert.deepEqual(data.exams.slice(2), initialCalendar.exams.slice(2));
+  assert.equal(calendarError(data), null);
+});
+
+test("no automatic replacement of manual edits, past exams or unchanged dates", () => {
+  const draft = summer("2027-07-30");
+  assert.equal(plan(draft, "2027-08-06"), null);
+  draft.exams[1].result = "2027-08-19";
+  assert.equal(plan(draft), null);
+  const confirm = summer("2027-07-22");
+  confirm.holidays.find(h => h.title === "Summer vacation").confirmed = true;
+  assert.equal(plan(confirm), null);
+});
+
+test("a result conflict only shifts the result, a paper conflict preserves all ten papers", () => {
+  for (const confirmed of [true, false]) {
+    const draft = structuredClone(initialCalendar);
+    const h = { title:"Local holiday", from:"2027-05-12", to:"2027-05-12", confirmed };
+    draft.holidays.push(h);
+    const result = plan(draft).data;
+    assert.equal(result.exams[0].result, "2027-05-13");
+    assert.deepEqual(result.exams[0].days, initialCalendar.exams[0].days);
+    h.from = h.to = "2027-05-07";
+    const papers = plan(draft).data;
+    assert.equal(papers.exams[0].days[9], "2027-05-10");
+    assert.equal(calendarError(papers), null);
+  }
+});
+
+test("impossible changes never override the exam gap or T2 start", () => {
+  const draft = structuredClone(initialCalendar);
+  draft.holidays.push({ title:"Closure", from:"2028-02-01", to:"2028-02-01", confirmed:false });
+  for (const invalid of [draft,summer("2027-08-30")]) {
+    assert.equal(plan(invalid), null);
+    assert.ok(calendarError(invalid));
+  }
+});
+
+test("moving a multi-day festival without a clash does not shift an unrelated exam", () => {
+  const draft = structuredClone(initialCalendar);
+  draft.holidays.find(h => h.title === "Eid-ul-Azha").to = "2027-05-19";
+  assert.equal(plan(draft), null);
+});
+
+test("later planning drafts use their own March to February window without publishing assumed holidays",()=>{
+ for(let year=2028;year<=2050;year++){
+   const draft=planningCalendar(year);
+   assert.equal(calendarError(draft,year),null);
+   assert.ok(calendarError(draft,year-1));
+   assert.equal(draft.holidays.some(h=>h.confirmed),false);
+ }
 });

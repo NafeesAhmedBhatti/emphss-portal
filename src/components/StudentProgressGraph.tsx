@@ -1,5 +1,7 @@
 "use client";
 
+import {CustomSelect} from "@/components/CustomSelect";
+import {savedStudentToken} from "@/lib/student-device";
 import { useEffect, useMemo, useState } from "react";
 import {
   Award,
@@ -47,9 +49,7 @@ interface StudentProgressGraphProps {
   compact?: boolean;
 }
 
-import { isBoardClass } from "@/lib/constants";
-
-const ALL_EXAM_SLOTS = ["U1", "U2", "T1", "U3", "T2"] as const;
+import {getExamOptionsForSession} from "@/lib/constants";
 
 function getBarColor(pct: number): {
   bar: string;
@@ -141,11 +141,14 @@ export default function StudentProgressGraph({
   rollNumber,
   initialExams,
 }: StudentProgressGraphProps) {
-  const [exams, setExams] = useState<ProgressExamItem[]>(initialExams ?? []);
+  const [loadedExams, setExams] = useState<ProgressExamItem[]>(initialExams ?? []);
+  const exams=initialExams??loadedExams;
   const [loading, setLoading] = useState(!initialExams);
   const [error, setError] = useState("");
   const [selectedExam, setSelectedExam] = useState<string>("ALL");
   const [activeSubject, setActiveSubject] = useState<string | null>(null);
+  const [year,setYear]=useState("");
+  const [years,setYears]=useState<string[]>([]);
   const [meta, setMeta] = useState<{
     name?: string;
     cls?: string;
@@ -158,11 +161,7 @@ export default function StudentProgressGraph({
   });
 
   useEffect(() => {
-    if (initialExams) {
-      setExams(initialExams);
-      setLoading(false);
-      return;
-    }
+    if (initialExams) return;
 
     let cancelled = false;
     const controller = new AbortController();
@@ -174,7 +173,9 @@ export default function StudentProgressGraph({
         const url = referenceId
           ? `/api/students/results?referenceId=${encodeURIComponent(referenceId)}`
           : "/api/students/results";
-        const res = await fetch(url, {
+        const token=savedStudentToken();
+        const res = await fetch(url+(year?(url.includes("?")?"&":"?")+"session="+encodeURIComponent(year):""), {
+          headers:token?{"x-emphss-student-token":token}:undefined,
           cache: "no-store",
           signal: controller.signal,
         });
@@ -184,6 +185,7 @@ export default function StudentProgressGraph({
           setError(data.error || "Unable to load progress data.");
           setExams([]);
         } else {
+          setYears(data.availableSessions||[]);
           setExams(Array.isArray(data.exams) ? data.exams : []);
           if (data.student) {
             setMeta({
@@ -202,13 +204,14 @@ export default function StudentProgressGraph({
       }
     }
 
-    load();
+    const init=window.setTimeout(()=>void load(),0);
     return () => {
+      window.clearTimeout(init);
       cancelled = true;
       window.clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [referenceId, initialExams, studentName, studentClass, rollNumber]);
+  }, [referenceId, initialExams, studentName, studentClass, rollNumber,year]);
 
   const scoredExams = useMemo(
     () => exams.filter((e) => e.enteredCount > 0 && e.totalMax > 0),
@@ -299,7 +302,7 @@ export default function StudentProgressGraph({
     [subjectBars, activeSubject]
   );
 
-  if (loading) {
+  if (loading && !initialExams) {
     return (
       <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#0f2544]" />
@@ -325,6 +328,8 @@ export default function StudentProgressGraph({
 
   return (
     <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      {years.length>1 && <div className="ml-auto max-w-56 p-2"><CustomSelect ariaLabel="Progress session" size="sm" value={meta.session||""}
+        options={years.map(value=>({value,label:"Session "+value}))} onChange={s=>{setYear(s);setSelectedExam("ALL");setActiveSubject(null)}}/></div>}
       {/* Compact Navy Header */}
       <div className="bg-gradient-to-r from-[#0f2544] via-[#15345e] to-[#0f2544] px-4 py-3 text-white">
         <div className="flex items-center justify-between gap-2">
@@ -334,7 +339,7 @@ export default function StudentProgressGraph({
             </div>
             <div className="min-w-0">
               <h3 className="text-xs sm:text-sm font-bold leading-tight truncate">
-                Academic Progress (U1 → T2)
+                Academic Progress {meta.session}
               </h3>
               <p className="text-[10.5px] text-blue-100/80 truncate">
                 {meta.name || "Student"}
@@ -441,10 +446,7 @@ export default function StudentProgressGraph({
                 >
                   All
                 </button>
-                {(isBoardClass(meta.cls || studentClass)
-                  ? ALL_EXAM_SLOTS.filter((s) => s !== "T2")
-                  : ALL_EXAM_SLOTS
-                ).map((slot) => {
+                {getExamOptionsForSession(meta.session||"2027-28",meta.cls||studentClass).map((slot) => {
                   const found = scoredExams.find((e) => e.examName === slot);
                   return (
                     <button
@@ -553,7 +555,7 @@ export default function StudentProgressGraph({
 
       {/* Discipline & Conduct Progress Card (Monthly Form Teacher Ratings — Zero Start-Month Leaks!) */}
       <div className="px-4 pb-4 sm:px-5 sm:pb-5">
-        <StudentDisciplineProgressCard referenceId={referenceId} />
+        <StudentDisciplineProgressCard sessionYear={meta.session} referenceId={referenceId} />
       </div>
     </div>
   );

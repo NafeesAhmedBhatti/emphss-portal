@@ -34,7 +34,7 @@ export function computeMonthlyTotal(
 
 /**
  * Resolves the active fee rate for a student as of `targetMonth` ("YYYY-MM").
- * Preserves history: only considers rates with effectiveMonth <= targetMonth,
+ * Preserves history: only considers rates in this academic session with effectiveMonth <= targetMonth,
  * picking the latest effectiveMonth. Returns status "NOT_SET" if none exists,
  * keeping "Not set" strictly distinct from ₹0.
  */
@@ -45,8 +45,9 @@ export function resolveEffectiveFeeRate(
   >[],
   targetMonth: string
 ): EffectiveFeeSummary {
+  const startYear = Number(targetMonth.slice(0,4)) - (Number(targetMonth.slice(5)) < 3 ? 1 : 0);
   const eligible = rates
-    .filter((r) => r.effectiveMonth <= targetMonth)
+    .filter((r) => r.effectiveMonth >= `${startYear}-03` && r.effectiveMonth <= targetMonth)
     .sort((a, b) => b.effectiveMonth.localeCompare(a.effectiveMonth));
 
   if (eligible.length === 0) {
@@ -94,4 +95,16 @@ export function cardRate(rates: Parameters<typeof resolveEffectiveFeeRate>[0], m
   if (r.status !== "SET" || r.tuitionFee === null || r.totalFee === null || !r.effectiveMonth) return null;
   return { tuitionAmount: r.tuitionFee, transportAmount: r.transportFee,
     totalAmount: r.totalFee, effectiveFromMonth: r.effectiveMonth };
+}
+
+// FeeBill has a unique student/month key. Non-monthly items need a year as well.
+// FeePayment keeps the readable kind, plus its existing sessionYear and billId.
+export function billKey(month:string, session:string) {
+  return month==="ADMISSION-FEE" || month==="PREVIOUS-BALANCE" ? month+"@"+session : month;
+}
+export function billKind(key:string) {
+  return key.split("@")[0];
+}
+export function receiptNumber(date:string) {
+  return "RCPT-"+date.slice(0,4)+"-"+crypto.randomUUID().replaceAll("-","").slice(0,14).toUpperCase();
 }

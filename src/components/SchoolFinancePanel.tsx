@@ -1,29 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  Calendar,
-  ChevronDown,
   Download,
   Eye,
-  IndianRupee,
   Loader2,
   Pencil,
   PlusCircle,
   Search,
   Trash2,
-  TrendingDown,
-  TrendingUp,
   Wallet,
   X,
 } from "lucide-react";
-import { CLASS_ORDER, getCurrentAcademicSession } from "@/lib/constants";
+import { CLASS_ORDER, sessionRange } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 import { SchoolFinanceVisuals } from "@/components/SchoolFinanceVisuals";
 
 interface FinanceEntryRecord {
+  source?:string;
+  feePaymentId?:string|null;
   id: string;
   entryType: "INCOME" | "EXPENSE";
   category: string;
@@ -74,18 +69,6 @@ const EXPENSE_CATEGORIES = [
 ];
 
 const PAYMENT_MODES = ["Offline (Cash)", "Online (UPI / Bank)"];
-
-function buildAcademicSessions(): string[] {
-  const active = getCurrentAcademicSession();
-  const activeStart = Number.parseInt(active.slice(0, 4), 10) || 2026;
-  const list: string[] = [];
-  for (let y = activeStart + 1; y >= 2019; y--) {
-    list.push(`${y}-${String((y + 1) % 100).padStart(2, "0")}`);
-  }
-  return list;
-}
-
-const ACADEMIC_SESSIONS = buildAcademicSessions();
 
 function getTodayISO(): string {
   const now = new Date();
@@ -170,7 +153,8 @@ export function SchoolFinancePanel({
 
   // Entry Form State (Only visible when canManage is true)
   const [showEntryForm, setShowEntryForm] = useState<boolean>(false);
-  const [showExpenseBreakdown, setShowExpenseBreakdown] = useState<boolean>(false);
+  const latestRequest = useRef(0);
+  const rosterLoaded=useRef(false);
   const [formTab, setFormTab] = useState<"INCOME" | "EXPENSE">("EXPENSE");
   const [selectedClass, setSelectedClass] = useState<string>(CLASS_ORDER[0]);
   const [selectedStudentId, setSelectedStudentId] = useState<string>("");
@@ -183,9 +167,9 @@ export function SchoolFinancePanel({
   const [paymentMode, setPaymentMode] = useState<string>(PAYMENT_MODES[0]);
   const [entryDate, setEntryDate] = useState<string>(today);
   const [billingMonth, setBillingMonth] = useState<string>(currentMonth);
-  const [sessionYear, setSessionYear] = useState<string>(() =>
-    getCurrentAcademicSession()
-  );
+  const [sessionYear, setSessionYear] = useState("");
+  const [activeSession,setActiveSession]=useState("");
+  const ACADEMIC_SESSIONS=activeSession?sessionRange(activeSession,2019).reverse():[];
   const [description, setDescription] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -200,6 +184,7 @@ export function SchoolFinancePanel({
   } | null>(null);
 
   async function fetchFinanceData(includeStudents = false) {
+    const version=++latestRequest.current;
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -213,23 +198,23 @@ export function SchoolFinancePanel({
       });
       if (!res.ok) return;
       const data = await res.json();
+      if(version!==latestRequest.current)return;
+      setActiveSession(data.currentSession);
+      setSessionYear(prev=>prev||data.currentSession);
       setCanManage(!readOnly && Boolean(data.canManage));
       setEntries(data.entries || []);
       if (includeStudents && Array.isArray(data.students)) {
         setStudents(data.students);
+        rosterLoaded.current=true;
       }
     } finally {
-      setLoading(false);
+      if(version===latestRequest.current)setLoading(false);
     }
   }
 
   useEffect(() => {
-    fetchFinanceData(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    fetchFinanceData(false);
+    const timer=window.setTimeout(()=>void fetchFinanceData(!rosterLoaded.current),0);
+    return ()=>window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthFilter, sessionFilter]);
 
@@ -1072,7 +1057,7 @@ export function SchoolFinancePanel({
                       <p className="text-[11px] font-medium text-slate-500">
                         Recorded by <strong className="text-[#0F2942]">{item.recordedBy}</strong>
                       </p>
-                      {canManage && (
+                      {canManage && !item.feePaymentId && item.source!=="FEE_REGISTER" && (
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"

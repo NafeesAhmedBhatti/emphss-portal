@@ -167,7 +167,8 @@
 .academic-toolbar {
   margin-bottom: 12px;
   position: sticky;
-  top: 6px;
+  /* Keep the edit controls below the sticky AdminShell header. */
+  top: 4.5rem;
   z-index: 5;
   padding: 10px 14px;
   border-color: #cbd5e1;
@@ -753,6 +754,33 @@
 @page school-calendar {
   size: A4 portrait;
   margin: 10mm 11mm;
+}
+.academic-review {
+  margin: auto;
+  width: min(550px, 94vw);
+  max-height: 90dvh;
+  border: 0;
+  border-radius: 18px;
+  padding: 0;
+  color: #0f2942;
+  background: white;
+  box-shadow: 0 20px 60px #0f294233;
+}
+.academic-review[open] {display:flex;flex-direction:column}
+.academic-review::backdrop {background:#071d31a6}
+.academic-review-body {overflow:auto;overscroll-behavior:contain;padding:20px}
+.academic-review-body p {color:#4b6074;margin-top:6px;font-size:13px}
+.academic-review-note {padding:10px;background:#f0f5f8;border-radius:8px}
+.academic-review h3 {font-weight:800;font-size:15px;margin:14px 0 5px}
+.academic-review-line {display:grid;grid-template-columns:0.7fr 1.25fr 1.25fr;gap:6px;font-size:13px;padding:5px 0;border-top:1px solid #e7edf3}
+.academic-review-line strong {color:#155e53}
+.academic-review details {padding:5px 0;font-size:12px}
+.academic-review-actions {display:flex;justify-content:flex-end;gap:8px;padding:14px;flex-wrap:wrap;border-top:1px solid #dbe3eb}
+@media(max-width:520px){
+  .academic-review-body {padding:14px}
+  .academic-review-line {font-size:12px}
+  .academic-review-actions button {flex:1 1 auto}
+  .academic-review-actions .academic-gold {width:100%}
 }
 @media print {
   body:has(.academic-print)

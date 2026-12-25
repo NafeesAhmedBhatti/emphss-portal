@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
 import { Activity, History, ShieldCheck, RefreshCw } from "lucide-react";
-import { allowedFeeGrant } from "@/lib/fee-roles";
+
 type Result = {
   events?: { area: string; actor: string; action: string; at: string }[];
+  self?: {teacherId:string};
   staff?: {
     id: string;
     fullName: string;
@@ -25,7 +26,7 @@ const clock = (date: string) =>
     hour: "numeric",
     minute: "2-digit",
   });
-export default function SchoolOperations() {
+export default function SchoolOperations({feesOnly=false}:{feesOnly?:boolean}={}) {
   const [tab, select] = useState(-1),
     [data, set] = useState<Result>({}),
     [busy, wait] = useState(false),
@@ -94,8 +95,9 @@ export default function SchoolOperations() {
   );
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-[#0F2942] shadow-sm">
-      <div className="grid grid-cols-3 gap-1 p-1.5">
+      <div className={feesOnly ? "grid p-1" : "grid grid-cols-2 gap-1 p-1.5"}>
         {tabs.map((title, i) => {
+          if ((i === 2) !== feesOnly) return null;
           const Icon = icons[i];
           return (
             <button
@@ -205,12 +207,10 @@ export default function SchoolOperations() {
           {data.staff && (
             <>
               <p className="text-xs text-slate-600">
-                Only an admin can grant or remove access. A change of staff role
-                resets access.
+                Fees and budget only. Staff cannot pass access on. Changing a staff role resets this access.
               </p>
               {data.staff.map((x) => {
-                const right = allowedFeeGrant(x.roleSummary);
-                return right || x.feePermission ? (
+                return data.self?.teacherId !== x.id ? (
                   <div
                     key={x.id}
                     className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm"
@@ -226,19 +226,16 @@ export default function SchoolOperations() {
                             : "No access"}
                       </p>
                     </div>
-                    <button
-                      disabled={busy}
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold"
-                      onClick={() =>
-                        assign(x.id, x.fullName, x.feePermission ? null : right)
-                      }
-                    >
-                      {x.feePermission
-                        ? "Revoke"
-                        : right === "FEE_RECORD"
-                          ? "Grant read and write"
-                          : "Grant read only"}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      {(["FEE_READ","FEE_RECORD",null] as const).map(permission=>{
+                        const selected=permission==="FEE_READ" ? x.feePermission?.endsWith("_READ") : x.feePermission===permission;
+                        return <button key={permission||"none"} disabled={busy||!!selected} aria-pressed={!!selected}
+                          className={"rounded-lg border px-3 py-2 text-xs font-bold "+(selected?"bg-[#0F2942] text-white":"border-slate-200")}
+                          onClick={()=>assign(x.id,x.fullName,permission)}>
+                          {permission==="FEE_RECORD"?"Read and write":permission?"Read only":x.feePermission?"Revoke":"No access"}
+                        </button>
+                      })}
+                    </div>
                   </div>
                 ) : null;
               })}

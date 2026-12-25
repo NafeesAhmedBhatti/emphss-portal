@@ -1,3 +1,5 @@
+import {feeSessionForWrite,defaultFeeSession} from "@/lib/fee-session";
+import {billKind,billKey} from "@/lib/fee-setup";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -53,18 +55,19 @@ export async function GET(request: Request) {
   }
 
   // Production PostgreSQL path
-  const where: Record<string, unknown> = {};
-  if (billingMonth && billingMonth !== "ALL") where.billingMonth = billingMonth;
+  const sessionYear=searchParams.get("session") || await defaultFeeSession();
+  const where: Record<string, unknown> = {sessionYear};
+  if (billingMonth && billingMonth !== "ALL") where.billingMonth = {in:[billingMonth,billKey(billingMonth,sessionYear)]};
   if (classFilter && classFilter !== "ALL") where.classSnapshot = classFilter;
 
   const [rows, payments] = await Promise.all([
     prisma.feeBill.findMany({
       where,
       orderBy: [{ billingMonth: "desc" }, { studentNameSnapshot: "asc" }],
-      take: 500,
+
     }),
     prisma.feePayment.findMany({
-      where: { status: "CONFIRMED" },
+      where: { status: "CONFIRMED",sessionYear },
       select: { billId: true, amount: true },
     }),
   ]);
@@ -85,7 +88,7 @@ export async function GET(request: Request) {
         : paidAmount > 0
         ? "PARTIAL"
         : "UNPAID";
-    return { ...b, paidAmount, dueAmount, status };
+    return { ...b,billingMonth:billKind(b.billingMonth), paidAmount, dueAmount, status };
   });
 
   return privateJson({ self: access.actor, bills });
@@ -181,6 +184,8 @@ export async function POST(request: Request) {
   }
 
   // Production PostgreSQL path
+  if(!await feeSessionForWrite(sessionYear))
+    return privateJson({error:"Choose an available fee session."},{status:409});
   const stuWhere: Record<string, unknown> = { status: "Active" };
   if (studentId) stuWhere.id = studentId;
   else if (className && className !== "ALL") stuWhere.currentClass = className;

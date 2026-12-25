@@ -117,7 +117,7 @@ export function TeacherDisciplineDesk({
   sessionYear?: string;
   isAdminMode?: boolean;
 }) {
-  const [monthKey, setMonthKey] = useState<string>(() => getCurrentIstMonth());
+  const [monthKey, setMonthKey] = useState<string>(() => getSessionMonths(sessionYear).find(m=>m.ym===getCurrentIstMonth())?.ym || getSessionMonths(sessionYear)[0].ym);
   const [students, setStudents] = useState<ClassStudentRow[]>([]);
   const [drafts, setDrafts] = useState<Record<string, DraftScores>>({});
   const [isMonthLocked, setIsMonthLocked] = useState(false);
@@ -205,7 +205,8 @@ export function TeacherDisciplineDesk({
   }
 
   useEffect(() => {
-    void reloadClassData(monthKey);
+    const timer=window.setTimeout(()=>void reloadClassData(monthKey),0);
+    return ()=>window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthKey, formTeacherClass]);
 

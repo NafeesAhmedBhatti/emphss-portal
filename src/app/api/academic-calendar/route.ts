@@ -1,3 +1,4 @@
+import {operationalSession} from "@/lib/constants";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
@@ -21,10 +22,15 @@ async function access() {
 const denied = () => privateJson({ error: "Calendar access denied." }, { status: 403 });
 const unavailable = () => privateJson({ error: "Calendar storage unavailable. Please retry." }, { status: 503 });
 
+async function calendarYear(){
+  const {currentSession}=await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true}});
+  return Number(operationalSession(currentSession).slice(0,4));
+}
 export async function GET() {
   if (!(await access())) return denied();
   try {
-    return privateJson(await readCalendar());
+    const year=await calendarYear();
+    return privateJson({...await readCalendar(year),year});
   } catch {
     return unavailable();
   }
@@ -33,11 +39,13 @@ export async function GET() {
 export async function PUT(request: Request) {
   if (!verifySameOrigin(request) || (await access()) !== "admin") return denied();
   const body = await request.json().catch(() => null);
-  const error = calendarError(body?.data);
+  const year=await calendarYear();
+  if(body?.year!==year)return privateJson({error:"School session changed. Reload the calendar."},{status:409});
+  const error = calendarError(body?.data,year);
   if (error || typeof body.version !== "string" || JSON.stringify(body).length > 50000)
     return privateJson({ error: error || "Invalid revision." }, { status: 400 });
   try {
-    const version = await saveCalendar(body.data, body.version);
+    const version = await saveCalendar(body.data, body.version,year);
     if (!version) return privateJson({ error: "Another admin updated the calendar. Reload before editing." }, { status: 409 });
     revalidatePath("/");
     return privateJson({ version });

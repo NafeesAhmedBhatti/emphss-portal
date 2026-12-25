@@ -1,3 +1,6 @@
+import {billKey} from "@/lib/fee-setup";
+import {sessionOfMonth} from "@/lib/constants";
+import {defaultFeeSession,feeSessionForWrite} from "@/lib/fee-session";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -16,10 +19,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-function currentMonthIso(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -33,7 +32,7 @@ export async function GET(request: Request) {
   const requestedMonth = (searchParams.get("month") || "").trim();
   const targetMonth = isValidEffectiveMonth(requestedMonth)
     ? requestedMonth
-    : currentMonthIso();
+    : isLocalFeeSandboxEnabled()? "2026-12" : (await defaultFeeSession()).slice(0,4)+"-03";
 
   if (isLocalFeeSandboxEnabled()) {
     const sb = readSandbox();
@@ -85,8 +84,6 @@ export async function GET(request: Request) {
       rollNumber: true,
       transportMode: true,
       vehicleRoute: true,
-      previousBalance: true,
-      admissionFee: true,
     },
   });
 
@@ -106,6 +103,11 @@ export async function GET(request: Request) {
     ratesByStudent.set(r.studentId, list);
   }
 
+  const feeYear=sessionOfMonth(targetMonth);
+  const openings=await prisma.feeBill.findMany({where:{sessionYear:feeYear,studentId:{in:studentIds},
+    billingMonth:{in:["ADMISSION-FEE","PREVIOUS-BALANCE"].flatMap(kind=>[kind,billKey(kind,feeYear)])}},
+    select:{studentId:true,billingMonth:true,totalAmount:true}});
+  const amounts=new Map(openings.map(b=>[b.studentId+b.billingMonth.split("@")[0],b.totalAmount]));
   const classes = Array.from(
     new Set(students.map((s) => s.currentClass).filter(Boolean))
   );
@@ -118,6 +120,8 @@ export async function GET(request: Request) {
       const history = ratesByStudent.get(s.id) || [];
       return {
         ...s,
+        previousBalance: amounts.get(s.id+"PREVIOUS-BALANCE")??0,
+        admissionFee: amounts.get(s.id+"ADMISSION-FEE")??0,
         effectiveRate: resolveEffectiveFeeRate(history, targetMonth),
         history: history.map((h) => ({
           id: h.id,
@@ -237,6 +241,8 @@ export async function POST(request: Request) {
     );
   }
 
+  const sessionYear=await feeSessionForWrite(sessionOfMonth(effectiveMonth));
+  if(!sessionYear) return privateJson({error:"Choose an available fee session."},{status:409});
   const student = await prisma.student.findUnique({
     where: { id: studentId },
     select: {
@@ -282,17 +288,17 @@ export async function POST(request: Request) {
       ? parseNonNegativeRupees(body.admissionFee)
       : null;
 
-  if (prevBalInput !== null || admFeeInput !== null) {
-    await prisma.student.update({
-      where: { id: student.id },
-      data: {
-        ...(prevBalInput !== null ? { previousBalance: prevBalInput } : {}),
-        ...(admFeeInput !== null ? { admissionFee: admFeeInput } : {}),
-      },
-    });
-  }
-
-  const created = await prisma.studentFeeRate.create({
+  const created=await prisma.$transaction(async tx=>{
+    for (const [kind,total] of [["PREVIOUS-BALANCE",prevBalInput],["ADMISSION-FEE",admFeeInput]] as const) {
+      if (!total) continue;
+      const billingMonth=billKey(kind,sessionYear);
+      const prior=await tx.feeBill.findFirst({where:{studentId,sessionYear,billingMonth:{in:[kind,billingMonth]}}});
+      if(prior && prior.totalAmount!==total) throw Error("Existing opening charge");
+      if(!prior) await tx.feeBill.create({data:{studentId,sessionYear,billingMonth,tuitionAmount:total,totalAmount:total,
+        studentNameSnapshot:student.studentName,classSnapshot:student.currentClass,referenceIdSnapshot:student.referenceId,
+        createdBy:access.actor.actorName}});
+    }
+    return tx.studentFeeRate.create({
     data: {
       studentId: student.id,
       effectiveMonth,
@@ -303,6 +309,11 @@ export async function POST(request: Request) {
       createdByRole: access.actor.actorRole,
     },
   });
+  }).catch((error)=>{
+    if(error.message==="Existing opening charge"||error.code==="P2002") return null;
+    throw error;
+  });
+  if(!created) return privateJson({error:"A charge already exists. Reload the fee setup."},{status:409});
 
   return privateJson(
     {
@@ -353,8 +364,13 @@ export async function DELETE(request: Request) {
     return privateJson({ ok: true, deletedCount: before - sb.rates.length });
   }
 
+  const effectiveMonth=searchParams.get("month")||"";
+  const sessionYear=isValidEffectiveMonth(effectiveMonth) && await feeSessionForWrite(sessionOfMonth(effectiveMonth));
+  if(!sessionYear) return privateJson({error:"Select a valid fee month."},{status:400});
+  if(await prisma.feeBill.count({where:{studentId,sessionYear}}))
+    return privateJson({error:"Charges exist for this session. Existing fee history is protected."},{status:409});
   const deleted = await prisma.studentFeeRate.deleteMany({
-    where: { studentId },
+    where: { studentId,effectiveMonth },
   });
 
   return privateJson({ ok: true, deletedCount: deleted.count });

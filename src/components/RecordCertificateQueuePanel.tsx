@@ -35,6 +35,7 @@ interface QueueItem {
   issueDate: string;
   remarks: string;
   reviewedBy: string | null;
+  updatedAt:string;
   createdAt: string;
   feePendingAmount?: number;
   feeCleared?: boolean;
@@ -93,6 +94,7 @@ export default function RecordCertificateQueuePanel({
   readOnly?: boolean;
 } = {}) {
   const [items, setItems] = useState<QueueItem[]>([]);
+  const [canDelete,allowDelete]=useState(false);
   const [serverReadOnly, setServerReadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -126,6 +128,8 @@ export default function RecordCertificateQueuePanel({
       if (res.ok) {
         const data = await res.json();
         setItems(Array.isArray(data.items) ? data.items : []);
+        allowDelete(data.canDelete===true);
+        setPreviewItem(old=>old && data.items.some((r:QueueItem)=>r.id===old.id)?old:null);
         setServerReadOnly(Boolean(data.readOnly));
         if (Array.isArray(data.studentFeeRoster)) {
           setStuFeeList(data.studentFeeRoster);
@@ -137,8 +141,29 @@ export default function RecordCertificateQueuePanel({
   }
 
   useEffect(() => {
-    load();
+    const refresh=()=>void load();
+    const timer=window.setTimeout(refresh,0);
+    window.addEventListener("focus", refresh);
+    return ()=>{window.clearTimeout(timer);window.removeEventListener("focus",refresh)};
   }, []);
+
+  function removeButton(item:QueueItem){
+    if(!canDelete || readOnly) return null;
+    return <button type="button" disabled={busyId!==null}
+      className="rounded-xl border border-red-200 px-3 py-2 text-xs font-bold text-red-800 hover:bg-red-50"
+      onClick={async()=>{
+        if(!confirm("Delete "+certLabel(item.certType)+" for "+item.studentName+" ("+item.referenceId+") from all portals? This cannot be undone."+
+          (item.certType==="tc"?" The student's enrolment status will remain unchanged.":"")))return;
+        setBusyId(item.id);
+        try{
+          const res=await fetch("/api/certificates",{method:"DELETE",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({id:item.id,updatedAt:item.updatedAt})});
+          if(!res.ok) alert((await res.json()).error);
+          await load();
+        }catch{alert("Could not confirm deletion. Refresh the queue to check.")}
+        finally{setBusyId(null)}
+      }}>Delete</button>
+  }
 
   async function handleAction(item: QueueItem, action: "issue" | "reject") {
     setBusyId(item.id);
@@ -397,6 +422,7 @@ export default function RecordCertificateQueuePanel({
                       <XCircle className="h-3.5 w-3.5" />
                       <span>Reject</span>
                     </button>
+                    {removeButton(item)}
                     {(item.feePendingAmount ?? 0) > 0 && (
                       <button
                         type="button"
@@ -466,6 +492,7 @@ export default function RecordCertificateQueuePanel({
                       {item.reviewedBy ? ` • By: ${item.reviewedBy}` : ""}
                     </p>
                   </div>
+                  {removeButton(item)}
                   {item.status === "Issued" && (
                     <button
                       type="button"

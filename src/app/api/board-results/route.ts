@@ -437,7 +437,7 @@ export async function POST(request: Request) {
     const session =
       typeof body?.session === "string" && /^\d{4}-\d{2}$/.test(body.session.trim())
         ? body.session.trim()
-        : "2026-27";
+        : (await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"}})).currentSession;
     const boardClass = body?.boardClass;
     if (!isValidBoardClass(boardClass)) {
       return privateJson(

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { cachedFetchJson, invalidateClientFetchCache } from "@/lib/client-fetch";
+import {savedStudentToken} from "@/lib/student-device";
 import {
   Building2,
   CalendarCheck2,
@@ -114,36 +114,20 @@ export default function StudentCertificatesSection({
     pickupDate: string;
   } | null>(null);
 
-  async function load(force = false) {
-    if (force) {
-      invalidateClientFetchCache("/api/certificates");
-    }
-    try {
-      const cached = await cachedFetchJson<{ items?: CertRequestRow[] }>(
-        "/api/certificates",
-        { ttlMs: 30_000, force }
-      );
-      if (cached) {
-        setLoggedIn(true);
-        setItems(Array.isArray(cached.items) ? cached.items : []);
-      } else {
-        const res = await fetch("/api/certificates", { cache: "no-store" });
-        if (res.status === 401) {
-          setLoggedIn(false);
-          setItems([]);
-        } else if (res.ok) {
-          const data = await res.json();
-          setLoggedIn(true);
-          setItems(Array.isArray(data.items) ? data.items : []);
-        }
-      }
-    } finally {
-      setLoading(false);
-    }
+  async function load(){
+    try{
+      const token=savedStudentToken();
+      const res=await fetch("/api/certificates?scope=mine",{cache:"no-store",headers:token?{"x-emphss-student-token":token}:undefined});
+      setLoggedIn(res.ok);
+      setItems(res.ok?(await res.json()).items||[]:[]);
+    } finally{setLoading(false)}
   }
-
-  useEffect(() => {
-    load();
+  useEffect(()=>{
+    const refresh=()=>{if(document.visibilityState==="visible")void load()};
+    void load();
+    window.addEventListener("focus",refresh);
+    const timer=setInterval(refresh,60000);
+    return ()=>{window.removeEventListener("focus",refresh);clearInterval(timer)};
   }, []);
 
   async function handleRequest(e: React.FormEvent) {
@@ -167,7 +151,7 @@ export default function StudentCertificatesSection({
           pickupDate: getCollectionDateLabel(createdAt),
         });
         setPurpose("");
-        await load(true);
+        await load();
       }
     } catch {
       setErrorMsg("Network error. Please try again.");

@@ -1,3 +1,4 @@
+import {sessionRange,firstFullSession,validSession} from "@/lib/constants";
 import { activeClassMarks } from "@/lib/active-attendance";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
@@ -33,15 +34,9 @@ function toIsoDateOnly(dt: Date | null | undefined): string | null {
 
 function buildAvailableMonths(sessionYear: string, recordedMonths: string[]): Array<{ ym: string; label: string }> {
   const curMonth = getCurrentIstMonthKey();
-  const set = new Set<string>([curMonth]);
-  for (const m of getSessionMonths(sessionYear)) {
-    if (m.ym <= curMonth) {
-      set.add(m.ym);
-    }
-  }
-  for (const rm of recordedMonths) {
-    if (isValidMonthKey(rm)) set.add(rm);
-  }
+  const allowed=getSessionMonths(sessionYear).map(m=>m.ym);
+  const set=new Set(allowed.filter(m=>m<=curMonth||recordedMonths.includes(m)));
+  set.add(allowed[0]);
   return Array.from(set)
     .sort((a, b) => b.localeCompare(a))
     .map((ym) => ({ ym, label: formatMonthLong(ym) }));
@@ -56,6 +51,8 @@ export async function GET(request: Request) {
     settings.currentSession ||
     "2026-27"
   ).trim();
+  if(!validSession(activeSession)||activeSession>settings.currentSession)
+    return privateJson({error:"Session unavailable."},{status:400});
   const todayIst = getTodayIstIso();
   const currentMonth = getCurrentIstMonthKey();
 
@@ -70,7 +67,9 @@ export async function GET(request: Request) {
     const refParam = (searchParams.get("referenceId") || "").trim().toUpperCase();
     const stuIdParam = (searchParams.get("studentId") || "").trim();
     const rawMonth = (searchParams.get("month") || currentMonth).trim();
-    const monthKey = isValidMonthKey(rawMonth) ? rawMonth : currentMonth;
+    const availableSessions=sessionRange(settings.currentSession,2027,0).reverse();
+    const months=getSessionMonths(activeSession).map(m=>m.ym);
+    const monthKey=months.includes(rawMonth)?rawMonth:months[0];
 
     let studentRow: {
       id: string;
@@ -82,7 +81,7 @@ export async function GET(request: Request) {
     } | null = null;
 
     if (stuSession?.studentId) {
-      if (!settings.attendanceOpen) {
+      if (!settings.attendanceOpen || activeSession<firstFullSession) {
         return privateJson({
           attendanceOpen: false,
           student: null,
@@ -197,7 +196,7 @@ export async function GET(request: Request) {
     const availableMonths = buildAvailableMonths(activeSession, recordedMonths);
 
     return privateJson({
-      attendanceOpen: settings.attendanceOpen,
+      attendanceOpen: settings.attendanceOpen,availableSessions,
       session: activeSession,
       todayIst,
       monthKey,
@@ -728,12 +727,15 @@ export async function POST(request: Request) {
   const actorName = teacher ? teacher.fullName : "School Admin";
   const actorRole = isAdmin ? "admin" : isPrincipal ? "principal" : "teacher";
 
-  const settings = await getCachedPublicSettings();
-  const activeSession = settings.currentSession || "2026-27";
+  const settings=await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"}});
+  const activeSession=settings.currentSession;
   const todayIst = getTodayIstIso();
 
   try {
     const body = await request.json();
+    const dateKey=String(body.date || todayIst).slice(0,7);
+    if(activeSession<firstFullSession || !getSessionMonths(activeSession).some(m=>m.ym===dateKey))
+      return privateJson({error:"Choose a date in the active school session. Attendance starts in March 2027."},{status:409});
     const action = typeof body.action === "string" ? body.action.trim() : "mark_class";
 
     // =========================================================================

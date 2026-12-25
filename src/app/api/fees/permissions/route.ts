@@ -1,4 +1,5 @@
-import {allowedFeeGrant} from "@/lib/fee-roles";
+import {feeManagerId} from "@/lib/fee-register-authz";
+import {operationalSession} from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -15,16 +16,20 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request:Request) {
   const session = await getSession();
   const access = await getFeeRegisterAccess(session);
   if (!access.ok) {
     return privateJson({ error: access.error }, { status: access.status });
   }
 
-  if (!access.actor.canManageGrants) {
+  const requestMode = new URL(request.url).searchParams.get("mode");
+  const currentSession = isLocalFeeSandboxEnabled() ? "2026-27" :
+    (await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true}})).currentSession;
+  const feeSession = operationalSession(currentSession);
+  if (!access.actor.canManageGrants || requestMode === "self") {
     return privateJson({
-      self: access.actor,
+      self: access.actor, feeSession,
       permissions: FEE_REGISTER_PERMISSIONS,
     });
   }
@@ -33,7 +38,7 @@ export async function GET() {
     const sb = readSandbox();
     const grantByTeacherId = new Map(sb.grants.map((g) => [g.teacherId, g]));
     return privateJson({
-      self: access.actor,
+      self: access.actor, feeSession,
       permissions: FEE_REGISTER_PERMISSIONS,
       staff: sb.teachers
         .filter((t) => t.isActive)
@@ -72,7 +77,7 @@ export async function GET() {
   const grantByTeacherId = new Map(grants.map((g) => [g.teacherId, g]));
 
   return privateJson({
-    self: access.actor,
+    self: access.actor, feeSession,
     permissions: FEE_REGISTER_PERMISSIONS,
     staff: activeStaff.map((s) => {
       const g = grantByTeacherId.get(s.id) || null;
@@ -100,7 +105,7 @@ export async function PUT(request: Request) {
 
   if (!access.actor.canManageGrants) {
     return privateJson(
-      { error: "Only Admin can assign Fee Register permissions." },
+      { error: "Only the designated fee manager can assign Fee Register permissions." },
       { status: 403 }
     );
   }
@@ -110,6 +115,7 @@ export async function PUT(request: Request) {
     typeof body?.teacherId === "string" ? body.teacherId.trim() : "";
   const permission = body?.permission;
 
+  if (teacherId === feeManagerId()) return privateJson({error:"The fee manager cannot change their own access."},{status:403});
   if (!teacherId) {
     return privateJson({ error: "teacherId is required." }, { status: 400 });
   }
@@ -164,8 +170,7 @@ export async function PUT(request: Request) {
     );
   }
 
-  const allowed = allowedFeeGrant(targetTeacher.roleSummary);
-  if(permission !== allowed) return privateJson({error:"This permission does not match the admin-assigned role."},{status:403});
+
   const grant = await prisma.feeRegisterGrant.upsert({
     where: { teacherId: targetTeacher.id },
     update: {
@@ -197,7 +202,7 @@ export async function DELETE(request: Request) {
 
   if (!access.actor.canManageGrants) {
     return privateJson(
-      { error: "Only Admin can revoke Fee Register permissions." },
+      { error: "Only the designated fee manager can revoke Fee Register permissions." },
       { status: 403 }
     );
   }
@@ -211,6 +216,7 @@ export async function DELETE(request: Request) {
     }
   }
 
+  if (teacherId === feeManagerId()) return privateJson({error:"The fee manager cannot change their own access."},{status:403});
   if (!teacherId) {
     return privateJson({ error: "teacherId is required." }, { status: 400 });
   }

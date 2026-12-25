@@ -1,27 +1,29 @@
-import { storedCalendarError, type Schedule } from "./academic-calendar";
+import { planningCalendar,storedCalendarError, type Schedule } from "./academic-calendar";
 import { initialCalendar } from "./calendar-defaults";
 import { fetchR2Object, putPrivateJson } from "./r2-storage";
 
 // Outside the public media allowlist. The seed is only for a missing object,
 // never a substitute for a failed read of an edited school calendar.
-const key = "private/academic-calendar-2027.json";
+const keyFor=(year:number)=>"private/academic-calendar-"+year+".json";
 
-export async function readCalendar() {
+export async function readCalendar(year=2027) {
+  const key=keyFor(year);
   const res = await fetchR2Object(key);
   if (!res) throw new Error("Calendar storage unavailable.");
-  if (res.status === 404) return { data: initialCalendar, version: "initial" };
+  if (res.status === 404) return { data: year===2027?initialCalendar:planningCalendar(year), version: "initial" };
   const version = res.headers.get("etag");
   if (!res.ok || !version) throw new Error("Cannot read calendar revision.");
   const data: Schedule = await res.json();
-  if (storedCalendarError(data)) throw new Error("Invalid calendar revision.");
+  if (storedCalendarError(data,year)) throw new Error("Invalid calendar revision.");
   return { data, version };
 }
 
-export async function saveCalendar(data: Schedule, version: string) {
-  const current = await readCalendar();
+export async function saveCalendar(data: Schedule, version: string,year=2027) {
+  const key=keyFor(year);
+  const current = await readCalendar(year);
   if (version !== current.version) return null;
   const res = await putPrivateJson(key, data, version === "initial" ? null : version);
   if (res.status === 412 || res.status === 409) return null;
   if (!res.ok) throw new Error("Calendar write failed.");
-  return res.headers.get("etag") || (await readCalendar()).version;
+  return res.headers.get("etag") || (await readCalendar(year)).version;
 }

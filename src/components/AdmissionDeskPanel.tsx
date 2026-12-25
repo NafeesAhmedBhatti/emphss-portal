@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import {feeMonths as getMonthsForSession,feeChoices} from "@/lib/constants";
+import { useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Bus,
@@ -35,30 +36,6 @@ export interface AdmissionDeskStudentOption {
     transportFee?: number | null;
     totalFee: number | null;
   } | null;
-}
-
-const FEE_SESSIONS = [
-  { value: "2027-28", label: "Session 2027–28" },
-  { value: "2026-27", label: "Session 2026–27" },
-];
-
-function getMonthsForSession(sessionYear: string) {
-  const startYear = Number.parseInt(sessionYear.split("-")[0] || "2027", 10);
-  const endYear = startYear + 1;
-  return [
-    { value: `${startYear}-03`, label: `March ${startYear}` },
-    { value: `${startYear}-04`, label: `April ${startYear}` },
-    { value: `${startYear}-05`, label: `May ${startYear}` },
-    { value: `${startYear}-06`, label: `June ${startYear}` },
-    { value: `${startYear}-07`, label: `July ${startYear}` },
-    { value: `${startYear}-08`, label: `August ${startYear}` },
-    { value: `${startYear}-09`, label: `September ${startYear}` },
-    { value: `${startYear}-10`, label: `October ${startYear}` },
-    { value: `${startYear}-11`, label: `November ${startYear}` },
-    { value: `${startYear}-12`, label: `December ${startYear}` },
-    { value: `${endYear}-01`, label: `January ${endYear}` },
-    { value: `${endYear}-02`, label: `February ${endYear}` },
-  ];
 }
 
 function fmt(n: number): string {
@@ -132,22 +109,26 @@ function SectionBanner({
 }
 
 export function AdmissionDeskPanel({
+  initialSession,selectedYear,onYearChange,
   canWrite,
   students,
   onAdmissionCompleted,
 }: {
+  initialSession:string;selectedYear:string;onYearChange:(value:string)=>void;
   canWrite: boolean;
   students: AdmissionDeskStudentOption[];
   onAdmissionCompleted: () => Promise<void> | void;
 }) {
   const [mode, setMode] = useState<"new" | "readmission">("new");
+  const attempt=useRef({signature:"",key:""});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
   // Shared Fee & Session fields
-  const [sessionYear, setSessionYear] = useState("2027-28");
-  const [effectiveMonth, setEffectiveMonth] = useState("2027-03");
+  const FEE_SESSIONS=feeChoices(initialSession);
+  const sessionYear=selectedYear || initialSession;
+  const [effectiveMonth, setEffectiveMonth] = useState(getMonthsForSession(sessionYear)[0].value);
   const [admissionTotal, setAdmissionTotal] = useState("");
   const [admissionPaid, setAdmissionPaid] = useState("");
   const [paidEditedManually, setPaidEditedManually] = useState(false);
@@ -345,7 +326,7 @@ export function AdmissionDeskPanel({
               collectFirstMonth,
               paymentMode,
               paymentDate,
-              idempotencyKey: `adm_new_${Date.now()}`,
+              idempotencyKey: "",
             }
           : {
               mode: "readmission",
@@ -370,9 +351,12 @@ export function AdmissionDeskPanel({
               collectFirstMonth,
               paymentMode,
               paymentDate,
-              idempotencyKey: `adm_re_${selectedStudentId}_${Date.now()}`,
+              idempotencyKey: "",
             };
 
+      const signature=JSON.stringify(payload);
+      if(signature!==attempt.current.signature)attempt.current={signature,key:crypto.randomUUID()};
+      payload.idempotencyKey=attempt.current.key;
       const res = await fetch("/api/fees/admission", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -384,6 +368,7 @@ export function AdmissionDeskPanel({
         return;
       }
 
+      attempt.current={signature:"",key:""};
       const stu = data.student;
       const rcpt = data.payment?.receiptNo
         ? ` • Receipt ${data.payment.receiptNo}`
@@ -737,7 +722,7 @@ export function AdmissionDeskPanel({
                   ariaLabel="Admission Session"
                   value={sessionYear}
                   onChange={(val) => {
-                    setSessionYear(val);
+                    onYearChange(val);setSelectedStudentId("");
                     setEffectiveMonth(getMonthsForSession(val)[0].value);
                   }}
                   options={FEE_SESSIONS}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {sessionRange} from "@/lib/constants";
+import { useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import {
   ArrowRight,
   Bell,
@@ -157,22 +158,12 @@ export function AdminSettingsClient({
 }) {
   const searchParams = useSearchParams();
   const urlTab = parseTabParam(searchParams.get("tab"));
-  const [activeTab, setActiveTab] = useState<AdminSettingsTab>(
-    urlTab ?? initialTab
-  );
+  const activeTab=urlTab ?? initialTab;
   const [corrFilter, setCorrFilter] = useState<
     "All" | "Pending" | "Approved" | "Rejected"
   >("All");
 
-  // Sync ONLY when URL ?tab=... changes (never snap back during local click transitions!)
-  useEffect(() => {
-    if (urlTab) {
-      setActiveTab(urlTab);
-    }
-  }, [urlTab]);
-
   function handleSelectTab(nextTab: AdminSettingsTab) {
-    setActiveTab(nextTab);
     if (typeof window !== "undefined") {
       window.history.replaceState(null, "", `/admin/settings?tab=${nextTab}`);
     }
@@ -288,14 +279,12 @@ export function AdminSettingsClient({
   const [savingPass, setSavingPass] = useState(false);
   const [passMessage, setPassMessage] = useState("");
 
+  const router = useRouter();
   const [currentSession, setCurrentSession] = useState(initialCurrentSession);
   const [savingSession, setSavingSession] = useState(false);
   const [sessionFeedback, setSessionFeedback] = useState("");
 
-  const sessionChoices = ["2026-27", "2027-28", "2028-29", "2029-30", "2030-31"];
-  if (!sessionChoices.includes(currentSession)) {
-    sessionChoices.unshift(currentSession);
-  }
+  const sessionChoices = sessionRange(currentSession, 2026, 4);
 
   async function handleChangeSession(nextSession: string) {
     if (nextSession === currentSession) return;
@@ -309,6 +298,7 @@ export function AdminSettingsClient({
       });
       if (res.ok) {
         setCurrentSession(nextSession);
+        router.refresh();
         setSessionFeedback(
           `Active session switched to ${nextSession}. Previous session marks & Hall of Fame remain safely preserved.`
         );

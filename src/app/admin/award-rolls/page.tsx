@@ -16,6 +16,7 @@ export default async function AdminAwardRollsPage({
     redirect("/login?tab=admin");
   }
 
+  const {currentSession} = await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true}});
   const [resolvedParams, classGroups, savedRolls] = await Promise.all([
     searchParams,
     prisma.student.groupBy({
@@ -24,6 +25,7 @@ export default async function AdminAwardRollsPage({
       _count: { _all: true },
     }),
     prisma.awardRoll.findMany({
+      where:{session:currentSession},
       orderBy: { updatedAt: "desc" },
       select: {
         className: true,
@@ -65,7 +67,7 @@ export default async function AdminAwardRollsPage({
       : "award-roll";
 
   return (
-    <AdminAwardRollsClient
+    <AdminAwardRollsClient currentSession={currentSession}
       classStudentCounts={classStudentCounts}
       savedRolls={serializedRolls}
       initialClass={firstPopulatedClass}

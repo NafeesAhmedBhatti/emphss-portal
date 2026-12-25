@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CustomSelect } from "@/components/CustomSelect";
 import Image from "next/image";
 import {
@@ -15,20 +15,20 @@ import {
   X,
 } from "lucide-react";
 import {
-  start,
-  end,
+  calendarBounds,
   dateLabel,
   todayIST,
   offset,
   calendarError,
+  proposeSchedule,
   type Schedule,
   type Holiday,
 } from "@/lib/academic-calendar";
 import "./AcademicCalendar.css";
 
-const months = Array.from(
+const monthsFor=(year:number)=>Array.from(
   { length: 12 },
-  (_, i) => new Date(Date.UTC(2027, i + 2, 1))
+  (_, i) => new Date(Date.UTC(year, i + 2, 1))
 );
 const monthName = (date: Date) =>
   date.toLocaleString("en-GB", {
@@ -51,7 +51,8 @@ type CalendarEntry = {
   exam?: string;
 };
 
-function entries(data: Schedule): CalendarEntry[] {
+function entries(data: Schedule,year:number): CalendarEntry[] {
+  const {start}=calendarBounds(year);
   return [
     { from: start, to: start, title: "Classes begin", type: "Session" },
     ...data.exams.flatMap((e) => [
@@ -78,7 +79,7 @@ function entries(data: Schedule): CalendarEntry[] {
 }
 
 const week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const monthOptions = months.map((m, i) => ({
+const optionsFor=(months:Date[])=>months.map((m, i) => ({
   value: String(i),
   label: monthName(m),
 }));
@@ -142,7 +143,7 @@ function Legend() {
   );
 }
 
-function PrintHeader({ title }: { title: string }) {
+function PrintHeader({ title,year }: { title: string;year:number }) {
   return (
     <header className="academic-mast">
       <Image
@@ -158,7 +159,7 @@ function PrintHeader({ title }: { title: string }) {
         <p>Bawli, Saaj, Thana Mandi, Rajouri (J&amp;K) • Recognised &amp; Affiliated with JKBOSE</p>
         <div className="academic-publication">
           <strong>{title}</strong>
-          <span>Session 2027–28</span>
+          <span>Session {year}–{String(year+1).slice(-2)}</span>
         </div>
       </div>
     </header>
@@ -190,15 +191,16 @@ function PaperDates({ days }: { days: string[] }) {
   );
 }
 
-function PrintCalendar({ data }: { data: Schedule }) {
-  const events = entries(data);
+function PrintCalendar({ data,year }: { data: Schedule;year:number }) {
+  const months=monthsFor(year);const {end}=calendarBounds(year);
+  const events = entries(data,year);
   const holidays = [...data.holidays].sort((a, b) =>
     a.from.localeCompare(b.from)
   );
   return (
     <div id="calendar-print" className="academic-print">
       <section className="academic-sheet">
-        <PrintHeader title="Official Academic Calendar" />
+        <PrintHeader year={year} title="Official Academic Calendar" />
         <Legend />
         <div className="academic-atlas">
           {months.map((m) => (
@@ -247,11 +249,11 @@ function PrintCalendar({ data }: { data: Schedule }) {
         </div>
         <footer>
           <b>Nursery to Class X · EMPHSS Bawli</b>
-          <span>1 March 2027 – 29 February 2028</span>
+          <span>1 March {year} – {end.slice(8)} February {year+1}</span>
         </footer>
       </section>
       <section className="academic-sheet">
-        <PrintHeader title="Examination &amp; Holiday Schedule" />
+        <PrintHeader year={year} title="Examination &amp; Holiday Schedule" />
         <h3>
           Examination schedule <small>100 marks per subject</small>
         </h3>
@@ -278,7 +280,7 @@ function PrintCalendar({ data }: { data: Schedule }) {
           </tbody>
         </table>
         <h3>
-          School holidays <small>March 2027 – February 2028</small>
+          School holidays <small>March {year} – February {year+1}</small>
         </h3>
         <div className="academic-holiday-key">
           <span>
@@ -313,15 +315,16 @@ function PrintCalendar({ data }: { data: Schedule }) {
   );
 }
 
-function DateField({
+function DateField({year,
   label,
   value,
   change,
 }: {
   label: string;
   value: string;
-  change: (v: string) => void;
+  year:number;change: (v: string) => void;
 }) {
+  const {start,end}=calendarBounds(year);
   return (
     <label>
       <span>{label}</span>
@@ -356,13 +359,22 @@ export default function AcademicCalendar({
 }: {
   editable?: boolean;
 }) {
-  const [saved, setSaved] = useState<{ data: Schedule; version: string }>();
+  const [saved, setSaved] = useState<{ data: Schedule; version: string;year:number }>();
+  const year=saved?.year??2027;
+  const months=monthsFor(year);
+  const {start,end}=calendarBounds(year);
+  const monthOptions=optionsFor(months);
   const [draft, setDraft] = useState<Schedule>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("Month");
   const [day, setDay] = useState(start);
   const [editing, setEditing] = useState(false);
+  const review = useRef<HTMLDialogElement>(null);
+  const proposal = useMemo(
+    () => editable && saved && draft ? proposeSchedule(saved.data, draft,todayIST(),saved.year) : null,
+    [editable, saved, draft]
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -371,7 +383,8 @@ export default function AcademicCalendar({
         const json = await res.json();
         if (!res.ok) throw new Error(json.error);
         const now = todayIST();
-        if (now >= start && now <= end) setDay(now);
+        const range=calendarBounds(json.year);
+        setDay(now>=range.start && now<=range.end ? now:range.start);
         setSaved(json);
       })
       .catch((error) => {
@@ -400,11 +413,11 @@ export default function AcademicCalendar({
   }
 
   const data = draft ?? saved.data;
-  const problem = calendarError(data);
+  const problem = calendarError(data,year);
   const month = months.findIndex((m) => iso(m).slice(0, 7) === day.slice(0, 7));
   const first = months[month];
   const days = monthDays(first);
-  const items = entries(data);
+  const items = entries(data,year);
   const forDay = (d: string) =>
     items.filter((item) => item.from <= d && item.to >= d);
   const selected = forDay(day);
@@ -455,7 +468,7 @@ export default function AcademicCalendar({
 
   function handlePrintPdf() {
     const prevTitle = document.title;
-    document.title = "EMPHSS-Academic-Calendar-2027-28";
+    document.title = `EMPHSS-Academic-Calendar-${year}-${String(year+1).slice(-2)}`;
     const restore = () => {
       document.title = prevTitle;
       window.removeEventListener("afterprint", restore);
@@ -465,22 +478,24 @@ export default function AcademicCalendar({
     window.setTimeout(restore, 1500);
   }
 
-  async function save() {
-    if (!draft || !saved || problem || busy) return;
+  async function save(chosen: Schedule) {
+    if (!draft || !saved || calendarError(chosen,year) || busy) return;
     setBusy(true);
     try {
       const res = await fetch(url, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: draft, version: saved.version }),
+        body: JSON.stringify({ year,data: chosen, version: saved.version }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
-      setSaved({ data: draft, version: json.version });
+      review.current?.close();
+      setSaved({ year,data: chosen, version: json.version });
       setDraft(undefined);
       setEditing(false);
       setMessage("Calendar saved successfully.");
     } catch (err) {
+      review.current?.close();
       setMessage(
         err instanceof Error ? err.message : "Could not save. Please retry."
       );
@@ -498,11 +513,11 @@ export default function AcademicCalendar({
         <div className="academic-head-info">
           <div className="academic-head-eyebrow">
             <CalendarDays size={12} />
-            <span>EMPHSS Bawli • Session 2027–28</span>
+            <span>EMPHSS Bawli • Session {year}–{String(year+1).slice(-2)}</span>
           </div>
           <h1>Academic Calendar</h1>
           <p>
-            1 Mar 2027 – 29 Feb 2028 ·{" "}
+            1 Mar {year} – {end.slice(8)} Feb {year+1} ·{" "}
             <span className="whitespace-nowrap">Nursery to Class X</span> ·{" "}
             <span className="whitespace-nowrap">
               {data.exams.length} Exams · {confirmedHolidayCount} Confirmed Holidays
@@ -515,7 +530,7 @@ export default function AcademicCalendar({
             <button
               type="button"
               className="academic-btn-light"
-              onClick={handlePrintPdf}
+              disabled={year>2027 && saved.version==="initial"} onClick={handlePrintPdf}
             >
               <Printer size={14} />
               <span>Print / PDF</span>
@@ -540,6 +555,7 @@ export default function AcademicCalendar({
       </header>
 
       {/* Clean Segmented 4-Tab Bar */}
+      {year>2027 && saved.version==="initial" && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">Planning draft. Verify holidays and exam dates before saving or printing.</p>}
       <nav className="academic-tabs" aria-label="Calendar views">
         {tabs.map((t) => (
           <button
@@ -557,8 +573,8 @@ export default function AcademicCalendar({
       {showEditor && (
         <div className="academic-toolbar">
           <div className="academic-toolbar-text">
-            <b>{draft ? "Unsaved changes" : "Editing calendar"}</b>
-            {problem && <p role="alert">{problem}</p>}
+            <b aria-live="polite">{proposal ? "New exam dates available" : draft ? "Unsaved changes" : "Editing calendar"}</b>
+            {!proposal && problem && <p role="alert">{problem}</p>}
           </div>
           <div className="academic-actions">
             <button
@@ -576,14 +592,56 @@ export default function AcademicCalendar({
             <button
               type="button"
               className="academic-gold"
-              disabled={!draft || !!problem || busy}
-              onClick={save}
+              disabled={!draft || (!proposal && !!problem) || busy}
+              onClick={() => {
+                if (proposal) review.current?.showModal();
+                else if (draft) save(draft);
+              }}
             >
               <Check size={13} />
-              <span>{busy ? "Saving…" : "Save"}</span>
+              <span>{busy ? "Saving…" : proposal ? "Review dates" : "Save"}</span>
             </button>
           </div>
         </div>
+      )}
+
+      {showEditor && proposal && draft && (
+        <dialog ref={review} className="academic-review" aria-labelledby="review-title"
+          onCancel={e => { if (busy) e.preventDefault(); }}>
+          <div className="academic-review-body">
+            <h2 id="review-title">Review exam changes</h2>
+            <p>Nothing has been saved. Each exam keeps ten papers and at least 45 clear days before the next exam.</p>
+            {proposal.shortened && <p className="academic-review-note">
+              The full vacation shift would conflict with later dates. This plan uses a smaller shift to keep January free and T2 on 1 February.
+            </p>}
+            {proposal.data.exams.map((exam, i) => {
+              const old = saved.data.exams[i];
+              const changed = exam.days.some((d,j) => d !== old.days[j]);
+              if (!changed && exam.result === old.result) return null;
+              return <section key={exam.name}>
+                <h3>{exam.name}</h3>
+                <div className="academic-review-line"><span>Dates</span><span>Current</span><strong>Proposed</strong></div>
+                <div className="academic-review-line"><span>Papers</span><span>{range(old.days[0], old.days[9])}</span>
+                  <strong>{range(exam.days[0], exam.days[9])}</strong></div>
+                <div className="academic-review-line"><span>Result</span><span>{dateLabel(old.result)}</span>
+                  <strong>{dateLabel(exam.result)}</strong></div>
+                {changed && <details>
+                  <summary>Compare all papers</summary>
+                  {exam.days.map((d,j) => <div key={j} className="academic-review-line">
+                    <span>Paper {j + 1}</span><span>{dateLabel(old.days[j])}</span><strong>{dateLabel(d)}</strong>
+                  </div>)}
+                </details>}
+              </section>;
+            })}
+          </div>
+          <div className="academic-review-actions">
+            <button type="button" disabled={busy} onClick={() => review.current?.close()}>Back to edit</button>
+            {!problem && <button type="button" disabled={busy} onClick={() => save(draft)}>Save holidays only</button>}
+            <button type="button" className="academic-gold" disabled={busy} onClick={() => save(proposal.data)}>
+              {busy ? "Saving…" : "Approve & save"}
+            </button>
+          </div>
+        </dialog>
       )}
 
       {message && (
@@ -767,7 +825,7 @@ export default function AcademicCalendar({
                 {showEditor ? (
                   <div className="academic-fields">
                     {e.days.map((d, j) => (
-                      <DateField
+                      <DateField year={year}
                         key={j}
                         label={e.name + " Paper " + (j + 1)}
                         value={d}
@@ -778,7 +836,7 @@ export default function AcademicCalendar({
                         }
                       />
                     ))}
-                    <DateField
+                    <DateField year={year}
                       label={e.name + " Result"}
                       value={e.result}
                       change={(v) =>
@@ -850,6 +908,7 @@ export default function AcademicCalendar({
             <p className="academic-subnote">
               Confirmed holidays appear on the public Notice Board two days in
               advance. Tentative dates stay private.
+              {showEditor && " Moving a vacation recalculates upcoming exams. Review any proposed dates before saving."}
             </p>
             {showEditor
               ? data.holidays.map((h, i) => (
@@ -865,7 +924,7 @@ export default function AcademicCalendar({
                         }
                       />
                     </label>
-                    <DateField
+                    <DateField year={year}
                       label="From"
                       value={h.from}
                       change={(v) =>
@@ -875,7 +934,7 @@ export default function AcademicCalendar({
                         })
                       }
                     />
-                    <DateField
+                    <DateField year={year}
                       label="Through"
                       value={h.to}
                       change={(v) => changeHoliday(i, { to: v })}
@@ -926,7 +985,7 @@ export default function AcademicCalendar({
         )}
       </fieldset>
 
-      <PrintCalendar data={saved.data} />
+      <PrintCalendar year={year} data={saved.data} />
     </section>
   );
 }

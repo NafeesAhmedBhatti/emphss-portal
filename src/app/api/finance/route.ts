@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
-import { getCurrentAcademicSession } from "@/lib/constants";
+import { validSession } from "@/lib/constants";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,6 @@ export async function GET(request: Request) {
     prisma.financeEntry.findMany({
       where,
       orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
-      take: 500,
     }),
     includeStudents && access.canManage
       ? prisma.student.findMany({
@@ -49,6 +48,7 @@ export async function GET(request: Request) {
   ]);
 
   return privateJson({
+    currentSession:(await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true}})).currentSession,
     canManage: access.canManage,
     canMonitor: access.canMonitor,
     entries,
@@ -86,8 +86,9 @@ export async function POST(request: Request) {
   const entryDate = String(body.entryDate || "").trim();
   const billingMonth = String(body.billingMonth || entryDate.slice(0, 7)).trim();
   const sessionYear = String(
-    body.sessionYear || getCurrentAcademicSession()
+    body.sessionYear || (await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true}})).currentSession
   ).trim();
+  if(!validSession(sessionYear))return privateJson({error:"Invalid session."},{status:400});
   const description = String(body.description || "").trim().slice(0, 500);
 
   if (entryType !== "INCOME" && entryType !== "EXPENSE") {

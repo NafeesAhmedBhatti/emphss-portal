@@ -1,3 +1,7 @@
+import {feeSessionForWrite,defaultFeeSession} from "@/lib/fee-session";
+import {billKey,billKind,receiptNumber} from "@/lib/fee-setup";
+import {getSessionMonths} from "@/lib/constants";
+import {invalidateAdminOverview} from "@/lib/admin-cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -40,12 +44,15 @@ export async function GET(request: Request) {
   }
 
   // Production PostgreSQL path
+  const sessionYear=searchParams.get("session") || await defaultFeeSession();
+  const where={sessionYear,...(studentId?{studentId}:{})};
   const [rows, bills] = await Promise.all([
     prisma.feePayment.findMany({
       orderBy: { createdAt: "desc" },
-      take: 300,
+      where,
     }),
     prisma.feeBill.findMany({
+      where,
       select: {
         id: true,
         studentNameSnapshot: true,
@@ -302,541 +309,98 @@ export async function POST(request: Request) {
     );
   }
 
-  // Production PostgreSQL path — supports billId, OR direct studentId + billingMonth (auto-creates bill!), OR manualStudent
-  if (idempotencyKey) {
-    const existing = await prisma.feePayment.findUnique({
-      where: { idempotencyKey },
-    });
-    if (existing) {
-      return privateJson({
-        deduplicated: true,
-        payment: {
-          ...existing,
-          reversedAt: existing.reversedAt ? existing.reversedAt.toISOString() : null,
-          createdAt: existing.createdAt.toISOString(),
-        },
-      });
-    }
-  }
-
-  const reqSessionYear =
-    typeof body?.sessionYear === "string" && /^\d{4}-\d{2}$/.test(body.sessionYear.trim())
-      ? body.sessionYear.trim()
-      : "2027-28";
-
-  const billingMonthsArr: string[] = Array.isArray(body?.billingMonths)
-    ? body.billingMonths
-        .map((m: unknown) => (typeof m === "string" ? m.trim() : ""))
-        .filter((m: string) => m === "PREVIOUS-BALANCE" || /^\d{4}-\d{2}$/.test(m))
-    : [];
-
-  const directStudentId =
-    typeof body?.studentId === "string" ? body.studentId.trim() : "";
-  const directMonth =
-    typeof body?.billingMonth === "string" ? body.billingMonth.trim() : "";
-
-  // Multi-month collection path (registered student, 2+ months selected at once)
-  if (!billId && directStudentId && billingMonthsArr.length > 1) {
-    const stu = await prisma.student.findUnique({
-      where: { id: directStudentId },
-      select: {
-        id: true,
-        referenceId: true,
-        studentName: true,
-        currentClass: true,
-        academicYear: true,
-        previousBalance: true,
-      },
-    });
-    if (!stu) {
-      return privateJson({ error: "Student not found." }, { status: 404 });
-    }
-    const rates = await prisma.studentFeeRate.findMany({
-      where: { studentId: stu.id },
-      orderBy: [{ effectiveMonth: "desc" }, { createdAt: "desc" }],
-    });
-
-    let remaining = amount;
-    // If a specific concessionMonth is chosen, apply concession to that month directly after the loop
-    let remainingConcession = concessionMonth ? 0 : concessionAmount;
-    const createdPayments = [];
-    const baseSeq = await prisma.feePayment.count();
-
-    for (let i = 0; i < billingMonthsArr.length; i++) {
-      if (remaining <= 0 && remainingConcession <= 0) break;
-      const m = billingMonthsArr[i];
-      let bill = await prisma.feeBill.findUnique({
-        where: { studentId_billingMonth: { studentId: stu.id, billingMonth: m } },
-      });
-      if (!bill) {
-        const eff = resolveEffectiveFeeRate(rates, m);
-        const perMonthFallback = Math.round(
-          (amount + concessionAmount) / billingMonthsArr.length
-        );
-        const tuition = eff?.tuitionFee ?? perMonthFallback;
-        const transport = eff?.transportFee ?? null;
-        const total = eff?.totalFee ?? perMonthFallback;
-        bill = await prisma.feeBill.create({
-          data: {
-            studentId: stu.id,
-            billingMonth: m,
-            sessionYear: reqSessionYear,
-            tuitionAmount: tuition,
-            transportAmount: transport,
-            totalAmount: total,
-            status: "UNPAID",
-            studentNameSnapshot: stu.studentName,
-            referenceIdSnapshot: stu.referenceId,
-            classSnapshot: stu.currentClass,
-            createdBy: access.actor.actorName,
-          },
-        });
+  const sessionYear=await feeSessionForWrite(body.sessionYear);
+  if(!sessionYear) return privateJson({error:"Choose an available fee session."},{status:409});
+  const studentId=String(body.studentId||"").trim();
+  const validMonths=getSessionMonths(sessionYear).map(m=>m.ym);
+  const isValid=(m:string)=>validMonths.includes(m)||m==="ADMISSION-FEE"||m==="PREVIOUS-BALANCE";
+  const actor=access.actor;
+  try {
+    const result=await prisma.$transaction(async tx=>{
+      const existing=await tx.feePayment.findUnique({where:{idempotencyKey}});
+      if(existing){
+        if(existing.sessionYear!==sessionYear || (studentId && existing.studentId!==studentId))
+          throw new RangeError("Payment key already used.");
+        return {payment:existing,deduplicated:true};
       }
-
-      const alreadyPaid =
-        (
-          await prisma.feePayment.aggregate({
-            where: { billId: bill.id, status: "CONFIRMED" },
-            _sum: { amount: true },
-          })
-        )._sum.amount || 0;
-      const existingConc = bill.concessionAmount || 0;
-      const billDueBefore = Math.max(0, bill.totalAmount - existingConc - alreadyPaid);
-      const alloc = remaining > 0 ? Math.min(remaining, billDueBefore) : 0;
-      remaining -= alloc;
-
-      const dueAfterPay = Math.max(0, billDueBefore - alloc);
-      const allocConc =
-        remainingConcession > 0
-          ? Math.min(remainingConcession, dueAfterPay)
-          : 0;
-      remainingConcession -= allocConc;
-
-      if (alloc <= 0 && allocConc <= 0) continue;
-
-      const updatedConc = existingConc + allocConc;
-      const newPaid = alreadyPaid + alloc;
-      const netTotal = Math.max(0, bill.totalAmount - updatedConc);
-      const newStatus =
-        newPaid >= netTotal && (netTotal > 0 || updatedConc > 0)
-          ? "PAID"
-          : newPaid > 0
-            ? "PARTIAL"
-            : "UNPAID";
-
-      await prisma.feeBill.update({
-        where: { id: bill.id },
-        data: {
-          status: newStatus,
-          sessionYear: reqSessionYear,
-          ...(allocConc > 0
-            ? {
-                concessionAmount: updatedConc,
-                concessionNote: concessionNote || bill.concessionNote || "School Concession",
-              }
-            : {}),
-        },
-      });
-
-      if (alloc > 0) {
-        const receiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(baseSeq + i + 1).padStart(5, "0")}`;
-        const finalKey = idempotencyKey
-          ? `${idempotencyKey}_${m}`
-          : `pay_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
-
-        const pay = await prisma.feePayment.create({
-          data: {
-            billId: bill.id,
-            studentId: bill.studentId,
-            billingMonth: bill.billingMonth,
-            sessionYear: reqSessionYear,
-            amount: alloc,
-            paymentMode,
-            paymentDate,
-            receiptNo,
-            idempotencyKey: finalKey,
-            status: "CONFIRMED",
-            recordedBy: access.actor.actorName,
-            recordedByRole: access.actor.actorRole,
-          },
-        });
-
-        await prisma.financeEntry.create({
-          data: {
-            entryType: "INCOME",
-            category: "Student Fee",
-            billingMonth: paymentDate.slice(0, 7),
-            amount: alloc,
-            entryDate: paymentDate,
-            paymentMode,
-            description: `Fee Receipt ${receiptNo} — ${bill.studentNameSnapshot} (${bill.classSnapshot}, ${m}, ${reqSessionYear}) [${bill.referenceIdSnapshot}]`,
-            recordedBy: access.actor.actorName,
-            source: "FEE_REGISTER",
-            feePaymentId: pay.id,
-            studentId: bill.studentId.startsWith("manual_") ? null : bill.studentId,
-            studentName: bill.studentNameSnapshot,
-            studentClass: bill.classSnapshot,
-            sessionYear: reqSessionYear,
-          },
-        });
-
-        createdPayments.push({
-          ...pay,
-          reversedAt: null,
-          createdAt: pay.createdAt.toISOString(),
-        });
-      }
-    }
-
-    // If a specific concessionMonth was chosen, apply concession to that exact month's FeeBill
-    if (concessionAmount > 0 && concessionMonth) {
-      let cBill = await prisma.feeBill.findUnique({
-        where: {
-          studentId_billingMonth: {
-            studentId: stu.id,
-            billingMonth: concessionMonth,
-          },
-        },
-      });
-      if (!cBill) {
-        const eff = resolveEffectiveFeeRate(rates, concessionMonth);
-        const total = eff?.totalFee ?? concessionAmount;
-        cBill = await prisma.feeBill.create({
-          data: {
-            studentId: stu.id,
-            billingMonth: concessionMonth,
-            sessionYear: reqSessionYear,
-            tuitionAmount: eff?.tuitionFee ?? concessionAmount,
-            transportAmount: eff?.transportFee ?? null,
-            totalAmount: total,
-            status: "UNPAID",
-            studentNameSnapshot: stu.studentName,
-            referenceIdSnapshot: stu.referenceId,
-            classSnapshot: stu.currentClass,
-            createdBy: access.actor.actorName,
-          },
-        });
-      }
-      const cAlreadyPaid =
-        (
-          await prisma.feePayment.aggregate({
-            where: { billId: cBill.id, status: "CONFIRMED" },
-            _sum: { amount: true },
-          })
-        )._sum.amount || 0;
-      const cExistingConc = cBill.concessionAmount || 0;
-      const cRemainingDue = Math.max(
-        0,
-        cBill.totalAmount - cExistingConc - cAlreadyPaid
-      );
-      if (concessionAmount > cRemainingDue) {
-        return privateJson(
-          {
-            error: `Concession (₹${concessionAmount}) exceeds remaining due (₹${cRemainingDue}) for ${concessionMonth}.`,
-          },
-          { status: 400 }
-        );
-      }
-      const newConc = cExistingConc + concessionAmount;
-      const newNet = Math.max(0, cBill.totalAmount - newConc);
-      const cStatus =
-        cAlreadyPaid >= newNet && (newNet > 0 || newConc > 0)
-          ? "PAID"
-          : cAlreadyPaid > 0
-            ? "PARTIAL"
-            : "UNPAID";
-      await prisma.feeBill.update({
-        where: { id: cBill.id },
-        data: {
-          status: cStatus,
-          concessionAmount: newConc,
-          concessionNote:
-            concessionNote || cBill.concessionNote || "School Concession",
-        },
-      });
-    }
-
-    return privateJson({
-      payment: createdPayments[0] || { receiptNo: "WAIVER", amount: 0 },
-      payments: createdPayments,
-      count: createdPayments.length,
-      concessionApplied: concessionAmount,
-    });
-  }
-
-  let targetBill = billId
-    ? await prisma.feeBill.findUnique({ where: { id: billId } })
-    : null;
-
-  const effectiveDirectMonth = directMonth || billingMonthsArr[0] || "";
-  const isPreviousBalance = effectiveDirectMonth === "PREVIOUS-BALANCE";
-  const isAdmissionFee = effectiveDirectMonth === "ADMISSION-FEE";
-  const isNewAdmission = Boolean(body?.isNewAdmission);
-
-  if (
-    !targetBill &&
-    directStudentId &&
-    (isPreviousBalance || isAdmissionFee || /^\d{4}-\d{2}$/.test(effectiveDirectMonth))
-  ) {
-    targetBill = await prisma.feeBill.findUnique({
-      where: {
-        studentId_billingMonth: {
-          studentId: directStudentId,
-          billingMonth: effectiveDirectMonth,
-        },
-      },
-    });
-    if (!targetBill) {
-      const stu = await prisma.student.findUnique({
-        where: { id: directStudentId },
-        select: {
-          id: true,
-          referenceId: true,
-          studentName: true,
-          currentClass: true,
-          academicYear: true,
-          previousBalance: true,
-          admissionFee: true,
-        },
-      });
-      if (!stu) {
-        return privateJson({ error: "Student not found." }, { status: 404 });
-      }
-      if (isPreviousBalance || isAdmissionFee) {
-        const opening = isAdmissionFee ? stu.admissionFee : stu.previousBalance;
-        if (!opening || opening <= 0) {
-          return privateJson(
-            {
-              error: isAdmissionFee
-                ? "Admission Fee is ₹0 (Cleared / Not Set). No payment can be collected."
-                : "Previous Session Balance is ₹0 (Cleared). No payment can be collected.",
-            },
-            { status: 400 }
-          );
+      const explicit=billId ? await tx.feeBill.findUnique({where:{id:billId}}) : null;
+      if(billId && (!explicit || explicit.sessionYear!==sessionYear || (studentId && explicit.studentId!==studentId)))
+        throw new RangeError("Bill does not match this student and session.");
+      const manual=!explicit && !studentId ? manualStudent : null;
+      const student=studentId ? await tx.student.findFirst({where:{id:studentId,status:"Active"},
+        select:{id:true,studentName:true,fatherName:true,referenceId:true,currentClass:true}}) : null;
+      if(studentId && !student) throw new RangeError("Select an active student.");
+      const months:string[]=explicit ? [billKind(explicit.billingMonth)] : manual ?
+        [manual.billingMonth || paymentDate.slice(0,7)] : Array.isArray(body.billingMonths) ?
+        [...body.billingMonths] : [body.billingMonth];
+      if(!months.length || months.length>12 || months.some(m=>!isValid(m)) ||
+        new Set(months).size!==months.length || (months.length>1 && months.some(m=>!validMonths.includes(m))) ||
+        (body.billingMonth && !months.includes(body.billingMonth)) ||
+        (concessionAmount && concessionMonth && !months.includes(concessionMonth)))
+        throw new RangeError("Choose distinct months from the selected session.");
+      if(manual && (!manual.studentName || !manual.currentClass)) throw new RangeError("Enter student name and class.");
+      const rates=student ? await tx.studentFeeRate.findMany({where:{studentId}}) : [];
+      let remaining=amount, waiver=concessionAmount;
+      const payments:import("@prisma/client").FeePayment[]=[];
+      for(const month of months.sort()){
+        if(!remaining && !waiver) break;
+        const key=billKey(month,sessionYear);
+        let bill=explicit || (student ? await tx.feeBill.findFirst({where:{studentId,sessionYear,billingMonth:{in:[month,key]}}}) : null);
+        if(!bill){
+          const rate=resolveEffectiveFeeRate(rates,month);
+          if(!manual && (!student || !validMonths.includes(month) || rate.status!=="SET"))
+            throw new RangeError("Set the fee for "+month+" before collecting.");
+          const total=manual?amount+concessionAmount:rate.totalFee!;
+          if(!total) continue;
+          bill=await tx.feeBill.create({data:{
+            studentId:student?.id || "manual_"+crypto.randomUUID(),sessionYear,billingMonth:key,
+            tuitionAmount:manual?total:rate.tuitionFee!,transportAmount:manual?null:rate.transportFee,totalAmount:total,
+            studentNameSnapshot:student?.studentName||manual!.studentName,fatherNameSnapshot:student?.fatherName??manual?.fatherName??"",
+            referenceIdSnapshot:student?.referenceId||"UNREGISTERED",classSnapshot:student?.currentClass||manual!.currentClass,
+            isNewAdmission:month==="ADMISSION-FEE" && !!body.isNewAdmission,createdBy:actor.actorName,
+          }});
         }
-        targetBill = await prisma.feeBill.create({
-          data: {
-            studentId: stu.id,
-            billingMonth: isAdmissionFee ? "ADMISSION-FEE" : "PREVIOUS-BALANCE",
-            sessionYear: reqSessionYear,
-            tuitionAmount: opening,
-            transportAmount: null,
-            totalAmount: opening,
-            status: "UNPAID",
-            studentNameSnapshot: stu.studentName,
-            referenceIdSnapshot: stu.referenceId,
-            classSnapshot: stu.currentClass,
-            isNewAdmission: isAdmissionFee && isNewAdmission,
-            createdBy: access.actor.actorName,
-          },
-        });
-      } else {
-        const rates = await prisma.studentFeeRate.findMany({
-          where: { studentId: stu.id },
-          orderBy: [{ effectiveMonth: "desc" }, { createdAt: "desc" }],
-        });
-        const eff = resolveEffectiveFeeRate(rates, effectiveDirectMonth);
-        const tuition = eff?.tuitionFee ?? amount;
-        const transport = eff?.transportFee ?? null;
-        const total = eff?.totalFee ?? amount;
-
-        targetBill = await prisma.feeBill.create({
-          data: {
-            studentId: stu.id,
-            billingMonth: effectiveDirectMonth,
-            sessionYear: reqSessionYear,
-            tuitionAmount: tuition,
-            transportAmount: transport,
-            totalAmount: total,
-            status: "UNPAID",
-            studentNameSnapshot: stu.studentName,
-            referenceIdSnapshot: stu.referenceId,
-            classSnapshot: stu.currentClass,
-            createdBy: access.actor.actorName,
-          },
-        });
+        const paid=(await tx.feePayment.aggregate({where:{billId:bill.id,status:"CONFIRMED"},_sum:{amount:true}}))._sum.amount||0;
+        const due=Math.max(0,bill.totalAmount-bill.concessionAmount-paid);
+        const reserved=concessionMonth===month?Math.min(waiver,due):0;
+        const collected=Math.min(remaining,due-reserved);
+        const discount=concessionMonth?reserved:Math.min(waiver,due-collected);
+        if(!discount && !collected) continue;
+        remaining-=collected;
+        waiver-=discount;
+        await tx.feeBill.update({where:{id:bill.id},data:{
+          status:due===collected+discount?"PAID":paid+collected?"PARTIAL":"UNPAID",
+          ...(discount?{concessionAmount:{increment:discount},concessionNote:concessionNote||"School Concession"}:{}),
+          ...(month==="ADMISSION-FEE" && body.isNewAdmission ? {isNewAdmission:true}:{}),
+        }});
+        if(month==="ADMISSION-FEE" && body.isNewAdmission && student)
+          await tx.student.update({where:{id:student.id},data:{isNewAdmission:true}});
+        if(!collected) continue;
+        const receiptNo=receiptNumber(paymentDate);
+        const payment=await tx.feePayment.create({data:{
+          billId:bill.id,studentId:bill.studentId,billingMonth:month,sessionYear,amount:collected,paymentMode,paymentDate,
+          receiptNo,idempotencyKey:payments.length?idempotencyKey+"_"+month:idempotencyKey,status:"CONFIRMED",
+          recordedBy:actor.actorName,recordedByRole:actor.actorRole,
+        }});
+        await tx.financeEntry.create({data:{
+          entryType:"INCOME",category:"Student Fee",billingMonth:paymentDate.slice(0,7),sessionYear,amount:collected,
+          entryDate:paymentDate,paymentMode,description:`Fee Receipt ${receiptNo} — ${bill.studentNameSnapshot} (${bill.classSnapshot}, ${month}, ${sessionYear}) [${bill.referenceIdSnapshot}]`,
+          recordedBy:actor.actorName,recordedByRole:actor.actorRole,source:"FEE_REGISTER",feePaymentId:payment.id,
+          studentId:bill.studentId,studentRefId:bill.referenceIdSnapshot,studentName:bill.studentNameSnapshot,studentClass:bill.classSnapshot,
+        }});
+        payments.push(payment);
       }
-    }
+      if(remaining||waiver) throw new RangeError("Payment or concession exceeds the remaining balance. Reload and check the selected months.");
+      return {payment:payments[0]??null,payments,count:payments.length,concessionApplied:concessionAmount,deduplicated:false};
+    },{isolationLevel:"Serializable",timeout:20000});
+    invalidateAdminOverview();
+    return privateJson(result,{status:result.deduplicated?200:201});
+  } catch(error) {
+    if(error instanceof RangeError) return privateJson({error:error.message},{status:400});
+    if(["P2034","P2002"].includes((error as {code?:string}).code||""))
+      return privateJson({error:"Another entry was saved. Refresh and check receipts before retrying."},{status:409});
+    throw error;
   }
-
-  if (!targetBill && manualStudent && typeof manualStudent === "object") {
-    const mName = String(manualStudent.studentName || "").trim();
-    const mFather = String(manualStudent.fatherName || "").trim();
-    const mClass = String(manualStudent.currentClass || "").trim();
-    const mMonth =
-      String(manualStudent.billingMonth || "").trim() || paymentDate.slice(0, 7);
-    const manualIsNewAdm = mMonth === "ADMISSION-FEE" && isNewAdmission;
-    if (!mName || !mClass) {
-      return privateJson(
-        { error: "Please enter Student Name and Class for manual payment." },
-        { status: 400 }
-      );
-    }
-    const manualId = `manual_${Date.now()}`;
-    targetBill = await prisma.feeBill.create({
-      data: {
-        studentId: manualId,
-        billingMonth: mMonth,
-        sessionYear: reqSessionYear,
-        tuitionAmount: amount,
-        transportAmount: null,
-        totalAmount: amount,
-        status: "PAID",
-        studentNameSnapshot: mName,
-        fatherNameSnapshot: mFather,
-        referenceIdSnapshot: manualIsNewAdm ? "NEW-ADMISSION" : "UNREGISTERED",
-        classSnapshot: mClass,
-        isNewAdmission: manualIsNewAdm,
-        createdBy: access.actor.actorName,
-      },
-    });
-  }
-
-  if (!targetBill) {
-    return privateJson(
-      { error: "Please select a student and billing month." },
-      { status: 400 }
-    );
-  }
-
-  const alreadyPaidOnBill =
-    (
-      await prisma.feePayment.aggregate({
-        where: { billId: targetBill.id, status: "CONFIRMED" },
-        _sum: { amount: true },
-      })
-    )._sum.amount || 0;
-  const remainingBillDue = Math.max(
-    0,
-    targetBill.totalAmount - (targetBill.concessionAmount || 0) - alreadyPaidOnBill
-  );
-  if (remainingBillDue <= 0) {
-    return privateJson(
-      { error: "This fee is already ₹0 (Paid / Cleared). No extra payment allowed." },
-      { status: 400 }
-    );
-  }
-  if (amount + concessionAmount > remainingBillDue) {
-    return privateJson(
-      {
-        error: `Entered amount + concession (₹${amount + concessionAmount}) exceeds remaining due (₹${remainingBillDue}).`,
-      },
-      { status: 400 }
-    );
-  }
-
-  const updatedConcession = (targetBill.concessionAmount || 0) + concessionAmount;
-  const netTargetTotal = Math.max(0, targetBill.totalAmount - updatedConcession);
-
-  let payment = null;
-  if (amount > 0) {
-    const receiptSeq = (await prisma.feePayment.count()) + 1;
-    const receiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(receiptSeq).padStart(5, "0")}`;
-    const finalKey = idempotencyKey || `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-
-    payment = await prisma.feePayment.create({
-      data: {
-        billId: targetBill.id,
-        studentId: targetBill.studentId,
-        billingMonth: targetBill.billingMonth,
-        sessionYear: targetBill.sessionYear,
-        amount,
-        paymentMode,
-        paymentDate,
-        receiptNo,
-        idempotencyKey: finalKey,
-        status: "CONFIRMED",
-        recordedBy: access.actor.actorName,
-        recordedByRole: access.actor.actorRole,
-      },
-    });
-
-    await prisma.financeEntry.create({
-      data: {
-        entryType: "INCOME",
-        category: "Student Fee",
-        billingMonth: paymentDate.slice(0, 7),
-        amount,
-        entryDate: paymentDate,
-        paymentMode,
-        description: `Fee Receipt ${receiptNo} — ${targetBill.studentNameSnapshot} (${targetBill.classSnapshot}, ${targetBill.billingMonth}) [${targetBill.referenceIdSnapshot}]`,
-        recordedBy: access.actor.actorName,
-        source: "FEE_REGISTER",
-        feePaymentId: payment.id,
-      },
-    });
-  }
-
-  const confirmedTotal =
-    (
-      await prisma.feePayment.aggregate({
-        where: { billId: targetBill.id, status: "CONFIRMED" },
-        _sum: { amount: true },
-      })
-    )._sum.amount || 0;
-
-  const newStatus =
-    confirmedTotal >= netTargetTotal && (netTargetTotal > 0 || updatedConcession > 0)
-      ? "PAID"
-      : confirmedTotal > 0
-      ? "PARTIAL"
-      : "UNPAID";
-
-  await prisma.feeBill.update({
-    where: { id: targetBill.id },
-    data: {
-      status: newStatus,
-      ...(targetBill.billingMonth === "ADMISSION-FEE" && isNewAdmission
-        ? { isNewAdmission: true }
-        : {}),
-      ...(concessionAmount > 0
-        ? {
-            concessionAmount: updatedConcession,
-            concessionNote:
-              concessionNote || targetBill.concessionNote || "School Concession",
-          }
-        : {}),
-    },
-  });
-
-  // If Aqib Sir / Admin marked a Registered Student's Admission Fee as "New Admission",
-  // sync Student.isNewAdmission = true so Student Strength -> New updates automatically!
-  if (
-    targetBill.billingMonth === "ADMISSION-FEE" &&
-    isNewAdmission &&
-    !targetBill.studentId.startsWith("manual_")
-  ) {
-    try {
-      await prisma.student.updateMany({
-        where: { id: targetBill.studentId },
-        data: { isNewAdmission: true },
-      });
-    } catch {
-      // ignore if student id not found
-    }
-  }
-
-  return privateJson(
-    {
-      deduplicated: false,
-      concessionApplied: concessionAmount,
-      payment: payment
-        ? {
-            ...payment,
-            reversedAt: null,
-            createdAt: payment.createdAt.toISOString(),
-            studentName: targetBill.studentNameSnapshot,
-            referenceId: targetBill.referenceIdSnapshot,
-            currentClass: targetBill.classSnapshot,
-          }
-        : {
-            receiptNo: "CONCESSION",
-            amount: 0,
-            studentName: targetBill.studentNameSnapshot,
-          },
-    },
-    { status: 201 }
-  );
 }
 
 export async function DELETE(request: Request) {
@@ -866,43 +430,52 @@ export async function DELETE(request: Request) {
     return privateJson({ ok: true });
   }
 
-  const existing = await prisma.feePayment.findUnique({ where: { id } });
-  if (!existing) {
-    return privateJson({ error: "Payment not found." }, { status: 404 });
+  try {
+    const response=await prisma.$transaction(async tx=>{
+      const existing = await tx.feePayment.findUnique({ where: { id } });
+      if (!existing) {
+        return privateJson({ error: "Payment not found." }, { status: 404 });
+      }
+
+      if(existing.status!=="CONFIRMED")return privateJson({error:"Reversed receipts cannot be deleted."},{status:409});
+      // Delete synced FinanceEntry + FeePayment
+      await tx.financeEntry.deleteMany({ where: { feePaymentId: id } });
+      await tx.feePayment.delete({ where: { id } });
+
+      // Recompute remaining confirmed payments for that bill
+      const remainingSum =
+        (
+          await tx.feePayment.aggregate({
+            where: { billId: existing.billId, status: "CONFIRMED" },
+            _sum: { amount: true },
+          })
+        )._sum.amount || 0;
+
+      const bill = await tx.feeBill.findUnique({ where: { id: existing.billId } });
+      if (bill) {
+        const conc = bill.concessionAmount || 0;
+        {
+          const netTotal = Math.max(0, bill.totalAmount - conc);
+          const nextStatus =
+            remainingSum >= netTotal && (netTotal > 0 || conc > 0)
+              ? "PAID"
+              : remainingSum > 0
+                ? "PARTIAL"
+                : "UNPAID";
+          await tx.feeBill.update({
+            where: { id: bill.id },
+            data: { status: nextStatus },
+          });
+        }
+      }
+
+      return privateJson({ ok: true });
+    },{isolationLevel:"Serializable"});
+    if(response.ok)invalidateAdminOverview();
+    return response;
+  } catch(error) {
+    if(["P2034","P2002","P2025"].includes((error as {code?:string}).code||""))
+      return privateJson({error:"Receipt changed. Refresh and check before retrying."},{status:409});
+    throw error;
   }
-
-  // Delete synced FinanceEntry + FeePayment
-  await prisma.financeEntry.deleteMany({ where: { feePaymentId: id } });
-  await prisma.feePayment.delete({ where: { id } });
-
-  // Recompute remaining confirmed payments for that bill
-  const remainingSum =
-    (
-      await prisma.feePayment.aggregate({
-        where: { billId: existing.billId, status: "CONFIRMED" },
-        _sum: { amount: true },
-      })
-    )._sum.amount || 0;
-
-  const bill = await prisma.feeBill.findUnique({ where: { id: existing.billId } });
-  if (bill) {
-    const conc = bill.concessionAmount || 0;
-    if (remainingSum === 0 && conc === 0) {
-      await prisma.feeBill.delete({ where: { id: bill.id } });
-    } else {
-      const netTotal = Math.max(0, bill.totalAmount - conc);
-      const nextStatus =
-        remainingSum >= netTotal && (netTotal > 0 || conc > 0)
-          ? "PAID"
-          : remainingSum > 0
-            ? "PARTIAL"
-            : "UNPAID";
-      await prisma.feeBill.update({
-        where: { id: bill.id },
-        data: { status: nextStatus },
-      });
-    }
-  }
-
-  return privateJson({ ok: true });
 }

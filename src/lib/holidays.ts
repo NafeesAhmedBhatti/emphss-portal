@@ -7,7 +7,8 @@ import { readCalendar } from "./calendar-store";
 export async function getUpcomingAutoHolidays() {
   const today = todayIST();
   if (offset(today, 2) < start) return holidayNotices(beforeSession, today);
-  const saved = await readCalendar().catch(() => null);
+  const year=Number(today.slice(0,4))-(Number(today.slice(5,7))<3?1:0);
+  const saved = await readCalendar(Math.max(2027,year)).catch(() => null);
   return holidayNotices([...beforeSession, ...(saved?.data.holidays ?? [])], today);
 }
 

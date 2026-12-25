@@ -33,10 +33,10 @@ const BAR_CLASSES: Record<string, string> = {
  * Intentionally shows ZERO start-month metadata so students & parents focus purely on conduct growth.
  */
 export function StudentDisciplineProgressCard({
-  referenceId,
+  referenceId,sessionYear,
   compact = false,
 }: {
-  referenceId?: string;
+  referenceId?: string;sessionYear?:string;
   compact?: boolean;
 }) {
   const [summary, setSummary] = useState<StudentDisciplineData | null>(null);
@@ -56,7 +56,7 @@ export function StudentDisciplineProgressCard({
         // ignore storage errors
       }
     }
-    fetch(`/api/discipline?scope=me${qs}`, { cache: "no-store", headers })
+    fetch(`/api/discipline?scope=me${qs}&session=${encodeURIComponent(sessionYear||"")}`, { cache: "no-store", headers })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (active) {
@@ -70,7 +70,7 @@ export function StudentDisciplineProgressCard({
     return () => {
       active = false;
     };
-  }, [referenceId]);
+  }, [referenceId,sessionYear]);
 
   if (!loaded) return null;
 

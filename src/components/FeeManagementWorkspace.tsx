@@ -1,5 +1,8 @@
 "use client";
 
+import SchoolOperations from "@/components/SchoolOperations";
+import {feeChoices,feeMonths as getMonthsForSession,firstFullSession} from "@/lib/constants";
+import {resolveEffectiveFeeRate,type StudentFeeRateRecord} from "@/lib/fee-setup";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -116,10 +119,6 @@ function escHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function getTodayMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
 
 function getTodayDate(): string {
   const now = new Date();
@@ -141,11 +140,8 @@ const MONTH_NAMES = [
   "Dec",
 ];
 
-function rateOf(
-  s: { effectiveRate?: { status: string; totalFee: number | null } | null } | null
-): number {
-  if (!s?.effectiveRate || s.effectiveRate.status === "NOT_SET") return 0;
-  return s.effectiveRate.totalFee ?? 0;
+function rateOf(s:{history?:StudentFeeRateRecord[]}|null,month:string){
+  return resolveEffectiveFeeRate(s?.history||[],month).totalFee??0;
 }
 
 function monthLabel(m: string): string {
@@ -218,34 +214,6 @@ function downloadReceiptHtml(
   URL.revokeObjectURL(url);
 }
 
-const FEE_SESSIONS = (() => {
-  const now = new Date();
-  const baseStart = now.getMonth() + 1 >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  return [baseStart - 1, baseStart, baseStart + 1, baseStart + 2].map((y) => {
-    const val = `${y}-${String((y + 1) % 100).padStart(2, "0")}`;
-    return { value: val, label: `Session ${y}–${String((y + 1) % 100).padStart(2, "0")}` };
-  });
-})();
-
-function getMonthsForSession(sessionYear: string): { value: string; label: string; shortLabel: string }[] {
-  const startYear = Number.parseInt(sessionYear.slice(0, 4), 10) || 2027;
-  const endYear = startYear + 1;
-  return [
-    { value: `${startYear}-03`, label: `March ${startYear}`, shortLabel: "Mar" },
-    { value: `${startYear}-04`, label: `April ${startYear}`, shortLabel: "Apr" },
-    { value: `${startYear}-05`, label: `May ${startYear}`, shortLabel: "May" },
-    { value: `${startYear}-06`, label: `June ${startYear}`, shortLabel: "Jun" },
-    { value: `${startYear}-07`, label: `July ${startYear}`, shortLabel: "Jul" },
-    { value: `${startYear}-08`, label: `August ${startYear}`, shortLabel: "Aug" },
-    { value: `${startYear}-09`, label: `September ${startYear}`, shortLabel: "Sep" },
-    { value: `${startYear}-10`, label: `October ${startYear}`, shortLabel: "Oct" },
-    { value: `${startYear}-11`, label: `November ${startYear}`, shortLabel: "Nov" },
-    { value: `${startYear}-12`, label: `December ${startYear}`, shortLabel: "Dec" },
-    { value: `${endYear}-01`, label: `January ${endYear}`, shortLabel: "Jan" },
-    { value: `${endYear}-02`, label: `February ${endYear}`, shortLabel: "Feb" },
-  ];
-}
-
 export function FeeManagementWorkspace({
   showDemoSwitcher = false,
   embedded = false,
@@ -292,6 +260,7 @@ export function FeeManagementWorkspace({
       transportMode?: string;
       previousBalance?: number;
       admissionFee?: number;
+      history?:StudentFeeRateRecord[];
       effectiveRate?: {
         status: string;
         tuitionFee?: number | null;
@@ -306,12 +275,17 @@ export function FeeManagementWorkspace({
   const [parentCard, setParentCard] = useState<ParentCardData | null>(null);
 
   // Payment form state
-  const [feeSession, setFeeSession] = useState("2027-28");
-  const [selectedMonths, setSelectedMonths] = useState<string[]>(["2027-03"]);
+  const [defaultYear,setDefaultYear]=useState(firstFullSession);
+  const [feeSession, setFeeSession] = useState("");
+  const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
+  const [savingPayment,setSavingPayment]=useState(false);
+  const paymentLock=useRef(false);
+  const attempt=useRef({signature:"",key:""});
+  const refreshId=useRef(0);
+  const FEE_SESSIONS=feeChoices(defaultYear);
   const [monthDropdownOpen, setMonthDropdownOpen] = useState(false);
   const monthDropdownRef = useRef<HTMLDivElement | null>(null);
-  const [feeKind, setFeeKind] = useState<"current" | "previous">("current");
-  const [payBillId] = useState("");
+  const [feeKind, setFeeKind] = useState<"current" | "previous" | "admission">("current");
 
   useEffect(() => {
     if (!monthDropdownOpen) return;
@@ -336,11 +310,12 @@ export function FeeManagementWorkspace({
   const [revPaymentId, setRevPaymentId] = useState("");
 
   const refreshStaffData = useCallback(async () => {
+    const current=++refreshId.current;
     setLoading(true);
     setAccessError("");
     try {
       // 1. Fast permission check first so the Fee Desk renders immediately!
-      const permRes = await fetch("/api/fees/permissions", { cache: "no-store" });
+      const permRes = await fetch("/api/fees/permissions?mode=self", { cache: "no-store" });
       const permData = await permRes.json();
       if (!permRes.ok) {
         setActor(null);
@@ -348,18 +323,26 @@ export function FeeManagementWorkspace({
         setLoading(false);
         return;
       }
+      if(current!==refreshId.current)return;
+      setDefaultYear(permData.feeSession);
+      const year=feeSession || permData.feeSession;
+      if(!feeSession){
+        setFeeSession(year);
+        setSelectedMonths([getMonthsForSession(year)[0].value]);
+        return;
+      }
       const rawSelf = permData.self || null;
       setActor(
         forceReadOnly && rawSelf ? { ...rawSelf, canWrite: false } : rawSelf
       );
-      setLoading(false);
-
       // 2. Load bills, payments & students in background without blocking the UI
       const [billsRes, payRes, setupRes] = await Promise.all([
-        fetch("/api/fees/bills", { cache: "no-store" }),
-        fetch("/api/fees/payments", { cache: "no-store" }),
-        fetch("/api/fees/setup?className=ALL&month=2028-02", { cache: "no-store" }),
+        fetch("/api/fees/bills?session="+year, { cache: "no-store" }),
+        fetch("/api/fees/payments?session="+year, { cache: "no-store" }),
+        fetch("/api/fees/setup?className=ALL&month="+getMonthsForSession(year)[0].value, { cache: "no-store" }),
       ]);
+      if(current!==refreshId.current)return;
+      if(!billsRes.ok||!payRes.ok||!setupRes.ok) throw Error();
       if (billsRes.ok) {
         const bd = await billsRes.json();
         setBills(bd.bills || []);
@@ -371,11 +354,15 @@ export function FeeManagementWorkspace({
       if (setupRes.ok) {
         const sd = await setupRes.json();
         setSetupStudents(sd.students || []);
+        setLoading(false);
       }
     } catch {
+      if(current!==refreshId.current)return;
       setLoading(false);
+      setAccessError("Could not refresh fee records. Reload before collecting.");
+      setSetupStudents([]);
     }
-  }, []);
+  }, [feeSession,forceReadOnly]);
 
   const refreshParentCard = useCallback(async () => {
     setLoading(true);
@@ -440,11 +427,11 @@ export function FeeManagementWorkspace({
       return;
     }
     const maxDue =
-      feeKind === "previous" ? previousDue : dueForSelectedMonths;
+      feeKind === "current" ? dueForSelectedMonths : specialDue;
     if (maxDue <= 0) {
       setAccessError(
-        feeKind === "previous"
-          ? "Previous Session Balance is already ₹0 (Cleared). Cannot collect here."
+        feeKind !== "current"
+          ? "No outstanding charge for this fee in the selected session."
           : "Selected month(s) already have ₹0 due (Paid / Cleared)."
       );
       return;
@@ -465,24 +452,27 @@ export function FeeManagementWorkspace({
     ) {
       return;
     }
+    if(paymentLock.current)return;
+    paymentLock.current=true; setSavingPayment(true);
+    try{
     const payload = {
       studentId: selectedStudentId,
       sessionYear: feeSession,
       billingMonth:
-        feeKind === "previous" ? "PREVIOUS-BALANCE" : selectedMonths[0],
+        feeKind === "current" ? selectedMonths[0] : specialMonth,
       billingMonths:
-        feeKind === "previous" ? ["PREVIOUS-BALANCE"] : selectedMonths,
-      billId: payBillId || undefined,
+        feeKind === "current" ? selectedMonths : [specialMonth],
       amount: Number(payAmount) || 0,
       concessionAmount: Number(concessionAmount) || 0,
-      concessionMonth: concessionMonth || undefined,
+      concessionMonth: feeKind==="current" ? concessionMonth || undefined : undefined,
       concessionNote: concessionNote.trim(),
       paymentMode: payMode,
       paymentDate: payDate,
-      idempotencyKey: `ui_${selectedStudentId || payBillId}_${
-        feeKind === "previous" ? "PREV" : selectedMonths.join("_")
-      }_${Date.now()}`,
+      idempotencyKey: "",
     };
+    const signature=JSON.stringify({...payload,idempotencyKey:undefined});
+    if(attempt.current.signature!==signature) attempt.current={signature,key:crypto.randomUUID()};
+    payload.idempotencyKey=attempt.current.key;
     const res = await fetch("/api/fees/payments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -493,11 +483,12 @@ export function FeeManagementWorkspace({
       setAccessError(data.error || "Payment failed.");
       return;
     }
+    attempt.current.signature="";
     const count = typeof data.count === "number" ? data.count : 1;
     const concVal = Number(concessionAmount) || 0;
     setStatusBanner(
       concVal > 0 && (Number(payAmount) || 0) === 0
-        ? `School Concession of ${fmt(concVal)} applied — pending balance cleared!`
+        ? `School Concession of ${fmt(concVal)} applied. No payment receipt issued.`
         : count > 1
           ? `Payment confirmed for ${count} months (${fmt(Number(payAmount) || 0)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) — receipts & Budget updated!`
           : `Payment confirmed! Receipt ${data.payment.receiptNo} (${fmt(data.payment.amount)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
@@ -507,6 +498,8 @@ export function FeeManagementWorkspace({
     setConcessionMonth("");
     setConcessionNote("");
     await refreshStaffData();
+    }catch{setAccessError("Check the student's receipts before retrying. Confirmation was interrupted.")}
+    finally{paymentLock.current=false;setSavingPayment(false)}
   }
 
   async function handleDeletePayment(p: PaymentRow) {
@@ -556,14 +549,18 @@ export function FeeManagementWorkspace({
   const sessionMonths = getMonthsForSession(feeSession);
   const selectedSetupStudent =
     setupStudents.find((s) => s.id === selectedStudentId) || null;
-  const monthlyRate = rateOf(selectedSetupStudent);
+  const monthlyRate = rateOf(selectedSetupStudent,selectedMonths[0]||"");
   const dueForSelectedMonths = selectedMonths.reduce((sum, m) => {
     const bill = selectedStudentId
       ? bills.find((b) => b.studentId === selectedStudentId && b.billingMonth === m)
       : undefined;
-    return sum + (bill ? bill.dueAmount : monthlyRate);
+    return sum + (bill ? bill.dueAmount : rateOf(selectedSetupStudent,m));
   }, 0);
-  const previousDue = selectedSetupStudent?.previousBalance ?? 0;
+  const specialMonth=feeKind==="admission"?"ADMISSION-FEE":"PREVIOUS-BALANCE";
+  const specialDue=bills.find(b=>b.studentId===selectedStudentId&&b.billingMonth===specialMonth)?.dueAmount??0;
+  const previousDue = bills.find(b=>b.studentId===selectedStudentId&&b.billingMonth==="PREVIOUS-BALANCE")?.dueAmount??0;
+  const shownPayments=payments.filter(p=>!selectedStudentId||p.studentId===selectedStudentId);
+  const settled=bills.filter(b=>b.studentId===selectedStudentId&&b.status==="PAID"&&/^\d{4}-/.test(b.billingMonth));
   const filteredPayStudents = setupStudents.filter((s) => {
     if (payClassFilter !== "ALL" && s.currentClass !== payClassFilter) {
       return false;
@@ -577,26 +574,35 @@ export function FeeManagementWorkspace({
     return true;
   });
 
+  function selectSession(val:string) {
+    if(val===feeSession)return;
+    setFeeSession(val);
+    setSelectedMonths([getMonthsForSession(val)[0].value]);
+    setBills([]);setPayments([]);setPayAmount("");setSetupStudents([]);
+    setConcessionAmount("");setConcessionMonth("");setConcessionNote("");setSelectedStudentId("");
+  }
   function suggestAmount(
     studentId: string,
-    kind: "current" | "previous",
+    kind: "current" | "previous" | "admission",
     months: string[]
   ) {
     const stu = setupStudents.find((s) => s.id === studentId);
     if (!stu) return;
-    if (kind === "previous") {
-      setPayAmount(stu.previousBalance ? String(stu.previousBalance) : "");
+    if (kind !== "current") {
+      const due=bills.find(b=>b.studentId===studentId&&b.billingMonth===(kind==="admission"?"ADMISSION-FEE":"PREVIOUS-BALANCE"))?.dueAmount;
+      setPayAmount(due?String(due):"");
       return;
     }
-    const rate = rateOf(stu);
+
     const totalDue = months.reduce((sum, m) => {
       const bill = bills.find((b) => b.studentId === studentId && b.billingMonth === m);
-      return sum + (bill ? bill.dueAmount : rate);
+      return sum + (bill ? bill.dueAmount : rateOf(stu,m));
     }, 0);
     setPayAmount(totalDue > 0 ? String(totalDue) : "");
   }
 
   function toggleMonth(monthVal: string) {
+    setConcessionMonth("");
     setSelectedMonths((prev) => {
       const exists = prev.includes(monthVal);
       const next = exists
@@ -890,7 +896,7 @@ export function FeeManagementWorkspace({
                   <button
                     key={t.key}
                     type="button"
-                    onClick={() => setActiveTab(t.key)}
+                    onClick={() => {if(t.key==="payments"&&activeTab!=="payments")void refreshStaffData();setActiveTab(t.key)}}
                     className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-colors sm:h-10 ${
                       activeTab === t.key
                         ? "bg-[#0F2942] text-amber-300 shadow-xs"
@@ -911,8 +917,9 @@ export function FeeManagementWorkspace({
             </div>
           )}
 
+          {actor.canManageGrants && <SchoolOperations feesOnly />}
           {activeTab === "admission" && (
-            <AdmissionDeskPanel
+            <AdmissionDeskPanel initialSession={defaultYear} selectedYear={feeSession} onYearChange={selectSession}
               canWrite={actor.canWrite}
               students={setupStudents}
               onAdmissionCompleted={refreshStaffData}
@@ -921,7 +928,7 @@ export function FeeManagementWorkspace({
 
           {activeTab === "setup" &&
             (actor.canWrite ? (
-              <StudentFeeSetupPanel />
+              <StudentFeeSetupPanel initialSession={defaultYear} selectedYear={feeSession} onYearChange={selectSession} />
             ) : (
               <ReadOnlyFeeOverview bills={bills} />
             ))}
@@ -939,7 +946,7 @@ export function FeeManagementWorkspace({
                         Monthly Fee &amp; Old Balance Collection
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        Receive regular session fees or clear previous arrears.
+                        Select a student to check dues and view their receipts.
                       </p>
                     </div>
                     <button
@@ -977,7 +984,7 @@ export function FeeManagementWorkspace({
                             <input
                               type="text"
                               value={payStudentSearch}
-                              onChange={(e) => setPayStudentSearch(e.target.value)}
+                              onChange={(e) => { setPayStudentSearch(e.target.value);setSelectedStudentId("");setPayAmount("") }}
                               placeholder="Name, ID or roll no."
                               className={INPUT_CLS}
                             />
@@ -989,7 +996,7 @@ export function FeeManagementWorkspace({
                             ariaLabel="Select Student"
                             value={selectedStudentId}
                             onChange={(val) => {
-                              setSelectedStudentId(val);
+                              setSelectedStudentId(val);setConcessionAmount("");setConcessionMonth("");setConcessionNote("");
                               suggestAmount(val, feeKind, selectedMonths);
                             }}
                             placeholder="Choose student"
@@ -1002,60 +1009,30 @@ export function FeeManagementWorkspace({
                         </Field>
 
                         <Field label="3. Which fee?">
-                          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setFeeKind("current");
-                                suggestAmount(selectedStudentId, "current", selectedMonths);
-                              }}
-                              className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                feeKind === "current"
-                                  ? "bg-[#0F2942] text-amber-300"
-                                  : "text-slate-600 hover:bg-white"
-                              }`}
-                            >
-                              Session Fee
-                              <span className="block text-[10px] font-semibold opacity-80">
-                                Monthly
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setFeeKind("previous");
-                                suggestAmount(selectedStudentId, "previous", selectedMonths);
-                              }}
-                              className={`min-h-10 rounded-lg px-2 py-1.5 text-xs font-extrabold leading-tight transition-colors ${
-                                feeKind === "previous"
-                                  ? "bg-amber-500 text-[#0F2942]"
-                                  : "text-slate-600 hover:bg-white"
-                              }`}
-                            >
-                              Old Balance
-                              <span className="block text-[10px] font-semibold opacity-80">
-                                Arrears
-                              </span>
-                            </button>
+                          <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                            {(["current","admission","previous"] as const).map(kind=>(
+                              <button type="button" key={kind} aria-pressed={feeKind===kind}
+                                onClick={()=>{
+                                  setFeeKind(kind);setConcessionMonth("");setConcessionAmount("");setConcessionNote("");
+                                  suggestAmount(selectedStudentId,kind,selectedMonths);
+                                }}
+                                className={`min-h-10 rounded-lg px-1 py-1.5 text-xs font-extrabold leading-tight transition-colors ${feeKind===kind?"bg-[#0F2942] text-amber-300":"text-slate-600 hover:bg-white"}`}>
+                                {kind==="current"?"Monthly":kind==="admission"?"Admission fee":"Old balance"}
+                              </button>
+                            ))}
                           </div>
                         </Field>
 
-                        {feeKind === "current" && (
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <Field label="4. Session">
                               <CustomSelect
                                 ariaLabel="Fee Session"
                                 value={feeSession}
-                                onChange={(val) => {
-                                  setFeeSession(val);
-                                  const firstMonth = getMonthsForSession(val)[0].value;
-                                  setSelectedMonths([firstMonth]);
-                                  suggestAmount(selectedStudentId, "current", [firstMonth]);
-                                }}
+                                onChange={selectSession}
                                 options={FEE_SESSIONS}
                               />
                             </Field>
-                            <Field label="5. Month(s)">
+                            {feeKind === "current" && <Field label="5. Month(s)">
                               <div ref={monthDropdownRef} className="relative">
                                 <button
                                   type="button"
@@ -1118,9 +1095,8 @@ export function FeeManagementWorkspace({
                                   </div>
                                 )}
                               </div>
-                            </Field>
+                            </Field>}
                           </div>
-                        )}
 
                         {selectedSetupStudent && (
                           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
@@ -1130,7 +1106,7 @@ export function FeeManagementWorkspace({
                             </p>
                             <div className="mt-2 grid grid-cols-3 gap-2 text-center">
                               <div className="rounded-xl bg-white p-2">
-                                <p className="text-[10px] font-bold text-slate-500">Monthly</p>
+                                <p className="text-[10px] font-bold text-slate-500">{selectedMonths.length>1?"First month":"Monthly"}</p>
                                 <p className="text-sm font-extrabold text-[#0F2942]">
                                   {fmt(monthlyRate)}
                                 </p>
@@ -1150,7 +1126,7 @@ export function FeeManagementWorkspace({
                                 </p>
                               </div>
                             </div>
-                            {monthlyRate <= 0 && feeKind === "current" && (
+                            {feeKind === "current" && selectedMonths.some(m=>resolveEffectiveFeeRate(selectedSetupStudent?.history||[],m).status==="NOT_SET") && (
                               <p className="mt-2 text-[11px] font-semibold text-rose-700">
                                 Monthly fee is not set for this student. Set it in Admission Desk or Set Fee.
                               </p>
@@ -1164,8 +1140,8 @@ export function FeeManagementWorkspace({
                         label="Amount to collect (₹) *"
                         hint={
                           selectedSetupStudent
-                            ? feeKind === "previous"
-                              ? `Old balance: ${fmt(previousDue)}`
+                            ? feeKind !== "current"
+                              ? `${feeKind==="admission"?"Admission due":"Old balance"}: ${fmt(specialDue)}`
                               : `Total for ${selectedMonths.length} selected month(s): ${fmt(dueForSelectedMonths)}`
                             : undefined
                         }
@@ -1212,7 +1188,7 @@ export function FeeManagementWorkspace({
                                 onChange={setConcessionMonth}
                                 options={[
                                   { value: "", label: "Auto (Selected Months)" },
-                                  ...sessionMonths,
+                                  ...sessionMonths.filter(m=>selectedMonths.includes(m.value)),
                                 ]}
                               />
                             </Field>
@@ -1253,7 +1229,7 @@ export function FeeManagementWorkspace({
                     </div>
 
                     <button
-                      type="submit"
+                      type="submit" disabled={savingPayment || loading || !selectedSetupStudent}
                       className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 shadow-sm transition-all hover:bg-[#163B5E] active:scale-[0.98]"
                     >
                       <CheckCircle2 className="h-4 w-4" />
@@ -1301,19 +1277,20 @@ export function FeeManagementWorkspace({
               <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
                 <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                   <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                    {actor.canWrite ? "Recent Payments" : "Fee Receipts"}
+                    {selectedSetupStudent ? selectedSetupStudent.studentName+" · "+selectedSetupStudent.referenceId : "Fee receipts"} · {feeSession}
+                    {selectedSetupStudent && <span className="mt-1 block text-xs font-medium">{settled.length} months cleared · {settled.map(b=>monthLabel(b.billingMonth)).reverse().join(", ")}</span>}
                   </h2>
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
-                    {payments.length}
+                    {shownPayments.length}
                   </span>
                 </div>
-                {payments.length === 0 ? (
+                {shownPayments.length === 0 ? (
                   <p className="p-6 text-center text-xs text-slate-500">
                     No payments recorded yet.
                   </p>
                 ) : (
                   <ul className="divide-y divide-slate-100">
-                    {payments.map((p) => (
+                    {shownPayments.map((p) => (
                       <li key={p.id} className="p-3.5 sm:p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
@@ -1355,7 +1332,7 @@ export function FeeManagementWorkspace({
                           </p>
                         )}
                         <div className="mt-2.5 flex gap-1.5">
-                          <button
+                          {p.status==="CONFIRMED" && p.amount>0 && <button
                             type="button"
                             onClick={() =>
                               downloadReceiptHtml(
@@ -1369,7 +1346,7 @@ export function FeeManagementWorkspace({
                           >
                             <Download className="h-3.5 w-3.5" />
                             Receipt
-                          </button>
+                          </button>}
                           {actor.canWrite && p.status === "CONFIRMED" && (
                             <button
                               type="button"

@@ -1,5 +1,6 @@
 "use client";
 
+import {feeChoices,feeMonths} from "@/lib/constants";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -40,25 +41,16 @@ interface StudentFeeRow {
   history: FeeHistoryItem[];
 }
 
-const FEE_SESSION_OPTIONS = [
-  { value: "2027-28", label: "Session 2027–28" },
-  { value: "2028-29", label: "Session 2028–29" },
-  { value: "2029-30", label: "Session 2029–30" },
-];
-
-function sessionToEffectiveMonth(sessionYear: string): string {
-  const startYear = sessionYear.slice(0, 4);
-  return /^\d{4}$/.test(startYear) ? `${startYear}-03` : "2027-03";
-}
-
 function formatRupees(amount: number): string {
   return `₹${amount.toLocaleString("en-IN")}`;
 }
 
-export function StudentFeeSetupPanel() {
+export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:{initialSession:string;selectedYear?:string;onYearChange?:(year:string)=>void}) {
+  const FEE_SESSION_OPTIONS=feeChoices(initialSession);
   const [selectedClass, setSelectedClass] = useState<string>(CLASS_ORDER[0]);
-  const [selectedSession, setSelectedSession] = useState<string>("2027-28");
-  const targetMonth = sessionToEffectiveMonth(selectedSession);
+  const [selectedSession, setSelectedSession] = useState(selectedYear||initialSession);
+  const [chosenMonth,chooseMonth]=useState("");
+  const targetMonth=chosenMonth || feeMonths(selectedSession)[0].value;
   const effectiveMonth = targetMonth;
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -82,7 +74,7 @@ export function StudentFeeSetupPanel() {
   async function handleDeleteRate(stu: StudentFeeRow) {
     if (
       typeof window !== "undefined" &&
-      !window.confirm(`Delete fee setup for ${stu.studentName}?`)
+      !window.confirm(`Delete the rate starting ${targetMonth} for ${stu.studentName}?`)
     ) {
       return;
     }
@@ -91,7 +83,7 @@ export function StudentFeeSetupPanel() {
     setSuccessMsg("");
     try {
       const res = await fetch(
-        `/api/fees/setup?studentId=${encodeURIComponent(stu.id)}`,
+        `/api/fees/setup?studentId=${encodeURIComponent(stu.id)}&month=${targetMonth}`,
         { method: "DELETE" }
       );
       const data = await res.json();
@@ -310,10 +302,12 @@ export function StudentFeeSetupPanel() {
               <CustomSelect
                 ariaLabel="Fee Session"
                 value={selectedSession}
-                onChange={setSelectedSession}
+                onChange={year=>{setSelectedStudentId("");chooseMonth("");setSelectedSession(year);onYearChange?.(year)}}
                 size="sm"
                 options={FEE_SESSION_OPTIONS}
               />
+              <CustomSelect ariaLabel="Fee effective month" value={targetMonth} size="sm"
+                options={feeMonths(selectedSession)} onChange={m=>{setSelectedStudentId("");chooseMonth(m)}}/>
             </div>
           </div>
         </div>

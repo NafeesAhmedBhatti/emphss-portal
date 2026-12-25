@@ -1,3 +1,7 @@
+import {billKey,receiptNumber} from "@/lib/fee-setup";
+import {feeSessionForWrite,defaultFeeSession} from "@/lib/fee-session";
+import {sessionOfMonth} from "@/lib/constants";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -20,7 +24,7 @@ function cleanText(val: unknown): string {
   return typeof val === "string" ? val.trim().replace(/\s+/g, " ") : "";
 }
 
-async function allocateNextReferenceId(): Promise<string> {
+async function allocateNextReferenceId(prisma:Prisma.TransactionClient): Promise<string> {
   const allIds = await prisma.student.findMany({
     where: { referenceId: { startsWith: "EMPHSS-" } },
     select: { referenceId: true },
@@ -40,23 +44,24 @@ async function allocateNextReferenceId(): Promise<string> {
   return `EMPHSS-${String(nextNumber).padStart(3, "0")}`;
 }
 
-export async function GET() {
+export async function GET(request:Request) {
   const session = await getSession();
   const access = await getFeeRegisterAccess(session);
   if (!access.ok) {
     return privateJson({ error: access.error }, { status: access.status });
   }
 
+  const sessionYear=new URL(request.url).searchParams.get("session") || await defaultFeeSession();
   const [admissionBills, admissionPayments] = await Promise.all([
     prisma.feeBill.findMany({
-      where: { billingMonth: "ADMISSION-FEE" },
+      where: {sessionYear, billingMonth:{in:["ADMISSION-FEE",billKey("ADMISSION-FEE",sessionYear)]} },
       orderBy: { createdAt: "desc" },
       take: 100,
     }),
     prisma.feePayment.findMany({
-      where: { billingMonth: "ADMISSION-FEE", status: "CONFIRMED" },
+      where: {sessionYear, billingMonth: "ADMISSION-FEE", status: "CONFIRMED" },
       orderBy: { createdAt: "desc" },
-      take: 150,
+
     }),
   ]);
 
@@ -100,7 +105,7 @@ export async function GET() {
   const stuMap = new Map(students.map((s) => [s.id, s]));
   const latestRateMap = new Map<string, { tuitionFee: number; transportFee: number | null; effectiveMonth: string }>();
   for (const r of rates) {
-    if (!latestRateMap.has(r.studentId)) {
+    if (sessionOfMonth(r.effectiveMonth)===sessionYear && !latestRateMap.has(r.studentId)) {
       latestRateMap.set(r.studentId, {
         tuitionFee: r.tuitionFee,
         transportFee: r.transportFee,
@@ -164,10 +169,8 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const mode = body?.mode === "readmission" ? "readmission" : "new";
 
-  const sessionYear =
-    typeof body?.sessionYear === "string" && /^\d{4}-\d{2}$/.test(body.sessionYear.trim())
-      ? body.sessionYear.trim()
-      : "2027-28";
+  const sessionYear=await feeSessionForWrite(body?.sessionYear);
+  if(!sessionYear) return privateJson({error:"Choose an available fee session."},{status:409});
   const effectiveMonth =
     typeof body?.effectiveMonth === "string" ? body.effectiveMonth.trim() : "";
   const paymentDate =
@@ -211,7 +214,7 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  if (!isValidEffectiveMonth(effectiveMonth)) {
+  if (!isValidEffectiveMonth(effectiveMonth) || sessionOfMonth(effectiveMonth)!==sessionYear) {
     return privateJson(
       { error: "Please select a valid Monthly Fee Effective From month." },
       { status: 400 }
@@ -226,12 +229,20 @@ export async function POST(request: Request) {
     );
   }
 
+  const actor=access.actor;
+  try {
+  const result=await prisma.$transaction(async tx=>{
+    const prisma=tx;
   // Idempotent replay check
-  const existingPay = await prisma.feePayment.findUnique({
-    where: { idempotencyKey },
+  const existingPay = await prisma.feePayment.findFirst({
+    where: { idempotencyKey:{in:[idempotencyKey,idempotencyKey+"_m1"]} },
   });
   if (existingPay) {
-    return privateJson({ deduplicated: true, payment: existingPay });
+    if(existingPay.sessionYear!==sessionYear || (mode!=="new" && body.studentId!==existingPay.studentId))
+      return privateJson({error:"Payment key already used."},{status:409});
+    const student=await tx.student.findUnique({where:{id:existingPay.studentId},select:{studentName:true,referenceId:true,currentClass:true}});
+    if(!student)return privateJson({error:"Student unavailable."},{status:409});
+    return privateJson({ deduplicated:true,student,...(existingPay.idempotencyKey===idempotencyKey?{payment:existingPay}:{firstMonthPayment:existingPay}) });
   }
 
   let targetStudent: {
@@ -323,7 +334,7 @@ export async function POST(request: Request) {
 
     let createdStudent = null;
     for (let attempt = 0; attempt < 5; attempt++) {
-      const referenceId = await allocateNextReferenceId();
+      const referenceId = await allocateNextReferenceId(tx);
       try {
         createdStudent = await prisma.student.create({
           data: {
@@ -342,7 +353,7 @@ export async function POST(request: Request) {
             vehicleRoute: transportMode === "School Transport" ? vehicleRoute : null,
             subjects,
             photoData: null, // Student uploads their ID photo later at /register and auto-links!
-            admissionFee: admissionTotal,
+
             isNewAdmission: true,
             status: "Active",
           },
@@ -388,13 +399,6 @@ export async function POST(request: Request) {
       return privateJson({ error: "Student not found." }, { status: 404 });
     }
 
-    // Update student's admissionFee total if entered
-    if (admissionTotal > 0) {
-      await prisma.student.update({
-        where: { id: existingStu.id },
-        data: { admissionFee: admissionTotal },
-      });
-    }
     targetStudent = existingStu;
   }
 
@@ -410,8 +414,8 @@ export async function POST(request: Request) {
       tuitionFee: monthlyTuition,
       transportFee: monthlyTransport,
       note: feeNote || (mode === "new" ? "Set at New Admission" : "Updated at Re-Admission"),
-      createdBy: access.actor.actorName,
-      createdByRole: access.actor.actorRole,
+      createdBy: actor.actorName,
+      createdByRole: actor.actorRole,
     },
     create: {
       studentId: targetStudent.id,
@@ -419,8 +423,8 @@ export async function POST(request: Request) {
       tuitionFee: monthlyTuition,
       transportFee: monthlyTransport,
       note: feeNote || (mode === "new" ? "Set at New Admission" : "Updated at Re-Admission"),
-      createdBy: access.actor.actorName,
-      createdByRole: access.actor.actorRole,
+      createdBy: actor.actorName,
+      createdByRole: actor.actorRole,
     },
   });
 
@@ -435,7 +439,7 @@ export async function POST(request: Request) {
       where: {
         studentId_billingMonth: {
           studentId: targetStudent.id,
-          billingMonth: "ADMISSION-FEE",
+          billingMonth: billKey("ADMISSION-FEE",sessionYear),
         },
       },
     });
@@ -444,7 +448,7 @@ export async function POST(request: Request) {
       bill = await prisma.feeBill.create({
         data: {
           studentId: targetStudent.id,
-          billingMonth: "ADMISSION-FEE",
+          billingMonth: billKey("ADMISSION-FEE",sessionYear),
           sessionYear,
           tuitionAmount: effectiveAdmTotal,
           transportAmount: null,
@@ -460,11 +464,13 @@ export async function POST(request: Request) {
           referenceIdSnapshot: targetStudent.referenceId,
           classSnapshot: targetStudent.currentClass,
           isNewAdmission: mode === "new",
-          createdBy: access.actor.actorName,
+          createdBy: actor.actorName,
         },
       });
     } else {
-      // Update bill total/session if re-admitting for a new session
+      const paid=(await tx.feePayment.aggregate({where:{billId:bill.id,status:"CONFIRMED"},_sum:{amount:true}}))._sum.amount||0;
+      if(paid+bill.concessionAmount+admissionPaid+admissionConcession>Math.max(bill.totalAmount,effectiveAdmTotal))
+        throw new RangeError("Payment exceeds the outstanding admission charge.");
       const nextConc = (bill.concessionAmount || 0) + admissionConcession;
       bill = await prisma.feeBill.update({
         where: { id: bill.id },
@@ -482,8 +488,7 @@ export async function POST(request: Request) {
     }
 
     if (admissionPaid > 0) {
-      const receiptSeq = (await prisma.feePayment.count()) + 1;
-      const receiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(receiptSeq).padStart(5, "0")}`;
+      const receiptNo = receiptNumber(paymentDate);
 
       paymentRecord = await prisma.feePayment.create({
         data: {
@@ -497,8 +502,8 @@ export async function POST(request: Request) {
           receiptNo,
           idempotencyKey,
           status: "CONFIRMED",
-          recordedBy: access.actor.actorName,
-          recordedByRole: access.actor.actorRole,
+          recordedBy: actor.actorName,
+          recordedByRole: actor.actorRole,
         },
       });
 
@@ -511,8 +516,8 @@ export async function POST(request: Request) {
           entryDate: paymentDate,
           paymentMode,
           description: `${mode === "new" ? "New Admission" : "Re-Admission"} Receipt ${receiptNo} — ${targetStudent.studentName} (${targetStudent.currentClass}, ${sessionYear}) [${targetStudent.referenceId}]`,
-          recordedBy: access.actor.actorName,
-          recordedByRole: access.actor.actorRole,
+          recordedBy: actor.actorName,
+          recordedByRole: actor.actorRole,
           source: "FEE_REGISTER",
           feePaymentId: paymentRecord.id,
           studentId: targetStudent.id,
@@ -571,7 +576,7 @@ export async function POST(request: Request) {
           fatherNameSnapshot: targetStudent.fatherName,
           referenceIdSnapshot: targetStudent.referenceId,
           classSnapshot: targetStudent.currentClass,
-          createdBy: access.actor.actorName,
+          createdBy: actor.actorName,
         },
       });
     }
@@ -589,8 +594,7 @@ export async function POST(request: Request) {
     );
 
     if (mRemaining > 0) {
-      const mSeq = (await prisma.feePayment.count()) + 1;
-      const mReceiptNo = `RCPT-${paymentDate.slice(0, 4)}-${String(mSeq).padStart(5, "0")}`;
+      const mReceiptNo = receiptNumber(paymentDate);
       firstMonthPayment = await prisma.feePayment.create({
         data: {
           billId: mBill.id,
@@ -603,8 +607,8 @@ export async function POST(request: Request) {
           receiptNo: mReceiptNo,
           idempotencyKey: `${idempotencyKey}_m1`,
           status: "CONFIRMED",
-          recordedBy: access.actor.actorName,
-          recordedByRole: access.actor.actorRole,
+          recordedBy: actor.actorName,
+          recordedByRole: actor.actorRole,
         },
       });
 
@@ -617,8 +621,8 @@ export async function POST(request: Request) {
           entryDate: paymentDate,
           paymentMode,
           description: `Fee Receipt ${mReceiptNo} — ${targetStudent.studentName} (${targetStudent.currentClass}, ${effectiveMonth}, ${sessionYear}) [${targetStudent.referenceId}]`,
-          recordedBy: access.actor.actorName,
-          recordedByRole: access.actor.actorRole,
+          recordedBy: actor.actorName,
+          recordedByRole: actor.actorRole,
           source: "FEE_REGISTER",
           feePaymentId: firstMonthPayment.id,
           studentId: targetStudent.id,
@@ -636,7 +640,7 @@ export async function POST(request: Request) {
     }
   }
 
-  invalidateAdminOverview();
+
 
   return privateJson(
     {
@@ -665,4 +669,12 @@ export async function POST(request: Request) {
     },
     { status: 201 }
   );
+  },{isolationLevel:"Serializable",timeout:20000});
+    invalidateAdminOverview();
+    return result;
+  } catch(e){
+    if(e instanceof RangeError)return privateJson({error:e.message},{status:400});
+    if(["P2034","P2002"].includes((e as {code?:string}).code||""))return privateJson({error:"Another entry was saved. Refresh and verify before retrying."},{status:409});
+    throw e;
+  }
 }

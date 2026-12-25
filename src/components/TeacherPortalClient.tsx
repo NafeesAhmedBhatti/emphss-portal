@@ -692,7 +692,20 @@ export function TeacherPortalClient({
 
   // Fee Accountant gets full Accounts & Budget; Principal gets Read-Only view.
   // Record Section checks Student Fee Clearance cleanly right inside Student 360° & Certificates.
-  const canMonitorFinance = canManageFinance || isPrincipalProfile || isRecordProfile;
+  const [feeAccess, setFeeAccess] = useState<{teacherId:string;canWrite:boolean}|null>(null);
+  const teacherKey = activeTeacher?.id;
+  useEffect(()=>{
+    if(role==="admin" || !teacherKey) return;
+    let alive=true;
+    const check=()=>fetch("/api/fees/permissions?mode=self",{cache:"no-store"}).then(r=>r.ok?r.json():null)
+      .then(data=>{if(alive)setFeeAccess(data?.self??null)}).catch(()=>{if(alive)setFeeAccess(null)});
+    void check();
+    window.addEventListener("focus", check);
+    return ()=>{alive=false;window.removeEventListener("focus", check)};
+  },[role,teacherKey]);
+  const canMonitorFinance = role==="admin" ? canManageFinance || isPrincipalProfile || isRecordProfile
+    : !!teacherKey && feeAccess?.teacherId===teacherKey;
+  const writeBudget = role==="admin" ? canManageFinance : canMonitorFinance && !!feeAccess?.canWrite;
 
   // Payroll tab for Fee Accountant (Full) & Principal (Read-Only).
   // Record Section marks Late/Early/Absent via the 1-tap button on their Desk.
@@ -721,7 +734,7 @@ export function TeacherPortalClient({
         (activeTab === "admissions" &&
           (!/principal|record|office|administrative/i.test(nextSummary) ||
             /accountant|fee/.test(nextSummary))) ||
-        (activeTab === "finance" &&
+        (activeTab === "finance" && role==="admin" &&
           !/accountant|fee|principal|office|record/i.test(nextSummary)) ||
         (activeTab === "payroll" &&
           !/principal|fee|accountant|office|record/i.test(nextSummary)) ||
@@ -1699,7 +1712,7 @@ export function TeacherPortalClient({
                         }`}
                       >
                         <Wallet className="h-3.5 w-3.5" />
-                        {canManageFinance ? "Accounts & Budget" : "Fees & Budget (View)"}
+                        {writeBudget ? "Accounts & Budget" : "Fees & Budget (View)"}
                       </button>
                     )}
                     {canViewSchoolPayroll && (
@@ -1909,7 +1922,7 @@ export function TeacherPortalClient({
                       >
                         <Wallet className="h-4 w-4 shrink-0" />
                         <span>
-                          {canManageFinance ? "Fees & Budget" : "Fees & Budget (View)"}
+                          {writeBudget ? "Fees & Budget" : "Fees & Budget (View)"}
                         </span>
                       </button>
                     )}
@@ -3302,7 +3315,7 @@ export function TeacherPortalClient({
       )}
 
       {activeTab === "finance" && canMonitorFinance && (
-        <AdminFeesBudgetHub readOnly={!canManageFinance} />
+        <AdminFeesBudgetHub readOnly={!writeBudget} />
       )}
 
       {activeTab === "salary" && (
@@ -3360,7 +3373,7 @@ export function TeacherPortalClient({
         activeTeacher?.formTeacherClass &&
         activeTeacher.formTeacherClass !== "None" && (
           <div className="mb-20">
-            <TeacherDisciplineDesk
+            <TeacherDisciplineDesk sessionYear={schoolSession}
               formTeacherClass={activeTeacher.formTeacherClass}
             />
           </div>
@@ -3404,7 +3417,7 @@ export function TeacherPortalClient({
                 ].filter(Boolean)
               )
             )}
-            schoolWide={canAccessSchoolMonitor || canMonitorFinance}
+            schoolWide={canAccessSchoolMonitor}
           />
         </div>
       )}

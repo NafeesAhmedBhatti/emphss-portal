@@ -1,4 +1,5 @@
 "use client";
+import {CustomSelect} from "@/components/CustomSelect";
 import { savedStudentToken } from "@/lib/student-device";
 
 import { useEffect, useState } from "react";
@@ -36,6 +37,7 @@ interface PaymentRow {
 }
 
 export interface ParentCardData {
+  availableSessions?:string[];
   student: {
     referenceId: string;
     studentName: string;
@@ -226,29 +228,31 @@ export function StudentDigitalFeeCard({
 }: {
   demoData?: ParentCardData;
 } = {}) {
+  const [year,setYear]=useState("");
   const [fetchedData, setFetchedData] = useState<ParentCardData | null>(null);
   const [loading, setLoading] = useState(!demoData);
   const [error, setError] = useState("");
   const data = demoData ?? fetchedData;
 
   useEffect(() => {
-    if (demoData) {
-      setLoading(false);
-      return;
-    }
+    if (demoData) return;
     let active = true;
-    async function load() {
-      setLoading(true);
+    let inFlight=false;
+    async function load(quiet=false) {
+      if(inFlight)return;
+      inFlight=true;
+      if(!quiet)setLoading(true);
       setError("");
       try {
         const savedToken = savedStudentToken();
-        const res = await fetch("/api/fees/student-card", {
+        const res = await fetch("/api/fees/student-card?session="+encodeURIComponent(year), {
           cache: "no-store",
           headers: savedToken ? { "x-emphss-student-token": savedToken } : undefined,
         });
         const json = await res.json();
         if (!active) return;
         if (!res.ok) {
+          setFetchedData(null);
           setError(json.error || "Fee record is not available yet.");
           return;
         }
@@ -256,16 +260,23 @@ export function StudentDigitalFeeCard({
       } catch {
         if (active) setError("Unable to load Digital Fee Card right now.");
       } finally {
+        inFlight=false;
         if (active) setLoading(false);
       }
     }
-    void load();
+    const initial=window.setTimeout(()=>void load(),0);
+    const refresh=()=>{if(document.visibilityState==="visible")void load(true)};
+    window.addEventListener("focus",refresh);
+    const timer=setInterval(refresh,60000);
     return () => {
+      window.removeEventListener("focus",refresh);
+      window.clearTimeout(initial);
+      clearInterval(timer);
       active = false;
     };
-  }, [demoData]);
+  }, [demoData,year]);
 
-  if (loading) {
+  if (loading && !demoData) {
     return (
       <div className="flex items-center justify-center gap-2 rounded-3xl border border-slate-200 bg-white p-8 text-xs font-semibold text-slate-500">
         <Loader2 className="h-4 w-4 animate-spin" /> Loading Digital Fee Card...
@@ -294,6 +305,10 @@ export function StudentDigitalFeeCard({
 
   return (
     <div className="space-y-4">
+      {(data.availableSessions?.length??0)>1 && <div className="ml-auto max-w-56">
+        <CustomSelect ariaLabel="Fee card session" value={data.student.academicYear} onChange={setYear}
+          options={data.availableSessions!.map(value=>({value,label:"Session "+value}))} />
+      </div>}
       {/* Main Navy Digital Fee Card Header */}
       <div className="rounded-3xl border border-slate-200 bg-[#0F2942] p-5 text-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -301,6 +316,7 @@ export function StudentDigitalFeeCard({
             <Wallet className="h-3.5 w-3.5" />
             <span>Official Digital Fee Card</span>
           </div>
+          {!adm?.setAmount && <span className="text-xs text-slate-200">Admission fee ₹0</span>}
           {adm && adm.setAmount > 0 && <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${
               adm?.status === "CONFIRMED"
@@ -452,13 +468,13 @@ export function StudentDigitalFeeCard({
                       {m.label} {m.ym.slice(0, 4)}
                     </td>
                     <td className="px-3 py-2.5 text-right font-medium text-slate-700">
-                      {tuition !== null ? fmt(tuition) : "—"}
+                      {fmt(tuition??0)}
                     </td>
                     <td className="px-3 py-2.5 text-right font-medium text-slate-700">
-                      {transport !== null ? fmt(transport) : "—"}
+                      {fmt(transport??0)}
                     </td>
                     <td className="px-3 py-2.5 text-right font-bold text-[#0F2942]">
-                      <div>{total !== null ? fmt(total) : "—"}</div>
+                      <div>{fmt(total??0)}</div>
                       {(bill?.concessionAmount || 0) > 0 && (
                         <div className="text-[10px] font-bold text-amber-700">
                           Concession -{fmt(bill?.concessionAmount || 0)}
@@ -466,10 +482,10 @@ export function StudentDigitalFeeCard({
                       )}
                     </td>
                     <td className="px-3 py-2.5 text-right font-extrabold text-emerald-700">
-                      {paid > 0 ? fmt(paid) : "—"}
+                      {fmt(paid)}
                     </td>
                     <td className="px-3 py-2.5 text-right font-extrabold text-rose-700">
-                      {bal > 0 ? fmt(bal) : "—"}
+                      {fmt(bal)}
                     </td>
                     <td className="px-3 py-2.5 text-center">
                       {isPaid ? (
@@ -499,7 +515,7 @@ export function StudentDigitalFeeCard({
         data.bills.some((b) => (b.concessionAmount || 0) > 0)) && (
         <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5">
           <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-            Official Fee Receipts &amp; Concession Slips
+            Payments and concessions
           </h3>
           <div className="mt-3 space-y-2 text-xs">
             {data.bills
@@ -522,7 +538,7 @@ export function StudentDigitalFeeCard({
                   </span>
                 </div>
               ))}
-            {data.receipts.map((r) => (
+            {data.receipts.filter(r=>r.status==="CONFIRMED" && r.amount>0).map((r) => (
               <div
                 key={r.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-3"

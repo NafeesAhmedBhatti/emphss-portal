@@ -1,3 +1,4 @@
+import {managesFeeGrants} from "./fee-roles";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/auth";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
@@ -8,6 +9,7 @@ import {
 
 export const FEE_REGISTER_PERMISSIONS = [
   "FEE_RECORD",
+  "FEE_READ",
   "PRINCIPAL_READ",
   "RECORD_SECTION_READ",
 ] as const;
@@ -76,7 +78,7 @@ export function resolveFeeRegisterAccess({
         permission: "ADMIN",
         canRead: true,
         canWrite: true,
-        canManageGrants: true,
+        canManageGrants: false,
       },
     };
   }
@@ -119,7 +121,7 @@ export function resolveFeeRegisterAccess({
         permission: "FEE_RECORD",
         canRead: true,
         canWrite: true,
-        canManageGrants: false,
+        canManageGrants: managesFeeGrants(teacher.id,effectivePermission,feeManagerId()),
       },
     };
   }
@@ -146,8 +148,8 @@ export function resolveFeeRegisterAccess({
       isAdmin: false,
       teacherId: teacher.id,
       actorName: teacher.fullName,
-      actorRole: "Record Section (Read-Only)",
-      permission: "RECORD_SECTION_READ",
+      actorRole: "Fee Register (Read-Only)",
+      permission: effectivePermission,
       canRead: true,
       canWrite: false,
       canManageGrants: false,
@@ -208,4 +210,10 @@ export async function getFeeRegisterAccess(
     },
     grant,
   });
+}
+
+// Stable account identity, never a name, designation, or recyclable staff code.
+// An active account AND an explicit FEE_RECORD grant are required.
+export function feeManagerId() {
+  return isLocalFeeSandboxEnabled() ? "demo_t_aqib" : "cmwwzpm470004kz08h2asp7vi";
 }

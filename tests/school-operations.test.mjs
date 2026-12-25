@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {generate,checkWeek,enabled,substitutes} from "../src/lib/timetable.ts";
 import {cardRate} from "../src/lib/fee-setup.ts";
-import {allowedFeeGrant} from "../src/lib/fee-roles.ts";
+import {managesFeeGrants} from "../src/lib/fee-roles.ts";
 const duty=(teacher,group,subject,periods=6,room="")=>({teacher,group,subject,periods,room});
 const plan={start:"08:30",end:"14:00",count:7,length:40,breakAfter:4,breakMinutes:20,
 duties:[duty("Smith","4A","Math"),duty("Jones","4B","Math"),duty("Lu","4A","Science",6,"Lab"),duty("Green","4B","Science",6,"lab")]};
@@ -13,12 +13,10 @@ test("fee plan starts in March, missing is different from zero",()=>{
  assert.equal(cardRate(rates,"2027-03").totalAmount,650);
  assert.equal(cardRate(rates,"2027-09").totalAmount,0);
 });
-test("only the exact approved role can be offered a matching explicit grant",()=>{
- assert.equal(allowedFeeGrant("Assistant to Principal"),null);
- assert.equal(allowedFeeGrant("Teaching Faculty"),null);
- assert.equal(allowedFeeGrant("Office & Administrative Staff"),"RECORD_SECTION_READ");
- assert.equal(allowedFeeGrant("Principal"),"PRINCIPAL_READ");
- assert.equal(allowedFeeGrant("Accountant (Fee Section)"),"FEE_RECORD");
+test("only the designated fee writer may delegate",()=>{
+ assert.equal(managesFeeGrants("manager","FEE_RECORD","manager"),true);
+ assert.equal(managesFeeGrants("manager","FEE_READ","manager"),false);
+ assert.equal(managesFeeGrants("other","FEE_RECORD","manager"),false);
 });
 test("school year, capacity, break limits and impossible lessons",()=>{
  assert.equal(enabled("2026-27"),false);assert.ok(enabled("2027-28"));
@@ -44,4 +42,23 @@ test("cover excludes absent, occupied and already suggested teachers",()=>{
  const p={...plan,duties:["x","y","z","occupied"].map(t=>duty(t,t,"Math",1))};
  const l=p.duties.map((_,i)=>({slot:i===2?1:0,duty:i}));
  assert.deepEqual(substitutes({plan:p,lessons:l},["x","y"]).map(x=>x.cover),["z",null]);
+});
+test("fee rates stop at session boundaries, opening charges have stable per-year keys",async()=>{
+ const {billKey,billKind}=await import("../src/lib/fee-setup.ts");
+ const {feeChoices,feeMonths,operationalSession,sessionOfMonth,validSession}=await import("../src/lib/constants.ts");
+ assert.equal(operationalSession("2026-27"),"2027-28");
+ assert.equal(validSession("2028-30"),false);
+ for(const year of ["2027-28","2028-29","2029-30","2035-36","2099-00"]){
+  const months=feeMonths(year);
+  assert.equal(months.length,12);
+  assert.equal(months.every(m=>sessionOfMonth(m.value)===year),true);
+  assert.ok(feeChoices(year).some(s=>s.value===year));
+  for(const kind of ["ADMISSION-FEE","PREVIOUS-BALANCE"]){
+    assert.equal(billKind(billKey(kind,year)),kind);
+    assert.notEqual(billKey(kind,year),billKey(kind,"2026-27"));
+  }
+ }
+ const rates=[{id:"a",effectiveMonth:"2027-03",tuitionFee:100,transportFee:null}];
+ assert.equal(cardRate(rates,"2028-02").totalAmount,100);
+ assert.equal(cardRate(rates,"2028-03"),null);
 });

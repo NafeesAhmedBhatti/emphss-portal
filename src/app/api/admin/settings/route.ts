@@ -1,3 +1,4 @@
+import {validSession} from "@/lib/constants";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -92,7 +93,7 @@ export async function PATCH(request: Request) {
 
       if (typeof body.currentSession === "string") {
         const cleanSession = body.currentSession.trim();
-        if (!/^\d{4}-\d{2}$/.test(cleanSession)) {
+        if (!validSession(cleanSession) || cleanSession < "2026-27") {
           return privateJson(
             { error: "Session must be in YYYY-YY format (e.g. 2026-27 or 2027-28)." },
             { status: 400 }

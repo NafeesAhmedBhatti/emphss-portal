@@ -1,3 +1,4 @@
+import {getCachedPublicSettings} from "@/lib/public-settings";
 import {
   getAllowedNavLinks,
   SCHOOL_KNOWLEDGE,
@@ -219,10 +220,10 @@ export async function processAiMessage({
   ) {
     const reply =
       lang === "ur"
-        ? `🏫 **${SCHOOL_KNOWLEDGE.schoolName}**\n• کلاسز: ${SCHOOL_KNOWLEDGE.classes}\n• تعلیمی سیشن: ${SCHOOL_KNOWLEDGE.session}\n• اوقات: پیر تا ہفتہ، صبح 9:00 تا دوپہر 2:00 بجے`
+        ? `🏫 **${SCHOOL_KNOWLEDGE.schoolName}**\n• کلاسز: ${SCHOOL_KNOWLEDGE.classes}\n• تعلیمی سیشن: ${(await getCachedPublicSettings()).currentSession}\n• اوقات: پیر تا ہفتہ، صبح 9:00 تا دوپہر 2:00 بجے`
         : lang === "roman"
-          ? `🏫 **${SCHOOL_KNOWLEDGE.schoolName}**\n• Classes: ${SCHOOL_KNOWLEDGE.classes}\n• Academic Session: ${SCHOOL_KNOWLEDGE.session}\n• Office Hours: ${SCHOOL_KNOWLEDGE.timings}`
-          : `🏫 **${SCHOOL_KNOWLEDGE.schoolName}**\n• Classes Offered: ${SCHOOL_KNOWLEDGE.classes}\n• Current Academic Session: ${SCHOOL_KNOWLEDGE.session}\n• Office Hours: ${SCHOOL_KNOWLEDGE.timings}`;
+          ? `🏫 **${SCHOOL_KNOWLEDGE.schoolName}**\n• Classes: ${SCHOOL_KNOWLEDGE.classes}\n• Academic Session: ${(await getCachedPublicSettings()).currentSession}\n• Office Hours: ${SCHOOL_KNOWLEDGE.timings}`
+          : `🏫 **${SCHOOL_KNOWLEDGE.schoolName}**\n• Classes Offered: ${SCHOOL_KNOWLEDGE.classes}\n• Current Academic Session: ${(await getCachedPublicSettings()).currentSession}\n• Office Hours: ${SCHOOL_KNOWLEDGE.timings}`;
     return {
       reply,
       language: lang,
@@ -725,7 +726,7 @@ export async function processAiMessage({
   const sanitizedContext = [
     `School: ${SCHOOL_KNOWLEDGE.schoolName}`,
     `Classes: ${SCHOOL_KNOWLEDGE.classes}`,
-    `Session: ${SCHOOL_KNOWLEDGE.session}`,
+    `Session: ${(await getCachedPublicSettings()).currentSession}`,
     `Timings: ${SCHOOL_KNOWLEDGE.timings}`,
     `Online Registration Process (100% Online on /register — NEVER tell users to visit school for a paper form): ${SCHOOL_KNOWLEDGE.registrationSteps.join(" ")}`,
     `Digital ID Card Process (/student): ${SCHOOL_KNOWLEDGE.idCardSteps.join(" ")}`,

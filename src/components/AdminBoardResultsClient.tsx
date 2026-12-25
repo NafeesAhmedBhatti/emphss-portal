@@ -1,5 +1,6 @@
 "use client";
 
+import {sessionRange} from "@/lib/constants";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -77,8 +78,8 @@ function calcPreview(
   return { pct, div, grade };
 }
 
-export function AdminBoardResultsClient() {
-  const [session, setSession] = useState("2026-27");
+export function AdminBoardResultsClient({currentSession}:{currentSession:string}) {
+  const [session, setSession] = useState(currentSession);
   const [boardClass, setBoardClass] = useState<BoardClass>("12th");
   const [defaultMaxMarks, setDefaultMaxMarks] = useState(500);
   const [headlineNote, setHeadlineNote] = useState("");
@@ -189,7 +190,8 @@ export function AdminBoardResultsClient() {
   );
 
   useEffect(() => {
-    loadBoardData(session, boardClass);
+    const timer=window.setTimeout(()=>void loadBoardData(session, boardClass),0);
+    return ()=>window.clearTimeout(timer);
   }, [session, boardClass, loadBoardData]);
 
   function handleSyncFromRoster() {
@@ -432,10 +434,7 @@ export function AdminBoardResultsClient() {
                 value={session}
                 onChange={setSession}
                 size="sm"
-                options={[
-                  { value: "2026-27", label: "Session 2026-27" },
-                  { value: "2027-28", label: "Session 2027-28" },
-                ]}
+                options={sessionRange(currentSession,2026,0).map(value=>({value,label:"Session "+value}))}
               />
             </div>
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">

@@ -1,3 +1,5 @@
+import {getCurrentIstMonth,firstFullSession} from "@/lib/constants";
+import {billKind} from "@/lib/fee-setup";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
@@ -10,8 +12,9 @@ async function dispatchPendingFeeReminders(options?: {
   studentId?: string;
   senderName?: string;
 }) {
-  const now = new Date();
-  const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const currentYm=getCurrentIstMonth();
+  const {currentSession:sessionYear,feeCardOpen}=await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true,feeCardOpen:true}});
+  if(!feeCardOpen || sessionYear<firstFullSession) return {sentCount:0, pendingCount:0};
 
   const [students, bills, payments] = await Promise.all([
     prisma.student.findMany({
@@ -24,12 +27,11 @@ async function dispatchPendingFeeReminders(options?: {
         referenceId: true,
         studentName: true,
         currentClass: true,
-        previousBalance: true,
-        admissionFee: true,
       },
     }),
     prisma.feeBill.findMany({
       where: {
+        sessionYear,
         ...(options?.studentId ? { studentId: options.studentId } : {}),
       },
       select: {
@@ -43,6 +45,7 @@ async function dispatchPendingFeeReminders(options?: {
     prisma.feePayment.findMany({
       where: {
         status: "CONFIRMED",
+        sessionYear,
         ...(options?.studentId ? { studentId: options.studentId } : {}),
       },
       select: { billId: true, studentId: true, billingMonth: true, amount: true },
@@ -57,8 +60,8 @@ async function dispatchPendingFeeReminders(options?: {
   const dueByStudent = new Map<string, { dueAmount: number; dueMonths: number }>();
   for (const b of bills) {
     if (
-      b.billingMonth !== "PREVIOUS-BALANCE" &&
-      b.billingMonth !== "ADMISSION-FEE" &&
+      billKind(b.billingMonth) !== "PREVIOUS-BALANCE" &&
+      billKind(b.billingMonth) !== "ADMISSION-FEE" &&
       b.billingMonth > currentYm
     ) {
       continue;

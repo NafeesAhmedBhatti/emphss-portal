@@ -1,3 +1,5 @@
+import {billKind} from "@/lib/fee-setup";
+import {sessionRange,firstFullSession,operationalSession} from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 import { getStudentSession } from "@/lib/auth";
 import { privateJson } from "@/lib/http";
@@ -100,7 +102,12 @@ export async function GET(request: Request) {
         { error: "Digital fee card is currently closed." },
         { status: 403 },
       );
-    const months = getSessionMonths(settings.currentSession).map((m) => m.ym);
+    if(settings.currentSession<firstFullSession)
+      return privateJson({error:"Digital fees start with the 2027–28 session."},{status:403});
+    const availableSessions=sessionRange(operationalSession(settings.currentSession),2027,0).reverse();
+    const sessionYear=searchParams.get("session") || settings.currentSession;
+    if(!availableSessions.includes(sessionYear))return privateJson({error:"Session unavailable."},{status:400});
+    const months = getSessionMonths(sessionYear).map((m) => m.ym);
     const student = await prisma.student.findFirst({
       where: {
         id: stuSession.studentId,
@@ -116,8 +123,7 @@ export async function GET(request: Request) {
         currentClass: true,
         rollNumber: true,
         academicYear: true,
-        previousBalance: true,
-        admissionFee: true,
+
       },
     });
 
@@ -128,21 +134,22 @@ export async function GET(request: Request) {
       );
     }
 
-    const [rates, bills, payments] = await Promise.all([
+    const [rates, rawBills, payments] = await Promise.all([
       prisma.studentFeeRate.findMany({
         where: { studentId: student.id },
         orderBy: [{ effectiveMonth: "desc" }, { createdAt: "desc" }],
       }),
       prisma.feeBill.findMany({
-        where: { studentId: student.id, sessionYear: settings.currentSession },
+        where: { studentId: student.id, sessionYear },
         orderBy: { billingMonth: "asc" },
       }),
       prisma.feePayment.findMany({
-        where: { studentId: student.id, sessionYear: settings.currentSession },
+        where: { studentId: student.id, sessionYear },
         orderBy: { createdAt: "desc" },
       }),
     ]);
 
+    const bills=rawBills.map(b=>({...b,billingMonth:billKind(b.billingMonth)}));
     const monthlyRates = Object.fromEntries(
       months.map((m) => [m, cardRate(rates, m)]),
     );
@@ -159,7 +166,7 @@ export async function GET(request: Request) {
     const prevConc = bills
       .filter((b) => b.billingMonth === "PREVIOUS-BALANCE")
       .reduce((sum, b) => sum + (b.concessionAmount || 0), 0);
-    const prevOpening = student.previousBalance || 0;
+    const prevOpening = bills.find(b=>b.billingMonth==="PREVIOUS-BALANCE")?.totalAmount ?? 0;
     const prevRemaining = Math.max(0, prevOpening - prevConc - prevPaid);
 
     const admPaid = payments
@@ -170,7 +177,7 @@ export async function GET(request: Request) {
     const admConc = bills
       .filter((b) => b.billingMonth === "ADMISSION-FEE")
       .reduce((sum, b) => sum + (b.concessionAmount || 0), 0);
-    const admSet = student.admissionFee || 0;
+    const admSet = bills.find(b=>b.billingMonth==="ADMISSION-FEE")?.totalAmount ?? 0;
     const admRemaining = Math.max(0, admSet - admConc - admPaid);
     const admStatus: "CONFIRMED" | "PENDING" =
       (admPaid > 0 || admConc > 0) && admRemaining === 0
@@ -216,7 +223,8 @@ export async function GET(request: Request) {
     const sessionBalance = dueNow + futureCharges;
 
     return privateJson({
-      student: { ...student, academicYear: settings.currentSession },
+      student: { ...student, academicYear: sessionYear, currentClass:bills[0]?.classSnapshot || student.currentClass },
+      availableSessions,
       monthlyRates,
       asOfMonth,
       currentRate,
@@ -241,13 +249,13 @@ export async function GET(request: Request) {
       receipts: payments
         .filter(
           (p) =>
-            months.includes(p.billingMonth) ||
+            p.status==="CONFIRMED" && p.amount>0 && (months.includes(p.billingMonth) ||
             p.billingMonth === "ADMISSION-FEE" ||
-            p.billingMonth === "PREVIOUS-BALANCE",
+            p.billingMonth === "PREVIOUS-BALANCE"),
         )
         .map((p) => ({
-          ...p,
-          reversedAt: p.reversedAt ? p.reversedAt.toISOString() : null,
+          id:p.id,billingMonth:p.billingMonth,amount:p.amount,receiptNo:p.receiptNo,paymentDate:p.paymentDate,
+          paymentMode:p.paymentMode,status:p.status,recordedBy:p.recordedBy,
           createdAt: p.createdAt.toISOString(),
         })),
     });
