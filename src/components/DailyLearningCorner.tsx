@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { cachedFetchJson } from "@/lib/client-fetch";
+import { cachedFetchJson, invalidateClientFetchCache } from "@/lib/client-fetch";
 import {
   ArrowRight,
   BookOpen,
@@ -785,24 +785,8 @@ function matchesClassLevel(
   return difficulty === "Hard" || difficulty === "Medium";
 }
 
-const NAME_PREFIXES = new Set([
-  "mohd",
-  "mohd.",
-  "mohammad",
-  "muhammad",
-  "md",
-  "md.",
-  "m",
-  "m.",
-]);
-
 function formatLeaderboardDisplayName(fullName: string): string {
-  const parts = (fullName || "").trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return fullName || "Student";
-  if (parts.length >= 2 && NAME_PREFIXES.has(parts[0].toLowerCase())) {
-    return parts[1];
-  }
-  return parts[0];
+  return (fullName || "Student").trim();
 }
 
 function shuffleArray<T>(arr: T[]): T[] {
@@ -850,6 +834,10 @@ export function DailyLearningCorner() {
   const fetchingUrduRef = useRef(false);
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [myScore, setMyScore] = useState<LeaderboardEntry | null>(null);
+  const [myRank, setMyRank] = useState<number | null>(null);
+  const [isLoggedInStudent, setIsLoggedInStudent] = useState<boolean>(false);
+  const [guestSaveHint, setGuestSaveHint] = useState<boolean>(false);
 
   function clearStageTimer() {
     if (stageTimerRef.current !== null && typeof window !== "undefined") {
@@ -912,21 +900,28 @@ export function DailyLearningCorner() {
     }
   }, [classLevel]);
 
-  async function refreshLeaderboard() {
+  async function refreshLeaderboard(force = false) {
     try {
       const savedToken =
         typeof window !== "undefined"
           ? window.localStorage.getItem("emphss_student_token")
           : null;
-      const data = await cachedFetchJson<{ leaderboard?: LeaderboardEntry[] }>(
-        "/api/quiz-leaderboard",
-        {
-          ttlMs: 20_000,
-          headers: savedToken ? { "x-emphss-student-token": savedToken } : undefined,
-        }
-      );
+      const data = await cachedFetchJson<{
+        leaderboard?: LeaderboardEntry[];
+        myScore?: LeaderboardEntry | null;
+        myRank?: number | null;
+        isLoggedInStudent?: boolean;
+      }>("/api/quiz-leaderboard", {
+        ttlMs: 20_000,
+        force,
+        headers: savedToken ? { "x-emphss-student-token": savedToken } : undefined,
+      });
       if (!data) return;
       setLeaderboard(data.leaderboard || []);
+      setMyScore(data.myScore ?? null);
+      setMyRank(typeof data.myRank === "number" ? data.myRank : null);
+      setIsLoggedInStudent(Boolean(data.isLoggedInStudent));
+      if (data.isLoggedInStudent) setGuestSaveHint(false);
     } catch {
       // ignore
     }
@@ -1040,6 +1035,7 @@ export function DailyLearningCorner() {
           : null;
       const res = await fetch("/api/quiz-leaderboard", {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
           ...(savedToken ? { "x-emphss-student-token": savedToken } : {}),
@@ -1047,7 +1043,18 @@ export function DailyLearningCorner() {
         body: JSON.stringify({ isCorrect: right }),
       });
       if (res.ok) {
-        await refreshLeaderboard();
+        const postData = await res.json().catch(() => null);
+        if (postData?.saved) {
+          setGuestSaveHint(false);
+          if (postData.myScore) {
+            setMyScore(postData.myScore);
+            setIsLoggedInStudent(true);
+          }
+          invalidateClientFetchCache("/api/quiz-leaderboard");
+          await refreshLeaderboard(true);
+        } else if (postData?.reason === "guest" && right) {
+          setGuestSaveHint(true);
+        }
       }
     } catch {
       // ignore
@@ -1120,6 +1127,7 @@ export function DailyLearningCorner() {
                 type="button"
                 onClick={() => {
                   clearStageTimer();
+                  setLockedQuestion(null);
                   setActiveTab("quiz");
                   setSelectedOption(null);
                   setIsCorrect(false);
@@ -1138,6 +1146,7 @@ export function DailyLearningCorner() {
                 type="button"
                 onClick={() => {
                   clearStageTimer();
+                  setLockedQuestion(null);
                   setActiveTab("urdu");
                   setSelectedOption(null);
                   setIsCorrect(false);
@@ -1310,6 +1319,22 @@ export function DailyLearningCorner() {
                   );
                 })}
               </div>
+              {guestSaveHint && !isLoggedInStudent && (
+                <div
+                  dir="ltr"
+                  className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-950"
+                >
+                  <span>
+                    Sign in to your Student ID to save your points &amp; appear on the Leaderboard!
+                  </span>
+                  <Link
+                    href="/student-corner"
+                    className="shrink-0 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                  >
+                    Student Login →
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 
@@ -1335,6 +1360,22 @@ export function DailyLearningCorner() {
                 <strong className="text-amber-700">Example:</strong> &ldquo;
                 {todayWord.example}&rdquo;
               </p>
+              {guestSaveHint && !isLoggedInStudent && (
+                <div
+                  dir="ltr"
+                  className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-950"
+                >
+                  <span>
+                    Sign in to your Student ID to save your points &amp; appear on the Leaderboard!
+                  </span>
+                  <Link
+                    href="/student-corner"
+                    className="shrink-0 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                  >
+                    Student Login →
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 
@@ -1352,6 +1393,22 @@ export function DailyLearningCorner() {
               <p className="font-heading mt-3 text-base leading-relaxed font-extrabold text-[#0F2942] sm:text-lg">
                 {todayFact.fact}
               </p>
+              {guestSaveHint && !isLoggedInStudent && (
+                <div
+                  dir="ltr"
+                  className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-950"
+                >
+                  <span>
+                    Sign in to your Student ID to save your points &amp; appear on the Leaderboard!
+                  </span>
+                  <Link
+                    href="/student-corner"
+                    className="shrink-0 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                  >
+                    Student Login →
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 
@@ -1371,6 +1428,23 @@ export function DailyLearningCorner() {
                 <ArrowRight className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
               </Link>
             </div>
+
+            {isLoggedInStudent && myScore && myScore.points > 0 && (
+              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 py-2 text-xs">
+                <div className="min-w-0">
+                  <p className="truncate font-extrabold text-amber-200">
+                    Your Standing: {myRank ? `#${myRank} • ` : ""}
+                    {myScore.studentName}
+                  </p>
+                  <p className="text-[10.5px] font-semibold text-slate-200">
+                    Class {myScore.currentClass} • {myScore.correctCount} correct this week
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-extrabold text-[#0F2942]">
+                  {myScore.points} pts
+                </span>
+              </div>
+            )}
 
             {leaderboard.length > 0 ? (
               <div className="mt-2.5 divide-y divide-white/10 overflow-hidden rounded-xl border border-white/15 bg-white/8">

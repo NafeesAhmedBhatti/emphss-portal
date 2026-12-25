@@ -69,79 +69,139 @@ function makeShuffledQuestion(
 }
 
 /**
- * Generates fresh, non-repeating Urdu school math & logic questions dynamically
- * with shuffled options so Urdu students always get new practice questions.
+ * Returns pure Urdu literature, grammar, science & J&K general knowledge questions
+ * (no English words or mixed Math equations inside the Urdu tab).
  */
 function generateDynamicUrduQuestions(
   level: string,
-  count = 12
+  count = 8
 ): QuizQuestionPayload[] {
-  const out: QuizQuestionPayload[] = [];
-  const rand = (min: number, max: number) =>
-    Math.floor(Math.random() * (max - min + 1)) + min;
+  const bank: Array<{
+    question: string;
+    correct: string;
+    incorrect: [string, string, string];
+    difficulty: "Easy" | "Medium" | "Hard";
+    explanation: string;
+  }> = [
+    {
+      question: "لفظ 'محبت' کا متضاد کیا ہے؟",
+      correct: "نفرت",
+      incorrect: ["دوستی", "الفت", "پیار"],
+      difficulty: "Easy",
+      explanation: "'محبت' کا الٹ لفظ 'نفرت' ہے۔",
+    },
+    {
+      question: "اردو حروفِ تہجی میں 'پ' کے نیچے کتنے نقطے ہوتے ہیں؟",
+      correct: "تین",
+      incorrect: ["ایک", "دو", "چار"],
+      difficulty: "Easy",
+      explanation: "حرف 'پ' کے نیچے تین نقطے ہوتے ہیں۔",
+    },
+    {
+      question: "لفظ 'کتاب' کی جمع کیا ہے؟",
+      correct: "کتب",
+      incorrect: ["کتبے", "کاتب", "مکتب"],
+      difficulty: "Easy",
+      explanation: "'کتاب' کی جمع 'کتب' یا 'کتابیں' ہے۔",
+    },
+    {
+      question: "اردو قواعد میں کسی کام کے کرنے یا ہونے کو کیا کہتے ہیں؟",
+      correct: "فعل",
+      incorrect: ["اسم", "حرف", "ضمیر"],
+      difficulty: "Easy",
+      explanation: "جس لفظ سے کسی کام کا کرنا یا ہونا ظاہر ہو اسے فعل کہتے ہیں۔",
+    },
+    {
+      question: "محاورہ 'باغ باغ ہونا' کا کیا مطلب ہے؟",
+      correct: "بہت خوش ہونا",
+      incorrect: ["ناراض ہونا", "سیر کو جانا", "حیران ہونا"],
+      difficulty: "Easy",
+      explanation: "'باغ باغ ہونا' کے معنی بے حد خوش ہونا ہیں۔",
+    },
+    {
+      question: "لفظ 'آزادی' کا متضاد کیا ہے؟",
+      correct: "غلامی",
+      incorrect: ["کامیابی", "خوشحالی", "ترقی"],
+      difficulty: "Easy",
+      explanation: "'آزادی' کا متضاد 'غلامی' ہے۔",
+    },
+    {
+      question: "جموں و کشمیر میں زعفران کی کاشت کے لیے کون سا علاقہ مشہور ہے؟",
+      correct: "پانپور",
+      incorrect: ["راجوری", "سانبہ", "کٹھوعہ"],
+      difficulty: "Medium",
+      explanation: "ضلع پلوامہ کا پانپور علاقہ زعفران کے لیے مشہور ہے۔",
+    },
+    {
+      question: "مشہور کتاب 'بانگِ درا' کس شاعر کا شعری مجموعہ ہے؟",
+      correct: "علامہ محمد اقبال",
+      incorrect: ["مرزا غالب", "میر تقی میر", "الطاف حسین حالی"],
+      difficulty: "Medium",
+      explanation: "'بانگِ درا' علامہ محمد اقبال کا پہلا اردو شعری مجموعہ ہے۔",
+    },
+    {
+      question: "لفظ 'عالم' کی جمع کیا ہے؟",
+      correct: "علماء",
+      incorrect: ["علوم", "معلومات", "تعلیم"],
+      difficulty: "Medium",
+      explanation: "'عالم' (علم والا) کی جمع 'علماء' اور 'علم' کی جمع 'علوم' ہے۔",
+    },
+    {
+      question: "شاعر اپنے اصل نام کے بجائے شعر میں جو مختصر نام استعمال کرتا ہے، اسے کیا کہتے ہیں؟",
+      correct: "تخلص",
+      incorrect: ["لقب", "خطاب", "کنیت"],
+      difficulty: "Medium",
+      explanation: "شاعر کے شعری نام کو 'تخلص' کہتے ہیں، جیسے غالب اور اقبال۔",
+    },
+    {
+      question: "لفظ 'سحر' کے کیا معنی ہیں؟",
+      correct: "صبح کا وقت",
+      incorrect: ["رات کا وقت", "دوپہر", "شام"],
+      difficulty: "Medium",
+      explanation: "'سحر' کے معنی صبحِ صادق یا تڑکے کا وقت ہیں۔",
+    },
+    {
+      question: "اردو کی مشہور کتاب 'یادگارِ غالب' کس نے لکھی؟",
+      correct: "الطاف حسین حالی",
+      incorrect: ["شبلی نعمانی", "ڈپٹی نذیر احمد", "سرسید احمد خان"],
+      difficulty: "Hard",
+      explanation: "مولانا الطاف حسین حالی نے مرزا غالب کی سوانح 'یادگارِ غالب' تصنیف کی۔",
+    },
+    {
+      question: "وہ اسم جو کسی دوسرے اسم کی جگہ استعمال ہو، اردو قواعد میں کیا کہلاتا ہے؟",
+      correct: "اسمِ ضمیر",
+      incorrect: ["اسمِ صفت", "اسمِ ظرف", "اسمِ آلہ"],
+      difficulty: "Hard",
+      explanation: "اسم کی جگہ استعمال ہونے والے لفظ کو اسمِ ضمیر کہتے ہیں، جیسے وہ، تم، ہم۔",
+    },
+    {
+      question: "اردو غزل کے آخری شعر کو جس میں شاعر کا تخلص ہو، کیا کہتے ہیں؟",
+      correct: "مقطع",
+      incorrect: ["مطلع", "قافیہ", "ردیف"],
+      difficulty: "Hard",
+      explanation: "غزل کے آخری شعر کو جس میں تخلص ہو 'مقطع' کہا جاتا ہے۔",
+    },
+  ];
 
-  for (let i = 0; i < count; i++) {
-    const mode = i % 4;
-    if (mode === 0) {
-      // Multiplication / Arithmetic
-      const a = level === "junior" ? rand(4, 12) : rand(12, 28);
-      const b = level === "junior" ? rand(3, 9) : rand(6, 15);
-      const ans = a * b;
-      const d1 = ans + rand(2, 9);
-      const d2 = Math.max(1, ans - rand(2, 8));
-      const d3 = ans + 10;
-      out.push(
-        makeShuffledQuestion(
-          `حساب لگائیں: ${a} × ${b} کس کے برابر ہوتا ہے؟`,
-          `${ans}`,
-          [`${d1}`, `${d2}`, `${d3}`],
-          level === "junior" ? "Easy" : "Medium",
-          `${a} کو ${b} سے ضرب دینے پر ${ans} حاصل ہوتا ہے۔`
-        )
-      );
-    } else if (mode === 1) {
-      // Percentage / Division
-      const pct = [10, 20, 25, 50][rand(0, 3)];
-      const base = [80, 100, 120, 160, 200, 240, 300, 400][rand(0, 7)];
-      const ans = (base * pct) / 100;
-      out.push(
-        makeShuffledQuestion(
-          `${base} کا ${pct}% کتنا ہوگا؟`,
-          `${ans}`,
-          [`${ans + 5}`, `${Math.max(1, ans - 5)}`, `${ans + 15}`],
-          level === "junior" ? "Easy" : "Medium",
-          `${base} کا ${pct} فیصد ${ans} ہوتا ہے۔`
-        )
-      );
-    } else if (mode === 2) {
-      // Time / Unit conversion
-      const hours = rand(2, 9);
-      const mins = hours * 60;
-      out.push(
-        makeShuffledQuestion(
-          `${hours} گھنٹے میں کل کتنے منٹ ہوتے ہیں؟`,
-          `${mins} منٹ`,
-          [`${mins + 30} منٹ`, `${mins - 30} منٹ`, `${hours * 100} منٹ`],
-          "Easy",
-          `ایک گھنٹے میں 60 منٹ ہوتے ہیں، اس لیے ${hours} گھنٹے = ${mins} منٹ۔`
-        )
-      );
-    } else {
-      // Square / Perimeter (start at 5 so 4*side != side*side)
-      const side = rand(5, 18);
-      const perim = side * 4;
-      out.push(
-        makeShuffledQuestion(
-          `اگر ایک مربع (Square) کے ہر ضلع کی لمبائی ${side} سم ہو تو اس کا احاطہ (Perimeter) کتنا ہوگا؟`,
-          `${perim} سم`,
-          [`${side * 2} سم`, `${side * side} سم`, `${perim + 4} سم`],
-          level === "senior" ? "Hard" : "Medium",
-          `مربع کا احاطہ = 4 × ضلع = 4 × ${side} = ${perim} سم۔`
-        )
-      );
-    }
-  }
-  return out;
+  const matching =
+    level === "junior"
+      ? bank.filter((q) => q.difficulty === "Easy")
+      : level === "middle"
+        ? bank.filter((q) => q.difficulty === "Easy" || q.difficulty === "Medium")
+        : level === "senior"
+          ? bank.filter((q) => q.difficulty === "Medium" || q.difficulty === "Hard")
+          : bank;
+
+  const chosen = shuffle(matching.length >= 4 ? matching : bank).slice(0, count);
+  return chosen.map((item) =>
+    makeShuffledQuestion(
+      item.question,
+      item.correct,
+      item.incorrect,
+      item.difficulty,
+      item.explanation
+    )
+  );
 }
 
 /**

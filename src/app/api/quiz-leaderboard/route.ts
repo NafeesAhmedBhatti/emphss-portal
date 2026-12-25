@@ -12,7 +12,7 @@ const getCachedLeaderboardPublic = unstable_cache(
     const topPlayers = await prisma.quizScore.findMany({
       where: { points: { gt: 0 } },
       orderBy: [{ points: "desc" }, { correctCount: "desc" }, { updatedAt: "asc" }],
-      take: 15,
+      take: 50,
       select: {
         studentId: true,
         referenceId: true,
@@ -36,6 +36,7 @@ export async function GET() {
   ]);
 
   let myScore = null;
+  let myRank: number | null = null;
   let studentProfile: {
     studentName: string;
     currentClass: string;
@@ -67,6 +68,17 @@ export async function GET() {
     ]);
     myScore = scoreRow;
     studentProfile = stuRow;
+    if (scoreRow && scoreRow.points > 0) {
+      const idxInTop = topPlayers.findIndex((p) => p.studentId === scoreRow.studentId);
+      if (idxInTop >= 0) {
+        myRank = idxInTop + 1;
+      } else {
+        const higherCount = await prisma.quizScore.count({
+          where: { points: { gt: scoreRow.points } },
+        });
+        myRank = higherCount + 1;
+      }
+    }
   }
 
   return NextResponse.json({
@@ -74,6 +86,7 @@ export async function GET() {
     lastWeekWinners: weekly.lastWeekWinners,
     weekKey: weekly.weekKey,
     myScore,
+    myRank,
     studentProfile,
     isLoggedInStudent: Boolean(studentProfile),
   });

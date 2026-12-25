@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v147 (Comfortable Executive Nav Item Size with Zero-Scrollbar Seamless Cutout Sidebar)
-const SW_VERSION = "emphss-pwa-v147";
-const STATIC_CACHE = "emphss-static-v147";
+// EMPHSS Official PWA & Push Service Worker — Version v148 (Full-Height Seamless Sidebar Footer Fix + Live Quiz Leaderboard & Pure Urdu Quiz Fixes)
+const SW_VERSION = "emphss-pwa-v148";
+const STATIC_CACHE = "emphss-static-v148";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

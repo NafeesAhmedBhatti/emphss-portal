@@ -542,9 +542,10 @@ export function AdminShell({
         onClose={() => setDrawerStudentId(null)}
       />
 
-      {/* Full-Width Edge-to-Edge Admin Layout (Zero-Scrollbar Executive Cutout Glassy Sidebar + #F8FAFC Canvas) */}
-      <div className="flex w-full items-start">
-        <aside className="no-scrollbar sticky top-[65px] hidden h-[calc(100vh-65px)] w-62 shrink-0 flex-col justify-between overflow-x-hidden overflow-y-auto bg-gradient-to-b from-[#0F2942] via-[#0C2238] to-[#081726] py-5 pl-3 pr-0 text-white md:flex">
+      {/* Full-Width Edge-to-Edge Admin Layout (Zero-Scrollbar Full-Height Royal Sidebar + Right Content & Footer Column) */}
+      <div className="flex min-h-[calc(100vh-65px)] w-full items-stretch">
+        <div className="hidden w-62 shrink-0 bg-gradient-to-b from-[#0F2942] via-[#0C2238] to-[#081726] md:block">
+          <aside className="no-scrollbar sticky top-[65px] flex h-[calc(100vh-65px)] w-full flex-col justify-between overflow-x-hidden overflow-y-auto py-5 pl-3 pr-0 text-white">
           <nav
             ref={sidebarNavRef}
             onMouseLeave={() =>
@@ -633,42 +634,45 @@ export function AdminShell({
               <span>Open Public Site</span>
             </Link>
           </div>
-        </aside>
+          </aside>
+        </div>
 
-        <main className="min-w-0 flex-1 px-3.5 py-5 pb-24 sm:px-6 sm:py-7 md:pb-10">
-          {showDeveloperProfile ? (
-            <DeveloperProfileContent
-              portalMode="admin"
-              defaultName="PRINCIPAL / ADMIN"
-            />
-          ) : (
-            children
-          )}
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main className="min-w-0 flex-1 px-3.5 py-5 pb-24 sm:px-6 sm:py-7 md:pb-10">
+            {showDeveloperProfile ? (
+              <DeveloperProfileContent
+                portalMode="admin"
+                defaultName="PRINCIPAL / ADMIN"
+              />
+            ) : (
+              children
+            )}
+          </main>
+
+          <footer className="mb-16 border-t border-slate-200/80 bg-[#F8FAFC] px-4 py-4 text-center text-xs text-slate-500 md:mb-0">
+            <button
+              type="button"
+              onClick={() => {
+                setShowDeveloperProfile(true);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pr-3 pl-1 shadow-2xs transition-colors hover:border-[#0F2942]/30"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/nafees.jpg"
+                alt="Nafees Ahmed Bhatti"
+                className="h-6 w-6 rounded-full border border-amber-400 object-cover object-top"
+              />
+              <span>
+                Built by{" "}
+                <strong className="text-[#0F2942]">Nafees Ahmed Bhatti</strong>
+              </span>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+            </button>
+          </footer>
+        </div>
       </div>
-
-      <footer className="mb-16 border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-500 md:mb-0">
-        <button
-          type="button"
-          onClick={() => {
-            setShowDeveloperProfile(true);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1 transition-colors hover:border-[#0F2942]/30"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/nafees.jpg"
-            alt="Nafees Ahmed Bhatti"
-            className="h-6 w-6 rounded-full border border-amber-400 object-cover object-top"
-          />
-          <span>
-            Built by{" "}
-            <strong className="text-[#0F2942]">Nafees Ahmed Bhatti</strong>
-          </span>
-          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-        </button>
-      </footer>
 
       {/* Mobile Native-Style Bottom Navigation Bar */}
       <nav

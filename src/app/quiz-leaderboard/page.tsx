@@ -5,7 +5,7 @@ import { ensureCurrentQuizWeek } from "@/lib/quiz-weekly";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 
-export const revalidate = 30;
+export const dynamic = "force-dynamic";
 
 export default async function QuizLeaderboardPage() {
   const { lastWeekWinners } = await ensureCurrentQuizWeek();
@@ -147,12 +147,7 @@ export default async function QuizLeaderboardPage() {
                 const isFirst = rank === 1;
                 const isSecond = rank === 2;
                 const isThird = rank === 3;
-                const parts = (row.studentName || "").trim().split(/\s+/).filter(Boolean);
-                const prefixes = new Set(["mohd", "mohd.", "mohammad", "muhammad", "md", "md.", "m", "m."]);
-                const displayName =
-                  parts.length >= 2 && prefixes.has(parts[0].toLowerCase())
-                    ? parts[1]
-                    : parts[0] || row.studentName;
+                const displayName = (row.studentName || "Student").trim();
 
                 return (
                   <div
