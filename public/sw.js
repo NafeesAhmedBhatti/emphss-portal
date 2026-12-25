@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v142 (Auto-Fit Fee Receipt Header — Zero Logo Overlap)
-const SW_VERSION = "emphss-pwa-v142";
-const STATIC_CACHE = "emphss-static-v142";
+// EMPHSS Official PWA & Push Service Worker — Version v143 (Admin Overview Live Animations + Reel-Style Hover Sidebar + Smart Timetable & Universal Royal Controls)
+const SW_VERSION = "emphss-pwa-v143";
+const STATIC_CACHE = "emphss-static-v143";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

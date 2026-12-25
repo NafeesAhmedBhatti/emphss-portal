@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Award, Download, FileCheck2, Printer, X } from "lucide-react";
 import { formatDobDisplay } from "@/lib/constants";
+import { RoyalDatePicker } from "@/components/RoyalDatePicker";
 
 export interface CertificateStudent {
   id: string;
@@ -734,11 +735,12 @@ export function StudentCertificateModal({
                   <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
                     Issue Date
                   </label>
-                  <input
-                    type="date"
+                  <RoyalDatePicker
+                    ariaLabel="Certificate Issue Date"
                     value={issueDate}
-                    onChange={(e) => setIssueDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                    onChange={setIssueDate}
+                    size="sm"
+                    align="right"
                   />
                 </div>
               </div>

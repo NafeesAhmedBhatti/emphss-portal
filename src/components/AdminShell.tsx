@@ -142,6 +142,12 @@ export function AdminShell({
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
+  const [hoverIndicator, setHoverIndicator] = useState<{
+    top: number;
+    height: number;
+    visible: boolean;
+  }>({ top: 0, height: 38, visible: false });
+  const sidebarNavRef = useRef<HTMLElement | null>(null);
   const [cmdQuery, setCmdQuery] = useState("");
   const [cmdLoading, setCmdLoading] = useState(false);
   const [cmdResults, setCmdResults] = useState<{
@@ -539,9 +545,27 @@ export function AdminShell({
       {/* Full-Width Edge-to-Edge Admin Layout (Left Sidebar Flush Left + Full Content) */}
       <div className="flex w-full items-start">
         <aside className="sticky top-[65px] hidden h-[calc(100vh-65px)] w-60 shrink-0 flex-col justify-between overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 md:flex">
-          <nav className="space-y-4">
+          <nav
+            ref={sidebarNavRef}
+            onMouseLeave={() =>
+              setHoverIndicator((prev) => ({ ...prev, visible: false }))
+            }
+            className="relative space-y-4"
+          >
+            {/* Reel-Style Magnetic Sliding Hover Pill */}
+            <div
+              aria-hidden="true"
+              style={{
+                transform: `translate3d(0, ${hoverIndicator.top}px, 0)`,
+                height: `${hoverIndicator.height}px`,
+                opacity: hoverIndicator.visible ? 1 : 0,
+                transition:
+                  "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms ease, opacity 180ms ease",
+              }}
+              className="pointer-events-none absolute inset-x-0 top-0 z-0 rounded-xl border-l-[3px] border-amber-500 bg-gradient-to-r from-[#0F2942]/[0.09] via-amber-400/[0.12] to-transparent shadow-[inset_0_0_0_1px_rgba(15,41,66,0.06)]"
+            />
             {NAV_GROUPS.map((group) => (
-              <div key={group.title} className="space-y-1">
+              <div key={group.title} className="relative z-10 space-y-1">
                 <p className="mb-1.5 px-3 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">
                   {group.title}
                 </p>
@@ -552,23 +576,42 @@ export function AdminShell({
                     <Link
                       key={item.href}
                       href={item.href}
+                      onMouseEnter={(e) => {
+                        if (active) {
+                          setHoverIndicator((prev) => ({ ...prev, visible: false }));
+                          return;
+                        }
+                        const navEl = sidebarNavRef.current;
+                        if (!navEl) return;
+                        const navRect = navEl.getBoundingClientRect();
+                        const itemRect = e.currentTarget.getBoundingClientRect();
+                        setHoverIndicator({
+                          top: itemRect.top - navRect.top,
+                          height: itemRect.height,
+                          visible: true,
+                        });
+                      }}
                       onClick={() => {
                         if (fullCurrentKey !== item.href) setPendingHref(item.href);
                         setShowDeveloperProfile(false);
                         setMobileMenuOpen(false);
                       }}
-                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-bold transition-all active:scale-[0.98] ${
+                      className={`group relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-bold transition-all duration-200 active:scale-[0.98] ${
                         active
-                          ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                          : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
+                          ? "bg-[#0F2942] text-amber-300 shadow-sm ring-1 ring-amber-400/25"
+                          : "text-slate-600 hover:text-[#0F2942]"
                       }`}
                     >
                       <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          active ? "text-amber-400" : "text-slate-400"
+                        className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                          active
+                            ? "text-amber-400"
+                            : "text-slate-400 group-hover:scale-110 group-hover:text-amber-600"
                         }`}
                       />
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate transition-transform duration-200 group-hover:translate-x-0.5">
+                        {item.label}
+                      </span>
                     </Link>
                   );
                 })}

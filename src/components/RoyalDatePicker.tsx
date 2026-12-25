@@ -51,6 +51,10 @@ export function RoyalDatePicker({
   value,
   onChange,
   ariaLabel = "Select Date",
+  placeholder = "Select Date",
+  min,
+  max,
+  clearable = false,
   size = "md",
   align = "left",
   disabled = false,
@@ -59,6 +63,10 @@ export function RoyalDatePicker({
   value: string; // YYYY-MM-DD
   onChange: (isoDate: string) => void;
   ariaLabel?: string;
+  placeholder?: string;
+  min?: string;
+  max?: string;
+  clearable?: boolean;
   size?: "sm" | "md";
   align?: "left" | "right";
   disabled?: boolean;
@@ -206,8 +214,8 @@ export function RoyalDatePicker({
             : "border-slate-300 shadow-2xs hover:border-[#0F2942]/50"
         } ${disabled ? "cursor-not-allowed bg-slate-50 opacity-60" : "cursor-pointer"}`}
       >
-        <span className="font-bold text-[#0F2942]">
-          {value ? formatDateDMY(value) : "Select Date"}
+        <span className={value ? "font-bold text-[#0F2942]" : "font-medium text-slate-400"}>
+          {value ? formatDateDMY(value) : placeholder}
         </span>
         <span
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors ${
@@ -277,22 +285,29 @@ export function RoyalDatePicker({
                 {calendarCells.map((cell) => {
                   const isSelected = cell.iso === value;
                   const isToday = cell.iso === todayIso;
+                  const outOfRange =
+                    Boolean(min && cell.iso < min) ||
+                    Boolean(max && cell.iso > max);
                   return (
                     <button
                       key={cell.iso}
                       type="button"
+                      disabled={outOfRange}
                       onClick={() => {
+                        if (outOfRange) return;
                         onChange(cell.iso);
                         setOpen(false);
                       }}
                       className={`flex h-8 w-full items-center justify-center rounded-lg text-xs font-bold transition ${
-                        isSelected
-                          ? "bg-[#0F2942] font-extrabold text-amber-300 shadow-xs ring-2 ring-amber-400/50"
-                          : isToday
-                            ? "border border-amber-400 bg-amber-50 font-extrabold text-[#0F2942] hover:bg-amber-100"
-                            : cell.inMonth
-                              ? "text-[#0F2942] hover:bg-slate-100"
-                              : "text-slate-300 hover:bg-slate-50"
+                        outOfRange
+                          ? "cursor-not-allowed text-slate-200"
+                          : isSelected
+                            ? "bg-[#0F2942] font-extrabold text-amber-300 shadow-xs ring-2 ring-amber-400/50"
+                            : isToday
+                              ? "border border-amber-400 bg-amber-50 font-extrabold text-[#0F2942] hover:bg-amber-100"
+                              : cell.inMonth
+                                ? "text-[#0F2942] hover:bg-slate-100"
+                                : "text-slate-300 hover:bg-slate-50"
                       }`}
                     >
                       {cell.day}
@@ -302,17 +317,34 @@ export function RoyalDatePicker({
               </div>
 
               {/* Clean Footer Bar */}
-              <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChange(todayIso);
-                    setOpen(false);
-                  }}
-                  className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 transition hover:bg-amber-100"
-                >
-                  Today
-                </button>
+              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={Boolean(
+                      (min && todayIso < min) || (max && todayIso > max)
+                    )}
+                    onClick={() => {
+                      onChange(todayIso);
+                      setOpen(false);
+                    }}
+                    className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 transition hover:bg-amber-100 disabled:opacity-40"
+                  >
+                    Today
+                  </button>
+                  {clearable && value && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange("");
+                        setOpen(false);
+                      }}
+                      className="rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 transition hover:bg-rose-100"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
