@@ -7,7 +7,10 @@ import {
   PASSED_OUT_STATUS,
 } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
-import { runAutoPromotion } from "@/lib/promotion";
+import {
+  renumberClassesAlphabetically,
+  runAutoPromotion,
+} from "@/lib/promotion";
 
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
@@ -95,6 +98,7 @@ export async function POST(request: Request) {
 
       const isPassingOut = targetClass === PASSED_OUT_STATUS;
       const revokeAndFreeIds = Boolean(body.revokeAndFreeIds);
+      const autoRenumber = body.autoRenumber !== false;
       const isEleventhToTwelfth =
         fromClass.startsWith("11th") && targetClass.startsWith("12th");
 
@@ -178,6 +182,14 @@ export async function POST(request: Request) {
         });
       }
 
+      let renumberedStudents = 0;
+      let updatedRolls: Record<string, number> = {};
+      if (!isPassingOut && autoRenumber) {
+        const renum = await renumberClassesAlphabetically([targetClass]);
+        renumberedStudents = renum.updatedStudents;
+        updatedRolls = renum.rollByStudentId;
+      }
+
       const promotedCount = isPassingOut ? 0 : idsToPromote.length;
       const passedOutCount = isPassingOut ? idsToPromote.length : 0;
 
@@ -206,8 +218,11 @@ export async function POST(request: Request) {
           promotedCount,
           heldBackCount,
           passedOutCount,
+          autoRenumbered: !isPassingOut && autoRenumber,
+          renumberedStudents,
         },
         promotedIds: idsToPromote,
+        updatedRolls,
         log: {
           ...logEntry,
           createdAt: logEntry.createdAt.toISOString(),
@@ -236,9 +251,11 @@ export async function POST(request: Request) {
       );
     }
 
+    const autoRenumber = body.autoRenumber !== false;
     const { summary, logId, createdAt } = await runAutoPromotion(
       toSession,
-      heldBackIds
+      heldBackIds,
+      { autoRenumber }
     );
 
     revalidatePath("/");

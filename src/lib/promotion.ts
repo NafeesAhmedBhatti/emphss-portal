@@ -4,6 +4,7 @@ import {
   getSubjectsForClass,
   PASSED_OUT_STATUS,
 } from "@/lib/constants";
+import { planClassRollNumbers } from "@/lib/roll-number-plan";
 
 export interface AutoPromotionSummary {
   fromSession: string;
@@ -12,6 +13,66 @@ export interface AutoPromotionSummary {
   heldBackCount: number;
   passedOutCount: number;
   skippedTenthCount?: number;
+  renumberedStudents?: number;
+  renumberedClasses?: number;
+}
+
+/**
+ * Re-numbers all Active students in the given class(es) alphabetically (A -> Z)
+ * starting from Roll #1. Uses PgBouncer-safe chunked transactions (25 rows/chunk)
+ * and only updates students whose roll number actually changed.
+ */
+export async function renumberClassesAlphabetically(
+  classNames: string[]
+): Promise<{
+  updatedStudents: number;
+  classesUpdated: number;
+  rollByStudentId: Record<string, number>;
+}> {
+  const uniqueClasses = Array.from(
+    new Set(
+      classNames
+        .map((c) => c.trim())
+        .filter((c) => c.length > 0 && c !== PASSED_OUT_STATUS)
+    )
+  );
+  if (uniqueClasses.length === 0) {
+    return { updatedStudents: 0, classesUpdated: 0, rollByStudentId: {} };
+  }
+
+  const activeStudents = await prisma.student.findMany({
+    where: {
+      status: "Active",
+      currentClass: { in: uniqueClasses },
+    },
+    select: {
+      id: true,
+      currentClass: true,
+      studentName: true,
+      fatherName: true,
+      rollNumber: true,
+    },
+  });
+
+  const plan = planClassRollNumbers(activeStudents);
+
+  for (let i = 0; i < plan.updates.length; i += 25) {
+    const chunk = plan.updates.slice(i, i + 25);
+    await prisma.$transaction(
+      chunk.map((u) =>
+        prisma.student.update({
+          where: { id: u.id },
+          data: { rollNumber: u.rollNumber },
+        })
+      )
+    );
+  }
+
+  return {
+    updatedStudents: plan.updates.length,
+    classesUpdated: plan.classesUpdated,
+    rollByStudentId: plan.rollByStudentId,
+  };
 }
 
 /** Returns the academic session that starts in the given calendar year, e.g. 2027 -> "2027-28". */
@@ -80,8 +141,10 @@ export async function ensureMarch15AnnualPromotion(): Promise<void> {
  */
 export async function runAutoPromotion(
   toSessionInput: string | null,
-  heldBackIds: string[] = []
+  heldBackIds: string[] = [],
+  options: { autoRenumber?: boolean } = {}
 ): Promise<{ summary: AutoPromotionSummary; logId: string; createdAt: Date }> {
+  const shouldAutoRenumber = options.autoRenumber !== false;
   const settings = await prisma.schoolSettings.findUnique({
     where: { id: "main" },
     select: { currentSession: true },
@@ -211,6 +274,24 @@ export async function runAutoPromotion(
 
   await Promise.all(ops);
 
+  // Automatically re-number Roll Nos (A -> Z) across all affected active classes!
+  let renumberedStudents = 0;
+  let renumberedClasses = 0;
+  if (shouldAutoRenumber) {
+    const affectedClasses = new Set<string>([
+      ...idsByTargetClass.keys(),
+      ...eleventhToTwelfthByTarget.keys(),
+    ]);
+    for (const s of activeStudents) {
+      if (heldBackSet.has(s.id) && s.currentClass !== PASSED_OUT_STATUS) {
+        affectedClasses.add(s.currentClass);
+      }
+    }
+    const renum = await renumberClassesAlphabetically(Array.from(affectedClasses));
+    renumberedStudents = renum.updatedStudents;
+    renumberedClasses = renum.classesUpdated;
+  }
+
   const log = await prisma.promotionLog.create({
     data: {
       fromSession,
@@ -229,6 +310,8 @@ export async function runAutoPromotion(
       heldBackCount,
       passedOutCount,
       skippedTenthCount,
+      renumberedStudents,
+      renumberedClasses,
     },
     logId: log.id,
     createdAt: log.createdAt,

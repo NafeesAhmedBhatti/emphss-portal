@@ -80,6 +80,7 @@ export function AdminPromotionClient({
     initialSection
   );
   const [revokeAndFreeIds, setRevokeAndFreeIds] = useState(false);
+  const [autoRenumber, setAutoRenumber] = useState(true);
   const [justPassedOut, setJustPassedOut] = useState(false);
   const [students, setStudents] = useState<ActiveStudentItem[]>(
     initialActiveStudents
@@ -220,7 +221,9 @@ export function AdminPromotionClient({
         `Promote ${selectedIdsForClassPromotion.length} student(s) from ${fromLabel} to ${
           targetClass === PASSED_OUT_STATUS
             ? "Passed Out (12th Alumni)"
-            : `Class ${targetClass}`
+            : `Class ${targetClass}${
+                autoRenumber ? "\n• Roll Numbers will auto re-number (A → Z)" : ""
+              }`
         }?`
       )
     ) {
@@ -242,6 +245,8 @@ export function AdminPromotionClient({
           studentIds: selectedIdsForClassPromotion,
           revokeAndFreeIds:
             targetClass === PASSED_OUT_STATUS ? revokeAndFreeIds : false,
+          autoRenumber:
+            targetClass === PASSED_OUT_STATUS ? false : autoRenumber,
         }),
       });
       const data = await res.json();
@@ -251,13 +256,23 @@ export function AdminPromotionClient({
       }
 
       const promotedIdSet = new Set<string>(data.promotedIds || []);
+      const updatedRolls: Record<string, number> = data.updatedRolls || {};
       if (targetClass === PASSED_OUT_STATUS) {
         setStudents((prev) => prev.filter((s) => !promotedIdSet.has(s.id)));
       } else {
         setStudents((prev) =>
-          prev.map((s) =>
-            promotedIdSet.has(s.id) ? { ...s, currentClass: targetClass } : s
-          )
+          prev.map((s) => {
+            const nextClass = promotedIdSet.has(s.id)
+              ? targetClass
+              : s.currentClass;
+            const nextRoll =
+              typeof updatedRolls[s.id] === "number"
+                ? updatedRolls[s.id]
+                : s.rollNumber;
+            return promotedIdSet.has(s.id) || nextRoll !== s.rollNumber
+              ? { ...s, currentClass: nextClass, rollNumber: nextRoll }
+              : s;
+          })
         );
       }
       if (data.log) {
@@ -272,7 +287,11 @@ export function AdminPromotionClient({
         `Promoted ${selectedIdsForClassPromotion.length} student(s) from ${fromLabel} → ${
           targetClass === PASSED_OUT_STATUS
             ? "Passed Out (moved to 12th Alumni tab with stream tags preserved)"
-            : targetClass
+            : `${targetClass}${
+                data.summary?.autoRenumbered
+                  ? " • Roll Nos auto-numbered A→Z"
+                  : ""
+              }`
         }.`
       );
       router.refresh();
@@ -319,7 +338,9 @@ export function AdminPromotionClient({
     if (students.length === 0) return;
     if (
       !window.confirm(
-        `Promote ALL school classes from ${currentSession} to ${toSession}?\n• Promote: ${autoCounts.promoted}\n• Pass Out (12th): ${autoCounts.passedOut}\n• Hold Back: ${autoCounts.heldBack}`
+        `Promote ALL school classes from ${currentSession} to ${toSession}?\n• Promote: ${autoCounts.promoted}\n• Pass Out (12th): ${autoCounts.passedOut}\n• Hold Back: ${autoCounts.heldBack}${
+          autoRenumber ? "\n• Roll Numbers: Auto Re-Number (A → Z) in every class" : ""
+        }`
       )
     ) {
       return;
@@ -336,6 +357,7 @@ export function AdminPromotionClient({
           mode: "auto_all",
           toSession,
           heldBackStudentIds: heldBackIds,
+          autoRenumber,
         }),
       });
       const data = await res.json();
@@ -349,6 +371,10 @@ export function AdminPromotionClient({
       }
       setSuccessMsg(
         `All classes promoted! Promoted: ${data.summary.promotedCount}, Passed Out: ${data.summary.passedOutCount}, Held Back: ${data.summary.heldBackCount}.${
+          autoRenumber
+            ? ` Roll Nos auto-numbered A→Z (${data.summary.renumberedClasses ?? 0} class(es) updated).`
+            : ""
+        }${
           data.summary.skippedTenthCount > 0
             ? ` Class 10th (${data.summary.skippedTenthCount} student(s)) kept safe — assign their streams in the 10th → 11th tab!`
             : ""
@@ -601,7 +627,7 @@ export function AdminPromotionClient({
               </div>
             </div>
 
-            {targetClass === PASSED_OUT_STATUS && (
+            {targetClass === PASSED_OUT_STATUS ? (
               <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-2.5 text-xs text-[#0F2942]">
                 <input
                   type="checkbox"
@@ -617,6 +643,35 @@ export function AdminPromotionClient({
                   photos intact) and Logout &amp; Free IDs anytime later.
                 </span>
               </label>
+            ) : (
+              <div className="space-y-2">
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-xs text-[#0F2942]">
+                  <input
+                    type="checkbox"
+                    checked={autoRenumber}
+                    onChange={(e) => setAutoRenumber(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#0F2942]"
+                  />
+                  <span>
+                    <strong>Auto Re-Number Roll Nos (A→Z)</strong> —
+                    Automatically assigns clean Roll #1, #2, #3... (A→Z) in{" "}
+                    <strong>{targetClass}</strong> right after promotion (zero
+                    duplicate roll numbers on ID Cards &amp; Award Rolls).
+                  </span>
+                </label>
+
+                {(classCounts[targetClass] ?? 0) > 0 && (
+                  <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] font-medium text-amber-950">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                    <span>
+                      <strong>Tip:</strong> {targetClass} already has{" "}
+                      <strong>{classCounts[targetClass]}</strong> active
+                      student(s). Promote higher classes first (12th → Nursery)
+                      so older students move up before new ones arrive.
+                    </span>
+                  </div>
+                )}
+              </div>
             )}
 
             <button
@@ -831,6 +886,20 @@ export function AdminPromotionClient({
                 </p>
               </div>
             </div>
+
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-[11.5px] text-[#0F2942]">
+              <input
+                type="checkbox"
+                checked={autoRenumber}
+                onChange={(e) => setAutoRenumber(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#0F2942]"
+              />
+              <span>
+                <strong>Auto Re-Number Roll Nos (A→Z) in every class</strong> —
+                Sets clean Roll #1, #2, #3... automatically across all promoted
+                classes (zero duplicate roll numbers).
+              </span>
+            </label>
 
             {autoCounts.passedOut > 0 && (
               <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-[11px] font-medium text-[#0F2942]">

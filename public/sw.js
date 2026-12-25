@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v149 (Unified 12th Pass-Out Promotion + 12th Alumni Hub in Class Promotion)
-const SW_VERSION = "emphss-pwa-v149";
-const STATIC_CACHE = "emphss-static-v149";
+// EMPHSS Official PWA & Push Service Worker — Version v150 (Automatic A-Z Roll Numbering on Class Promotion & 10th-to-11th Upgrade)
+const SW_VERSION = "emphss-pwa-v150";
+const STATIC_CACHE = "emphss-static-v150";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

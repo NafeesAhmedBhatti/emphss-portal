@@ -10,6 +10,7 @@ import {
   type HigherSecondaryStream,
 } from "@/lib/constants";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
+import { renumberClassesAlphabetically } from "@/lib/promotion";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 
 export const dynamic = "force-dynamic";
@@ -383,6 +384,11 @@ export async function PATCH(request: Request) {
     }
 
     if (toPromote.length > 0) {
+      // Automatically re-number newly populated Class 11th streams (A -> Z)!
+      await renumberClassesAlphabetically(
+        Array.from(new Set(toPromote.map((p) => p.targetClass)))
+      );
+
       await prisma.promotionLog.create({
         data: {
           fromSession: `${currentSession} (10th)`,
