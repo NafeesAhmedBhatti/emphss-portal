@@ -39,6 +39,7 @@ import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { StudentDigitalFeeCard } from "@/components/StudentDigitalFeeCard";
 import StudentProgressGraph from "@/components/StudentProgressGraph";
+import { StudentWeeklyTestProgress } from "@/components/StudentWeeklyTestProgress";
 import StudentHomeworkPanel from "@/components/StudentHomeworkPanel";
 import StudentCertificatesSection from "@/components/StudentCertificatesSection";
 import { StudentAttendancePanel } from "@/components/StudentAttendancePanel";
@@ -156,7 +157,9 @@ export function StudentPortalClient({
     if (t === "certificates") return "certificates";
     return "idcard";
   });
-  const [resultSubTab, setResultSubTab] = useState<"marks" | "progress">("marks");
+  const [resultSubTab, setResultSubTab] = useState<
+    "marks" | "weekly" | "progress"
+  >("marks");
 
   function handleSelectStudentTab(
     next: "idcard" | "attendance" | "homework" | "result" | "quiz" | "fees" | "certificates" | "timetable"
@@ -1152,19 +1155,19 @@ export function StudentPortalClient({
               <DailyLearningCorner embedded />
             ) : activeStudentTab === "result" ? (
               <div className="space-y-4">
-                {/* Clean 2-Option Toggle: Marks Card vs Academic Progress Graph */}
-                <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+                {/* Clean 3-Option Toggle: Marks Card | Weekly Tests | Progress Graph */}
+                <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
                   <button
                     type="button"
                     onClick={() => setResultSubTab("marks")}
-                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+                    className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[11px] font-bold whitespace-nowrap transition-all sm:gap-2 sm:px-3 sm:text-sm ${
                       resultSubTab === "marks"
                         ? "bg-[#0F2942] text-white shadow-sm"
                         : "text-slate-600 hover:bg-slate-50"
                     }`}
                   >
                     <Award
-                      className={`h-4 w-4 shrink-0 ${
+                      className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
                         resultSubTab === "marks" ? "text-amber-400" : "text-slate-400"
                       }`}
                     />
@@ -1172,24 +1175,42 @@ export function StudentPortalClient({
                   </button>
                   <button
                     type="button"
+                    onClick={() => setResultSubTab("weekly")}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[11px] font-bold whitespace-nowrap transition-all sm:gap-2 sm:px-3 sm:text-sm ${
+                      resultSubTab === "weekly"
+                        ? "bg-[#0F2942] text-white shadow-sm"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    <BookOpen
+                      className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
+                        resultSubTab === "weekly" ? "text-amber-300" : "text-slate-400"
+                      }`}
+                    />
+                    <span>Weekly Tests</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setResultSubTab("progress")}
-                    className={`flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2.5 sm:px-3 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${
+                    className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[11px] font-bold whitespace-nowrap transition-all sm:gap-2 sm:px-3 sm:text-sm ${
                       resultSubTab === "progress"
                         ? "bg-[#0F2942] text-white shadow-sm"
                         : "text-slate-600 hover:bg-slate-50"
                     }`}
                   >
                     <BarChart3
-                      className={`h-4 w-4 shrink-0 ${
+                      className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
                         resultSubTab === "progress" ? "text-emerald-400" : "text-slate-400"
                       }`}
                     />
-                    <span>Progress Graph</span>
+                    <span>Progress</span>
                   </button>
                 </div>
 
                 {resultSubTab === "marks" ? (
                   <StudentReportCard key={student.referenceId+"-"+sessionSettings?.currentSession} referenceId={student.referenceId} />
+                ) : resultSubTab === "weekly" ? (
+                  <StudentWeeklyTestProgress key={`wt-${student.referenceId}-${sessionSettings?.currentSession}`} />
                 ) : (
                   <StudentProgressGraph key={student.referenceId+"-"+sessionSettings?.currentSession}
                     referenceId={student.referenceId}

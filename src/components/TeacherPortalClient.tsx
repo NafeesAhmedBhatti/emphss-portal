@@ -138,6 +138,13 @@ const TeacherHomeworkPanel = dynamic(
   () => import("@/components/TeacherHomeworkPanel"),
   { ssr: false, loading: PanelLoader }
 );
+const TeacherWeeklyTestPanel = dynamic(
+  () =>
+    import("@/components/TeacherWeeklyTestPanel").then(
+      (m) => m.TeacherWeeklyTestPanel
+    ),
+  { ssr: false, loading: PanelLoader }
+);
 const StudentCertificateModal = dynamic(
   () =>
     import("@/components/StudentCertificateModal").then(
@@ -435,6 +442,7 @@ export function TeacherPortalClient({
     | "calendar"
     | "awards"
     | "homework"
+    | "weekly-tests"
     | "certificates"
     | "salary"
     | "payroll"
@@ -458,6 +466,7 @@ export function TeacherPortalClient({
     initialTab === "calendar" ||
     initialTab === "awards" ||
     initialTab === "homework" ||
+    initialTab === "weekly-tests" ||
     initialTab === "certificates" ||
     initialTab === "salary" ||
     initialTab === "payroll" ||
@@ -1492,6 +1501,7 @@ export function TeacherPortalClient({
                     activeTab === "students" ||
                     activeTab === "approvals" ||
                     activeTab === "homework" ||
+                    activeTab === "weekly-tests" ||
                     activeTab === "salary" ||
                     activeTab === "performance"
                       ? "bg-amber-500 text-[#0F2942]"
@@ -1688,6 +1698,21 @@ export function TeacherPortalClient({
                     <button
                       type="button"
                       onClick={() => {
+                        setActiveTab("weekly-tests");
+                        setOfficeMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                        activeTab === "weekly-tests"
+                          ? "bg-[#0F2942] text-amber-300"
+                          : "hover:bg-slate-100"
+                      }`}
+                    >
+                      <ClipboardList className="h-3.5 w-3.5" />
+                      Weekly Tests
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
                         setActiveTab("salary");
                         setOfficeMenuOpen(false);
                       }}
@@ -1799,6 +1824,18 @@ export function TeacherPortalClient({
             >
               <BookOpen className="h-3.5 w-3.5" />
               Homework
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("weekly-tests")}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                activeTab === "weekly-tests"
+                  ? "bg-amber-500 text-[#0F2942]"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <ClipboardList className="h-3.5 w-3.5" />
+              Weekly Tests
             </button>
             {canAccessCertificates && (
               <button
@@ -2459,6 +2496,21 @@ export function TeacherPortalClient({
                   >
                     <BookOpen className="h-4 w-4 shrink-0" />
                     <span>Homework</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("weekly-tests");
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                      activeTab === "weekly-tests"
+                        ? "bg-amber-500 text-[#0F2942]"
+                        : "text-slate-200 hover:bg-white/10"
+                    }`}
+                  >
+                    <ClipboardList className="h-4 w-4 shrink-0" />
+                    <span>Weekly Tests</span>
                   </button>
                   <button
                     type="button"
@@ -3817,6 +3869,13 @@ export function TeacherPortalClient({
             )}
             schoolWide={canAccessSchoolMonitor}
           />
+        </div>
+      )}
+
+      {/* TAB: Weekly Tests & Form Teacher Auto-Merged Master Award Roll */}
+      {activeTab === "weekly-tests" && (
+        <div className="mb-20">
+          <TeacherWeeklyTestPanel />
         </div>
       )}
 

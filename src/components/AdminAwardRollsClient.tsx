@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Award, ClipboardList, Crown, Trophy } from "lucide-react";
+import { Award, BarChart3, ClipboardList, Crown, Trophy } from "lucide-react";
 import { CLASS_ORDER } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { ClassMarksCardsPanel } from "@/components/ClassMarksCardsPanel";
 import { HallOfFameClient } from "@/components/HallOfFameClient";
 import { AdminBoardResultsClient } from "@/components/AdminBoardResultsClient";
+import { TeacherWeeklyTestPanel } from "@/components/TeacherWeeklyTestPanel";
 
 interface SavedRollSummary {
   className: string;
@@ -26,11 +27,16 @@ export function AdminAwardRollsClient({
   savedRolls: SavedRollSummary[];
   initialClass: string;
   currentSession:string;
-  initialView?: "award-roll" | "marks-cards" | "board-results" | "hall-of-fame";
+  initialView?:
+    | "award-roll"
+    | "weekly-tests"
+    | "marks-cards"
+    | "board-results"
+    | "hall-of-fame";
 }) {
   const [selectedClass, setSelectedClass] = useState(initialClass);
   const [viewMode, setViewMode] = useState<
-    "award-roll" | "marks-cards" | "board-results" | "hall-of-fame"
+    "award-roll" | "weekly-tests" | "marks-cards" | "board-results" | "hall-of-fame"
   >(initialView);
 
   const savedForSelected = savedRolls.filter(
@@ -54,7 +60,7 @@ export function AdminAwardRollsClient({
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:shrink-0">
-            <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/15 bg-white/10 p-1 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/15 bg-white/10 p-1 sm:grid-cols-5">
               <button
                 type="button"
                 onClick={() => setViewMode("award-roll")}
@@ -66,6 +72,18 @@ export function AdminAwardRollsClient({
               >
                 <ClipboardList className="h-3.5 w-3.5 shrink-0" />
                 <span>Award Roll</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("weekly-tests")}
+                className={`inline-flex h-8.5 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap transition-all sm:px-2.5 sm:text-xs ${
+                  viewMode === "weekly-tests"
+                    ? "bg-amber-400 text-[#0F2942] shadow-2xs"
+                    : "text-white hover:bg-white/15"
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5 shrink-0" />
+                <span>Weekly</span>
               </button>
               <button
                 type="button"
@@ -105,7 +123,9 @@ export function AdminAwardRollsClient({
               </button>
             </div>
 
-            {viewMode !== "hall-of-fame" && viewMode !== "board-results" && (
+            {viewMode !== "hall-of-fame" &&
+              viewMode !== "board-results" &&
+              viewMode !== "weekly-tests" && (
               <div className="w-full sm:w-56">
                 <CustomSelect
                   ariaLabel="Select Class for Award Roll"
@@ -149,6 +169,12 @@ export function AdminAwardRollsClient({
         <AwardRollClient
           key={selectedClass}
           formTeacherClass={selectedClass}
+        />
+      ) : viewMode === "weekly-tests" ? (
+        <TeacherWeeklyTestPanel
+          key={`wt-${selectedClass}`}
+          initialClass={selectedClass}
+          defaultView="master"
         />
       ) : viewMode === "marks-cards" ? (
         <ClassMarksCardsPanel

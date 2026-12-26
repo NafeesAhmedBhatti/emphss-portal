@@ -878,3 +878,43 @@ model TeacherAwardVote {
   @@unique([session, round, voter, teacherId])
   @@index([session, round, wing, teacherId])
 }
+
+model WeeklyTest {
+  id          String           @id @default(cuid())
+  session     String           @default("2026-27")
+  className   String
+  subject     String
+  topic       String           @default("")
+  testDate    String           // "YYYY-MM-DD"
+  monthKey    String           // "YYYY-MM"
+  maxMarks    Int              @default(20)
+  teacherId   String?
+  teacherCode String           @default("")
+  teacherName String           @default("School Admin")
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  marks       WeeklyTestMark[]
+
+  @@unique([session, className, subject, testDate])
+  @@index([session, className, monthKey])
+  @@index([session, teacherId])
+  @@index([className, testDate])
+}
+
+model WeeklyTestMark {
+  id            String     @id @default(cuid())
+  weeklyTestId  String
+  weeklyTest    WeeklyTest @relation(fields: [weeklyTestId], references: [id], onDelete: Cascade)
+  studentId     String
+  referenceId   String
+  studentName   String
+  rollNumber    Int        @default(1)
+  marksObtained Float?
+  isAbsent      Boolean    @default(false)
+  updatedAt     DateTime   @updatedAt
+  createdAt     DateTime   @default(now())
+
+  @@unique([weeklyTestId, studentId])
+  @@index([studentId, weeklyTestId])
+  @@index([referenceId])
+}
