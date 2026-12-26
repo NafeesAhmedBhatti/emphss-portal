@@ -88,7 +88,7 @@ export function AcademicWingsShowcase() {
   }
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+    <section className="mx-auto max-w-6xl px-4 sm:px-6">
       <div
         className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs"
         onPointerEnter={(e) => {

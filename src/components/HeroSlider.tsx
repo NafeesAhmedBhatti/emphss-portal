@@ -73,7 +73,7 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
   const currentSlide = CAMPUS_SLIDES[activeIdx];
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-4 pb-2 sm:px-6 sm:pt-6">
+    <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6">
       <div className="relative min-h-[450px] w-full overflow-hidden rounded-[28px] border border-white/15 bg-[#0A1E33] shadow-[0_20px_50px_-20px_rgba(15,41,66,0.45)] sm:min-h-[500px] lg:min-h-[560px]">
         {/* Full-bleed velvety cinema lens dissolve + smooth Ken Burns motion */}
         {CAMPUS_SLIDES.map((slide, idx) => {

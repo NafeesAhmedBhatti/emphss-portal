@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
   Clock,
   Loader2,
@@ -350,13 +351,13 @@ export function AdmissionEnquiryForm({
             setMode("apply");
             setError("");
           }}
-          className={`rounded-xl py-2.5 text-xs font-extrabold transition-colors ${
+          className={`rounded-xl py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
             mode === "apply"
-              ? "bg-[#0F2942] text-amber-300"
-              : "text-slate-600 hover:bg-slate-50"
+              ? "bg-[#0F2942] text-amber-300 shadow-xs"
+              : "bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
           }`}
         >
-          {admissionsOpen ? "Fill New Admission Form" : "Submit Admission Enquiry"}
+          {admissionsOpen ? "New Admission" : "New Enquiry"}
         </button>
         <button
           type="button"
@@ -364,13 +365,13 @@ export function AdmissionEnquiryForm({
             setMode("track");
             setError("");
           }}
-          className={`rounded-xl py-2.5 text-xs font-extrabold transition-colors ${
+          className={`rounded-xl py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
             mode === "track"
-              ? "bg-[#0F2942] text-amber-300"
-              : "text-slate-600 hover:bg-slate-50"
+              ? "bg-[#0F2942] text-amber-300 shadow-xs"
+              : "bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
           }`}
         >
-          Check Enquiry Status
+          Track Status
         </button>
       </div>
 
@@ -430,14 +431,15 @@ export function AdmissionEnquiryForm({
           <button
             type="submit"
             disabled={checkingStatus}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-sm font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0A1D32] via-[#0F2942] to-[#173D61] px-6 text-sm font-extrabold text-amber-300 shadow-md ring-1 ring-amber-400/25 transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] disabled:opacity-60"
           >
             {checkingStatus ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Search className="h-4 w-4" />
             )}
-            <span>Check Status</span>
+            <span>Check Live Status</span>
+            <ArrowRight className="h-4 w-4" />
           </button>
         </form>
       ) : (
@@ -448,15 +450,15 @@ export function AdmissionEnquiryForm({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
               <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                {admissionsOpen ? "New Admission Form" : "Year-Round Admission & Campus Enquiry"}
+                {admissionsOpen ? "New Admission Form" : "Admission & Campus Enquiry"}
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-500">
                 {admissionsOpen
-                  ? "Fill in the details below for upcoming academic session admissions."
-                  : "Leave your child's details below — EMPHSS Bawli office will contact you regarding seat availability, transport & campus visit."}
+                  ? "Fill student & parent details to apply for admission."
+                  : "Fill your details — our school office will call you back."}
               </p>
             </div>
-            <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-extrabold text-[#0F2942]">
+            <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-[#0F2942]">
               Session {admissionSession}
             </span>
           </div>
@@ -566,14 +568,17 @@ export function AdmissionEnquiryForm({
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-sm font-extrabold text-amber-300 shadow-xs transition-colors hover:bg-[#163B5E] disabled:opacity-60"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0A1D32] via-[#0F2942] to-[#173D61] px-6 text-sm font-extrabold text-amber-300 shadow-md ring-1 ring-amber-400/25 transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] disabled:opacity-60"
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Send className="h-4 w-4" />
             )}
-            <span>Submit Admission Enquiry ({admissionSession})</span>
+            <span>
+              {admissionsOpen ? "Submit Admission Application" : "Submit Admission Enquiry"}
+            </span>
+            <ArrowRight className="h-4 w-4" />
           </button>
         </form>
       )}

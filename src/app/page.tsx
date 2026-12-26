@@ -23,6 +23,7 @@ import { Footer } from "@/components/Footer";
 import { HeroSlider } from "@/components/HeroSlider";
 import { ApprovedIdBanner } from "@/components/ApprovedIdBanner";
 import { SchoolStatsShowcase } from "@/components/SchoolStatsShowcase";
+import { CampusLifePreview } from "@/components/CampusLifePreview";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
 const AcademicWingsShowcase = dynamic(
@@ -106,18 +107,205 @@ export default async function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website) }} />
       <Navbar />
 
-      <main className="flex-1">
-        {/* 1. Static School Introduction Hero */}
-        <HeroSlider currentSession={currentSession} />
-        <ApprovedIdBanner />
+      <main className="flex-1 space-y-6 pb-12 sm:space-y-8">
+        {/* 1. School Introduction Hero */}
+        <div>
+          <HeroSlider currentSession={currentSession} />
+          <ApprovedIdBanner />
+        </div>
 
-        {/* 1B. Live Animated School Highlights (700+ Students, 9+ Routes, 25+ Faculty, Est. 2003) */}
+        {/* 2. Royal Navy & Gold Live Animated School Highlights (700+, 9+, 25+, 23+ Years Est. 2003) */}
         <SchoolStatsShowcase />
 
-        {/* 2. Digital Notice Board (Actual Notices Only) */}
+        {/* 3. Explore School Life & Campus Photo Gallery */}
+        <ScrollReveal variant="up" delayMs={30}>
+          <CampusLifePreview />
+        </ScrollReveal>
+
+        {/* 4. Why Families Choose EMPHSS Bawli & Hall of Fame Spotlight */}
+        <ScrollReveal variant="up" delayMs={40}>
+          <section className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-gradient-to-br from-[#FFFDF7] via-white to-[#F8FAFC] p-5 shadow-xs sm:p-7">
+              <div
+                aria-hidden="true"
+                className="absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-[#0F2942] via-amber-400 to-[#0F2942]"
+              />
+
+              <div className="flex flex-col justify-between gap-3.5 sm:flex-row sm:items-end">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50 px-3 py-1 text-[11px] font-extrabold text-[#0F2942]">
+                    <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                    Trusted Since 2003 • JKBOSE Affiliated
+                  </span>
+                  <h2 className="font-heading mt-2 text-xl font-extrabold tracking-tight text-[#0F2942] sm:text-2xl">
+                    Why Families Choose EMPHSS Bawli
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    A balanced blend of disciplined JKBOSE academics, experienced
+                    faculty, safe school transport, and transparent digital
+                    parent care.
+                  </p>
+                </div>
+                <Link
+                  href="/hall-of-fame"
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4.5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all hover:-translate-y-0.5 hover:bg-amber-300 active:scale-[0.98] sm:text-sm"
+                >
+                  <Trophy className="h-4 w-4 shrink-0" />
+                  <span>View Hall of Fame</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </Link>
+              </div>
+
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+                {[
+                  {
+                    step: "01",
+                    title: "JKBOSE Academics",
+                    desc: "Structured classes from Nursery to Class 12th with Science & Arts streams and consistent board toppers.",
+                    icon: GraduationCap,
+                    badge: "Nursery – 12th",
+                  },
+                  {
+                    step: "02",
+                    title: "Safe Transport",
+                    desc: "9+ dedicated school van routes connecting Bawli and nearby villages with reliable doorstep care.",
+                    icon: Bus,
+                    badge: "9+ Van Routes",
+                  },
+                  {
+                    step: "03",
+                    title: "Smart Digital Campus",
+                    desc: "Instant digital attendance, homework diary, online marks cards, fee receipts, and parent alerts.",
+                    icon: ShieldCheck,
+                    badge: "100% Connected",
+                  },
+                  {
+                    step: "04",
+                    title: "Discipline & Values",
+                    desc: "25+ dedicated teachers focused on character building, library habits, computer skills, and personal care.",
+                    icon: BookOpen,
+                    badge: "Est. 2003",
+                  },
+                ].map((pillar) => {
+                  const Icon = pillar.icon;
+                  return (
+                    <div
+                      key={pillar.title}
+                      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4.5 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#0F2942]/35 hover:shadow-md"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="absolute top-0 right-0 left-0 h-[2.5px] bg-gradient-to-r from-[#0F2942] via-amber-400 to-transparent opacity-75 transition-opacity group-hover:opacity-100"
+                      />
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300 ring-2 ring-amber-400/25">
+                            <Icon className="h-5 w-5" />
+                          </span>
+                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
+                            {pillar.badge}
+                          </span>
+                        </div>
+                        <div className="mt-3.5 flex items-baseline gap-1.5">
+                          <span className="font-heading text-[11px] font-extrabold text-amber-600">
+                            {pillar.step}
+                          </span>
+                          <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-[15px]">
+                            {pillar.title}
+                          </h3>
+                        </div>
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                          {pillar.desc}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        </ScrollReveal>
+
+        {/* 5. From the Principal's Desk (Auto-Rotates Every 2 Days) */}
+        <ScrollReveal variant="left">
+          <section className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
+            <div
+              aria-hidden="true"
+              className="absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-[#0F2942] via-amber-400 to-[#0F2942]"
+            />
+            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+              <div className="max-w-3xl">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
+                  Principal&apos;s Message • EMPHSS Bawli
+                </span>
+                <h2 className="font-heading mt-1.5 text-xl font-extrabold text-[#0F2942] sm:text-2xl">
+                  From the Principal&apos;s Desk
+                </h2>
+                <div className="mt-3 flex items-start gap-2.5 sm:gap-3">
+                  <Quote className="mt-1 h-5 w-5 shrink-0 text-amber-500 sm:h-6 sm:w-6" />
+                  <div>
+                    <span className="inline-flex items-center rounded-full bg-[#0F2942]/8 px-2.5 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
+                      {principalMessage.category}
+                    </span>
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base">
+                      &ldquo;{principalMessage.message}&rdquo;
+                    </p>
+                    {principalMessage.reference && (
+                      <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                        — {principalMessage.reference}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-5 flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 sm:inline-flex sm:p-3.5">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-slate-100 shadow-2xs sm:h-20 sm:w-20">
+                    <Image
+                      src="/principal-kafayat.jpg"
+                      alt="Mr. Kafayat Hussain, Principal, EMPHSS Bawli"
+                      width={80}
+                      height={80}
+                      sizes="80px"
+                      className="h-full w-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="min-w-0 border-l-2 border-amber-400 pl-3">
+                    <p className="font-heading text-sm font-bold text-[#0F2942] sm:text-base">
+                      Mr. Kafayat Hussain
+                    </p>
+                    <p className="text-[11px] font-medium text-slate-600 sm:text-xs">
+                      Principal •{" "}
+                      <span className="font-semibold text-[#0F2942]">
+                        English Medium Public Higher Secondary School, Bawli
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <Link
+                href="/principal"
+                className="group relative inline-flex w-full shrink-0 items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-[#0F2942] bg-white px-5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F2942] hover:text-amber-300 hover:shadow-md active:scale-95 sm:w-auto md:self-center"
+              >
+                <span className="relative z-10">Read Full Message</span>
+                <ArrowRight className="relative z-10 h-4 w-4 text-amber-600 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-amber-300" />
+              </Link>
+            </div>
+          </div>
+        </section>
+        </ScrollReveal>
+
+        {/* 6. Academic Wings Showcase */}
+        <ScrollReveal variant="scale" delayMs={40}>
+          <div id="school-life" className="scroll-mt-20">
+            <AcademicWingsShowcase />
+          </div>
+        </ScrollReveal>
+
+        {/* 7. Official Notice Board & JKBOSE Updates */}
         <section
           id="notices"
-          className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-2 pb-4 sm:px-6"
+          className="mx-auto max-w-6xl scroll-mt-24 px-4 sm:px-6"
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -126,10 +314,10 @@ export default async function HomePage() {
               </div>
               <div>
                 <h2 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
-                  Digital Notice Board
+                  Official Notice Board
                 </h2>
                 <p className="text-xs text-slate-500 sm:text-sm">
-                  Latest announcements &amp; updates from EMPHSS Bawli
+                  Latest school circulars, holidays &amp; JKBOSE updates
                 </p>
               </div>
             </div>
@@ -143,7 +331,7 @@ export default async function HomePage() {
                 <Quote className="mt-1 h-7 w-7 shrink-0 text-amber-500" />
                 <div>
                   <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-0.5 text-[11px] font-bold text-amber-800">
-                    Thought for the Day • EMPHSS Students
+                    Thought for the Day • EMPHSS Bawli
                   </span>
                   <p className="font-heading mt-2 text-base leading-relaxed font-bold text-[#0F2942] sm:text-lg">
                     &ldquo;{dailyQuote.quote}&rdquo;
@@ -283,171 +471,9 @@ export default async function HomePage() {
           )}
         </section>
 
-        {/* 3. From the Principal's Desk (Auto-Rotates Every 2 Days) */}
-        <ScrollReveal variant="left">
-          <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
-          <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
-            <div
-              aria-hidden="true"
-              className="absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-[#0F2942] via-amber-400 to-[#0F2942]"
-            />
-            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
-              <div className="max-w-3xl">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
-                  Principal&apos;s Message • EMPHSS Bawli
-                </span>
-                <h2 className="font-heading mt-1.5 text-xl font-extrabold text-[#0F2942] sm:text-2xl">
-                  From the Principal&apos;s Desk
-                </h2>
-                <div className="mt-3 flex items-start gap-2.5 sm:gap-3">
-                  <Quote className="mt-1 h-5 w-5 shrink-0 text-amber-500 sm:h-6 sm:w-6" />
-                  <div>
-                    <span className="inline-flex items-center rounded-full bg-[#0F2942]/8 px-2.5 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
-                      {principalMessage.category}
-                    </span>
-                    <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base">
-                      &ldquo;{principalMessage.message}&rdquo;
-                    </p>
-                    {principalMessage.reference && (
-                      <p className="mt-1 text-[11px] font-semibold text-amber-700">
-                        — {principalMessage.reference}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="mt-5 flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 sm:inline-flex sm:p-3.5">
-                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-slate-100 shadow-2xs sm:h-20 sm:w-20">
-                    <Image
-                      src="/principal-kafayat.jpg"
-                      alt="Mr. Kafayat Hussain, Principal, EMPHSS Bawli"
-                      width={80}
-                      height={80}
-                      sizes="80px"
-                      className="h-full w-full object-cover object-top"
-                    />
-                  </div>
-                  <div className="min-w-0 border-l-2 border-amber-400 pl-3">
-                    <p className="font-heading text-sm font-bold text-[#0F2942] sm:text-base">
-                      Mr. Kafayat Hussain
-                    </p>
-                    <p className="text-[11px] font-medium text-slate-600 sm:text-xs">
-                      Principal •{" "}
-                      <span className="font-semibold text-[#0F2942]">
-                        English Medium Public Higher Secondary School, Bawli
-                      </span>
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <Link
-                href="/principal"
-                className="group relative inline-flex w-full shrink-0 items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-[#0F2942] bg-white px-5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F2942] hover:text-amber-300 hover:shadow-md active:scale-95 sm:w-auto md:self-center"
-              >
-                <span className="relative z-10">Read Full Message</span>
-                <ArrowRight className="relative z-10 h-4 w-4 text-amber-600 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-amber-300" />
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        </ScrollReveal>
-
-        {/* 4. Why Parents Choose EMPHSS Bawli & Hall of Fame Spotlight */}
-        <ScrollReveal variant="up" delayMs={40}>
-          <section className="mx-auto max-w-6xl px-4 pt-5 pb-2 sm:px-6 sm:pt-6">
-            <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-7">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
-                    <Sparkles className="h-3 w-3" />
-                    Trusted Since 2003 • JKBOSE Affiliated
-                  </span>
-                  <h2 className="font-heading mt-1.5 text-lg font-extrabold text-[#0F2942] sm:text-2xl">
-                    Why Families Choose EMPHSS Bawli
-                  </h2>
-                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
-                    A balanced blend of disciplined academics, experienced faculty,
-                    safe school transport, and transparent digital parent updates.
-                  </p>
-                </div>
-                <Link
-                  href="/hall-of-fame"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-xs transition-colors hover:bg-[#163B5E] sm:text-sm"
-                >
-                  <Trophy className="h-4 w-4" />
-                  <span>View Hall of Fame</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:mt-5 sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-4">
-                {[
-                  {
-                    title: "JKBOSE Academics",
-                    desc: "Structured classes from Nursery to Class 12th with Science & Arts streams and consistent board toppers.",
-                    icon: GraduationCap,
-                    badge: "Nursery – 12th",
-                  },
-                  {
-                    title: "Safe Transport (9+ Routes)",
-                    desc: "Dedicated school vans connecting Bawli and nearby villages with reliable doorstep pickup and drop.",
-                    icon: Bus,
-                    badge: "9+ Routes",
-                  },
-                  {
-                    title: "Smart Digital Campus",
-                    desc: "Instant digital attendance, homework diary, online marks cards, fee receipts, and parent alerts.",
-                    icon: ShieldCheck,
-                    badge: "100% Connected",
-                  },
-                  {
-                    title: "Discipline & Values",
-                    desc: "25+ dedicated teachers focused on character building, library habits, computer skills, and personal care.",
-                    icon: BookOpen,
-                    badge: "Est. 2003",
-                  },
-                ].map((pillar) => {
-                  const Icon = pillar.icon;
-                  return (
-                    <div
-                      key={pillar.title}
-                      className="flex flex-col justify-between rounded-2xl border border-slate-100 bg-slate-50/75 p-4 transition-all hover:border-[#0F2942]/25 hover:bg-white hover:shadow-xs"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                            <Icon className="h-4.5 w-4.5" />
-                          </span>
-                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
-                            {pillar.badge}
-                          </span>
-                        </div>
-                        <h3 className="font-heading mt-3 text-sm font-extrabold text-[#0F2942]">
-                          {pillar.title}
-                        </h3>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                          {pillar.desc}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        </ScrollReveal>
-
-        {/* 5. Single-Card Animated Academic Wings & Campus Showcase (Space-Saving on Mobile) */}
-        <ScrollReveal variant="scale" delayMs={50}>
-          <div id="school-life" className="scroll-mt-20">
-            <AcademicWingsShowcase />
-          </div>
-        </ScrollReveal>
-
-        {/* 6. School Helpdesk & Official Contacts */}
-        <ScrollReveal variant="left" delayMs={50}>
-          <section className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
+        {/* 8. School Helpdesk & Official Contacts */}
+        <ScrollReveal variant="left" delayMs={40}>
+          <section className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
             <div className="mb-4 flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
               <div>
@@ -530,9 +556,9 @@ export default async function HomePage() {
           </section>
         </ScrollReveal>
 
-        {/* 7. Bottom Admissions & Campus Enquiry CTA */}
-        <ScrollReveal variant="scale" delayMs={50}>
-          <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+        {/* 9. Bottom Admissions & Campus Enquiry CTA */}
+        <ScrollReveal variant="scale" delayMs={40}>
+          <section className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="rounded-3xl bg-gradient-to-br from-[#0B1E30] via-[#0F2942] to-[#163B5E] p-6 text-white shadow-lg sm:p-8">
             <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
               <div className="max-w-2xl">

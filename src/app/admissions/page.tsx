@@ -15,34 +15,23 @@ export default async function AdmissionsPage() {
   const admissionSession = getAdmissionSessionForDate(currentSession);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
       <Navbar />
 
-      <main className="flex-1 px-4 py-8 sm:px-6 sm:py-10">
-        <div className="mx-auto mb-6 max-w-2xl text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3.5 py-1 text-xs font-extrabold text-[#0F2942]">
-            <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+      <main className="flex-1 px-4 py-6 sm:px-6 sm:py-10">
+        <div className="mx-auto mb-5 max-w-2xl text-center sm:mb-6">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3.5 py-1 text-[11px] font-extrabold whitespace-nowrap text-[#0F2942] sm:text-xs">
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600" />
             {admissionsOpen
-              ? `Admissions Open • Session ${admissionSession}`
-              : `Campus & Admission Enquiry Open • Session ${admissionSession}`}
+              ? `Admissions Open • ${admissionSession}`
+              : `Enquiries Open • ${admissionSession}`}
           </span>
-          <h1 className="font-heading mt-2.5 text-2xl font-extrabold text-[#0F2942] sm:text-3xl">
-            EMPHSS Bawli — Admissions &amp; Campus Enquiry
+          <h1 className="font-heading mt-2.5 text-2xl font-extrabold tracking-tight text-[#0F2942] sm:text-3xl">
+            Admissions &amp; Campus Enquiry
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600">
-            {admissionsOpen ? (
-              <>
-                Apply for Nursery / LKG to Class 12th for the{" "}
-                <strong>{admissionSession}</strong> academic session.
-              </>
-            ) : (
-              <>
-                Submit an admission or campus enquiry anytime during the year
-                for Nursery to Class 12th (Session{" "}
-                <strong>{admissionSession}</strong>). Our school office will
-                personally contact you with full details.
-              </>
-            )}
+          <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-slate-600 sm:text-sm">
+            Nursery to Class 12th (JKBOSE) • Share your details below and the
+            EMPHSS Bawli office will contact you shortly.
           </p>
         </div>
 
