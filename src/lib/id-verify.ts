@@ -225,6 +225,44 @@ export function sanitizeStudentForVerify(
  * never go stale), while personal mobile, parents, address, salary & pinHash
  * stay strictly hidden from outsiders.
  */
+function cleanVerifiedTeacherClasses(
+  classesTaught: string | null | undefined,
+  formTeacherClass: string | null | undefined
+): string {
+  const rawTokens = String(classesTaught || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => Boolean(s) && s !== "None");
+
+  const specificPrefixes = new Set<string>();
+  const allToCheck = [
+    ...rawTokens,
+    ...(formTeacherClass && formTeacherClass !== "None"
+      ? [formTeacherClass.trim()]
+      : []),
+  ];
+  for (const tok of allToCheck) {
+    const parenIdx = tok.indexOf(" (");
+    if (parenIdx > 0) {
+      specificPrefixes.add(tok.slice(0, parenIdx).trim().toLowerCase());
+    }
+  }
+
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const tok of rawTokens) {
+    const key = tok.toLowerCase();
+    // Drop stale bare "2nd" / "3rd" / "UKG" / "11th" / "12th" when a specific section/stream is already assigned
+    if (specificPrefixes.has(key)) continue;
+    if (!seen.has(key)) {
+      seen.add(key);
+      cleaned.push(tok);
+    }
+  }
+
+  return cleaned.length > 0 ? cleaned.join(", ") : "Assigned Classes";
+}
+
 export function sanitizeTeacherForVerify(
   teacher: RawTeacherForVerify,
   viewer: VerifyViewer
@@ -246,7 +284,10 @@ export function sanitizeTeacherForVerify(
     roleSummary: teacher.roleSummary || "Teaching Faculty",
     primarySubject,
     roleTitle,
-    classesTaught: teacher.classesTaught || "Assigned Classes",
+    classesTaught: cleanVerifiedTeacherClasses(
+      teacher.classesTaught,
+      teacher.formTeacherClass
+    ),
     formTeacherClass:
       teacher.formTeacherClass && teacher.formTeacherClass !== "None"
         ? teacher.formTeacherClass
