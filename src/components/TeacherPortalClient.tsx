@@ -1,4 +1,5 @@
 "use client";
+import TimetablePreferences from "./TimetablePreferences";
 import SchoolTimetable from "@/components/SchoolTimetable";
 import {enabled} from "@/lib/timetable";
 
@@ -374,6 +375,26 @@ export function TeacherPortalClient({
   hasPendingPin?: boolean;
 }) {
   const router = useRouter();
+  useEffect(() => {
+    if (role !== "teacher" || !initialVerifiedTeacherId) return;
+    let active = true;
+    const sync = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch("/api/timetable?view=session", { cache: "no-store" });
+        if (res.ok && (await res.json()).session !== schoolSession && active) router.refresh();
+      } catch {
+        // Keep the current form intact during a temporary connection loss.
+      }
+    };
+    const id = setInterval(sync, 120000);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      active = false;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [role, initialVerifiedTeacherId, router, schoolSession]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
 
@@ -561,12 +582,15 @@ export function TeacherPortalClient({
   // Restore last viewed teacher strictly on client mount (prevents React hydration mismatch #418!)
   useEffect(() => {
     if (initialVerifiedTeacherId) return;
-    try {
-      const saved = window.localStorage.getItem("emphss_active_teacher_id");
-      if (saved) setSelectedTeacherId(saved);
-    } catch {
-      // ignore storage errors
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem("emphss_active_teacher_id");
+        if (saved) setSelectedTeacherId(saved);
+      } catch {
+        // Ignore storage errors.
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [initialVerifiedTeacherId]);
   const [studentQuery, setStudentQuery] = useState("");
   const [studentClassFilter, setStudentClassFilter] = useState("MyClasses");
@@ -2690,6 +2714,8 @@ export function TeacherPortalClient({
                 </div>
               )}
 
+              {role==="teacher"&&enabled(schoolSession)&&activeTeacher.id===verifiedTeacherId&&
+                <TimetablePreferences key={activeTeacher.id+schoolSession} session={schoolSession} teacher={activeTeacher.id}/>}
               {/* At-a-Glance Today's Status Strip */}
               {(() => {
                 const ownClass =
@@ -3603,7 +3629,7 @@ export function TeacherPortalClient({
                     </div>
                   })}
                   <p className="text-xs text-slate-600 sm:col-span-2">
-                    Your <strong>Primary Subject</strong> appears officially on your VIP Faculty ID Card (e.g., <em>Computer Science Teacher</em>). Secondary subject is used for school timetable only.
+                    Your <strong>Primary Subject</strong> appears officially on your VIP Faculty ID Card (e.g., <em>Computer Science Teacher</em>). {enabled(schoolSession)?"Confirm teaching preferences in My timetable profile on Home.":"The secondary subject helps with timetable planning."}
                   </p>
                 </div>
                 <TeachingFields key={editingId || "new"} id={editingId} classes={form.selectedClasses} onChange={setMapping}/>
@@ -3751,7 +3777,7 @@ export function TeacherPortalClient({
           </div>
         )}
 
-      {activeTab === "timetable" && enabled(schoolSession) && <SchoolTimetable/>}
+      {activeTab === "timetable" && enabled(schoolSession) && <SchoolTimetable key={schoolSession}/>}
       {activeTab === "calendar" && canSeeCalendar && <AcademicCalendar />}
 
       {/* TAB: Principal Private Discipline Leaderboard & Live Voting Monitor */}
