@@ -406,13 +406,21 @@ export function GlobalNotificationWatcher() {
       const myTeacherCode = (data.identity?.teacherCode || "")
         .trim()
         .toUpperCase();
+      const allowAdmissionAlerts = Boolean(
+        data.identity?.canReceiveAdmissionAlerts
+      );
 
       // Strictly filter out any alert not meant for this exact current portal role & class
       const list: PortalNotificationItem[] = (
         Array.isArray(data.notifications) ? data.notifications : []
       ).filter((item: PortalNotificationItem) => {
         if (item.targetType === "ADMIN") {
-          return role === "admin";
+          return (
+            role === "admin" ||
+            (role === "teacher" &&
+              allowAdmissionAlerts &&
+              item.category === "ADMISSION")
+          );
         }
         if (item.targetType === "TEACHER" || item.targetType === "TEACHERS_ALL") {
           if (item.targetType === "TEACHER") {
@@ -1177,11 +1185,19 @@ export function NotificationBellButton({
         const myTeacherCode = (data.identity?.teacherCode || "")
           .trim()
           .toUpperCase();
+        const allowAdmissionAlerts = Boolean(
+          data.identity?.canReceiveAdmissionAlerts
+        );
 
         const filtered = data.notifications.filter(
           (item: PortalNotificationItem) => {
             if (item.targetType === "ADMIN") {
-              return role === "admin";
+              return (
+                role === "admin" ||
+                (role === "teacher" &&
+                  allowAdmissionAlerts &&
+                  item.category === "ADMISSION")
+              );
             }
             if (
               item.targetType === "TEACHER" ||

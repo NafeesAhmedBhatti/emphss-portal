@@ -6,6 +6,10 @@ import {
   resolveEffectiveNotificationRole,
 } from "@/lib/notification-scope";
 import {
+  isPrincipalRole,
+  isRecordSectionRole,
+} from "@/lib/teacher-authz";
+import {
   createNotificationAndDispatchPush,
   VAPID_PUBLIC_KEY,
 } from "@/lib/web-push";
@@ -94,6 +98,8 @@ export async function GET(request: Request) {
 
   const orFilters: Record<string, unknown>[] = [{ targetType: "ALL" }];
 
+  let canReceiveAdmissionAlerts = effectiveRole === "admin";
+
   if (effectiveRole === "student" && studentInfo) {
     orFilters.push(
       { targetType: "STUDENTS_ALL" },
@@ -121,6 +127,13 @@ export async function GET(request: Request) {
             mode: "insensitive",
           },
         });
+      }
+      if (
+        isPrincipalRole(teacherInfo.roleSummary) ||
+        isRecordSectionRole(teacherInfo.roleSummary)
+      ) {
+        canReceiveAdmissionAlerts = true;
+        orFilters.push({ targetType: "ADMIN", category: "ADMISSION" });
       }
     }
   } else if (effectiveRole === "admin") {
@@ -212,6 +225,7 @@ export async function GET(request: Request) {
       studentClass: effectiveRole === "student" ? (studentInfo?.currentClass || "") : "",
       teacherCode: effectiveRole === "teacher" ? (teacherInfo?.teacherCode || "") : "",
       teacherName: effectiveRole === "teacher" ? (teacherInfo?.fullName || "") : "",
+      canReceiveAdmissionAlerts,
     },
   };
 
