@@ -47,8 +47,16 @@ export const revalidate = 300;
 const website = {
   "@context": "https://schema.org",
   "@type": "WebSite",
-  name: "EMPHSS Bawli",
-  alternateName: ["EMP HSS", "EMPHSS", "English Medium Public Higher Secondary School, Bawli"],
+  name: "EMPHSS School — EMPHSS Bawli",
+  alternateName: [
+    "EMPHSS",
+    "EMPHSS School",
+    "EMPHSS Bawli",
+    "EMPHSS Bawli School",
+    "EMP HSS",
+    "English Medium Public Higher Secondary School",
+    "English Medium Public Higher Secondary School, Bawli",
+  ],
   url: SITE_URL + "/",
 };
 
