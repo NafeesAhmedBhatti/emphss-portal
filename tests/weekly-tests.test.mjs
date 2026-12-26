@@ -5,6 +5,7 @@ import {
   buildStudentWeeklyProgress,
   canTeacherEditWeeklyTest,
   canViewClassMasterWeeklyRoll,
+  parseTeacherAllowedClasses,
   parseTeacherSubjectOptions,
   validateWeeklyTestMark,
 } from "../src/lib/weekly-tests.ts";
@@ -206,4 +207,50 @@ test("validateWeeklyTestMark rejects out-of-range marks and accepts half-marks &
     parseTeacherSubjectOptions("Computer, School Office, Science, computer"),
     ["Computer", "Science"]
   );
+});
+
+test("parseTeacherAllowedClasses drops stale bare 2nd when 2nd (Section B) exists and expands standalone bare UKG", () => {
+  // EMPHSS-T01 exact real profile case: has both bare "2nd" and "2nd (Section B)"
+  const t01 = parseTeacherAllowedClasses(
+    "4th",
+    "2nd, 4th, 5th, 6th, 7th, 2nd (Section B)"
+  );
+  assert.equal(t01.includes("2nd"), false);
+  assert.equal(t01.includes("2nd (Section B)"), true);
+  assert.equal(t01.includes("4th"), true);
+
+  // Teacher with only legacy bare "UKG" -> expanded cleanly to both active sections
+  const t19 = parseTeacherAllowedClasses("LKG", "LKG, UKG");
+  assert.equal(t19.includes("UKG"), false);
+  assert.equal(t19.includes("UKG (Section A)"), true);
+  assert.equal(t19.includes("UKG (Section B)"), true);
+});
+
+test("Form Teacher sees other subject teacher marks auto-merged even when Form Teacher entered 0 own tests", () => {
+  const students = [
+    { id: "s1", referenceId: "EMPHSS-001", studentName: "Aaliya", rollNumber: 1 },
+  ];
+  const tests = [
+    {
+      id: "wt-eng-only",
+      session: "2026-27",
+      className: "4th",
+      subject: "English",
+      topic: "Essay",
+      testDate: "2026-12-26",
+      monthKey: "2026-12",
+      maxMarks: 20,
+      teacherId: "t-eng",
+      teacherCode: "T02",
+      teacherName: "English Ma'am",
+      marks: [
+        { studentId: "s1", referenceId: "EMPHSS-001", studentName: "Aaliya", rollNumber: 1, marksObtained: 17, isAbsent: false },
+      ],
+    },
+  ];
+  const master = buildMasterWeeklyAwardRoll(students, tests, scienceFormTeacher);
+  assert.equal(master.columns.length, 1);
+  assert.equal(master.columns[0].subject, "English");
+  assert.equal(master.columns[0].canEdit, false);
+  assert.equal(master.rows[0].averagePct, 85);
 });

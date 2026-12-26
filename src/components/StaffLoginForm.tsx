@@ -261,8 +261,8 @@ export function StaffLoginForm({
     <div className="mx-auto w-full max-w-md">
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#0F2942] to-[#173E63] px-6 py-6 text-center text-white">
-          <div className="mx-auto h-16 w-16 overflow-hidden rounded-full drop-shadow-md">
+        <div className="bg-gradient-to-r from-[#0F2942] to-[#173E63] px-5 py-4 text-center text-white sm:px-6 sm:py-5">
+          <div className="mx-auto h-12 w-12 overflow-hidden rounded-full drop-shadow-md sm:h-14 sm:w-14">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/emphss-crest-v3.png?v=5"
@@ -270,30 +270,30 @@ export function StaffLoginForm({
               className="h-full w-full object-contain"
             />
           </div>
-          <h1 className="font-heading mt-3 text-xl font-extrabold">
+          <h1 className="font-heading mt-2 text-lg font-extrabold sm:text-xl">
             EMPHSS Staff &amp; Admin Portal
           </h1>
-          <p className="mt-1 text-xs text-slate-300">
+          <p className="mt-0.5 text-[11.5px] text-slate-300">
             Authorized school faculty and administration access only
           </p>
         </div>
 
         {/* Role Switcher Tabs */}
-        <div className="grid grid-cols-2 gap-2 border-b border-slate-100 bg-slate-50/80 p-3">
+        <div className="grid grid-cols-2 gap-1.5 border-b border-slate-100 bg-slate-50/80 p-2.5">
           <button
             type="button"
             onClick={() => {
               setMode("teacher");
               setError("");
             }}
-            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition-all ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold whitespace-nowrap transition-all sm:text-sm ${
               mode === "teacher"
                 ? "bg-[#0F2942] text-white shadow-sm"
                 : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
             }`}
           >
-            <Users className="h-4 w-4 text-amber-400" />
-            Teacher Login
+            <Users className="h-4 w-4 shrink-0 text-amber-400" />
+            <span>Teacher Login</span>
           </button>
           <button
             type="button"
@@ -301,21 +301,21 @@ export function StaffLoginForm({
               setMode("admin");
               setError("");
             }}
-            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition-all ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold whitespace-nowrap transition-all sm:text-sm ${
               mode === "admin"
                 ? "bg-[#0F2942] text-white shadow-sm"
                 : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
             }`}
           >
-            <ShieldCheck className="h-4 w-4 text-amber-400" />
-            Admin Login
+            <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
+            <span>Admin Login</span>
           </button>
         </div>
 
         {mode === "teacher" ? (
-          <form onSubmit={handleTeacherSubmit} className="space-y-4 p-6">
+          <form onSubmit={handleTeacherSubmit} className="space-y-3.5 p-4 sm:p-5">
             {error && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 sm:text-sm">
+              <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 sm:text-sm">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                 <span>{error}</span>
               </div>
@@ -324,15 +324,20 @@ export function StaffLoginForm({
             {/* VIEW 1: Returning Teacher Recognized in Database (After Sign Out) -> Ask ONLY for Personal PIN */}
             {teacherStep === "known_pin" && knownTeacher && (
               <>
-                <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                    <UserCheck className="h-5 w-5" />
+                <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                    <UserCheck className="h-4.5 w-4.5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-bold tracking-wide text-emerald-800 uppercase">
-                      Verified Teacher ID • {knownTeacher.teacherCode}
-                    </p>
-                    <p className="font-heading truncate text-sm font-extrabold text-[#0F2942]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-extrabold tracking-wide text-emerald-800 uppercase">
+                        Verified Teacher
+                      </span>
+                      <span className="rounded-md bg-[#0F2942] px-1.5 py-0.5 font-mono text-[10px] font-extrabold whitespace-nowrap text-amber-300">
+                        {knownTeacher.teacherCode}
+                      </span>
+                    </div>
+                    <p className="font-heading mt-0.5 truncate text-sm font-extrabold text-[#0F2942]">
                       {knownTeacher.fullName}
                     </p>
                   </div>
@@ -372,7 +377,7 @@ export function StaffLoginForm({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3.5 text-sm font-bold text-white shadow-md transition-all hover:bg-[#163B5E] disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-sm font-bold text-white shadow-md transition-all hover:bg-[#163B5E] disabled:opacity-60"
                 >
                   {loading ? (
                     <>
@@ -442,7 +447,7 @@ export function StaffLoginForm({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3.5 text-sm font-bold text-white shadow-md transition-all hover:bg-[#163B5E] disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-sm font-bold text-white shadow-md transition-all hover:bg-[#163B5E] disabled:opacity-60"
                 >
                   {loading ? (
                     <>
@@ -528,7 +533,7 @@ export function StaffLoginForm({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3.5 text-sm font-bold text-white shadow-md transition-all hover:bg-[#163B5E] disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-sm font-bold text-white shadow-md transition-all hover:bg-[#163B5E] disabled:opacity-60"
                 >
                   {loading ? (
                     <>
@@ -603,7 +608,7 @@ export function StaffLoginForm({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3.5 text-sm font-bold text-white shadow-md transition-all hover:bg-[#163B5E] disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 py-3 text-sm font-bold text-white shadow-md transition-all hover:bg-[#163B5E] disabled:opacity-60"
                 >
                   {loading ? (
                     <>

@@ -10,6 +10,7 @@ import { useDirectoryBatch } from "./useDirectoryBatch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isCalendarPrincipal } from "@/lib/academic-calendar";
 import { awardAccess } from "@/lib/award-access";
+import { parseTeacherAllowedClasses } from "@/lib/weekly-tests";
 import { useRouter } from "next/navigation";
 import Link from "@/components/IntentLink";
 import {
@@ -3025,19 +3026,21 @@ export function TeacherPortalClient({
                       </button>
                     </div>
 
-                    {/* Clean Personal Shortcuts (Max 4 items — Zero Office Clutter!) */}
-                    <div className="no-print grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    {/* Clean Personal Shortcuts — Equal Single-Line Pills (ID Approvals, Homework, Award Roll, Weekly Tests) */}
+                    <div className="no-print grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
                       {ownClass && (
                         <button
                           type="button"
                           onClick={() => setActiveTab("approvals")}
-                          className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]/40"
+                          className="flex h-11 items-center justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white px-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs transition-colors hover:border-[#0F2942]/40"
                         >
-                          <span className="flex items-center gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                            <span>ID Approvals</span>
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                            <span className="truncate whitespace-nowrap">
+                              ID Approvals
+                            </span>
                           </span>
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                          <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900">
                             {pendingForMyClass.length}
                           </span>
                         </button>
@@ -3045,38 +3048,57 @@ export function TeacherPortalClient({
                       <button
                         type="button"
                         onClick={() => setActiveTab("homework")}
-                        className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]/40"
+                        className="flex h-11 items-center justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white px-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs transition-colors hover:border-[#0F2942]/40"
                       >
-                        <span className="flex items-center gap-2">
-                          <BookOpen className="h-4 w-4 text-emerald-600" />
-                          <span>Homework</span>
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <BookOpen className="h-4 w-4 shrink-0 text-emerald-600" />
+                          <span className="truncate whitespace-nowrap">
+                            Homework
+                          </span>
                         </span>
-                        <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                       </button>
                       {showResults && (
                         <button
                           type="button"
                           onClick={() => setActiveTab("award-roll")}
-                          className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]/40"
+                          className="flex h-11 items-center justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white px-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs transition-colors hover:border-[#0F2942]/40"
                         >
-                          <span className="flex items-center gap-2">
-                            <ClipboardList className="h-4 w-4 text-indigo-600" />
-                            <span>Award Roll</span>
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <ClipboardList className="h-4 w-4 shrink-0 text-indigo-600" />
+                            <span className="truncate whitespace-nowrap">
+                              Award Roll
+                            </span>
                           </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("weekly-tests")}
+                        className="flex h-11 items-center justify-between gap-1.5 rounded-2xl border border-amber-200/90 bg-amber-50/50 px-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs transition-colors hover:border-amber-300 hover:bg-amber-50"
+                      >
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <BarChart3 className="h-4 w-4 shrink-0 text-amber-600" />
+                          <span className="truncate whitespace-nowrap">
+                            Weekly Tests
+                          </span>
+                        </span>
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                      </button>
                       {canAccessSchoolMonitor && (
                         <button
                           type="button"
                           onClick={() => setActiveTab("monitoring")}
-                          className="flex items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-left text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-amber-100"
+                          className="col-span-2 flex h-11 items-center justify-between gap-1.5 rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 text-left text-xs font-extrabold text-[#0F2942] shadow-2xs transition-colors hover:bg-amber-100 sm:col-span-4"
                         >
-                          <span className="flex items-center gap-2">
-                            <BarChart3 className="h-4 w-4 text-amber-700" />
-                            <span>{isRecordProfile ? "Record Desk" : "School Monitor"}</span>
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <BarChart3 className="h-4 w-4 shrink-0 text-amber-700" />
+                            <span className="truncate whitespace-nowrap">
+                              {isRecordProfile ? "Record Desk" : "School Monitor"}
+                            </span>
                           </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-amber-700" />
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-amber-700" />
                         </button>
                       )}
                     </div>
@@ -3721,7 +3743,7 @@ export function TeacherPortalClient({
                 <div
                   className={
                     editingId || (creatingNew && activeTeacher)
-                      ? "grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3"
+                      ? "grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-3.5"
                       : "pt-2"
                   }
                 >
@@ -3729,7 +3751,7 @@ export function TeacherPortalClient({
                     <button
                       type="button"
                       onClick={cancelEdit}
-                      className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-700 hover:bg-slate-100 sm:text-sm"
+                      className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs font-extrabold whitespace-nowrap text-slate-700 transition-colors hover:bg-slate-50 sm:text-sm"
                     >
                       Cancel
                     </button>
@@ -3737,17 +3759,17 @@ export function TeacherPortalClient({
                   <button
                     type="submit"
                     disabled={saving}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#163B5E] disabled:opacity-60 sm:text-sm"
+                    className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0A1D32] to-[#163B5E] px-4 text-xs font-extrabold whitespace-nowrap text-amber-300 shadow-sm transition-all hover:opacity-95 active:scale-[0.99] disabled:opacity-60 sm:text-sm"
                   >
                     {saving ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Saving...
+                        <span>Saving...</span>
                       </>
                     ) : editingId ? (
-                      "Save Profile Changes"
+                      <span>Save Changes</span>
                     ) : (
-                      "Submit & Generate Teacher ID Card"
+                      <span>Submit &amp; Generate ID</span>
                     )}
                   </button>
                 </div>
@@ -3857,15 +3879,9 @@ export function TeacherPortalClient({
       {activeTab === "homework" && (
         <div className="mb-20">
           <TeacherHomeworkPanel
-            allowedClasses={Array.from(
-              new Set(
-                [
-                  activeTeacher?.formTeacherClass || "",
-                  ...(activeTeacher?.classesTaught || "")
-                    .split(",")
-                    .map((c) => c.trim()),
-                ].filter(Boolean)
-              )
+            allowedClasses={parseTeacherAllowedClasses(
+              activeTeacher?.formTeacherClass,
+              activeTeacher?.classesTaught
             )}
             schoolWide={canAccessSchoolMonitor}
           />

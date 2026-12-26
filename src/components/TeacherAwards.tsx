@@ -635,70 +635,78 @@ export function TeachingFields({
   );
   if (!list.length) return null;
   return (
-    <details className="rounded-xl border border-slate-200 p-3">
-      <summary className="cursor-pointer text-sm font-bold text-[#0F2942]">
-        Subjects by class &amp; section {session}
+    <details className="group rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-extrabold text-[#0F2942] sm:text-sm">
+        <div className="min-w-0">
+          <span>Class-Wise Subject Mapping</span>
+          {session && (
+            <span className="ml-1.5 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900">
+              {session}
+            </span>
+          )}
+        </div>
+        <span className="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[10.5px] font-bold text-slate-600">
+          {rows.length > 0 ? `${rows.length} selected` : "Optional"} ▾
+        </span>
       </summary>
-      <p className="py-2 text-xs text-slate-600">
-        Select the subjects you teach in each section. Changes apply to future
-        results only. Save with your profile.
+      <p className="mt-1.5 pb-2 text-[11.5px] leading-relaxed text-slate-500">
+        Optional: Pick exact subjects per class for Teacher of the Year &amp;
+        Award Rolls. Tap a subject below to toggle.
       </p>
       {failed ? (
-        <p>Unable to load assignments. Reopen your profile.</p>
+        <p className="text-xs font-semibold text-rose-700">
+          Unable to load assignments. Reopen your profile.
+        </p>
       ) : id && !session ? (
-        "Loading…"
+        <p className="text-xs text-slate-500">Loading…</p>
       ) : (
-        list.map((c) => {
-          const fixed = c.match(/Section ([A-Z])/)?.[1];
-          const sec = fixed || section[c] || "A";
-          return (
-            <div className="border-t border-slate-100 py-2" key={c}>
-              <strong className="text-sm">{c}</strong>
-              {!fixed && (
-                <div className="mt-1.5 flex items-center gap-2 text-xs">
-                  <span className="font-bold text-slate-600">Section</span>
-                  <div className="w-24">
-                    <CustomSelect
-                      ariaLabel={`Section for ${c}`}
-                      size="sm"
-                      value={sec}
-                      onChange={(val) => change({ ...section, [c]: val })}
-                      options={Array.from("ABCDEF").map((x) => ({
-                        value: x,
-                        label: `Sec ${x}`,
-                      }))}
-                    />
-                  </div>
+        <div className="space-y-2.5 pt-1">
+          {list.map((c) => {
+            const fixed = c.match(/Section ([A-Z])/)?.[1];
+            const sec = fixed || section[c] || "A";
+            return (
+              <div
+                className="rounded-xl border border-slate-200/80 bg-white p-3"
+                key={c}
+              >
+                <p className="text-xs font-extrabold text-[#0F2942]">
+                  {c === "Nursery" || c === "LKG" || c.startsWith("UKG")
+                    ? c
+                    : `Class ${c}`}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {getSubjectsForClass(c).map((subject) => {
+                    const item = { className: c, section: sec, subject };
+                    const checked = rows.some(
+                      (x) => fieldKey(x) === fieldKey(item),
+                    );
+                    return (
+                      <button
+                        type="button"
+                        key={subject}
+                        aria-pressed={checked}
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                          checked
+                            ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                            : "border border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0F2942]/40 hover:bg-white"
+                        }`}
+                        onClick={() => {
+                          const next = checked
+                            ? rows.filter((x) => fieldKey(x) !== fieldKey(item))
+                            : [...rows, item];
+                          set(next);
+                          onChange({ rows: next, session });
+                        }}
+                      >
+                        {subject}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-              <div className="mt-2 flex flex-wrap gap-2">
-                {getSubjectsForClass(c).map((subject) => {
-                  const item = { className: c, section: sec, subject };
-                  const checked = rows.some(
-                    (x) => fieldKey(x) === fieldKey(item),
-                  );
-                  return (
-                    <button
-                      type="button"
-                      key={subject}
-                      aria-pressed={checked}
-                      className={checked ? button : badge + " min-h-10"}
-                      onClick={() => {
-                        const next = checked
-                          ? rows.filter((x) => fieldKey(x) !== fieldKey(item))
-                          : [...rows, item];
-                        set(next);
-                        onChange({ rows: next, session });
-                      }}
-                    >
-                      {subject}
-                    </button>
-                  );
-                })}
               </div>
-            </div>
-          );
-        })
+            );
+          })}
+        </div>
       )}
     </details>
   );

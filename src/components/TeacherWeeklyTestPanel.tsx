@@ -403,40 +403,38 @@ export function TeacherWeeklyTestPanel({
 
   return (
     <div className="space-y-4">
-      {/* Royal Navy & Gold Header */}
-      <div className="no-print overflow-hidden rounded-3xl bg-gradient-to-br from-[#08192B] via-[#0F2942] to-[#163B5E] p-4 text-white shadow-sm sm:p-6">
-        <div className="flex flex-col justify-between gap-3.5 sm:flex-row sm:items-center">
+      {/* Clean Compact Header Card */}
+      <div className="no-print overflow-hidden rounded-3xl bg-gradient-to-br from-[#08192B] via-[#0F2942] to-[#163B5E] p-4 text-white shadow-sm sm:p-5">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
                 <ClipboardList className="h-3 w-3" />
-                Weekly Tests • Session {data?.session || "2026-27"}
+                Session {data?.session || "2026-27"}
               </span>
               {data?.canViewMasterSheet && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-200 uppercase">
                   <ShieldCheck className="h-3 w-3" />
                   {data.isAdmin
-                    ? "Admin Full Access"
+                    ? "Admin Access"
                     : data.formTeacherClass === selectedClass
-                      ? `Form Teacher • Class ${selectedClass}`
-                      : "School-Wide Monitor"}
+                      ? `Form Teacher • ${selectedClass}`
+                      : "Monitor"}
                 </span>
               )}
             </div>
-            <h1 className="font-heading mt-1.5 text-lg font-extrabold tracking-tight text-white sm:text-2xl">
-              Weekly Tests &amp; Class Master Roll
+            <h1 className="font-heading mt-1 text-lg font-extrabold tracking-tight text-white sm:text-xl">
+              Weekly Tests
             </h1>
-            <p className="mt-0.5 text-xs text-slate-300">
-              Subject teachers enter their own subject marks; marks auto-merge
-              into the Form Teacher&apos;s Master Roll &amp; Parent Progress
-              Charts with strict subject locks.
+            <p className="mt-0.5 text-[11.5px] text-slate-300">
+              Enter your subject marks — auto-merges into the Form Teacher&apos;s Master Roll.
             </p>
           </div>
 
           {data && data.allowedClasses.length > 0 && (
             <div className="w-full shrink-0 sm:w-52">
               <label className="mb-1 block text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
-                Select Class
+                Class / Section
               </label>
               <CustomSelect
                 ariaLabel="Select Class for Weekly Tests"
@@ -459,39 +457,37 @@ export function TeacherWeeklyTestPanel({
             </div>
           )}
         </div>
+      </div>
 
-        {/* Clean 2-Pill Mode Switcher */}
-        <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-2xl border border-white/15 bg-white/8 p-1">
-          <button
-            type="button"
-            disabled={!canEnterMarks}
-            onClick={() => setViewMode("entry")}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition-all disabled:opacity-45 sm:text-sm ${
-              viewMode === "entry"
-                ? "bg-amber-400 text-[#0F2942] shadow-xs"
-                : "text-slate-200 hover:bg-white/10"
-            }`}
-          >
-            <Edit3 className="h-3.5 w-3.5 shrink-0" />
-            <span>Enter Weekly Test</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("master")}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition-all sm:text-sm ${
-              viewMode === "master"
-                ? "bg-amber-400 text-[#0F2942] shadow-xs"
-                : "text-slate-200 hover:bg-white/10"
-            }`}
-          >
-            <Table2 className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {data?.canViewMasterSheet
-                ? "Class Master Roll"
-                : "My Subject Roll"}
-            </span>
-          </button>
-        </div>
+      {/* Crisp Segmented Mode Switcher (Matches Portal Theme — Clean & Balanced!) */}
+      <div className="no-print grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
+        <button
+          type="button"
+          disabled={!canEnterMarks}
+          onClick={() => setViewMode("entry")}
+          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold whitespace-nowrap transition-all disabled:opacity-45 sm:text-sm ${
+            viewMode === "entry"
+              ? "bg-[#0F2942] text-amber-300 shadow-xs"
+              : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+          }`}
+        >
+          <Edit3 className="h-3.5 w-3.5 shrink-0" />
+          <span>Enter Marks</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode("master")}
+          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold whitespace-nowrap transition-all sm:text-sm ${
+            viewMode === "master"
+              ? "bg-[#0F2942] text-amber-300 shadow-xs"
+              : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+          }`}
+        >
+          <Table2 className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            {data?.canViewMasterSheet ? "Class Master Roll" : "My Subject Roll"}
+          </span>
+        </button>
       </div>
 
       {/* Feedback Alerts */}
@@ -560,14 +556,37 @@ export function TeacherWeeklyTestPanel({
                     )}
                   </div>
                   {editingTestId && (
-                    <button
-                      type="button"
-                      onClick={resetNewTestForm}
-                      className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Start Fresh Test</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(() => {
+                        const currentEditing = data.tests.find(
+                          (x) => x.id === editingTestId
+                        );
+                        if (!currentEditing || !currentEditing.canEdit) return null;
+                        return (
+                          <button
+                            type="button"
+                            disabled={deletingId === currentEditing.id}
+                            onClick={() => void handleDeleteTest(currentEditing)}
+                            className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                          >
+                            {deletingId === currentEditing.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                            <span>Delete Test</span>
+                          </button>
+                        );
+                      })()}
+                      <button
+                        type="button"
+                        onClick={resetNewTestForm}
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>New Test</span>
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -817,13 +836,14 @@ export function TeacherWeeklyTestPanel({
                             disabled={deletingId === t.id}
                             onClick={() => void handleDeleteTest(t)}
                             aria-label="Delete weekly test"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 text-[11px] font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                           >
                             {deletingId === t.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <Loader2 className="h-3 w-3 animate-spin" />
                             ) : (
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-3 w-3" />
                             )}
+                            <span>Delete</span>
                           </button>
                         </>
                       ) : (

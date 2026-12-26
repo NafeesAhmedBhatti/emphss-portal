@@ -134,27 +134,77 @@ export function parseTeacherSubjectOptions(subjectsStr: string): string[] {
   return out;
 }
 
+const SECTIONED_CLASS_EXPANSIONS: Record<string, string[]> = {
+  ukg: ["UKG (Section A)", "UKG (Section B)"],
+  "2nd": ["2nd (Section A)", "2nd (Section B)"],
+  "3rd": ["3rd (Section A)", "3rd (Section B)"],
+  "11th": [
+    "11th (Arts)",
+    "11th (Medical)",
+    "11th (Non-Medical)",
+    "11th (Combined)",
+  ],
+  "12th": [
+    "12th (Arts)",
+    "12th (Medical)",
+    "12th (Non-Medical)",
+    "12th (Combined)",
+  ],
+};
+
+/**
+ * Resolves a teacher's valid active classes cleanly:
+ * - Drops stale bare labels ("2nd", "3rd", "UKG", "11th", "12th") whenever the
+ *   teacher already has a specific Section/Stream selected (e.g. "2nd (Section B)"),
+ *   so they NEVER see an empty phantom "Class 2nd" option!
+ * - If a teacher ONLY has a legacy bare label with no specific section yet
+ *   (e.g. "UKG"), automatically expands it to its real active sections so they
+ *   can immediately see their students.
+ */
 export function parseTeacherAllowedClasses(
   formTeacherClass: string | null | undefined,
   classesTaughtStr: string | null | undefined
 ): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  const candidates = [
+  const rawTokens = [
     ...(formTeacherClass && formTeacherClass !== "None"
       ? [formTeacherClass]
       : []),
     ...String(classesTaughtStr || "").split(","),
-  ];
-  for (const raw of candidates) {
-    const clean = raw.trim();
-    if (!clean || clean === "None") continue;
-    const key = normalizeTextKey(clean);
-    if (!seen.has(key)) {
-      seen.add(key);
-      out.push(clean);
+  ]
+    .map((s) => s.trim())
+    .filter((s) => Boolean(s) && s !== "None");
+
+  const specificPrefixes = new Set<string>();
+  for (const tok of rawTokens) {
+    const parenIdx = tok.indexOf(" (");
+    if (parenIdx > 0) {
+      specificPrefixes.add(normalizeTextKey(tok.slice(0, parenIdx)));
     }
   }
+
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const pushUnique = (cls: string) => {
+    const key = normalizeTextKey(cls);
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(cls);
+    }
+  };
+
+  for (const tok of rawTokens) {
+    const key = normalizeTextKey(tok);
+    const expansion = SECTIONED_CLASS_EXPANSIONS[key];
+    if (expansion) {
+      // If teacher already chose specific section(s) like "2nd (Section B)", drop stale bare "2nd"
+      if (specificPrefixes.has(key)) continue;
+      // Otherwise expand bare legacy label to valid active sections/streams
+      for (const expanded of expansion) pushUnique(expanded);
+      continue;
+    }
+    pushUnique(tok);
+  }
+
   return out;
 }
 

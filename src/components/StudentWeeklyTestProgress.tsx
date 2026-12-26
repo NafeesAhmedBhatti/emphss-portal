@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  Award,
   BarChart3,
   BookOpen,
   Calendar,
@@ -13,6 +12,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import { CustomSelect } from "@/components/CustomSelect";
 import { savedStudentToken } from "@/lib/student-device";
 import type { StudentWeeklyProgressSummary } from "@/lib/weekly-tests";
 
@@ -84,7 +84,8 @@ export function StudentWeeklyTestProgress({
     demoPayload || null
   );
   const [error, setError] = useState("");
-  const [subjectFilter, setSubjectFilter] = useState("ALL");
+  const [selectedSubject, setSelectedSubject] = useState("ALL");
+  const [allViewMode, setAllViewMode] = useState<"chart" | "list">("chart");
 
   useEffect(() => {
     if (demoPayload) return;
@@ -140,158 +141,162 @@ export function StudentWeeklyTestProgress({
   if (!progress || progress.totalTestsScheduled === 0) {
     return (
       <div className="rounded-3xl border border-slate-200 bg-white p-7 text-center shadow-xs sm:p-9">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400 shadow-xs">
-          <BarChart3 className="h-6 w-6" />
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400 shadow-xs">
+          <BarChart3 className="h-5 w-5" />
         </div>
-        <h3 className="font-heading mt-3 text-base font-extrabold text-[#0F2942] sm:text-lg">
+        <h3 className="font-heading mt-3 text-base font-extrabold text-[#0F2942]">
           Weekly Test Progress
         </h3>
         <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-600 sm:text-sm">
           Respected Parent, no weekly tests have been recorded for{" "}
-          <strong>
-            Class {data?.student?.currentClass || "this class"}
-          </strong>{" "}
-          yet in Session {data?.session || "2026-27"}. As soon as teachers save
-          weekly test marks, your child&apos;s live subject-wise bar chart and
-          scores will appear here automatically.
+          <strong>Class {data?.student?.currentClass || "this class"}</strong>{" "}
+          yet in Session {data?.session || "2026-27"}. Scores and subject bars
+          will appear here automatically once teachers save a test.
         </p>
       </div>
     );
   }
 
-  const filteredTimeline =
-    subjectFilter === "ALL"
+  const activeSubjectBar =
+    selectedSubject === "ALL"
+      ? null
+      : progress.subjectBars.find((b) => b.subject === selectedSubject) || null;
+
+  const filteredTests =
+    selectedSubject === "ALL"
       ? progress.recentTests
-      : progress.recentTests.filter((t) => t.subject === subjectFilter);
+      : progress.recentTests.filter((t) => t.subject === selectedSubject);
 
   return (
-    <div className="space-y-4">
-      {/* Top Parent-Friendly Summary KPIs */}
-      <div className="overflow-hidden rounded-3xl border border-[#0F2942]/15 bg-white shadow-xs">
-        <div className="bg-gradient-to-r from-[#08192B] via-[#0F2942] to-[#163B5E] px-4 py-4 text-white sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
-                <Sparkles className="h-3 w-3" />
-                Live Weekly Progress • Session {data?.session}
-              </span>
-              <h2 className="font-heading mt-1 text-base font-extrabold text-white sm:text-lg">
-                Weekly Class Test Performance
-              </h2>
-            </div>
-            {progress.overallAveragePct !== null && (
-              <div className="rounded-2xl border border-amber-400/35 bg-white/10 px-3.5 py-2 text-right">
-                <p className="text-[10px] font-bold tracking-wider text-amber-200 uppercase">
-                  Overall Avg
-                </p>
-                <p className="font-heading text-xl font-black text-amber-300 leading-none mt-0.5">
-                  {progress.overallAveragePct}%
-                </p>
-              </div>
-            )}
+    <div className="overflow-hidden rounded-3xl border border-[#0F2942]/15 bg-white shadow-xs">
+      {/* Compact Royal Navy Header (Clean on Mobile & Desktop!) */}
+      <div className="bg-gradient-to-r from-[#08192B] via-[#0F2942] to-[#163B5E] px-4 py-3.5 text-white sm:px-6 sm:py-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-400/15 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
+              <Sparkles className="h-2.5 w-2.5 shrink-0" />
+              Session {data?.session}
+            </span>
+            <h2 className="font-heading mt-1 text-base font-extrabold text-white sm:text-lg">
+              Weekly Test Progress
+            </h2>
           </div>
+
+          {progress.overallAveragePct !== null && (
+            <div className="shrink-0 rounded-2xl border border-amber-400/35 bg-white/10 px-3 py-1.5 text-center">
+              <p className="text-[9.5px] font-bold tracking-wider text-amber-200 uppercase">
+                Average
+              </p>
+              <p className="font-heading text-lg leading-tight font-black text-amber-300 sm:text-xl">
+                {progress.overallAveragePct}%
+              </p>
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 p-4 sm:grid-cols-4 sm:p-5">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-            <p className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">
-              Weekly Average
-            </p>
-            <p className="font-heading mt-1 text-lg font-black text-[#0F2942]">
-              {progress.overallAveragePct !== null
-                ? `${progress.overallAveragePct}%`
-                : "—"}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-            <p className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">
-              Tests Taken
-            </p>
-            <p className="font-heading mt-1 text-lg font-black text-[#0F2942]">
-              {progress.totalTestsTaken}
-              {progress.totalAbsent > 0 && (
-                <span className="ml-1 text-[11px] font-bold text-rose-600">
-                  ({progress.totalAbsent} AB)
-                </span>
-              )}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-            <p className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">
-              Strongest Subject
-            </p>
-            <p className="font-heading mt-1 truncate text-sm font-black text-emerald-700 sm:text-base">
-              {progress.bestSubject
-                ? `${progress.bestSubject.subject}`
-                : "—"}
-            </p>
-            {progress.bestSubject && (
-              <p className="text-[10.5px] font-bold text-slate-500">
-                {progress.bestSubject.percentage}% avg
-              </p>
+        {/* Clean 1-Line Quick Summary Strip (Zero Multi-Card Rush) */}
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/12 pt-2.5 text-[11px] text-slate-200">
+          <span>
+            <strong className="text-white">{progress.totalTestsTaken}</strong>{" "}
+            {progress.totalTestsTaken === 1 ? "Test" : "Tests"}
+            {progress.totalAbsent > 0 && (
+              <span className="text-rose-300"> ({progress.totalAbsent} AB)</span>
             )}
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-            <p className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">
-              Latest Score
-            </p>
-            <p className="font-heading mt-1 text-sm font-black text-[#0F2942] sm:text-base">
-              {progress.latestTest
-                ? progress.latestTest.isAbsent
-                  ? "Absent"
-                  : `${progress.latestTest.marksObtained}/${progress.latestTest.maxMarks}`
-                : "—"}
-            </p>
-            {progress.latestTest && (
-              <p className="truncate text-[10.5px] font-bold text-slate-500">
-                {progress.latestTest.subject}
-              </p>
-            )}
-          </div>
+          </span>
+          {progress.bestSubject && (
+            <>
+              <span className="text-white/30">•</span>
+              <span>
+                Best:{" "}
+                <strong className="text-emerald-300">
+                  {progress.bestSubject.subject} ({progress.bestSubject.percentage}%)
+                </strong>
+              </span>
+            </>
+          )}
+          {progress.latestTest && (
+            <>
+              <span className="text-white/30">•</span>
+              <span>
+                Latest:{" "}
+                <strong className="text-amber-300">
+                  {progress.latestTest.isAbsent
+                    ? `${progress.latestTest.subject} (AB)`
+                    : `${progress.latestTest.subject} ${progress.latestTest.marksObtained}/${progress.latestTest.maxMarks}`}
+                </strong>
+              </span>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Parent-Friendly Subject-Wise Bar Graph */}
-      {progress.subjectBars.length > 0 && (
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                <BarChart3 className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-                  Subject-Wise Progress Bar Chart
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  Average score across all weekly tests in each subject
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-800">
-                80%+ Excellent
-              </span>
-              <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-blue-800">
-                60–79% Good
-              </span>
-              <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-rose-800">
-                &lt;60% Practice
-              </span>
-            </div>
+      {/* Single Clean Body: Subject Dropdown + Chart / Test List */}
+      <div className="space-y-4 p-4 sm:p-6">
+        {/* Top Controls: Subject Dropdown + Simple Chart/Tests Toggle */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="w-full sm:w-56">
+            <CustomSelect
+              ariaLabel="Filter Weekly Tests by Subject"
+              value={selectedSubject}
+              onChange={setSelectedSubject}
+              size="sm"
+              options={[
+                {
+                  value: "ALL",
+                  label: `All Subjects (${progress.subjectBars.length})`,
+                },
+                ...progress.subjectBars.map((b) => ({
+                  value: b.subject,
+                  label: `${b.subject} • ${b.percentage}%`,
+                })),
+              ]}
+            />
           </div>
 
-          <div className="mt-4 space-y-4">
+          {selectedSubject === "ALL" && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:w-52">
+              <button
+                type="button"
+                onClick={() => setAllViewMode("chart")}
+                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-all ${
+                  allViewMode === "chart"
+                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                    : "text-slate-600 hover:text-[#0F2942]"
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5 shrink-0" />
+                <span>Bar Chart</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAllViewMode("list")}
+                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-all ${
+                  allViewMode === "list"
+                    ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                    : "text-slate-600 hover:text-[#0F2942]"
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                <span>Test Scores</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* VIEW A: All Subjects -> Clean Bar Chart (Tap any subject to see its tests!) */}
+        {selectedSubject === "ALL" && allViewMode === "chart" ? (
+          <div className="space-y-3.5">
             {progress.subjectBars.map((bar) => {
               const style = getBandStyles(bar.band);
               return (
-                <div key={bar.subject} className="space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
+                <button
+                  key={bar.subject}
+                  type="button"
+                  onClick={() => setSelectedSubject(bar.subject)}
+                  className="block w-full rounded-2xl border border-slate-100 bg-slate-50/60 p-3 text-left transition-all hover:border-[#0F2942]/25 hover:bg-white"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <span className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
                         {bar.subject}
                       </span>
@@ -301,27 +306,26 @@ export function StudentWeeklyTestProgress({
                         {style.label}
                       </span>
                       {bar.trend === "up" ? (
-                        <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-emerald-700">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700">
                           <TrendingUp className="h-3 w-3" />
                           Improving
                         </span>
                       ) : bar.trend === "down" ? (
-                        <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-rose-600">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-rose-600">
                           <TrendingDown className="h-3 w-3" />
-                          Needs Focus
+                          Focus
                         </span>
                       ) : bar.testsCount > 1 ? (
-                        <span className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold text-slate-500">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-500">
                           <Minus className="h-3 w-3" />
                           Steady
                         </span>
                       ) : null}
                     </div>
 
-                    <div className="flex items-baseline gap-1.5">
+                    <div className="flex shrink-0 items-baseline gap-1.5">
                       <span className="text-[11px] font-semibold text-slate-500">
-                        {bar.obtainedTotal}/{bar.maxTotal} ({bar.testsCount}{" "}
-                        {bar.testsCount === 1 ? "test" : "tests"})
+                        {bar.obtainedTotal}/{bar.maxTotal}
                       </span>
                       <span
                         className={`font-heading text-sm font-black ${style.pctText}`}
@@ -331,8 +335,7 @@ export function StudentWeeklyTestProgress({
                     </div>
                   </div>
 
-                  {/* Clean Animated Horizontal Progress Bar */}
-                  <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200/80">
                     <div
                       className={`h-full rounded-full bg-gradient-to-r transition-all duration-700 ${style.bar}`}
                       style={{
@@ -340,127 +343,122 @@ export function StudentWeeklyTestProgress({
                       }}
                     />
                   </div>
-                </div>
+                </button>
               );
             })}
+
+            <p className="text-center text-[11px] font-medium text-slate-400">
+              Tap any subject bar to view its individual test dates &amp; marks.
+            </p>
           </div>
-        </div>
-      )}
-
-      {/* Chronological Weekly Tests History */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3.5">
-          <div className="flex items-center gap-2">
-            <BookOpen className="h-4.5 w-4.5 text-[#0F2942]" />
-            <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-              All Weekly Test Results ({filteredTimeline.length})
-            </h3>
-          </div>
-
-          {progress.subjectBars.length > 1 && (
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setSubjectFilter("ALL")}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-colors ${
-                  subjectFilter === "ALL"
-                    ? "bg-[#0F2942] text-amber-300"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                All
-              </button>
-              {progress.subjectBars.map((b) => (
-                <button
-                  key={b.subject}
-                  type="button"
-                  onClick={() => setSubjectFilter(b.subject)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-colors ${
-                    subjectFilter === b.subject
-                      ? "bg-[#0F2942] text-amber-300"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {b.subject}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="mt-3 divide-y divide-slate-100">
-          {filteredTimeline.map((item) => {
-            const band =
-              item.percentage === null
-                ? "practice"
-                : item.percentage >= 80
-                  ? "excellent"
-                  : item.percentage >= 60
-                    ? "good"
-                    : "practice";
-            const style = getBandStyles(band);
-
-            return (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-2.5 py-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">
-                      {item.subject}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                      <Calendar className="h-3 w-3 text-slate-400" />
-                      {formatDateShort(item.testDate)}
-                    </span>
-                  </div>
-                  {item.topic && (
-                    <p className="mt-1 text-xs font-bold text-[#0F2942]">
-                      Topic: {item.topic}
-                    </p>
-                  )}
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Conducted by {item.teacherName}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  {item.isAbsent ? (
-                    <span className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-700">
-                      Absent
-                    </span>
-                  ) : (
+        ) : (
+          /* VIEW B: Specific Subject (Bar + Dated Scores) OR All Subjects Test History */
+          <div className="space-y-3.5">
+            {activeSubjectBar && (() => {
+              const style = getBandStyles(activeSubjectBar.band);
+              return (
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-black text-[#0F2942]">
-                        {item.marksObtained}
-                        <span className="text-xs font-semibold text-slate-400">
-                          /{item.maxMarks}
-                        </span>
+                      <span className="font-heading text-sm font-extrabold text-[#0F2942]">
+                        {activeSubjectBar.subject}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-extrabold ${style.badge}`}
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${style.badge}`}
                       >
-                        {item.percentage !== null && item.percentage >= 80 && (
-                          <CheckCircle2 className="h-3 w-3" />
-                        )}
-                        {item.percentage}%
+                        {style.label}
                       </span>
                     </div>
-                  )}
+                    <span className={`font-heading text-base font-black ${style.pctText}`}>
+                      {activeSubjectBar.percentage}%
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                    <div
+                      className={`h-full rounded-full bg-gradient-to-r ${style.bar}`}
+                      style={{
+                        width: `${Math.max(4, Math.min(100, activeSubjectBar.percentage))}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="mt-1.5 text-[11px] font-semibold text-slate-500">
+                    Total: {activeSubjectBar.obtainedTotal}/{activeSubjectBar.maxTotal} across{" "}
+                    {activeSubjectBar.testsCount}{" "}
+                    {activeSubjectBar.testsCount === 1 ? "test" : "tests"}
+                  </p>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })()}
 
-        <p className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-[11px] font-medium text-slate-500">
-          <Award className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-          <span>
-            Weekly tests track regular class progress separately from official
-            Term / Unit Exam Marks Cards.
-          </span>
-        </p>
+            <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100 px-3.5">
+              {filteredTests.map((item) => {
+                const band =
+                  item.percentage === null
+                    ? "practice"
+                    : item.percentage >= 80
+                      ? "excellent"
+                      : item.percentage >= 60
+                        ? "good"
+                        : "practice";
+                const style = getBandStyles(band);
+
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2.5 py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {selectedSubject === "ALL" && (
+                          <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10px] font-extrabold text-amber-300">
+                            {item.subject}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                          <Calendar className="h-3 w-3 text-slate-400" />
+                          {formatDateShort(item.testDate)}
+                        </span>
+                      </div>
+                      {item.topic && (
+                        <p className="mt-0.5 truncate text-xs font-bold text-[#0F2942]">
+                          {item.topic}
+                        </p>
+                      )}
+                      <p className="text-[10.5px] text-slate-400">
+                        {item.teacherName}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {item.isAbsent ? (
+                        <span className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-700">
+                          Absent
+                        </span>
+                      ) : (
+                        <>
+                          <span className="text-xs font-black text-[#0F2942] sm:text-sm">
+                            {item.marksObtained}
+                            <span className="text-[11px] font-semibold text-slate-400">
+                              /{item.maxMarks}
+                            </span>
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-0.5 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold ${style.badge}`}
+                          >
+                            {item.percentage !== null && item.percentage >= 80 && (
+                              <CheckCircle2 className="h-3 w-3" />
+                            )}
+                            {item.percentage}%
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
