@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v155 (emphss.in Live QR Verification with Child Privacy Shield + Staff Emergency Unlock + SEO Redirect)
-const SW_VERSION = "emphss-pwa-v155";
-const STATIC_CACHE = "emphss-static-v155";
+// EMPHSS Official PWA & Push Service Worker — Version v156 (Mobile-First Executive Digital Pass Redesign for Teacher & Student QR Verification)
+const SW_VERSION = "emphss-pwa-v156";
+const STATIC_CACHE = "emphss-static-v156";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

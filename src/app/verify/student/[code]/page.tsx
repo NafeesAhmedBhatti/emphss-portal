@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   AlertTriangle,
-  ArrowLeft,
   Bus,
   CheckCircle2,
+  ExternalLink,
   GraduationCap,
   Lock,
   MapPin,
@@ -69,33 +69,24 @@ export default async function VerifyStudentPage({
   const verified = student ? sanitizeStudentForVerify(student, viewer) : null;
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-100 via-slate-50 to-white px-3.5 py-6 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-lg space-y-4">
-        {/* Official School Header */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#0F2942]/15 bg-[#0F2942] px-4 py-3 text-white shadow-sm">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/emphss-crest-v3.png"
-              alt="EMPHSS Crest"
-              className="h-10 w-10 shrink-0 rounded-full border border-amber-400/70 bg-white object-contain p-0.5"
-            />
-            <div className="min-w-0">
-              <p className="truncate text-[10px] font-extrabold tracking-widest text-amber-300 uppercase">
-                EMPHSS Bawli • Official ID Verification
-              </p>
-              <p className="font-heading truncate text-sm font-black text-white">
-                English Medium Public Higher Secondary School
-              </p>
-            </div>
+    <main className="min-h-screen bg-gradient-to-b from-slate-100 via-slate-50 to-white px-3.5 py-5 sm:px-6 sm:py-10">
+      <div className="mx-auto max-w-md space-y-3.5">
+        {/* Compact Official School Header */}
+        <div className="flex items-center gap-3 rounded-2xl border border-[#0F2942]/15 bg-[#0F2942] px-3.5 py-2.5 text-white shadow-sm">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/emphss-crest-v3.png"
+            alt="EMPHSS Crest"
+            className="h-10 w-10 shrink-0 rounded-full border border-amber-400/70 bg-white object-contain p-0.5"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-black tracking-widest text-amber-300 uppercase">
+              EMPHSS Bawli • Official ID Verification
+            </p>
+            <p className="font-heading truncate text-xs font-extrabold text-white sm:text-sm">
+              English Medium Public Higher Secondary School
+            </p>
           </div>
-          <Link
-            href="/"
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-white/20"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            <span>emphss.in</span>
-          </Link>
         </div>
 
         {!verified ? (
@@ -111,70 +102,74 @@ export default async function VerifyStudentPage({
               <span className="font-mono font-bold text-rose-700">
                 {rawCode || "—"}
               </span>{" "}
-              in the EMPHSS Bawli registry. Please verify with the School Record
-              Office.
+              in the EMPHSS Bawli registry.
             </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <div className="mt-4 grid grid-cols-2 gap-2">
               <a
                 href="tel:+919103214843"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2.5 text-xs font-extrabold text-amber-300"
               >
-                <Phone className="h-3.5 w-3.5" />
-                <span>Call School Office</span>
+                <Phone className="h-3.5 w-3.5 shrink-0" />
+                <span>Call Office</span>
               </a>
               <Link
                 href="/"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-[#0F2942]"
               >
-                <span>Go to emphss.in</span>
+                <span>emphss.in</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
               </Link>
             </div>
           </div>
         ) : (
           <>
-            {/* Verified Identity Card */}
+            {/* Mobile-First Verified Student Pass */}
             <div className="overflow-hidden rounded-3xl border-2 border-[#0F2942] bg-white shadow-md">
-              {/* Live Verification Status Strip */}
+              {/* Crisp Single-Line Verification Status Strip */}
               {verified.publicCard.isVerifiedActive ? (
                 <div className="flex items-center justify-between gap-2 bg-emerald-600 px-4 py-2.5 text-white">
-                  <span className="flex items-center gap-1.5 text-xs font-extrabold tracking-wide uppercase">
+                  <span className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wide whitespace-nowrap uppercase sm:text-xs">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    Verified Active Student
+                    <span>Verified Active Student</span>
                   </span>
-                  <span className="rounded-md bg-white/20 px-2 py-0.5 font-mono text-[11px] font-black">
+                  <span className="shrink-0 rounded-md bg-white/20 px-2 py-0.5 font-mono text-[11px] font-black whitespace-nowrap">
                     {verified.publicCard.referenceId}
                   </span>
                 </div>
               ) : verified.publicCard.status === "Passed Out" ? (
                 <div className="flex items-center justify-between gap-2 bg-amber-500 px-4 py-2.5 text-[#0F2942]">
-                  <span className="flex items-center gap-1.5 text-xs font-extrabold tracking-wide uppercase">
+                  <span className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wide whitespace-nowrap uppercase sm:text-xs">
                     <GraduationCap className="h-4 w-4 shrink-0" />
-                    Graduated Alumni • Batch{" "}
-                    {verified.publicCard.graduatedBatch ||
-                      verified.publicCard.academicYear}
+                    <span>
+                      Alumni • Batch{" "}
+                      {verified.publicCard.graduatedBatch ||
+                        verified.publicCard.academicYear}
+                    </span>
                   </span>
-                  <span className="rounded-md bg-[#0F2942]/15 px-2 py-0.5 font-mono text-[11px] font-black">
+                  <span className="shrink-0 rounded-md bg-[#0F2942]/15 px-2 py-0.5 font-mono text-[11px] font-black whitespace-nowrap">
                     {verified.publicCard.referenceId}
                   </span>
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-2 bg-rose-600 px-4 py-2.5 text-white">
-                  <span className="flex items-center gap-1.5 text-xs font-extrabold tracking-wide uppercase">
+                  <span className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wide whitespace-nowrap uppercase sm:text-xs">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
-                    {verified.publicCard.status === "Pending"
-                      ? "Registration Pending Approval"
-                      : "Inactive / Left School"}
+                    <span>
+                      {verified.publicCard.status === "Pending"
+                        ? "Pending Approval"
+                        : "Inactive / Left School"}
+                    </span>
                   </span>
-                  <span className="rounded-md bg-white/20 px-2 py-0.5 font-mono text-[11px] font-black">
+                  <span className="shrink-0 rounded-md bg-white/20 px-2 py-0.5 font-mono text-[11px] font-black whitespace-nowrap">
                     {verified.publicCard.referenceId}
                   </span>
                 </div>
               )}
 
-              {/* Public Safe Student Profile */}
-              <div className="p-5">
-                <div className="flex items-center gap-4">
-                  <div className="h-24 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-[#0F2942] bg-slate-100 shadow-xs">
+              <div className="space-y-4 p-5">
+                {/* Centered Student Portrait Hero */}
+                <div className="flex flex-col items-center text-center">
+                  <div className="h-28 w-24 overflow-hidden rounded-2xl border-2 border-[#0F2942] bg-slate-100 shadow-sm">
                     {verified.publicCard.photoData ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -184,30 +179,30 @@ export default async function VerifyStudentPage({
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-slate-400">
-                        <User className="h-8 w-8" />
+                        <User className="h-9 w-9" />
                       </div>
                     )}
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-[#0F2942] uppercase">
-                      <ShieldCheck className="h-3 w-3 text-emerald-700" />
-                      Session {verified.publicCard.academicYear}
+
+                  <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-0.5 text-[10.5px] font-extrabold text-[#0F2942] uppercase">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
+                    <span>Session {verified.publicCard.academicYear}</span>
+                  </span>
+
+                  <h1 className="font-heading mt-1.5 text-xl leading-tight font-black text-[#0F2942] uppercase">
+                    {verified.publicCard.studentName}
+                  </h1>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-600">
+                    S/D of{" "}
+                    <span className="font-extrabold text-slate-800">
+                      {verified.publicCard.fatherName}
                     </span>
-                    <h1 className="font-heading mt-1 text-lg leading-tight font-black text-[#0F2942] uppercase sm:text-xl">
-                      {verified.publicCard.studentName}
-                    </h1>
-                    <p className="mt-0.5 text-xs font-semibold text-slate-600">
-                      S/D of{" "}
-                      <span className="font-extrabold text-slate-800">
-                        {verified.publicCard.fatherName}
-                      </span>
-                    </p>
-                  </div>
+                  </p>
                 </div>
 
-                {/* Safe Academic Summary Grid */}
-                <div className="mt-4 grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                  <div>
+                {/* Safe Academic Summary Tiles */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-center">
                     <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
                       {verified.publicCard.status === "Passed Out"
                         ? "Graduated Stream"
@@ -217,9 +212,11 @@ export default async function VerifyStudentPage({
                       {verified.publicCard.currentClass}
                     </p>
                   </div>
-                  <div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-center">
                     <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                      {verified.publicCard.rollNumber ? "Roll Number" : "Status"}
+                      {verified.publicCard.rollNumber
+                        ? "Roll Number"
+                        : "Status"}
                     </p>
                     <p className="mt-0.5 text-sm font-black text-[#0F2942]">
                       {verified.publicCard.rollNumber
@@ -230,15 +227,15 @@ export default async function VerifyStudentPage({
                 </div>
 
                 {/* Child-Safety Privacy Shield Notice */}
-                <div className="mt-3.5 flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-[11.5px] text-emerald-950">
+                <div className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/75 px-3.5 py-2.5 text-[11px] text-emerald-950">
                   <Lock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
                   <div>
                     <p className="font-extrabold">
                       Child Privacy Protected by EMPHSS
                     </p>
-                    <p className="mt-0.5 text-[11px] leading-snug text-emerald-900/85">
-                      Parent mobile number, DOB, mother&apos;s name, and home
-                      address are strictly hidden from public scans.
+                    <p className="mt-0.5 leading-snug text-emerald-900/85">
+                      Parent mobile, DOB, mother&apos;s name &amp; home address
+                      are strictly hidden from public scans.
                     </p>
                   </div>
                 </div>
@@ -247,37 +244,37 @@ export default async function VerifyStudentPage({
 
             {/* Staff-Only Emergency Unlock Box (ONLY rendered when verified Admin or active Teacher!) */}
             {verified.staffEmergency ? (
-              <div className="rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-amber-50/80 via-white to-white p-4 shadow-sm sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 pb-2.5">
+              <div className="rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-amber-50/80 via-white to-white p-4 shadow-sm">
+                <div className="flex items-center justify-between gap-2 border-b border-amber-200/80 pb-2.5">
                   <span className="inline-flex items-center gap-1.5 text-xs font-black tracking-wide text-[#0F2942] uppercase">
                     <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                    Staff Emergency Info
+                    <span>Staff Emergency Info</span>
                   </span>
-                  <span className="rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
-                    Unlocked for {verified.staffEmergency.viewerLabel}
+                  <span className="rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
+                    {verified.staffEmergency.viewerLabel}
                   </span>
                 </div>
 
-                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="mt-3 grid grid-cols-2 gap-2">
                   <div className="rounded-xl border border-slate-200 bg-white p-2.5">
                     <p className="text-[10px] font-bold text-slate-500 uppercase">
-                      Parent / Guardian Mobile
+                      Parent Mobile
                     </p>
-                    <p className="mt-0.5 font-mono text-sm font-black text-[#0F2942]">
+                    <p className="mt-0.5 font-mono text-xs font-black text-[#0F2942] sm:text-sm">
                       {verified.staffEmergency.mobileNumber}
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-white p-2.5">
                     <p className="text-[10px] font-bold text-slate-500 uppercase">
-                      Transport / Bus Route
+                      Transport
                     </p>
                     <p className="mt-0.5 flex items-center gap-1 text-xs font-extrabold text-[#0F2942]">
-                      <Bus className="h-3.5 w-3.5 text-amber-600" />
-                      <span>
+                      <Bus className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                      <span className="truncate">
                         {verified.staffEmergency.transportMode ===
                         "School Transport"
                           ? verified.staffEmergency.vehicleRoute ||
-                            "School Transport"
+                            "School Van"
                           : "Local"}
                       </span>
                     </p>
@@ -286,7 +283,7 @@ export default async function VerifyStudentPage({
                     <p className="text-[10px] font-bold text-slate-500 uppercase">
                       Mother&apos;s Name
                     </p>
-                    <p className="mt-0.5 text-xs font-extrabold text-[#0F2942]">
+                    <p className="mt-0.5 truncate text-xs font-extrabold text-[#0F2942]">
                       {verified.staffEmergency.motherName}
                     </p>
                   </div>
@@ -298,7 +295,7 @@ export default async function VerifyStudentPage({
                       {formatDobDisplay(verified.staffEmergency.dateOfBirth)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-white p-2.5 sm:col-span-2">
+                  <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-2.5">
                     <p className="text-[10px] font-bold text-slate-500 uppercase">
                       Home Address
                     </p>
@@ -309,14 +306,14 @@ export default async function VerifyStudentPage({
                   </div>
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-3 grid grid-cols-2 gap-2">
                   {verified.staffEmergency.mobileNumber !== "—" && (
                     <a
                       href={`tel:${verified.staffEmergency.mobileNumber}`}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
+                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
                     >
-                      <Phone className="h-3.5 w-3.5" />
-                      <span>Call Parent Now</span>
+                      <Phone className="h-3.5 w-3.5 shrink-0" />
+                      <span>Call Parent</span>
                     </a>
                   )}
                   <Link
@@ -325,32 +322,32 @@ export default async function VerifyStudentPage({
                         ? "/admin/students"
                         : "/teacher/dashboard"
                     }
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
                   >
                     <span>Open Portal →</span>
                   </Link>
                 </div>
               </div>
             ) : (
-              /* Public Emergency Helpline Card */
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-2xs">
-                <p className="text-xs font-bold text-[#0F2942]">
-                  Found this ID Card or need emergency assistance?
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  Contact EMPHSS Bawli School Office (08:30 AM – 02:00 PM)
-                </p>
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <>
+                <div className="grid grid-cols-2 gap-2.5">
                   <a
                     href="tel:+919103214843"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-[#0F2942] px-3 text-xs font-extrabold text-amber-300 shadow-xs hover:bg-[#163B5E]"
                   >
-                    <Phone className="h-3.5 w-3.5" />
-                    <span>Call School Office (+91 91032 14843)</span>
+                    <Phone className="h-3.5 w-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">Call School Office</span>
                   </a>
+                  <Link
+                    href="/"
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-slate-50"
+                  >
+                    <span className="whitespace-nowrap">Visit emphss.in</span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  </Link>
                 </div>
-                <p className="mt-3 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
-                  Are you an EMPHSS Teacher or Admin?{" "}
+                <p className="text-center text-[11px] text-slate-500">
+                  EMPHSS Staff?{" "}
                   <Link
                     href="/login?tab=teacher"
                     className="font-extrabold text-[#0F2942] underline underline-offset-2"
@@ -358,7 +355,7 @@ export default async function VerifyStudentPage({
                     Sign in to unlock parent emergency contact →
                   </Link>
                 </p>
-              </div>
+              </>
             )}
           </>
         )}
