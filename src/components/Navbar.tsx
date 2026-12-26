@@ -223,10 +223,10 @@ export function Navbar() {
             </div>
           </Link>
 
-          {/* Clean, Airy Desktop Navigation */}
+          {/* Clean, Minimal Editorial Desktop Navigation (Zero Boxes, Zero Orange Line) */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden items-center gap-0.5 lg:flex xl:gap-1"
+            className="hidden items-center gap-1 lg:flex xl:gap-2"
           >
             {DESKTOP_LINKS.map((item) => {
               const active = isActive(item.href, item.matchAlso);
@@ -234,16 +234,13 @@ export function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`relative rounded-lg px-2.5 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors xl:px-3 ${
+                  className={`px-2.5 py-1.5 text-[13.5px] whitespace-nowrap transition-colors duration-200 xl:px-3 ${
                     active
-                      ? "bg-[#0F2942]/[0.06] font-bold text-[#0F2942]"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+                      ? "font-extrabold text-[#0F2942]"
+                      : "font-medium text-slate-500 hover:text-[#0F2942]"
                   }`}
                 >
                   {item.label}
-                  {active && (
-                    <span className="absolute right-2.5 bottom-0 left-2.5 h-[2px] rounded-full bg-amber-500" />
-                  )}
                 </Link>
               );
             })}

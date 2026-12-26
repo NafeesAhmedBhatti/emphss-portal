@@ -93,7 +93,8 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
                 alt={slide.alt}
                 fill
                 priority={idx === 0}
-                sizes="100vw"
+                fetchPriority={idx === 0 ? "high" : "low"}
+                sizes="(max-width: 768px) 100vw, 1152px"
                 className={`block h-full w-full object-cover object-center ${
                   isActive ? slide.kbClass : ""
                 }`}
@@ -112,9 +113,9 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
           className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#08192B]/60 via-transparent to-transparent lg:from-[#08192B]/70"
         />
 
-        {/* Top Floating Glass Bar: Legacy & Session Badge + Live Slide Chapter */}
-        <div className="emphss-mask-reveal relative z-20 flex items-center justify-between gap-2 px-4 pt-4 sm:px-7 sm:pt-6 lg:px-10 lg:pt-8">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#0A1E33]/55 px-3 py-1 text-[10.5px] font-bold tracking-wide text-amber-200 backdrop-blur-md sm:text-xs">
+        {/* Top Floating Glass Bar: Centered on Mobile, Split on Desktop */}
+        <div className="emphss-mask-reveal relative z-20 flex items-center justify-center gap-2 px-4 pt-4 sm:justify-between sm:px-7 sm:pt-6 lg:px-10 lg:pt-8">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#0A1E33]/60 px-3.5 py-1 text-[10.5px] font-bold tracking-wide whitespace-nowrap text-amber-200 backdrop-blur-md sm:text-xs">
             <Sparkles className="h-3 w-3 shrink-0 text-amber-400" />
             <span>Est. 2003 • JKBOSE</span>
             <span aria-hidden="true" className="text-white/40">

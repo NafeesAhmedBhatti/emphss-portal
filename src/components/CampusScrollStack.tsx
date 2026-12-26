@@ -40,30 +40,37 @@ function AnimatedGalleryCard({
       setShown(true);
       return;
     }
+    let timerId = 0;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          setShown(true);
+          // Small frame delay so initial visible cards visibly animate in on page open
+          timerId = window.setTimeout(() => setShown(true), 70);
           observer.disconnect();
         }
       },
-      { threshold: 0.12, rootMargin: "0px 0px -30px 0px" }
+      { threshold: 0.18, rootMargin: "0px 0px -30px 0px" }
     );
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      window.clearTimeout(timerId);
+      observer.disconnect();
+    };
   }, []);
 
   return (
     <article
       ref={cardRef}
       style={{
-        transitionDelay: `${(idx % 2) * 110}ms`,
+        transitionDelay: `${(idx % 2) * 140}ms`,
         transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
       }}
       className={`group overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs transition-all duration-700 hover:-translate-y-1 hover:border-amber-400/60 hover:shadow-xl ${
         shown
-          ? "translate-y-0 scale-100 opacity-100"
-          : "translate-y-8 scale-[0.95] opacity-0"
+          ? "translate-x-0 translate-y-0 scale-100 opacity-100"
+          : idx % 2 === 0
+            ? "-translate-x-3 translate-y-10 scale-[0.92] opacity-0"
+            : "translate-x-3 translate-y-10 scale-[0.92] opacity-0"
       }`}
     >
       <button

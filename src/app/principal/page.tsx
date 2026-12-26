@@ -83,7 +83,7 @@ export default function PrincipalPage() {
                 {thought.category}
               </span>
             </div>
-            <p className="font-heading mt-3 text-base leading-relaxed font-bold text-[#0F2942] sm:text-lg">
+            <p className="font-heading mt-3 text-justify text-base leading-relaxed font-bold text-[#0F2942] sm:text-lg">
               &ldquo;{thought.message}&rdquo;
             </p>
             {thought.reference && (
@@ -107,10 +107,10 @@ export default function PrincipalPage() {
               </div>
             </div>
 
-            <div className="mt-4 space-y-4 text-sm leading-relaxed text-slate-700 sm:text-base">
-              <p>
+            <div className="mt-4 space-y-4 text-justify text-sm leading-relaxed text-slate-700 sm:text-base">
+              <p className="text-left">
                 <strong className="text-[#0F2942]">
-                  Dear Parents, Guardians, and Students,
+                  Respected Parents, Guardians, and Dear Students,
                 </strong>
               </p>
               <p>

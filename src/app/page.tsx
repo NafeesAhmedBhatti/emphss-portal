@@ -142,7 +142,7 @@ export default async function HomePage() {
                     <span className="inline-flex items-center rounded-full bg-[#0F2942]/8 px-2.5 py-0.5 text-[10.5px] font-bold text-[#0F2942]">
                       {principalMessage.category}
                     </span>
-                    <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base">
+                    <p className="mt-1.5 text-justify text-sm leading-relaxed text-slate-700 sm:text-base">
                       &ldquo;{principalMessage.message}&rdquo;
                     </p>
                     {principalMessage.reference && (
@@ -205,7 +205,7 @@ export default async function HomePage() {
                     Trusted Since 2003 • JKBOSE Affiliated
                   </span>
                   <h2 className="font-heading mt-2 text-xl font-extrabold tracking-tight text-[#0F2942] sm:text-2xl">
-                    Why Families Choose EMPHSS Bawli
+                    Why Families Choose EMPHSS
                   </h2>
                   <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
                     A balanced blend of disciplined JKBOSE academics, experienced

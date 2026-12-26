@@ -58,7 +58,7 @@ export function CampusLifePreview() {
           observer.disconnect();
         }
       },
-      { threshold: 0.14 }
+      { threshold: 0.28, rootMargin: "0px 0px -40px 0px" }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -104,13 +104,15 @@ export function CampusLifePreview() {
               type="button"
               onClick={() => setLightboxIdx(idx)}
               style={{
-                transitionDelay: revealed ? `${idx * 120}ms` : "0ms",
+                transitionDelay: revealed ? `${idx * 150}ms` : "0ms",
                 transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
               }}
               className={`group relative aspect-[4/3] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-left shadow-2xs transition-all duration-700 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-lg ${
                 revealed
-                  ? "translate-y-0 scale-100 opacity-100"
-                  : "translate-y-7 scale-[0.94] opacity-0"
+                  ? "translate-x-0 translate-y-0 scale-100 opacity-100"
+                  : idx % 2 === 0
+                    ? "-translate-x-3 translate-y-10 scale-[0.9] opacity-0"
+                    : "translate-x-3 translate-y-10 scale-[0.9] opacity-0"
               }`}
             >
               <Image
@@ -171,12 +173,11 @@ export function CampusLifePreview() {
             </div>
 
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-slate-100">
-              <Image
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 src={CAMPUS_HIGHLIGHTS[lightboxIdx].src}
                 alt={CAMPUS_HIGHLIGHTS[lightboxIdx].title}
-                fill
-                sizes="(max-width: 768px) 100vw, 700px"
-                className="object-cover"
+                className="h-full w-full object-cover"
               />
               <button
                 type="button"
