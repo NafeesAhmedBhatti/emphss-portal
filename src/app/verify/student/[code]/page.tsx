@@ -83,7 +83,7 @@ export default async function VerifyStudentPage({
             <p className="text-[10px] font-black tracking-widest text-amber-300 uppercase">
               EMPHSS Bawli • Official ID Verification
             </p>
-            <p className="font-heading truncate text-xs font-extrabold text-white sm:text-sm">
+            <p className="font-heading text-xs leading-snug font-extrabold text-white sm:text-sm">
               English Medium Public Higher Secondary School
             </p>
           </div>

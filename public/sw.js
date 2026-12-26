@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v157 (Clean 1-Row Teacher Nav + Bawli-Only Printables across Certificates, ID Cards & Calendar)
-const SW_VERSION = "emphss-pwa-v157";
-const STATIC_CACHE = "emphss-static-v157";
+// EMPHSS Official PWA & Push Service Worker — Version v158 (Clean Teacher Mobile Bottom Bar + No-Clip QR School Header)
+const SW_VERSION = "emphss-pwa-v158";
+const STATIC_CACHE = "emphss-static-v158";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

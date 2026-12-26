@@ -1628,8 +1628,8 @@ export function TeacherPortalClient({
                           : "hover:bg-slate-100"
                       }`}
                     >
-                      <Search className="h-3.5 w-3.5" />
-                      Student Lookup ({students.length})
+                      <Users className="h-3.5 w-3.5" />
+                      Students ({students.length})
                     </button>
                     <button
                       type="button"
@@ -5087,29 +5087,42 @@ export function TeacherPortalClient({
               }
             );
           } else {
-            navTabs.push(
-              {
-                id: "students",
-                label: "Students",
-                icon: Search,
-                active: activeTab === "students",
-                onClick: () => {
-                  setActiveTab("students");
-                  setMobileMenuOpen(false);
-                },
+            navTabs.push({
+              id: "students",
+              label: "Students",
+              icon: Users,
+              active: activeTab === "students",
+              onClick: () => {
+                setActiveTab("students");
+                setMobileMenuOpen(false);
               },
-              {
-                id: "approvals",
-                label: "Approvals",
-                icon: CheckCircle2,
-                active: activeTab === "approvals",
-                badge: pendingForMyClass.length > 0 ? pendingForMyClass.length : undefined,
+            });
+            if (
+              activeTeacher?.formTeacherClass &&
+              activeTeacher.formTeacherClass !== "None"
+            ) {
+              navTabs.push({
+                id: "attendance",
+                label: "Attend",
+                icon: CalendarCheck2,
+                active: activeTab === "attendance",
                 onClick: () => {
-                  setActiveTab("approvals");
+                  setActiveTab("attendance");
                   setMobileMenuOpen(false);
                 },
-              }
-            );
+              });
+            } else {
+              navTabs.push({
+                id: "homework",
+                label: "Homework",
+                icon: BookOpen,
+                active: activeTab === "homework",
+                onClick: () => {
+                  setActiveTab("homework");
+                  setMobileMenuOpen(false);
+                },
+              });
+            }
             if (showResults) {
               navTabs.push({
                 id: "results",
@@ -5181,9 +5194,12 @@ export function TeacherPortalClient({
                   }`}
                 />
                 <span className="truncate">More</span>
-                {isPrincipalProfile && pendingLeavesCount > 0 && (
+                {((isPrincipalProfile && pendingLeavesCount > 0) ||
+                  (!isPrincipalProfile && pendingForMyClass.length > 0)) && (
                   <span className="absolute top-0.5 right-2 rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
-                    {pendingLeavesCount}
+                    {isPrincipalProfile
+                      ? pendingLeavesCount
+                      : pendingForMyClass.length}
                   </span>
                 )}
               </button>
