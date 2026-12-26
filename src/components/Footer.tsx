@@ -1,5 +1,5 @@
 import Link from "@/components/IntentLink";
-import { ArrowUpRight, Clock, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Clock, Lock, MapPin } from "lucide-react";
 
 export function Footer() {
   return (
@@ -26,7 +26,7 @@ export function Footer() {
               className="mt-2 inline-flex items-center justify-center gap-1 text-xs font-semibold text-slate-600"
             >
               <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-              <span>Bawli, Thana Mandi • View Location &amp; Contact →</span>
+              <span>Bawli, Rajouri • View Location &amp; Contact →</span>
             </Link>
           </div>
 
@@ -44,22 +44,16 @@ export function Footer() {
               Record Office
             </Link>
             <Link href="/student" className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap">
-              My ID Card
+              Student Corner
             </Link>
-            <Link href="/results" className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap">
-              Exam Results
+            <Link href="/admissions" className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap">
+              Admissions
             </Link>
             <Link href="/hall-of-fame" className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap">
               Hall of Fame
             </Link>
-            <Link href="/register" className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap">
-              Student Form
-            </Link>
-            <Link
-              href="/login"
-              className="col-span-2 rounded-xl border border-amber-300/80 bg-amber-50/80 px-3 py-2 text-center font-bold whitespace-nowrap text-[#0F2942] sm:col-span-3"
-            >
-              Staff &amp; Admin
+            <Link href="/school-life" className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-center whitespace-nowrap">
+              School Life
             </Link>
           </div>
         </div>
@@ -93,7 +87,7 @@ export function Footer() {
                 className="inline-flex items-center gap-1.5 font-semibold text-slate-600 transition-colors hover:text-[#0F2942]"
               >
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                <span>Bawli, Saaj, Tehsil Thana Mandi, District Rajouri (J&amp;K)</span>
+                <span>Bawli, District Rajouri, Jammu &amp; Kashmir</span>
               </Link>
               <p className="flex items-center gap-1.5 text-slate-500">
                 <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -129,12 +123,15 @@ export function Footer() {
             </div>
           </div>
 
-          {/* Column 3: Student & Portal */}
+          {/* Column 3: Students & Admissions */}
           <div className="lg:col-span-3">
             <p className="mb-3 text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
-              Student &amp; Staff Portal
+              Students &amp; Admissions
             </p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs font-semibold text-slate-600 sm:text-sm">
+              <Link href="/admissions" className="hover:text-[#0F2942] transition-colors">
+                Admissions
+              </Link>
               <Link href="/student" className="hover:text-[#0F2942] transition-colors">
                 Student Corner
               </Link>
@@ -148,28 +145,29 @@ export function Footer() {
                 Student Form
               </Link>
             </div>
-            <Link
-              href="/login"
-              className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] transition-colors hover:border-amber-400 hover:bg-amber-100 sm:w-auto"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
-              <span>Staff &amp; Admin Portal</span>
-            </Link>
           </div>
         </div>
 
-        {/* Bottom Copyright & Developer Bar (with right clearance for floating AI button) */}
-        <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-5 sm:flex-row lg:mt-8 lg:pr-36">
+        {/* Bottom Copyright, Subtle Staff Login & Developer Bar */}
+        <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-5 sm:flex-row lg:mt-8">
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-500 sm:justify-start sm:text-xs">
             <span>
               © {new Date().getFullYear()} EMPHSS Bawli. Official Digital School Portal.
             </span>
-            <span className="hidden text-slate-300 sm:inline">•</span>
+            <span className="text-slate-300">•</span>
             <Link
               href="/privacy-policy"
               className="font-semibold text-[#0F2942] underline-offset-2 hover:underline"
             >
               Privacy Policy
+            </Link>
+            <span className="text-slate-300">•</span>
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1 font-medium text-slate-400 transition-colors hover:text-[#0F2942]"
+            >
+              <Lock className="h-3 w-3" />
+              <span>Staff Login</span>
             </Link>
           </div>
 

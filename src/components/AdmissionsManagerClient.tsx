@@ -770,28 +770,39 @@ export function AdmissionsManagerClient({
         </div>
       ) : (
         <>
-      {/* Filter & Search Bar — Crisp Evenly-Spaced Single-Row Buttons */}
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center justify-between gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1 sm:justify-start">
+      {/* Filter & Search Bar — Zero Horizontal Scroll on Mobile (Clean 4-Col Equal Grid!) */}
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-2.5 sm:flex-row sm:items-center sm:justify-between sm:p-3">
+        <div className="grid w-full grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 sm:w-auto">
           {(
             [
-              { key: "ALL", label: `All (${counts.total})` },
-              { key: "New", label: `Pending (${counts.pending})` },
-              { key: "Approved", label: `Approved (${counts.approved})` },
-              { key: "Rejected", label: `Rejected (${counts.rejected})` },
+              { key: "ALL", label: "All", count: counts.total },
+              { key: "New", label: "Pending", count: counts.pending },
+              { key: "Approved", label: "Approved", count: counts.approved },
+              { key: "Rejected", label: "Rejected", count: counts.rejected },
             ] as const
           ).map((tab) => (
             <button
               key={tab.key}
               type="button"
               onClick={() => setStatusFilter(tab.key)}
-              className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-center text-[11px] sm:px-3 sm:text-xs font-extrabold transition-colors ${
+              className={`flex min-w-0 flex-col items-center justify-center rounded-lg px-1 py-1.5 text-center transition-all sm:flex-row sm:gap-1.5 sm:px-3 ${
                 statusFilter === tab.key
-                  ? "bg-[#0F2942] text-amber-300"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                  : "text-slate-600 hover:bg-white/70 hover:text-[#0F2942]"
               }`}
             >
-              {tab.label}
+              <span className="truncate text-[10.5px] leading-tight font-extrabold sm:text-xs">
+                {tab.label}
+              </span>
+              <span
+                className={`mt-0.5 rounded-full px-1.5 py-0.2 text-[9.5px] font-extrabold sm:mt-0 sm:text-[10.5px] ${
+                  statusFilter === tab.key
+                    ? "bg-amber-400/20 text-amber-200"
+                    : "bg-slate-200/80 text-slate-600"
+                }`}
+              >
+                {tab.count}
+              </span>
             </button>
           ))}
         </div>
@@ -822,11 +833,8 @@ export function AdmissionsManagerClient({
             No Admission Enquiries Yet
           </h3>
           <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
-            {admissionsOpen
-              ? "New admission forms submitted by parents will appear right here for approval."
-              : canShowToggle
-              ? "Admissions are currently CLOSED. Click 'Open Admissions' above whenever you are ready to accept new forms."
-              : "Admissions are currently CLOSED by the school administration."}
+            Online admission &amp; campus enquiries submitted by parents will
+            appear right here for review and follow-up.
           </p>
         </div>
       ) : (
@@ -838,38 +846,45 @@ export function AdmissionsManagerClient({
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 uppercase">
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center rounded-md bg-amber-50 border border-amber-200/70 px-2 py-0.5 text-[10px] font-extrabold text-amber-900 uppercase">
                       {item.enquiryNo} • {item.sessionYear}
                     </span>
-                    <h2 className="font-heading mt-1 text-base font-extrabold text-[#0F2942]">
+                    <h2 className="font-heading mt-1.5 truncate text-base font-extrabold text-[#0F2942]">
                       {item.studentName}
                     </h2>
                     <p className="text-xs font-medium text-slate-600">
-                      S/o {item.fatherName} •{" "}
+                      S/o / D/o {item.fatherName} •{" "}
                       <strong className="text-[#0F2942]">
-                        Class {item.applyingClass}
+                        {item.applyingClass.startsWith("Class ") ||
+                        item.applyingClass === "Nursery" ||
+                        item.applyingClass === "LKG" ||
+                        item.applyingClass === "UKG"
+                          ? item.applyingClass
+                          : `Class ${item.applyingClass}`}
                       </strong>
                     </p>
                   </div>
-                  <span
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${
-                      item.status === "Approved"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : item.status === "Rejected"
-                        ? "bg-rose-100 text-rose-800"
-                        : "bg-amber-100 text-amber-900"
-                    }`}
-                  >
-                    {item.status === "Approved" ? (
-                      <CheckCircle2 className="h-3 w-3" />
-                    ) : item.status === "Rejected" ? (
-                      <XCircle className="h-3 w-3" />
-                    ) : (
-                      <Clock className="h-3 w-3" />
-                    )}
-                    {item.status}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${
+                        item.status === "Approved"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : item.status === "Rejected"
+                          ? "bg-rose-100 text-rose-800"
+                          : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {item.status === "Approved" ? (
+                        <CheckCircle2 className="h-3 w-3" />
+                      ) : item.status === "Rejected" ? (
+                        <XCircle className="h-3 w-3" />
+                      ) : (
+                        <Clock className="h-3 w-3" />
+                      )}
+                      {item.status}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="mt-3 space-y-1.5 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-xs text-slate-700">
@@ -967,46 +982,61 @@ export function AdmissionsManagerClient({
                   </div>
                 </form>
               ) : (
-                <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs">
-                  {item.status !== "Approved" && (
-                    <button
-                      type="button"
-                      disabled={actingId === item.id}
-                      onClick={() => void handleStatusChange(item.id, "Approved")}
-                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>Approve</span>
-                    </button>
-                  )}
-                  {item.status !== "Rejected" && (
-                    <button
-                      type="button"
-                      disabled={actingId === item.id}
-                      onClick={() => void handleStatusChange(item.id, "Rejected")}
-                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
-                    >
-                      <XCircle className="h-3.5 w-3.5" />
-                      <span>Reject</span>
-                    </button>
-                  )}
+                <div className="mt-3.5 space-y-2 border-t border-slate-100 pt-3">
+                  {/* Primary Decision Row — Clean Equal-Width Buttons */}
+                  <div
+                    className={`grid gap-2 ${
+                      item.status !== "Approved" && item.status !== "Rejected"
+                        ? "grid-cols-2"
+                        : "grid-cols-1"
+                    }`}
+                  >
+                    {item.status !== "Approved" && (
+                      <button
+                        type="button"
+                        disabled={actingId === item.id}
+                        onClick={() =>
+                          void handleStatusChange(item.id, "Approved")
+                        }
+                        className="inline-flex h-9.5 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-extrabold text-white shadow-2xs transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>Approve</span>
+                      </button>
+                    )}
+                    {item.status !== "Rejected" && (
+                      <button
+                        type="button"
+                        disabled={actingId === item.id}
+                        onClick={() =>
+                          void handleStatusChange(item.id, "Rejected")
+                        }
+                        className="inline-flex h-9.5 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-extrabold text-rose-700 transition hover:bg-rose-100 active:scale-[0.98] disabled:opacity-50"
+                      >
+                        <XCircle className="h-3.5 w-3.5 shrink-0" />
+                        <span>Reject</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Secondary Utility Row — Clean Even 2-Col Edit & Delete (Zero Awkward Wrapping!) */}
                   {actor?.canEdit && (
-                    <div className="ml-auto flex items-center gap-1.5">
+                    <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => startEdit(item)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 font-bold text-[#0F2942] hover:bg-slate-50"
+                        className="inline-flex h-8.5 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-[11.5px] font-bold text-[#0F2942] transition hover:border-[#0F2942]/30 hover:bg-white active:scale-[0.98]"
                       >
-                        <Edit3 className="h-3.5 w-3.5" />
-                        <span>Edit</span>
+                        <Edit3 className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                        <span>Edit Details</span>
                       </button>
                       <button
                         type="button"
                         disabled={actingId === item.id}
                         onClick={() => void handleDelete(item)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-2 font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                        className="inline-flex h-8.5 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-[11.5px] font-bold text-rose-600 transition hover:border-rose-200 hover:bg-rose-50 active:scale-[0.98] disabled:opacity-50"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5 shrink-0" />
                         <span>Delete</span>
                       </button>
                     </div>

@@ -12,7 +12,6 @@ import {
   LogOut,
   MapPin,
   Menu,
-  ShieldCheck,
   Trophy,
   UserCheck,
   UserPlus,
@@ -37,7 +36,7 @@ interface ActiveStudentBadge {
 const DESKTOP_LINKS = [
   { href: "/", label: "Home" },
   { href: "/about", label: "About", matchAlso: ["/principal"] },
-  { href: "/admissions", label: "Admissions", matchAlso: ["/register"] },
+  { href: "/school-life", label: "School Life" },
   { href: "/student", label: "Student Corner", matchAlso: ["/results"] },
   { href: "/#notices", label: "Notices" },
   { href: "/hall-of-fame", label: "Hall of Fame" },
@@ -180,10 +179,8 @@ export function Navbar() {
     setOpen(false);
   }
 
-  const isPortalActive =
-    pathname === "/login" ||
-    pathname.startsWith("/teacher") ||
-    pathname.startsWith("/admin");
+  const isAdmissionsActive =
+    pathname === "/admissions" || pathname === "/register";
 
   return (
     <>
@@ -246,19 +243,19 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* Right Action Cluster (Desktop) */}
+          {/* Right Action Cluster (Desktop — Family/Admissions CTA, No Faculty Portal) */}
           <div className="hidden shrink-0 items-center gap-2 lg:flex">
             {activeStudent && <NotificationBellButton variant="light" />}
             <Link
-              href="/login"
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[13px] font-bold whitespace-nowrap transition-all active:scale-[0.98] ${
-                isPortalActive
+              href="/admissions"
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-extrabold whitespace-nowrap transition-all active:scale-[0.98] ${
+                isAdmissionsActive
                   ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "bg-[#0F2942] text-white shadow-xs hover:bg-[#163B5E]"
+                  : "bg-[#0F2942] text-amber-300 shadow-xs hover:bg-[#163B5E]"
               }`}
             >
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-              <span>Faculty Portal</span>
+              <GraduationCap className="h-4 w-4 shrink-0 text-amber-400" />
+              <span>Admissions</span>
             </Link>
           </div>
 
@@ -341,12 +338,12 @@ export function Navbar() {
 
               <div className="space-y-2 border-t border-slate-100 pt-2.5">
                 <Link
-                  href="/login"
+                  href="/admissions"
                   onClick={() => setOpen(false)}
-                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 text-[13px] font-bold text-white shadow-xs transition-colors hover:bg-[#163B5E] active:scale-[0.99]"
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 text-[13px] font-extrabold text-amber-300 shadow-xs transition-colors hover:bg-[#163B5E] active:scale-[0.99]"
                 >
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
-                  <span>Faculty &amp; Staff Portal</span>
+                  <GraduationCap className="h-4 w-4 shrink-0 text-amber-400" />
+                  <span>Admissions &amp; Enquiry</span>
                 </Link>
 
                 {activeStudent && (
