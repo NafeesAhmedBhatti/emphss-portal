@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import * as webpush from "web-push";
 import { prisma } from "@/lib/prisma";
 
@@ -43,7 +44,7 @@ export interface CreateAndPushAlertInput {
   linkUrl?: string;
 }
 
-export async function createNotificationAndDispatchPush(
+async function runCreateNotificationAndDispatchPush(
   input: CreateAndPushAlertInput
 ) {
   const cleanTargetValue = (input.targetValue || "").trim().toUpperCase();
@@ -62,7 +63,7 @@ export async function createNotificationAndDispatchPush(
     },
   });
 
-  // MUST await Web Push dispatch on Vercel Serverless before returning HTTP response
+  // MUST await Web Push dispatch on Vercel Serverless before lambda exits
   try {
     await dispatchWebPushForNotification({
       id: notification.id,
@@ -77,6 +78,29 @@ export async function createNotificationAndDispatchPush(
   }
 
   return notification;
+}
+
+/**
+ * Creates a DB portal notification and dispatches Web Push.
+ * Automatically registers the promise with Next.js `after()` so even
+ * fire-and-forget callers across all API routes finish reliably on Vercel Serverless!
+ */
+export function createNotificationAndDispatchPush(
+  input: CreateAndPushAlertInput
+) {
+  const task = runCreateNotificationAndDispatchPush(input);
+  try {
+    after(async () => {
+      try {
+        await task;
+      } catch (err) {
+        console.error("Background notification dispatch error:", err);
+      }
+    });
+  } catch {
+    // Safe fallback outside Next.js request context (e.g. CLI scripts / unit tests)
+  }
+  return task;
 }
 
 async function dispatchWebPushForNotification(item: {

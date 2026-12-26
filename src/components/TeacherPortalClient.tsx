@@ -2639,15 +2639,15 @@ export function TeacherPortalClient({
                         <button
                           type="button"
                           onClick={() => setShowIdCardModal(true)}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-300/40 bg-white/12 px-3.5 py-2.5 text-xs font-extrabold text-amber-200 shadow-sm transition-colors hover:bg-white/20 lg:flex-initial"
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-300/40 bg-white/12 px-3 py-2.5 text-xs font-extrabold whitespace-nowrap text-amber-200 shadow-sm transition-colors hover:bg-white/20 sm:px-3.5 lg:flex-initial"
                         >
-                          <CreditCard className="h-3.5 w-3.5" />
+                          <CreditCard className="h-3.5 w-3.5 shrink-0" />
                           <span>My ID Card</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => startEdit(activeTeacher)}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 lg:flex-initial"
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2.5 text-xs font-extrabold whitespace-nowrap text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:px-3.5 lg:flex-initial"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           <span>Edit Profile</span>

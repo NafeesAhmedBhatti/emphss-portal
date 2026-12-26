@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v158 (Clean Teacher Mobile Bottom Bar + No-Clip QR School Header)
-const SW_VERSION = "emphss-pwa-v158";
-const STATIC_CACHE = "emphss-static-v158";
+// EMPHSS Official PWA & Push Service Worker — Version v159 (Vercel-Safe after() Push Reliability for All 28 Notification Triggers + Mobile Hero Button Polish)
+const SW_VERSION = "emphss-pwa-v159";
+const STATIC_CACHE = "emphss-static-v159";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
