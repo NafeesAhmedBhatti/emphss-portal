@@ -33,6 +33,41 @@ function isPrincipalCard(card: IdCardData): boolean {
   );
 }
 
+function cleanPrimarySubject(raw: string, isNonTeaching: boolean): string {
+  const first = raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)[0] || "";
+  if (!first) return "";
+  if (
+    isNonTeaching ||
+    /institutional\s+leadership|school\s+office|administration|general\s+faculty|all\s+wings|awaiting/i.test(
+      first
+    )
+  ) {
+    return "";
+  }
+  return first;
+}
+
+function formatTeacherRoleTitle(
+  principal: boolean,
+  designation: string,
+  primarySubject: string
+): string {
+  if (principal) return "Principal";
+  const isSpecialOffice =
+    /accountant|fee|record|office|admin|driver|peon|clerk|vice\s*principal|coordinator/i.test(
+      designation
+    );
+  if (!isSpecialOffice && primarySubject) {
+    const clean = primarySubject.trim();
+    if (/teacher|faculty|lecturer|instructor/i.test(clean)) return clean;
+    return `${clean} Teacher`;
+  }
+  return designation || "Teaching Faculty";
+}
+
 function extractTeacherDetails(card: IdCardData) {
   const findVal = (pattern: RegExp) =>
     card.fields.find((f) => pattern.test(f.label))?.value?.trim() || "";
@@ -42,6 +77,18 @@ function extractTeacherDetails(card: IdCardData) {
     findVal(/designation|role/i) ||
     card.sessionOrRole ||
     (principal ? "Principal" : "Teaching Faculty");
+  const isNonTeaching =
+    principal ||
+    /accountant|fee|record|office|admin|driver|peon|clerk/i.test(designation);
+  const primarySubject = cleanPrimarySubject(
+    findVal(/primary\s*subject|subject/i),
+    isNonTeaching
+  );
+  const roleTitle = formatTeacherRoleTitle(
+    principal,
+    designation,
+    primarySubject
+  );
   const qualification =
     findVal(/qualification/i) || card.primaryBadge || "Faculty";
   const fatherName = findVal(/father/i) || "—";
@@ -51,6 +98,8 @@ function extractTeacherDetails(card: IdCardData) {
   return {
     principal,
     designation,
+    primarySubject,
+    roleTitle,
     qualification,
     fatherName,
     mobile,
@@ -110,7 +159,8 @@ function buildQrPayload(card: IdCardData): string {
         : "EMPHSS BAWLI • FACULTY ID",
       `ID: ${card.idNumber}`,
       `Name: ${card.name}`,
-      `Designation: ${td.designation}`,
+      `Designation: ${td.roleTitle}`,
+      ...(td.primarySubject ? [`Primary Subject: ${td.primarySubject}`] : []),
       `Qualification: ${td.qualification}`,
       ...(td.fatherName && td.fatherName !== "—"
         ? [`Father's Name: ${td.fatherName}`]
@@ -444,51 +494,58 @@ function drawFrontSide(
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    // Solid Brushed Gold Designation Ribbon below Portrait (Deep Navy Text for Crisp Print!)
-    const pillGrad = ctx.createLinearGradient(30, 424, 244, 466);
+    // Solid Brushed Gold VIP Title Ribbon below Portrait (2-line smart stack for crisp 360 DPI print!)
+    const ribbonFullText = principal
+      ? "★  PRINCIPAL"
+      : td.roleTitle.toUpperCase();
+    const shouldStackSubject =
+      !principal && Boolean(td.primarySubject) && ribbonFullText.length > 16;
+    const ribbonH = shouldStackSubject ? 50 : 42;
+    const pillGrad = ctx.createLinearGradient(30, 422, 244, 422 + ribbonH);
     pillGrad.addColorStop(0, "#F59E0B");
-    pillGrad.addColorStop(0.5, "#FCD34D");
+    pillGrad.addColorStop(0.5, "#FDE047");
     pillGrad.addColorStop(1, "#F59E0B");
-    drawRoundedRectPath(ctx, 30, 424, 214, 42, 12);
+    drawRoundedRectPath(ctx, 30, 422, 214, ribbonH, 12);
     ctx.fillStyle = pillGrad;
     ctx.fill();
+    ctx.strokeStyle = "#FEF3C7";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
 
     ctx.save();
     ctx.textAlign = "center";
     ctx.fillStyle = "#061526";
-    ctx.font = fitFontSize(
-      ctx,
-      principal ? "★  PRINCIPAL" : td.designation.toUpperCase(),
-      196,
-      15.5,
-      11.5,
-      "900"
-    );
-    ctx.fillText(
-      principal ? "★  PRINCIPAL" : td.designation.toUpperCase(),
-      137,
-      450
-    );
+    if (shouldStackSubject) {
+      const subjUpper = td.primarySubject.toUpperCase();
+      ctx.font = fitFontSize(ctx, subjUpper, 196, 14, 10.5, "900");
+      ctx.fillText(subjUpper, 137, 444);
+      ctx.font =
+        '900 10.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText("★  SUBJECT TEACHER", 137, 462);
+    } else {
+      ctx.font = fitFontSize(ctx, ribbonFullText, 196, 15, 11, "900");
+      ctx.fillText(ribbonFullText, 137, 449);
+    }
 
     // Luminous Champagne Gold Qualification below Ribbon
     ctx.fillStyle = "#FDE68A";
     ctx.font = fitFontSize(
       ctx,
-      (card.primaryBadge || "FACULTY").toUpperCase(),
+      td.qualification.toUpperCase(),
       210,
       15.5,
       11.5,
       "800"
     );
     ctx.fillText(
-      (card.primaryBadge || "FACULTY").toUpperCase(),
+      td.qualification.toUpperCase(),
       137,
-      494
+      shouldStackSubject ? 498 : 492
     );
     ctx.restore();
 
     // Subtle Gold Vertical Hairline separating Portrait from Executive Dossier
-    ctx.fillStyle = "rgba(251, 191, 36, 0.32)";
+    ctx.fillStyle = "rgba(251, 191, 36, 0.36)";
     ctx.fillRect(268, 156, 1.5, 354);
 
     // Right Executive Dossier (Pure White #FFFFFF + Luminous Gold #FCD34D on Full Royal Navy)
@@ -497,13 +554,14 @@ function drawFrontSide(
 
     ctx.fillStyle = "#FBBF24";
     ctx.font =
-      '900 12.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+      '900 13px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
     ctx.fillText(
       principal
         ? "★  HEAD OF INSTITUTION  •  PRINCIPAL"
-        : `★  ${td.designation.toUpperCase()}  •  EMPHSS BAWLI`,
+        : `★  ${td.roleTitle.toUpperCase()}  •  EMPHSS BAWLI`,
       rx,
-      172
+      172,
+      rMaxW
     );
 
     ctx.fillStyle = "#FFFFFF";
@@ -525,16 +583,23 @@ function drawFrontSide(
     ctx.fillStyle = nameRule;
     ctx.fillRect(rx, 227, rMaxW, 2.5);
 
-    // Row 1: Two Permanent Executive Columns (Staff ID Code | Qualification)
+    // Row 1: Two Permanent Executive Columns (Primary Subject or Designation | Qualification)
     ctx.fillStyle = "#FBBF24";
     ctx.fillRect(rx, 248, 4, 52);
     ctx.fillStyle = "#FDE68A";
     ctx.font =
       '800 12px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    ctx.fillText("STAFF ID CODE", rx + 14, 265);
+    ctx.fillText(
+      td.primarySubject ? "PRIMARY SUBJECT" : "DESIGNATION",
+      rx + 14,
+      265
+    );
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = fitFontSize(ctx, card.idNumber, 286, 22, 15.5, "900");
-    ctx.fillText(card.idNumber, rx + 14, 294);
+    const row1LeftVal = (
+      td.primarySubject || td.designation
+    ).toUpperCase();
+    ctx.font = fitFontSize(ctx, row1LeftVal, 286, 21.5, 14.5, "900");
+    ctx.fillText(row1LeftVal, rx + 14, 294);
 
     ctx.fillStyle = "#FBBF24";
     ctx.fillRect(618, 248, 4, 52);
@@ -1049,14 +1114,14 @@ function drawBackSide(
     ctx.fillStyle = "#FFFFFF";
     ctx.font = fitFontSize(
       ctx,
-      `${card.name.toUpperCase()}  •  ${td.designation.toUpperCase()}`,
+      `${card.name.toUpperCase()}  •  ${td.roleTitle.toUpperCase()}`,
       rMaxW,
       20.5,
       14.5,
       "900"
     );
     ctx.fillText(
-      `${card.name.toUpperCase()}  •  ${td.designation.toUpperCase()}`,
+      `${card.name.toUpperCase()}  •  ${td.roleTitle.toUpperCase()}`,
       rx,
       142,
       rMaxW
@@ -1681,11 +1746,28 @@ export function IdCardPreview({
                       {card.name}
                     </h4>
 
-                    <div className="mt-1.5 inline-flex items-center justify-center rounded-lg bg-gradient-to-r from-amber-500 via-amber-300 to-amber-500 px-2.5 py-1 text-[10.5px] font-black tracking-wide text-[#061526] uppercase shadow-xs sm:mt-0 sm:w-full">
-                      {principal ? "★ PRINCIPAL" : teacherDetails.designation}
+                    <div className="mt-1.5 inline-flex flex-col items-center justify-center rounded-lg border border-amber-100/80 bg-gradient-to-r from-amber-500 via-yellow-300 to-amber-500 px-2.5 py-1.5 text-center leading-tight text-[#061526] shadow-sm sm:mt-0 sm:w-full">
+                      {principal ? (
+                        <span className="text-[10.5px] font-black tracking-wide uppercase">
+                          ★ PRINCIPAL
+                        </span>
+                      ) : teacherDetails.primarySubject ? (
+                        <>
+                          <span className="text-[10.5px] font-black tracking-wide uppercase">
+                            {teacherDetails.primarySubject}
+                          </span>
+                          <span className="text-[8.5px] font-black tracking-widest uppercase opacity-90">
+                            ★ Teacher
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-[10.5px] font-black tracking-wide uppercase">
+                          {teacherDetails.roleTitle}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1.5 text-[11px] font-extrabold text-amber-200 uppercase">
-                      {card.primaryBadge}
+                      {teacherDetails.qualification}
                     </p>
                   </div>
                 </div>
@@ -1696,7 +1778,7 @@ export function IdCardPreview({
                     <p className="text-[10px] font-black tracking-widest text-amber-300 uppercase">
                       {principal
                         ? "★ Head of Institution • Principal"
-                        : `★ ${teacherDetails.designation} • EMPHSS Bawli`}
+                        : `★ ${teacherDetails.roleTitle} • EMPHSS Bawli`}
                     </p>
                     <h4 className="font-heading mt-0.5 text-2xl leading-tight font-black tracking-tight text-white uppercase">
                       {card.name}
@@ -1705,14 +1787,17 @@ export function IdCardPreview({
                   </div>
 
                   <div className="divide-y divide-white/15 text-xs sm:mt-1">
-                    {/* Row 1: Staff ID Code | Qualification (Permanent Year-Proof Fields) */}
+                    {/* Row 1: Primary Subject (or Designation) | Qualification (Permanent Year-Proof Fields) */}
                     <div className="grid grid-cols-2 gap-3 py-2.5">
                       <div className="border-l-[3px] border-amber-400 pl-2.5">
                         <p className="text-[9.5px] font-extrabold tracking-wider text-amber-200 uppercase">
-                          Staff ID Code
+                          {teacherDetails.primarySubject
+                            ? "Primary Subject"
+                            : "Designation"}
                         </p>
-                        <p className="mt-0.5 text-xs font-black text-white sm:text-sm">
-                          {card.idNumber}
+                        <p className="mt-0.5 text-xs font-black text-white uppercase sm:text-sm">
+                          {teacherDetails.primarySubject ||
+                            teacherDetails.designation}
                         </p>
                       </div>
                       <div className="border-l-[3px] border-amber-400 pl-2.5">
@@ -2031,7 +2116,7 @@ export function IdCardPreview({
                       Faculty Cardholder Summary
                     </p>
                     <p className="font-heading mt-0.5 text-sm font-black text-white uppercase sm:text-base">
-                      {card.name} • {teacherDetails.designation}
+                      {card.name} • {teacherDetails.roleTitle}
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-amber-200">
                       Qualification: {card.primaryBadge} • Mobile:{" "}

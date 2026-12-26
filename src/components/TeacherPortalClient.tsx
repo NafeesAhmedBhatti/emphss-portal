@@ -224,6 +224,7 @@ const TEACHER_SUBJECT_SUGGESTIONS = [
   "Urdu",
   "Hindi",
   "Arabic",
+  "Computer Science",
   "Computer",
   "Physical Education",
   "Physics",
@@ -3086,6 +3087,14 @@ export function TeacherPortalClient({
                             value: activeTeacher.roleSummary || "Teaching Faculty",
                           },
                           {
+                            label: "Primary Subject",
+                            value:
+                              activeTeacher.subjects
+                                ?.split(",")
+                                .map((s) => s.trim())
+                                .filter(Boolean)[0] || "",
+                          },
+                          {
                             label: "Qualification",
                             value: activeTeacher.qualification || "Faculty",
                           },
@@ -3628,7 +3637,9 @@ export function TeacherPortalClient({
                       onChange={v=>{if(i&&!list[0])return; list[i]=v;setForm(prev=>({...prev,subjects:list.slice(0,2).filter(Boolean).join(", ")}))}}/>
                     </div>
                   })}
-                  <p className="text-xs text-slate-600 sm:col-span-2">Choose your main subject first. Classes can be updated after allocation. Changing preferences replaces the previous subject list.</p>
+                  <p className="text-xs text-slate-600 sm:col-span-2">
+                    Your <strong>Primary Subject</strong> appears officially on your VIP Faculty ID Card (e.g., <em>Computer Science Teacher</em>). Secondary subject is used for school timetable only.
+                  </p>
                 </div>
                 <TeachingFields key={editingId || "new"} id={editingId} classes={form.selectedClasses} onChange={setMapping}/>
                 {!editingId && hasPendingPin ? (
@@ -4775,6 +4786,14 @@ export function TeacherPortalClient({
                     : idCardTeacher.roleSummary,
                 fields: [
                   { label: "Designation", value: idCardTeacher.roleSummary },
+                  {
+                    label: "Primary Subject",
+                    value:
+                      idCardTeacher.subjects
+                        ?.split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean)[0] || "",
+                  },
                   {
                     label: "Qualification",
                     value: idCardTeacher.qualification || "Faculty",

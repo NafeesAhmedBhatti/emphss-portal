@@ -966,6 +966,14 @@ export function AdminTeachersClient({
                     value: idCardTeacher.roleSummary || "Teaching Faculty",
                   },
                   {
+                    label: "Primary Subject",
+                    value:
+                      idCardTeacher.subjects
+                        ?.split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean)[0] || "",
+                  },
+                  {
                     label: "Qualification",
                     value: idCardTeacher.qualification || "Faculty",
                   },

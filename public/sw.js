@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v153 (Year-Proof Teacher ID Card + Reliable Vercel Attendance/3-Day Absent Notifications + Cross-Module Sync)
-const SW_VERSION = "emphss-pwa-v153";
-const STATIC_CACHE = "emphss-static-v153";
+// EMPHSS Official PWA & Push Service Worker — Version v154 (VIP Teacher ID Card with Primary Subject Title & Print-Crisp Gold Badge)
+const SW_VERSION = "emphss-pwa-v154";
+const STATIC_CACHE = "emphss-static-v154";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
