@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v156 (Mobile-First Executive Digital Pass Redesign for Teacher & Student QR Verification)
-const SW_VERSION = "emphss-pwa-v156";
-const STATIC_CACHE = "emphss-static-v156";
+// EMPHSS Official PWA & Push Service Worker — Version v157 (Clean 1-Row Teacher Nav + Bawli-Only Printables across Certificates, ID Cards & Calendar)
+const SW_VERSION = "emphss-pwa-v157";
+const STATIC_CACHE = "emphss-static-v157";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

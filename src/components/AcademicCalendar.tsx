@@ -157,7 +157,7 @@ function PrintHeader({ title,year }: { title: string;year:number }) {
       />
       <div>
         <h1>English Medium Public Higher Secondary School</h1>
-        <p>Bawli, Saaj, Thana Mandi, Rajouri (J&amp;K) • Recognised &amp; Affiliated with JKBOSE</p>
+        <p>Bawli • Recognised &amp; Affiliated with JKBOSE</p>
         <div className="academic-publication">
           <strong>{title}</strong>
           <span>Session {year}–{String(year+1).slice(-2)}</span>
@@ -306,7 +306,7 @@ function PrintCalendar({ data,year }: { data: Schedule;year:number }) {
           ))}
         </div>
         <footer>
-          <b>EMPHSS · Bawli (Rajouri)</b>
+          <b>EMPHSS · Bawli</b>
           <span>
             Saturday is a working day. School remains closed on Sundays.
           </span>

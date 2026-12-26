@@ -160,7 +160,7 @@ export function StudentCertificateModal({
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "600 20px Arial, sans-serif";
       ctx.fillText(
-        "Bawli, Saaj, Tehsil Thana Mandi, District Rajouri (J&K) • Affiliated with JKBOSE",
+        "Bawli • Affiliated with JKBOSE",
         706,
         176,
         860
@@ -302,7 +302,7 @@ export function StudentCertificateModal({
       const bodyParagraphs =
         certType === "bonafide"
           ? [
-              `This is to certify that ${student.studentName}, ${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName}, resident of ${student.address || "Bawli, Thana Mandi, Rajouri (J&K)"}, is a bonafide regular student of English Medium Public Higher Secondary School, Bawli, studying in ${formattedClass} during the academic session ${student.academicYear || "2026-27"}.`,
+              `This is to certify that ${student.studentName}, ${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName}, resident of ${student.address || "Bawli"}, is a bonafide regular student of English Medium Public Higher Secondary School, Bawli, studying in ${formattedClass} during the academic session ${student.academicYear || "2026-27"}.`,
               `As per the official school admission register, ${pronoun.hisHer.toLowerCase()} Date of Birth is ${formatDobDisplay(student.dateOfBirth)}.`,
               `This Bonafide Certificate is issued on request for: ${purpose || "Official / Scholarship Purpose"}.`,
             ]
@@ -328,7 +328,7 @@ export function StudentCertificateModal({
                       `Nothing is pending against the student in the Accounts Section. Issued for: ${purpose || "Official Clearance"}.`,
                     ]
                   : [
-                      `This is to certify that ${student.studentName}, ${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName}, resident of ${student.address || "Bawli, Thana Mandi, Rajouri (J&K)"}, has been a bonafide student of ${formattedClass} at English Medium Public Higher Secondary School, Bawli during session ${student.academicYear || "2026-27"}.`,
+                      `This is to certify that ${student.studentName}, ${pronoun.sonDaughter} Mr. ${student.fatherName} and Mrs. ${student.motherName}, resident of ${student.address || "Bawli"}, has been a bonafide student of ${formattedClass} at English Medium Public Higher Secondary School, Bawli during session ${student.academicYear || "2026-27"}.`,
                       `During ${pronoun.hisHer.toLowerCase()} stay in this institution, ${pronoun.hisHer.toLowerCase()} conduct, discipline, and moral character have been found to be GOOD and satisfactory.`,
                       `We wish ${pronoun.hisHer.toLowerCase()} every success in all future endeavours.`,
                     ];
@@ -371,7 +371,7 @@ export function StudentCertificateModal({
       ctx.fillText("Record Section / Office Seal", 96, 1556);
       ctx.font = "400 17px Arial, sans-serif";
       ctx.fillStyle = "#64748B";
-      ctx.fillText("EMPHSS Bawli (Saaj), Rajouri", 96, 1586);
+      ctx.fillText("EMPHSS Bawli", 96, 1586);
 
       ctx.fillStyle = "#0F2942";
       ctx.font = "bold 21px Arial, sans-serif";
@@ -437,7 +437,7 @@ export function StudentCertificateModal({
     const paragraphs =
       certType === "bonafide"
         ? [
-            `This is to certify that <strong>${esc(student.studentName)}</strong>, ${pronoun.sonDaughter} Mr. <strong>${esc(student.fatherName)}</strong> and Mrs. <strong>${esc(student.motherName)}</strong>, resident of <strong>${esc(student.address || "Bawli, Thana Mandi, Rajouri (J&K)")}</strong>, is a bonafide regular student of English Medium Public Higher Secondary School, Bawli, studying in <strong>${esc(formattedClass)}</strong> during the academic session <strong>${esc(student.academicYear || "2026-27")}</strong>.`,
+            `This is to certify that <strong>${esc(student.studentName)}</strong>, ${pronoun.sonDaughter} Mr. <strong>${esc(student.fatherName)}</strong> and Mrs. <strong>${esc(student.motherName)}</strong>, resident of <strong>${esc(student.address || "Bawli")}</strong>, is a bonafide regular student of English Medium Public Higher Secondary School, Bawli, studying in <strong>${esc(formattedClass)}</strong> during the academic session <strong>${esc(student.academicYear || "2026-27")}</strong>.`,
             `As per the official school admission register, ${pronoun.hisHer.toLowerCase()} Date of Birth is <strong>${esc(formatDobDisplay(student.dateOfBirth))}</strong>.`,
             `This Bonafide Certificate is issued on request for: <strong>${esc(purpose || "Official / Scholarship Purpose")}</strong>.`,
           ]
@@ -463,7 +463,7 @@ export function StudentCertificateModal({
                     `Nothing is pending against the student in the Accounts Section. Issued for: <strong>${esc(purpose || "Official Clearance")}</strong>.`,
                   ]
                 : [
-                    `This is to certify that <strong>${esc(student.studentName)}</strong>, ${pronoun.sonDaughter} Mr. <strong>${esc(student.fatherName)}</strong> and Mrs. <strong>${esc(student.motherName)}</strong>, resident of <strong>${esc(student.address || "Bawli, Thana Mandi, Rajouri (J&K)")}</strong>, has been a bonafide student of <strong>${esc(formattedClass)}</strong> at English Medium Public Higher Secondary School, Bawli during session <strong>${esc(student.academicYear || "2026-27")}</strong>.`,
+                    `This is to certify that <strong>${esc(student.studentName)}</strong>, ${pronoun.sonDaughter} Mr. <strong>${esc(student.fatherName)}</strong> and Mrs. <strong>${esc(student.motherName)}</strong>, resident of <strong>${esc(student.address || "Bawli")}</strong>, has been a bonafide student of <strong>${esc(formattedClass)}</strong> at English Medium Public Higher Secondary School, Bawli during session <strong>${esc(student.academicYear || "2026-27")}</strong>.`,
                     `During ${pronoun.hisHer.toLowerCase()} stay in this institution, ${pronoun.hisHer.toLowerCase()} conduct, discipline, and moral character have been found to be <strong>GOOD</strong> and satisfactory.`,
                     `We wish ${pronoun.hisHer.toLowerCase()} every success in all future endeavours.`,
                   ];
@@ -572,7 +572,7 @@ export function StudentCertificateModal({
         <img src="${logoUrl}" alt="EMPHSS Crest" />
         <div class="hdr-text">
           <h1>ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL</h1>
-          <div class="sub">Bawli, Saaj, Tehsil Thana Mandi, District Rajouri (J&amp;K) &bull; Affiliated with JKBOSE</div>
+          <div class="sub">Bawli &bull; Affiliated with JKBOSE</div>
           <div class="portal">Official Digital Portal: https://emphss.in &nbsp;|&nbsp; Office: 08:30 AM &ndash; 02:00 PM</div>
         </div>
       </div>
@@ -602,7 +602,7 @@ export function StudentCertificateModal({
           <div class="sigs">
             <div class="sig">
               <div class="sig-line">Record Section / Office Seal</div>
-              <div class="sig-sub">EMPHSS Bawli (Saaj), Rajouri</div>
+              <div class="sig-sub">EMPHSS Bawli</div>
             </div>
             <div class="sig right">
               <div class="sig-line">Principal</div>
@@ -761,7 +761,7 @@ export function StudentCertificateModal({
                   ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL
                 </p>
                 <p className="mt-0.5 text-[10px] text-blue-100/90">
-                  Bawli, Saaj, Thana Mandi, Rajouri (J&amp;K) • JKBOSE Affiliated
+                  Bawli • JKBOSE Affiliated
                 </p>
               </div>
             </div>
@@ -795,7 +795,7 @@ export function StudentCertificateModal({
                   <strong className="text-[#0F2942]">{student.studentName}</strong>,{" "}
                   {pronoun.sonDaughter} Mr. <strong>{student.fatherName}</strong> &amp; Mrs.{" "}
                   <strong>{student.motherName}</strong>, resident of{" "}
-                  <strong>{student.address || "Bawli, Thana Mandi, Rajouri"}</strong>, is a bonafide
+                  <strong>{student.address || "Bawli"}</strong>, is a bonafide
                   regular student of <strong>{student.currentClass}</strong> during session{" "}
                   <strong>{student.academicYear || "2026-27"}</strong>. As per school records,{" "}
                   {pronoun.hisHer.toLowerCase()} Date of Birth is{" "}
@@ -850,7 +850,7 @@ export function StudentCertificateModal({
                   <strong className="text-[#0F2942]">{student.studentName}</strong>,{" "}
                   {pronoun.sonDaughter} Mr. <strong>{student.fatherName}</strong> &amp; Mrs.{" "}
                   <strong>{student.motherName}</strong>, resident of{" "}
-                  <strong>{student.address || "Bawli, Thana Mandi, Rajouri"}</strong>, has been a
+                  <strong>{student.address || "Bawli"}</strong>, has been a
                   bonafide student of <strong>{student.currentClass}</strong> during session{" "}
                   <strong>{student.academicYear || "2026-27"}</strong>. During{" "}
                   {pronoun.hisHer.toLowerCase()} stay, {pronoun.hisHer.toLowerCase()} conduct and

@@ -414,8 +414,8 @@ function drawFrontSide(
       '700 15px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
     ctx.fillText(
       principal
-        ? "Bawli (Rajouri)  •  Principal Executive Credential"
-        : "Bawli (Rajouri)  •  Official Faculty & Staff Identity",
+        ? "Bawli  •  Principal Executive Credential"
+        : "Bawli  •  Official Faculty & Staff Identity",
       hdrTextX,
       102
     );
@@ -751,7 +751,7 @@ function drawFrontSide(
     ctx.fillStyle = "#FDE68A";
     ctx.font =
       '700 16px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    ctx.fillText(`Bawli (Rajouri)  •  ${card.sessionOrRole}`, stuHdrX, 101);
+    ctx.fillText(`Bawli  •  ${card.sessionOrRole}`, stuHdrX, 101);
 
     // Clean Open Top-Right Student ID (No Clunky Box — Subtle Vertical Gold Hairline Only)
     ctx.fillStyle = "rgba(251, 191, 36, 0.42)";
@@ -1176,7 +1176,7 @@ function drawBackSide(
     ctx.font =
       '700 12.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
     ctx.fillText(
-      "English Medium Public Higher Secondary School, Bawli (Rajouri)",
+      "English Medium Public Higher Secondary School, Bawli",
       34,
       568
     );
@@ -1362,7 +1362,7 @@ function drawBackSide(
     ctx.font =
       '700 12.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
     ctx.fillText(
-      "English Medium Public Higher Secondary School, Bawli (Rajouri)",
+      "English Medium Public Higher Secondary School, Bawli",
       34,
       569
     );
@@ -1674,7 +1674,7 @@ export function IdCardPreview({
                       English Medium Public Higher Secondary School
                     </h3>
                     <p className="mt-0.5 text-[10px] font-semibold text-amber-200/95 sm:text-xs">
-                      Bawli (Rajouri) •{" "}
+                      Bawli •{" "}
                       {principal
                         ? "Principal Executive Credential"
                         : "Official Faculty & Staff Identity"}
@@ -1859,7 +1859,7 @@ export function IdCardPreview({
                       English Medium Public Higher Secondary School
                     </h3>
                     <p className="mt-0.5 text-[10.5px] font-semibold text-amber-200/95 sm:text-xs">
-                      Bawli (Rajouri) • {card.sessionOrRole}
+                      Bawli • {card.sessionOrRole}
                     </p>
                   </div>
                 </div>
@@ -2175,7 +2175,7 @@ export function IdCardPreview({
 
           {isTeacher && (
             <div className="border-t-2 border-amber-400 bg-[#040E1A] px-4 py-1.5 text-[10px] font-semibold text-amber-200 sm:px-6">
-              English Medium Public Higher Secondary School, Bawli (Rajouri)
+              English Medium Public Higher Secondary School, Bawli
             </div>
           )}
         </div>
