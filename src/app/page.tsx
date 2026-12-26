@@ -300,70 +300,79 @@ export default async function HomePage() {
           </div>
         </ScrollReveal>
 
-        {/* 7. Official Notice Board & JKBOSE Updates (Unified Inside Matching Card Frame!) */}
+        {/* 7. Official Notice Board & JKBOSE Updates (Single Clean Unified Card) */}
         <section
           id="notices"
           className="mx-auto max-w-6xl scroll-mt-24 px-4 sm:px-6"
         >
-          <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-7">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-[#0F2942] via-amber-400 to-[#0F2942]"
-            />
+          {(() => {
+            const totalActiveNotices =
+              autoHolidays.length + notices.length + jkboseNotices.length;
+            return (
+              <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                      <Bell className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h2 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-2xl">
+                        Official Notice Board
+                      </h2>
+                      <p className="text-xs text-slate-500 sm:text-sm">
+                        Latest school circulars, holidays &amp; JKBOSE updates
+                      </p>
+                    </div>
+                  </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                  <Bell className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-2xl">
-                    Official Notice Board
-                  </h2>
-                  <p className="text-xs text-slate-500 sm:text-sm">
-                    Latest school circulars, holidays &amp; JKBOSE updates
-                  </p>
-                </div>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[10.5px] font-extrabold text-[#0F2942]">
-                <Sparkles className="h-3 w-3 text-amber-600" />
-                Live Circulars
-              </span>
-            </div>
-
-            {autoHolidays.length === 0 &&
-            notices.length === 0 &&
-            jkboseNotices.length === 0 ? (
-              <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50/75 p-4 sm:p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-bold whitespace-nowrap text-[#0F2942]">
-                    <Sparkles className="h-3 w-3 shrink-0 text-amber-600" />
-                    <span>Thought for the Day</span>
-                  </span>
-                  <span className="text-[10.5px] font-semibold text-slate-400">
-                    No active circulars today
-                  </span>
-                </div>
-                <div className="mt-3 flex items-start gap-3">
-                  <Quote className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
-                  <div className="min-w-0 flex-1 border-l-2 border-amber-400 pl-3.5">
-                    <p className="font-sans text-justify text-[13.5px] leading-[1.75] font-normal text-slate-700 sm:text-[15px]">
-                      &ldquo;{dailyQuote.quote}&rdquo;
-                    </p>
-                    <p className="mt-2 text-xs font-semibold text-[#0F2942]/80">
-                      — {dailyQuote.author}
-                    </p>
+                  <div className="flex items-center gap-2">
+                    {totalActiveNotices > 0 && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        {totalActiveNotices} Active
+                      </span>
+                    )}
+                    <Link
+                      href="/notices"
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-extrabold text-[#0F2942] transition-colors hover:border-[#0F2942]/30 hover:bg-[#0F2942] hover:text-amber-300"
+                    >
+                      <span>All Notices</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div
-                className={`mt-4 grid gap-3.5 sm:gap-4 ${
-                  autoHolidays.length + notices.length + jkboseNotices.length === 1
-                    ? "grid-cols-1"
-                    : "md:grid-cols-2"
-                }`}
-              >
+
+                {totalActiveNotices === 0 ? (
+                  <div className="pt-4">
+                    <p className="flex items-center gap-2 text-xs font-semibold text-slate-500 sm:text-[13px]">
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                      <span>
+                        No new school circulars today — classes are running on
+                        regular schedule.
+                      </span>
+                    </p>
+
+                    <div className="mt-4 border-t border-slate-100 pt-4">
+                      <p className="flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-[0.14em] text-amber-700 uppercase">
+                        <Quote className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                        <span>Thought for the Day</span>
+                      </p>
+                      <div className="mt-2.5 border-l-2 border-amber-400 pl-3.5 sm:pl-4">
+                        <p className="font-sans text-justify text-[13.5px] leading-[1.75] font-normal text-slate-700 sm:text-[15px]">
+                          &ldquo;{dailyQuote.quote}&rdquo;
+                        </p>
+                        <p className="mt-2 text-xs font-semibold text-[#0F2942]/80">
+                          — {dailyQuote.author}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className={`mt-4 grid gap-3.5 sm:gap-4 ${
+                      totalActiveNotices === 1 ? "grid-cols-1" : "md:grid-cols-2"
+                    }`}
+                  >
                 {autoHolidays.map((h) => {
                   const [y, m, d] = h.date.split("-");
                   const formattedDate = `${d}-${m}-${y}`;
@@ -483,7 +492,9 @@ export default async function HomePage() {
                 ))}
               </div>
             )}
-          </div>
+              </div>
+            );
+          })()}
         </section>
 
         {/* 8. School Helpdesk & Official Contacts */}
