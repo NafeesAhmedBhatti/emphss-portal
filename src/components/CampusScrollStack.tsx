@@ -73,15 +73,15 @@ function AnimatedGalleryCard({
     <article
       ref={cardRef}
       style={{
-        transitionDelay: shown ? `${(idx % 2) * 140}ms` : "0ms",
-        transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
+        transitionDelay: shown ? `${(idx % 2) * 110}ms` : "0ms",
+        transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
       }}
-      className={`group overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs transition-all duration-[800ms] hover:-translate-y-1 hover:border-amber-400/60 hover:shadow-xl ${
+      className={`group overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs will-change-transform transition-all duration-[950ms] hover:-translate-y-1 hover:border-amber-400/60 hover:shadow-xl ${
         shown
           ? "translate-x-0 translate-y-0 scale-100 opacity-100"
           : fromLeft
-            ? "-translate-x-10 translate-y-8 scale-[0.94] opacity-0"
-            : "translate-x-10 translate-y-8 scale-[0.94] opacity-0"
+            ? "-translate-x-5 translate-y-6 scale-[0.96] opacity-0"
+            : "translate-x-5 translate-y-6 scale-[0.96] opacity-0"
       }`}
     >
       <button
@@ -96,16 +96,16 @@ function AnimatedGalleryCard({
           loading={idx < 2 ? "eager" : "lazy"}
           decoding="async"
           style={{
-            transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
+            transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
           }}
-          className={`h-full w-full object-cover transition-transform duration-1000 group-hover:scale-110 ${
+          className={`h-full w-full object-cover will-change-transform transition-transform duration-[1100ms] group-hover:scale-105 ${
             item.cropBottom
               ? shown
-                ? "object-top scale-[1.06]"
-                : "object-top scale-[1.18]"
+                ? "object-top scale-[1.05]"
+                : "object-top scale-[1.12]"
               : shown
                 ? "object-center scale-100"
-                : "object-center scale-[1.14]"
+                : "object-center scale-[1.07]"
           }`}
         />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#08192B]/80 via-[#08192B]/20 to-transparent" />
@@ -168,29 +168,31 @@ export function CampusScrollStack({ items }: { items: CampusCardItem[] }) {
   ];
 
   return (
-    <div className="space-y-4 overflow-x-hidden">
-      {/* Clean Filter Pills */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {tabs.map((tab) => {
-          const active = filter === tab;
-          return (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => {
-                setFilter(tab);
-                setLightboxIdx(null);
-              }}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-all active:scale-95 ${
-                active
-                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
-                  : "border border-slate-200 bg-white text-slate-600 hover:border-[#0F2942]/30 hover:text-[#0F2942]"
-              }`}
-            >
-              {tab === "All" ? `All Photos (${items.length})` : tab}
-            </button>
-          );
-        })}
+    <div className="space-y-4 overflow-x-clip">
+      {/* Sticky Filter Bar — Stays Visible Right Under Navbar While Scrolling! */}
+      <div className="sticky top-14 z-20 -mx-4 border-b border-slate-200/70 bg-[#F8FAFC]/95 px-4 py-2.5 backdrop-blur-md sm:top-15 sm:-mx-6 sm:px-6">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {tabs.map((tab) => {
+            const active = filter === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => {
+                  setFilter(tab);
+                  setLightboxIdx(null);
+                }}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-extrabold whitespace-nowrap transition-all active:scale-95 ${
+                  active
+                    ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                    : "border border-slate-200 bg-white text-slate-600 hover:border-[#0F2942]/30 hover:text-[#0F2942]"
+                }`}
+              >
+                {tab === "All" ? `All Photos (${items.length})` : tab}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Scroll-Animated Photo Grid */}

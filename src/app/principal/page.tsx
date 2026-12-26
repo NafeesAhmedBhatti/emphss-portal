@@ -72,27 +72,27 @@ export default function PrincipalPage() {
             </div>
           </div>
 
-          {/* Rotating Thought from the Principal (Clean Single-Row Header + Refined Editorial Typography) */}
-          <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-gradient-to-br from-[#FFFDF7] via-white to-slate-50/70 p-4 shadow-xs sm:p-6">
+          {/* Rotating Thought from the Principal (Clean Single-Row Header + Crisp Upright Typography) */}
+          <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute top-0 right-0 left-0 h-[2px] bg-gradient-to-r from-[#0F2942] via-amber-400 to-[#0F2942]"
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-bold whitespace-nowrap text-amber-900 sm:text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-[#0F2942]">
                 <Sparkles className="h-3 w-3 shrink-0 text-amber-600" />
                 <span>Message of the Day</span>
               </span>
-              <span className="rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-amber-300 sm:text-[11px]">
+              <span className="rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10.5px] font-bold whitespace-nowrap text-amber-300">
                 {thought.category}
               </span>
             </div>
-            <div className="mt-3 border-l-2 border-amber-400 pl-3.5">
-              <p className="text-justify text-sm leading-relaxed font-medium text-slate-700 italic sm:text-[15px]">
+            <div className="mt-3.5 border-l-2 border-amber-400 pl-3.5">
+              <p className="font-sans text-justify text-[13.5px] leading-[1.75] font-normal text-slate-700 sm:text-[15px]">
                 &ldquo;{thought.message}&rdquo;
               </p>
               {thought.reference && (
-                <p className="mt-1.5 text-xs font-semibold text-amber-700">
+                <p className="mt-2 text-xs font-semibold text-[#0F2942]/80">
                   — {thought.reference}
                 </p>
               )}

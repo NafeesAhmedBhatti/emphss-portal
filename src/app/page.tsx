@@ -300,183 +300,190 @@ export default async function HomePage() {
           </div>
         </ScrollReveal>
 
-        {/* 7. Official Notice Board & JKBOSE Updates */}
+        {/* 7. Official Notice Board & JKBOSE Updates (Unified Inside Matching Card Frame!) */}
         <section
           id="notices"
           className="mx-auto max-w-6xl scroll-mt-24 px-4 sm:px-6"
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                <Bell className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
-                  Official Notice Board
-                </h2>
-                <p className="text-xs text-slate-500 sm:text-sm">
-                  Latest school circulars, holidays &amp; JKBOSE updates
-                </p>
-              </div>
-            </div>
-          </div>
+          <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-7">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-[#0F2942] via-amber-400 to-[#0F2942]"
+            />
 
-          {autoHolidays.length === 0 &&
-          notices.length === 0 &&
-          jkboseNotices.length === 0 ? (
-            <div className="relative mt-4 overflow-hidden rounded-3xl border border-slate-200/90 bg-gradient-to-br from-[#FFFDF7] via-white to-slate-50/70 p-5 shadow-xs sm:p-6">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0 right-0 left-0 h-[2px] bg-gradient-to-r from-[#0F2942] via-amber-400 to-[#0F2942]"
-              />
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-0.5 text-[10.5px] font-bold whitespace-nowrap text-amber-900 sm:text-xs">
-                  <Sparkles className="h-3 w-3 shrink-0 text-amber-600" />
-                  <span>Thought for the Day</span>
-                </span>
-                <span className="text-[10.5px] font-semibold text-slate-400">
-                  EMPHSS Bawli
-                </span>
-              </div>
-              <div className="mt-3 flex items-start gap-3">
-                <Quote className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
-                <div className="min-w-0 flex-1 border-l-2 border-amber-400 pl-3.5">
-                  <p className="text-justify text-sm leading-relaxed font-medium text-[#0F2942] italic sm:text-[15px]">
-                    &ldquo;{dailyQuote.quote}&rdquo;
-                  </p>
-                  <p className="mt-1.5 text-xs font-semibold text-amber-700">
-                    — {dailyQuote.author}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                  <Bell className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-2xl">
+                    Official Notice Board
+                  </h2>
+                  <p className="text-xs text-slate-500 sm:text-sm">
+                    Latest school circulars, holidays &amp; JKBOSE updates
                   </p>
                 </div>
               </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[10.5px] font-extrabold text-[#0F2942]">
+                <Sparkles className="h-3 w-3 text-amber-600" />
+                Live Circulars
+              </span>
             </div>
-          ) : (
-            <div
-              className={`mt-4 grid gap-4 ${
-                autoHolidays.length + notices.length + jkboseNotices.length === 1
-                  ? "grid-cols-1"
-                  : "md:grid-cols-2"
-              }`}
-            >
-              {autoHolidays.map((h) => {
-                const [y, m, d] = h.date.split("-");
-                const formattedDate = `${d}-${m}-${y}`;
-                return (
-                  <article
-                    key={`${h.date}-${h.title}`}
-                    className="rounded-2xl border border-rose-200 bg-rose-50/40 p-4 shadow-xs sm:p-5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
-                        Holiday
-                      </span>
-                      <span className="text-xs font-semibold text-rose-700">
-                        {h.label} ({formattedDate})
-                      </span>
-                    </div>
-                    <h3 className="font-heading mt-2.5 text-sm font-bold text-[#0F2942] sm:text-base">
-                      {h.title}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                      {h.description}
+
+            {autoHolidays.length === 0 &&
+            notices.length === 0 &&
+            jkboseNotices.length === 0 ? (
+              <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50/75 p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-bold whitespace-nowrap text-[#0F2942]">
+                    <Sparkles className="h-3 w-3 shrink-0 text-amber-600" />
+                    <span>Thought for the Day</span>
+                  </span>
+                  <span className="text-[10.5px] font-semibold text-slate-400">
+                    No active circulars today
+                  </span>
+                </div>
+                <div className="mt-3 flex items-start gap-3">
+                  <Quote className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+                  <div className="min-w-0 flex-1 border-l-2 border-amber-400 pl-3.5">
+                    <p className="font-sans text-justify text-[13.5px] leading-[1.75] font-normal text-slate-700 sm:text-[15px]">
+                      &ldquo;{dailyQuote.quote}&rdquo;
                     </p>
-                  </article>
-                );
-              })}
-              {notices.map((notice) => {
-                return (
-                  <article
-                    key={notice.id}
-                    className={`flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-xs transition-all hover:shadow-md sm:p-5 ${
-                      notice.isPinned
-                        ? "border-amber-300 ring-1 ring-amber-200/60"
-                        : "border-slate-200"
-                    }`}
-                  >
-                    <div>
+                    <p className="mt-2 text-xs font-semibold text-[#0F2942]/80">
+                      — {dailyQuote.author}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div
+                className={`mt-4 grid gap-3.5 sm:gap-4 ${
+                  autoHolidays.length + notices.length + jkboseNotices.length === 1
+                    ? "grid-cols-1"
+                    : "md:grid-cols-2"
+                }`}
+              >
+                {autoHolidays.map((h) => {
+                  const [y, m, d] = h.date.split("-");
+                  const formattedDate = `${d}-${m}-${y}`;
+                  return (
+                    <article
+                      key={`${h.date}-${h.title}`}
+                      className="rounded-2xl border border-rose-200 bg-rose-50/40 p-4 sm:p-5"
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-                          {notice.isPinned && <Pin className="h-3 w-3" />}
-                          Official Notice
+                        <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
+                          Holiday
                         </span>
-                        <span className="text-xs font-medium text-slate-400">
-                          {new Date(notice.createdAt)
-                            .toLocaleDateString("en-GB", {
-                              day: "2-digit",
-                              month: "2-digit",
-                              year: "numeric",
-                            })
-                            .replace(/\//g, "-")}
+                        <span className="text-xs font-semibold text-rose-700">
+                          {h.label} ({formattedDate})
                         </span>
                       </div>
                       <h3 className="font-heading mt-2.5 text-sm font-bold text-[#0F2942] sm:text-base">
-                        {notice.title}
+                        {h.title}
                       </h3>
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                        {(() => {
-                          const ds = parseDateSheetContent(notice.content);
-                          if (ds) {
-                            const firstCls = ds.classes[0]?.className;
-                            const lastCls = ds.classes[ds.classes.length - 1]?.className;
-                            return `Official Date Sheet (Classes ${firstCls} to ${lastCls}) • Timing: ${ds.timing} • Tap "Read Full Notice" to view the complete schedule.`;
-                          }
-                          return notice.content;
-                        })()}
+                      <p className="mt-1 text-justify text-xs leading-relaxed text-slate-600 sm:text-sm">
+                        {h.description}
+                      </p>
+                    </article>
+                  );
+                })}
+                {notices.map((notice) => {
+                  return (
+                    <article
+                      key={notice.id}
+                      className={`flex flex-col justify-between rounded-2xl border bg-slate-50/60 p-4 transition-all hover:bg-white hover:shadow-sm sm:p-5 ${
+                        notice.isPinned
+                          ? "border-amber-300 ring-1 ring-amber-200/60"
+                          : "border-slate-200/90"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                            {notice.isPinned && <Pin className="h-3 w-3" />}
+                            Official Notice
+                          </span>
+                          <span className="text-xs font-medium text-slate-400">
+                            {new Date(notice.createdAt)
+                              .toLocaleDateString("en-GB", {
+                                day: "2-digit",
+                                month: "2-digit",
+                                year: "numeric",
+                              })
+                              .replace(/\//g, "-")}
+                          </span>
+                        </div>
+                        <h3 className="font-heading mt-2.5 text-sm font-bold text-[#0F2942] sm:text-base">
+                          {notice.title}
+                        </h3>
+                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                          {(() => {
+                            const ds = parseDateSheetContent(notice.content);
+                            if (ds) {
+                              const firstCls = ds.classes[0]?.className;
+                              const lastCls = ds.classes[ds.classes.length - 1]?.className;
+                              return `Official Date Sheet (Classes ${firstCls} to ${lastCls}) • Timing: ${ds.timing} • Tap "Read Full Notice" to view the complete schedule.`;
+                            }
+                            return notice.content;
+                          })()}
+                        </p>
+                      </div>
+
+                      <div className="mt-3.5 border-t border-slate-200/70 pt-3">
+                        <Link
+                          href={`/notices/${notice.id}`}
+                          className="group relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl border-2 border-[#0F2942] bg-white px-4 py-2 text-xs font-extrabold text-[#0F2942] shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F2942] hover:text-amber-300 hover:shadow-md active:scale-95"
+                        >
+                          <span>Read Full Notice</span>
+                          <ArrowRight className="h-3.5 w-3.5 text-amber-600 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-amber-300" />
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
+
+                {/* Automatic Official JKBOSE Jammu Division Board Updates */}
+                {jkboseNotices.map((jb) => (
+                  <article
+                    key={jb.id}
+                    className="flex flex-col justify-between rounded-2xl border border-sky-200 bg-sky-50/40 p-4 transition-all hover:shadow-sm sm:p-5"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-sky-900">
+                          {jb.tag}
+                        </span>
+                        <span className="text-[11px] font-bold text-sky-700">
+                          Official JKBOSE Update
+                        </span>
+                      </div>
+                      <h3 className="font-heading mt-2.5 text-sm font-bold text-[#0F2942] sm:text-base">
+                        {jb.title}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                        Official circular issued by the Jammu &amp; Kashmir Board
+                        of School Education (JKBOSE • Jammu Division).
                       </p>
                     </div>
 
-                    <div className="mt-3.5 border-t border-slate-100 pt-3">
-                      <Link
-                        href={`/notices/${notice.id}`}
-                        className="group relative inline-flex items-center gap-1.5 overflow-hidden rounded-xl border-2 border-[#0F2942] bg-white px-4 py-2 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F2942] hover:text-amber-300 hover:shadow-md active:scale-95"
+                    <div className="mt-3.5 border-t border-sky-200/60 pt-3">
+                      <a
+                        href={jb.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-white px-3.5 py-2 text-xs font-bold text-[#0F2942] transition-colors hover:bg-sky-100/70"
                       >
-                        <span>Read Full Notice</span>
-                        <ArrowRight className="h-3.5 w-3.5 text-amber-600 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-amber-300" />
-                      </Link>
+                        Open Official JKBOSE Notice
+                        <ArrowRight className="h-3.5 w-3.5 text-sky-600" />
+                      </a>
                     </div>
                   </article>
-                );
-              })}
-
-              {/* Automatic Official JKBOSE Jammu Division Board Updates */}
-              {jkboseNotices.map((jb) => (
-                <article
-                  key={jb.id}
-                  className="flex flex-col justify-between rounded-2xl border border-sky-200 bg-sky-50/40 p-4 shadow-xs transition-all hover:shadow-md sm:p-5"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-sky-900">
-                        {jb.tag}
-                      </span>
-                      <span className="text-[11px] font-bold text-sky-700">
-                        Official JKBOSE Update
-                      </span>
-                    </div>
-                    <h3 className="font-heading mt-2.5 text-sm font-bold text-[#0F2942] sm:text-base">
-                      {jb.title}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                      Official circular issued by the Jammu &amp; Kashmir Board
-                      of School Education (JKBOSE • Jammu Division).
-                    </p>
-                  </div>
-
-                  <div className="mt-3.5 border-t border-sky-200/60 pt-3">
-                    <a
-                      href={jb.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-white px-3.5 py-2 text-xs font-bold text-[#0F2942] transition-colors hover:bg-sky-100/70"
-                    >
-                      Open Official JKBOSE Notice
-                      <ArrowRight className="h-3.5 w-3.5 text-sky-600" />
-                    </a>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </section>
 
         {/* 8. School Helpdesk & Official Contacts */}
