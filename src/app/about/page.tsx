@@ -187,13 +187,18 @@ export default function AboutSchoolPage() {
 
           {/* Academic Wings */}
           <section>
-            <div className="mb-3 sm:mb-4">
-              <span className="text-[10.5px] font-extrabold tracking-wider text-amber-600 uppercase">
-                Academics
+            <div className="mb-3 flex items-end justify-between gap-2 sm:mb-4">
+              <div>
+                <span className="text-[10.5px] font-extrabold tracking-wider text-amber-600 uppercase">
+                  Academics
+                </span>
+                <h2 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-2xl">
+                  Academic Wings
+                </h2>
+              </div>
+              <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10.5px] font-bold whitespace-nowrap text-[#0F2942] sm:text-xs">
+                Nursery – Class 12th
               </span>
-              <h2 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-2xl">
-                Academic Wings (Nursery to Class 12th)
-              </h2>
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
               {ACADEMIC_WINGS.map((wing) => (

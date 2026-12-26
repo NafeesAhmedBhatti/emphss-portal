@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Award, Bus, GraduationCap, Users } from "lucide-react";
 
-interface StatCardSpec {
+interface StatSpec {
   id: string;
   target: number;
   suffix: string;
@@ -69,7 +69,7 @@ function AnimatedCount({
   return (
     <span className="tabular-nums">
       {active ? display : target}
-      <span className="text-amber-500">{suffix}</span>
+      {suffix}
     </span>
   );
 }
@@ -80,13 +80,13 @@ export function SchoolStatsShowcase() {
 
   const yearsCount = getYearsOfExcellence();
 
-  const stats: StatCardSpec[] = [
+  const stats: StatSpec[] = [
     {
       id: "students",
       target: 700,
       suffix: "+",
       label: "Students",
-      sublabel: "Nursery – 12th",
+      sublabel: "Nursery – Class 12th",
       icon: Users,
     },
     {
@@ -94,7 +94,7 @@ export function SchoolStatsShowcase() {
       target: 9,
       suffix: "+",
       label: "Van Routes",
-      sublabel: "Safe Transport",
+      sublabel: "Safe School Transport",
       icon: Bus,
     },
     {
@@ -102,7 +102,7 @@ export function SchoolStatsShowcase() {
       target: 25,
       suffix: "+",
       label: "Faculty",
-      sublabel: "Qualified Staff",
+      sublabel: "Qualified Educators",
       icon: GraduationCap,
     },
     {
@@ -140,45 +140,48 @@ export function SchoolStatsShowcase() {
       aria-label="EMPHSS School Highlights"
       className="mx-auto max-w-6xl px-4 sm:px-6"
     >
-      {/* Clean Pure-White Editorial Stat Cards with Royal Navy & Gold Accents (Balanced on Mobile & Laptop) */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
-        {stats.map((item, idx) => {
-          const Icon = item.icon;
-          return (
-            <div
-              key={item.id}
-              className="group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white px-3.5 py-3 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-[#0F2942]/30 hover:shadow-md sm:px-4.5 sm:py-4"
-            >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0 right-0 left-0 h-[3px] bg-gradient-to-r from-[#0F2942] via-amber-400 to-[#0F2942]"
-              />
+      {/* Unified Executive Pure-White Architectural Stats Strip (Zero Top Stripe, Zero Clutter, Crisp on Mobile & Laptop) */}
+      <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_10px_30px_-18px_rgba(15,41,66,0.18)]">
+        <div className="grid grid-cols-2 lg:grid-cols-4">
+          {stats.map((item, idx) => {
+            const Icon = item.icon;
+            // Subtle architectural hairline dividers (2x2 on mobile, 1x4 on desktop)
+            const borderClasses = [
+              idx % 2 === 1 ? "border-l border-slate-100" : "",
+              idx >= 2 ? "border-t border-slate-100 lg:border-t-0" : "",
+              idx > 0 ? "lg:border-l lg:border-slate-100" : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
 
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300 shadow-2xs sm:h-10 sm:w-10">
-                  <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
-                </span>
+            return (
+              <div
+                key={item.id}
+                className={`group flex flex-col items-center justify-center px-3 py-4 text-center transition-colors duration-300 hover:bg-slate-50/70 sm:px-5 sm:py-5 ${borderClasses}`}
+              >
                 <span className="font-heading text-2xl leading-none font-extrabold tracking-tight text-[#0F2942] sm:text-3xl">
                   <AnimatedCount
                     target={item.target}
                     suffix={item.suffix}
                     active={visible}
-                    delayMs={idx * 130}
+                    delayMs={idx * 140}
                   />
                 </span>
-              </div>
 
-              <div className="mt-2.5 border-t border-slate-100 pt-2">
-                <p className="font-heading text-[13px] leading-tight font-extrabold text-[#0F2942] sm:text-sm">
-                  {item.label}
-                </p>
-                <p className="mt-0.5 text-[11px] leading-tight font-semibold text-slate-500 sm:text-xs">
+                <div className="mt-1.5 inline-flex items-center gap-1.5">
+                  <Icon className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <p className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                    {item.label}
+                  </p>
+                </div>
+
+                <p className="mt-0.5 text-[10.5px] font-medium text-slate-500 sm:text-xs">
                   {item.sublabel}
                 </p>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </section>
   );

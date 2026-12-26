@@ -40,16 +40,25 @@ function AnimatedGalleryCard({
       setShown(true);
       return;
     }
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (prefersReduced) {
+      setShown(true);
+      return;
+    }
+
     let timerId = 0;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          // Small frame delay so initial visible cards visibly animate in on page open
-          timerId = window.setTimeout(() => setShown(true), 70);
-          observer.disconnect();
+          timerId = window.setTimeout(() => setShown(true), 60);
+        } else if (entry.boundingClientRect.top > window.innerHeight * 0.98) {
+          window.clearTimeout(timerId);
+          setShown(false);
         }
       },
-      { threshold: 0.18, rootMargin: "0px 0px -30px 0px" }
+      { threshold: 0.18 }
     );
     observer.observe(el);
     return () => {
@@ -58,19 +67,21 @@ function AnimatedGalleryCard({
     };
   }, []);
 
+  const fromLeft = idx % 2 === 0;
+
   return (
     <article
       ref={cardRef}
       style={{
-        transitionDelay: `${(idx % 2) * 140}ms`,
-        transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+        transitionDelay: shown ? `${(idx % 2) * 140}ms` : "0ms",
+        transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
       }}
-      className={`group overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs transition-all duration-700 hover:-translate-y-1 hover:border-amber-400/60 hover:shadow-xl ${
+      className={`group overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs transition-all duration-[800ms] hover:-translate-y-1 hover:border-amber-400/60 hover:shadow-xl ${
         shown
           ? "translate-x-0 translate-y-0 scale-100 opacity-100"
-          : idx % 2 === 0
-            ? "-translate-x-3 translate-y-10 scale-[0.92] opacity-0"
-            : "translate-x-3 translate-y-10 scale-[0.92] opacity-0"
+          : fromLeft
+            ? "-translate-x-10 translate-y-8 scale-[0.94] opacity-0"
+            : "translate-x-10 translate-y-8 scale-[0.94] opacity-0"
       }`}
     >
       <button
@@ -84,10 +95,17 @@ function AnimatedGalleryCard({
           alt={item.title}
           loading={idx < 2 ? "eager" : "lazy"}
           decoding="async"
-          className={`h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-108 ${
+          style={{
+            transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
+          }}
+          className={`h-full w-full object-cover transition-transform duration-1000 group-hover:scale-110 ${
             item.cropBottom
-              ? "object-top scale-[1.08] group-hover:scale-[1.14]"
-              : "object-center"
+              ? shown
+                ? "object-top scale-[1.06]"
+                : "object-top scale-[1.18]"
+              : shown
+                ? "object-center scale-100"
+                : "object-center scale-[1.14]"
           }`}
         />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#08192B]/80 via-[#08192B]/20 to-transparent" />
@@ -119,7 +137,7 @@ function AnimatedGalleryCard({
         <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
           {item.title}
         </h3>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+        <p className="mt-1 text-justify text-xs leading-relaxed text-slate-600 sm:text-sm">
           {item.desc}
         </p>
       </div>
@@ -132,7 +150,9 @@ function AnimatedGalleryCard({
  * and full-screen tap-to-zoom lightbox (60fps, mobile-first).
  */
 export function CampusScrollStack({ items }: { items: CampusCardItem[] }) {
-  const [filter, setFilter] = useState<"All" | "Campus" | "Classrooms" | "Facilities">("All");
+  const [filter, setFilter] = useState<
+    "All" | "Campus" | "Classrooms" | "Facilities"
+  >("All");
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   const visibleItems = useMemo(() => {
@@ -148,7 +168,7 @@ export function CampusScrollStack({ items }: { items: CampusCardItem[] }) {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 overflow-x-hidden">
       {/* Clean Filter Pills */}
       <div className="flex flex-wrap items-center gap-1.5">
         {tabs.map((tab) => {
@@ -174,10 +194,10 @@ export function CampusScrollStack({ items }: { items: CampusCardItem[] }) {
       </div>
 
       {/* Scroll-Animated Photo Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 p-0.5 sm:gap-5 md:grid-cols-2">
         {visibleItems.map((item, idx) => (
           <AnimatedGalleryCard
-            key={item.title}
+            key={`${filter}-${item.title}`}
             item={item}
             idx={idx}
             total={visibleItems.length}
@@ -252,7 +272,7 @@ export function CampusScrollStack({ items }: { items: CampusCardItem[] }) {
               )}
             </div>
 
-            <p className="mt-2.5 px-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+            <p className="mt-2.5 px-1 text-justify text-xs leading-relaxed text-slate-600 sm:text-sm">
               {visibleItems[lightboxIdx].desc}
             </p>
           </div>

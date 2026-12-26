@@ -324,17 +324,27 @@ export default async function HomePage() {
           {autoHolidays.length === 0 &&
           notices.length === 0 &&
           jkboseNotices.length === 0 ? (
-            <div className="mt-4 rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-white p-5 shadow-xs sm:p-7">
-              <div className="flex items-start gap-3">
-                <Quote className="mt-1 h-7 w-7 shrink-0 text-amber-500" />
-                <div>
-                  <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-0.5 text-[11px] font-bold text-amber-800">
-                    Thought for the Day • EMPHSS Bawli
-                  </span>
-                  <p className="font-heading mt-2 text-base leading-relaxed font-bold text-[#0F2942] sm:text-lg">
+            <div className="relative mt-4 overflow-hidden rounded-3xl border border-slate-200/90 bg-gradient-to-br from-[#FFFDF7] via-white to-slate-50/70 p-5 shadow-xs sm:p-6">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 right-0 left-0 h-[2px] bg-gradient-to-r from-[#0F2942] via-amber-400 to-[#0F2942]"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-0.5 text-[10.5px] font-bold whitespace-nowrap text-amber-900 sm:text-xs">
+                  <Sparkles className="h-3 w-3 shrink-0 text-amber-600" />
+                  <span>Thought for the Day</span>
+                </span>
+                <span className="text-[10.5px] font-semibold text-slate-400">
+                  EMPHSS Bawli
+                </span>
+              </div>
+              <div className="mt-3 flex items-start gap-3">
+                <Quote className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+                <div className="min-w-0 flex-1 border-l-2 border-amber-400 pl-3.5">
+                  <p className="text-justify text-sm leading-relaxed font-medium text-[#0F2942] italic sm:text-[15px]">
                     &ldquo;{dailyQuote.quote}&rdquo;
                   </p>
-                  <p className="mt-1.5 text-xs font-semibold text-slate-500">
+                  <p className="mt-1.5 text-xs font-semibold text-amber-700">
                     — {dailyQuote.author}
                   </p>
                 </div>

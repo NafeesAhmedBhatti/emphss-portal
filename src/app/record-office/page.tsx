@@ -78,28 +78,37 @@ export default async function RecordOfficePage() {
             </div>
           </div>
 
-          {/* Official Admission Form — Only Downloadable When Admissions Are Open! */}
+          {/* Official Admission Form — Downloadable When Admissions Open, Year-Round Enquiry Always Open */}
           {admissionsOpen ? (
             <PrintableAdmissionFormCard admissionSession={admissionSession} />
           ) : (
-            <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:items-center sm:p-4.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-                <Lock className="h-4 w-4" />
+            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-200/80 bg-gradient-to-r from-[#FFFDF7] to-white p-4 shadow-2xs sm:flex-row sm:items-center sm:p-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
+                  <Lock className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                    Admission Enquiries Open Year-Round
+                  </h2>
+                  <p className="mt-0.5 text-justify text-xs leading-relaxed text-slate-600">
+                    Respected Parents, online campus &amp; admission enquiries are
+                    open throughout the year. Printable admission forms for Session{" "}
+                    {admissionSession} open during the formal admission window.
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                  New Admissions Currently Closed
-                </h2>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                  The Official Admission Form for Session {admissionSession} will
-                  become available to download once admissions are opened by the
-                  school administration.
-                </p>
-              </div>
+              <Link
+                href="/admissions"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-2xs transition-colors hover:bg-[#163B5E]"
+              >
+                <span>Submit Enquiry</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           )}
 
-          {/* About the Record Section — Clean Heading (No Clunky Icon Box) */}
+          {/* About the Record Section — Clean Heading + Justified Editorial Text */}
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
             <div>
               <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
@@ -110,7 +119,7 @@ export default async function RecordOfficePage() {
               </p>
             </div>
 
-            <div className="mt-4 space-y-3 text-xs leading-relaxed text-slate-600 sm:text-sm">
+            <div className="mt-4 space-y-3 text-justify text-xs leading-relaxed text-slate-600 sm:text-sm">
               <p>
                 The <strong className="text-[#0F2942]">Record Section</strong> of{" "}
                 <strong className="text-[#0F2942]">
@@ -167,7 +176,7 @@ export default async function RecordOfficePage() {
                         {item.title}
                       </h3>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                    <p className="mt-2 text-justify text-xs leading-relaxed text-slate-600">
                       {item.desc}
                     </p>
                   </div>

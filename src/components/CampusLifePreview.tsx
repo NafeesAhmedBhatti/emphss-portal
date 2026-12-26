@@ -40,25 +40,42 @@ const CAMPUS_HIGHLIGHTS = [
   },
 ];
 
+function getHiddenTransform(idx: number): string {
+  if (idx === 0) return "-translate-x-12 translate-y-4 scale-[0.92] opacity-0";
+  if (idx === 1) return "translate-y-12 scale-[0.92] opacity-0";
+  if (idx === 2) return "translate-y-12 scale-[0.92] opacity-0";
+  return "translate-x-12 translate-y-4 scale-[0.92] opacity-0";
+}
+
 export function CampusLifePreview() {
-  const sectionRef = useRef<HTMLElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   useEffect(() => {
-    const el = sectionRef.current;
+    const el = gridRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
       setRevealed(true);
       return;
     }
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (prefersReduced) {
+      setRevealed(true);
+      return;
+    }
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
           setRevealed(true);
-          observer.disconnect();
+        } else if (entry.boundingClientRect.top > window.innerHeight * 0.95) {
+          // Reset cleanly when user scrolls back above this section so re-scrolling down replays the entrance smoothly
+          setRevealed(false);
         }
       },
-      { threshold: 0.28, rootMargin: "0px 0px -40px 0px" }
+      { threshold: 0.22 }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -66,7 +83,6 @@ export function CampusLifePreview() {
 
   return (
     <section
-      ref={sectionRef}
       aria-label="Campus Life and Photo Gallery"
       className="mx-auto max-w-6xl px-4 sm:px-6"
     >
@@ -78,7 +94,7 @@ export function CampusLifePreview() {
               Campus &amp; Classrooms
             </span>
             <h2 className="font-heading mt-1.5 text-lg font-extrabold text-[#0F2942] sm:text-2xl">
-              Explore School Life at EMPHSS Bawli
+              Explore School Life at EMPHSS
             </h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-600 sm:text-sm">
               Real glimpses of our classrooms, library, valley campus, and
@@ -96,23 +112,24 @@ export function CampusLifePreview() {
           </Link>
         </div>
 
-        {/* Staggered Cinematic Scroll-Reveal Photo Grid */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3.5 lg:grid-cols-4">
+        {/* Choreographed Directional Sweep-In Photo Grid (Triggers Visibly on Scroll!) */}
+        <div
+          ref={gridRef}
+          className="mt-4 grid grid-cols-2 gap-2.5 overflow-hidden p-0.5 sm:mt-5 sm:gap-3.5 lg:grid-cols-4"
+        >
           {CAMPUS_HIGHLIGHTS.map((photo, idx) => (
             <button
               key={photo.src}
               type="button"
               onClick={() => setLightboxIdx(idx)}
               style={{
-                transitionDelay: revealed ? `${idx * 150}ms` : "0ms",
-                transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+                transitionDelay: revealed ? `${idx * 130}ms` : "0ms",
+                transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
               }}
-              className={`group relative aspect-[4/3] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-left shadow-2xs transition-all duration-700 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-lg ${
+              className={`group relative aspect-[4/3] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-left shadow-2xs transition-all duration-[850ms] hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-lg ${
                 revealed
                   ? "translate-x-0 translate-y-0 scale-100 opacity-100"
-                  : idx % 2 === 0
-                    ? "-translate-x-3 translate-y-10 scale-[0.9] opacity-0"
-                    : "translate-x-3 translate-y-10 scale-[0.9] opacity-0"
+                  : getHiddenTransform(idx)
               }`}
             >
               <Image
@@ -120,7 +137,13 @@ export function CampusLifePreview() {
                 alt={`${photo.title} — ${photo.tag}`}
                 fill
                 sizes="(max-width: 640px) 50vw, 25vw"
-                className="object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                style={{
+                  transitionDelay: revealed ? `${idx * 130}ms` : "0ms",
+                  transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
+                }}
+                className={`object-cover transition-transform duration-1000 group-hover:scale-110 ${
+                  revealed ? "scale-100" : "scale-115"
+                }`}
               />
               <div
                 aria-hidden="true"
