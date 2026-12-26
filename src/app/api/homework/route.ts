@@ -27,6 +27,7 @@ export async function GET(request: Request) {
   ]);
 
   const { searchParams } = new URL(request.url);
+  const scope = cleanText(searchParams.get("scope"), 20).toLowerCase();
   const filterClass = cleanText(searchParams.get("className"), 40);
 
   // Localhost-only demo homework preview (zero DB pollution)
@@ -74,8 +75,12 @@ export async function GET(request: Request) {
     });
   }
 
-  // 1. Staff / Teacher / Admin view
-  if (staffSession && (staffSession.role === "admin" || staffSession.role === "teacher")) {
+  // 1. Staff / Teacher / Admin view (NEVER runs when Student Corner explicitly requests scope=student)
+  if (
+    scope !== "student" &&
+    staffSession &&
+    (staffSession.role === "admin" || staffSession.role === "teacher")
+  ) {
     const authz = await getAuthorizedTeacher(staffSession);
     if (!authz) {
       return privateJson(

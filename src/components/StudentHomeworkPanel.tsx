@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { cachedFetchJson, invalidateClientFetchCache } from "@/lib/client-fetch";
+import { savedStudentToken } from "@/lib/student-device";
 import {
   BookOpen,
   Calendar,
@@ -67,13 +68,18 @@ export default function StudentHomeworkPanel() {
     async function load() {
       setError("");
       try {
+        const token = savedStudentToken();
+        const headers = token ? { "x-emphss-student-token": token } : undefined;
         const data = await cachedFetchJson<{
           items?: StudentHomeworkItem[];
           error?: string;
-        }>("/api/homework", { ttlMs: 30_000 });
+        }>("/api/homework?scope=student", { ttlMs: 30_000, headers });
         if (cancelled) return;
         if (!data) {
-          const res = await fetch("/api/homework", { cache: "no-store" });
+          const res = await fetch("/api/homework?scope=student", {
+            cache: "no-store",
+            headers,
+          });
           const fallback = await res.json().catch(() => ({}));
           if (cancelled) return;
           if (!res.ok) {
@@ -116,14 +122,18 @@ export default function StudentHomeworkPanel() {
   async function handleToggleComplete(hwId: string) {
     setTogglingId(hwId);
     try {
+      const token = savedStudentToken();
       const res = await fetch("/api/homework/complete", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { "x-emphss-student-token": token } : {}),
+        },
         body: JSON.stringify({ homeworkId: hwId }),
       });
       const data = await res.json();
       if (res.ok) {
-        invalidateClientFetchCache("/api/homework");
+        invalidateClientFetchCache("/api/homework?scope=student");
         setItems((prev) =>
           prev.map((item) =>
             item.id === hwId
