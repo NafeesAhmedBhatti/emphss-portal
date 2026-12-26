@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site-url";
 import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
@@ -9,6 +10,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/admin/", "/teacher/", "/api/", "/fees/", "/login"],
       },
     ],
-    sitemap: "https://emphss.vercel.app/sitemap.xml",
+    sitemap: SITE_URL + "/sitemap.xml",
   };
 }

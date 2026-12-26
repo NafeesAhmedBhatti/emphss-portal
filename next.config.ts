@@ -38,6 +38,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/:area(admin|teacher|student|login|fees|results|hall-of-fame|quiz-leaderboard|admin-demo|salary-demo|concession-demo)/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
+      {
         source: "/:path*\\.(png|jpg|jpeg|webp|svg|ico)",
         headers: [
           {

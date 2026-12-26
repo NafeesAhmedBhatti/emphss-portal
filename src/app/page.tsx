@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site-url";
 import Link from "@/components/IntentLink";
 import Image from "next/image";
 import dynamic from "next/dynamic";
@@ -43,6 +44,14 @@ import { getJkboseJammuNotices } from "@/lib/jkbose";
 // (saves Vercel Fluid CPU on the free plan).
 export const revalidate = 300;
 
+const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "EMPHSS Bawli",
+  alternateName: ["EMP HSS", "EMPHSS", "English Medium Public Higher Secondary School, Bawli"],
+  url: SITE_URL + "/",
+};
+
 export default async function HomePage() {
   const now = new Date();
   const [settings, notices, jkboseNotices, autoHolidays] = await Promise.all([
@@ -86,6 +95,7 @@ export default async function HomePage() {
   return (
     <div className="flex min-h-screen flex-col">
       <ScrollProgressBar />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website) }} />
       <Navbar />
 
       <main className="flex-1">

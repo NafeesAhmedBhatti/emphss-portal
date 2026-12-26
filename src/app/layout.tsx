@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site-url";
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
@@ -25,7 +26,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://emphss.vercel.app"),
+  metadataBase: new URL(SITE_URL),
+  alternates: { canonical: "./" },
   title: {
     default: "EMPHSS Bawli | English Medium Public Higher Secondary School",
     template: "%s | EMPHSS Bawli",
@@ -34,6 +36,7 @@ export const metadata: Metadata = {
     "Official Digital School Portal of English Medium Public Higher Secondary School (EMPHSS), Bawli, Saaj, Thana Mandi, Rajouri (J&K) — Nursery to Class 12th. Check Exam Results, Digital ID Card, Fee Card, Admissions & Official Notices.",
   keywords: [
     "EMPHSS Bawli",
+    "EMP HSS Bawli",
     "English Medium Public Higher Secondary School Bawli",
     "EMPHSS Saaj Thana Mandi",
     "Rajouri School Portal",
@@ -44,14 +47,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: "https://emphss.vercel.app",
+    url: "./",
     siteName: "EMPHSS Bawli",
     title: "EMPHSS Bawli | English Medium Public Higher Secondary School",
     description:
       "Official School Portal of EMPHSS Bawli (Nursery to Class 12th) — Student ID Cards, Exam Results, Digital Fee Cards, Admissions & Notices.",
     images: [
       {
-        url: "https://emphss.vercel.app/emphss-og.jpg",
+        url: "/emphss-og.jpg",
         width: 1200,
         height: 630,
         type: "image/jpeg",
@@ -64,7 +67,7 @@ export const metadata: Metadata = {
     title: "EMPHSS Bawli | English Medium Public Higher Secondary School",
     description:
       "Official Digital Portal of EMPHSS Bawli (Nursery to Class 12th) — Results, ID Cards, Fee Cards & Admissions.",
-    images: ["https://emphss.vercel.app/emphss-og.jpg"],
+    images: ["/emphss-og.jpg"],
   },
   manifest: "/manifest.json?v=5",
   appleWebApp: {
@@ -107,10 +110,10 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "School",
               name: "English Medium Public Higher Secondary School, Bawli",
-              alternateName: "EMPHSS Bawli",
-              url: "https://emphss.vercel.app",
-              logo: "https://emphss.vercel.app/emphss-crest-192-v3.png",
-              image: "https://emphss.vercel.app/school-exterior.jpg",
+              alternateName: ["EMPHSS Bawli", "EMPHSS", "EMP HSS"],
+              url: SITE_URL,
+              logo: SITE_URL + "/emphss-crest-192-v3.png",
+              image: SITE_URL + "/school-exterior.jpg",
               telephone: "+91-9103214843",
               address: {
                 "@type": "PostalAddress",
