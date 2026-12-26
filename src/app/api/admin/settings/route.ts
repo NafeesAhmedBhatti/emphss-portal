@@ -166,7 +166,7 @@ export async function PATCH(request: Request) {
         targetValue: "10th",
         title: "Class 11th Stream Selection is Now Open!",
         message:
-          "Tap View to choose your Class 11th Stream (Medical, Non-Medical, Combined, or Arts) & Subjects from your existing ID. Your ID Card will update once approved.",
+          "Respected Parents & Dear Class 10th Students, Class 11th Stream Selection (Medical, Non-Medical, Combined, or Arts) is now open. Kindly tap View to choose your preferred stream & subjects from your existing EMPHSS ID — no new registration form is required.",
         category: "Notice",
         senderName: "EMPHSS Administration",
         linkUrl: "/student?tab=idcard&action=stream",

@@ -12,6 +12,10 @@ import {
 } from "@/lib/teacher-authz";
 import { isLocalFeeSandboxEnabled } from "@/lib/local-fee-sandbox";
 import { CLASS_ORDER, getAdmissionSessionForDate,getSessionMonths } from "@/lib/constants";
+import {
+  findDuplicateActiveEnquiry,
+  findMatchingActiveStudent,
+} from "@/lib/admission-guard";
 import { revalidatePath } from "next/cache";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
@@ -390,8 +394,56 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Year-round Admission & Campus Enquiries are always accepted so prospective
-    // parents can reach the school office any day of the year (reviewed in /admin/admissions).
+    // Respect Portal Controls switch strictly when online admissions are closed.
+    if (!settings?.admissionsOpen) {
+      return NextResponse.json(
+        {
+          error:
+            "Respected Parent, online admissions are currently closed by the school administration. Kindly contact the EMPHSS Bawli School Office (+91 91032 14843) for assistance.",
+        },
+        { status: 403 }
+      );
+    }
+
+    // Prevent existing active EMPHSS students from accidentally submitting a New Admission form,
+    // while still allowing younger siblings using the same parent mobile number.
+    const [activeStudentsOnMobile, sessionEnquiriesOnMobile] = await Promise.all([
+      prisma.student.findMany({
+        where: { status: "Active", mobileNumber },
+        select: { referenceId: true, studentName: true, currentClass: true },
+      }),
+      prisma.admissionEnquiry.findMany({
+        where: { sessionYear, mobileNumber },
+        select: { enquiryNo: true, studentName: true, status: true },
+      }),
+    ]);
+
+    const existingStudent = findMatchingActiveStudent(
+      activeStudentsOnMobile,
+      studentName
+    );
+    if (existingStudent) {
+      return NextResponse.json(
+        {
+          error: `Respected Parent, ${existingStudent.studentName} is already registered as an active EMPHSS student (${existingStudent.referenceId}, Class ${existingStudent.currentClass}). No new admission form is needed — kindly open Student Corner or contact our school office for assistance.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    const duplicateEnquiry = findDuplicateActiveEnquiry(
+      sessionEnquiriesOnMobile,
+      studentName
+    );
+    if (duplicateEnquiry) {
+      return NextResponse.json(
+        {
+          error: `Respected Parent, an admission enquiry (${duplicateEnquiry.enquiryNo}) for ${duplicateEnquiry.studentName} is already recorded for Session ${sessionYear}. Kindly use the Track Status tab with Enquiry No. ${duplicateEnquiry.enquiryNo} to view live updates.`,
+        },
+        { status: 409 }
+      );
+    }
+
     // Generate clean sequential Enquiry Number: ADM-2027-001, ADM-2027-002...
     const existing = await prisma.admissionEnquiry.findMany({
       where: { sessionYear },
