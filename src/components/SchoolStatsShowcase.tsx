@@ -168,11 +168,11 @@ export function SchoolStatsShowcase() {
                 </span>
               </div>
 
-              <div className="mt-2.5 flex items-baseline justify-between gap-1 border-t border-slate-100 pt-2 sm:block sm:border-t-0 sm:pt-0">
-                <p className="font-heading truncate text-[12.5px] leading-tight font-extrabold text-[#0F2942] sm:text-sm">
+              <div className="mt-2.5 border-t border-slate-100 pt-2">
+                <p className="font-heading text-[13px] leading-tight font-extrabold text-[#0F2942] sm:text-sm">
                   {item.label}
                 </p>
-                <p className="truncate text-[10px] leading-tight font-semibold text-slate-500 sm:mt-0.5 sm:text-xs">
+                <p className="mt-0.5 text-[11px] leading-tight font-semibold text-slate-500 sm:text-xs">
                   {item.sublabel}
                 </p>
               </div>
