@@ -168,7 +168,7 @@ export function StudentCertificateModal({
       ctx.fillStyle = "#CBD5E1";
       ctx.font = "500 16px Arial, sans-serif";
       ctx.fillText(
-        "Official Digital Portal: https://emphss.vercel.app  |  Office: 08:30 AM – 02:00 PM",
+        "Official Digital Portal: https://emphss.in  |  Office: 08:30 AM – 02:00 PM",
         706,
         214,
         860
@@ -385,7 +385,7 @@ export function StudentCertificateModal({
       ctx.fillStyle = "#94A3B8";
       ctx.font = "500 14px Arial, sans-serif";
       ctx.fillText(
-        `Digitally generated official certificate • Reference ID: ${student.referenceId} • https://emphss.vercel.app`,
+        `Digitally generated official certificate • Reference ID: ${student.referenceId} • https://emphss.in`,
         620,
         1654
       );
@@ -573,7 +573,7 @@ export function StudentCertificateModal({
         <div class="hdr-text">
           <h1>ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL</h1>
           <div class="sub">Bawli, Saaj, Tehsil Thana Mandi, District Rajouri (J&amp;K) &bull; Affiliated with JKBOSE</div>
-          <div class="portal">Official Digital Portal: https://emphss.vercel.app &nbsp;|&nbsp; Office: 08:30 AM &ndash; 02:00 PM</div>
+          <div class="portal">Official Digital Portal: https://emphss.in &nbsp;|&nbsp; Office: 08:30 AM &ndash; 02:00 PM</div>
         </div>
       </div>
       <div class="content">
@@ -609,7 +609,7 @@ export function StudentCertificateModal({
               <div class="sig-sub">Mr. Kafayat Hussain &bull; EMPHSS Bawli</div>
             </div>
           </div>
-          <div class="foot-note">Digitally generated official certificate &bull; Reference ID: ${esc(student.referenceId)} &bull; https://emphss.vercel.app</div>
+          <div class="foot-note">Digitally generated official certificate &bull; Reference ID: ${esc(student.referenceId)} &bull; https://emphss.in</div>
         </div>
       </div>
     </div>

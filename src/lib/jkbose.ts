@@ -81,7 +81,7 @@ export async function getJkboseJammuNotices(): Promise<JkboseNoticeItem[]> {
     const res = await fetch(JKBOSE_HOME_URL, {
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (compatible; EMPHSS-Bawli-Portal/1.0; +https://emphss.vercel.app)",
+          "Mozilla/5.0 (compatible; EMPHSS-Bawli-Portal/1.0; +https://emphss.in)",
       },
       signal: AbortSignal.timeout(2500),
       next: { revalidate: 3600 },

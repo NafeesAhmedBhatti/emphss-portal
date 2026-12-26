@@ -1,6 +1,6 @@
-// EMPHSS Official PWA & Push Service Worker — Version v154 (VIP Teacher ID Card with Primary Subject Title & Print-Crisp Gold Badge)
-const SW_VERSION = "emphss-pwa-v154";
-const STATIC_CACHE = "emphss-static-v154";
+// EMPHSS Official PWA & Push Service Worker — Version v155 (emphss.in Live QR Verification with Child Privacy Shield + Staff Emergency Unlock + SEO Redirect)
+const SW_VERSION = "emphss-pwa-v155";
+const STATIC_CACHE = "emphss-static-v155";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

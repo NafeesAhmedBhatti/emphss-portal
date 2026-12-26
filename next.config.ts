@@ -17,6 +17,17 @@ const cspHeader = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // Redirect legacy emphss.vercel.app traffic permanently to the official custom domain
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "emphss.vercel.app" }],
+        destination: "https://emphss.in/:path*",
+        permanent: true,
+      },
+    ];
+  },
   // Photos migrated to Cloudflare R2 earlier may be stored in the DB as
   // plain object keys ("students/<file>.jpg"). Route those to the media
   // proxy so old and new photo references both display. New uploads
@@ -38,7 +49,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/:area(admin|teacher|student|login|fees|results|hall-of-fame|quiz-leaderboard|admin-demo|salary-demo|concession-demo)/:path*",
+        source: "/:area(admin|teacher|student|login|fees|results|hall-of-fame|quiz-leaderboard|verify|admin-demo|salary-demo|concession-demo)/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
       {

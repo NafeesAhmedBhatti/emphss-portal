@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { generateQrSvgDataUrl } from "@/lib/qr-code";
+import { buildStudentVerifyUrl, buildTeacherVerifyUrl } from "@/lib/id-verify";
 import {
   Award,
   BadgeCheck,
@@ -150,36 +151,13 @@ function drawRoundedRectPath(
 }
 
 function buildQrPayload(card: IdCardData): string {
-  const principal = isPrincipalCard(card);
+  // Live official verification URLs on https://emphss.in:
+  // - Student scans enforce Child Privacy Shield (mobile/DOB/address hidden from public; unlocked for logged-in Staff!)
+  // - Teacher scans show live updated Classes & Form Teacher allocation without reprinting the card!
   if (card.type === "teacher") {
-    const td = extractTeacherDetails(card);
-    const lines = [
-      principal
-        ? "EMPHSS BAWLI • PRINCIPAL ID"
-        : "EMPHSS BAWLI • FACULTY ID",
-      `ID: ${card.idNumber}`,
-      `Name: ${card.name}`,
-      `Designation: ${td.roleTitle}`,
-      ...(td.primarySubject ? [`Primary Subject: ${td.primarySubject}`] : []),
-      `Qualification: ${td.qualification}`,
-      ...(td.fatherName && td.fatherName !== "—"
-        ? [`Father's Name: ${td.fatherName}`]
-        : []),
-      `Mobile: ${td.mobile}`,
-      `Address: ${td.address}`,
-    ];
-    return lines.join("\n");
+    return buildTeacherVerifyUrl(card.idNumber);
   }
-  const lines = [
-    "EMPHSS BAWLI • STUDENT ID",
-    `ID: ${card.idNumber}`,
-    `Name: ${card.name}`,
-    card.primaryBadge,
-  ];
-  for (const f of card.fields.slice(0, 4)) {
-    lines.push(`${f.label}: ${f.value}`);
-  }
-  return lines.join("\n");
+  return buildStudentVerifyUrl(card.idNumber);
 }
 
 function getBackRules(card: IdCardData): string[] {
