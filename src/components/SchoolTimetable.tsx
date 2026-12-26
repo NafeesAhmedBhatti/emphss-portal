@@ -19,11 +19,15 @@ import {
 import { CustomSelect } from "./CustomSelect";
 import { resolveStudentToken } from "@/lib/student-device";
 import { CLASS_ORDER, type SchoolClass } from "@/lib/constants";
+import LivePeriodMonitor, { type Selection } from "./LivePeriodMonitor";
 import TimetableGrid from "./TimetableGrid";
 import {
   checkWeek,
   allocate,
   dailyLoads,
+  type DayEdit,
+  type LivePeriod,
+  type DailyChange,
   type Limits,
   type Preference,
   type Course,
@@ -49,11 +53,15 @@ type Data = {
   excluded?: string[];
   draft?: Week;
   published?: Week;
+  publishedAt?: string;
   start: string;
   end: string;
   version?: string;
   date?: string;
-  changes?: Change[];
+  self?: string;
+  clock?: string;
+  periods?: LivePeriod[];
+  changes?: DailyChange[];
   canCover?: boolean;
   limits?: Limits;
   nonTeaching?: string[];
@@ -218,95 +226,6 @@ function Workload({ plan, data }: { plan: Plan; data: Data }) {
     </details>
   );
 }
-type Change = {
-  slot: number;
-  duty: number;
-  period: number;
-  group: string;
-  subject: string;
-  name: string | null;
-  original?: string;
-  cover?: string;
-  confirmed: boolean;
-  options?: string[];
-  supervision: boolean;
-};
-function CoverRow({
-  entry,
-  data,
-  busy,
-  confirm,
-}: {
-  entry: Change;
-  data: Data;
-  busy: boolean;
-  confirm: (c: Change, id: string) => void;
-}) {
-  const [picked, pick] = useState("");
-  const candidates = entry.options || [];
-  const current = candidates.includes(picked) ? picked : entry.cover || "";
-  const label = (id: string) =>
-    data.names[id] + (data.limits?.[id] === 0 ? " · Supervision" : "");
-  return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3">
-      <div className="min-w-0 flex-1 basis-44">
-        <p className="font-bold">
-          P{entry.period + 1} · {time(data.published!.plan, entry.period)} ·{" "}
-          {entry.group}
-        </p>
-        <p className="mt-1 text-slate-600">
-          {entry.subject}
-          {entry.original
-            ? " · " + (data.names[entry.original] || "Unavailable staff")
-            : ""}
-        </p>
-      </div>
-      {entry.confirmed ? (
-        <strong className="text-emerald-800">
-          Confirmed · {entry.name}
-          {entry.supervision ? " (supervision)" : ""}
-        </strong>
-      ) : data.canCover && candidates.length ? (
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <div className="min-w-0 flex-1 sm:w-60">
-            <CustomSelect
-              ariaLabel={
-                "Available substitutes for " +
-                entry.group +
-                " P" +
-                (entry.period + 1)
-              }
-              size="sm"
-              value={current}
-              placeholder="Select free staff"
-              onChange={pick}
-              options={candidates.map((id) => ({
-                value: id,
-                label: label(id),
-                badge: entry.cover === id ? "Suggested" : undefined,
-              }))}
-            />
-          </div>
-          <button
-            disabled={!current || busy}
-            onClick={() => confirm(entry, current)}
-            className="min-h-10 rounded-xl bg-[#0F2942] px-3 font-bold text-white disabled:opacity-50"
-          >
-            Confirm
-          </button>
-        </div>
-      ) : (
-        <strong className="text-amber-900">
-          {!data.monitor
-            ? "Cover pending"
-            : entry.name
-              ? "Suggested · " + entry.name
-              : "No eligible teacher free · cover needed"}
-        </strong>
-      )}
-    </div>
-  );
-}
 async function fetchTimetable(student?: boolean) {
   const token = student ? await resolveStudentToken() : "";
   return fetch("/api/timetable" + (student ? "?view=student" : ""), {
@@ -332,6 +251,9 @@ export default function SchoolTimetable({
   const [excluded, setExcluded] = useState<string[]>([]);
   const [showLive, setShowLive] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [selection, select] = useState<Selection>();
+  const [notice, tell] = useState("");
+  const [dirty, setDirty] = useState(false);
   const [stale, setStale] = useState(false);
 
   const load = useCallback(async () => {
@@ -340,9 +262,12 @@ export default function SchoolTimetable({
       const v = await r.json();
       if (!r.ok) throw Error(v.error || "Unable to load timetable.");
       setMessage((old) => (old?.tone === "ok" ? old : null));
+      setDirty(false);
       setPlan(undefined);
       setWeek(undefined);
-      setShowLive(false);
+      setShowLive(!!v.published);
+      select(undefined);
+      tell("");
       setStale(false);
       setData(v);
       if (v.admin) {
@@ -400,7 +325,7 @@ export default function SchoolTimetable({
 
   const published = !!data?.published;
   useEffect(() => {
-    if (!published && !data?.session) return;
+    if (busy || stale || (!published && !data?.session)) return;
     let active = true;
     const refresh = async () => {
       if (document.hidden) return;
@@ -425,11 +350,48 @@ export default function SchoolTimetable({
           await load();
           return;
         }
-        if (data?.admin && v.version !== data.version) setStale(true);
+        if (data?.date !== v.date) {
+          select(undefined);
+          tell("");
+        }
+        if (data?.admin && v.version !== data.version) {
+          if (!dirty && !selection) {
+            await load();
+            return;
+          }
+          const sameDraft =
+            JSON.stringify([
+              v.draft,
+              v.roster,
+              v.courses,
+              v.excluded,
+              v.publishedAt,
+            ]) ===
+            JSON.stringify([
+              data.draft,
+              data.roster,
+              data.courses,
+              data.excluded,
+              data.publishedAt,
+            ]);
+          if (!sameDraft) {
+            setStale(true);
+            select(undefined);
+            return;
+          }
+        }
         setData((old) =>
           old?.admin
-            ? v.version === old.version && v.session === old.session
-              ? { ...old, changes: v.changes, date: v.date, names: v.names }
+            ? v.session === old.session
+              ? {
+                  ...old,
+                  changes: v.changes,
+                  periods: v.periods,
+                  version: v.version,
+                  clock: v.clock,
+                  date: v.date,
+                  names: v.names,
+                }
               : { ...old, changes: [], date: undefined }
             : v,
         );
@@ -449,9 +411,10 @@ export default function SchoolTimetable({
       clearInterval(id);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [student, published, data?.session, data?.version, data?.admin, load]);
+  }, [busy, student, published, data, load, dirty, selection, stale]);
 
   function retime(next: Plan) {
+    setDirty(true);
     setPlan(next);
     setShowLive(false);
     try {
@@ -475,6 +438,7 @@ export default function SchoolTimetable({
     }
   }
   function change(p: Plan) {
+    setDirty(true);
     setShowLive(false);
     setWeek(undefined);
     setPlan(p);
@@ -515,6 +479,7 @@ export default function SchoolTimetable({
             (data?.names[id] || "Teacher") +
               " exceeds the daily limit. Review locked assignments.",
           );
+      setDirty(true);
       setPlan(w.plan);
       setWeek(w);
       setMessage({
@@ -526,62 +491,76 @@ export default function SchoolTimetable({
     }
   }
 
-  async function confirmCover(c: Change, id: string) {
-    if (
-      !data?.canCover ||
-      busy ||
-      !window.confirm(
-        "Confirm " +
-          data.names[id] +
-          " for " +
-          c.group +
-          " P" +
-          (c.period + 1) +
-          " today and notify them?",
-      )
-    )
-      return;
+  async function saveAssignment(move: DayEdit) {
+    if (!data?.canCover || busy || stale || !data.date)
+      return "Refresh to check the latest timetable.";
     setBusy(true);
+    let saved = false;
     try {
       const r = await fetch("/api/timetable", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "cover",
-          date: data.date,
+          ...move,
+          action: "assign",
           session: data.session,
           version: data.version,
-          slot: c.slot,
-          duty: c.duty,
-          teacher: id,
+          date: data.date,
         }),
       });
       const result = await r.json();
-      if (!r.ok) throw Error(result.error || "Cover was not confirmed.");
+      if (!r.ok) {
+        if (r.status === 409) {
+          select(undefined);
+          if (dirty) setStale(true);
+          else await load();
+          tell("Nothing changed. Review the latest period and try again.");
+          return "";
+        }
+        throw Error(result.error || "Could not save. Refresh and try again.");
+      }
+      saved = true;
       const refreshed = await fetchTimetable(false);
-      if (!refreshed.ok)
-        throw Error("Cover saved. Refresh before making more changes.");
+      if (!refreshed.ok) throw Error();
       const v = await refreshed.json();
       if (
-        data.admin &&
-        (v.version !== result.version || v.session !== data.session)
-      ) {
-        setStale(true);
-        throw Error(
-          "Cover saved. Reload staff profiles before your next change.",
-        );
-      }
-      setData((prev) =>
-        prev?.admin
-          ? { ...prev, changes: v.changes, date: v.date, version: v.version }
+        v.session !== data.session ||
+        !v.canCover ||
+        v.date !== data.date ||
+        v.version !== result.version
+      )
+        throw Error();
+      setData((old) =>
+        old?.admin
+          ? {
+              ...old,
+              periods: v.periods,
+              clock: v.clock,
+              names: v.names,
+              changes: v.changes,
+              date: v.date,
+              version: v.version,
+            }
           : v,
       );
-      setMessage({
-        tone: result.warning ? "err" : "ok",
-        text: result.warning || "Cover confirmed for today only.",
-      });
+      setShowLive(true);
+      tell(
+        result.warning ||
+          "Updated today · P" +
+            (move.period + 1) +
+            " · " +
+            v.names[move.teacher] +
+            " → " +
+            move.group,
+      );
+      return "";
     } catch (e) {
-      setMessage({ tone: "err", text: (e as Error).message });
+      if (saved) {
+        setStale(true);
+        tell("Saved. Reload to view the latest timetable.");
+        return "";
+      }
+      return (e as Error).message;
     } finally {
       setBusy(false);
     }
@@ -655,7 +634,7 @@ export default function SchoolTimetable({
   }
 
   return (
-    <section className="min-w-0 space-y-4">
+    <section className="tt-screen min-w-0 space-y-4">
       {/* Executive Royal Navy Header */}
       <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-4 text-white shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -698,7 +677,9 @@ export default function SchoolTimetable({
                   ? "Opens in 2027–28"
                   : data.published
                     ? "Published"
-                    : "Draft Mode"}
+                    : data.admin
+                      ? "Draft mode"
+                      : "Awaiting publication"}
               </span>
             </span>
           )}
@@ -746,31 +727,88 @@ export default function SchoolTimetable({
         </div>
       )}
 
-      {data?.published && !!data.changes?.length && (
-        <details
-          open
-          className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-[#0F2942]"
-        >
-          <summary className="cursor-pointer font-bold">
-            <UserCheck className="mr-1 inline h-4 w-4" />
-            Today’s cover · {data.date} ({data.changes.length})
+      {stale && notice && (
+        <p role="status" className="tt-context">
+          {notice}
+        </p>
+      )}
+      {data?.canCover &&
+        data.published &&
+        data.periods &&
+        data.date &&
+        data.clock &&
+        data.version &&
+        !stale && (
+          <LivePeriodMonitor
+            key={data.date + (data.publishedAt || "")}
+            plan={data.published.plan}
+            periods={data.periods}
+            date={data.date}
+            clock={data.clock}
+            names={data.names}
+            version={data.version}
+            busy={busy}
+            selection={selection}
+            select={select}
+            save={saveAssignment}
+            notice={notice}
+          />
+        )}
+      {data?.published && data.date && !!data.changes?.length && (
+        <details className="tt-summary" open={!data.canCover}>
+          <summary>
+            <UserCheck size={18} />
+            Today’s changes ({data.changes.length})
           </summary>
-          {data.canCover && (
-            <p className="mt-2 text-slate-600">
-              Only available staff appear here. Confirm to notify the teacher.
-              The regular timetable stays unchanged.
-            </p>
-          )}
           {data.changes.map((c) => (
-            <CoverRow
-              key={data.date + "-" + c.group + "-" + c.period}
-              entry={c}
-              data={data}
-              busy={busy}
-              confirm={confirmCover}
-            />
+            <div key={c.group + c.period} className="tt-change">
+              <span>
+                <b>
+                  P{c.period + 1} · {c.group}
+                </b>{" "}
+                · {time(data.published!.plan, c.period)}
+                <small>
+                  {c.subject}
+                  {c.original && data.names[c.original]
+                    ? " · " + data.names[c.original]
+                    : ""}
+                </small>
+              </span>
+              <span>
+                {c.released
+                  ? "Off duty"
+                  : c.confirmed
+                    ? c.name +
+                      (c.supervision ? " · Supervision" : " · Substitute")
+                    : "Free"}
+              </span>
+              {data.canCover &&
+                data.version &&
+                data.clock &&
+                time(data.published!.plan, c.period).slice(-5) > data.clock &&
+                !stale && (
+                  <button
+                    type="button"
+                    className="tt-mini"
+                    onClick={() =>
+                      select({
+                        group: c.group,
+                        period: c.period,
+                        version: data.version!,
+                      })
+                    }
+                  >
+                    {c.confirmed ? "Change" : "Assign"}
+                  </button>
+                )}
+            </div>
           ))}
         </details>
+      )}
+      {stale && !data?.admin && (
+        <button className="tt-mini" type="button" onClick={() => void load()}>
+          Reload timetable
+        </button>
       )}
       {data?.monitor &&
         (showLive || !data.admin ? data.published?.plan : plan) && (
@@ -808,7 +846,7 @@ export default function SchoolTimetable({
       {/* Admin Timetable Builder */}
       {data?.admin && plan && (
         <details
-          open={!week}
+          open={!week && !data.published}
           className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
         >
           <summary className="cursor-pointer text-sm font-bold text-[#0F2942]">
@@ -1157,7 +1195,7 @@ export default function SchoolTimetable({
               key={label}
               type="button"
               aria-pressed={showLive === !!i}
-              className="rounded-lg px-4 py-2 aria-pressed:bg-white aria-pressed:shadow-sm"
+              className="min-h-11 rounded-lg px-4 py-2 aria-pressed:bg-white aria-pressed:shadow-sm"
               onClick={() => setShowLive(!!i)}
             >
               {label}
@@ -1183,7 +1221,7 @@ export default function SchoolTimetable({
                 type="button"
                 disabled={busy || stale || week.plan !== plan}
                 onClick={() => save("draft")}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-[#0F2942] hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-[#0F2942] hover:bg-slate-50 disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>Save Draft</span>
@@ -1192,7 +1230,7 @@ export default function SchoolTimetable({
                 type="button"
                 disabled={busy || stale || week.plan !== plan}
                 onClick={() => save("publish")}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>Publish Timetable</span>
@@ -1237,6 +1275,31 @@ export default function SchoolTimetable({
             session={data.session}
             student={student}
             week={data.published}
+            changes={data.date ? data.changes : undefined}
+            date={data.date}
+            self={data.self}
+            onPick={
+              data.canCover &&
+              data.date &&
+              data.version &&
+              !stale &&
+              data.periods?.length
+                ? (period, group, id) => {
+                    if (
+                      time(data.published!.plan, period).slice(-5) <=
+                      data.clock!
+                    )
+                      return;
+                    select({
+                      period,
+                      group,
+                      teacher: id,
+                      version: data.version!,
+                    });
+                  }
+                : undefined
+            }
+            clock={data.clock}
             names={data.names}
             monitor={data.monitor}
           />

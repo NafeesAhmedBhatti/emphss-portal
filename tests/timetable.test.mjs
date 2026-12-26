@@ -240,6 +240,7 @@ function fixture() {
     classesTaught: "",
     fullName: "Reserve",
   });
+  const clock = { iso: "2027-03-01T03:00:00Z" };
   const absences = [],
     ctx = { role: "admin", v: 7 };
   const mocks = {
@@ -286,7 +287,7 @@ function fixture() {
           state: structuredClone(state),
           etag: crypto.randomUUID(),
         });
-        return new Response("");
+        return new Response("", { headers: { etag: rows.get(key).etag } });
       },
     },
     prisma: {
@@ -314,7 +315,7 @@ function fixture() {
     (id) => mocks[id.replace("@/lib/", "")],
     class extends Date {
       static now() {
-        return Date.parse("2027-03-01T03:00:00Z");
+        return Date.parse(clock.iso);
       }
     },
   );
@@ -330,6 +331,8 @@ function fixture() {
     ctx,
     session,
     notices,
+    clock,
+    staff,
     school,
     absences,
     rows,
@@ -442,5 +445,162 @@ test("admin draft to publication, principal confirmation, one notification and s
       })
     ).status,
     409,
+  );
+});
+
+async function publishedFixture() {
+  const f = fixture();
+  for (const t of f.staff) if (t.id !== "cover") t.classesTaught = "8th, 9th";
+  const a = await f.get();
+  const duties = a.duties.map((d) => ({
+    ...d,
+    teacher:
+      d.group + constants.getSubjectsForClass(d.group).indexOf(d.subject),
+  }));
+  const week = tt.generate(planFor(duties));
+  for (const l of week.lessons)
+    l.slot =
+      Math.floor(l.slot / 8) * 8 +
+      constants.getSubjectsForClass("8th").indexOf(duties[l.duty].subject);
+  const publish = {
+    session: f.session,
+    version: a.version,
+    action: "publish",
+    week,
+    excluded: [],
+  };
+  assert.equal((await f.call("PUT", publish)).status, 200);
+  return {
+    ...f,
+    week,
+    assign: async (input, view) => {
+      const data = view || (await f.get());
+      return f.call("PATCH", {
+        action: "assign",
+        session: f.session,
+        date: data.date,
+        version: data.version,
+        ...input,
+      });
+    },
+  };
+}
+test("live clock uses Indian school time, break boundaries and Sunday", () => {
+  const p = planFor([]);
+  assert.deepEqual(tt.currentSchoolTime(Date.parse("2027-02-28T18:30Z")), {
+    date: "2027-03-01",
+    index: 0,
+    clock: "00:00",
+  });
+  assert.equal(tt.schoolClock(p, "08:29").label, "Before school");
+  assert.deepEqual(tt.schoolClock(p, "08:30"), { index: 0, label: "Now" });
+  assert.equal(tt.schoolClock(p, "11:07").label, "Lunch break");
+  assert.equal(tt.schoolClock(p, "11:22").index, 4);
+  assert.equal(tt.schoolClock(p, "14:00").label, "School finished");
+  assert.deepEqual(tt.dayBoard({ plan: p, lessons: [] }, [], [], [], -1), []);
+});
+test("principal swaps both rooms together, respects permissions and leaves the regular week intact", async () => {
+  const f = await publishedFixture();
+  const edit = {
+    teacher: "8th0",
+    group: "9th",
+    source: "8th",
+    expected: "9th0",
+    period: 0,
+  };
+  const admin = await f.get();
+  f.ctx.id = "8th2";
+  f.ctx.role = "teacher";
+  assert.equal((await f.assign(edit, admin)).status, 403);
+  assert.equal((await f.get()).periods, undefined);
+  f.ctx.designation = "principal";
+  assert.equal((await f.assign({ ...edit, expected: "" })).status, 409);
+  assert.equal(
+    (await f.assign({ ...edit, teacher: "8th1", source: "" })).status,
+    409,
+  );
+  assert.equal((await f.assign(edit)).status, 200);
+  assert.equal((await f.assign(edit, admin)).status, 409);
+  const v = await f.get();
+  assert.deepEqual(
+    v.periods[0].cells.map((c) => c.teacher),
+    ["9th0", "8th0"],
+  );
+  assert.ok(v.periods[0].cells.every((c) => c.confirmed));
+  assert.equal(f.notices.length, 2);
+  assert.deepEqual(v.published.lessons, f.week.lessons);
+  f.ctx.role = "student";
+  const pupil = await f.get("student");
+  assert.equal(pupil.changes.length, 1);
+  assert.equal(pupil.changes[0].name, "Teacher 9th0");
+  assert.equal(pupil.periods, undefined);
+  f.ctx.role = "teacher";
+  f.ctx.id = "8th0";
+  f.ctx.designation = "regular";
+  const t = await f.get();
+  assert.equal(t.changes.find((c) => c.assigned).group, "9th");
+  f.clock.iso = "2027-03-02T03:00Z";
+  assert.deepEqual((await f.get()).changes, []);
+});
+test("free class receives supervision; no double booking, stale writes or past edits", async () => {
+  const f = await publishedFixture();
+  const before = await f.get();
+  const input = {
+    teacher: "cover",
+    group: "8th",
+    period: 6,
+    expected: "",
+    source: "",
+  };
+  assert.ok(before.periods[6].cells.every((c) => !c.teacher));
+  assert.equal((await f.assign(input)).status, 200);
+  let data = await f.get();
+  assert.ok(!data.periods[6].free.includes("cover"));
+  assert.ok(data.changes[0].confirmed && data.changes[0].supervision);
+  assert.equal((await f.assign({ ...input, group: "9th" })).status, 409);
+  assert.equal(
+    (await f.assign({ ...input, source: "8th", group: "9th" })).status,
+    200,
+  );
+  data = await f.get();
+  assert.deepEqual(
+    data.periods[6].cells.map((c) => c.teacher),
+    ["", "cover"],
+  );
+  f.clock.iso = "2027-03-01T09:00Z";
+  assert.equal((await f.assign({ ...input, source: "9th" })).status, 409);
+  f.ctx.role = "student";
+  assert.deepEqual((await f.get("student")).changes, []);
+});
+test("a move frees the original room, rechecks attendance, and rejects invalid transfers", async () => {
+  const f = await publishedFixture();
+  const input = {
+    teacher: "9th0",
+    group: "8th",
+    source: "9th",
+    expected: "",
+    period: 0,
+  };
+  f.absences.push({ teacherId: "8th0" });
+  const before = await f.get();
+  f.absences.push({ teacherId: "9th0" });
+  assert.equal((await f.assign(input, before)).status, 409);
+  f.absences.pop();
+  assert.equal((await f.assign(input)).status, 200);
+  const data = await f.get();
+  assert.deepEqual(
+    data.periods[0].cells.map((c) => c.teacher),
+    ["9th0", ""],
+  );
+  assert.ok(!data.periods[0].free.includes("9th0"));
+  assert.equal(
+    (await f.assign({ ...input, source: "", teacher: "cover", group: "9th" }))
+      .status,
+    200,
+  );
+  f.absences.pop();
+  assert.deepEqual(
+    (await f.get()).periods[0].cells.map((c) => c.teacher),
+    ["9th0", "cover"],
   );
 });

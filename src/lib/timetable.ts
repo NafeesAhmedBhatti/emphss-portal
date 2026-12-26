@@ -319,8 +319,62 @@ export type CoverRecord = {
   original: string;
   teacher: string;
   supervision?: boolean;
+  manual?: boolean;
 };
-export function coverOptions(
+export type DailyChange = {
+  period: number;
+  group: string;
+  subject: string;
+  name: string | null;
+  original?: string;
+  teacher?: string;
+  cover?: string | null;
+  confirmed: boolean;
+  supervision: boolean;
+  assigned?: boolean;
+  released?: boolean;
+};
+export type DayCell = {
+  slot: number;
+  duty: number;
+  period: number;
+  group: string;
+  subject: string;
+  original: string;
+  teacher: string;
+  eligible: string[];
+  options: string[];
+  supervisors: string[];
+  cover: string | null;
+  confirmed: boolean;
+  supervision: boolean;
+};
+export type LivePeriod = {
+  period: number;
+  slot: number;
+  free: string[];
+  unavailable: string[];
+  cells: DayCell[];
+};
+export function schoolClock(plan: Plan, clock: string) {
+  const t = minutes(clock);
+  for (let i = 0; i < plan.count; i++) {
+    const [start, end] = time(plan, i).split("–").map(minutes);
+    if (t < start)
+      return { index: i, label: i === 0 ? "Before school" : "Lunch break" };
+    if (t < end) return { index: i, label: "Now" };
+  }
+  return { index: plan.count - 1, label: "School finished" };
+}
+export function currentSchoolTime(now = Date.now()) {
+  const day = new Date(now + 19800000);
+  return {
+    date: day.toISOString().slice(0, 10),
+    index: day.getUTCDay() - 1,
+    clock: day.toISOString().slice(11, 16),
+  };
+}
+export function dayBoard(
   w: Week,
   absent: string[],
   courses: Course[] | undefined,
@@ -330,22 +384,27 @@ export function coverOptions(
   date = "",
   publishedAt = "",
   active?: Set<string>,
-) {
-  const result: (Lesson & {
-    cover: string | null;
-    confirmed: boolean;
-    options: string[];
-    supervision: boolean;
-  })[] = [];
+  supervisors: Record<string, string[]> = {},
+): LivePeriod[] {
+  const { plan, lessons } = w;
+  const groups = [...new Set(plan.duties.map((d) => d.group))];
+  const live: LivePeriod[] = [];
   const loads = new Map<string, number>();
   for (const c of history)
-    if (c.date < date) loads.set(c.teacher, (loads.get(c.teacher) || 0) + 1);
-  const slots = [...new Set(w.lessons.map((l) => l.slot))].sort(
-    (a, b) => a - b,
+    if (c.date < date && c.teacher)
+      loads.set(c.teacher, (loads.get(c.teacher) || 0) + 1);
+  const slots =
+    day === undefined
+      ? [...new Set(lessons.map((l) => l.slot))].sort((a, b) => a - b)
+      : day < 0 || day >= days.length
+        ? []
+        : Array.from({ length: plan.count }, (_, i) => day * plan.count + i);
+  const today = history.filter(
+    (c) => c.date === date && c.publishedAt === publishedAt,
   );
   for (const slot of slots) {
-    if (day !== undefined && Math.floor(slot / w.plan.count) !== day) continue;
-    const [start, end] = time(w.plan, slot % w.plan.count).split("–");
+    const period = slot % plan.count;
+    const [start, end] = time(plan, period).split("–");
     const unavailable = new Set(absent);
     for (const a of entries) {
       const clock = a.departureTime.trim().padStart(5, "0");
@@ -357,100 +416,187 @@ export function coverOptions(
       )
         unavailable.add(a.teacherId);
     }
-    const lessons = w.lessons.filter((l) => l.slot === slot);
-    const busy = new Set(lessons.map((l) => w.plan.duties[l.duty].teacher));
-    const needs = lessons.filter((l) => {
-      const id = w.plan.duties[l.duty].teacher;
-      return unavailable.has(id) || (active && !active.has(id));
-    });
-    const owners = new Map<string, Lesson>(),
-      fixed = new Set<string>();
-    const choices = new Map<Lesson, string[]>(),
-      reserve = new Map<Lesson, string[]>();
-    for (const l of needs) {
-      const d = w.plan.duties[l.duty];
+    const available = (id: string) =>
+      !!id && !unavailable.has(id) && (!active || active.has(id));
+    const scheduled = new Map(
+      lessons
+        .filter((l) => l.slot === slot)
+        .map((l) => [plan.duties[l.duty].group, l.duty]),
+    );
+    const busy = new Set<string>();
+    const backups = new Map<string, string[]>();
+    const cells: DayCell[] = groups.map((group) => {
+      const duty = scheduled.get(group) ?? -1,
+        d = plan.duties[duty];
+      const original = d?.teacher || "",
+        subject = d?.subject || "Supervision";
       const course = courses?.find(
-        (c) => c.group === d.group && c.subject === d.subject,
+        (c) => c.group === group && c.subject === subject,
       );
-      const eligible = courses
-        ? course?.eligible || []
-        : w.plan.duties
-            .filter((x) => x.subject === d.subject)
-            .map((x) => x.teacher);
-      const backup = course?.coverOnly || [];
-      reserve.set(l, backup);
-      const ids = [...new Set([...eligible, ...backup])]
-        .filter(
-          (id) =>
-            !busy.has(id) &&
-            !unavailable.has(id) &&
-            (!active || active.has(id)),
-        )
-        .sort(
-          (a, b) =>
-            Number(backup.includes(a)) - Number(backup.includes(b)) ||
-            (loads.get(a) || 0) - (loads.get(b) || 0),
-        );
-      choices.set(l, ids);
-      const saved = history.find(
+      const backup = d ? course?.coverOnly || [] : supervisors[group] || [];
+      backups.set(group, backup);
+      const eligible = [
+        ...new Set([
+          original,
+          ...(courses
+            ? course?.eligible || []
+            : plan.duties
+                .filter((x) => x.subject === subject)
+                .map((x) => x.teacher)),
+          ...backup,
+        ]),
+      ].filter(available);
+      // Resolve explicit moves before cover suggestions. A moved teacher cannot
+      // also occupy their old slot, even after an attendance correction.
+      const saved = today.find(
         (c) =>
-          c.date === date &&
-          c.publishedAt === publishedAt &&
           c.slot === slot &&
-          c.group === d.group &&
-          c.subject === d.subject &&
-          c.original === d.teacher,
+          c.group === group &&
+          c.original === original &&
+          c.subject === subject,
       );
-      // A later profile edit affects suggestions, never a confirmed duty.
-      if (
-        saved &&
-        !busy.has(saved.teacher) &&
-        !unavailable.has(saved.teacher) &&
-        (!active || active.has(saved.teacher)) &&
-        !fixed.has(saved.teacher)
-      ) {
-        fixed.add(saved.teacher);
-        owners.set(saved.teacher, l);
+      const teacher = saved?.manual
+        ? available(saved.teacher)
+          ? saved.teacher
+          : ""
+        : available(original)
+          ? original
+          : "";
+      if (teacher) busy.add(teacher);
+      const confirmed = !!teacher && teacher !== original;
+      return {
+        group,
+        slot,
+        period,
+        duty,
+        original,
+        subject,
+        teacher,
+        confirmed,
+        eligible,
+        supervisors: backup,
+        options: [],
+        cover: confirmed ? teacher : null,
+        supervision: confirmed && !!saved?.supervision,
+      };
+    });
+    for (const cell of cells) {
+      if (cell.teacher) continue;
+      const saved = today.find(
+        (c) =>
+          c.slot === slot &&
+          c.group === cell.group &&
+          c.original === cell.original &&
+          c.subject === cell.subject,
+      );
+      if (saved && available(saved.teacher) && !busy.has(saved.teacher)) {
+        cell.teacher = saved.teacher;
+        cell.confirmed = true;
+        cell.cover = saved.teacher;
+        cell.supervision =
+          !!saved.supervision ||
+          backups.get(cell.group)!.includes(saved.teacher);
+        busy.add(saved.teacher);
       }
     }
-    function match(l: Lesson, seen: Set<string>): boolean {
-      for (const id of choices.get(l)!) {
-        if (seen.has(id) || fixed.has(id)) continue;
+    for (const c of cells) {
+      const reserve = backups.get(c.group)!;
+      c.options = c.eligible
+        .filter((id) => !busy.has(id))
+        .sort(
+          (a, b) =>
+            Number(reserve.includes(a)) - Number(reserve.includes(b)) ||
+            (loads.get(a) || 0) - (loads.get(b) || 0),
+        );
+    }
+    // Reserve scarce subject specialists for scheduled lessons before study periods.
+    const owners = new Map<string, DayCell>();
+    function match(c: DayCell, seen: Set<string>): boolean {
+      for (const id of c.options) {
+        if (seen.has(id)) continue;
         seen.add(id);
         const previous = owners.get(id);
         if (!previous || match(previous, seen)) {
-          owners.set(id, l);
+          owners.set(id, c);
           return true;
         }
       }
       return false;
     }
-    for (const l of needs)
-      if (![...owners.values()].includes(l)) match(l, new Set());
-    for (const l of needs) {
-      const cover = [...owners].find(([, owner]) => owner === l)?.[0] || null;
-      if (cover) loads.set(cover, 1 + (loads.get(cover) || 0));
-      result.push({
-        ...l,
-        cover,
-        confirmed: !!cover && fixed.has(cover),
-        options: choices.get(l)!.filter((id) => !fixed.has(id) || id === cover),
-        supervision:
-          !!cover &&
-          (reserve.get(l)!.includes(cover) ||
-            history.some(
-              (c) =>
-                c.date === date &&
-                c.slot === slot &&
-                c.group === w.plan.duties[l.duty].group &&
-                c.publishedAt === publishedAt &&
-                c.teacher === cover &&
-                c.supervision,
-            )),
-      });
+    for (const c of cells) if (!c.teacher && c.duty >= 0) match(c, new Set());
+    for (const c of cells)
+      if (!c.teacher && c.duty < 0) {
+        const id = c.options.find((t) => !owners.has(t));
+        if (id) owners.set(id, c);
+      }
+    for (const [id, c] of owners) {
+      c.cover = id;
+      c.supervision = backups.get(c.group)!.includes(id);
     }
+    for (const c of cells)
+      if (c.cover) loads.set(c.cover, (loads.get(c.cover) || 0) + 1);
+    live.push({
+      slot,
+      period,
+      cells,
+      free: [...(active || [])].filter((id) => available(id) && !busy.has(id)),
+      unavailable: [...unavailable].filter((id) => active?.has(id)),
+    });
   }
-  return result;
+  return live;
+}
+export function coverOptions(...args: Parameters<typeof dayBoard>) {
+  return dayBoard(...args).flatMap((p) =>
+    p.cells
+      .filter((c) => c.duty >= 0 && (!c.teacher || c.confirmed))
+      .sort((a, b) => a.duty - b.duty),
+  );
+}
+export type DayEdit = {
+  teacher: string;
+  group: string;
+  source: string;
+  expected: string;
+  period: number;
+};
+export function canPlace(p: LivePeriod, id: string, to: DayCell) {
+  const from = p.cells.find((c) => c.teacher === id);
+  if (!id || !to.eligible.includes(id) || to.teacher === id) return false;
+  if (!from) return p.free.includes(id);
+  return !to.teacher || from.eligible.includes(to.teacher);
+}
+export function editPeriod(
+  p: LivePeriod,
+  input: DayEdit,
+  date: string,
+  publishedAt: string,
+  limits: Limits,
+) {
+  const to = p.cells.find((c) => c.group === input.group);
+  const from = p.cells.find((c) => c.teacher === input.teacher);
+  if (
+    !to ||
+    input.period !== p.period ||
+    input.expected !== to.teacher ||
+    input.source !== (from?.group || "") ||
+    !canPlace(p, input.teacher, to)
+  )
+    return null;
+  const record = (cell: DayCell, teacher: string): CoverRecord => ({
+    date,
+    publishedAt,
+    slot: p.slot,
+    group: cell.group,
+    subject: cell.subject,
+    original: cell.original,
+    teacher,
+    manual: true,
+    supervision: cell.duty === -1 || limits[teacher] === 0,
+  });
+  return [
+    record(to, input.teacher),
+    ...(from ? [record(from, to.teacher)] : []),
+  ];
 }
 export function substitutes(
   w: Week,

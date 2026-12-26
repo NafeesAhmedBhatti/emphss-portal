@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import "./TimetableGrid.css";
 import { CalendarDays, Check, ChevronDown } from "lucide-react";
 import { CustomSelect } from "./CustomSelect";
 import { subjectKey, type Preference, type StaffRule } from "@/lib/timetable";
@@ -90,7 +91,7 @@ export default function TimetablePreferences({
     }
   }
   return (
-    <section className="no-print overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+    <section className="tt-screen no-print overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0F2942] text-amber-300">
@@ -98,14 +99,14 @@ export default function TimetablePreferences({
           </span>
           <div>
             <h2 className="text-sm font-extrabold text-[#0F2942]">
-              My timetable profile
+              My teaching subjects
             </h2>
             <p className="mt-0.5 text-xs text-slate-600">
               {session} ·{" "}
               {data
                 ? data.revision
                   ? "Confirmed"
-                  : "Review your subjects and sections"
+                  : "Confirm once for this session"
                 : "Loading preferences"}
             </p>
           </div>
@@ -126,9 +127,9 @@ export default function TimetablePreferences({
             {editing
               ? "Close"
               : data.revision
-                ? "Edit preferences"
+                ? "Edit subjects"
                 : "Review & confirm"}
-            <ChevronDown size={14} />
+            <ChevronDown size={20} />
           </button>
         )}
       </div>
@@ -157,7 +158,7 @@ export default function TimetablePreferences({
           className="space-y-4 border-t border-slate-100 p-4 sm:p-5"
         >
           <p className="text-xs leading-relaxed text-slate-600">
-            {hints[data.rule]} Choose only the sections you can teach for each
+            {hints[data.rule]} These choices help the school build your timetable. Choose only the sections you can teach for each
             subject. This does not change your ID card, class access or award
             rolls.{cover && " Leave both blank for general supervision."}
           </p>
@@ -259,7 +260,7 @@ export default function TimetablePreferences({
               onClick={save}
               className="min-h-11 rounded-xl bg-[#0F2942] px-5 text-xs font-bold text-white disabled:opacity-50"
             >
-              {busy ? "Saving…" : "Save preferences"}
+              {busy ? "Saving…" : "Save subjects"}
             </button>
             <button
               type="button"

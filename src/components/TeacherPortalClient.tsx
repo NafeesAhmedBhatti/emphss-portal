@@ -3629,7 +3629,7 @@ export function TeacherPortalClient({
                     </div>
                   })}
                   <p className="text-xs text-slate-600 sm:col-span-2">
-                    Your <strong>Primary Subject</strong> appears officially on your VIP Faculty ID Card (e.g., <em>Computer Science Teacher</em>). {enabled(schoolSession)?"Confirm teaching preferences in My timetable profile on Home.":"The secondary subject helps with timetable planning."}
+                    Your <strong>Primary Subject</strong> appears officially on your VIP Faculty ID Card (e.g., <em>Computer Science Teacher</em>). {enabled(schoolSession)?"Confirm your classes in My teaching subjects on Home.":"The secondary subject helps with timetable planning."}
                   </p>
                 </div>
                 <TeachingFields key={editingId || "new"} id={editingId} classes={form.selectedClasses} onChange={setMapping}/>

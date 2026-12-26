@@ -15,7 +15,9 @@ import {
   enabled,
   allocate,
   verifyCourses,
-  coverOptions,
+  currentSchoolTime,
+  dayBoard,
+  editPeriod,
   allowedGroup,
   subjectAllowed,
   time,
@@ -179,17 +181,14 @@ async function profile(state: Store, published?: Week) {
     codes: Object.fromEntries(staff.map((t) => [t.id, t.teacherCode])),
   };
 }
-function todayIST() {
-  const day = new Date(Date.now() + 19800000);
-  return { date: day.toISOString().slice(0, 10), index: day.getUTCDay() - 1 };
-}
+const todayIST = () => currentSchoolTime(Date.now());
 async function dailyCover(
   state: Store,
   staff: Awaited<ReturnType<typeof profile>>,
 ) {
-  const { date, index } = todayIST(),
+  const { date, index, clock } = todayIST(),
     week = state.published;
-  if (!week || index < 0) return { date, changes: [] };
+  if (!week || index < 0) return { date, clock, changes: [], periods: [] };
   const [absent, entries] = await Promise.all([
     prisma.teacherLeave.findMany({
       where: {
@@ -207,7 +206,21 @@ async function dailyCover(
       select: { teacherId: true, kind: true, departureTime: true },
     }),
   ]);
-  const changes = coverOptions(
+
+  const supervisors: Record<string, string[]> = {};
+  for (const group of new Set(week.plan.duties.map((d) => d.group))) {
+    supervisors[group] = staff.roster
+      .filter(
+        (t) =>
+          allowedGroup(t.rule, group) &&
+          ((t.rule === "cover" && !t.choices.length) ||
+            (t.rule !== "chemistry" &&
+              t.rule !== "pe" &&
+              t.choices.some((p) => p.groups.includes(group)))),
+      )
+      .map((t) => t.id);
+  }
+  const periods = dayBoard(
     week,
     absent.map((a) => a.teacherId),
     staff.courses,
@@ -216,19 +229,20 @@ async function dailyCover(
     state.covers,
     date,
     state.publishedAt,
-    new Set(Object.keys(staff.names)),
-  ).map((l) => {
-    const d = week.plan.duties[l.duty];
-    return {
-      ...l,
-      period: l.slot % week.plan.count,
-      group: d.group,
-      subject: d.subject,
-      original: d.teacher,
-      name: l.cover ? staff.names[l.cover] : null,
-    };
-  });
-  return { date, changes };
+    new Set(
+      Object.keys(staff.names).filter((id) => !staff.nonTeaching.includes(id)),
+    ),
+    supervisors,
+  );
+  const changes = periods.flatMap((p) =>
+    p.cells
+      .filter((c) => c.confirmed || (!c.teacher && c.duty >= 0))
+      .map((c) => ({
+        ...c,
+        name: c.cover ? staff.names[c.cover] : null,
+      })),
+  );
+  return { date, clock, changes, periods };
 }
 const keyFor = (s: string) => "private/timetable-" + s + ".json";
 export async function GET(req: Request) {
@@ -276,7 +290,28 @@ export async function GET(req: Request) {
       courses.some((c) => key === c.group + "|" + c.subject),
     );
     const week = state.published;
-    const { date, changes: todayDuties } = await dailyCover(state, staff);
+    const coverageStaff =
+      admin && week
+        ? {
+            ...staff,
+            courses: makeCourses(
+              week.plan.duties.reduce<Record<string, string[]>>(
+                (byClass, d) => {
+                  (byClass[d.group] ??= []).push(d.subject);
+                  return byClass;
+                },
+                {},
+              ),
+              roster,
+            ),
+          }
+        : staff;
+    const {
+      date,
+      clock,
+      periods,
+      changes: todayDuties,
+    } = await dailyCover(state, coverageStaff);
     const canCover = admin || isPrincipalRole(ctx?.teacher?.roleSummary);
     if (!monitor && week) {
       const plan = week.plan;
@@ -287,15 +322,23 @@ export async function GET(req: Request) {
         const duty = chosen.indexOf(plan.duties[l.duty]);
         return duty < 0 ? [] : [{ ...l, duty }];
       });
+      const self = ctx?.teacher?.id;
       const visible = todayDuties.filter((d) =>
         pupil
           ? d.group === pupil.currentClass
-          : d.confirmed && d.cover === ctx?.teacher?.id,
+          : (d.confirmed && d.cover === self) || d.original === self,
       );
       return privateJson({
         session,
         date,
+        self,
         changes: visible.map((d) => ({
+          ...(!pupil
+            ? {
+                assigned: d.confirmed && d.cover === self,
+                released: d.original === self,
+              }
+            : {}),
           period: d.period,
           group: d.group,
           subject: d.subject,
@@ -305,9 +348,10 @@ export async function GET(req: Request) {
         })),
         publishedAt: state.publishedAt,
         published: { plan: { ...plan, duties: chosen }, lessons },
-        names: Object.fromEntries(
-          chosen.map((d) => [d.teacher, names[d.teacher] || "Staff"]),
-        ),
+        names: Object.fromEntries([
+          ...chosen.map((d) => [d.teacher, names[d.teacher] || "Staff"]),
+          ...(self ? [[self, names[self]]] : []),
+        ]),
       });
     }
     return privateJson({
@@ -322,7 +366,7 @@ export async function GET(req: Request) {
       canCover,
       nonTeaching: staff.nonTeaching,
       limits,
-      ...(canCover ? { version } : {}),
+      ...(canCover ? { version, periods, clock } : {}),
       ...(admin
         ? {
             version,
@@ -470,7 +514,8 @@ export async function PATCH(req: Request) {
       );
     if (data?.session !== session) return stale();
     let { state, version } = await read(key);
-    let notice: { code: string; message: string } | undefined;
+    const notices: { code: string; message: string }[] = [];
+    let editDate = "";
     if (data.action === "preferences") {
       const t = ctx.teacher;
       if (!t || data.teacher !== t.id) return denied();
@@ -495,55 +540,111 @@ export async function PATCH(req: Request) {
           groups,
         })),
       };
-    } else if (data.action === "cover") {
+    } else if (data.action === "cover" || data.action === "assign") {
       if (!ctx.isAdmin && !isPrincipalRole(ctx.teacher?.roleSummary))
         return denied();
-      if (!state.published || !state.publishedAt || data.version !== version)
-        return stale();
-      const staff = await profile(state, state.published);
-      const { date, changes } = await dailyCover(state, staff);
-      const change = changes.find(
-        (c) => c.slot === data.slot && c.duty === data.duty,
-      );
       if (
-        data.date !== date ||
-        !change ||
-        change.confirmed ||
-        !change.options.includes(data.teacher) ||
-        !staff.codes[data.teacher]
+        !state.published ||
+        !state.publishedAt ||
+        data.version !== version ||
+        typeof data.teacher !== "string"
       )
         return stale();
-      const { slot, group, subject, original, period } = change;
-      state.covers = (state.covers || []).filter(
-        (c) => !(c.date === date && c.slot === slot && c.group === group),
-      );
-      state.covers.push({
+      const staff = await profile(state, state.published);
+      const { date, periods, changes, clock } = await dailyCover(state, staff);
+      if (data.date !== date) return stale();
+      const old =
+        data.action === "cover"
+          ? changes.find(
+              (c) =>
+                c.duty === data.duty &&
+                c.slot === data.slot &&
+                !c.confirmed &&
+                c.options.includes(data.teacher),
+            )
+          : undefined;
+      const input =
+        data.action === "cover"
+          ? old && {
+              period: old.period,
+              teacher: data.teacher,
+              source: "",
+              group: old.group,
+              expected: "",
+            }
+          : data;
+      const period = periods.find((p) => p.period === input?.period);
+      if (!period || !input) return stale();
+      const hours = time(state.published.plan, period.period);
+      if (hours.slice(-5) <= clock)
+        return privateJson(
+          { error: "This period has ended." },
+          { status: 409 },
+        );
+      const edits = editPeriod(
+        period,
+        input,
         date,
-        publishedAt: state.publishedAt,
-        slot,
-        group,
-        subject,
-        original,
-        supervision: staff.limits[data.teacher] === 0,
-        teacher: data.teacher,
-      });
-      const task = staff.limits[data.teacher] === 0 ? "Supervision" : subject;
-      notice = {
-        code: staff.codes[data.teacher],
-        message:
-          date +
-          " · P" +
-          (period + 1) +
-          " · " +
-          time(state.published.plan, period) +
-          " · " +
-          group +
-          " · " +
-          task +
-          ". Check My Timetable for updates.",
-      };
+        state.publishedAt,
+        staff.limits,
+      );
+      if (!edits) return stale();
+      editDate = date;
+      const affected = new Set<string>();
+      for (const change of edits) {
+        const previous = period.cells.find(
+          (c) => c.group === change.group,
+        )!.teacher;
+        if (previous) affected.add(previous);
+        if (change.teacher) affected.add(change.teacher);
+        // Automatic cover should expire if the original absence is corrected.
+        if (
+          !previous &&
+          change.original &&
+          !input.source &&
+          !state.covers?.some(
+            (c) =>
+              c.date === date &&
+              c.slot === period.slot &&
+              c.group === change.group &&
+              c.manual,
+          )
+        )
+          change.manual = false;
+      }
+      state.covers = (state.covers || []).filter(
+        (c) =>
+          !(
+            c.date === date &&
+            c.publishedAt === state.publishedAt &&
+            c.slot === period.slot &&
+            edits.some((e) => e.group === c.group)
+          ),
+      );
+      state.covers.push(...edits.filter((e) => e.teacher !== e.original));
+      for (const id of affected) {
+        const next = edits.find((e) => e.teacher === id);
+        if (!staff.codes[id]) return stale();
+        notices.push({
+          code: staff.codes[id],
+          message:
+            date +
+            " · P" +
+            (period.period + 1) +
+            " · " +
+            hours +
+            " · " +
+            (next
+              ? next.group +
+                " · " +
+                (next.supervision ? "Supervision" : next.subject)
+              : "Your previous duty has been reassigned") +
+            ". Check My Timetable for updates.",
+        });
+      }
     } else return denied();
     if ((await settings()).currentSession !== session) return stale();
+    if (editDate && todayIST().date !== editDate) return stale();
     // An unrelated colleague may have saved their preferences concurrently.
     // Merge only our own row and only while its revision still matches.
     let nextVersion: string | null = null;
@@ -570,28 +671,27 @@ export async function PATCH(req: Request) {
         return stale();
       (state.preferences ??= {})[id] = own;
     }
-    if (notice) {
-      try {
-        await createNotificationAndDispatchPush({
-          title: "Substitute duty confirmed",
+    const deliveries = await Promise.allSettled(
+      notices.map(async (notice) =>
+        createNotificationAndDispatchPush({
+          title: "Today’s timetable updated",
           message: notice.message,
           targetType: "TEACHER",
           targetValue: notice.code,
           category: "Time Table",
           linkUrl: "/teacher/dashboard?tab=timetable",
-        });
-      } catch {
-        return privateJson({
-          ok: true,
-          version: nextVersion,
-          warning:
-            "Cover saved. The notification could not be saved. Please inform the teacher directly.",
-        });
-      }
-    }
+        }),
+      ),
+    );
     return privateJson({
       ok: true,
-      ...(notice ? { version: nextVersion } : {}),
+      ...(notices.length ? { version: nextVersion } : {}),
+      ...(deliveries.some((d) => d.status === "rejected")
+        ? {
+            warning:
+              "Saved. A notification failed. Please inform the affected staff directly.",
+          }
+        : {}),
     });
   } catch {
     return unavailable();
