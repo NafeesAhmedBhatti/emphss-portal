@@ -125,9 +125,9 @@ export function AdmissionEnquiryForm({
     }
   }, []);
 
-  // Auto-restore last submitted enquiry on page load / refresh
+  // Auto-restore last submitted enquiry on page load / refresh (only when admissions are open)
   useEffect(() => {
-    if (initialTracked) return;
+    if (initialTracked || !admissionsOpen) return;
     if (typeof window === "undefined") return;
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -559,10 +559,10 @@ export function AdmissionEnquiryForm({
     );
   }
 
-  return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      {/* When Admissions are Closed by Admin/Principal: Show Dignified Closed Notice + Track Status */}
-      {!admissionsOpen ? (
+  // When Admissions are Closed by Admin/Principal: Show ONLY the Dignified Closed Notice Card
+  if (!admissionsOpen) {
+    return (
+      <div className="mx-auto max-w-2xl">
         <div className="overflow-hidden rounded-3xl border border-[#0F2942]/15 bg-white shadow-[0_14px_38px_-22px_rgba(15,41,66,0.3)]">
           <div className="relative bg-gradient-to-r from-[#091B2E] via-[#0F2942] to-[#15395B] px-5 py-4 text-white sm:px-7">
             <div
@@ -585,11 +585,10 @@ export function AdmissionEnquiryForm({
           </div>
           <div className="space-y-4 p-5 sm:p-6">
             <p className="text-xs leading-relaxed text-slate-700 sm:text-sm">
-              Respected Parents, online new admission enquiries are currently
-              closed by the school administration. If you have already submitted
-              an enquiry earlier, you can check your live status and download
-              your form below. For any urgent query, you are always warmly
-              welcome to contact our school office.
+              Respected Parents, online new admissions for Session{" "}
+              <strong>{admissionSession}</strong> are currently closed by the
+              school administration. For upcoming admission dates or any query,
+              you are always warmly welcome to call or visit our school office.
             </p>
             <div className="flex flex-col gap-2.5 sm:flex-row">
               <a
@@ -609,43 +608,47 @@ export function AdmissionEnquiryForm({
             </div>
           </div>
         </div>
-      ) : (
-        /* Royal-Themed Mode Switcher: New Admission vs Track Status */
-        <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#0F2942]/15 bg-white p-1.5 shadow-xs">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("apply");
-              setError("");
-            }}
-            className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
-              mode === "apply"
-                ? "bg-gradient-to-r from-[#0A1D32] to-[#15395B] text-amber-300 shadow-xs"
-                : "bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-            }`}
-          >
-            <Send className="h-3.5 w-3.5 shrink-0" />
-            <span>New Admission</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("track");
-              setError("");
-            }}
-            className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
-              mode === "track"
-                ? "bg-gradient-to-r from-[#0A1D32] to-[#15395B] text-amber-300 shadow-xs"
-                : "bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
-            }`}
-          >
-            <Search className="h-3.5 w-3.5 shrink-0" />
-            <span>Track Status</span>
-          </button>
-        </div>
-      )}
+      </div>
+    );
+  }
 
-      {!admissionsOpen || mode === "track" ? (
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      {/* Royal-Themed Mode Switcher: New Admission vs Track Status */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#0F2942]/15 bg-white p-1.5 shadow-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setMode("apply");
+            setError("");
+          }}
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
+            mode === "apply"
+              ? "bg-gradient-to-r from-[#0A1D32] to-[#15395B] text-amber-300 shadow-xs"
+              : "bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+          }`}
+        >
+          <Send className="h-3.5 w-3.5 shrink-0" />
+          <span>New Admission</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMode("track");
+            setError("");
+          }}
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
+            mode === "track"
+              ? "bg-gradient-to-r from-[#0A1D32] to-[#15395B] text-amber-300 shadow-xs"
+              : "bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
+          }`}
+        >
+          <Search className="h-3.5 w-3.5 shrink-0" />
+          <span>Track Status</span>
+        </button>
+      </div>
+
+      {mode === "track" ? (
         <form
           onSubmit={handleManualLookup}
           className="overflow-hidden rounded-3xl border border-[#0F2942]/15 bg-white shadow-[0_14px_38px_-22px_rgba(15,41,66,0.35)]"

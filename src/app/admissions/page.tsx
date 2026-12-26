@@ -44,7 +44,7 @@ export default async function AdmissionsPage() {
           <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-slate-600 sm:text-sm">
             {admissionsOpen
               ? "Respected Parents, kindly share your child's details for Nursery to Class 12th (JKBOSE) — our EMPHSS Bawli office will warmly assist you."
-              : `Respected Parents, online new admissions for Session ${admissionSession} are currently closed. Parents who already submitted an enquiry may track their live status below.`}
+              : `Respected Parents, online admissions for Session ${admissionSession} are currently closed. Kindly contact the EMPHSS Bawli School Office for upcoming admission dates or assistance.`}
           </p>
         </div>
 
