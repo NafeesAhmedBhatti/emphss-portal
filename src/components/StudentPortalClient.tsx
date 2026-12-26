@@ -3,6 +3,7 @@ import SchoolTimetable from "@/components/SchoolTimetable";
 import { enabled } from "@/lib/timetable";
 
 import { useEffect, useState, useEffectEvent } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -31,6 +32,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Trophy,
   Wallet,
 } from "lucide-react";
 import { IdCardPreview } from "@/components/IdCardPreview";
@@ -42,6 +44,21 @@ import StudentCertificatesSection from "@/components/StudentCertificatesSection"
 import { StudentAttendancePanel } from "@/components/StudentAttendancePanel";
 import { StudentLiveVotingBanner } from "@/components/HallOfFameVotingArena";
 import { StudentStreamUpgradeCard } from "@/components/StudentStreamUpgradeCard";
+
+const DailyLearningCorner = dynamic(
+  () =>
+    import("@/components/DailyLearningCorner").then(
+      (m) => m.DailyLearningCorner
+    ),
+  {
+    loading: () => (
+      <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white p-10 text-xs font-semibold text-slate-500">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
+        Loading Daily Quiz &amp; Live Leaderboard...
+      </div>
+    ),
+  }
+);
 import { DobPicker } from "@/components/DobPicker";
 import { CustomSelect } from "@/components/CustomSelect";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
@@ -126,13 +143,14 @@ export function StudentPortalClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeStudentTab, setActiveStudentTab] = useState<
-    "idcard" | "attendance" | "homework" | "result" | "fees" | "certificates" | "timetable"
+    "idcard" | "attendance" | "homework" | "result" | "quiz" | "fees" | "certificates" | "timetable"
   >(() => {
     if (fixedMode) return fixedMode;
     const t = searchParams.get("tab");
     if (t === "attendance") return "attendance";
     if (t === "homework") return "homework";
     if (t === "result") return "result";
+    if (t === "quiz") return "quiz";
     if (t === "timetable") return "timetable";
     if (t === "fees") return "fees";
     if (t === "certificates") return "certificates";
@@ -141,7 +159,7 @@ export function StudentPortalClient({
   const [resultSubTab, setResultSubTab] = useState<"marks" | "progress">("marks");
 
   function handleSelectStudentTab(
-    next: "idcard" | "attendance" | "homework" | "result" | "fees" | "certificates" | "timetable"
+    next: "idcard" | "attendance" | "homework" | "result" | "quiz" | "fees" | "certificates" | "timetable"
   ) {
     setActiveStudentTab(next);
     if (typeof window !== "undefined") {
@@ -266,6 +284,8 @@ export function StudentPortalClient({
       setActiveStudentTab("homework");
     } else if (tabParam === "result") {
       setActiveStudentTab("result");
+    } else if (tabParam === "quiz") {
+      setActiveStudentTab("quiz");
     } else if (tabParam === "timetable") {
       setActiveStudentTab("timetable");
     } else if (tabParam === "fees") {
@@ -288,6 +308,7 @@ export function StudentPortalClient({
         tab === "attendance" ||
         tab === "homework" ||
         tab === "result" ||
+        tab === "quiz" ||
         tab === "fees" ||
         tab === "certificates" ||
         tab === "idcard"
@@ -682,6 +703,12 @@ export function StudentPortalClient({
         icon: Award,
       },
       {
+        id: "quiz" as const,
+        label: "Daily Quiz",
+        hint: "Quiz & leaderboard",
+        icon: Trophy,
+      },
+      {
         id: "fees" as const,
         label: "Fees",
         hint: "Fee card & receipts",
@@ -788,66 +815,44 @@ export function StudentPortalClient({
             aria-label="Student Corner Sections"
             className="no-print rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-xs"
           >
-            {/* Mobile: Uniform 3 + 2 Sleek Horizontal Pills (All Equal Height) */}
-            <div className="space-y-1.5 sm:hidden">
-              <div className="grid grid-cols-3 gap-1.5">
-                {STUDENT_TABS.slice(0, 3).map((t) => {
-                  const Icon = t.icon;
-                  const active = activeStudentTab === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => handleSelectStudentTab(t.id)}
-                      className={`flex h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-[11.5px] font-bold whitespace-nowrap transition-all active:scale-[0.97] ${
-                        active
-                          ? "bg-[#0F2942] text-white shadow-xs"
-                          : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+            {/* Mobile: Uniform Sleek Horizontal Pills (Clean 3-Col Grid) */}
+            <div className="grid grid-cols-3 gap-1.5 sm:hidden">
+              {STUDENT_TABS.map((t) => {
+                const Icon = t.icon;
+                const active = activeStudentTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleSelectStudentTab(t.id)}
+                    className={`flex h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-[11px] font-bold whitespace-nowrap transition-all active:scale-[0.97] ${
+                      active
+                        ? "bg-[#0F2942] text-white shadow-xs"
+                        : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        active ? "text-amber-400" : "text-[#0F2942]/70"
                       }`}
-                    >
-                      <Icon
-                        className={`h-3.5 w-3.5 shrink-0 ${
-                          active ? "text-amber-400" : "text-[#0F2942]/70"
-                        }`}
-                      />
-                      <span>{t.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className={STUDENT_TABS.length===6?"grid grid-cols-3 gap-1.5":"grid grid-cols-2 gap-1.5"}>
-                {STUDENT_TABS.slice(3).map((t) => {
-                  const Icon = t.icon;
-                  const active = activeStudentTab === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => handleSelectStudentTab(t.id)}
-                      className={`flex h-9 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[11.5px] font-bold whitespace-nowrap transition-all active:scale-[0.97] ${
-                        active
-                          ? "bg-[#0F2942] text-white shadow-xs"
-                          : "bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      <Icon
-                        className={`h-3.5 w-3.5 shrink-0 ${
-                          active ? "text-amber-400" : "text-[#0F2942]/70"
-                        }`}
-                      />
-                      <span>{t.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+                    />
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Tablet & Desktop: Sleek Single-Row 5-Pill Bar */}
-            <div className={"hidden gap-1.5 sm:grid "+(STUDENT_TABS.length===6?"grid-cols-3 md:grid-cols-6":"grid-cols-5")}>
+            {/* Tablet & Desktop: Sleek Balanced Pill Bar */}
+            <div
+              className={
+                "hidden gap-1.5 sm:grid " +
+                (STUDENT_TABS.length <= 6
+                  ? "grid-cols-3 md:grid-cols-6"
+                  : "grid-cols-4")
+              }
+            >
               {STUDENT_TABS.map((t) => {
                 const Icon = t.icon;
                 const active = activeStudentTab === t.id;
@@ -1133,6 +1138,8 @@ export function StudentPortalClient({
               <StudentAttendancePanel key={student.referenceId+"-"+sessionSettings?.currentSession} />
             ) : activeStudentTab === "homework" ? (
               <StudentHomeworkPanel />
+            ) : activeStudentTab === "quiz" ? (
+              <DailyLearningCorner embedded />
             ) : activeStudentTab === "result" ? (
               <div className="space-y-4">
                 {/* Clean 2-Option Toggle: Marks Card vs Academic Progress Graph */}

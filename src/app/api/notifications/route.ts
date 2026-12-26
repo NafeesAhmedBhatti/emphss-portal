@@ -99,9 +99,10 @@ export async function GET() {
     }
   }
 
-  // If Admin, fetch broadcasts (ALL, STUDENTS_ALL, TEACHERS_ALL, CLASS) — never spam with individual STUDENT approval alerts
+  // If Admin, fetch broadcasts + admin-only alerts (like Admission Enquiries) — never spam with individual STUDENT approval alerts
   if (staffSession?.role === "admin") {
     orFilters.push(
+      { targetType: "ADMIN" },
       { targetType: "STUDENTS_ALL" },
       { targetType: "TEACHERS_ALL" },
       { targetType: "CLASS" }

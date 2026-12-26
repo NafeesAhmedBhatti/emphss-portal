@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { generateQrSvgDataUrl } from "@/lib/qr-code";
 import { buildStudentVerifyUrl, buildTeacherVerifyUrl } from "@/lib/id-verify";
 import {
@@ -1529,8 +1529,28 @@ export function IdCardPreview({
   showReadyStatusPanel?: boolean;
 }) {
   const [side, setSide] = useState<"front" | "back">("front");
+  const [showOnceReadyPanel, setShowOnceReadyPanel] = useState(false);
   const principal = useMemo(() => isPrincipalCard(card), [card]);
   const isTeacher = card.type === "teacher";
+
+  useEffect(() => {
+    if (!showReadyStatusPanel || isTeacher || !card.idNumber || typeof window === "undefined") {
+      setShowOnceReadyPanel(false);
+      return;
+    }
+    const key = `emphss_id_ready_panel_seen_${card.idNumber.toUpperCase()}`;
+    try {
+      if (window.localStorage.getItem(key) === "1") {
+        setShowOnceReadyPanel(false);
+        return;
+      }
+      // Show strictly ONCE per approved student ID, then never repeat on future visits.
+      window.localStorage.setItem(key, "1");
+      setShowOnceReadyPanel(true);
+    } catch {
+      setShowOnceReadyPanel(false);
+    }
+  }, [showReadyStatusPanel, isTeacher, card.idNumber]);
   const teacherDetails = useMemo(
     () => (isTeacher ? extractTeacherDetails(card) : null),
     [card, isTeacher]
@@ -1554,8 +1574,8 @@ export function IdCardPreview({
 
   return (
     <div className="space-y-4 [overflow-wrap:anywhere]">
-      {/* Post-Verification Approved Status Panel (Student ID Card Page Only) */}
-      {showReadyStatusPanel && !isTeacher && (
+      {/* One-Time Post-Verification Approved Status Panel (Student ID Card Page Only) */}
+      {showOnceReadyPanel && !isTeacher && (
         <div className="no-print flex flex-col justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-2xs sm:flex-row sm:items-center sm:px-5">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">

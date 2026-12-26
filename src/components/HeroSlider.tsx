@@ -9,13 +9,6 @@ interface HeroSliderProps {
   currentSession: string;
 }
 
-interface LoggedStudentWelcome {
-  referenceId: string;
-  studentName: string;
-  currentClass: string;
-  photoData: string | null;
-}
-
 const CAMPUS_SLIDES = [
   {
     src: "/school-exterior.jpg",
@@ -37,40 +30,9 @@ const CAMPUS_SLIDES = [
   },
 ];
 
-function getIstGreeting(): string {
-  try {
-    const hourStr = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Kolkata",
-      hour: "2-digit",
-      hour12: false,
-    }).format(new Date());
-    const h = Number(hourStr);
-    if (h >= 5 && h < 12) return "Good Morning";
-    if (h >= 12 && h < 17) return "Good Afternoon";
-    return "Good Evening";
-  } catch {
-    return "Welcome back";
-  }
-}
-
-function getFirstName(fullName: string): string {
-  const clean = fullName.trim().replace(/\s+/g, " ");
-  if (!clean) return "Student";
-  const parts = clean.split(" ");
-  // If first word is "Mohd" / "Mohammad" / "Syed" and there is a second word, include both for natural greeting
-  if (
-    parts.length >= 2 &&
-    /^(mohd|mohammad|muhammad|md|syed|mir)$/i.test(parts[0])
-  ) {
-    return `${parts[0]} ${parts[1]}`;
-  }
-  return parts[0];
-}
-
 export function HeroSlider({ currentSession }: HeroSliderProps) {
   const [activeIdx, setActiveIdx] = useState(0);
-  const [student, setStudent] = useState<LoggedStudentWelcome | null>(null);
-  const [greeting, setGreeting] = useState("Welcome back");
+  const [isLoggedInStudent, setIsLoggedInStudent] = useState(false);
 
   useEffect(() => {
     const prefersReduced =
@@ -88,26 +50,16 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
     let mounted = true;
     function syncStudent() {
       if (!mounted || typeof window === "undefined") return;
-      setGreeting(getIstGreeting());
       try {
         const raw = window.localStorage.getItem("emphss_student_profile");
         if (!raw) {
-          setStudent(null);
+          setIsLoggedInStudent(false);
           return;
         }
-        const parsed = JSON.parse(raw) as LoggedStudentWelcome;
-        if (parsed && parsed.referenceId && parsed.studentName) {
-          setStudent({
-            referenceId: parsed.referenceId,
-            studentName: parsed.studentName,
-            currentClass: parsed.currentClass || "",
-            photoData: parsed.photoData || null,
-          });
-        } else {
-          setStudent(null);
-        }
+        const parsed = JSON.parse(raw) as { referenceId?: string; studentName?: string };
+        setIsLoggedInStudent(Boolean(parsed?.referenceId && parsed?.studentName));
       } catch {
-        setStudent(null);
+        setIsLoggedInStudent(false);
       }
     }
     queueMicrotask(syncStudent);
@@ -160,15 +112,15 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
           className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#08192B]/60 via-transparent to-transparent lg:from-[#08192B]/70"
         />
 
-        {/* Top Floating Glass Bar: Session Badge + Live Slide Chapter */}
+        {/* Top Floating Glass Bar: Legacy & Session Badge + Live Slide Chapter */}
         <div className="emphss-mask-reveal relative z-20 flex items-center justify-between gap-2 px-4 pt-4 sm:px-7 sm:pt-6 lg:px-10 lg:pt-8">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#0A1E33]/55 px-3 py-1 text-[10.5px] font-bold tracking-wide text-amber-200 backdrop-blur-md sm:text-xs">
             <Sparkles className="h-3 w-3 shrink-0 text-amber-400" />
-            <span>Session {currentSession}</span>
+            <span>Est. 2003 • JKBOSE</span>
             <span aria-hidden="true" className="text-white/40">
               •
             </span>
-            <span className="text-white">Nursery – Class 12th</span>
+            <span className="text-white">Session {currentSession}</span>
           </div>
 
           <span
@@ -184,45 +136,6 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             {/* Left: Crisp Pure-White School Title, Gold Accent & Primary Actions */}
             <div className="max-w-2xl text-center lg:text-left">
-              {/* Personalized EMPHSS Welcome Pill for Signed-In Students */}
-              {student && (
-                <div className="mb-3 flex justify-center lg:justify-start">
-                  <Link
-                    href="/student"
-                    className="group inline-flex max-w-full items-center gap-2.5 rounded-full border border-amber-300/40 bg-[#08192B]/75 py-1 pr-3 pl-1.5 text-left shadow-md backdrop-blur-md transition-all hover:border-amber-300/75 hover:bg-[#0B2239]/85"
-                  >
-                    {student.photoData ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={student.photoData}
-                        alt={student.studentName}
-                        className="h-7 w-7 shrink-0 rounded-full border border-amber-400/80 object-cover object-top"
-                      />
-                    ) : (
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[#0F2942]">
-                        <Sparkles className="h-3.5 w-3.5" />
-                      </span>
-                    )}
-                    <div className="min-w-0 leading-tight">
-                      <p className="truncate text-[11.5px] font-extrabold text-white sm:text-xs">
-                        {greeting},{" "}
-                        <span className="text-amber-300">
-                          {getFirstName(student.studentName)}
-                        </span>
-                        !
-                      </p>
-                      <p className="truncate text-[10px] font-medium text-slate-200/90">
-                        EMPHSS welcomes you
-                        {student.currentClass
-                          ? ` • Class ${student.currentClass}`
-                          : ""}
-                      </p>
-                    </div>
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-amber-300 transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                </div>
-              )}
-
               <div className="overflow-hidden">
                 <h1 className="emphss-mask-reveal-d1 font-heading text-[24px] leading-[1.15] font-extrabold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)] sm:text-4xl lg:text-[44px] lg:leading-[1.12]">
                   English Medium Public Higher Secondary School, Bawli
@@ -237,26 +150,28 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
               </div>
 
               <p className="emphss-mask-reveal-d2 mt-3 text-sm leading-relaxed text-white/95 drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)] sm:text-base">
-                Empowering students with strong academics, discipline, and
-                modern values from Nursery to Class 12th.
+                Shaping bright futures since 2003 with strong JKBOSE academics,
+                discipline, safe transport, and modern values from Nursery to
+                Class 12th.
               </p>
 
               <div className="emphss-mask-reveal-d3 mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3 lg:justify-start">
                 <Link
-                  href="/student"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/25 bg-[#0F2942] px-6 py-2.5 text-sm font-extrabold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#163B5E] hover:shadow-lg active:scale-[0.98]"
+                  href="/admissions"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-2.5 text-sm font-extrabold text-[#0F2942] shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-300 hover:shadow-lg active:scale-[0.98]"
                 >
-                  <span>
-                    {student ? "My Student Corner" : "Open Student Corner"}
-                  </span>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-amber-400" />
+                  <span>Admissions &amp; Enquiry</span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#0F2942]" />
                 </Link>
 
                 <Link
-                  href="/school-life"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-2.5 text-sm font-extrabold text-[#0F2942] shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-300 hover:shadow-lg active:scale-[0.98]"
+                  href="/student"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/25 bg-[#0F2942]/85 px-6 py-2.5 text-sm font-extrabold text-white shadow-md backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#163B5E] hover:shadow-lg active:scale-[0.98]"
                 >
-                  <span>Explore School Life</span>
+                  <span>
+                    {isLoggedInStudent ? "My Student Corner" : "Student Corner"}
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-amber-400" />
                 </Link>
               </div>
 
@@ -282,26 +197,26 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
             <div className="emphss-mask-reveal-d3 hidden shrink-0 grid-cols-1 gap-2 rounded-2xl border border-white/20 bg-[#0A1E33]/55 p-3.5 text-left backdrop-blur-md lg:grid">
               <div className="border-b border-white/15 pb-2">
                 <p className="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
-                  Academics
+                  Legacy &amp; Board
                 </p>
                 <p className="text-xs font-semibold text-white">
-                  Nursery to Class 12th (JKBOSE)
+                  Est. 2003 • JKBOSE (Nursery – 12th)
                 </p>
               </div>
               <div className="border-b border-white/15 pb-2">
                 <p className="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
-                  Campus &amp; Care
+                  Campus Strength
                 </p>
                 <p className="text-xs font-semibold text-white">
-                  Library • Scenic Campus • Vans
+                  700+ Students • 25+ Faculty • 9+ Routes
                 </p>
               </div>
               <div>
                 <p className="text-[10px] font-bold tracking-wider text-amber-300 uppercase">
-                  Digital Portal
+                  Smart Digital Campus
                 </p>
                 <p className="text-xs font-semibold text-white">
-                  ID Card • Results • Fee Card
+                  Live Attendance • Homework • Results
                 </p>
               </div>
             </div>

@@ -13,7 +13,6 @@ interface ApprovedStudentMini {
   createdAt?: string;
 }
 
-const SHOW_WINDOW_MS = 3 * 24 * 60 * 60 * 1000; // Auto-hide 3 days after first seen
 const FRESH_APPROVAL_MS = 7 * 24 * 60 * 60 * 1000; // Only celebrate IDs approved/updated within last 7 days
 
 export function ApprovedIdBanner() {
@@ -36,39 +35,27 @@ export function ApprovedIdBanner() {
         }
 
         const refKey = parsed.referenceId.toUpperCase();
-        const dismissKey = `emphss_id_approved_dismissed_${refKey}`;
-        const firstSeenKey = `emphss_id_approved_first_seen_${refKey}`;
+        const seenKey = `emphss_id_approved_dismissed_${refKey}`;
 
-        // 1. Respect explicit dismissal or ID card already opened
-        if (window.localStorage.getItem(dismissKey) === "1") {
+        // Show strictly ONCE per approved Student ID — never repeat on future visits.
+        if (window.localStorage.getItem(seenKey) === "1") {
           setStudent(null);
           return;
         }
 
-        // 2. If the profile was approved/updated more than 7 days ago, don't nag forever
+        // If the profile was approved/updated more than 7 days ago, don't show stale notices.
         const refDateStr = parsed.updatedAt || parsed.createdAt;
         if (refDateStr) {
           const updatedTs = Date.parse(refDateStr);
           if (Number.isFinite(updatedTs) && Date.now() - updatedTs > FRESH_APPROVAL_MS) {
+            window.localStorage.setItem(seenKey, "1");
             setStudent(null);
             return;
           }
         }
 
-        // 3. Auto-expire 3 days after the student first saw the celebration notice
-        const seenRaw = window.localStorage.getItem(firstSeenKey);
-        const now = Date.now();
-        if (seenRaw) {
-          const seenTs = Number(seenRaw);
-          if (Number.isFinite(seenTs) && now - seenTs > SHOW_WINDOW_MS) {
-            window.localStorage.setItem(dismissKey, "1");
-            setStudent(null);
-            return;
-          }
-        } else {
-          window.localStorage.setItem(firstSeenKey, String(now));
-        }
-
+        // Mark seen immediately so this celebration appears exactly ONCE on screen.
+        window.localStorage.setItem(seenKey, "1");
         setStudent(parsed);
       } catch {
         // ignore malformed cache

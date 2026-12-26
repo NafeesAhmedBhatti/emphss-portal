@@ -14,6 +14,7 @@ import { isLocalFeeSandboxEnabled } from "@/lib/local-fee-sandbox";
 import { CLASS_ORDER, getAdmissionSessionForDate,getSessionMonths } from "@/lib/constants";
 import { revalidatePath } from "next/cache";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
+import { createNotificationAndDispatchPush } from "@/lib/web-push";
 
 function isGraduating12th(cls: string): boolean {
   const c = String(cls || "").trim();
@@ -389,14 +390,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if admissions are open in production
-    if (!settings?.admissionsOpen) {
-      return NextResponse.json(
-        { error: "Admissions are currently closed." },
-        { status: 403 }
-      );
-    }
-
+    // Year-round Admission & Campus Enquiries are always accepted so prospective
+    // parents can reach the school office any day of the year (reviewed in /admin/admissions).
     // Generate clean sequential Enquiry Number: ADM-2027-001, ADM-2027-002...
     const existing = await prisma.admissionEnquiry.findMany({
       where: { sessionYear },
@@ -426,6 +421,19 @@ export async function POST(request: NextRequest) {
         status: "New",
       },
     });
+
+    try {
+      await createNotificationAndDispatchPush({
+        targetType: "ADMIN",
+        title: `New Admission Enquiry (${enquiryNo})`,
+        message: `${studentName} (S/o ${fatherName}) enquired for Class ${applyingClass} • Mobile: ${mobileNumber}${transportNeeded ? " • Van needed" : ""}.`,
+        category: "ADMISSION",
+        senderName: "EMPHSS Admissions Desk",
+        linkUrl: "/admin/admissions",
+      });
+    } catch {
+      // Do not fail enquiry submission if push notification fails
+    }
 
     return NextResponse.json(
       {

@@ -34,11 +34,11 @@ export default async function QuizLeaderboardPage() {
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
         <Link
-          href="/#daily-learning"
+          href="/student?tab=quiz"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F2942] hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Daily Learning Corner
+          Back to Student Corner — Daily Quiz
         </Link>
 
         {/* Simple, Clean Quiz Leaderboard Header */}
@@ -60,7 +60,7 @@ export default async function QuizLeaderboardPage() {
           </p>
 
           <Link
-            href="/#daily-learning"
+            href="/student?tab=quiz"
             className="mt-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 px-4 text-xs font-extrabold text-[#0F2942] shadow-sm transition-all hover:from-amber-300 hover:to-amber-200"
           >
             <Sparkles className="h-3.5 w-3.5" />

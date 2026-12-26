@@ -809,7 +809,11 @@ function shuffleQuestionOptions(q: GkQuestion): GkQuestion {
   };
 }
 
-export function DailyLearningCorner() {
+export function DailyLearningCorner({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const seed = useMemo(() => getDaySeed(), []);
   const [activeTab, setActiveTab] = useState<"quiz" | "urdu" | "word" | "fact">(
     "quiz"
@@ -1102,7 +1106,11 @@ export function DailyLearningCorner() {
 
   return (
     <section
-      className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-5 pb-2 sm:px-6 sm:pt-6"
+      className={
+        embedded
+          ? "w-full"
+          : "mx-auto max-w-6xl scroll-mt-24 px-4 pt-5 pb-2 sm:px-6 sm:pt-6"
+      }
     >
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         {/* Header + 4-Tab Segmented Bar */}

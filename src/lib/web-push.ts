@@ -34,6 +34,7 @@ export interface CreateAndPushAlertInput {
   category?: string;
   targetType:
     | "ALL"
+    | "ADMIN"
     | "STUDENTS_ALL"
     | "TEACHERS_ALL"
     | "CLASS"
@@ -114,7 +115,9 @@ async function dispatchWebPushForNotification(item: {
   if (!ensureVapid()) return;
 
   let whereClause: Record<string, unknown> = {};
-  if (item.targetType === "STUDENTS_ALL") {
+  if (item.targetType === "ADMIN") {
+    whereClause = { role: "admin" };
+  } else if (item.targetType === "STUDENTS_ALL") {
     whereClause = { role: "student" };
   } else if (item.targetType === "TEACHERS_ALL") {
     whereClause = { role: { in: ["teacher", "admin"] } };

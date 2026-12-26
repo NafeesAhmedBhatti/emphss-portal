@@ -6,25 +6,25 @@ import {
   ArrowRight,
   Award,
   Bell,
-  Camera,
-  CheckCircle2,
+  BookOpen,
+  Bus,
   Clock,
-  CreditCard,
+  GraduationCap,
   Phone,
   Pin,
   Quote,
   ShieldCheck,
   Sparkles,
-  UserPlus,
+  Trophy,
 } from "lucide-react";
 import { prisma, withFastFallback } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { HeroSlider } from "@/components/HeroSlider";
 import { ApprovedIdBanner } from "@/components/ApprovedIdBanner";
+import { SchoolStatsShowcase } from "@/components/SchoolStatsShowcase";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
-import { DailyLearningSection } from "@/components/DailyLearningSection";
 const AcademicWingsShowcase = dynamic(
   () =>
     import("@/components/AcademicWingsShowcase").then(
@@ -111,93 +111,8 @@ export default async function HomePage() {
         <HeroSlider currentSession={currentSession} />
         <ApprovedIdBanner />
 
-        {/* 1B. Four Quick Actions (2x2 on Mobile, 1x4 Row on Desktop) */}
-        <section
-          aria-label="Quick Actions"
-          className="mx-auto max-w-6xl px-4 pt-3 pb-4 sm:px-6"
-        >
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
-            <Link
-              href="/results"
-              className="group flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs active:scale-[0.99] sm:p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                  <Award className="h-4 w-4" />
-                </span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
-              </div>
-              <div className="mt-2.5">
-                <span className="font-heading block text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-sm">
-                  Exam Results
-                </span>
-                <span className="mt-0.5 block text-[11px] leading-tight font-medium text-slate-500 sm:text-xs">
-                  Marks cards &amp; lookup
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              href="/student"
-              className="group flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs active:scale-[0.99] sm:p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                  <CreditCard className="h-4 w-4" />
-                </span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
-              </div>
-              <div className="mt-2.5">
-                <span className="font-heading block text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-sm">
-                  My ID Card
-                </span>
-                <span className="mt-0.5 block text-[11px] leading-tight font-medium text-slate-500 sm:text-xs">
-                  Digital student card
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              href="/register"
-              className="group flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs active:scale-[0.99] sm:p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                  <UserPlus className="h-4 w-4" />
-                </span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
-              </div>
-              <div className="mt-2.5">
-                <span className="font-heading block text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-sm">
-                  Student Registration
-                </span>
-                <span className="mt-0.5 block text-[11px] leading-tight font-semibold text-amber-800 sm:text-xs">
-                  For current students
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              href="/#notices"
-              className="group flex min-h-[88px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-[#0F2942]/35 hover:shadow-xs active:scale-[0.99] sm:p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
-                  <Bell className="h-4 w-4" />
-                </span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
-              </div>
-              <div className="mt-2.5">
-                <span className="font-heading block text-[13px] leading-snug font-extrabold text-[#0F2942] sm:text-sm">
-                  Notices
-                </span>
-                <span className="mt-0.5 block text-[11px] leading-tight font-medium text-slate-500 sm:text-xs">
-                  Official announcements
-                </span>
-              </div>
-            </Link>
-          </div>
-        </section>
+        {/* 1B. Live Animated School Highlights (700+ Students, 9+ Routes, 25+ Faculty, Est. 2003) */}
+        <SchoolStatsShowcase />
 
         {/* 2. Digital Notice Board (Actual Notices Only) */}
         <section
@@ -438,9 +353,89 @@ export default async function HomePage() {
 
         </ScrollReveal>
 
-        {/* 4. Student Daily Learning Corner & Live Quiz Champions (High-Engagement Daily Position Below Principal's Desk) */}
-        <ScrollReveal variant="right" delayMs={50}>
-          <DailyLearningSection />
+        {/* 4. Why Parents Choose EMPHSS Bawli & Hall of Fame Spotlight */}
+        <ScrollReveal variant="up" delayMs={40}>
+          <section className="mx-auto max-w-6xl px-4 pt-5 pb-2 sm:px-6 sm:pt-6">
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-7">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
+                    <Sparkles className="h-3 w-3" />
+                    Trusted Since 2003 • JKBOSE Affiliated
+                  </span>
+                  <h2 className="font-heading mt-1.5 text-lg font-extrabold text-[#0F2942] sm:text-2xl">
+                    Why Families Choose EMPHSS Bawli
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    A balanced blend of disciplined academics, experienced faculty,
+                    safe school transport, and transparent digital parent updates.
+                  </p>
+                </div>
+                <Link
+                  href="/hall-of-fame"
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-xs transition-colors hover:bg-[#163B5E] sm:text-sm"
+                >
+                  <Trophy className="h-4 w-4" />
+                  <span>View Hall of Fame</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:mt-5 sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-4">
+                {[
+                  {
+                    title: "JKBOSE Academics",
+                    desc: "Structured classes from Nursery to Class 12th with Science & Arts streams and consistent board toppers.",
+                    icon: GraduationCap,
+                    badge: "Nursery – 12th",
+                  },
+                  {
+                    title: "Safe Transport (9+ Routes)",
+                    desc: "Dedicated school vans connecting Bawli and nearby villages with reliable doorstep pickup and drop.",
+                    icon: Bus,
+                    badge: "9+ Routes",
+                  },
+                  {
+                    title: "Smart Digital Campus",
+                    desc: "Instant digital attendance, homework diary, online marks cards, fee receipts, and parent alerts.",
+                    icon: ShieldCheck,
+                    badge: "100% Connected",
+                  },
+                  {
+                    title: "Discipline & Values",
+                    desc: "25+ dedicated teachers focused on character building, library habits, computer skills, and personal care.",
+                    icon: BookOpen,
+                    badge: "Est. 2003",
+                  },
+                ].map((pillar) => {
+                  const Icon = pillar.icon;
+                  return (
+                    <div
+                      key={pillar.title}
+                      className="flex flex-col justify-between rounded-2xl border border-slate-100 bg-slate-50/75 p-4 transition-all hover:border-[#0F2942]/25 hover:bg-white hover:shadow-xs"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-400">
+                            <Icon className="h-4.5 w-4.5" />
+                          </span>
+                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                            {pillar.badge}
+                          </span>
+                        </div>
+                        <h3 className="font-heading mt-3 text-sm font-extrabold text-[#0F2942]">
+                          {pillar.title}
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                          {pillar.desc}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
         </ScrollReveal>
 
         {/* 5. Single-Card Animated Academic Wings & Campus Showcase (Space-Saving on Mobile) */}
@@ -448,93 +443,6 @@ export default async function HomePage() {
           <div id="school-life" className="scroll-mt-20">
             <AcademicWingsShowcase />
           </div>
-        </ScrollReveal>
-
-        {/* 5. Simple 3-Step Guide for Parents & Students */}
-        <ScrollReveal variant="up" delayMs={50}>
-          <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-7">
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-7">
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                  <Sparkles className="h-3 w-3" />
-                  Easy for Students &amp; Parents
-                </span>
-                <h2 className="font-heading mt-1.5 text-lg font-bold text-[#0F2942] sm:text-2xl">
-                  3 Simple Steps to Register
-                </h2>
-                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
-                  You&apos;ll receive your Student ID as soon as you submit the
-                  form. Your ID card will be available after your class teacher
-                  approves your registration.
-                </p>
-              </div>
-              <Link
-                href="/register"
-                className="hidden shrink-0 items-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] sm:inline-flex sm:text-sm"
-              >
-                Start Registration
-                <ArrowRight className="h-4 w-4 text-amber-400" />
-              </Link>
-            </div>
-
-            <div className="mt-4 grid gap-2.5 sm:mt-5 sm:gap-4 md:grid-cols-3">
-              {[
-                {
-                  step: "01",
-                  title: "Submit Form & Get Student ID",
-                  desc: "Fill student & parent details, upload a clear photo, and receive your Student ID immediately upon submitting.",
-                  icon: Camera,
-                },
-                {
-                  step: "02",
-                  title: "Class Teacher Approval",
-                  desc: "Your class teacher reviews and approves your submitted registration details.",
-                  icon: ShieldCheck,
-                },
-                {
-                  step: "03",
-                  title: "Download Your ID Card",
-                  desc: "Your digital ID card becomes available to view and download after class teacher approval.",
-                  icon: CheckCircle2,
-                },
-              ].map((s) => {
-                const Icon = s.icon;
-                return (
-                  <div
-                    key={s.step}
-                    className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 md:block md:p-5"
-                  >
-                    <div className="flex shrink-0 items-center gap-2 md:justify-between">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F2942] font-heading text-xs font-bold text-amber-400 md:h-auto md:w-auto md:bg-transparent md:text-xl md:text-amber-500">
-                        {s.step}
-                      </span>
-                      <div className="hidden h-8 w-8 items-center justify-center rounded-lg bg-white text-[#0F2942] shadow-xs md:flex">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="font-heading text-sm font-bold text-[#0F2942] md:mt-2.5 md:text-base">
-                        {s.title}
-                      </h3>
-                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600 md:mt-1 md:text-sm">
-                        {s.desc}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <Link
-              href="/register"
-              className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#163B5E] sm:hidden"
-            >
-              Start Registration
-              <ArrowRight className="h-4 w-4 text-amber-400" />
-            </Link>
-          </div>
-          </section>
         </ScrollReveal>
 
         {/* 6. School Helpdesk & Official Contacts */}
@@ -622,26 +530,54 @@ export default async function HomePage() {
           </section>
         </ScrollReveal>
 
-        {/* 7. Bottom CTA */}
+        {/* 7. Bottom Admissions & Campus Enquiry CTA */}
         <ScrollReveal variant="scale" delayMs={50}>
           <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
-          <div className="flex flex-col items-start justify-between gap-5 rounded-3xl bg-[#0F2942] p-6 text-white shadow-lg sm:flex-row sm:items-center sm:p-8">
-            <div>
-              <h2 className="font-heading text-xl font-extrabold sm:text-2xl">
-                Haven&apos;t Submitted Your Student Profile Yet?
-              </h2>
-              <p className="mt-1 text-sm text-slate-300">
-                All students from Nursery to Class 12th can submit their profile
-                and photo online in minutes.
-              </p>
+          <div className="rounded-3xl bg-gradient-to-br from-[#0B1E30] via-[#0F2942] to-[#163B5E] p-6 text-white shadow-lg sm:p-8">
+            <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
+              <div className="max-w-2xl">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-3 py-0.5 text-[10.5px] font-extrabold tracking-wider text-amber-300 uppercase">
+                  <Award className="h-3 w-3" />
+                  Admissions &amp; Campus Enquiry
+                </span>
+                <h2 className="font-heading mt-2 text-xl font-extrabold sm:text-2xl">
+                  Give Your Child a Strong Start at EMPHSS Bawli
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-200 sm:text-sm">
+                  Submit an online admission or campus enquiry for Nursery to
+                  Class 12th — our school office will personally guide you
+                  through admissions, transport routes, and campus visits.
+                </p>
+              </div>
+              <Link
+                href="/admissions"
+                className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-extrabold text-[#0F2942] shadow-md transition-all hover:bg-amber-300 active:scale-[0.98] sm:w-auto"
+              >
+                <span>Admissions &amp; Enquiry</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
-            <Link
-              href="/register"
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-amber-500 px-6 py-3.5 text-sm font-bold text-[#0F2942] shadow-md hover:bg-amber-400"
-            >
-              Fill Student Form Now
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-4 text-xs text-slate-300">
+              <span>Already an EMPHSS Bawli student or parent?</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  href="/student"
+                  className="font-bold text-amber-300 underline-offset-4 hover:underline"
+                >
+                  Open Student Corner →
+                </Link>
+                <span aria-hidden="true" className="text-white/30">
+                  •
+                </span>
+                <Link
+                  href="/register"
+                  className="font-semibold text-white/90 underline-offset-4 hover:text-amber-200 hover:underline"
+                >
+                  Register Student ID
+                </Link>
+              </div>
+            </div>
           </div>
           </section>
         </ScrollReveal>

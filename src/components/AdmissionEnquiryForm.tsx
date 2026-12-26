@@ -47,8 +47,10 @@ const STORAGE_KEY = "emphss_last_admission";
 
 export function AdmissionEnquiryForm({
   admissionSession,
+  admissionsOpen = true,
 }: {
   admissionSession: string;
+  admissionsOpen?: boolean;
 }) {
   const [mode, setMode] = useState<"apply" | "track">("apply");
   const [studentName, setStudentName] = useState("");
@@ -354,7 +356,7 @@ export function AdmissionEnquiryForm({
               : "text-slate-600 hover:bg-slate-50"
           }`}
         >
-          Fill New Admission Form
+          {admissionsOpen ? "Fill New Admission Form" : "Submit Admission Enquiry"}
         </button>
         <button
           type="button"
@@ -368,7 +370,7 @@ export function AdmissionEnquiryForm({
               : "text-slate-600 hover:bg-slate-50"
           }`}
         >
-          Check Admission Status
+          Check Enquiry Status
         </button>
       </div>
 
@@ -446,10 +448,12 @@ export function AdmissionEnquiryForm({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
               <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                New Admission Form
+                {admissionsOpen ? "New Admission Form" : "Year-Round Admission & Campus Enquiry"}
               </h2>
               <p className="text-xs text-slate-500">
-                Fill in the details below for upcoming academic session admissions.
+                {admissionsOpen
+                  ? "Fill in the details below for upcoming academic session admissions."
+                  : "Leave your child's details below — EMPHSS Bawli office will contact you regarding seat availability, transport & campus visit."}
               </p>
             </div>
             <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-extrabold text-[#0F2942]">
