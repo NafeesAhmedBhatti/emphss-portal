@@ -5,6 +5,7 @@ import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   canManageAdmissions,
   getAuthorizedTeacher,
@@ -335,6 +336,26 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   if (!verifySameOrigin(request)) {
     return NextResponse.json({ error: "Invalid origin." }, { status: 403 });
+  }
+
+  if (!isLocalFeeSandboxEnabled()) {
+    const ip = getClientIp(request);
+    const rl = await checkRateLimit(`adm-submit:${ip}`, 5, 30 * 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Respected Parent, too many admission requests were sent from this connection. Kindly wait a few minutes or call our school office (+91 91032 14843).",
+        },
+        {
+          status: 429,
+          headers: {
+            "Cache-Control": "private, no-store",
+            "Retry-After": String(rl.retryAfterSec),
+          },
+        }
+      );
+    }
   }
 
   try {

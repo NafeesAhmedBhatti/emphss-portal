@@ -137,37 +137,25 @@ export async function POST(request: Request) {
           });
         }
 
-        // Fallback: If no teacher matched by identifier (or user only typed PIN), check if this PIN uniquely belongs to one active teacher
-        if (!existingTeacher) {
-          const allActiveTeachers = await prisma.teacher.findMany({
-            where: { isActive: true, pinHash: { not: null } },
-            select: {
-              id: true,
-              teacherCode: true,
-              fullName: true,
-              pinHash: true,
-              pinVersion: true,
-              isActive: true,
+        // Security: Require an explicit Teacher ID, Mobile Number, or Name before checking PIN
+        // (prevents PIN-only guessing across all teachers and blocks bcrypt CPU DoS amplification).
+        if (!teacherId && !identifier) {
+          return privateJson(
+            {
+              error:
+                "Please enter your registered Teacher ID or Mobile Number along with your Personal PIN.",
             },
-          });
-          const pinMatches = [];
-          for (const t of allActiveTeachers) {
-            if (t.pinHash && (await bcrypt.compare(effectivePin, t.pinHash))) {
-              pinMatches.push(t);
-            }
-          }
-          if (pinMatches.length === 1) {
-            existingTeacher = pinMatches[0];
-          }
+            { status: 400 }
+          );
         }
 
         if (!existingTeacher || !existingTeacher.pinHash) {
           return privateJson(
             {
               error:
-                "No registered Teacher Profile found. If this is your first time visiting the portal, please use the First-Time Teacher Access Password.",
+                "Invalid Teacher ID/Mobile or Personal PIN. Please check your details and try again.",
             },
-            { status: 404 }
+            { status: 401 }
           );
         }
 

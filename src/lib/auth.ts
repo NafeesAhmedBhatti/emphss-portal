@@ -110,6 +110,15 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (!token) return null;
   const session = await verifySessionToken(token);
   if (!session) return null;
+
+  // Enforce global sessionVersion revocation whenever Admin rotates the school teacher password
+  if (session.role === "teacher" && typeof session.v === "number") {
+    const currentVersion = await getCurrentSessionVersion();
+    if (currentVersion !== null && session.v < currentVersion) {
+      return null;
+    }
+  }
+
   return session;
 }
 

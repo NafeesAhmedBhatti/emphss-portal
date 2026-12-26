@@ -4,10 +4,29 @@ import os from "node:os";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { isLocalFeeSandboxEnabled } from "@/lib/local-fee-sandbox";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const STORE_PATH = path.join(os.tmpdir(), "emphss-local-admissions-v1.json");
 
 export async function GET(request: NextRequest) {
+  const ip = getClientIp(request);
+  const rl = await checkRateLimit(`adm-status:${ip}`, 15, 15 * 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      {
+        error:
+          "Too many status checks. Kindly wait a few minutes before trying again.",
+      },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "private, no-store",
+          "Retry-After": String(rl.retryAfterSec),
+        },
+      }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const enquiryNo = String(searchParams.get("enquiryNo") || "")
     .trim()
