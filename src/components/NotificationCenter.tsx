@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { cachedFetchJson } from "@/lib/client-fetch";
+import { resolveNotificationScope } from "@/lib/notification-scope";
 import {
   ArrowUpRight,
   Award,
@@ -95,6 +96,8 @@ export function isEmphssAppInstalled(): boolean {
 
 export function GlobalNotificationWatcher() {
   const router = useRouter();
+  const pathname = usePathname();
+  const notifScope = resolveNotificationScope(pathname);
   const [activePopup, setActivePopup] =
     useState<PortalNotificationItem | null>(null);
   const [readerItem, setReaderItem] = useState<PortalNotificationItem | null>(
@@ -383,35 +386,55 @@ export function GlobalNotificationWatcher() {
     try {
       const savedToken = window.localStorage.getItem("emphss_student_token");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const data = await cachedFetchJson<any>("/api/notifications", {
-        ttlMs: 12_000,
-        headers: savedToken ? { "x-emphss-student-token": savedToken } : undefined,
-      });
+      const data = await cachedFetchJson<any>(
+        `/api/notifications?scope=${notifScope}`,
+        {
+          ttlMs: 12_000,
+          headers: savedToken
+            ? { "x-emphss-student-token": savedToken }
+            : undefined,
+        }
+      );
       if (!data) return;
       const role = data.identity?.role || "guest";
       const myStudentRef = (data.identity?.studentReferenceId || "")
         .trim()
         .toUpperCase();
+      const myStudentClass = (data.identity?.studentClass || "")
+        .trim()
+        .toLowerCase();
       const myTeacherCode = (data.identity?.teacherCode || "")
         .trim()
         .toUpperCase();
 
-      // Strictly filter out any personal notification not meant for this exact current user
+      // Strictly filter out any alert not meant for this exact current portal role & class
       const list: PortalNotificationItem[] = (
         Array.isArray(data.notifications) ? data.notifications : []
       ).filter((item: PortalNotificationItem) => {
+        if (item.targetType === "ADMIN") {
+          return role === "admin";
+        }
+        if (item.targetType === "TEACHER" || item.targetType === "TEACHERS_ALL") {
+          if (item.targetType === "TEACHER") {
+            return (
+              role === "teacher" &&
+              Boolean(myTeacherCode) &&
+              item.targetValue.trim().toUpperCase() === myTeacherCode
+            );
+          }
+          return role === "teacher" || role === "admin";
+        }
+        if (item.targetType === "CLASS" && role === "student") {
+          return (
+            Boolean(myStudentClass) &&
+            item.targetValue.trim().toLowerCase() === myStudentClass
+          );
+        }
         if (item.targetType === "STUDENT") {
           return (
             role === "student" &&
             Boolean(myStudentRef) &&
             item.targetValue.trim().toUpperCase() === myStudentRef
-          );
-        }
-        if (item.targetType === "TEACHER") {
-          return (
-            role === "teacher" &&
-            Boolean(myTeacherCode) &&
-            item.targetValue.trim().toUpperCase() === myTeacherCode
           );
         }
         return true;
@@ -466,7 +489,7 @@ export function GlobalNotificationWatcher() {
     } catch {
       // ignore transient network errors
     }
-  }, [syncBrowserPushSubscription, dispatchChromeSystemNotification]);
+  }, [notifScope, syncBrowserPushSubscription, dispatchChromeSystemNotification]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
@@ -554,7 +577,7 @@ export function GlobalNotificationWatcher() {
         checkNotifications
       );
     };
-  }, [checkNotifications]);
+  }, [checkNotifications, notifScope]);
 
   // Auto-hide top slide-down popup after 9 seconds
   useEffect(() => {
@@ -1125,40 +1148,65 @@ export function NotificationBellButton({
   });
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const pathname = usePathname();
+  const notifScope = resolveNotificationScope(pathname);
 
   const loadNotifications = useCallback(async () => {
     if (typeof window === "undefined") return;
     try {
       const savedToken = window.localStorage.getItem("emphss_student_token");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const data = await cachedFetchJson<any>("/api/notifications", {
-        ttlMs: 12_000,
-        headers: savedToken ? { "x-emphss-student-token": savedToken } : undefined,
-      });
+      const data = await cachedFetchJson<any>(
+        `/api/notifications?scope=${notifScope}`,
+        {
+          ttlMs: 12_000,
+          headers: savedToken
+            ? { "x-emphss-student-token": savedToken }
+            : undefined,
+        }
+      );
       if (!data) return;
       if (Array.isArray(data.notifications)) {
         const role = data.identity?.role || "guest";
         const myStudentRef = (data.identity?.studentReferenceId || "")
           .trim()
           .toUpperCase();
+        const myStudentClass = (data.identity?.studentClass || "")
+          .trim()
+          .toLowerCase();
         const myTeacherCode = (data.identity?.teacherCode || "")
           .trim()
           .toUpperCase();
 
         const filtered = data.notifications.filter(
           (item: PortalNotificationItem) => {
+            if (item.targetType === "ADMIN") {
+              return role === "admin";
+            }
+            if (
+              item.targetType === "TEACHER" ||
+              item.targetType === "TEACHERS_ALL"
+            ) {
+              if (item.targetType === "TEACHER") {
+                return (
+                  role === "teacher" &&
+                  Boolean(myTeacherCode) &&
+                  item.targetValue.trim().toUpperCase() === myTeacherCode
+                );
+              }
+              return role === "teacher" || role === "admin";
+            }
+            if (item.targetType === "CLASS" && role === "student") {
+              return (
+                Boolean(myStudentClass) &&
+                item.targetValue.trim().toLowerCase() === myStudentClass
+              );
+            }
             if (item.targetType === "STUDENT") {
               return (
                 role === "student" &&
                 Boolean(myStudentRef) &&
                 item.targetValue.trim().toUpperCase() === myStudentRef
-              );
-            }
-            if (item.targetType === "TEACHER") {
-              return (
-                role === "teacher" &&
-                Boolean(myTeacherCode) &&
-                item.targetValue.trim().toUpperCase() === myTeacherCode
               );
             }
             return true;
@@ -1172,7 +1220,12 @@ export function NotificationBellButton({
     } catch {
       // ignore network error
     }
-  }, []);
+  }, [notifScope]);
+
+  useEffect(() => {
+    setNotifications([]);
+    void loadNotifications();
+  }, [notifScope, loadNotifications]);
 
   useEffect(() => {
     queueMicrotask(() => {

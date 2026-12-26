@@ -2,24 +2,49 @@ import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import {
+  parseNotificationScope,
+  resolveEffectiveNotificationRole,
+} from "@/lib/notification-scope";
+import {
   createNotificationAndDispatchPush,
   VAPID_PUBLIC_KEY,
 } from "@/lib/web-push";
 
 let lastNotifPruneAt = 0;
 
-export async function GET() {
+export async function GET(request: Request) {
+  const scope = parseNotificationScope(
+    new URL(request.url).searchParams.get("scope")
+  );
   const [staffSession, stuSession] = await Promise.all([
     getSession(),
     getStudentSession(),
   ]);
 
-  const isGuest = !staffSession && !stuSession?.studentId;
-  if (isGuest) {
+  const staffRole =
+    staffSession?.role === "admin" || staffSession?.role === "teacher"
+      ? staffSession.role
+      : null;
+
+  const effectiveRole = resolveEffectiveNotificationRole({
+    scope,
+    staffRole,
+    hasStudent: Boolean(stuSession?.studentId),
+  });
+
+  if (effectiveRole === "guest") {
     return privateJson({
       notifications: [],
       vapidPublicKey: VAPID_PUBLIC_KEY || "",
       guest: true,
+      identity: {
+        role: "guest",
+        studentReferenceId: "",
+        studentName: "",
+        studentClass: "",
+        teacherCode: "",
+        teacherName: "",
+      },
     });
   }
 
@@ -36,7 +61,7 @@ export async function GET() {
     roleSummary: string;
   } | null = null;
 
-  if (stuSession?.studentId) {
+  if (effectiveRole === "student" && stuSession?.studentId) {
     studentInfo = await prisma.student.findUnique({
       where: { id: stuSession.studentId },
       select: {
@@ -45,9 +70,16 @@ export async function GET() {
         currentClass: true,
       },
     });
+    if (!studentInfo) {
+      return privateJson({
+        notifications: [],
+        vapidPublicKey: VAPID_PUBLIC_KEY || "",
+        guest: true,
+      });
+    }
   }
 
-  if (staffSession?.teacherId) {
+  if (effectiveRole === "teacher" && staffSession?.teacherId) {
     teacherInfo = await prisma.teacher.findUnique({
       where: { id: staffSession.teacherId },
       select: {
@@ -62,11 +94,7 @@ export async function GET() {
 
   const orFilters: Record<string, unknown>[] = [{ targetType: "ALL" }];
 
-  // If the user is logged into Staff Portal (Teacher or Admin), prioritize staff targeting so stale student cookies on the same browser never leak student approval alerts!
-  const isStaffLoggedIn =
-    staffSession?.role === "teacher" || staffSession?.role === "admin";
-
-  if (!isStaffLoggedIn && studentInfo) {
+  if (effectiveRole === "student" && studentInfo) {
     orFilters.push(
       { targetType: "STUDENTS_ALL" },
       {
@@ -78,9 +106,7 @@ export async function GET() {
         targetValue: { equals: studentInfo.referenceId, mode: "insensitive" },
       }
     );
-  }
-
-  if (teacherInfo || staffSession?.role === "teacher") {
+  } else if (effectiveRole === "teacher") {
     orFilters.push({ targetType: "TEACHERS_ALL" });
     if (teacherInfo) {
       orFilters.push({
@@ -97,15 +123,12 @@ export async function GET() {
         });
       }
     }
-  }
-
-  // If Admin, fetch broadcasts + admin-only alerts (like Admission Enquiries) — never spam with individual STUDENT approval alerts
-  if (staffSession?.role === "admin") {
+  } else if (effectiveRole === "admin") {
+    // Admin receives broadcasts + Admin-only alerts (Admission Enquiries, etc.) — never flooded with every class's homework!
     orFilters.push(
       { targetType: "ADMIN" },
       { targetType: "STUDENTS_ALL" },
-      { targetType: "TEACHERS_ALL" },
-      { targetType: "CLASS" }
+      { targetType: "TEACHERS_ALL" }
     );
   }
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -183,13 +206,12 @@ export async function GET() {
     notifications: combined,
     vapidPublicKey: VAPID_PUBLIC_KEY,
     identity: {
-      role:
-        staffSession?.role || (studentInfo ? "student" : "guest"),
-      studentReferenceId: studentInfo?.referenceId || "",
-      studentName: studentInfo?.studentName || "",
-      studentClass: studentInfo?.currentClass || "",
-      teacherCode: teacherInfo?.teacherCode || "",
-      teacherName: teacherInfo?.fullName || "",
+      role: effectiveRole,
+      studentReferenceId: effectiveRole === "student" ? (studentInfo?.referenceId || "") : "",
+      studentName: effectiveRole === "student" ? (studentInfo?.studentName || "") : "",
+      studentClass: effectiveRole === "student" ? (studentInfo?.currentClass || "") : "",
+      teacherCode: effectiveRole === "teacher" ? (teacherInfo?.teacherCode || "") : "",
+      teacherName: effectiveRole === "teacher" ? (teacherInfo?.fullName || "") : "",
     },
   };
 
