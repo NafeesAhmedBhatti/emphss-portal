@@ -479,8 +479,8 @@ export default async function HomePage() {
                   School Helpdesk &amp; Official Contacts
                 </h2>
                 <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                  Parents &amp; students can directly tap to call for admissions,
-                  fees, or record corrections.
+                  Respected parents &amp; families are warmly welcome to call us
+                  directly for admissions, transport, or any school guidance.
                 </p>
               </div>
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-900">

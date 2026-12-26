@@ -86,8 +86,8 @@ async function dispatchPendingFeeReminders(options?: {
     await createNotificationAndDispatchPush({
       targetType: "STUDENT",
       targetValue: stu.referenceId,
-      title: `Pending Fee Reminder — ₹${info.dueAmount.toLocaleString("en-IN")}`,
-      message: `Dear Parent, ₹${info.dueAmount.toLocaleString("en-IN")} (${info.dueMonths} pending bill/month) is due for ${stu.studentName} (${stu.currentClass}). Please visit the School Fee Office and clear the pending fees on time. Continued non-payment after repeated reminders may lead to formal administrative/legal notice and hold on exam or certificate privileges as per school rules.`,
+      title: `Polite Fee Reminder — ₹${info.dueAmount.toLocaleString("en-IN")}`,
+      message: `Respected Parent, this is a polite reminder that ₹${info.dueAmount.toLocaleString("en-IN")} (${info.dueMonths} pending bill/month) is currently due for ${stu.studentName} (${stu.currentClass}). We kindly request you to visit the EMPHSS Fee Office at your convenience to clear the pending dues. If already paid, kindly ignore this message. Thank you sincerely for your continued cooperation.`,
       category: "FEE_REMINDER",
       senderName: options?.senderName || "EMPHSS Fee Office",
       linkUrl: "/student",

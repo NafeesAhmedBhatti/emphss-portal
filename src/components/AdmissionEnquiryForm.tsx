@@ -6,10 +6,16 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  GraduationCap,
+  HeartHandshake,
   Loader2,
+  Phone,
+  Plus,
   RefreshCw,
   Search,
   Send,
+  ShieldCheck,
+  Sparkles,
   XCircle,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -86,7 +92,10 @@ export function AdmissionEnquiryForm({
       const data = await res.json();
       if (!res.ok) {
         if (res.status === 404) {
-          setError(data.error || "No admission enquiry found.");
+          setError(
+            data.error ||
+              "Respected Parent, we could not find an enquiry with those details. Kindly verify the Enquiry Number and mobile number."
+          );
         }
         return false;
       }
@@ -100,7 +109,7 @@ export function AdmissionEnquiryForm({
       }
       return true;
     } catch {
-      setError("Network error while checking status.");
+      setError("Network error while checking status. Kindly try again.");
       return false;
     } finally {
       setCheckingStatus(false);
@@ -149,7 +158,9 @@ export function AdmissionEnquiryForm({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to submit enquiry.");
+        setError(
+          data.error || "Unable to submit your enquiry right now. Kindly try again."
+        );
         return;
       }
       const enq = data.enquiry as TrackedEnquiry;
@@ -167,7 +178,7 @@ export function AdmissionEnquiryForm({
       setMobileNumber("");
       setAddress("");
     } catch {
-      setError("Network error. Please try again.");
+      setError("Network error. Kindly check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -175,7 +186,10 @@ export function AdmissionEnquiryForm({
 
   async function handleManualLookup(e: React.FormEvent) {
     e.preventDefault();
-    await fetchLiveStatus(lookupNo.trim(), lookupMobile.replace(/\D/g, "").slice(-10));
+    await fetchLiveStatus(
+      lookupNo.trim(),
+      lookupMobile.replace(/\D/g, "").slice(-10)
+    );
   }
 
   function handleStartFreshForm() {
@@ -187,155 +201,308 @@ export function AdmissionEnquiryForm({
     }
   }
 
-  // Live Status Tracker View (persists across refresh!)
+  // =========================================================================
+  // ROYAL EMPHSS LIVE ENQUIRY STATUS CARD (Persists cleanly across refresh)
+  // =========================================================================
   if (tracked) {
     const isApproved = tracked.status === "Approved";
     const isRejected = tracked.status === "Rejected";
+    const isContacted = tracked.status === "Contacted";
+    const classLabel =
+      tracked.applyingClass.startsWith("Class ") ||
+      tracked.applyingClass === "Nursery" ||
+      tracked.applyingClass === "LKG" ||
+      tracked.applyingClass === "UKG"
+        ? tracked.applyingClass
+        : `Class ${tracked.applyingClass}`;
 
     return (
-      <div className="mx-auto max-w-2xl space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-          <div>
-            <span className="inline-flex rounded-full bg-amber-100 px-3 py-0.5 text-[11px] font-extrabold text-amber-900 uppercase">
-              Session {tracked.sessionYear}
-            </span>
-            <h2 className="font-heading mt-1.5 text-xl font-extrabold text-[#0F2942]">
-              Enquiry No: {tracked.enquiryNo}
-            </h2>
-            <p className="text-xs font-semibold text-slate-600">
-              {tracked.studentName} • S/o {tracked.fatherName} • Class{" "}
-              {tracked.applyingClass}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            disabled={checkingStatus}
-            onClick={() => void fetchLiveStatus(tracked.enquiryNo, savedMobile)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100 disabled:opacity-50"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${checkingStatus ? "animate-spin" : ""}`}
-            />
-            <span>Refresh Status</span>
-          </button>
-        </div>
-
-        {/* 3-Step Visual Status Bar */}
-        <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
-            <CheckCircle2 className="mx-auto h-5 w-5 text-emerald-600" />
-            <p className="mt-1 text-[11px] font-extrabold text-emerald-900">
-              1. Submitted
-            </p>
-          </div>
+      <div className="mx-auto max-w-2xl overflow-hidden rounded-3xl border border-[#0F2942]/15 bg-white shadow-[0_18px_45px_-22px_rgba(15,41,66,0.35)]">
+        {/* Royal Navy & Gold Official Slip Header */}
+        <div className="relative bg-gradient-to-br from-[#08192B] via-[#0F2942] to-[#163B5E] px-5 py-5 text-white sm:px-7 sm:py-6">
           <div
-            className={`rounded-2xl border p-3 ${
-              isApproved
-                ? "border-emerald-200 bg-emerald-50"
-                : isRejected
-                ? "border-rose-200 bg-rose-50"
-                : "border-amber-300 bg-amber-50"
-            }`}
-          >
-            <Clock
-              className={`mx-auto h-5 w-5 ${
-                isApproved
-                  ? "text-emerald-600"
-                  : isRejected
-                  ? "text-rose-600"
-                  : "text-amber-600"
-              }`}
-            />
-            <p
-              className={`mt-1 text-[11px] font-extrabold ${
-                isApproved
-                  ? "text-emerald-900"
-                  : isRejected
-                  ? "text-rose-900"
-                  : "text-amber-900"
-              }`}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 right-0 left-0 h-[2.5px] bg-gradient-to-r from-transparent via-amber-400 to-transparent"
+          />
+
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
+                  <Sparkles className="h-3 w-3" />
+                  Session {tracked.sessionYear}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide uppercase ${
+                    isApproved
+                      ? "bg-emerald-400/20 text-emerald-200 border border-emerald-400/35"
+                      : isRejected
+                        ? "bg-rose-400/20 text-rose-200 border border-rose-400/35"
+                        : "bg-white/12 text-amber-200 border border-white/20"
+                  }`}
+                >
+                  {isApproved
+                    ? "Approved"
+                    : isRejected
+                      ? "Reviewed"
+                      : isContacted
+                        ? "Office Connected"
+                        : "Under Review"}
+                </span>
+              </div>
+
+              <p className="mt-2 text-[11px] font-semibold tracking-wide text-slate-300 uppercase">
+                Official Enquiry Reference
+              </p>
+              <h2 className="font-heading mt-0.5 text-xl font-extrabold tracking-tight text-amber-300 sm:text-2xl">
+                {tracked.enquiryNo}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              disabled={checkingStatus}
+              onClick={() => void fetchLiveStatus(tracked.enquiryNo, savedMobile)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-xs transition-all hover:border-amber-300/50 hover:bg-white/15 active:scale-95 disabled:opacity-50"
             >
-              2. Under Review
-            </p>
-          </div>
-          <div
-            className={`rounded-2xl border p-3 ${
-              isApproved
-                ? "border-emerald-300 bg-emerald-100/80"
-                : isRejected
-                ? "border-rose-300 bg-rose-100/80"
-                : "border-slate-200 bg-slate-50 opacity-60"
-            }`}
-          >
-            {isRejected ? (
-              <XCircle className="mx-auto h-5 w-5 text-rose-600" />
-            ) : (
-              <CheckCircle2
-                className={`mx-auto h-5 w-5 ${
-                  isApproved ? "text-emerald-700" : "text-slate-400"
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-amber-300 ${
+                  checkingStatus ? "animate-spin" : ""
                 }`}
               />
-            )}
-            <p
-              className={`mt-1 text-[11px] font-extrabold ${
-                isApproved
-                  ? "text-emerald-900"
-                  : isRejected
-                  ? "text-rose-900"
-                  : "text-slate-500"
-              }`}
-            >
-              {isRejected ? "3. Not Approved" : "3. Approved"}
-            </p>
+              <span>Refresh Status</span>
+            </button>
+          </div>
+
+          {/* Compact Student Summary Strip */}
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-white/12 bg-white/[0.06] px-3.5 py-2.5 text-xs">
+            <span className="font-extrabold text-white">
+              {tracked.studentName}
+            </span>
+            <span className="text-slate-300">
+              S/o / D/o <strong className="text-white">{tracked.fatherName}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 px-2 py-0.5 text-[11px] font-extrabold text-amber-200">
+              <GraduationCap className="h-3 w-3" />
+              {classLabel}
+            </span>
           </div>
         </div>
 
-        {/* Clear Status Message Box */}
-        {isApproved ? (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
-            <p className="font-heading font-extrabold text-emerald-800">
-              Congratulations! Your Admission is Approved.
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-emerald-900">
-              Your admission enquiry (<strong>{tracked.enquiryNo}</strong>) for
-              Class <strong>{tracked.applyingClass}</strong> (Session{" "}
-              {tracked.sessionYear}) has been approved. Please visit the EMPHSS
-              Bawli school office with required documents to complete enrollment.
-            </p>
-          </div>
-        ) : isRejected ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-950">
-            <p className="font-heading font-extrabold text-rose-800">
-              Admission Enquiry Not Approved
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-rose-900">
-              Please contact the EMPHSS Bawli school office for more details
-              regarding enquiry <strong>{tracked.enquiryNo}</strong>.
-            </p>
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-sm text-amber-950">
-            <p className="font-heading font-extrabold text-amber-900">
-              Status: Pending Office Review
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-amber-900">
-              Please save your Enquiry Number{" "}
-              <strong>{tracked.enquiryNo}</strong>. The EMPHSS school office
-              will review your application shortly. You can refresh this page
-              anytime to check live approval status.
-            </p>
-          </div>
-        )}
+        {/* Body: Connected 3-Step Visual Timeline + Respectful Status Message */}
+        <div className="space-y-5 p-5 sm:p-7">
+          {/* Connected 3-Step Timeline */}
+          <div className="relative">
+            <div
+              aria-hidden="true"
+              className="absolute top-5 right-[16%] left-[16%] h-[2.5px] rounded-full bg-slate-200"
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  isApproved
+                    ? "w-full bg-emerald-500"
+                    : isRejected
+                      ? "w-full bg-rose-400"
+                      : "w-1/2 bg-amber-400"
+                }`}
+              />
+            </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <button
-            type="button"
-            onClick={handleStartFreshForm}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-          >
-            Submit Another Admission Form
-          </button>
+            <div className="relative grid grid-cols-3 gap-2 text-center">
+              {/* Step 1 */}
+              <div className="flex flex-col items-center">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-emerald-600 shadow-2xs">
+                  <CheckCircle2 className="h-5 w-5" />
+                </span>
+                <p className="font-heading mt-2 text-[11px] font-extrabold text-[#0F2942] sm:text-xs">
+                  1. Received
+                </p>
+                <p className="text-[10px] font-medium text-emerald-700">
+                  Safely logged
+                </p>
+              </div>
+
+              {/* Step 2 */}
+              <div className="flex flex-col items-center">
+                <span
+                  className={`flex h-10 w-10 items-center justify-center rounded-2xl border-2 shadow-2xs ${
+                    isApproved
+                      ? "border-emerald-500 bg-emerald-50 text-emerald-600"
+                      : isRejected
+                        ? "border-rose-400 bg-rose-50 text-rose-600"
+                        : "border-amber-400 bg-amber-50 text-amber-600 ring-4 ring-amber-400/15"
+                  }`}
+                >
+                  {isApproved ? (
+                    <CheckCircle2 className="h-5 w-5" />
+                  ) : (
+                    <Clock className="h-5 w-5" />
+                  )}
+                </span>
+                <p className="font-heading mt-2 text-[11px] font-extrabold text-[#0F2942] sm:text-xs">
+                  2. Office Review
+                </p>
+                <p
+                  className={`text-[10px] font-medium ${
+                    isApproved
+                      ? "text-emerald-700"
+                      : isRejected
+                        ? "text-rose-600"
+                        : "text-amber-700"
+                  }`}
+                >
+                  {isApproved
+                    ? "Verified"
+                    : isContacted
+                      ? "Connected"
+                      : "In progress"}
+                </p>
+              </div>
+
+              {/* Step 3 */}
+              <div className="flex flex-col items-center">
+                <span
+                  className={`flex h-10 w-10 items-center justify-center rounded-2xl border-2 shadow-2xs ${
+                    isApproved
+                      ? "border-emerald-600 bg-emerald-600 text-white ring-4 ring-emerald-500/20"
+                      : isRejected
+                        ? "border-rose-500 bg-rose-50 text-rose-600"
+                        : "border-slate-200 bg-slate-50 text-slate-400"
+                  }`}
+                >
+                  {isRejected ? (
+                    <XCircle className="h-5 w-5" />
+                  ) : (
+                    <CheckCircle2 className="h-5 w-5" />
+                  )}
+                </span>
+                <p
+                  className={`font-heading mt-2 text-[11px] font-extrabold sm:text-xs ${
+                    isApproved || isRejected
+                      ? "text-[#0F2942]"
+                      : "text-slate-400"
+                  }`}
+                >
+                  3. {isRejected ? "Update" : "Approved"}
+                </p>
+                <p
+                  className={`text-[10px] font-medium ${
+                    isApproved
+                      ? "text-emerald-700"
+                      : isRejected
+                        ? "text-rose-600"
+                        : "text-slate-400"
+                  }`}
+                >
+                  {isApproved
+                    ? "Welcome!"
+                    : isRejected
+                      ? "Contact office"
+                      : "Awaiting"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Warm, Respectful Parent Message Card */}
+          {isApproved ? (
+            <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 sm:p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
+                  <HeartHandshake className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="font-heading text-sm font-extrabold text-emerald-900 sm:text-base">
+                    Respected Parent, Warm Congratulations!
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-emerald-950/85 sm:text-sm">
+                    We are delighted to inform you that your admission enquiry (
+                    <strong>{tracked.enquiryNo}</strong>) for{" "}
+                    <strong>{tracked.studentName}</strong> ({classLabel},
+                    Session {tracked.sessionYear}) has been{" "}
+                    <strong>Approved</strong>. We warmly invite you to visit the
+                    EMPHSS Bawli School Office with the required documents to
+                    complete enrollment.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : isRejected ? (
+            <div className="rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50/70 to-white p-4 sm:p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                  <HeartHandshake className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                    Respected Parent, Thank You for Your Interest
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-700 sm:text-sm">
+                    We sincerely appreciate you considering EMPHSS Bawli for{" "}
+                    <strong>{tracked.studentName}</strong>. We are unable to
+                    proceed with enquiry <strong>{tracked.enquiryNo}</strong>{" "}
+                    online at this time. You are warmly welcome to call or visit
+                    our school office for personal guidance and assistance.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/80 via-[#FFFDF7] to-white p-4 sm:p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300 shadow-2xs">
+                  <HeartHandshake className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                    {isContacted
+                      ? "Respected Parent, Thank You for Connecting With Us"
+                      : "Respected Parent, Thank You for Trusting EMPHSS Bawli"}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-700 sm:text-sm">
+                    {isContacted ? (
+                      <>
+                        Our school office has connected with you regarding
+                        enquiry <strong>{tracked.enquiryNo}</strong> for{" "}
+                        <strong>{tracked.studentName}</strong>. You are always
+                        warmly welcome to visit our campus or call us anytime
+                        for further assistance.
+                      </>
+                    ) : (
+                      <>
+                        We have safely received your enquiry (
+                        <strong>{tracked.enquiryNo}</strong>) for{" "}
+                        <strong>{tracked.studentName}</strong>. Our Admissions
+                        Office is reviewing your details with care and will
+                        respectfully reach out to you shortly. Kindly keep your
+                        Enquiry Number saved to check live updates anytime.
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Royal-Themed Footer Action Buttons */}
+          <div className="flex flex-col gap-2.5 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <button
+              type="button"
+              onClick={handleStartFreshForm}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border-2 border-[#0F2942] bg-white px-4 text-xs font-extrabold text-[#0F2942] shadow-2xs transition-all hover:bg-[#0F2942] hover:text-amber-300 active:scale-[0.98]"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>Submit Another Enquiry</span>
+            </button>
+
+            <a
+              href="tel:+919103214843"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-xs font-extrabold text-[#0F2942] shadow-2xs transition-all hover:bg-amber-300 active:scale-[0.98]"
+            >
+              <Phone className="h-3.5 w-3.5 shrink-0" />
+              <span>Call School Office</span>
+            </a>
+          </div>
         </div>
       </div>
     );
@@ -343,21 +510,22 @@ export function AdmissionEnquiryForm({
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      {/* Mode Switcher: New Form vs Check Existing Status */}
-      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
+      {/* Royal-Themed Mode Switcher: New Enquiry vs Track Status */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#0F2942]/15 bg-white p-1.5 shadow-xs">
         <button
           type="button"
           onClick={() => {
             setMode("apply");
             setError("");
           }}
-          className={`rounded-xl py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
             mode === "apply"
-              ? "bg-[#0F2942] text-amber-300 shadow-xs"
+              ? "bg-gradient-to-r from-[#0A1D32] to-[#15395B] text-amber-300 shadow-xs"
               : "bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
           }`}
         >
-          {admissionsOpen ? "New Admission" : "New Enquiry"}
+          <Send className="h-3.5 w-3.5 shrink-0" />
+          <span>{admissionsOpen ? "New Admission" : "New Enquiry"}</span>
         </button>
         <button
           type="button"
@@ -365,221 +533,252 @@ export function AdmissionEnquiryForm({
             setMode("track");
             setError("");
           }}
-          className={`rounded-xl py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
             mode === "track"
-              ? "bg-[#0F2942] text-amber-300 shadow-xs"
+              ? "bg-gradient-to-r from-[#0A1D32] to-[#15395B] text-amber-300 shadow-xs"
               : "bg-transparent text-slate-600 hover:bg-slate-50 hover:text-[#0F2942]"
           }`}
         >
-          Track Status
+          <Search className="h-3.5 w-3.5 shrink-0" />
+          <span>Track Status</span>
         </button>
       </div>
 
       {mode === "track" ? (
         <form
           onSubmit={handleManualLookup}
-          className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
+          className="overflow-hidden rounded-3xl border border-[#0F2942]/15 bg-white shadow-[0_14px_38px_-22px_rgba(15,41,66,0.35)]"
         >
-          <div>
-            <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-              Check Your Admission Status
+          <div className="relative bg-gradient-to-r from-[#091B2E] via-[#0F2942] to-[#15395B] px-5 py-4 text-white sm:px-7">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 right-0 left-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent"
+            />
+            <h2 className="font-heading text-base font-extrabold text-white sm:text-lg">
+              Track Your Admission Enquiry
             </h2>
-            <p className="text-xs text-slate-500">
-              Enter your Enquiry Number (e.g. ADM-2027-001) and registered mobile number.
+            <p className="mt-0.5 text-xs text-slate-300">
+              Respected Parent, kindly enter your Enquiry Number and registered
+              mobile number to view live updates.
             </p>
           </div>
 
-          {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-800">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Enquiry Number *
-              </label>
-              <input
-                type="text"
-                required
-                value={lookupNo}
-                onChange={(e) => setLookupNo(e.target.value.toUpperCase())}
-                placeholder="e.g. ADM-2027-001"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-bold text-[#0F2942] uppercase outline-none focus:border-[#0F2942]"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Parent Mobile Number *
-              </label>
-              <input
-                type="tel"
-                required
-                maxLength={10}
-                value={lookupMobile}
-                onChange={(e) =>
-                  setLookupMobile(e.target.value.replace(/\D/g, ""))
-                }
-                placeholder="10-digit mobile number"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-bold text-[#0F2942] outline-none focus:border-[#0F2942]"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={checkingStatus}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0A1D32] via-[#0F2942] to-[#173D61] px-6 text-sm font-extrabold text-amber-300 shadow-md ring-1 ring-amber-400/25 transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] disabled:opacity-60"
-          >
-            {checkingStatus ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Search className="h-4 w-4" />
+          <div className="space-y-4 p-5 sm:p-7">
+            {error && (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
             )}
-            <span>Check Live Status</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
+
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-[#0F2942]">
+                  Enquiry Number *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={lookupNo}
+                  onChange={(e) => setLookupNo(e.target.value.toUpperCase())}
+                  placeholder="e.g. ADM-2027-001"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-bold text-[#0F2942] uppercase outline-none transition-all focus:border-[#0F2942] focus:bg-white focus:ring-2 focus:ring-amber-400/25"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-[#0F2942]">
+                  Parent Mobile Number *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  maxLength={10}
+                  value={lookupMobile}
+                  onChange={(e) =>
+                    setLookupMobile(e.target.value.replace(/\D/g, ""))
+                  }
+                  placeholder="10-digit mobile number"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-bold text-[#0F2942] outline-none transition-all focus:border-[#0F2942] focus:bg-white focus:ring-2 focus:ring-amber-400/25"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={checkingStatus}
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0A1D32] via-[#0F2942] to-[#173D61] px-6 text-sm font-extrabold text-amber-300 shadow-md ring-1 ring-amber-400/25 transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] disabled:opacity-60"
+            >
+              {checkingStatus ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Search className="h-4 w-4" />
+              )}
+              <span>Check Live Status</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
         </form>
       ) : (
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
+          className="overflow-hidden rounded-3xl border border-[#0F2942]/15 bg-white shadow-[0_14px_38px_-22px_rgba(15,41,66,0.35)]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div>
-              <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                {admissionsOpen ? "New Admission Form" : "Admission & Campus Enquiry"}
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {admissionsOpen
-                  ? "Fill student & parent details to apply for admission."
-                  : "Fill your details — our school office will call you back."}
-              </p>
-            </div>
-            <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-[#0F2942]">
-              Session {admissionSession}
-            </span>
-          </div>
-
-          {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-800">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Student Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={studentName}
-                onChange={(e) => setStudentName(e.target.value)}
-                placeholder="Full name of student"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Father&apos;s Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={fatherName}
-                onChange={(e) => setFatherName(e.target.value)}
-                placeholder="Father's full name"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Class Applying For *
-              </label>
-              <CustomSelect
-                value={applyingClass}
-                onChange={setApplyingClass}
-                options={ADMISSION_CLASSES.map((c) => ({
-                  value: c,
-                  label: `Class ${c}`,
-                }))}
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Parent Mobile Number *
-              </label>
-              <input
-                type="tel"
-                required
-                maxLength={10}
-                value={mobileNumber}
-                onChange={(e) =>
-                  setMobileNumber(e.target.value.replace(/\D/g, ""))
-                }
-                placeholder="10-digit mobile number"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Date of Birth (Optional)
-              </label>
-              <DobPicker value={dateOfBirth} onChange={setDateOfBirth} />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                School Transport Required?
-              </label>
-              <CustomSelect
-                value={transportNeeded}
-                onChange={setTransportNeeded}
-                options={[
-                  { value: "no", label: "No (Local / Self)" },
-                  { value: "yes", label: "Yes (School Van Needed)" },
-                ]}
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                Village / Address
-              </label>
-              <input
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Village / Mohalla name"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
-              />
+          {/* Royal Navy & Gold Card Header */}
+          <div className="relative bg-gradient-to-r from-[#091B2E] via-[#0F2942] to-[#15395B] px-5 py-4 text-white sm:px-7">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 right-0 left-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-heading text-base font-extrabold text-white sm:text-lg">
+                  {admissionsOpen
+                    ? "New Admission Form"
+                    : "Admission & Campus Enquiry"}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-300">
+                  Respected Parent, kindly share your child&apos;s details — our
+                  school office will warmly assist you.
+                </p>
+              </div>
+              <span className="rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1 text-[11px] font-extrabold whitespace-nowrap text-amber-300">
+                Session {admissionSession}
+              </span>
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0A1D32] via-[#0F2942] to-[#173D61] px-6 text-sm font-extrabold text-amber-300 shadow-md ring-1 ring-amber-400/25 transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] disabled:opacity-60"
-          >
-            {submitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
+          <div className="space-y-4 p-5 sm:p-7">
+            {error && (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
             )}
-            <span>
-              {admissionsOpen ? "Submit Admission Application" : "Submit Admission Enquiry"}
-            </span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
+
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-[#0F2942]">
+                  Student Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={studentName}
+                  onChange={(e) => setStudentName(e.target.value)}
+                  placeholder="Full name of student"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-semibold text-[#0F2942] outline-none transition-all focus:border-[#0F2942] focus:bg-white focus:ring-2 focus:ring-amber-400/25"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-[#0F2942]">
+                  Father&apos;s / Guardian&apos;s Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={fatherName}
+                  onChange={(e) => setFatherName(e.target.value)}
+                  placeholder="Father's or Guardian's full name"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-semibold text-[#0F2942] outline-none transition-all focus:border-[#0F2942] focus:bg-white focus:ring-2 focus:ring-amber-400/25"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-[#0F2942]">
+                  Class Applying For *
+                </label>
+                <CustomSelect
+                  value={applyingClass}
+                  onChange={setApplyingClass}
+                  options={ADMISSION_CLASSES.map((c) => ({
+                    value: c,
+                    label:
+                      c === "Nursery" || c === "LKG" || c === "UKG"
+                        ? c
+                        : `Class ${c}`,
+                  }))}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-[#0F2942]">
+                  Parent Mobile Number *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  maxLength={10}
+                  value={mobileNumber}
+                  onChange={(e) =>
+                    setMobileNumber(e.target.value.replace(/\D/g, ""))
+                  }
+                  placeholder="10-digit mobile number"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-semibold text-[#0F2942] outline-none transition-all focus:border-[#0F2942] focus:bg-white focus:ring-2 focus:ring-amber-400/25"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-[#0F2942]">
+                  Date of Birth (Optional)
+                </label>
+                <DobPicker value={dateOfBirth} onChange={setDateOfBirth} />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-[#0F2942]">
+                  School Transport Required?
+                </label>
+                <CustomSelect
+                  value={transportNeeded}
+                  onChange={setTransportNeeded}
+                  options={[
+                    { value: "no", label: "No (Local / Self)" },
+                    { value: "yes", label: "Yes (School Van Needed)" },
+                  ]}
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-bold text-[#0F2942]">
+                  Village / Address
+                </label>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Village / Mohalla name"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-semibold text-[#0F2942] outline-none transition-all focus:border-[#0F2942] focus:bg-white focus:ring-2 focus:ring-amber-400/25"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0A1D32] via-[#0F2942] to-[#173D61] px-6 text-sm font-extrabold text-amber-300 shadow-md ring-1 ring-amber-400/25 transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99] disabled:opacity-60"
+            >
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+              <span>
+                {admissionsOpen
+                  ? "Submit Admission Application"
+                  : "Submit Admission Enquiry"}
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+
+            <p className="flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-slate-500">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              <span>
+                Your family details remain strictly private with the EMPHSS Bawli
+                Admissions Office.
+              </span>
+            </p>
+          </div>
         </form>
       )}
     </div>

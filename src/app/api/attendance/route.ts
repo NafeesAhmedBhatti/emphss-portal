@@ -1073,8 +1073,8 @@ export async function POST(request: Request) {
               return {
                 targetType: "STUDENT" as const,
                 targetValue: item.referenceId,
-                title: `Serious Attendance Warning (${streak} Days Absent)`,
-                message: `Dear Parent, ${item.studentName} (Class ${targetClass}) has been ABSENT for ${streak} consecutive school days (up to ${dmy}). Please inform the school office immediately to avoid Attendance Shortage (<75%).`,
+                title: `Important Attendance Notice (${streak} Days Absent)`,
+                message: `Respected Parent, we noticed that ${item.studentName} (Class ${targetClass}) has been absent for ${streak} consecutive school days (up to ${dmy}). We hope everything is well at home — kindly inform the school office or class teacher so we can support your child and help keep attendance above 75%.`,
                 category: "Personal" as const,
                 senderName: "EMPHSS Attendance Office",
                 linkUrl: "/student?tab=attendance",
@@ -1083,8 +1083,8 @@ export async function POST(request: Request) {
             return {
               targetType: "STUDENT" as const,
               targetValue: item.referenceId,
-              title: `Attendance Alert: Absent (${dmy})`,
-              message: `Dear Parent, ${item.studentName} (Class ${targetClass}) was marked ABSENT today (${dmy}). Please contact the school office if unexpected.`,
+              title: `Attendance Notice: Absent (${dmy})`,
+              message: `Respected Parent, ${item.studentName} (Class ${targetClass}) was marked absent today (${dmy}). We hope all is well at home — kindly inform the school office if this was unexpected.`,
               category: "Personal" as const,
               senderName: `Class ${targetClass} Attendance`,
               linkUrl: "/student?tab=attendance",
@@ -1095,8 +1095,8 @@ export async function POST(request: Request) {
             return {
               targetType: "STUDENT" as const,
               targetValue: item.referenceId,
-              title: `Attendance Marked: On Leave (${dmy})`,
-              message: `${item.studentName} (Class ${targetClass}) has been marked ON LEAVE for ${dmy}.`,
+              title: `Attendance Update: On Leave (${dmy})`,
+              message: `Respected Parent, ${item.studentName} (Class ${targetClass}) has been marked On Leave for ${dmy}. Wishing them well.`,
               category: "Personal" as const,
               senderName: `Class ${targetClass} Attendance`,
               linkUrl: "/student?tab=attendance",
@@ -1106,8 +1106,8 @@ export async function POST(request: Request) {
           return {
             targetType: "STUDENT" as const,
             targetValue: item.referenceId,
-            title: `Attendance Marked: Present (${dmy})`,
-            message: `${item.studentName} (Class ${targetClass}) is marked PRESENT in school today (${dmy}).`,
+            title: `Attendance Update: Present (${dmy})`,
+            message: `Respected Parent, ${item.studentName} (Class ${targetClass}) has arrived safely and is marked Present in school today (${dmy}).`,
             category: "Personal" as const,
             senderName: `Class ${targetClass} Attendance`,
             linkUrl: "/student?tab=attendance",

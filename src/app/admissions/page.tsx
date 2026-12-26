@@ -30,8 +30,9 @@ export default async function AdmissionsPage() {
             Admissions &amp; Campus Enquiry
           </h1>
           <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-slate-600 sm:text-sm">
-            Nursery to Class 12th (JKBOSE) • Share your details below and the
-            EMPHSS Bawli office will contact you shortly.
+            Respected Parents, kindly share your child&apos;s details for Nursery
+            to Class 12th (JKBOSE) — our EMPHSS Bawli office will warmly assist
+            you.
           </p>
         </div>
 
