@@ -24,12 +24,14 @@ const CAMPUS_GALLERY: CampusCardItem[] = [
     src: "/school-exterior.jpg",
     title: "Main Campus Building",
     tag: "Main Campus",
+    category: "Campus",
     desc: "Clean, disciplined, and welcoming campus environment at Bawli from Nursery to Class 12th.",
   },
   {
     src: "/campus-new-building.jpg",
     title: "Upcoming New Academic Block",
     tag: "Under Construction",
+    category: "Campus",
     desc: "Our brand-new modern academic building currently under construction at Bawli — designed for spacious classrooms and future-ready learning.",
     cropBottom: true,
     isUpcoming: true,
@@ -38,24 +40,28 @@ const CAMPUS_GALLERY: CampusCardItem[] = [
     src: "/campus-junior-class.jpg",
     title: "Joyful Primary Classrooms",
     tag: "Primary Wing",
+    category: "Classrooms",
     desc: "Bright, cheerful young learners in their EMPHSS uniforms guided by caring teachers in a warm and encouraging classroom.",
   },
   {
     src: "/campus-senior-class.jpg",
     title: "Active Primary Learners",
     tag: "Primary Wing",
+    category: "Classrooms",
     desc: "Confident, enthusiastic primary students building strong foundations with dedicated faculty mentorship.",
   },
   {
     src: "/campus-library.jpg",
     title: "School Library & Reading Space",
     tag: "Library",
+    category: "Facilities",
     desc: "Quiet reading tables and academic books supporting daily study and board exam preparation.",
   },
   {
     src: "/campus-view.jpg",
     title: "Peaceful Mountain Surroundings",
     tag: "Bawli Valley",
+    category: "Campus",
     desc: "A calm, pollution-free valley setting that inspires focus, curiosity, and joyful learning.",
   },
 ];
@@ -89,47 +95,46 @@ export default function SchoolLifePage() {
       <Navbar />
 
       <main className="flex-1">
-        {/* Hero Banner */}
-        <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-8">
-          <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0A1E33] p-6 text-white shadow-sm sm:p-10">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wider text-amber-300 uppercase">
-              <Sparkles className="h-3.5 w-3.5" />
-              EMPHSS Bawli • Campus Life
-            </span>
-            <h1 className="font-heading mt-3 text-2xl font-extrabold tracking-tight sm:text-4xl">
-              Explore School Life at EMPHSS Bawli
-            </h1>
-            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-slate-200 sm:text-base">
-              A disciplined, caring, and academically focused school community
-              nurturing students from Nursery to Class 12th with strong values
-              and modern digital support for parents.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2.5">
+        {/* Compact, Focused Public Visitor Hero Banner */}
+        <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0A1E33] via-[#0F2942] to-[#15395B] px-5 py-5 text-white shadow-sm sm:px-8 sm:py-7">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 right-0 left-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent"
+            />
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="max-w-2xl">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-white/10 px-3 py-0.5 text-[10.5px] font-extrabold tracking-wider text-amber-300 uppercase">
+                  <Sparkles className="h-3 w-3" />
+                  EMPHSS Bawli • Since 2003
+                </span>
+                <h1 className="font-heading mt-2 text-xl font-extrabold tracking-tight sm:text-3xl">
+                  Campus &amp; School Life
+                </h1>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-200 sm:text-sm">
+                  Disciplined classrooms, school library, valley campus, and
+                  bright student life from Nursery to Class 12th.
+                </p>
+              </div>
               <Link
-                href="/student"
-                className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-xs transition-all hover:-translate-y-0.5 hover:bg-amber-300 sm:text-sm"
+                href="/admissions"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-sm transition-all hover:-translate-y-0.5 hover:bg-amber-300 active:scale-[0.98] sm:text-sm"
               >
-                <span>Open Student Corner</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-white/20 sm:text-sm"
-              >
-                <span>Back to Home</span>
+                <span>Admissions &amp; Enquiry</span>
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
             </div>
           </div>
         </section>
 
-        {/* Real Campus Views — GPS-Style Mobile Scroll Stack */}
-        <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-          <div className="mb-5">
-            <h2 className="font-heading text-xl font-extrabold text-[#0F2942] sm:text-2xl">
+        {/* Interactive Scroll-Animated Campus Photo Gallery */}
+        <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+          <div className="mb-4">
+            <h2 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-2xl">
               Glimpses of Our Campus
             </h2>
-            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-              Real views of English Medium Public Higher Secondary School, Bawli — including our upcoming new academic block.
+            <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+              Tap any photo to zoom — including classrooms, library &amp; our upcoming academic block.
             </p>
           </div>
 

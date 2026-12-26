@@ -1,72 +1,256 @@
 "use client";
 
-import { Building2, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  Sparkles,
+  X,
+} from "lucide-react";
 
 export interface CampusCardItem {
   src: string;
   title: string;
   tag: string;
+  category?: "Campus" | "Classrooms" | "Facilities";
   desc: string;
   cropBottom?: boolean;
   isUpcoming?: boolean;
 }
 
+function AnimatedGalleryCard({
+  item,
+  idx,
+  total,
+  onOpen,
+}: {
+  item: CampusCardItem;
+  idx: number;
+  total: number;
+  onOpen: () => void;
+}) {
+  const cardRef = useRef<HTMLElement | null>(null);
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setShown(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setShown(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -30px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <article
+      ref={cardRef}
+      style={{
+        transitionDelay: `${(idx % 2) * 110}ms`,
+        transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+      }}
+      className={`group overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs transition-all duration-700 hover:-translate-y-1 hover:border-amber-400/60 hover:shadow-xl ${
+        shown
+          ? "translate-y-0 scale-100 opacity-100"
+          : "translate-y-8 scale-[0.95] opacity-0"
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        className="relative block aspect-[16/10] w-full overflow-hidden bg-slate-100 text-left"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={item.src}
+          alt={item.title}
+          loading={idx < 2 ? "eager" : "lazy"}
+          decoding="async"
+          className={`h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-108 ${
+            item.cropBottom
+              ? "object-top scale-[1.08] group-hover:scale-[1.14]"
+              : "object-center"
+          }`}
+        />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#08192B]/80 via-[#08192B]/20 to-transparent" />
+        <div className="absolute top-3 left-3">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold tracking-wider uppercase shadow-sm sm:px-3 sm:text-[10.5px] ${
+              item.isUpcoming
+                ? "bg-amber-400 text-[#0F2942]"
+                : "bg-[#0F2942]/90 text-amber-300"
+            }`}
+          >
+            {item.isUpcoming ? (
+              <Sparkles className="h-3 w-3" />
+            ) : (
+              <Building2 className="h-3 w-3" />
+            )}
+            {item.tag}
+          </span>
+        </div>
+        <span className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/55 text-white backdrop-blur-xs transition-all duration-300 group-hover:scale-110 group-hover:bg-amber-400 group-hover:text-[#0F2942]">
+          <Maximize2 className="h-3.5 w-3.5" />
+        </span>
+        <span className="absolute right-3 bottom-2.5 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
+          {idx + 1} / {total}
+        </span>
+      </button>
+
+      <div className="p-4 sm:p-5">
+        <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+          {item.title}
+        </h3>
+        <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+          {item.desc}
+        </p>
+      </div>
+    </article>
+  );
+}
+
 /**
- * Clean, universal 100%-compatible responsive card grid.
- * Zero sticky overlap bugs on Oppo / Android / iOS browsers, locked 60fps scrolling.
+ * Interactive, scroll-animated campus photo gallery with category filtering
+ * and full-screen tap-to-zoom lightbox (60fps, mobile-first).
  */
 export function CampusScrollStack({ items }: { items: CampusCardItem[] }) {
+  const [filter, setFilter] = useState<"All" | "Campus" | "Classrooms" | "Facilities">("All");
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  const visibleItems = useMemo(() => {
+    if (filter === "All") return items;
+    return items.filter((i) => i.category === filter);
+  }, [items, filter]);
+
+  const tabs: Array<"All" | "Campus" | "Classrooms" | "Facilities"> = [
+    "All",
+    "Campus",
+    "Classrooms",
+    "Facilities",
+  ];
+
   return (
-    <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
-      {items.map((item, idx) => (
-        <article
-          key={item.title}
-          className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
-        >
-          <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={item.src}
-              alt={item.title}
-              loading="eager"
-              decoding="async"
-              className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
-                item.cropBottom
-                  ? "object-top scale-[1.08] group-hover:scale-[1.13]"
-                  : "object-center"
+    <div className="space-y-4">
+      {/* Clean Filter Pills */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {tabs.map((tab) => {
+          const active = filter === tab;
+          return (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => {
+                setFilter(tab);
+                setLightboxIdx(null);
+              }}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-all active:scale-95 ${
+                active
+                  ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                  : "border border-slate-200 bg-white text-slate-600 hover:border-[#0F2942]/30 hover:text-[#0F2942]"
               }`}
-            />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#0A1E33]/75 via-[#0A1E33]/15 to-transparent" />
-            <div className="absolute top-3 left-3">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold tracking-wider uppercase shadow-sm sm:px-3 sm:text-[10.5px] ${
-                  item.isUpcoming
-                    ? "bg-amber-400 text-[#0F2942]"
-                    : "bg-[#0F2942]/90 text-amber-300"
-                }`}
+            >
+              {tab === "All" ? `All Photos (${items.length})` : tab}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Scroll-Animated Photo Grid */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
+        {visibleItems.map((item, idx) => (
+          <AnimatedGalleryCard
+            key={item.title}
+            item={item}
+            idx={idx}
+            total={visibleItems.length}
+            onOpen={() => setLightboxIdx(idx)}
+          />
+        ))}
+      </div>
+
+      {/* Full-Screen Zoom Lightbox */}
+      {lightboxIdx !== null && visibleItems[lightboxIdx] && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-3 backdrop-blur-xs sm:p-5"
+          onClick={() => setLightboxIdx(null)}
+        >
+          <div
+            className="relative w-full max-w-3xl overflow-hidden rounded-3xl bg-white p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <div className="min-w-0">
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
+                  {visibleItems[lightboxIdx].tag} • {lightboxIdx + 1}/
+                  {visibleItems.length}
+                </span>
+                <p className="font-heading mt-0.5 truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
+                  {visibleItems[lightboxIdx].title}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close photo lightbox"
+                onClick={() => setLightboxIdx(null)}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200"
               >
-                {item.isUpcoming ? (
-                  <Sparkles className="h-3 w-3" />
-                ) : (
-                  <Building2 className="h-3 w-3" />
-                )}
-                {item.tag}
-              </span>
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <span className="absolute right-3 bottom-2.5 rounded-full bg-black/55 px-2.5 py-0.5 text-[10px] font-bold text-white">
-              {idx + 1} / {items.length}
-            </span>
-          </div>
-          <div className="p-4 sm:p-5">
-            <h3 className="font-heading text-base font-extrabold text-[#0F2942]">
-              {item.title}
-            </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-              {item.desc}
+
+            <div className="relative flex items-center justify-center overflow-hidden rounded-2xl bg-slate-100">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={visibleItems[lightboxIdx].src}
+                alt={visibleItems[lightboxIdx].title}
+                className="max-h-[70vh] w-full object-contain"
+              />
+              {visibleItems.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous photo"
+                    onClick={() =>
+                      setLightboxIdx(
+                        (lightboxIdx - 1 + visibleItems.length) %
+                          visibleItems.length
+                      )
+                    }
+                    className="absolute left-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next photo"
+                    onClick={() =>
+                      setLightboxIdx((lightboxIdx + 1) % visibleItems.length)
+                    }
+                    className="absolute right-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            <p className="mt-2.5 px-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+              {visibleItems[lightboxIdx].desc}
             </p>
           </div>
-        </article>
-      ))}
+        </div>
+      )}
     </div>
   );
 }

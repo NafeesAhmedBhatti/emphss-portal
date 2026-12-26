@@ -13,7 +13,7 @@ import {
 const WINGS = [
   {
     id: "pre-primary",
-    shortTab: "Pre-Primary",
+    shortTab: "Nur–UKG",
     step: "01",
     tag: "Nursery • LKG • UKG",
     title: "Pre-Primary Foundation Wing",
@@ -23,7 +23,7 @@ const WINGS = [
   },
   {
     id: "primary-middle",
-    shortTab: "1st – 8th",
+    shortTab: "1st–8th",
     step: "02",
     tag: "Class 1st to 8th",
     title: "Primary & Middle Wing",
@@ -33,7 +33,7 @@ const WINGS = [
   },
   {
     id: "higher-secondary",
-    shortTab: "9th – 12th",
+    shortTab: "9th–12th",
     step: "03",
     tag: "Class 9th to 12th",
     title: "Higher Secondary Wing",
@@ -47,8 +47,8 @@ const WINGS = [
     step: "04",
     tag: "Safe & Disciplined Campus",
     title: "Digital Records & Safe Transport",
-    desc: "Verified digital student ID cards, attentive faculty supervision, and organized school vans across routes.",
-    highlights: ["Digital ID Cards", "School Vans", "Discipline Awards"],
+    desc: "Verified digital student ID cards, attentive faculty supervision, and organized school vans across 9+ routes.",
+    highlights: ["Digital ID Cards", "9+ Van Routes", "Discipline Awards"],
     icon: ShieldCheck,
   },
 ];
@@ -58,12 +58,11 @@ export function AcademicWingsShowcase() {
   const [mousePaused, setMousePaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
-  // Auto-advance smoothly — ONLY pauses on desktop mouse hover (never stuck on mobile tap!)
   useEffect(() => {
     if (mousePaused) return;
     const timer = window.setInterval(() => {
       setIndex((prev) => (prev + 1) % WINGS.length);
-    }, 4800);
+    }, 5200);
     return () => window.clearInterval(timer);
   }, [mousePaused]);
 
@@ -90,7 +89,7 @@ export function AcademicWingsShowcase() {
   return (
     <section className="mx-auto max-w-6xl px-4 sm:px-6">
       <div
-        className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs"
+        className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs"
         onPointerEnter={(e) => {
           if (e.pointerType === "mouse") setMousePaused(true);
         }}
@@ -98,8 +97,8 @@ export function AcademicWingsShowcase() {
           if (e.pointerType === "mouse") setMousePaused(false);
         }}
       >
-        {/* Clean Header Bar */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-6 sm:py-4">
+        {/* Compact Header Bar */}
+        <div className="flex items-center justify-between gap-2.5 border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-3.5">
           <div className="min-w-0">
             <h2 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-xl">
               Academic Wings at EMPHSS
@@ -110,14 +109,14 @@ export function AcademicWingsShowcase() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942]">
-              {current.step} / 0{WINGS.length}
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-extrabold text-[#0F2942]">
+              {current.step}/0{WINGS.length}
             </span>
             <button
               type="button"
               aria-label="Previous Wing"
               onClick={() => goTo(index - 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0F2942] transition-colors hover:bg-slate-50 active:scale-95"
+              className="flex h-7.5 w-7.5 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0F2942] transition-colors hover:bg-slate-50 active:scale-95"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -125,15 +124,15 @@ export function AcademicWingsShowcase() {
               type="button"
               aria-label="Next Wing"
               onClick={() => goTo(index + 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0F2942] transition-colors hover:bg-slate-50 active:scale-95"
+              className="flex h-7.5 w-7.5 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0F2942] transition-colors hover:bg-slate-50 active:scale-95"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Single-Row Slim Segmented Tab Bar (Zero Wrapping on Mobile!) */}
-        <div className="px-4 pt-3.5 sm:px-6">
+        {/* Clean 4-Tab Bar (Zero Overflow on 320px–390px Phones!) */}
+        <div className="px-3.5 pt-3 sm:px-6">
           <div className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100/90 p-1">
             {WINGS.map((w, idx) => {
               const active = idx === index;
@@ -142,10 +141,10 @@ export function AcademicWingsShowcase() {
                   key={w.id}
                   type="button"
                   onClick={() => goTo(idx)}
-                  className={`rounded-xl px-1.5 py-2 text-[11px] font-extrabold whitespace-nowrap transition-colors sm:px-3 sm:text-xs ${
+                  className={`min-w-0 truncate rounded-xl px-1.5 py-1.5 text-[11px] font-extrabold transition-all duration-300 sm:px-3 sm:py-2 sm:text-xs ${
                     active
-                      ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                      : "text-slate-600 hover:text-[#0F2942]"
+                      ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                      : "text-slate-600 hover:bg-white/60 hover:text-[#0F2942]"
                   }`}
                 >
                   {w.shortTab}
@@ -155,47 +154,53 @@ export function AcademicWingsShowcase() {
           </div>
         </div>
 
-        {/* Crisp, Airy Stage Content (Swipeable, Lightweight, Zero Clutter) */}
+        {/* Compact Animated Stage Content */}
         <div
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className="px-4 pt-4 pb-5 sm:px-6 sm:pt-5 sm:pb-6"
+          className="px-4 pt-3.5 pb-4 sm:px-6 sm:pt-4 sm:pb-5"
         >
-          <div className="flex items-start gap-3.5 sm:items-center sm:gap-5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400 shadow-2xs sm:h-13 sm:w-13">
-              <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
+          <div
+            key={current.id}
+            className="emphss-scene-swap flex items-start gap-3 sm:items-center sm:gap-4"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-300 ring-2 ring-amber-400/20 sm:h-12 sm:w-12">
+              <Icon className="h-5 w-5 sm:h-5.5 sm:w-5.5" />
             </div>
 
             <div className="min-w-0 flex-1">
-              <span className="inline-block rounded-full bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-800">
-                {current.tag}
-              </span>
-              <h3 className="font-heading mt-1 text-base font-extrabold text-[#0F2942] sm:text-lg">
-                {current.title}
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                  {current.title}
+                </h3>
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                  {current.tag}
+                </span>
+              </div>
               <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
                 {current.desc}
               </p>
 
-              {/* Clean Dot-Separated Highlights (No Heavy Stacked Boxes!) */}
-              <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] font-bold text-[#0F2942]/85 sm:text-xs">
-                {current.highlights.map((hl, i) => (
-                  <span key={hl} className="inline-flex items-center gap-2">
-                    {i > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className="h-1 w-1 rounded-full bg-amber-500"
-                      />
-                    )}
-                    <span>{hl}</span>
+              {/* Crisp Compact Highlight Chips */}
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {current.highlights.map((hl) => (
+                  <span
+                    key={hl}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200/90 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-[#0F2942]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full bg-amber-500"
+                    />
+                    {hl}
                   </span>
                 ))}
-              </p>
+              </div>
             </div>
           </div>
 
-          {/* Slim Indicator Dots */}
-          <div className="mt-4 flex items-center justify-center gap-1.5 sm:justify-start">
+          {/* Slim Progress Dots */}
+          <div className="mt-3.5 flex items-center justify-center gap-1.5 sm:justify-start">
             {WINGS.map((w, idx) => (
               <button
                 key={w.id}
@@ -204,7 +209,7 @@ export function AcademicWingsShowcase() {
                 onClick={() => goTo(idx)}
                 className={`h-1.5 rounded-full transition-all duration-300 ${
                   idx === index
-                    ? "w-7 bg-[#0F2942]"
+                    ? "w-6 bg-[#0F2942]"
                     : "w-1.5 bg-slate-300 hover:bg-slate-400"
                 }`}
               />
