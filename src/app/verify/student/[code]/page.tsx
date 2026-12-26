@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ExternalLink,
   GraduationCap,
-  Lock,
   MapPin,
   Phone,
   ShieldCheck,
@@ -48,6 +47,7 @@ export default async function VerifyStudentPage({
             alumniOriginalId: true,
             studentName: true,
             fatherName: true,
+            gender: true,
             motherName: true,
             dateOfBirth: true,
             mobileNumber: true,
@@ -80,11 +80,14 @@ export default async function VerifyStudentPage({
             className="h-10 w-10 shrink-0 rounded-full border border-amber-400/70 bg-white object-contain p-0.5"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-black tracking-widest text-amber-300 uppercase">
-              EMPHSS Bawli • Official ID Verification
+            <p className="text-[10px] font-black tracking-wider text-amber-300 uppercase">
+              Official ID Verification
             </p>
-            <p className="font-heading text-xs leading-snug font-extrabold text-white sm:text-sm">
-              English Medium Public Higher Secondary School
+            <p className="font-heading truncate text-sm leading-tight font-extrabold text-white">
+              EMPHSS Bawli
+            </p>
+            <p className="truncate text-[10.5px] font-medium text-slate-300">
+              English Medium Public Hr. Sec. School
             </p>
           </div>
         </div>
@@ -175,7 +178,7 @@ export default async function VerifyStudentPage({
                       <img
                         src={verified.publicCard.photoData}
                         alt={verified.publicCard.studentName}
-                        className="h-full w-full object-cover object-top"
+                        className="h-full w-full object-cover object-center"
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-slate-400">
@@ -193,7 +196,7 @@ export default async function VerifyStudentPage({
                     {verified.publicCard.studentName}
                   </h1>
                   <p className="mt-0.5 text-xs font-semibold text-slate-600">
-                    S/D of{" "}
+                    {verified.publicCard.relationLabel}{" "}
                     <span className="font-extrabold text-slate-800">
                       {verified.publicCard.fatherName}
                     </span>
@@ -220,24 +223,22 @@ export default async function VerifyStudentPage({
                     </p>
                     <p className="mt-0.5 text-sm font-black text-[#0F2942]">
                       {verified.publicCard.rollNumber
-                        ? `Roll #${verified.publicCard.rollNumber}`
+                        ? String(verified.publicCard.rollNumber)
                         : verified.publicCard.status}
                     </p>
                   </div>
                 </div>
 
-                {/* Child-Safety Privacy Shield Notice */}
-                <div className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/75 px-3.5 py-2.5 text-[11px] text-emerald-950">
-                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                  <div>
-                    <p className="font-extrabold">
-                      Child Privacy Protected by EMPHSS
-                    </p>
-                    <p className="mt-0.5 leading-snug text-emerald-900/85">
-                      Parent mobile, DOB, mother&apos;s name &amp; home address
-                      are strictly hidden from public scans.
-                    </p>
-                  </div>
+                {/* Clean Official Live Registry Confirmation */}
+                <div className="flex items-center justify-center gap-1.5 rounded-2xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-center text-[11px] font-bold text-[#0F2942]">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>
+                    {verified.publicCard.isVerifiedActive
+                      ? "Verified Active Student — EMPHSS Bawli Official Register"
+                      : verified.publicCard.status === "Passed Out"
+                        ? "Verified Alumni Record — EMPHSS Bawli Official Register"
+                        : "Live Status from EMPHSS Bawli Official Register"}
+                  </span>
                 </div>
               </div>
             </div>
@@ -245,12 +246,17 @@ export default async function VerifyStudentPage({
             {/* Staff-Only Emergency Unlock Box (ONLY rendered when verified Admin or active Teacher!) */}
             {verified.staffEmergency ? (
               <div className="rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-amber-50/80 via-white to-white p-4 shadow-sm">
-                <div className="flex items-center justify-between gap-2 border-b border-amber-200/80 pb-2.5">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black tracking-wide text-[#0F2942] uppercase">
-                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                    <span>Staff Emergency Info</span>
-                  </span>
-                  <span className="rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
+                <div className="flex items-start justify-between gap-2 border-b border-amber-200/80 pb-2.5">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-black tracking-wide text-[#0F2942] uppercase">
+                      <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                      <span>Staff Emergency Info</span>
+                    </span>
+                    <p className="mt-0.5 text-[10.5px] font-semibold text-slate-500">
+                      Visible only because you are signed in as staff (hidden from public scans)
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
                     {verified.staffEmergency.viewerLabel}
                   </span>
                 </div>

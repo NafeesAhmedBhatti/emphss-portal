@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ExternalLink,
   GraduationCap,
-  Lock,
   MapPin,
   Phone,
   ShieldCheck,
@@ -76,11 +75,14 @@ export default async function VerifyTeacherPage({
             className="h-10 w-10 shrink-0 rounded-full border border-amber-400 bg-white object-contain p-0.5"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-black tracking-widest text-amber-300 uppercase">
-              EMPHSS Bawli • Official ID Verification
+            <p className="text-[10px] font-black tracking-wider text-amber-300 uppercase">
+              Official ID Verification
             </p>
-            <p className="font-heading text-xs leading-snug font-extrabold text-white sm:text-sm">
-              English Medium Public Higher Secondary School
+            <p className="font-heading truncate text-sm leading-tight font-extrabold text-white">
+              EMPHSS Bawli
+            </p>
+            <p className="truncate text-[10.5px] font-medium text-slate-300">
+              English Medium Public Hr. Sec. School
             </p>
           </div>
         </div>
@@ -233,13 +235,10 @@ export default async function VerifyTeacherPage({
                   </div>
                 </div>
 
-                {/* Compact Privacy Strip */}
-                <div className="flex items-center gap-2 rounded-xl border border-white/12 bg-white/6 px-3 py-2 text-[11px] text-slate-200">
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                  <span>
-                    Personal phone &amp; address are protected from public
-                    scans.
-                  </span>
+                {/* Compact Verification Footer */}
+                <div className="flex items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/6 px-3 py-2 text-center text-[11px] font-semibold text-slate-200">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                  <span>Verified live from EMPHSS Bawli Faculty Register</span>
                 </div>
               </div>
             </div>
@@ -247,12 +246,17 @@ export default async function VerifyTeacherPage({
             {/* Staff-Only Internal Contact Unlock */}
             {verified.staffDetails && (
               <div className="rounded-3xl border-2 border-amber-300 bg-white p-4 shadow-sm">
-                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black tracking-wide text-[#0F2942] uppercase">
-                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                    <span>Internal Staff Info</span>
-                  </span>
-                  <span className="rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-black tracking-wide text-[#0F2942] uppercase">
+                      <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                      <span>Internal Staff Info</span>
+                    </span>
+                    <p className="mt-0.5 text-[10.5px] font-semibold text-slate-500">
+                      Visible only because you are signed in as staff (hidden from public scans)
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[#0F2942] px-2.5 py-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
                     {verified.staffDetails.viewerLabel}
                   </span>
                 </div>

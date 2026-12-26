@@ -5,6 +5,7 @@ export interface RawStudentForVerify {
   alumniOriginalId?: string | null;
   studentName: string;
   fatherName: string;
+  gender?: string | null;
   motherName?: string | null;
   dateOfBirth?: string | null;
   mobileNumber?: string | null;
@@ -49,6 +50,7 @@ export interface SafeStudentVerifyPayload {
     referenceId: string;
     studentName: string;
     fatherName: string;
+    relationLabel: "S/O" | "D/O" | "C/O";
     currentClass: string;
     rollNumber: number | null;
     academicYear: string;
@@ -171,10 +173,19 @@ export function sanitizeStudentForVerify(
       ? student.alumniOriginalId
       : student.referenceId;
 
+  const normalizedGender = (student.gender || "").trim().toLowerCase();
+  const relationLabel: "S/O" | "D/O" | "C/O" =
+    normalizedGender === "female" || normalizedGender === "girl" || normalizedGender === "f"
+      ? "D/O"
+      : normalizedGender === "male" || normalizedGender === "boy" || normalizedGender === "m"
+        ? "S/O"
+        : "C/O";
+
   const publicCard = {
     referenceId: displayId,
     studentName: student.studentName,
     fatherName: student.fatherName,
+    relationLabel,
     currentClass:
       student.status === "Passed Out"
         ? student.graduatedStream || "Class 12th"
