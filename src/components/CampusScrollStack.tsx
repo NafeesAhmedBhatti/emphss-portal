@@ -182,13 +182,13 @@ export function CampusScrollStack({ items }: { items: CampusCardItem[] }) {
                   setFilter(tab);
                   setLightboxIdx(null);
                 }}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-extrabold whitespace-nowrap transition-all active:scale-95 ${
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[11.5px] font-extrabold whitespace-nowrap transition-all active:scale-95 sm:px-3.5 sm:text-xs ${
                   active
                     ? "bg-[#0F2942] text-amber-300 shadow-xs"
                     : "border border-slate-200 bg-white text-slate-600 hover:border-[#0F2942]/30 hover:text-[#0F2942]"
                 }`}
               >
-                {tab === "All" ? `All Photos (${items.length})` : tab}
+                {tab === "All" ? `All (${items.length})` : tab}
               </button>
             );
           })}
