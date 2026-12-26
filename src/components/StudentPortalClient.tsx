@@ -194,6 +194,16 @@ export function StudentPortalClient({
 
   function persistStudentLocally(profile: StudentProfile, token?: string | null) {
     saveDeviceStudent(profile, token);
+    if (profile.status === "Active" && profile.referenceId) {
+      try {
+        window.localStorage.setItem(
+          `emphss_id_approved_dismissed_${profile.referenceId.toUpperCase()}`,
+          "1"
+        );
+      } catch {
+        // ignore storage errors
+      }
+    }
     window.dispatchEvent(new Event("emphss-student-auth"));
   }
 
@@ -745,7 +755,7 @@ export function StudentPortalClient({
                   <img
                     src={student.photoData}
                     alt={student.studentName}
-                    className="h-full w-full object-cover object-top"
+                    className="h-full w-full object-cover object-center"
                   />
                 ) : (
                   <span className="font-heading text-sm font-extrabold text-amber-300">

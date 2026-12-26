@@ -325,21 +325,12 @@ export default async function HomePage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {totalActiveNotices > 0 && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        {totalActiveNotices} Active
-                      </span>
-                    )}
-                    <Link
-                      href="/notices"
-                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-extrabold text-[#0F2942] transition-colors hover:border-[#0F2942]/30 hover:bg-[#0F2942] hover:text-amber-300"
-                    >
-                      <span>All Notices</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
+                  {totalActiveNotices > 0 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      {totalActiveNotices} Active
+                    </span>
+                  )}
                 </div>
 
                 {totalActiveNotices === 0 ? (

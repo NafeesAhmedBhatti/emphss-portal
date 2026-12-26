@@ -186,44 +186,46 @@ export default function StudentCertificatesSection({
         </span>
       </div>
 
-      {/* Neat 3-Step Collection Guide (Zero Clutter) */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-          <span className="inline-flex h-6 items-center rounded-md bg-[#0F2942] px-2 text-[10px] font-extrabold text-amber-300">
-            STEP 1
-          </span>
-          <p className="mt-2 text-xs font-extrabold text-[#0F2942]">
-            Apply Here
-          </p>
-          <p className="mt-0.5 text-[11.5px] leading-snug text-slate-600">
-            Select your certificate and mention the purpose.
-          </p>
-        </div>
+      {/* Neat 3-Step Collection Guide (Only when online applications are open) */}
+      {showRequestForm && (
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+            <span className="inline-flex h-6 items-center rounded-md bg-[#0F2942] px-2 text-[10px] font-extrabold text-amber-300">
+              STEP 1
+            </span>
+            <p className="mt-2 text-xs font-extrabold text-[#0F2942]">
+              Apply Here
+            </p>
+            <p className="mt-0.5 text-[11.5px] leading-snug text-slate-600">
+              Select your certificate and mention the purpose.
+            </p>
+          </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-          <span className="inline-flex h-6 items-center rounded-md bg-[#0F2942] px-2 text-[10px] font-extrabold text-amber-300">
-            STEP 2
-          </span>
-          <p className="mt-2 text-xs font-extrabold text-[#0F2942]">
-            2 Working Days
-          </p>
-          <p className="mt-0.5 text-[11.5px] leading-snug text-slate-600">
-            Record Office verifies &amp; signs your copy (Sundays off).
-          </p>
-        </div>
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+            <span className="inline-flex h-6 items-center rounded-md bg-[#0F2942] px-2 text-[10px] font-extrabold text-amber-300">
+              STEP 2
+            </span>
+            <p className="mt-2 text-xs font-extrabold text-[#0F2942]">
+              2 Working Days
+            </p>
+            <p className="mt-0.5 text-[11.5px] leading-snug text-slate-600">
+              Record Office verifies &amp; signs your copy (Sundays off).
+            </p>
+          </div>
 
-        <div className="rounded-2xl border border-amber-200/90 bg-amber-50/60 p-3.5">
-          <span className="inline-flex h-6 items-center rounded-md bg-amber-600 px-2 text-[10px] font-extrabold text-white">
-            STEP 3
-          </span>
-          <p className="mt-2 text-xs font-extrabold text-[#0F2942]">
-            Collect at School
-          </p>
-          <p className="mt-0.5 text-[11.5px] leading-snug text-slate-700">
-            Visit EMPHSS Office on your given date. Not issued online.
-          </p>
+          <div className="rounded-2xl border border-amber-200/90 bg-amber-50/60 p-3.5">
+            <span className="inline-flex h-6 items-center rounded-md bg-amber-600 px-2 text-[10px] font-extrabold text-white">
+              STEP 3
+            </span>
+            <p className="mt-2 text-xs font-extrabold text-[#0F2942]">
+              Collect at School
+            </p>
+            <p className="mt-0.5 text-[11.5px] leading-snug text-slate-700">
+              Visit EMPHSS Office on your given date. Not issued online.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {loading ? (
         <div className="py-6 text-center">
@@ -248,6 +250,25 @@ export default function StudentCertificatesSection({
         </div>
       ) : (
         <>
+          {!showRequestForm && (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 text-xs leading-relaxed text-slate-600 sm:p-5 sm:text-sm">
+              <p className="font-heading text-sm font-extrabold text-[#0F2942]">
+                Online Certificate Applications Currently Closed
+              </p>
+              <p className="mt-1">
+                Respected Parents &amp; Students, online certificate requests
+                are currently closed by the school administration. Kindly visit
+                or contact the EMPHSS Record Office (Mr. Khalid Latief,{" "}
+                <a
+                  href="tel:+917006278350"
+                  className="font-bold text-[#0F2942] underline underline-offset-2"
+                >
+                  +91 70062 78350
+                </a>
+                ) during school hours for Bonafide, Character, or TC assistance.
+              </p>
+            </div>
+          )}
           {showRequestForm && (
             <form
               onSubmit={handleRequest}
