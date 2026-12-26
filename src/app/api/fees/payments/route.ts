@@ -2,6 +2,7 @@ import {feeSessionForWrite,defaultFeeSession} from "@/lib/fee-session";
 import {allocateNextReceiptSeq,formatMasterReceiptNo,formatReceiptPartNo} from "@/lib/fee-receipt-seq";
 import {billKey,billKind} from "@/lib/fee-setup";
 import {getSessionMonths} from "@/lib/constants";
+import { revalidatePath } from "next/cache";
 import {invalidateAdminOverview} from "@/lib/admin-cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -403,6 +404,11 @@ export async function POST(request: Request) {
       return {payment:payments[0]??null,payments,count:payments.length,concessionApplied:concessionAmount,deduplicated:false};
     },{isolationLevel:"Serializable",timeout:20000});
     invalidateAdminOverview();
+    revalidatePath("/admin");
+    revalidatePath("/admin/finance");
+    revalidatePath("/admin/certificates");
+    revalidatePath("/admin/strength");
+    revalidatePath("/student");
     const combinedReceipt=result.payment?{
       receiptNo:result.payment.receiptNo,
       totalAmount:result.payments.reduce((sum,p)=>sum+p.amount,0),

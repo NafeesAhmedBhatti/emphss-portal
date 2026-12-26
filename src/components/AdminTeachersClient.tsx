@@ -966,10 +966,12 @@ export function AdminTeachersClient({
                     value: idCardTeacher.roleSummary || "Teaching Faculty",
                   },
                   {
-                    label: "Form Teacher",
-                    value: idCardTeacher.formTeacherClass
-                      ? `Class ${idCardTeacher.formTeacherClass}`
-                      : "Not Assigned",
+                    label: "Qualification",
+                    value: idCardTeacher.qualification || "Faculty",
+                  },
+                  {
+                    label: "Father's Name",
+                    value: idCardTeacher.fatherName || "—",
                   },
                   {
                     label: "Mobile Number",
@@ -979,8 +981,6 @@ export function AdminTeachersClient({
                     label: "Address",
                     value: idCardTeacher.address || "Bawli",
                   },
-                  { label: "Subjects / Dept", value: idCardTeacher.subjects },
-                  { label: "Classes / Wing", value: idCardTeacher.classesTaught },
                 ],
               }}
             />

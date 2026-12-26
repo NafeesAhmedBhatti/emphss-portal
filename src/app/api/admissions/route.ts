@@ -12,6 +12,7 @@ import {
 } from "@/lib/teacher-authz";
 import { isLocalFeeSandboxEnabled } from "@/lib/local-fee-sandbox";
 import { CLASS_ORDER, getAdmissionSessionForDate,getSessionMonths } from "@/lib/constants";
+import { revalidatePath } from "next/cache";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 function isGraduating12th(cls: string): boolean {
@@ -548,6 +549,10 @@ export async function PATCH(request: NextRequest) {
     });
 
     invalidateAdminOverview();
+    revalidatePath("/admin");
+    revalidatePath("/admin/admissions");
+    revalidatePath("/admin/strength");
+    revalidatePath("/admin/students");
     return privateJson({
       ok: true,
       enquiry: {

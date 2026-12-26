@@ -16,6 +16,7 @@ import {
   TRANSPORT_ROUTES,
   getSubjectsForClass,
 } from "@/lib/constants";
+import { revalidatePath } from "next/cache";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 import { createFeePaymentWithUniqueReceipt } from "@/lib/fee-receipt-seq";
 
@@ -698,6 +699,13 @@ export async function POST(request: Request) {
   );
   },{isolationLevel:"Serializable",timeout:20000});
     invalidateAdminOverview();
+    revalidatePath("/admin");
+    revalidatePath("/admin/students");
+    revalidatePath("/admin/strength");
+    revalidatePath("/admin/admissions");
+    revalidatePath("/admin/finance");
+    revalidatePath("/admin/certificates");
+    revalidatePath("/student");
     return result;
   } catch(e){
     if(e instanceof RangeError)return privateJson({error:e.message},{status:400});

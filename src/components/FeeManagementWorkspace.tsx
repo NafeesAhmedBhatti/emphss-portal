@@ -222,7 +222,7 @@ export function FeeManagementWorkspace({
   const [viewMode, setViewMode] = useState<"staff" | "parent">("staff");
   const [activeTab, setActiveTab] = useState<
     "admission" | "setup" | "payments" | "summary"
-  >("admission");
+  >(forceReadOnly ? "summary" : "admission");
   const [summaryClassFilter, setSummaryClassFilter] = useState("ALL");
   const [reminderBusy, setReminderBusy] = useState<string | null>(null);
   const [actor, setActor] = useState<ActorInfo | null>(null);

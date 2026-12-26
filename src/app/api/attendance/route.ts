@@ -1,5 +1,8 @@
+import { after } from "next/server";
+import { revalidatePath } from "next/cache";
 import {sessionRange,firstFullSession,validSession} from "@/lib/constants";
 import { activeClassMarks } from "@/lib/active-attendance";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -1059,7 +1062,7 @@ export async function POST(request: Request) {
           }
         }
 
-        const notifTasks = notifyStatusChanges.map((item) => {
+        const notifPayloads = notifyStatusChanges.map((item) => {
           if (item.status === "A") {
             const streakSummary = computeStudentAttendanceSummary(
               recentHistoryByStu.get(item.studentId) || [{ date, status: "A" }]
@@ -1067,53 +1070,72 @@ export async function POST(request: Request) {
             const streak = streakSummary.consecutiveAbsent;
             if (streak >= 3) {
               seriousAlertsSent += 1;
-              return createNotificationAndDispatchPush({
-                targetType: "STUDENT",
+              return {
+                targetType: "STUDENT" as const,
                 targetValue: item.referenceId,
                 title: `Serious Attendance Warning (${streak} Days Absent)`,
                 message: `Dear Parent, ${item.studentName} (Class ${targetClass}) has been ABSENT for ${streak} consecutive school days (up to ${dmy}). Please inform the school office immediately to avoid Attendance Shortage (<75%).`,
-                category: "Personal",
+                category: "Personal" as const,
                 senderName: "EMPHSS Attendance Office",
                 linkUrl: "/student?tab=attendance",
-              });
+              };
             }
-            return createNotificationAndDispatchPush({
-              targetType: "STUDENT",
+            return {
+              targetType: "STUDENT" as const,
               targetValue: item.referenceId,
               title: `Attendance Alert: Absent (${dmy})`,
               message: `Dear Parent, ${item.studentName} (Class ${targetClass}) was marked ABSENT today (${dmy}). Please contact the school office if unexpected.`,
-              category: "Personal",
+              category: "Personal" as const,
               senderName: `Class ${targetClass} Attendance`,
               linkUrl: "/student?tab=attendance",
-            });
+            };
           }
 
           if (item.status === "L") {
-            return createNotificationAndDispatchPush({
-              targetType: "STUDENT",
+            return {
+              targetType: "STUDENT" as const,
               targetValue: item.referenceId,
               title: `Attendance Marked: On Leave (${dmy})`,
               message: `${item.studentName} (Class ${targetClass}) has been marked ON LEAVE for ${dmy}.`,
-              category: "Personal",
+              category: "Personal" as const,
               senderName: `Class ${targetClass} Attendance`,
               linkUrl: "/student?tab=attendance",
-            });
+            };
           }
 
-          return createNotificationAndDispatchPush({
-            targetType: "STUDENT",
+          return {
+            targetType: "STUDENT" as const,
             targetValue: item.referenceId,
             title: `Attendance Marked: Present (${dmy})`,
             message: `${item.studentName} (Class ${targetClass}) is marked PRESENT in school today (${dmy}).`,
-            category: "Personal",
+            category: "Personal" as const,
             senderName: `Class ${targetClass} Attendance`,
             linkUrl: "/student?tab=attendance",
-          });
+          };
         });
 
-        alertsSent = notifTasks.length;
-        Promise.allSettled(notifTasks).catch(() => {});
+        alertsSent = notifPayloads.length;
+        // Run in PgBouncer-safe chunks inside Next.js after() so Vercel Serverless
+        // guarantees every Absent & 3+ Day Serious Warning reaches DB + Web Push!
+        after(async () => {
+          try {
+            for (let i = 0; i < notifPayloads.length; i += 8) {
+              const chunk = notifPayloads.slice(i, i + 8);
+              await Promise.allSettled(
+                chunk.map((p) => createNotificationAndDispatchPush(p))
+              );
+            }
+          } catch (pushErr) {
+            console.error("Attendance notification background dispatch error:", pushErr);
+          }
+        });
       }
+
+      invalidateAdminOverview();
+      revalidatePath("/admin");
+      revalidatePath("/admin/attendance");
+      revalidatePath("/teacher/dashboard");
+      revalidatePath("/student");
 
       return privateJson({
         success: true,

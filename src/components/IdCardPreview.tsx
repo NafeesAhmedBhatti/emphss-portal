@@ -42,33 +42,19 @@ function extractTeacherDetails(card: IdCardData) {
     findVal(/designation|role/i) ||
     card.sessionOrRole ||
     (principal ? "Principal" : "Teaching Faculty");
-  const rawFormTeacher = findVal(/form\s*teacher/i);
-  const formTeacher =
-    rawFormTeacher && rawFormTeacher !== "Not Assigned"
-      ? rawFormTeacher
-      : principal
-      ? "Head of School"
-      : "Subject Faculty";
+  const qualification =
+    findVal(/qualification/i) || card.primaryBadge || "Faculty";
+  const fatherName = findVal(/father/i) || "—";
   const mobile = findVal(/mobile|phone|contact/i) || "—";
-  const rawSubjects = findVal(/subject|dept/i);
-  const subjects =
-    rawSubjects && !/institutional\s+leadership/i.test(rawSubjects)
-      ? rawSubjects
-      : principal
-      ? "School Administration & Leadership"
-      : rawSubjects || "General Faculty";
-  const rawClasses = findVal(/class|wing/i);
-  const classes =
-    rawClasses ||
-    (principal ? "All Wings (Nursery – 12th)" : "Assigned Classes");
+  const address = findVal(/address|village/i) || "Bawli";
 
   return {
     principal,
     designation,
-    formTeacher,
+    qualification,
+    fatherName,
     mobile,
-    subjects,
-    classes,
+    address,
   };
 }
 
@@ -116,17 +102,29 @@ function drawRoundedRectPath(
 
 function buildQrPayload(card: IdCardData): string {
   const principal = isPrincipalCard(card);
+  if (card.type === "teacher") {
+    const td = extractTeacherDetails(card);
+    const lines = [
+      principal
+        ? "EMPHSS BAWLI • PRINCIPAL ID"
+        : "EMPHSS BAWLI • FACULTY ID",
+      `ID: ${card.idNumber}`,
+      `Name: ${card.name}`,
+      `Designation: ${td.designation}`,
+      `Qualification: ${td.qualification}`,
+      ...(td.fatherName && td.fatherName !== "—"
+        ? [`Father's Name: ${td.fatherName}`]
+        : []),
+      `Mobile: ${td.mobile}`,
+      `Address: ${td.address}`,
+    ];
+    return lines.join("\n");
+  }
   const lines = [
-    principal
-      ? "EMPHSS BAWLI • PRINCIPAL ID"
-      : card.type === "teacher"
-      ? "EMPHSS BAWLI • FACULTY ID"
-      : "EMPHSS BAWLI • STUDENT ID",
+    "EMPHSS BAWLI • STUDENT ID",
     `ID: ${card.idNumber}`,
     `Name: ${card.name}`,
-    card.type === "teacher"
-      ? `Role: ${card.sessionOrRole} (${card.primaryBadge})`
-      : card.primaryBadge,
+    card.primaryBadge,
   ];
   for (const f of card.fields.slice(0, 4)) {
     lines.push(`${f.label}: ${f.value}`);
@@ -527,56 +525,65 @@ function drawFrontSide(
     ctx.fillStyle = nameRule;
     ctx.fillRect(rx, 227, rMaxW, 2.5);
 
-    // Row 1: Two Executive Columns with Bright Gold Left Pillars (Form Teacher | Official Mobile)
+    // Row 1: Two Permanent Executive Columns (Staff ID Code | Qualification)
     ctx.fillStyle = "#FBBF24";
     ctx.fillRect(rx, 248, 4, 52);
     ctx.fillStyle = "#FDE68A";
     ctx.font =
       '800 12px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    ctx.fillText("FORM TEACHER / ROLE", rx + 14, 265);
+    ctx.fillText("STAFF ID CODE", rx + 14, 265);
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = fitFontSize(ctx, td.formTeacher, 286, 22, 15.5, "900");
-    ctx.fillText(td.formTeacher, rx + 14, 294);
+    ctx.font = fitFontSize(ctx, card.idNumber, 286, 22, 15.5, "900");
+    ctx.fillText(card.idNumber, rx + 14, 294);
 
     ctx.fillStyle = "#FBBF24";
     ctx.fillRect(618, 248, 4, 52);
     ctx.fillStyle = "#FDE68A";
     ctx.font =
       '800 12px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    ctx.fillText("OFFICIAL MOBILE", 632, 265);
+    ctx.fillText("QUALIFICATION", 632, 265);
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = fitFontSize(ctx, td.mobile, 292, 22.5, 16, "900");
-    ctx.fillText(td.mobile, 632, 294);
+    ctx.font = fitFontSize(ctx, td.qualification.toUpperCase(), 292, 22, 15, "900");
+    ctx.fillText(td.qualification.toUpperCase(), 632, 294);
 
     ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
     ctx.fillRect(rx, 316, rMaxW, 1.2);
 
-    // Row 2: Full-Width Subjects / Department (2-Line Safe Wrap — Pure White!)
+    // Row 2: Two Permanent Columns (Father's Name | Official Mobile)
     ctx.fillStyle = "#FBBF24";
-    ctx.fillRect(rx, 332, 4, 64);
+    ctx.fillRect(rx, 336, 4, 52);
     ctx.fillStyle = "#FDE68A";
     ctx.font =
       '800 12px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    ctx.fillText("SUBJECTS / DEPARTMENT", rx + 14, 349);
+    ctx.fillText("FATHER'S NAME", rx + 14, 353);
     ctx.fillStyle = "#FFFFFF";
+    ctx.font = fitFontSize(ctx, td.fatherName.toUpperCase(), 286, 21, 14.5, "900");
+    ctx.fillText(td.fatherName.toUpperCase(), rx + 14, 382);
+
+    ctx.fillStyle = "#FBBF24";
+    ctx.fillRect(618, 336, 4, 52);
+    ctx.fillStyle = "#FDE68A";
     ctx.font =
-      '800 19.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    drawWrappedText(ctx, td.subjects, rx + 14, 377, rMaxW - 18, 24, 2);
+      '800 12px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillText("OFFICIAL MOBILE", 632, 353);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = fitFontSize(ctx, td.mobile, 292, 22, 16, "900");
+    ctx.fillText(td.mobile, 632, 382);
 
     ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-    ctx.fillRect(rx, 412, rMaxW, 1.2);
+    ctx.fillRect(rx, 406, rMaxW, 1.2);
 
-    // Row 3: Full-Width Assigned Classes / Wing (2-Line Safe Wrap — Pure White!)
+    // Row 3: Full-Width Permanent Residential Address (2-Line Safe Wrap — Pure White!)
     ctx.fillStyle = "#FBBF24";
-    ctx.fillRect(rx, 428, 4, 64);
+    ctx.fillRect(rx, 424, 4, 64);
     ctx.fillStyle = "#FDE68A";
     ctx.font =
       '800 12px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    ctx.fillText("ASSIGNED CLASSES / WING", rx + 14, 445);
+    ctx.fillText("RESIDENTIAL ADDRESS", rx + 14, 441);
     ctx.fillStyle = "#FFFFFF";
     ctx.font =
       '800 19px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    drawWrappedText(ctx, td.classes, rx + 14, 473, rMaxW - 18, 24, 2);
+    drawWrappedText(ctx, td.address.toUpperCase(), rx + 14, 469, rMaxW - 18, 24, 2);
 
     // Bottom Midnight Navy & Metallic Gold Executive Verification Strip (y = 532..580)
     ctx.fillStyle = "#040E1A";
@@ -1698,14 +1705,34 @@ export function IdCardPreview({
                   </div>
 
                   <div className="divide-y divide-white/15 text-xs sm:mt-1">
-                    {/* Row 1: Form Teacher | Official Mobile */}
+                    {/* Row 1: Staff ID Code | Qualification (Permanent Year-Proof Fields) */}
                     <div className="grid grid-cols-2 gap-3 py-2.5">
                       <div className="border-l-[3px] border-amber-400 pl-2.5">
                         <p className="text-[9.5px] font-extrabold tracking-wider text-amber-200 uppercase">
-                          Form Teacher / Role
+                          Staff ID Code
                         </p>
                         <p className="mt-0.5 text-xs font-black text-white sm:text-sm">
-                          {teacherDetails.formTeacher}
+                          {card.idNumber}
+                        </p>
+                      </div>
+                      <div className="border-l-[3px] border-amber-400 pl-2.5">
+                        <p className="text-[9.5px] font-extrabold tracking-wider text-amber-200 uppercase">
+                          Qualification
+                        </p>
+                        <p className="mt-0.5 text-xs font-black text-white uppercase sm:text-sm">
+                          {teacherDetails.qualification}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Row 2: Father's Name | Official Mobile (Permanent) */}
+                    <div className="grid grid-cols-2 gap-3 py-2.5">
+                      <div className="border-l-[3px] border-amber-400 pl-2.5">
+                        <p className="text-[9.5px] font-extrabold tracking-wider text-amber-200 uppercase">
+                          Father&apos;s Name
+                        </p>
+                        <p className="mt-0.5 text-xs font-black text-white uppercase sm:text-sm">
+                          {teacherDetails.fatherName}
                         </p>
                       </div>
                       <div className="border-l-[3px] border-amber-400 pl-2.5">
@@ -1718,26 +1745,14 @@ export function IdCardPreview({
                       </div>
                     </div>
 
-                    {/* Row 2: Subjects / Department */}
-                    <div className="py-2.5">
-                      <div className="border-l-[3px] border-amber-400 pl-2.5">
-                        <p className="text-[9.5px] font-extrabold tracking-wider text-amber-200 uppercase">
-                          Subjects / Department
-                        </p>
-                        <p className="mt-0.5 text-xs leading-snug font-extrabold text-white sm:text-sm">
-                          {teacherDetails.subjects}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Row 3: Assigned Classes / Wing */}
+                    {/* Row 3: Residential Address (Permanent) */}
                     <div className="pt-2.5 pb-0.5">
                       <div className="border-l-[3px] border-amber-400 pl-2.5">
                         <p className="text-[9.5px] font-extrabold tracking-wider text-amber-200 uppercase">
-                          Assigned Classes / Wing
+                          Residential Address
                         </p>
-                        <p className="mt-0.5 text-xs leading-snug font-extrabold text-white sm:text-sm">
-                          {teacherDetails.classes}
+                        <p className="mt-0.5 text-xs leading-snug font-extrabold text-white uppercase sm:text-sm">
+                          {teacherDetails.address}
                         </p>
                       </div>
                     </div>

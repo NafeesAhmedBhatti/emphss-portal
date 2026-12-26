@@ -330,8 +330,10 @@ export function AdminOverviewAnalytics({
   }, [classCounts]);
 
   const filteredClasses = useMemo(() => {
-    if (wing === "all") return classCounts;
-    return classCounts.filter((c) => getWingForClass(c.cls) === wing);
+    const nonEmpty = classCounts.filter((c) => c.count > 0);
+    const source = nonEmpty.length > 0 ? nonEmpty : classCounts;
+    if (wing === "all") return source;
+    return source.filter((c) => getWingForClass(c.cls) === wing);
   }, [classCounts, wing]);
 
   const activeClassItem = useMemo(() => {
