@@ -254,11 +254,11 @@ export function StudentWeeklyTestProgress({
           </div>
 
           {selectedSubject === "ALL" && (
-            <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:w-52">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:w-auto">
               <button
                 type="button"
                 onClick={() => setAllViewMode("chart")}
-                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-all ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold whitespace-nowrap transition-all ${
                   allViewMode === "chart"
                     ? "bg-[#0F2942] text-amber-300 shadow-2xs"
                     : "text-slate-600 hover:text-[#0F2942]"
@@ -270,7 +270,7 @@ export function StudentWeeklyTestProgress({
               <button
                 type="button"
                 onClick={() => setAllViewMode("list")}
-                className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-all ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold whitespace-nowrap transition-all ${
                   allViewMode === "list"
                     ? "bg-[#0F2942] text-amber-300 shadow-2xs"
                     : "text-slate-600 hover:text-[#0F2942]"
