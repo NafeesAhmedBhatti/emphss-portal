@@ -7,16 +7,21 @@ import {
   Camera,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Clock,
+  Image as ImageIcon,
   Loader2,
+  Plus,
   Send,
   Trash2,
   Users,
   X,
 } from "lucide-react";
 import { CLASS_ORDER, formatDateDMY, getSubjectsForClass } from "@/lib/constants";
-import { compressStudentPhotoFile } from "@/lib/compress-photo";
+import { compressHomeworkPhotoFile } from "@/lib/compress-photo";
+import { MAX_HOMEWORK_PHOTOS } from "@/lib/homework-photos";
 import { CustomSelect } from "@/components/CustomSelect";
 import { RoyalDatePicker } from "@/components/RoyalDatePicker";
 
@@ -35,11 +40,17 @@ interface TeacherHomeworkItem {
   topic: string;
   instructions: string;
   photoData: string | null;
+  photos?: string[];
   assignedDate: string;
   dueDate: string | null;
   teacherName: string;
   completedCount: number;
   completions: CompletionRow[];
+}
+
+function getItemPhotos(hw: { photos?: string[]; photoData: string | null }): string[] {
+  if (Array.isArray(hw.photos) && hw.photos.length > 0) return hw.photos;
+  return hw.photoData ? [hw.photoData] : [];
 }
 
 interface TeacherHomeworkPanelProps {
@@ -66,8 +77,13 @@ export default function TeacherHomeworkPanel({
   const [dueDate, setDueDate] = useState("");
   const [topic, setTopic] = useState("");
   const [instructions, setInstructions] = useState("");
-  const [photoData, setPhotoData] = useState<string | null>(null);
-  const [compressing, setCompressing] = useState(false);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [compressingProgress, setCompressingProgress] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{
+    photos: string[];
+    index: number;
+    title: string;
+  } | null>(null);
 
   const [items, setItems] = useState<TeacherHomeworkItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,6 +93,8 @@ export default function TeacherHomeworkPanel({
     text: string;
   } | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const compressing = compressingProgress !== null;
 
   useEffect(() => {
     const subs = getSubjectsForClass(className);
@@ -102,18 +120,67 @@ export default function TeacherHomeworkPanel({
     loadHomework();
   }, []);
 
-  async function handlePhotoPick(file: File | null) {
-    if (!file) return;
-    setCompressing(true);
-    setFeedback(null);
-    try {
-      const compressed = await compressStudentPhotoFile(file);
-      setPhotoData(compressed);
-    } catch {
-      setFeedback({ type: "err", text: "Could not process image. Try a JPG/PNG." });
-    } finally {
-      setCompressing(false);
+  async function handlePhotosPick(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const remainingSlots = MAX_HOMEWORK_PHOTOS - photos.length;
+    if (remainingSlots <= 0) {
+      setFeedback({
+        type: "err",
+        text: `Maximum ${MAX_HOMEWORK_PHOTOS} photos allowed per homework.`,
+      });
+      return;
     }
+
+    const picked = Array.from(fileList);
+    const toProcess = picked.slice(0, remainingSlots);
+    const skippedCount = picked.length - toProcess.length;
+
+    setFeedback(null);
+    const newlyCompressed: string[] = [];
+    let failedCount = 0;
+
+    try {
+      for (let i = 0; i < toProcess.length; i += 1) {
+        setCompressingProgress(
+          toProcess.length > 1
+            ? `Processing photo ${i + 1}/${toProcess.length}...`
+            : "Processing photo..."
+        );
+        try {
+          const compressed = await compressHomeworkPhotoFile(toProcess[i]);
+          newlyCompressed.push(compressed);
+        } catch {
+          failedCount += 1;
+        }
+      }
+
+      if (newlyCompressed.length > 0) {
+        setPhotos((prev) =>
+          [...prev, ...newlyCompressed].slice(0, MAX_HOMEWORK_PHOTOS)
+        );
+      }
+
+      if (failedCount > 0 || skippedCount > 0) {
+        const notes: string[] = [];
+        if (skippedCount > 0) {
+          notes.push(
+            `Only ${MAX_HOMEWORK_PHOTOS} photos can be attached per homework (${skippedCount} extra skipped).`
+          );
+        }
+        if (failedCount > 0) {
+          notes.push(
+            `${failedCount} file(s) could not be read — please choose JPG, PNG, or WebP images.`
+          );
+        }
+        setFeedback({ type: "err", text: notes.join(" ") });
+      }
+    } finally {
+      setCompressingProgress(null);
+    }
+  }
+
+  function handleRemovePhoto(index: number) {
+    setPhotos((prev) => prev.filter((_, idx) => idx !== index));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -129,7 +196,8 @@ export default function TeacherHomeworkPanel({
           subject,
           topic,
           instructions,
-          photoData,
+          photos,
+          photoData: photos[0] ?? null,
           assignedDate,
           dueDate: dueDate || null,
         }),
@@ -138,14 +206,20 @@ export default function TeacherHomeworkPanel({
       if (!res.ok) {
         setFeedback({ type: "err", text: data.error || "Failed to post homework." });
       } else {
+        const countLabel =
+          photos.length > 1
+            ? ` with ${photos.length} photos`
+            : photos.length === 1
+              ? " with 1 photo"
+              : "";
         setFeedback({
           type: "ok",
-          text: `Homework sent to ${className} & notification dispatched!`,
+          text: `Homework${countLabel} sent to ${className} & notification dispatched!`,
         });
         setTopic("");
         setInstructions("");
         setDueDate("");
-        setPhotoData(null);
+        setPhotos([]);
         await loadHomework();
       }
     } catch {
@@ -267,59 +341,115 @@ export default function TeacherHomeworkPanel({
           />
         </div>
 
-        {/* Optional Photo Attachment */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100">
-              {compressing ? (
+        {/* Optional Multi-Photo Attachment (up to 6 photos at once) */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {photos.length < MAX_HOMEWORK_PHOTOS && (
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0F2942] hover:bg-slate-100 active:scale-[0.98] transition">
+                  {compressing ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-[#0F2942]" />
+                  ) : photos.length > 0 ? (
+                    <Plus className="h-4 w-4 text-amber-600" />
+                  ) : (
+                    <Camera className="h-4 w-4 text-amber-600" />
+                  )}
+                  <span>
+                    {compressing
+                      ? compressingProgress
+                      : photos.length > 0
+                        ? `Add More Photos (${photos.length}/${MAX_HOMEWORK_PHOTOS})`
+                        : `Attach Photos (Up to ${MAX_HOMEWORK_PHOTOS})`}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={compressing}
+                    className="hidden"
+                    onChange={(e) => {
+                      void handlePhotosPick(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              )}
+
+              {photos.length > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-[11px] font-extrabold text-amber-800">
+                  <ImageIcon className="h-3 w-3" />
+                  {photos.length}/{MAX_HOMEWORK_PHOTOS} Selected
+                </span>
+              )}
+
+              {photos.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setPhotos([])}
+                  className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Clear All
+                </button>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving || compressing}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs sm:text-sm font-extrabold text-amber-300 shadow-sm hover:bg-[#163B5E] disabled:opacity-60"
+            >
+              {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Camera className="h-4 w-4 text-amber-600" />
+                <Send className="h-4 w-4" />
               )}
-              <span>{photoData ? "Change Photo" : "Attach Worksheet / Board Photo"}</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handlePhotoPick(e.target.files?.[0] ?? null)}
-              />
-            </label>
-            {photoData && (
-              <button
-                type="button"
-                onClick={() => setPhotoData(null)}
-                className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100"
-              >
-                <X className="h-3.5 w-3.5" />
-                Remove
-              </button>
-            )}
+              <span>Send Homework to {className}</span>
+            </button>
           </div>
 
-          <button
-            type="submit"
-            disabled={saving || compressing}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#0F2942] px-5 py-2.5 text-xs sm:text-sm font-extrabold text-amber-300 shadow-sm hover:bg-[#163B5E] disabled:opacity-60"
-          >
-            {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-            <span>Send Homework to {className}</span>
-          </button>
+          {photos.length > 0 && (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 pt-1">
+              {photos.map((src, idx) => (
+                <div
+                  key={`${idx}-${src.slice(-16)}`}
+                  className="group relative aspect-square overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-2xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightbox({
+                        photos,
+                        index: idx,
+                        title: topic.trim() || `${subject} Homework Preview`,
+                      })
+                    }
+                    className="h-full w-full block"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={src}
+                      alt={`Homework attachment ${idx + 1}`}
+                      className="h-full w-full object-cover transition group-hover:scale-105"
+                    />
+                  </button>
+                  <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-full bg-slate-900/75 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                    {idx + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemovePhoto(idx)}
+                    title={`Remove photo ${idx + 1}`}
+                    aria-label={`Remove photo ${idx + 1}`}
+                    className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-white shadow-sm hover:bg-rose-700"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-
-        {photoData && (
-          <div className="pt-1">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={photoData}
-              alt="Homework attachment preview"
-              className="max-h-40 rounded-2xl border border-slate-200 object-cover"
-            />
-          </div>
-        )}
 
         {feedback && (
           <div
@@ -351,13 +481,14 @@ export default function TeacherHomeworkPanel({
         ) : (
           items.map((hw) => {
             const isExpanded = expandedId === hw.id;
+            const hwPhotos = getItemPhotos(hw);
             return (
               <div
                 key={hw.id}
                 className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">
                         {hw.className}
@@ -375,6 +506,12 @@ export default function TeacherHomeworkPanel({
                           Due {formatDateDMY(hw.dueDate)}
                         </span>
                       )}
+                      {hwPhotos.length > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-800">
+                          <ImageIcon className="h-3 w-3" />
+                          {hwPhotos.length} {hwPhotos.length === 1 ? "Photo" : "Photos"}
+                        </span>
+                      )}
                     </div>
                     <h4 className="text-sm font-extrabold text-[#0F2942]">
                       {hw.topic}
@@ -383,6 +520,39 @@ export default function TeacherHomeworkPanel({
                       <p className="text-xs text-slate-600 line-clamp-2">
                         {hw.instructions}
                       </p>
+                    )}
+
+                    {hwPhotos.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-2 pt-0.5">
+                        {hwPhotos.map((src, idx) => (
+                          <button
+                            key={`${hw.id}-p-${idx}`}
+                            type="button"
+                            onClick={() =>
+                              setLightbox({
+                                photos: hwPhotos,
+                                index: idx,
+                                title: `${hw.className} • ${hw.subject} — ${hw.topic}`,
+                              })
+                            }
+                            className="group relative h-16 w-16 overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              loading="lazy"
+                              decoding="async"
+                              src={src}
+                              alt={`${hw.topic} photo ${idx + 1}`}
+                              className="h-full w-full object-cover transition group-hover:scale-105"
+                            />
+                            {hwPhotos.length > 1 && (
+                              <span className="absolute bottom-1 right-1 rounded bg-slate-900/75 px-1 text-[9px] font-bold text-white">
+                                {idx + 1}/{hwPhotos.length}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
                     )}
                   </div>
 
@@ -439,6 +609,114 @@ export default function TeacherHomeworkPanel({
           })
         )}
       </div>
+
+      {/* Multi-Photo Zoom Lightbox */}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 sm:p-4 backdrop-blur-xs"
+          onClick={() => setLightbox(null)}
+        >
+          <div
+            className="relative max-h-[92vh] w-full max-w-2xl overflow-auto rounded-3xl bg-white p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-[#0F2942]">
+                  {lightbox.title}
+                </p>
+                {lightbox.photos.length > 1 && (
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    Photo {lightbox.index + 1} of {lightbox.photos.length}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightbox(null)}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="relative flex items-center justify-center rounded-2xl bg-slate-50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={lightbox.photos[lightbox.index]}
+                alt={`${lightbox.title} (${lightbox.index + 1})`}
+                className="max-h-[72vh] w-full rounded-2xl object-contain"
+              />
+              {lightbox.photos.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous photo"
+                    onClick={() =>
+                      setLightbox((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              index:
+                                (prev.index - 1 + prev.photos.length) %
+                                prev.photos.length,
+                            }
+                          : null
+                      )
+                    }
+                    className="absolute left-2 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next photo"
+                    onClick={() =>
+                      setLightbox((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              index: (prev.index + 1) % prev.photos.length,
+                            }
+                          : null
+                      )
+                    }
+                    className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            {lightbox.photos.length > 1 && (
+              <div className="mt-2.5 flex justify-center gap-1.5 overflow-x-auto pb-1">
+                {lightbox.photos.map((thumb, idx) => (
+                  <button
+                    key={`lb-${idx}`}
+                    type="button"
+                    onClick={() =>
+                      setLightbox((prev) => (prev ? { ...prev, index: idx } : null))
+                    }
+                    className={`h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 transition ${
+                      idx === lightbox.index
+                        ? "border-[#0F2942] ring-2 ring-amber-400/60"
+                        : "border-slate-200 opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={thumb}
+                      alt={`Thumbnail ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

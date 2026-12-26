@@ -83,14 +83,15 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.ico?v=5", sizes: "any" },
-      { url: "/favicon.png?v=5", type: "image/png", sizes: "64x64" },
-      { url: "/emphss-crest-192-v3.png?v=5", type: "image/png", sizes: "192x192" },
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/favicon-48x48.png", type: "image/png", sizes: "48x48" },
+      { url: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },
+      { url: "/emphss-crest-192-v3.png", type: "image/png", sizes: "192x192" },
     ],
-    shortcut: "/favicon.png?v=5",
+    shortcut: "/favicon.ico",
     apple: [
       {
-        url: "/apple-touch-icon-v3.png?v=5",
+        url: "/apple-touch-icon-v3.png",
         sizes: "180x180",
         type: "image/png",
       },

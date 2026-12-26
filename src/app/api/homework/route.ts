@@ -10,6 +10,11 @@ import {
 } from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 import { storeImageInR2 } from "@/lib/r2-storage";
+import {
+  extractIncomingHomeworkPhotos,
+  parseHomeworkPhotos,
+  serializeHomeworkPhotos,
+} from "@/lib/homework-photos";
 
 function cleanText(v: unknown, maxLen: number): string {
   return typeof v === "string" ? v.trim().slice(0, maxLen) : "";
@@ -41,6 +46,7 @@ export async function GET(request: Request) {
           instructions:
             "Write Question 1 to Question 6 neatly in your Maths fair notebook.\nShow complete step-by-step calculation and revise tables 2 to 20 for tomorrow's oral check.",
           photoData: null,
+          photos: [],
           assignedDate: "2026-12-15",
           dueDate: "2026-12-18",
           teacherName: "Mr. Nafees Ahmed",
@@ -56,6 +62,7 @@ export async function GET(request: Request) {
           instructions:
             "Draw a neat, labelled diagram of a Plant Cell and Animal Cell on your Science practical notebook. Prepare short notes on Mitochondria and Nucleus.",
           photoData: "/campus-classroom.jpg",
+          photos: ["/campus-classroom.jpg"],
           assignedDate: "2026-12-14",
           dueDate: "2026-12-22",
           teacherName: "Ms. Shabnam Ara",
@@ -125,15 +132,20 @@ export async function GET(request: Request) {
     return privateJson({
       role: staffSession.role,
       schoolWide,
-      items: items.map((hw) => ({
-        ...hw,
-        completedCount: hw.completions.length,
-        createdAt: hw.createdAt.toISOString(),
-        completions: hw.completions.map((c) => ({
-          ...c,
-          completedAt: c.completedAt.toISOString(),
-        })),
-      })),
+      items: items.map((hw) => {
+        const photos = parseHomeworkPhotos(hw.photoData);
+        return {
+          ...hw,
+          photoData: photos[0] ?? null,
+          photos,
+          completedCount: hw.completions.length,
+          createdAt: hw.createdAt.toISOString(),
+          completions: hw.completions.map((c) => ({
+            ...c,
+            completedAt: c.completedAt.toISOString(),
+          })),
+        };
+      }),
     });
   }
 
@@ -163,20 +175,24 @@ export async function GET(request: Request) {
     return privateJson({
       role: "student",
       className: student.currentClass,
-      items: items.map((hw) => ({
-        id: hw.id,
-        className: hw.className,
-        subject: hw.subject,
-        topic: hw.topic,
-        instructions: hw.instructions,
-        photoData: hw.photoData,
-        assignedDate: hw.assignedDate,
-        dueDate: hw.dueDate,
-        teacherName: hw.teacherName,
-        createdAt: hw.createdAt.toISOString(),
-        completedByMe: hw.completions.length > 0,
-        completedAt: hw.completions[0]?.completedAt.toISOString() ?? null,
-      })),
+      items: items.map((hw) => {
+        const photos = parseHomeworkPhotos(hw.photoData);
+        return {
+          id: hw.id,
+          className: hw.className,
+          subject: hw.subject,
+          topic: hw.topic,
+          instructions: hw.instructions,
+          photoData: photos[0] ?? null,
+          photos,
+          assignedDate: hw.assignedDate,
+          dueDate: hw.dueDate,
+          teacherName: hw.teacherName,
+          createdAt: hw.createdAt.toISOString(),
+          completedByMe: hw.completions.length > 0,
+          completedAt: hw.completions[0]?.completedAt.toISOString() ?? null,
+        };
+      }),
     });
   }
 
@@ -214,7 +230,10 @@ export async function POST(request: Request) {
       cleanText(body.assignedDate, 10) ||
       new Date().toISOString().slice(0, 10);
     const dueDate = cleanText(body.dueDate, 10) || null;
-    const rawPhoto = typeof body.photoData === "string" ? body.photoData.trim() : "";
+    const incomingPhotos = extractIncomingHomeworkPhotos(body);
+    if (!incomingPhotos.ok) {
+      return privateJson({ error: incomingPhotos.error }, { status: 400 });
+    }
 
     if (!CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
       return privateJson({ error: "Please select a valid class." }, { status: 400 });
@@ -233,24 +252,21 @@ export async function POST(request: Request) {
     if (!topic) {
       return privateJson({ error: "Please enter the homework topic/heading." }, { status: 400 });
     }
-    if (!instructions && !rawPhoto) {
+    if (!instructions && incomingPhotos.photos.length === 0) {
       return privateJson(
-        { error: "Please write homework instructions or attach a photo." },
+        { error: "Please write homework instructions or attach at least one photo." },
         { status: 400 }
       );
     }
 
-    let photoData: string | null = null;
-    if (rawPhoto) {
-      if (!rawPhoto.startsWith("data:image/") || rawPhoto.length > 1_200_000) {
-        return privateJson(
-          { error: "Attached photo must be a valid image under 900 KB." },
-          { status: 400 }
-        );
-      }
-      // Photo goes to Cloudflare R2; DB keeps only the reference.
-      photoData = await storeImageInR2(rawPhoto, "homework");
-    }
+    // Upload all photos to Cloudflare R2 in parallel; DB stores only compact references.
+    const storedPhotos =
+      incomingPhotos.photos.length > 0
+        ? await Promise.all(
+            incomingPhotos.photos.map((raw) => storeImageInR2(raw, "homework"))
+          )
+        : [];
+    const photoData = serializeHomeworkPhotos(storedPhotos);
 
     const teacherName = authz.isAdmin
       ? "School Administration"
@@ -289,6 +305,8 @@ export async function POST(request: Request) {
       {
         homework: {
           ...created,
+          photoData: storedPhotos[0] ?? null,
+          photos: storedPhotos,
           completedCount: 0,
           completions: [],
           createdAt: created.createdAt.toISOString(),

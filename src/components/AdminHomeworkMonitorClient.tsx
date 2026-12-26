@@ -5,10 +5,14 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Image as ImageIcon,
   Loader2,
   Search,
   Trash2,
   User,
+  X,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import { CLASS_ORDER, formatDateDMY } from "@/lib/constants";
@@ -19,11 +23,18 @@ interface HomeworkItem {
   subject: string;
   topic: string;
   instructions: string;
+  photoData?: string | null;
+  photos?: string[];
   assignedDate: string;
   dueDate: string | null;
   teacherName: string;
   completedCount?: number;
   createdAt: string;
+}
+
+function getHomeworkPhotos(hw: HomeworkItem): string[] {
+  if (Array.isArray(hw.photos) && hw.photos.length > 0) return hw.photos;
+  return hw.photoData ? [hw.photoData] : [];
 }
 
 export function AdminHomeworkMonitorClient() {
@@ -32,6 +43,11 @@ export function AdminHomeworkMonitorClient() {
   const [classFilter, setClassFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{
+    photos: string[];
+    index: number;
+    title: string;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -134,7 +150,9 @@ export function AdminHomeworkMonitorClient() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-          {filtered.map((hw) => (
+          {filtered.map((hw) => {
+            const hwPhotos = getHomeworkPhotos(hw);
+            return (
             <div
               key={hw.id}
               className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
@@ -143,11 +161,22 @@ export function AdminHomeworkMonitorClient() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">
-                      Class {hw.className}
+                      {hw.className.startsWith("Class ") ||
+                      hw.className === "Nursery" ||
+                      hw.className === "LKG" ||
+                      hw.className.startsWith("UKG")
+                        ? hw.className
+                        : `Class ${hw.className}`}
                     </span>
                     <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-900">
                       {hw.subject}
                     </span>
+                    {hwPhotos.length > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 border border-blue-200 px-1.5 py-0.5 text-[10px] font-bold text-blue-800">
+                        <ImageIcon className="h-3 w-3" />
+                        {hwPhotos.length} {hwPhotos.length === 1 ? "Photo" : "Photos"}
+                      </span>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -167,6 +196,39 @@ export function AdminHomeworkMonitorClient() {
                   <p className="mt-1 line-clamp-3 whitespace-pre-line text-xs text-slate-600">
                     {hw.instructions}
                   </p>
+                )}
+
+                {hwPhotos.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {hwPhotos.map((src, idx) => (
+                      <button
+                        key={`${hw.id}-adm-p-${idx}`}
+                        type="button"
+                        onClick={() =>
+                          setLightbox({
+                            photos: hwPhotos,
+                            index: idx,
+                            title: `${hw.className} • ${hw.subject} — ${hw.topic}`,
+                          })
+                        }
+                        className="group relative h-14 w-14 overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          src={src}
+                          alt={`${hw.topic} photo ${idx + 1}`}
+                          className="h-full w-full object-cover transition group-hover:scale-105"
+                        />
+                        {hwPhotos.length > 1 && (
+                          <span className="absolute bottom-0.5 right-0.5 rounded bg-slate-900/75 px-1 text-[9px] font-bold text-white">
+                            {idx + 1}/{hwPhotos.length}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
 
@@ -189,7 +251,88 @@ export function AdminHomeworkMonitorClient() {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
+        </div>
+      )}
+
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 sm:p-4 backdrop-blur-xs"
+          onClick={() => setLightbox(null)}
+        >
+          <div
+            className="relative max-h-[92vh] w-full max-w-2xl overflow-auto rounded-3xl bg-white p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-[#0F2942]">
+                  {lightbox.title}
+                </p>
+                {lightbox.photos.length > 1 && (
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    Photo {lightbox.index + 1} of {lightbox.photos.length}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightbox(null)}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="relative flex items-center justify-center rounded-2xl bg-slate-50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={lightbox.photos[lightbox.index]}
+                alt={`${lightbox.title} (${lightbox.index + 1})`}
+                className="max-h-[72vh] w-full rounded-2xl object-contain"
+              />
+              {lightbox.photos.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous photo"
+                    onClick={() =>
+                      setLightbox((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              index:
+                                (prev.index - 1 + prev.photos.length) %
+                                prev.photos.length,
+                            }
+                          : null
+                      )
+                    }
+                    className="absolute left-2 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next photo"
+                    onClick={() =>
+                      setLightbox((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              index: (prev.index + 1) % prev.photos.length,
+                            }
+                          : null
+                      )
+                    }
+                    className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
