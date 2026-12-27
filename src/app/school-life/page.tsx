@@ -16,6 +16,7 @@ import {
   CampusScrollStack,
   type CampusCardItem,
 } from "@/components/CampusScrollStack";
+import { SchoolLifeVideoShowcase } from "@/components/SchoolLifeVideoShowcase";
 
 export const revalidate = 3600;
 
@@ -126,6 +127,9 @@ export default function SchoolLifePage() {
             </div>
           </div>
         </section>
+
+        {/* Featured Hands-On Lab Practical Video (Zero-Lag On-Demand HD Player) */}
+        <SchoolLifeVideoShowcase />
 
         {/* Interactive Scroll-Animated Campus Photo Gallery */}
         <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">

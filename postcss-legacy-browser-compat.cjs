@@ -37,11 +37,13 @@ function unwrapSpaceOrDivideWhere(selector) {
 
 function rewriteGroupHoverIs(selector) {
   // Example:
-  // .group-hover\:scale-105:is(:where(.group):hover *):not(#\#):not(#\#):not(#\#):not(#\#)
-  // -> .group:hover .group-hover\:scale-105:not(#\#):not(#\#):not(#\#):not(#\#)
+  // .group-hover\:scale-105:is(:where(.group):hover *):not(#\#)...
+  // .group-active\:scale-95:is(.group:active *):not(#\#)...
+  // -> .group:hover .group-hover\:scale-105:not(#\#)...
   return selector.replace(
-    /([^\s,]+):is\(:where\(([^)]+)\):hover \*\)/g,
-    "$2:hover $1"
+    /([^\s,]+):is\((?::where\(([^)]+)\)|([^\s:)]+))(:[a-z-]+)\s+\*\)/g,
+    (_, target, groupInWhere, groupDirect, state) =>
+      `${groupInWhere || groupDirect}${state} ${target}`
   );
 }
 
