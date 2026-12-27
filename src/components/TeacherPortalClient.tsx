@@ -1351,6 +1351,7 @@ export function TeacherPortalClient({
             <button
               type="button"
               aria-label="Toggle Faculty Menu"
+              aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               className="flex items-center gap-1 rounded-full border border-white/20 bg-white/10 p-1 text-white transition-colors hover:bg-white/20 md:hidden"
             >

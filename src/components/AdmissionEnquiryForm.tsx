@@ -831,6 +831,7 @@ export function AdmissionEnquiryForm({
                   Class Applying For *
                 </label>
                 <CustomSelect
+                  ariaLabel="Class Applying For"
                   value={applyingClass}
                   onChange={setApplyingClass}
                   options={ADMISSION_CLASSES.map((c) => ({
@@ -872,6 +873,7 @@ export function AdmissionEnquiryForm({
                   School Transport Required?
                 </label>
                 <CustomSelect
+                  ariaLabel="School Transport Required"
                   value={transportNeeded}
                   onChange={setTransportNeeded}
                   options={[

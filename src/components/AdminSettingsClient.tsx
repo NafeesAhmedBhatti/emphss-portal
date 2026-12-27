@@ -935,7 +935,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       registrationOpen
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingReg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -974,7 +974,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       admissionsOpen
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingAdmissions && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1013,7 +1013,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       teacherRegistrationOpen
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingTeacherReg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1052,7 +1052,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       aiEnabled
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingAi && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1099,7 +1099,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       feeCardOpen
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingFeeCard && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1138,7 +1138,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       correctionsOpen
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingCorrections && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1177,7 +1177,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       certificatesOpen
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingCertificates && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1216,7 +1216,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       !rollNumbersLocked
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingRollLock && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1255,7 +1255,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       streamUpgradeOpen
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingStreamUpgrade && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1294,7 +1294,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       attendanceOpen
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingAttendance && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1333,7 +1333,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       attendanceAbsentAlertsOpen
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingAbsentAlerts && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1372,7 +1372,7 @@ export function AdminSettingsClient({
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
                       hallOfFameToppersOpen
                         ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
                     {togglingHallOfFameToppers && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1411,7 +1411,7 @@ export function AdminSettingsClient({
                 </Link>
                 <Link
                   href="/admin/award-rolls?view=board"
-                  className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-2.5 text-[11px] font-extrabold text-white transition-colors hover:bg-emerald-700"
+                  className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-emerald-700 px-2.5 text-[11px] font-extrabold text-white transition-colors hover:bg-emerald-800"
                 >
                   <span>Board Results</span>
                   <ArrowRight className="h-3 w-3 shrink-0" />
@@ -1616,7 +1616,7 @@ export function AdminSettingsClient({
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-emerald-700"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-emerald-800"
                     >
                       <Share2 className="h-3.5 w-3.5" />
                       Share on WhatsApp
@@ -2471,7 +2471,7 @@ export function AdminSettingsClient({
                               c.requestKind || "correction"
                             )
                           }
-                          className="inline-flex h-8 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 text-xs font-bold whitespace-nowrap text-white hover:bg-emerald-700"
+                          className="inline-flex h-8 items-center justify-center gap-1 rounded-xl bg-emerald-700 px-3 text-xs font-bold whitespace-nowrap text-white hover:bg-emerald-800"
                         >
                           <Check className="h-3.5 w-3.5" />
                           <span>

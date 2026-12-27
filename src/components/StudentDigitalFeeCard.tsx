@@ -317,7 +317,12 @@ export function StudentDigitalFeeCard({
           </span>
         </div>
 
-        <div className="mt-3 overflow-x-auto rounded-2xl border border-slate-200 print:overflow-visible">
+        <div
+          role="region"
+          aria-label="Monthly fee details"
+          tabIndex={0}
+          className="mt-3 overflow-x-auto rounded-2xl border border-slate-200 focus-visible:outline-2 focus-visible:outline-[#0F2942] print:overflow-visible"
+        >
           <table className="w-full min-w-[540px] border-collapse text-left text-xs print:min-w-0 print:[&_tr]:break-inside-avoid print:[&_td]:py-1.5 print:[&_td]:px-1.5 print:[&_th]:px-1.5">
             <thead>
               <tr className="bg-[#0F2942] text-[11px] font-extrabold text-amber-300 uppercase">
@@ -385,7 +390,7 @@ export function StudentDigitalFeeCard({
                           Partial
                         </span>
                       ) : (
-                        <span className="text-[11px] font-semibold text-slate-400">
+                        <span className="text-[11px] font-semibold text-slate-600">
                           {bill ? "Pending" : plan ? "Not billed" : "Not set"}
                         </span>
                       )}
