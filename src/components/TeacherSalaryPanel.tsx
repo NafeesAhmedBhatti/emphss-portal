@@ -648,6 +648,8 @@ export default function TeacherSalaryPanel({
 }) {
   const [billingMonth, setBillingMonth] = useState(() => getCurrentIstMonthKey());
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [selfTeacherId, setSelfTeacherId] = useState<string | null>(null);
   const [setupFilter, setSetupFilter] = useState<"pending" | "configured">("pending");
@@ -725,8 +727,9 @@ export default function TeacherSalaryPanel({
   const [editingCutVal, setEditingCutVal] = useState("");
 
   function changeMonth(value: string) {
-    if (value === billingMonth) return;
+    if (busyId || value === billingMonth) return;
     setLoading(true);
+    setPreviewInvoice(null);
     setBillingMonth(value);
     setEntryPanel(null);
   }
@@ -740,9 +743,11 @@ export default function TeacherSalaryPanel({
       if (res.ok) {
         const data = await res.json();
         if (signal?.aborted) return;
-        const rows: StaffRow[] = Array.isArray(data.staff) ? data.staff : [];
+        if (data.billingMonth !== billingMonth || !Array.isArray(data.staff)) throw new Error();
+        setLoadFailed(false);
+        const rows: StaffRow[] = data.staff;
         setStaff(rows);
-        if (data.selfTeacherId) setSelfTeacherId(data.selfTeacherId);
+        setSelfTeacherId(data.selfTeacherId ?? null);
         if (!rows.some((r) => r.teacher.monthlySalary <= 0)) {
           setSetupFilter("configured");
         }
@@ -780,7 +785,11 @@ export default function TeacherSalaryPanel({
         setAdjTeacherId(prev => rows.some(r => r.teacher.id === prev) ? prev : rows[0]?.teacher.id ?? "");
       } else throw new Error();
     } catch {
-      if (!signal?.aborted) setFeedback({ type: "err", text: "Payroll could not refresh. Reload to check entries before retrying." });
+      if (!signal?.aborted) {
+        setStaff([]);
+        setPreviewInvoice(null);
+        setLoadFailed(true);
+      }
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -793,7 +802,7 @@ export default function TeacherSalaryPanel({
       if (!controller.signal.aborted) void loadData(controller.signal);
     });
     return () => controller.abort();
-  }, [loadData]);
+  }, [loadData, retry]);
 
   // Live Half-Day / Late-Entry Preview before saving
   const liveHalfDayPreview = useMemo(() => {
@@ -831,6 +840,7 @@ export default function TeacherSalaryPanel({
   }
 
   async function postAction(payload: Record<string, unknown>, busyKey: string) {
+    if (busyId || loading) return null;
     setBusyId(busyKey);
     setFeedback(null);
     try {
@@ -855,15 +865,25 @@ export default function TeacherSalaryPanel({
     }
   }
 
+  if (loadFailed && !loading) {
+    return (
+      <div role="alert" className="rounded-3xl border border-amber-200 bg-amber-50 p-5 text-center text-sm text-amber-950">
+        <p>Could not load salary details for {formatMonthTitle(billingMonth)}.</p>
+        {mode === "manage" && <p className="mt-1 text-xs">Check saved entries before submitting again.</p>}
+        <button type="button" className="mt-3 rounded-xl bg-[#0F2942] px-5 py-3 text-xs font-bold text-white"
+          onClick={() => { setLoading(true); setRetry(n => n + 1); }}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+
   // =========================================================================
   // VIEW 1: TEACHER PERSONAL "MY SALARY" VIEW
   // =========================================================================
   if (mode === "my-salary") {
-    const targetId = previewTeacherId || selfTeacherId;
-    const myRow =
-      (targetId
-        ? staff.find((r) => r.teacher.id === targetId)
-        : undefined) || staff[0];
+    const targetId = selfTeacherId || previewTeacherId;
+    const myRow = targetId ? staff.find((r) => r.teacher.id === targetId) : undefined;
     return (
       <div className="space-y-4 pb-24">
         {loading ? (
@@ -1967,13 +1987,14 @@ export default function TeacherSalaryPanel({
             <div className="min-w-0 sm:w-44">
               <CustomSelect
                 ariaLabel="Select Month"
+                disabled={!!busyId}
                 value={billingMonth}
                 onChange={changeMonth}
                 options={monthOptions}
               />
             </div>
             <div className="flex items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-xs font-extrabold text-emerald-800 whitespace-nowrap">
-              {fmt(totalNetPayroll)}
+              {loading ? "…" : fmt(totalNetPayroll)}
             </div>
           </div>
         </div>

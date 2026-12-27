@@ -120,6 +120,7 @@ export function StudentDigitalFeeCard({
   const [fetchedData, setFetchedData] = useState<ParentCardData | null>(null);
   const [loading, setLoading] = useState(!demoData);
   const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
   const data = demoData ?? fetchedData;
 
   useEffect(() => {
@@ -130,7 +131,6 @@ export function StudentDigitalFeeCard({
       if(inFlight)return;
       inFlight=true;
       if(!quiet)setLoading(true);
-      setError("");
       try {
         const savedToken = savedStudentToken();
         const res = await fetch("/api/fees/student-card?session="+encodeURIComponent(year), {
@@ -144,9 +144,13 @@ export function StudentDigitalFeeCard({
           setError(json.error || "Fee record is not available yet.");
           return;
         }
+        setError("");
         setFetchedData(json);
       } catch {
-        if (active) setError("Unable to load Digital Fee Card right now.");
+        if (active) {
+          setFetchedData(null);
+          setError("Unable to load Digital Fee Card right now.");
+        }
       } finally {
         inFlight=false;
         if (active) setLoading(false);
@@ -162,7 +166,7 @@ export function StudentDigitalFeeCard({
       clearInterval(timer);
       active = false;
     };
-  }, [demoData,year]);
+  }, [demoData,year,retry]);
 
   if (loading && !demoData) {
     return (
@@ -176,10 +180,17 @@ export function StudentDigitalFeeCard({
     return (
       <div className="rounded-3xl border border-amber-200 bg-amber-50/70 p-6 text-center text-xs text-amber-900">
         <AlertCircle className="mx-auto mb-2 h-5 w-5 text-amber-600" />
-        <p className="font-bold">{error || "No fee record found yet."}</p>
-        <p className="mt-1 text-slate-600">
-          Your monthly fee card will appear here once the school office sets up your fee record.
-        </p>
+        <p role="alert" className="font-bold">{error || "No fee record found yet."}</p>
+        {error && !demoData ? (
+          <button type="button" className="mt-3 rounded-xl bg-[#0F2942] px-5 py-3 font-bold text-white"
+            onClick={() => { setLoading(true); setRetry(n => n + 1); }}>
+            Retry
+          </button>
+        ) : (
+          <p className="mt-1 text-slate-600">
+            Your monthly fee card will appear here once the school office sets up your fee record.
+          </p>
+        )}
       </div>
     );
   }

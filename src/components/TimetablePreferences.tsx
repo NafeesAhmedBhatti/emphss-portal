@@ -37,6 +37,7 @@ export default function TimetablePreferences({
   const [error, fail] = useState("");
   const [message, say] = useState("");
   const load = useCallback(async () => {
+    fail("");
     try {
       const r = await fetch("/api/timetable?view=preferences", {
         cache: "no-store",
@@ -107,7 +108,7 @@ export default function TimetablePreferences({
                 ? data.revision
                   ? "Confirmed"
                   : "Confirm once for this session"
-                : "Loading preferences"}
+                : error ? "Preferences unavailable" : "Loading preferences"}
             </p>
           </div>
         </div>

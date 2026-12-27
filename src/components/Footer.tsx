@@ -12,7 +12,7 @@ export function Footer() {
               <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-white p-0.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/emphss-crest-v3.png?v=5"
+                  src="/emphss-crest-192-v3.png"
                   alt="EMPHSS Bawli Royal Crest"
                   className="h-full w-full object-contain"
                 />
@@ -66,7 +66,7 @@ export function Footer() {
               <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-white p-0.5 shadow-2xs">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/emphss-crest-v3.png?v=5"
+                  src="/emphss-crest-192-v3.png"
                   alt="EMPHSS Bawli Royal Crest"
                   className="h-full w-full object-contain"
                 />

@@ -1675,7 +1675,7 @@ export function IdCardPreview({
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-1 ring-2 ring-amber-400 shadow-sm sm:h-13 sm:w-13">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/emphss-crest-v3.png?v=5"
+                      src="/emphss-crest-192-v3.png"
                       alt="EMPHSS Crest"
                       className="h-full w-full object-contain"
                     />
@@ -1869,7 +1869,7 @@ export function IdCardPreview({
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-1 ring-2 ring-amber-400 sm:h-13 sm:w-13">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/emphss-crest-v3.png?v=5"
+                      src="/emphss-crest-192-v3.png"
                       alt="EMPHSS Crest"
                       className="h-full w-full object-contain"
                     />

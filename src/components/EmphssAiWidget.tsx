@@ -253,7 +253,7 @@ export function EmphssAiWidget() {
           <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white p-1 shadow-inner ring-2 ring-amber-400">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/emphss-crest-v3.png?v=5"
+              src="/emphss-crest-192-v3.png"
               alt="EMPHSS AI"
               className="h-full w-full object-contain"
             />
@@ -285,7 +285,7 @@ export function EmphssAiWidget() {
               <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white p-1 shadow-sm ring-2 ring-amber-400">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/emphss-crest-v3.png?v=5"
+                  src="/emphss-crest-192-v3.png"
                   alt="EMPHSS AI Crest"
                   className="h-full w-full object-contain"
                 />

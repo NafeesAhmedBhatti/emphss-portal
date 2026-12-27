@@ -22,6 +22,11 @@ def check_home(browser, width, base):
     page.wait_for_timeout(1500)  # include the first worker activation and idle prefetch window
     assert sum(kind == "document" for kind, _ in requests) == 1, "Unexpected reload"
     assert not any("quiz" in path for _, path in requests), "Quiz loaded above the fold"
+    # The compact header should not download the print-resolution crest.
+    assert not any(path == "/emphss-crest-v3.png" for _, path in requests)
+    crest = page.locator('header img[alt="EMPHSS Bawli Crest"], nav img[alt="EMPHSS Bawli Crest"]').first
+    crest.wait_for(timeout=3000)
+    assert crest.evaluate("img => img.complete && img.naturalWidth >= img.clientWidth")
     # Navbar restores the signed-in badge via /me. No other student data belongs here.
     assert sum(path == "/api/students/me" for _, path in requests) <= 1
     # IntentLink preloads visible links. Guard private API traffic independently.

@@ -723,7 +723,7 @@ export function GlobalNotificationWatcher() {
               <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full drop-shadow-xs">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/emphss-crest-v3.png?v=5"
+                  src="/emphss-crest-192-v3.png"
                   alt="EMPHSS App Logo"
                   className="h-full w-full object-contain"
                 />
@@ -805,7 +805,7 @@ export function GlobalNotificationWatcher() {
               <div className="h-20 w-20 overflow-hidden rounded-full drop-shadow-lg">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/emphss-crest-v3.png?v=5"
+                  src="/emphss-crest-192-v3.png"
                   alt="EMPHSS Logo"
                   className="h-full w-full object-contain"
                 />
@@ -899,7 +899,7 @@ export function GlobalNotificationWatcher() {
                 <div className="relative h-11 w-11 shrink-0 rounded-full drop-shadow-md">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/emphss-crest-v3.png?v=5"
+                    src="/emphss-crest-192-v3.png"
                     alt="EMPHSS Bawli Crest"
                     className="h-full w-full rounded-full object-contain"
                   />
@@ -1082,7 +1082,7 @@ export function NoticeBoardAppInstallCard() {
           <div className="h-13 w-13 shrink-0 overflow-hidden rounded-full drop-shadow-sm sm:h-14 sm:w-14">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/emphss-crest-v3.png?v=5"
+              src="/emphss-crest-192-v3.png"
               alt="EMPHSS Official App"
               className="h-full w-full object-contain"
             />
@@ -1437,7 +1437,7 @@ export function NotificationBellButton({
                 <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full drop-shadow-2xs">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/emphss-crest-v3.png?v=5"
+                    src="/emphss-crest-192-v3.png"
                     alt="EMPHSS"
                     className="h-full w-full object-contain"
                   />

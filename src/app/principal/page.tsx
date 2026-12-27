@@ -37,6 +37,7 @@ export default function PrincipalPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/principal-kafayat.jpg"
+                  loading="lazy"
                   alt="Mr. Kafayat Hussain — Principal, EMPHSS Bawli"
                   className="h-full w-full object-cover object-top"
                 />

@@ -205,7 +205,7 @@ export function Navbar() {
             <div className="relative h-8.5 w-8.5 shrink-0 overflow-hidden rounded-full sm:h-9.5 sm:w-9.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/emphss-crest-v3.png?v=5"
+                src="/emphss-crest-192-v3.png"
                 alt="EMPHSS Bawli Crest"
                 className="h-full w-full object-contain"
               />

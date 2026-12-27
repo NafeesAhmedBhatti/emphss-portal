@@ -44,6 +44,7 @@ export default async function RecordOfficePage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/record-khalid.jpg?v=3"
+                  loading="lazy"
                   alt="Mr. Khalid Latief — Record Section In-Charge, EMPHSS Bawli"
                   className="h-full w-full object-cover object-top"
                 />
