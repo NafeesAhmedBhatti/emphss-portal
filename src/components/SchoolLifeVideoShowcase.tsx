@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Volume2, VolumeX } from "lucide-react";
+import { Film, Volume2, VolumeX } from "lucide-react";
 
 /**
  * Pure, distraction-free Cinema Video Showcase for /school-life:
- * - Zero play button overlay, zero progress/seek bar, zero duration badge, zero redundant caption clutter.
+ * - Clean section title ("Science Lab Practical") above the video, ZERO redundant caption box below.
+ * - Zero play button overlay, zero progress/seek bar, zero duration badge.
  * - Auto-plays smoothly from 0:00 as soon as visible on screen and loops seamlessly.
  * - Pauses & resets to 0:00 immediately when scrolled out of view or when switching tabs,
  *   and starts fresh from 0:00 automatically when scrolled back.
- * - Tiny discreet mute/unmute toggle in the bottom-right corner for optional audio.
  */
-export function SchoolLifeVideoShowcase() {
+export function SchoolLifeVideoShowcase({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const wasVisibleRef = useRef(false);
@@ -78,7 +82,6 @@ export function SchoolLifeVideoShowcase() {
           stopAndReset();
         }
       } else {
-        // Re-check if currently in viewport when user returns to this tab
         const rect = container.getBoundingClientRect();
         const inView =
           rect.bottom > window.innerHeight * 0.15 &&
@@ -111,11 +114,20 @@ export function SchoolLifeVideoShowcase() {
     }
   };
 
-  return (
-    <section
-      aria-label="Campus Video Showcase"
-      className="mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:pt-7"
-    >
+  const inner = (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#0F2942]">
+            <Film className="h-3 w-3 text-amber-600" />
+            Video Reel
+          </span>
+          <h2 className="font-heading mt-1 text-lg font-extrabold text-[#0F2942] sm:text-2xl">
+            Science Lab Practical
+          </h2>
+        </div>
+      </div>
+
       <div
         ref={containerRef}
         className="relative aspect-video w-full overflow-hidden rounded-3xl border border-slate-200/90 bg-[#08192B] shadow-sm"
@@ -134,7 +146,7 @@ export function SchoolLifeVideoShowcase() {
           className="h-full w-full object-cover"
         />
 
-        {/* Subtle bottom-right sound toggle only (no play button, no progress bar, no text clutter) */}
+        {/* Subtle bottom-right sound toggle only */}
         <button
           type="button"
           onClick={toggleMute}
@@ -148,6 +160,17 @@ export function SchoolLifeVideoShowcase() {
           )}
         </button>
       </div>
+    </div>
+  );
+
+  if (embedded) return inner;
+
+  return (
+    <section
+      aria-label="Science Lab Practical Video"
+      className="mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:pt-7"
+    >
+      {inner}
     </section>
   );
 }

@@ -16,7 +16,6 @@ import {
   CampusScrollStack,
   type CampusCardItem,
 } from "@/components/CampusScrollStack";
-import { SchoolLifeVideoShowcase } from "@/components/SchoolLifeVideoShowcase";
 
 export const revalidate = 3600;
 
@@ -128,20 +127,8 @@ export default function SchoolLifePage() {
           </div>
         </section>
 
-        {/* Featured Hands-On Lab Practical Video (Zero-Lag On-Demand HD Player) */}
-        <SchoolLifeVideoShowcase />
-
-        {/* Interactive Scroll-Animated Campus Photo Gallery */}
-        <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-          <div className="mb-4">
-            <h2 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-2xl">
-              Glimpses of Our Campus
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-              Tap any photo to zoom — including classrooms, library &amp; our upcoming academic block.
-            </p>
-          </div>
-
+        {/* Unified School Life Showcase (Video Reel + Campus Photo Gallery) */}
+        <section className="mx-auto max-w-6xl px-4 py-4 sm:px-6 sm:py-6">
           <CampusScrollStack items={CAMPUS_GALLERY} />
         </section>
 

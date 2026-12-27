@@ -6,8 +6,6 @@ import Link from "@/components/IntentLink";
 import {
   ArrowRight,
   Camera,
-  ChevronLeft,
-  ChevronRight,
   Maximize2,
   Sparkles,
   Volume2,
@@ -31,8 +29,8 @@ const CAMPUS_HIGHLIGHTS: CampusHighlightItem[] = [
     kind: "image",
     src: "/school-exterior.jpg",
     title: "Main Campus",
-    tag: "EMPHSS Bawli",
-    desc: "Clean, disciplined campus building and welcoming main gate at Bawli.",
+    tag: "EMPHSS Campus",
+    desc: "Clean, disciplined campus building and welcoming main gate at EMPHSS.",
   },
   {
     kind: "video",
@@ -40,23 +38,23 @@ const CAMPUS_HIGHLIGHTS: CampusHighlightItem[] = [
     previewVideoSrc: "/videos/physics-lab-preview.mp4",
     fullVideoSrc: "/videos/physics-lab-practical.mp4",
     posterSrc: "/videos/physics-lab-poster.jpg",
-    title: "Science Lab",
-    tag: "Campus Reel",
-    desc: "Real hands-on classroom learning and practical sessions at EMPHSS Bawli.",
+    title: "Science Lab Practical",
+    tag: "Video Reel",
+    desc: "Real hands-on classroom learning and practical sessions at EMPHSS.",
   },
   {
     kind: "image",
     src: "/campus-junior-class.jpg",
     title: "Joyful Classrooms",
     tag: "Primary Wing",
-    desc: "Warm, engaging classrooms where young learners build strong foundations.",
+    desc: "Warm, engaging classrooms where young learners build strong foundations at EMPHSS.",
   },
   {
     kind: "image",
     src: "/campus-library.jpg",
     title: "School Library",
     tag: "Reading & Study",
-    desc: "Quiet reading tables and curated academic books supporting daily study.",
+    desc: "Quiet reading tables and curated academic books supporting daily study at EMPHSS.",
   },
 ];
 
@@ -102,7 +100,6 @@ export function CampusLifePreview() {
         if (entry.isIntersecting) {
           setRevealed(true);
         } else if (entry.boundingClientRect.top > window.innerHeight * 0.95) {
-          // Reset cleanly when user scrolls back above this section so re-scrolling down replays the entrance smoothly
           setRevealed(false);
         }
       },
@@ -136,7 +133,7 @@ export function CampusLifePreview() {
     }
   }, [inViewport, lightboxIdx]);
 
-  // Also pause preview when tab becomes hidden and restart from 0:00 when returning
+  // Pause preview when tab becomes hidden and restart from 0:00 when returning
   useEffect(() => {
     const onVis = () => {
       const v = previewVideoRef.current;
@@ -290,28 +287,28 @@ export function CampusLifePreview() {
         </div>
       </div>
 
-      {/* Clean Full-View Lightbox (Pure Autoplay Loop Video with No Progress Bar) */}
+      {/* Focused Single-Item Lightbox (No Prev/Next Clutter; Tap Outside or X to Close) */}
       {lightboxIdx !== null && activeItem && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/88 p-3 backdrop-blur-xs sm:p-5"
           onClick={() => setLightboxIdx(null)}
         >
           <div
-            className="relative w-full max-w-2xl overflow-hidden rounded-3xl bg-white p-3 shadow-2xl"
+            className="relative w-full max-w-2xl overflow-hidden rounded-3xl bg-white p-3 shadow-2xl sm:p-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+            <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
               <div className="min-w-0">
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
-                  {activeItem.tag} • {lightboxIdx + 1}/{CAMPUS_HIGHLIGHTS.length}
+                <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
+                  {activeItem.tag}
                 </span>
-                <p className="font-heading mt-0.5 truncate text-sm font-extrabold text-[#0F2942]">
+                <p className="font-heading mt-0.5 truncate text-sm font-extrabold text-[#0F2942] sm:text-base">
                   {activeItem.title}
                 </p>
               </div>
               <button
                 type="button"
-                aria-label="Close media preview"
+                aria-label="Close preview"
                 onClick={() => setLightboxIdx(null)}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200"
               >
@@ -361,75 +358,21 @@ export function CampusLifePreview() {
                   alt={activeItem.title}
                   className="h-full w-full object-cover"
                 />
-                <button
-                  type="button"
-                  aria-label="Previous campus highlight"
-                  onClick={() =>
-                    setLightboxIdx(
-                      (lightboxIdx - 1 + CAMPUS_HIGHLIGHTS.length) %
-                        CAMPUS_HIGHLIGHTS.length
-                    )
-                  }
-                  className="absolute top-1/2 left-2.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next campus highlight"
-                  onClick={() =>
-                    setLightboxIdx((lightboxIdx + 1) % CAMPUS_HIGHLIGHTS.length)
-                  }
-                  className="absolute top-1/2 right-2.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
-                >
-                  <ChevronRight className="h-5 w-5" />
-                </button>
               </div>
             )}
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
-              <p className="min-w-0 flex-1 text-xs text-slate-600">
+            <div className="mt-3 flex flex-col gap-2.5 px-0.5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="min-w-0 flex-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
                 {activeItem.desc}
               </p>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {activeItem.kind === "video" && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label="Previous campus highlight"
-                      onClick={() =>
-                        setLightboxIdx(
-                          (lightboxIdx - 1 + CAMPUS_HIGHLIGHTS.length) %
-                            CAMPUS_HIGHLIGHTS.length
-                        )
-                      }
-                      className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-[#0F2942] hover:bg-slate-100"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Next campus highlight"
-                      onClick={() =>
-                        setLightboxIdx(
-                          (lightboxIdx + 1) % CAMPUS_HIGHLIGHTS.length
-                        )
-                      }
-                      className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-[#0F2942] hover:bg-slate-100"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                  </>
-                )}
-                <Link
-                  href="/school-life"
-                  onClick={() => setLightboxIdx(null)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
-                >
-                  <span>Full Gallery</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
+              <Link
+                href="/school-life"
+                onClick={() => setLightboxIdx(null)}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E]"
+              >
+                <span>Full Gallery</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           </div>
         </div>

@@ -5,10 +5,12 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  Film,
   Maximize2,
   Sparkles,
   X,
 } from "lucide-react";
+import { SchoolLifeVideoShowcase } from "@/components/SchoolLifeVideoShowcase";
 
 export interface CampusCardItem {
   src: string;
@@ -19,6 +21,13 @@ export interface CampusCardItem {
   cropBottom?: boolean;
   isUpcoming?: boolean;
 }
+
+type GalleryFilter =
+  | "All"
+  | "Video Reel"
+  | "Campus"
+  | "Classrooms"
+  | "Facilities";
 
 function AnimatedGalleryCard({
   item,
@@ -146,30 +155,33 @@ function AnimatedGalleryCard({
 }
 
 /**
- * Interactive, scroll-animated campus photo gallery with category filtering
- * and full-screen tap-to-zoom lightbox (60fps, mobile-first).
+ * Unified, mobile-first School Life gallery combining Video Reel + Campus Photos
+ * under one clean sticky filter bar (`All`, `Video Reel`, `Campus`, `Classrooms`, `Facilities`).
  */
 export function CampusScrollStack({ items }: { items: CampusCardItem[] }) {
-  const [filter, setFilter] = useState<
-    "All" | "Campus" | "Classrooms" | "Facilities"
-  >("All");
+  const [filter, setFilter] = useState<GalleryFilter>("All");
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   const visibleItems = useMemo(() => {
+    if (filter === "Video Reel") return [];
     if (filter === "All") return items;
     return items.filter((i) => i.category === filter);
   }, [items, filter]);
 
-  const tabs: Array<"All" | "Campus" | "Classrooms" | "Facilities"> = [
+  const showVideo = filter === "All" || filter === "Video Reel";
+  const showPhotos = filter !== "Video Reel";
+
+  const tabs: GalleryFilter[] = [
     "All",
+    "Video Reel",
     "Campus",
     "Classrooms",
     "Facilities",
   ];
 
   return (
-    <div className="space-y-4 overflow-x-clip">
-      {/* Sticky Filter Bar — Stays Visible Right Under Navbar While Scrolling! */}
+    <div className="space-y-5 overflow-x-clip">
+      {/* Unified Sticky Filter Bar — Neat & Clean on Mobile */}
       <div className="sticky top-14 z-20 -mx-4 border-b border-slate-200/70 bg-[#F8FAFC]/95 px-4 py-2.5 backdrop-blur-md sm:top-15 sm:-mx-6 sm:px-6">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tabs.map((tab) => {
@@ -182,31 +194,53 @@ export function CampusScrollStack({ items }: { items: CampusCardItem[] }) {
                   setFilter(tab);
                   setLightboxIdx(null);
                 }}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-[11.5px] font-extrabold whitespace-nowrap transition-all active:scale-95 sm:px-3.5 sm:text-xs ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-extrabold whitespace-nowrap transition-all active:scale-95 sm:px-3.5 sm:text-xs ${
                   active
                     ? "bg-[#0F2942] text-amber-300 shadow-xs"
                     : "border border-slate-200 bg-white text-slate-600 hover:border-[#0F2942]/30 hover:text-[#0F2942]"
                 }`}
               >
-                {tab === "All" ? `All (${items.length})` : tab}
+                {tab === "Video Reel" && (
+                  <Film className="h-3 w-3 shrink-0" />
+                )}
+                <span>
+                  {tab === "All" ? `All (${items.length + 1})` : tab}
+                </span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Scroll-Animated Photo Grid */}
-      <div className="grid grid-cols-1 gap-4 p-0.5 sm:gap-5 md:grid-cols-2">
-        {visibleItems.map((item, idx) => (
-          <AnimatedGalleryCard
-            key={`${filter}-${item.title}`}
-            item={item}
-            idx={idx}
-            total={visibleItems.length}
-            onOpen={() => setLightboxIdx(idx)}
-          />
-        ))}
-      </div>
+      {/* Video Reel Section (Visible on All & Video Reel tabs) */}
+      {showVideo && <SchoolLifeVideoShowcase embedded />}
+
+      {/* Campus Photo Gallery Section (Visible on All, Campus, Classrooms, Facilities) */}
+      {showPhotos && (
+        <div className="space-y-4">
+          <div className="pt-1">
+            <h2 className="font-heading text-lg font-extrabold text-[#0F2942] sm:text-2xl">
+              Glimpses of Our Campus
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+              Tap any photo to zoom — including classrooms, library &amp; our
+              upcoming academic block.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 p-0.5 sm:gap-5 md:grid-cols-2">
+            {visibleItems.map((item, idx) => (
+              <AnimatedGalleryCard
+                key={`${filter}-${item.title}`}
+                item={item}
+                idx={idx}
+                total={visibleItems.length}
+                onOpen={() => setLightboxIdx(idx)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Full-Screen Zoom Lightbox */}
       {lightboxIdx !== null && visibleItems[lightboxIdx] && (
