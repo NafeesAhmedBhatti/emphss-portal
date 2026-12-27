@@ -1,13 +1,28 @@
 "use client";
 
 import SchoolOperations from "@/components/SchoolOperations";
-import {feeChoices,feeMonths as getMonthsForSession,firstFullSession} from "@/lib/constants";
-import {resolveEffectiveFeeRate,type StudentFeeRateRecord} from "@/lib/fee-setup";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CLASS_ORDER,
+  feeChoices,
+  feeMonths as getMonthsForSession,
+  firstFullSession,
+  formatDateDMY,
+} from "@/lib/constants";
+import {
+  resolveEffectiveFeeRate,
+  type StudentFeeRateRecord,
+} from "@/lib/fee-setup";
+import {
+  computeAutoAdjustedPayAmount,
+  findFamilySiblings,
+  getRelationLabel,
+  normalizeMobile10,
+} from "@/lib/fee-helpers";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  BadgePercent,
   BarChart3,
-  Bell,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -16,11 +31,14 @@ import {
   Loader2,
   Receipt,
   RotateCcw,
-  Send,
+  Search,
   Settings2,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   UserPlus,
+  Users,
+  X,
 } from "lucide-react";
 import { AdmissionDeskPanel } from "@/components/AdmissionDeskPanel";
 import { StudentFeeSetupPanel } from "@/components/StudentFeeSetupPanel";
@@ -31,13 +49,15 @@ import {
   FeePaymentSuccessModal,
   type FeeSuccessModalData,
 } from "@/components/FeePaymentSuccessModal";
+import { FamilyFeeCollectionCard } from "@/components/FamilyFeeCollectionCard";
+import { FeeReportsPanel } from "@/components/FeeReportsPanel";
 import {
+  downloadFamilyFeeReceiptPng,
   downloadFeeReceiptPng,
   groupPaymentsIntoReceipts,
   type GroupedFeeReceipt,
   type ReceiptMonthLine,
 } from "@/lib/fee-receipt-image";
-import { CLASS_ORDER, formatDateDMY } from "@/lib/constants";
 
 function sortClassNames(names: string[]): string[] {
   return [...names].sort((a, b) => {
@@ -76,6 +96,9 @@ interface BillRow {
   studentNameSnapshot: string;
   referenceIdSnapshot: string;
   classSnapshot: string;
+  createdBy?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
   isFuture?: boolean;
 }
 
@@ -99,6 +122,27 @@ interface PaymentRow {
   currentClass?: string;
 }
 
+interface SetupStudentItem {
+  id: string;
+  referenceId: string;
+  studentName: string;
+  fatherName?: string;
+  gender?: string;
+  mobileNumber?: string;
+  currentClass: string;
+  rollNumber?: number;
+  transportMode?: string;
+  previousBalance?: number;
+  admissionFee?: number;
+  history?: StudentFeeRateRecord[];
+  effectiveRate?: {
+    status: string;
+    tuitionFee?: number | null;
+    transportFee?: number | null;
+    totalFee: number | null;
+  } | null;
+}
+
 interface ParentCardData {
   student: {
     referenceId: string;
@@ -120,7 +164,7 @@ interface ParentCardData {
 }
 
 function fmt(n: number): string {
-  return `₹${n.toLocaleString("en-IN")}`;
+  return `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
 }
 
 function getTodayDate(): string {
@@ -143,8 +187,8 @@ const MONTH_NAMES = [
   "Dec",
 ];
 
-function rateOf(s:{history?:StudentFeeRateRecord[]}|null,month:string){
-  return resolveEffectiveFeeRate(s?.history||[],month).totalFee??0;
+function rateOf(s: { history?: StudentFeeRateRecord[] } | null, month: string) {
+  return resolveEffectiveFeeRate(s?.history || [], month).totalFee ?? 0;
 }
 
 function monthLabel(m: string): string {
@@ -156,30 +200,13 @@ function monthLabel(m: string): string {
   return `${MONTH_NAMES[idx] ?? match[2]} ${match[1]}`;
 }
 
-const INPUT_CLS =
-  "h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-[#0F2942] outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942]";
-
-function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="min-w-0">
-      <label className="mb-1 block text-xs font-bold text-slate-700">
-        {label}
-      </label>
-      {children}
-      {hint && (
-        <p className="mt-1 text-[11px] font-semibold text-slate-500">{hint}</p>
-      )}
-    </div>
-  );
+function shortMonthChip(label: string): string {
+  const first = label.split(" ")[0] || label;
+  return first.length > 3 ? first.slice(0, 3) : first;
 }
+
+const INPUT_CLS =
+  "h-10.5 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-[#0F2942] outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942]";
 
 function downloadReceiptPng(
   p: PaymentRow,
@@ -220,10 +247,11 @@ export function FeeManagementWorkspace({
   forceReadOnly?: boolean;
 }) {
   const [viewMode, setViewMode] = useState<"staff" | "parent">("staff");
+  // Land directly on Collect Fee (for Admin/Accountant) or Reports (for Read-Only Monitoring)
   const [activeTab, setActiveTab] = useState<
-    "admission" | "setup" | "payments" | "summary"
-  >(forceReadOnly ? "summary" : "admission");
-  const [summaryClassFilter, setSummaryClassFilter] = useState("ALL");
+    "payments" | "summary" | "setup" | "admission"
+  >(forceReadOnly ? "summary" : "payments");
+  const [showAdminControls, setShowAdminControls] = useState(false);
   const [reminderBusy, setReminderBusy] = useState<string | null>(null);
   const [actor, setActor] = useState<ActorInfo | null>(null);
   const [accessError, setAccessError] = useState("");
@@ -239,64 +267,40 @@ export function FeeManagementWorkspace({
       });
     }
   }, [accessError]);
+
   const [statusBanner, setStatusBanner] = useState("");
   const [loading, setLoading] = useState(false);
 
   const [bills, setBills] = useState<BillRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
-  const [setupStudents, setSetupStudents] = useState<
-    {
-      id: string;
-      referenceId: string;
-      studentName: string;
-      fatherName?: string;
-      gender?: string;
-      currentClass: string;
-      rollNumber?: number;
-      transportMode?: string;
-      previousBalance?: number;
-      admissionFee?: number;
-      history?:StudentFeeRateRecord[];
-      effectiveRate?: {
-        status: string;
-        tuitionFee?: number | null;
-        transportFee?: number | null;
-        totalFee: number | null;
-      } | null;
-    }[]
-  >([]);
+  const [setupStudents, setSetupStudents] = useState<SetupStudentItem[]>([]);
+
+  // Instant Live Search state
   const [payClassFilter, setPayClassFilter] = useState("ALL");
   const [payStudentSearch, setPayStudentSearch] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+
   const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [familyMode, setFamilyMode] = useState(false);
   const [parentCard, setParentCard] = useState<ParentCardData | null>(null);
 
   // Payment form state
-  const [defaultYear,setDefaultYear]=useState(firstFullSession);
+  const [defaultYear, setDefaultYear] = useState(firstFullSession);
   const [feeSession, setFeeSession] = useState("");
   const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
-  const [savingPayment,setSavingPayment]=useState(false);
-  const paymentLock=useRef(false);
-  const attempt=useRef({signature:"",key:""});
-  const refreshId=useRef(0);
-  const FEE_SESSIONS=feeChoices(defaultYear);
-  const [monthDropdownOpen, setMonthDropdownOpen] = useState(false);
-  const monthDropdownRef = useRef<HTMLDivElement | null>(null);
-  const [feeKind, setFeeKind] = useState<"current" | "previous" | "admission">("current");
+  const [savingPayment, setSavingPayment] = useState(false);
+  const paymentLock = useRef(false);
+  const attempt = useRef({ signature: "", key: "" });
+  const refreshId = useRef(0);
+  const FEE_SESSIONS = feeChoices(defaultYear);
 
-  useEffect(() => {
-    if (!monthDropdownOpen) return;
-    function handleOutside(e: MouseEvent) {
-      if (
-        monthDropdownRef.current &&
-        !monthDropdownRef.current.contains(e.target as Node)
-      ) {
-        setMonthDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, [monthDropdownOpen]);
+  const [feeKind, setFeeKind] = useState<"current" | "previous" | "admission">(
+    "current"
+  );
   const [payAmount, setPayAmount] = useState("");
+  const manualBaseRef = useRef<number>(0);
+  const [showConcessionBox, setShowConcessionBox] = useState(false);
   const [concessionAmount, setConcessionAmount] = useState("");
   const [concessionMonth, setConcessionMonth] = useState("");
   const [concessionNote, setConcessionNote] = useState("");
@@ -305,14 +309,30 @@ export function FeeManagementWorkspace({
   const [formError, setFormError] = useState("");
   const [revReason, setRevReason] = useState("");
   const [revPaymentId, setRevPaymentId] = useState("");
+  const [receiptSearch, setReceiptSearch] = useState("");
+
+  useEffect(() => {
+    if (!searchFocused) return;
+    function handleOutside(e: MouseEvent) {
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(e.target as Node)
+      ) {
+        setSearchFocused(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [searchFocused]);
 
   const refreshStaffData = useCallback(async () => {
-    const current=++refreshId.current;
+    const current = ++refreshId.current;
     setLoading(true);
     setAccessError("");
     try {
-      // 1. Fast permission check first so the Fee Desk renders immediately!
-      const permRes = await fetch("/api/fees/permissions?mode=self", { cache: "no-store" });
+      const permRes = await fetch("/api/fees/permissions?mode=self", {
+        cache: "no-store",
+      });
       const permData = await permRes.json();
       if (!permRes.ok) {
         setActor(null);
@@ -320,26 +340,34 @@ export function FeeManagementWorkspace({
         setLoading(false);
         return { bills: [] as BillRow[] };
       }
-      if(current!==refreshId.current)return;
+      if (current !== refreshId.current) return;
       setDefaultYear(permData.feeSession);
-      const year=feeSession || permData.feeSession;
-      if(!feeSession){
+      const year = feeSession || permData.feeSession;
+      if (!feeSession) {
         setFeeSession(year);
         setSelectedMonths([getMonthsForSession(year)[0].value]);
         return;
       }
       const rawSelf = permData.self || null;
-      setActor(
-        forceReadOnly && rawSelf ? { ...rawSelf, canWrite: false } : rawSelf
-      );
-      // 2. Load bills, payments & students in background without blocking the UI
+      const effectiveActor =
+        forceReadOnly && rawSelf ? { ...rawSelf, canWrite: false } : rawSelf;
+      setActor(effectiveActor);
+      // Ensure read-only staff never sit on the write-only Admission tab
+      if (effectiveActor && !effectiveActor.canWrite) {
+        setActiveTab((prev) => (prev === "admission" ? "summary" : prev));
+      }
+
       const [billsRes, payRes, setupRes] = await Promise.all([
-        fetch("/api/fees/bills?session="+year, { cache: "no-store" }),
-        fetch("/api/fees/payments?session="+year, { cache: "no-store" }),
-        fetch("/api/fees/setup?className=ALL&month="+getMonthsForSession(year)[0].value, { cache: "no-store" }),
+        fetch("/api/fees/bills?session=" + year, { cache: "no-store" }),
+        fetch("/api/fees/payments?session=" + year, { cache: "no-store" }),
+        fetch(
+          "/api/fees/setup?className=ALL&month=" +
+            getMonthsForSession(year)[0].value,
+          { cache: "no-store" }
+        ),
       ]);
-      if(current!==refreshId.current)return;
-      if(!billsRes.ok||!payRes.ok||!setupRes.ok) throw Error();
+      if (current !== refreshId.current) return;
+      if (!billsRes.ok || !payRes.ok || !setupRes.ok) throw Error();
       let freshBills: BillRow[] = [];
       if (billsRes.ok) {
         const bd = await billsRes.json();
@@ -357,12 +385,14 @@ export function FeeManagementWorkspace({
       }
       return { bills: freshBills };
     } catch {
-      if(current!==refreshId.current)return;
+      if (current !== refreshId.current) return;
       setLoading(false);
-      setAccessError("Could not refresh fee records. Reload before collecting.");
+      setAccessError(
+        "Could not refresh fee records. Reload before collecting."
+      );
       setSetupStudents([]);
     }
-  }, [feeSession,forceReadOnly]);
+  }, [feeSession, forceReadOnly]);
 
   const refreshParentCard = useCallback(async () => {
     setLoading(true);
@@ -393,7 +423,10 @@ export function FeeManagementWorkspace({
     });
   }, [viewMode, refreshStaffData, refreshParentCard]);
 
-  async function switchDemoPersona(persona: string, nextMode: "staff" | "parent") {
+  async function switchDemoPersona(
+    persona: string,
+    nextMode: "staff" | "parent"
+  ) {
     setStatusBanner("");
     await fetch("/api/fees/demo-auth", {
       method: "POST",
@@ -405,6 +438,235 @@ export function FeeManagementWorkspace({
       await refreshStaffData();
     } else {
       await refreshParentCard();
+    }
+  }
+
+  const sessionMonths = getMonthsForSession(feeSession);
+  const selectedSetupStudent =
+    setupStudents.find((s) => s.id === selectedStudentId) || null;
+  const familySiblings = useMemo(
+    () => findFamilySiblings(setupStudents, selectedStudentId),
+    [setupStudents, selectedStudentId]
+  );
+
+  // Map mobile -> sibling count so search suggestions can display a helpful "2 Siblings" badge
+  const siblingCountByMobile = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of setupStudents) {
+      const m = normalizeMobile10(s.mobileNumber);
+      if (m) counts.set(m, (counts.get(m) || 0) + 1);
+    }
+    return counts;
+  }, [setupStudents]);
+
+  const monthlyRate = rateOf(selectedSetupStudent, selectedMonths[0] || "");
+  const dueForSelectedMonths = selectedMonths.reduce((sum, m) => {
+    const bill = selectedStudentId
+      ? bills.find(
+          (b) => b.studentId === selectedStudentId && b.billingMonth === m
+        )
+      : undefined;
+    return sum + (bill ? bill.dueAmount : rateOf(selectedSetupStudent, m));
+  }, 0);
+  const specialMonth =
+    feeKind === "admission" ? "ADMISSION-FEE" : "PREVIOUS-BALANCE";
+  const specialDue =
+    bills.find(
+      (b) => b.studentId === selectedStudentId && b.billingMonth === specialMonth
+    )?.dueAmount ?? 0;
+  const previousDue =
+    bills.find(
+      (b) =>
+        b.studentId === selectedStudentId &&
+        b.billingMonth === "PREVIOUS-BALANCE"
+    )?.dueAmount ?? 0;
+  const activeBaseDue =
+    feeKind === "current" ? dueForSelectedMonths : specialDue;
+
+  const filteredPayStudents = useMemo(() => {
+    const q = payStudentSearch.trim().toLowerCase();
+    return setupStudents
+      .filter((s) => {
+        if (payClassFilter !== "ALL" && s.currentClass !== payClassFilter) {
+          return false;
+        }
+        if (q) {
+          const hay = `${s.studentName} ${s.fatherName || ""} ${s.referenceId} ${s.rollNumber || ""} ${s.mobileNumber || ""} ${s.currentClass}`.toLowerCase();
+          return hay.includes(q);
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (payClassFilter !== "ALL") {
+          return (a.rollNumber ?? 9999) - (b.rollNumber ?? 9999);
+        }
+        return a.studentName.localeCompare(b.studentName);
+      });
+  }, [setupStudents, payClassFilter, payStudentSearch]);
+
+  const showInstantDropdown =
+    !selectedStudentId &&
+    (payStudentSearch.trim().length > 0 ||
+      payClassFilter !== "ALL" ||
+      searchFocused);
+
+  const shownPayments = useMemo(() => {
+    const base = payments.filter(
+      (p) => !selectedStudentId || p.studentId === selectedStudentId
+    );
+    const rq = receiptSearch.trim().toLowerCase();
+    if (!rq) return base;
+    return base.filter((p) =>
+      `${p.studentName || ""} ${p.receiptNo} ${p.referenceId || ""} ${p.currentClass || ""} ${p.billingMonth}`
+        .toLowerCase()
+        .includes(rq)
+    );
+  }, [payments, selectedStudentId, receiptSearch]);
+
+  const settled = bills.filter(
+    (b) =>
+      b.studentId === selectedStudentId &&
+      b.status === "PAID" &&
+      /^\d{4}-/.test(b.billingMonth)
+  );
+
+  function selectSession(val: string) {
+    if (val === feeSession) return;
+    setFeeSession(val);
+    setFeeKind("current");
+    setFormError("");
+    setFamilyMode(false);
+    setSelectedMonths([getMonthsForSession(val)[0].value]);
+    setBills([]);
+    setPayments([]);
+    setPayAmount("");
+    setSetupStudents([]);
+    setShowConcessionBox(false);
+    setConcessionAmount("");
+    setConcessionMonth("");
+    setConcessionNote("");
+    setSelectedStudentId("");
+  }
+
+  function suggestAmount(
+    studentId: string,
+    kind: "current" | "previous" | "admission",
+    months: string[],
+    concOverride?: number
+  ) {
+    const stu = setupStudents.find((s) => s.id === studentId);
+    if (!stu) return;
+    const concNum =
+      concOverride !== undefined
+        ? concOverride
+        : Math.max(0, Math.round(Number(concessionAmount) || 0));
+
+    let baseDue = 0;
+    if (kind !== "current") {
+      baseDue =
+        bills.find(
+          (b) =>
+            b.studentId === studentId &&
+            b.billingMonth ===
+              (kind === "admission" ? "ADMISSION-FEE" : "PREVIOUS-BALANCE")
+        )?.dueAmount ?? 0;
+    } else {
+      baseDue = months.reduce((sum, m) => {
+        const bill = bills.find(
+          (b) => b.studentId === studentId && b.billingMonth === m
+        );
+        return sum + (bill ? bill.dueAmount : rateOf(stu, m));
+      }, 0);
+    }
+
+    const net = computeAutoAdjustedPayAmount(baseDue, concNum);
+    setPayAmount(baseDue > 0 ? String(net) : "");
+  }
+
+  function handleSelectStudent(stuId: string) {
+    setFormError("");
+    setFamilyMode(false);
+    setSelectedStudentId(stuId);
+    setSearchFocused(false);
+    setPayStudentSearch("");
+    setShowConcessionBox(false);
+    setConcessionAmount("");
+    setConcessionMonth("");
+    setConcessionNote("");
+    manualBaseRef.current = 0;
+
+    const chosen = setupStudents.find((s) => s.id === stuId);
+    const hasPrev =
+      (bills.find(
+        (b) => b.studentId === stuId && b.billingMonth === "PREVIOUS-BALANCE"
+      )?.dueAmount ?? 0) > 0;
+    const nextKind = hasPrev ? feeKind : "current";
+    if (nextKind !== feeKind) setFeeKind(nextKind);
+
+    const firstUnpaid = sessionMonths.find((sm) => {
+      const b = bills.find(
+        (row) => row.studentId === stuId && row.billingMonth === sm.value
+      );
+      return !b || b.dueAmount > 0;
+    });
+    const nextMonths =
+      nextKind === "current" && firstUnpaid
+        ? [firstUnpaid.value]
+        : nextKind === "current"
+          ? []
+          : selectedMonths;
+    if (nextKind === "current") {
+      setSelectedMonths(nextMonths);
+    }
+    if (chosen) {
+      suggestAmount(stuId, nextKind, nextMonths, 0);
+    }
+  }
+
+  function handleClearSelectedStudent() {
+    setSelectedStudentId("");
+    setFamilyMode(false);
+    setPayAmount("");
+    manualBaseRef.current = 0;
+    setShowConcessionBox(false);
+    setConcessionAmount("");
+    setConcessionMonth("");
+    setConcessionNote("");
+    setFormError("");
+  }
+
+  function toggleMonth(monthVal: string) {
+    setConcessionMonth("");
+    setFormError("");
+    manualBaseRef.current = 0;
+    setSelectedMonths((prev) => {
+      const exists = prev.includes(monthVal);
+      const next = exists
+        ? prev.filter((m) => m !== monthVal)
+        : [...prev, monthVal].sort();
+      suggestAmount(selectedStudentId, "current", next);
+      return next;
+    });
+  }
+
+  // Auto-deduct concession immediately from base due (or manually typed base amount) ->
+  // e.g. 1000 with Concession 100 -> 900, changing Concession to 200 -> 800, clearing -> 1000!
+  function handleConcessionChange(rawVal: string) {
+    setConcessionAmount(rawVal);
+    setFormError("");
+    const concNum = Math.max(0, Math.round(Number(rawVal) || 0));
+    const effectiveBase =
+      activeBaseDue > 0
+        ? activeBaseDue
+        : manualBaseRef.current > 0
+          ? manualBaseRef.current
+          : Math.max(0, Math.round(Number(payAmount) || 0));
+    if (effectiveBase > 0) {
+      if (activeBaseDue <= 0 && manualBaseRef.current === 0) {
+        manualBaseRef.current = effectiveBase;
+      }
+      const nextNet = computeAutoAdjustedPayAmount(effectiveBase, concNum);
+      setPayAmount(String(nextNet));
     }
   }
 
@@ -428,8 +690,7 @@ export function FeeManagementWorkspace({
       setFormError("Please enter a positive payment or concession amount.");
       return;
     }
-    const maxDue =
-      feeKind === "current" ? dueForSelectedMonths : specialDue;
+    const maxDue = activeBaseDue;
     if (maxDue <= 0) {
       setFormError(
         feeKind !== "current"
@@ -478,16 +739,19 @@ export function FeeManagementWorkspace({
       billingMonths: monthsToSend,
       amount: amtNum,
       concessionAmount: concNum,
-      concessionMonth: feeKind==="current" ? concessionMonth || undefined : undefined,
+      concessionMonth:
+        feeKind === "current" ? concessionMonth || undefined : undefined,
       concessionNote: concessionNote.trim(),
       paymentMode: payMode,
       paymentDate: payDate,
       idempotencyKey: "",
     };
-    const signature=JSON.stringify(payload);
-    if(attempt.current.signature!==signature)attempt.current={signature,key:crypto.randomUUID()};
-    payload.idempotencyKey=attempt.current.key;
-    paymentLock.current=true;
+    const signature = JSON.stringify(payload);
+    if (attempt.current.signature !== signature) {
+      attempt.current = { signature, key: crypto.randomUUID() };
+    }
+    payload.idempotencyKey = attempt.current.key;
+    paymentLock.current = true;
     setSavingPayment(true);
     try {
       const res = await fetch("/api/fees/payments", {
@@ -551,23 +815,25 @@ export function FeeManagementWorkspace({
         concVal > 0 && paidVal === 0
           ? `School concession of ${fmt(concVal)} applied. No receipt issued.`
           : count > 1
-            ? `Payment confirmed for ${count} months! Combined Receipt ${masterReceiptNo || ""} (${fmt(combinedRec?.totalAmount ?? paidVal)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
+            ? `Payment confirmed for ${count} months! Receipt ${masterReceiptNo || ""} (${fmt(combinedRec?.totalAmount ?? paidVal)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
             : `Payment confirmed! Receipt ${masterReceiptNo || ""} (${fmt(paymentObj.amount ?? paidVal)}${concVal > 0 ? ` + ${fmt(concVal)} Concession` : ""}) synced to Budget.`
       );
       const totalShownAmount =
         paidVal > 0
-          ? combinedRec?.totalAmount ??
-            (count > 1 ? paidVal : Number(paymentObj.amount ?? paidVal))
+          ? (combinedRec?.totalAmount ??
+            (count > 1 ? paidVal : Number(paymentObj.amount ?? paidVal)))
           : 0;
       setFeeSuccessModal({
         title:
           concVal > 0 && paidVal === 0
             ? "Fee Concession Applied!"
             : "Fee Collected!",
-        subtitle: paidVal===0 ? "No payment collected or receipt issued" :
-          count > 1
-            ? `Combined receipt for ${count} months synced to Budget`
-            : "Payment recorded & synced to School Budget",
+        subtitle:
+          paidVal === 0
+            ? "No payment collected or receipt issued"
+            : count > 1
+              ? `Combined receipt for ${count} months synced to Budget`
+              : "Payment recorded & synced to School Budget",
         amount: totalShownAmount,
         concessionAmount: concVal,
         studentName: stuName,
@@ -594,22 +860,34 @@ export function FeeManagementWorkspace({
               }
             : null,
       });
-      attempt.current={signature:"",key:""};
+      attempt.current = { signature: "", key: "" };
       setPayAmount("");
+      setShowConcessionBox(false);
       setConcessionAmount("");
       setConcessionMonth("");
       setConcessionNote("");
       const refreshed = await refreshStaffData();
-      if(feeKind==="previous")setFeeKind("current");
+      if (feeKind === "previous") setFeeKind("current");
       if (feeKind === "current" && selectedStudentId && refreshed?.bills) {
         const nextUnpaid = sessionMonths.find((sm) => {
           const b = refreshed.bills.find(
-            (row) => row.studentId === selectedStudentId && row.billingMonth === sm.value
+            (row) =>
+              row.studentId === selectedStudentId &&
+              row.billingMonth === sm.value
           );
           return !b || b.dueAmount > 0;
         });
         if (nextUnpaid) {
           setSelectedMonths([nextUnpaid.value]);
+          const nextBill = refreshed.bills.find(
+            (row) =>
+              row.studentId === selectedStudentId &&
+              row.billingMonth === nextUnpaid.value
+          );
+          const nextDue = nextBill
+            ? nextBill.dueAmount
+            : rateOf(selectedSetupStudent, nextUnpaid.value);
+          setPayAmount(nextDue > 0 ? String(nextDue) : "");
         } else {
           setSelectedMonths([]);
         }
@@ -621,18 +899,20 @@ export function FeeManagementWorkspace({
           : "Could not reach server. Please check your internet connection and try again."
       );
     } finally {
-      paymentLock.current=false;setSavingPayment(false);
+      paymentLock.current = false;
+      setSavingPayment(false);
     }
   }
 
   async function handleDeleteGroupedReceipt(g: GroupedFeeReceipt<PaymentRow>) {
-    const label =
-      g.monthBreakdown.length > 1
+    const label = g.isFamilyReceipt
+      ? `${g.receiptNo} (Family Receipt • ${g.familyChildren.length} Students • ${fmt(g.totalAmount)})`
+      : g.monthBreakdown.length > 1
         ? `${g.receiptNo} (${g.summaryLabel}, ${fmt(g.totalAmount)} for ${g.primary.studentName})`
         : `${g.receiptNo} (${fmt(g.totalAmount)} for ${g.primary.studentName})`;
     if (
       !window.confirm(
-        `Delete receipt ${label} permanently? This will also update the student's Fee Card and School Budget.`
+        `Delete receipt ${label} permanently? This will also update the student Fee Card(s) and School Budget.`
       )
     ) {
       return;
@@ -651,7 +931,9 @@ export function FeeManagementWorkspace({
         return;
       }
     }
-    setStatusBanner(`Deleted receipt ${g.receiptNo} and updated Fee Card & Budget.`);
+    setStatusBanner(
+      `Deleted receipt ${g.receiptNo} and updated Fee Card & Budget.`
+    );
     await refreshStaffData();
   }
 
@@ -676,7 +958,7 @@ export function FeeManagementWorkspace({
     }
     setStatusBanner(
       idsToReverse.length > 1
-        ? `Reversed combined receipt (${idsToReverse.length} months) with audit trail and updated Budget.`
+        ? `Reversed combined receipt (${idsToReverse.length} entries) with audit trail and updated Budget.`
         : `Reversed payment with audit trail and updated Budget.`
     );
     setRevPaymentId("");
@@ -684,80 +966,61 @@ export function FeeManagementWorkspace({
     await refreshStaffData();
   }
 
-  const sessionMonths = getMonthsForSession(feeSession);
-  const selectedSetupStudent =
-    setupStudents.find((s) => s.id === selectedStudentId) || null;
-  const monthlyRate = rateOf(selectedSetupStudent,selectedMonths[0]||"");
-  const dueForSelectedMonths = selectedMonths.reduce((sum, m) => {
-    const bill = selectedStudentId
-      ? bills.find((b) => b.studentId === selectedStudentId && b.billingMonth === m)
-      : undefined;
-    return sum + (bill ? bill.dueAmount : rateOf(selectedSetupStudent,m));
-  }, 0);
-  const specialMonth=feeKind==="admission"?"ADMISSION-FEE":"PREVIOUS-BALANCE";
-  const specialDue=bills.find(b=>b.studentId===selectedStudentId&&b.billingMonth===specialMonth)?.dueAmount??0;
-  const previousDue = bills.find(b=>b.studentId===selectedStudentId&&b.billingMonth==="PREVIOUS-BALANCE")?.dueAmount??0;
-  const shownPayments=payments.filter(p=>!selectedStudentId||p.studentId===selectedStudentId);
-  const settled=bills.filter(b=>b.studentId===selectedStudentId&&b.status==="PAID"&&/^\d{4}-/.test(b.billingMonth));
-  const filteredPayStudents = setupStudents.filter((s) => {
-    if (payClassFilter !== "ALL" && s.currentClass !== payClassFilter) {
-      return false;
+  async function sendReminder(studentId?: string) {
+    setReminderBusy(studentId || "ALL");
+    setStatusBanner("");
+    setAccessError("");
+    try {
+      const res = await fetch("/api/cron/fee-reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(studentId ? { studentId } : {}),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAccessError(data.error || "Could not send fee reminder.");
+      } else {
+        setStatusBanner(
+          `Fee reminder sent to ${data.sentCount} parent(s) via Push & Student Portal!`
+        );
+      }
+    } catch {
+      setAccessError("Network error while sending fee reminder.");
+    } finally {
+      setReminderBusy(null);
     }
-    const q = payStudentSearch.trim().toLowerCase();
-    if (q) {
-      return `${s.studentName} ${s.referenceId} ${s.rollNumber || ""}`
-        .toLowerCase()
-        .includes(q);
-    }
-    return true;
-  });
-
-  function selectSession(val:string) {
-    if(val===feeSession)return;
-    setFeeSession(val);setFeeKind("current");setFormError("");
-    setSelectedMonths([getMonthsForSession(val)[0].value]);
-    setBills([]);setPayments([]);setPayAmount("");setSetupStudents([]);
-    setConcessionAmount("");setConcessionMonth("");setConcessionNote("");setSelectedStudentId("");
-  }
-  function suggestAmount(
-    studentId: string,
-    kind: "current" | "previous" | "admission",
-    months: string[]
-  ) {
-    const stu = setupStudents.find((s) => s.id === studentId);
-    if (!stu) return;
-    if (kind !== "current") {
-      const due=bills.find(b=>b.studentId===studentId&&b.billingMonth===(kind==="admission"?"ADMISSION-FEE":"PREVIOUS-BALANCE"))?.dueAmount;
-      setPayAmount(due?String(due):"");
-      return;
-    }
-
-    const totalDue = months.reduce((sum, m) => {
-      const bill = bills.find((b) => b.studentId === studentId && b.billingMonth === m);
-      return sum + (bill ? bill.dueAmount : rateOf(stu,m));
-    }, 0);
-    setPayAmount(totalDue > 0 ? String(totalDue) : "");
   }
 
-  function toggleMonth(monthVal: string) {
-    setConcessionMonth("");
-    setFormError("");
-    setSelectedMonths((prev) => {
-      const exists = prev.includes(monthVal);
-      const next = exists
-        ? prev.filter((m) => m !== monthVal)
-        : [...prev, monthVal].sort();
-      suggestAmount(selectedStudentId, "current", next);
-      return next;
-    });
-  }
+  // Symmetric role-tailored tabs:
+  // - Write roles (Admin / Aqib Sir): 4 balanced tabs (2x2 mobile / 4x1 desktop)
+  // - Read-Only Monitoring (Principal / Record): 3 clean balanced tabs (3x1 mobile & desktop)
+  const navTabs = actor?.canWrite
+    ? [
+        { key: "payments" as const, icon: Receipt, label: "Collect Fee" },
+        { key: "summary" as const, icon: BarChart3, label: "Reports" },
+        { key: "setup" as const, icon: Settings2, label: "Set Fee" },
+        { key: "admission" as const, icon: UserPlus, label: "Admission" },
+      ]
+    : [
+        { key: "payments" as const, icon: Receipt, label: "Receipts" },
+        { key: "summary" as const, icon: BarChart3, label: "Reports" },
+        { key: "setup" as const, icon: Settings2, label: "Overview" },
+      ];
+
+  const concNumLive = Math.max(0, Math.round(Number(concessionAmount) || 0));
+  const liveEquationBase =
+    activeBaseDue > 0 ? activeBaseDue : manualBaseRef.current;
+  const netExpectedAfterConc = computeAutoAdjustedPayAmount(
+    liveEquationBase,
+    concNumLive
+  );
 
   return (
     <div
       className={
         embedded
-          ? "space-y-4"
-          : "mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6"
+          ? "space-y-3.5"
+          : "mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-6"
       }
     >
       {/* Local Sandbox Demo Switcher — Automatically hidden in production */}
@@ -769,12 +1032,36 @@ export function FeeManagementWorkspace({
           <div className="mt-2 flex flex-wrap gap-1.5">
             {[
               { label: "Admin", persona: "admin", mode: "staff" as const },
-              { label: "Fee Record (Aqib)", persona: "demo_t_aqib", mode: "staff" as const },
-              { label: "Principal (Read-Only)", persona: "demo_t_principal", mode: "staff" as const },
-              { label: "Record Sec (Read-Only)", persona: "demo_t_record", mode: "staff" as const },
-              { label: "Ordinary Teacher (403)", persona: "demo_t_teacher", mode: "staff" as const },
-              { label: "Parent: Aarav (8th)", persona: "demo_stu_1", mode: "parent" as const },
-              { label: "Parent: Zoya (8th)", persona: "demo_stu_2", mode: "parent" as const },
+              {
+                label: "Fee Record (Aqib)",
+                persona: "demo_t_aqib",
+                mode: "staff" as const,
+              },
+              {
+                label: "Principal (Read-Only)",
+                persona: "demo_t_principal",
+                mode: "staff" as const,
+              },
+              {
+                label: "Record Sec (Read-Only)",
+                persona: "demo_t_record",
+                mode: "staff" as const,
+              },
+              {
+                label: "Ordinary Teacher (403)",
+                persona: "demo_t_teacher",
+                mode: "staff" as const,
+              },
+              {
+                label: "Parent: Aarav (8th)",
+                persona: "demo_stu_1",
+                mode: "parent" as const,
+              },
+              {
+                label: "Parent: Zoya (8th)",
+                persona: "demo_stu_2",
+                mode: "parent" as const,
+              },
             ].map((b) => (
               <button
                 key={b.persona}
@@ -817,25 +1104,43 @@ export function FeeManagementWorkspace({
                 {parentCard.student.studentName}
               </h1>
               <p className="text-xs text-slate-300">
-                {parentCard.student.referenceId} • Class {parentCard.student.currentClass} • Session {parentCard.student.academicYear}
+                {parentCard.student.referenceId} • Class{" "}
+                {parentCard.student.currentClass} • Session{" "}
+                {parentCard.student.academicYear}
               </p>
 
               <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <div className="rounded-2xl bg-white/10 p-3">
-                  <p className="text-[10.5px] font-semibold text-emerald-300 uppercase">Paid</p>
-                  <p className="font-heading mt-0.5 text-lg font-extrabold">{fmt(parentCard.summary.paidTotal)}</p>
+                  <p className="text-[10.5px] font-semibold text-emerald-300 uppercase">
+                    Paid
+                  </p>
+                  <p className="font-heading mt-0.5 text-lg font-extrabold">
+                    {fmt(parentCard.summary.paidTotal)}
+                  </p>
                 </div>
                 <div className="rounded-2xl bg-white/10 p-3">
-                  <p className="text-[10.5px] font-semibold text-amber-300 uppercase">Due Now</p>
-                  <p className="font-heading mt-0.5 text-lg font-extrabold">{fmt(parentCard.summary.dueNow)}</p>
+                  <p className="text-[10.5px] font-semibold text-amber-300 uppercase">
+                    Due Now
+                  </p>
+                  <p className="font-heading mt-0.5 text-lg font-extrabold">
+                    {fmt(parentCard.summary.dueNow)}
+                  </p>
                 </div>
                 <div className="rounded-2xl bg-white/10 p-3">
-                  <p className="text-[10.5px] font-semibold text-sky-300 uppercase">Future Charges</p>
-                  <p className="font-heading mt-0.5 text-lg font-extrabold">{fmt(parentCard.summary.futureCharges)}</p>
+                  <p className="text-[10.5px] font-semibold text-sky-300 uppercase">
+                    Future Charges
+                  </p>
+                  <p className="font-heading mt-0.5 text-lg font-extrabold">
+                    {fmt(parentCard.summary.futureCharges)}
+                  </p>
                 </div>
                 <div className="rounded-2xl bg-white/10 p-3">
-                  <p className="text-[10.5px] font-semibold text-slate-200 uppercase">Session Balance</p>
-                  <p className="font-heading mt-0.5 text-lg font-extrabold">{fmt(parentCard.summary.sessionBalance)}</p>
+                  <p className="text-[10.5px] font-semibold text-slate-200 uppercase">
+                    Session Balance
+                  </p>
+                  <p className="font-heading mt-0.5 text-lg font-extrabold">
+                    {fmt(parentCard.summary.sessionBalance)}
+                  </p>
                 </div>
               </div>
             </div>
@@ -858,7 +1163,10 @@ export function FeeManagementWorkspace({
                   {parentCard.bills.map((b) => {
                     const pct =
                       b.totalAmount > 0
-                        ? Math.min(100, Math.round((b.paidAmount / b.totalAmount) * 100))
+                        ? Math.min(
+                            100,
+                            Math.round((b.paidAmount / b.totalAmount) * 100)
+                          )
                         : 100;
                     return (
                       <div
@@ -885,8 +1193,8 @@ export function FeeManagementWorkspace({
                               b.status === "PAID"
                                 ? "bg-emerald-100 text-emerald-800"
                                 : b.status === "PARTIAL"
-                                ? "bg-amber-100 text-amber-900"
-                                : "bg-rose-100 text-rose-800"
+                                  ? "bg-amber-100 text-amber-900"
+                                  : "bg-rose-100 text-rose-800"
                             }`}
                           >
                             {b.status}
@@ -895,22 +1203,38 @@ export function FeeManagementWorkspace({
 
                         <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                           <div className="rounded-xl border border-slate-100 bg-white px-2.5 py-1.5">
-                            <span className="block text-[10px] font-semibold text-slate-500">Tuition</span>
-                            <span className="font-bold text-[#0F2942]">{fmt(b.tuitionAmount)}</span>
-                          </div>
-                          <div className="rounded-xl border border-slate-100 bg-white px-2.5 py-1.5">
-                            <span className="block text-[10px] font-semibold text-slate-500">Transport</span>
+                            <span className="block text-[10px] font-semibold text-slate-500">
+                              Tuition
+                            </span>
                             <span className="font-bold text-[#0F2942]">
-                              {b.transportAmount === null ? "None" : fmt(b.transportAmount)}
+                              {fmt(b.tuitionAmount)}
                             </span>
                           </div>
                           <div className="rounded-xl border border-slate-100 bg-white px-2.5 py-1.5">
-                            <span className="block text-[10px] font-semibold text-emerald-700">Paid</span>
-                            <span className="font-extrabold text-emerald-700">{fmt(b.paidAmount)}</span>
+                            <span className="block text-[10px] font-semibold text-slate-500">
+                              Transport
+                            </span>
+                            <span className="font-bold text-[#0F2942]">
+                              {b.transportAmount === null
+                                ? "None"
+                                : fmt(b.transportAmount)}
+                            </span>
                           </div>
                           <div className="rounded-xl border border-slate-100 bg-white px-2.5 py-1.5">
-                            <span className="block text-[10px] font-semibold text-rose-700">Remaining Due</span>
-                            <span className="font-extrabold text-rose-700">{fmt(b.dueAmount)}</span>
+                            <span className="block text-[10px] font-semibold text-emerald-700">
+                              Paid
+                            </span>
+                            <span className="font-extrabold text-emerald-700">
+                              {fmt(b.paidAmount)}
+                            </span>
+                          </div>
+                          <div className="rounded-xl border border-slate-100 bg-white px-2.5 py-1.5">
+                            <span className="block text-[10px] font-semibold text-rose-700">
+                              Remaining Due
+                            </span>
+                            <span className="font-extrabold text-rose-700">
+                              {fmt(b.dueAmount)}
+                            </span>
                           </div>
                         </div>
 
@@ -939,19 +1263,27 @@ export function FeeManagementWorkspace({
             </div>
 
             <div className="rounded-3xl border border-slate-200 bg-white p-5">
-              <h2 className="font-heading text-base font-extrabold text-[#0F2942]">Receipts</h2>
+              <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+                Receipts
+              </h2>
               {parentCard.receipts.length === 0 ? (
-                <p className="mt-2 text-xs text-slate-500">No payments recorded yet.</p>
+                <p className="mt-2 text-xs text-slate-500">
+                  No payments recorded yet.
+                </p>
               ) : (
                 <div className="mt-3 divide-y divide-slate-100 text-xs">
                   {parentCard.receipts.map((r) => (
-                    <div key={r.id} className="flex items-center justify-between gap-2 py-2.5">
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between gap-2 py-2.5"
+                    >
                       <div>
                         <p className="font-bold text-[#0F2942]">
                           {r.receiptNo} • {fmt(r.amount)} ({r.status})
                         </p>
                         <p className="text-slate-500">
-                          {r.billingMonth} • Paid {formatDateDMY(r.paymentDate)} via {r.paymentMode}
+                          {r.billingMonth} • Paid {formatDateDMY(r.paymentDate)}{" "}
+                          via {r.paymentMode}
                         </p>
                       </div>
                       <button
@@ -981,19 +1313,22 @@ export function FeeManagementWorkspace({
           </div>
         )
       ) : actor ? (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-3.5">
+        <div className="space-y-3.5">
+          {/* Clean Compact Navigation Card (Symmetric on Mobile & Desktop!) */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-3">
             {!embedded && (
-              <div className="mb-3 flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
-                  <IndianRupee className="h-5 w-5" />
+              <div className="mb-2.5 flex items-center gap-3 px-0.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-amber-300">
+                  <IndianRupee className="h-4.5 w-4.5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h1 className="font-heading text-base font-extrabold text-[#0F2942] sm:text-lg">
-                    Student Fee Desk
+                  <h1 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+                    {actor.canWrite ? "Student Fee Desk" : "Fee Monitoring"}
                   </h1>
-                  <p className="text-[11px] leading-snug text-slate-500 sm:text-xs">
-                    Set monthly fees, collect payments and print receipts.
+                  <p className="text-[11px] leading-snug text-slate-500">
+                    {actor.canWrite
+                      ? "Collect fees, manage concessions & download class fee lists."
+                      : "View receipts, class collection reports & concessions."}
                   </p>
                 </div>
                 <span
@@ -1004,40 +1339,30 @@ export function FeeManagementWorkspace({
                   }`}
                 >
                   <ShieldCheck className="h-3 w-3" />
-                  {actor.canWrite ? "Can Edit" : "View Only"}
+                  {actor.canWrite ? "Accountant" : "View Only"}
                 </span>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-4">
-              {[
-                {
-                  key: "admission" as const,
-                  icon: UserPlus,
-                  label: "Admission",
-                },
-                {
-                  key: "payments" as const,
-                  icon: Receipt,
-                  label: actor.canWrite ? "Collect Fee" : "Receipts",
-                },
-                {
-                  key: "setup" as const,
-                  icon: Settings2,
-                  label: actor.canWrite ? "Set Fee" : "Overview",
-                },
-                {
-                  key: "summary" as const,
-                  icon: BarChart3,
-                  label: "Class List",
-                },
-              ].map((t) => {
+            <div
+              className={`grid gap-1.5 rounded-xl bg-slate-100 p-1 ${
+                navTabs.length === 4
+                  ? "grid-cols-2 sm:grid-cols-4"
+                  : "grid-cols-3"
+              }`}
+            >
+              {navTabs.map((t) => {
                 const TabIcon = t.icon;
                 return (
                   <button
                     key={t.key}
                     type="button"
-                    onClick={() => {if(t.key==="payments"&&activeTab!=="payments")void refreshStaffData();setActiveTab(t.key)}}
+                    onClick={() => {
+                      if (t.key === "payments" && activeTab !== "payments") {
+                        void refreshStaffData();
+                      }
+                      setActiveTab(t.key);
+                    }}
                     className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-extrabold whitespace-nowrap transition-colors sm:h-10 ${
                       activeTab === t.key
                         ? "bg-[#0F2942] text-amber-300 shadow-xs"
@@ -1052,15 +1377,45 @@ export function FeeManagementWorkspace({
             </div>
           </div>
 
-          {loading && (
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading...
+          {/* Collapsible 1-Line Admin Fee Staff Access Controls (Zero Clutter on Load!) */}
+          {actor.canManageGrants && (
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setShowAdminControls((o) => !o)}
+                className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-xs font-extrabold text-[#0F2942] hover:bg-slate-50"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-amber-600" />
+                  <span>Fee Staff Access &amp; Session Controls</span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-slate-400 transition-transform ${
+                    showAdminControls ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {showAdminControls && (
+                <div className="border-t border-slate-100 p-3">
+                  <SchoolOperations feesOnly />
+                </div>
+              )}
             </div>
           )}
 
-          {actor.canManageGrants && <SchoolOperations feesOnly />}
-          {activeTab === "admission" && (
-            <AdmissionDeskPanel initialSession={defaultYear} selectedYear={feeSession} onYearChange={selectSession}
+          {loading && (
+            <div className="flex items-center gap-2 px-1 text-xs font-semibold text-slate-500">
+              <Loader2 className="h-4 w-4 animate-spin text-[#0F2942]" />
+              <span>Syncing fee records...</span>
+            </div>
+          )}
+
+          {/* TAB: ADMISSION */}
+          {activeTab === "admission" && actor.canWrite && (
+            <AdmissionDeskPanel
+              initialSession={defaultYear}
+              selectedYear={feeSession}
+              onYearChange={selectSession}
               canWrite={actor.canWrite}
               students={setupStudents}
               onAdmissionCompleted={async () => {
@@ -1069,386 +1424,610 @@ export function FeeManagementWorkspace({
             />
           )}
 
+          {/* TAB: SET FEE (Write) / OVERVIEW (Monitoring Read-Only) */}
           {activeTab === "setup" &&
             (actor.canWrite ? (
-              <StudentFeeSetupPanel initialSession={defaultYear} selectedYear={feeSession} onYearChange={selectSession} />
+              <StudentFeeSetupPanel
+                initialSession={defaultYear}
+                selectedYear={feeSession}
+                onYearChange={selectSession}
+              />
             ) : (
               <ReadOnlyFeeOverview bills={bills} />
             ))}
 
+          {/* TAB: COLLECT FEE (Write) / RECEIPTS (Monitoring Read-Only) */}
           {activeTab === "payments" && (
             <div className="space-y-4">
               {actor.canWrite && (
-                <form
-                  onSubmit={handleRecordPayment}
-                  className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
-                    <div>
-                      <p className="text-[11px] font-extrabold tracking-wide text-amber-700 uppercase">
-                        Monthly Fee &amp; Old Balance Collection
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Select a student to check dues and view their receipts.
-                      </p>
+                <>
+                  {/* 1. Calm Smart Instant Student Search Bar (Shows Results Directly Underneath!) */}
+                  <div
+                    ref={searchBoxRef}
+                    className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[11px] font-extrabold tracking-wide text-amber-700 uppercase">
+                          Collect Student Fee
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Search student by name, roll no., father&apos;s name or parent mobile.
+                        </p>
+                      </div>
+                      <div className="w-44 shrink-0">
+                        <CustomSelect
+                          size="sm"
+                          ariaLabel="Fee Session"
+                          value={feeSession}
+                          onChange={selectSession}
+                          options={FEE_SESSIONS}
+                        />
+                      </div>
                     </div>
+
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                      <div className="relative flex-1">
+                        <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          value={payStudentSearch}
+                          onFocus={() => setSearchFocused(true)}
+                          onChange={(e) => {
+                            setPayStudentSearch(e.target.value);
+                            setSearchFocused(true);
+                            if (selectedStudentId) {
+                              handleClearSelectedStudent();
+                            }
+                          }}
+                          placeholder="Search name, roll no., ID, father or parent mobile..."
+                          className="h-11 w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 pr-9 pl-10 text-sm font-semibold text-[#0F2942] outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white"
+                        />
+                        {payStudentSearch && (
+                          <button
+                            type="button"
+                            aria-label="Clear search"
+                            onClick={() => setPayStudentSearch("")}
+                            className="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-slate-200/80 text-slate-600 hover:bg-slate-300"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="sm:w-44">
+                        <CustomSelect
+                          ariaLabel="Filter by Class"
+                          value={payClassFilter}
+                          onChange={(val) => {
+                            setPayClassFilter(val);
+                            handleClearSelectedStudent();
+                            setSearchFocused(true);
+                          }}
+                          options={[
+                            { value: "ALL", label: "All Classes" },
+                            ...sortClassNames(
+                              Array.from(
+                                new Set(setupStudents.map((s) => s.currentClass))
+                              )
+                            ).map((c) => ({ value: c, label: `Class ${c}` })),
+                          ]}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Instant Live Student Results Directly Below Search Bar! */}
+                    {showInstantDropdown && (
+                      <div className="mt-2.5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-3.5 py-2 text-[11px] font-bold text-slate-500">
+                          <span>
+                            {filteredPayStudents.length} matching student
+                            {filteredPayStudents.length === 1 ? "" : "s"} — tap
+                            to collect
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSearchFocused(false)}
+                            className="text-slate-400 hover:text-slate-700"
+                          >
+                            Close
+                          </button>
+                        </div>
+                        {filteredPayStudents.length === 0 ? (
+                          <p className="p-4 text-center text-xs font-semibold text-slate-500">
+                            No active student matched &ldquo;{payStudentSearch}
+                            &rdquo;.
+                          </p>
+                        ) : (
+                          <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
+                            {filteredPayStudents.slice(0, 25).map((s) => {
+                              const sibCount =
+                                siblingCountByMobile.get(
+                                  normalizeMobile10(s.mobileNumber)
+                                ) || 0;
+                              const rel = getRelationLabel(s.gender);
+                              return (
+                                <li key={s.id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSelectStudent(s.id)}
+                                    className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-amber-50/60 active:bg-amber-50"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="truncate font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                                        {s.rollNumber
+                                          ? `Roll ${s.rollNumber} • `
+                                          : ""}
+                                        {s.studentName}
+                                      </p>
+                                      <p className="truncate text-[11px] font-medium text-slate-500">
+                                        Class {s.currentClass}
+                                        {s.fatherName
+                                          ? ` • ${rel} ${s.fatherName}`
+                                          : ""}{" "}
+                                        • {s.referenceId}
+                                      </p>
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-1.5">
+                                      {sibCount >= 2 && (
+                                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                                          {sibCount} Siblings
+                                        </span>
+                                      )}
+                                      <span className="rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300">
+                                        Select
+                                      </span>
+                                    </div>
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    )}
                   </div>
 
-                  <div className="space-y-4 p-4 sm:p-5">
-                    <>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <Field label="1. Class">
-                            <CustomSelect
-                              ariaLabel="Filter by Class"
-                              value={payClassFilter}
-                              onChange={(val) => {
-                                setPayClassFilter(val);
-                                setSelectedStudentId("");
-                              }}
-                              options={[
-                                { value: "ALL", label: "All Classes" },
-                                ...sortClassNames(
-                                  Array.from(
-                                    new Set(setupStudents.map((s) => s.currentClass))
-                                  )
-                                ).map((c) => ({ value: c, label: `Class ${c}` })),
-                              ]}
-                            />
-                          </Field>
-                          <Field label="Search (optional)">
-                            <input
-                              type="text"
-                              value={payStudentSearch}
-                              onChange={(e) => { setPayStudentSearch(e.target.value);setSelectedStudentId("");setPayAmount("") }}
-                              placeholder="Name, ID or roll no."
-                              className={INPUT_CLS}
-                            />
-                          </Field>
+                  {/* 2. Combined Family Fee Mode (when 2+ Siblings selected) */}
+                  {selectedSetupStudent &&
+                  familyMode &&
+                  familySiblings.length >= 2 ? (
+                    <FamilyFeeCollectionCard
+                      siblings={familySiblings}
+                      bills={bills}
+                      sessionYear={feeSession}
+                      sessionMonths={sessionMonths}
+                      initialDate={payDate}
+                      initialMode={payMode}
+                      onClose={() => setFamilyMode(false)}
+                      onSuccess={async ({
+                        familyReceipt,
+                        totalAmount,
+                        totalConcession,
+                        childCount,
+                      }) => {
+                        setStatusBanner(
+                          `Combined Family Fee of ${fmt(totalAmount)} recorded for ${childCount} siblings${
+                            familyReceipt?.receiptNo
+                              ? ` (Master Receipt ${familyReceipt.receiptNo})`
+                              : ""
+                          } — individual Student Fee Cards & Daily Budget updated!`
+                        );
+                        setFeeSuccessModal({
+                          title: "Combined Family Fee Collected!",
+                          subtitle: `${childCount} siblings updated atomically & synced to Budget`,
+                          amount: totalAmount,
+                          concessionAmount: totalConcession,
+                          studentName: `${familyReceipt?.parentName || selectedSetupStudent.fatherName || "Family"} (${childCount} Siblings)`,
+                          billingLabel: `Combined Family Payment (${childCount} Students)`,
+                          paymentMode: payMode,
+                          paymentDate: payDate,
+                          receiptNo: familyReceipt?.receiptNo,
+                          familyReceiptPayload: familyReceipt,
+                        });
+                        setFamilyMode(false);
+                        await refreshStaffData();
+                      }}
+                    />
+                  ) : (
+                    /* 3. Clean Single-Student Payment Card (Opens ONLY after selecting a student!) */
+                    selectedSetupStudent && (
+                      <form
+                        onSubmit={handleRecordPayment}
+                        className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs"
+                      >
+                        {/* Focused Selected Student Strip */}
+                        <div className="flex items-center justify-between gap-3 bg-[#0F2942] px-4 py-3 text-white sm:px-5">
+                          <div className="min-w-0">
+                            <p className="truncate font-heading text-sm font-extrabold sm:text-base">
+                              {selectedSetupStudent.studentName}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-300">
+                              Class {selectedSetupStudent.currentClass}
+                              {selectedSetupStudent.rollNumber
+                                ? ` • Roll ${selectedSetupStudent.rollNumber}`
+                                : ""}{" "}
+                              • {selectedSetupStudent.referenceId}
+                              {selectedSetupStudent.fatherName
+                                ? ` • ${getRelationLabel(selectedSetupStudent.gender)} ${selectedSetupStudent.fatherName}`
+                                : ""}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleClearSelectedStudent}
+                            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-white/10 px-2.5 text-[11px] font-bold text-white hover:bg-white/20"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            <span>Change</span>
+                          </button>
                         </div>
 
-                        <Field label={`2. Student (${filteredPayStudents.length})`}>
-                          <CustomSelect
-                            ariaLabel="Select Student"
-                            value={selectedStudentId}
-                            onChange={(val) => {
-                              setFormError("");
-                              setSelectedStudentId(val);setConcessionAmount("");setConcessionMonth("");setConcessionNote("");
-                              const chosen = setupStudents.find((s) => s.id === val);
-                              const nextKind =
-                                (chosen?.previousBalance ?? 0) > 0 ? feeKind : "current";
-                              if (nextKind !== feeKind) setFeeKind(nextKind);
-                              const firstUnpaid = sessionMonths.find((sm) => {
-                                const b = bills.find(
-                                  (row) => row.studentId === val && row.billingMonth === sm.value
-                                );
-                                return !b || b.dueAmount > 0;
-                              });
-                              const nextMonths =
-                                nextKind === "current" && firstUnpaid
-                                  ? [firstUnpaid.value]
-                                  : selectedMonths;
-                              if (nextKind === "current" && firstUnpaid) {
-                                setSelectedMonths(nextMonths);
-                              }
-                              suggestAmount(val, nextKind, nextMonths);
-                            }}
-                            placeholder="Choose student"
-                            options={filteredPayStudents.map((s) => ({
-                              value: s.id,
-                              label: `${s.rollNumber ? `Roll ${s.rollNumber} — ` : ""}${s.studentName}`,
-                              badge: s.referenceId,
-                            }))}
-                          />
-                        </Field>
-
-                        <Field label="3. Which fee?">
-                          <div className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
-                            {(["current","admission","previous"] as const).filter(k=>k!=="previous"||previousDue>0).map(kind=>(
-                              <button type="button" key={kind} aria-pressed={feeKind===kind}
-                                onClick={()=>{
-                                  setFormError("");setFeeKind(kind);setConcessionMonth("");setConcessionAmount("");setConcessionNote("");
-                                  suggestAmount(selectedStudentId,kind,selectedMonths);
-                                }}
-                                className={`min-h-10 rounded-lg px-1 py-1.5 text-xs font-extrabold leading-tight transition-colors ${feeKind===kind?"bg-[#0F2942] text-amber-300":"text-slate-600 hover:bg-white"}`}>
-                                {kind==="current"?"Monthly":kind==="admission"?"Admission fee":"Old balance"}
-                              </button>
-                            ))}
-                          </div>
-                        </Field>
-
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <Field label="4. Session">
-                              <CustomSelect
-                                ariaLabel="Fee Session"
-                                value={feeSession}
-                                onChange={selectSession}
-                                options={FEE_SESSIONS}
-                              />
-                            </Field>
-                            {feeKind === "current" && <Field label="5. Month(s)">
-                              <div ref={monthDropdownRef} className="relative">
-                                <button
-                                  type="button"
-                                  onClick={() => setMonthDropdownOpen((o) => !o)}
-                                  className="flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-slate-300 bg-white px-3 text-left text-sm font-semibold text-[#0F2942] outline-none focus:border-[#0F2942]"
-                                >
-                                  <span className="truncate">
-                                    {selectedMonths.length === 0
-                                      ? "Select month(s)"
-                                      : selectedMonths.length <= 2
-                                      ? selectedMonths.map(monthLabel).join(", ")
-                                      : `${monthLabel(selectedMonths[0])} +${selectedMonths.length - 1} more`}
-                                  </span>
-                                  <ChevronDown
-                                    className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
-                                      monthDropdownOpen ? "rotate-180" : ""
-                                    }`}
-                                  />
-                                </button>
-                                {monthDropdownOpen && (
-                                  <div className="absolute right-0 left-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
-                                    <div className="mb-1 flex items-center justify-between border-b border-slate-100 px-2 pb-1.5">
-                                      <span className="text-[11px] font-bold text-slate-500">
-                                        {selectedMonths.length} month(s) selected
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => setMonthDropdownOpen(false)}
-                                        className="rounded-lg bg-[#0F2942] px-2.5 py-1 text-[11px] font-extrabold text-amber-300"
-                                      >
-                                        Done
-                                      </button>
-                                    </div>
-                                    {sessionMonths.map((m) => {
-                                      const active = selectedMonths.includes(m.value);
-                                      const existingBill = selectedStudentId
-                                        ? bills.find(
-                                            (b) =>
-                                              b.studentId === selectedStudentId &&
-                                              b.billingMonth === m.value
-                                          )
-                                        : undefined;
-                                      const isPaid = Boolean(
-                                        existingBill && existingBill.dueAmount <= 0
-                                      );
-                                      const mDue = existingBill
-                                        ? existingBill.dueAmount
-                                        : monthlyRate;
-                                      return (
-                                        <button
-                                          key={m.value}
-                                          type="button"
-                                          disabled={isPaid}
-                                          onClick={() => toggleMonth(m.value)}
-                                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
-                                            isPaid
-                                              ? "cursor-not-allowed bg-emerald-50/60 text-emerald-700/80"
-                                              : active
-                                                ? "bg-[#0F2942]/10 text-[#0F2942]"
-                                                : "text-slate-700 hover:bg-slate-50"
-                                          }`}
-                                        >
-                                          <span className="flex items-center gap-2">
-                                            <span>{m.label}</span>
-                                            {isPaid ? (
-                                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
-                                                Paid
-                                              </span>
-                                            ) : selectedStudentId && mDue > 0 ? (
-                                              <span className="text-[10px] font-semibold text-slate-400">
-                                                {fmt(mDue)}
-                                              </span>
-                                            ) : null}
-                                          </span>
-                                          <span
-                                            className={`flex h-4 w-4 items-center justify-center rounded border ${
-                                              isPaid
-                                                ? "border-emerald-300 bg-emerald-500 text-white"
-                                                : active
-                                                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                                                  : "border-slate-300 bg-white"
-                                            }`}
-                                          >
-                                            {(active || isPaid) && (
-                                              <Check className="h-3 w-3" />
-                                            )}
-                                          </span>
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-                              </div>
-                            </Field>}
-                          </div>
-
-                        {selectedSetupStudent && (
-                          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
-                            <p className="truncate text-xs font-extrabold text-[#0F2942]">
-                              {selectedSetupStudent.studentName} • Class{" "}
-                              {selectedSetupStudent.currentClass}
-                            </p>
-                            <div
-                              className={`mt-2 grid gap-2 text-center ${
-                                previousDue > 0 ? "grid-cols-3" : "grid-cols-2"
-                              }`}
-                            >
-                              <div className="rounded-xl bg-white p-2">
-                                <p className="text-[10px] font-bold text-slate-500">{selectedMonths.length>1?"First month":"Monthly"}</p>
-                                <p className="text-sm font-extrabold text-[#0F2942]">
-                                  {fmt(monthlyRate)}
-                                </p>
-                              </div>
-                              <div className="rounded-xl bg-white p-2">
-                                <p className="text-[10px] font-bold text-emerald-700">
-                                  Selected ({selectedMonths.length}m)
-                                </p>
-                                <p className="text-sm font-extrabold text-emerald-700">
-                                  {fmt(dueForSelectedMonths)}
-                                </p>
-                              </div>
-                              {previousDue > 0 && (
-                                <div className="rounded-xl bg-white p-2">
-                                  <p className="text-[10px] font-bold text-rose-700">Old Balance</p>
-                                  <p className="text-sm font-extrabold text-rose-700">
-                                    {fmt(previousDue)}
-                                  </p>
-                                </div>
-                              )}
+                        {/* Auto Sibling Family Strip (Only when 2+ Siblings Found on Same Mobile) */}
+                        {familySiblings.length >= 2 && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50/90 px-4 py-2.5 sm:px-5">
+                            <div className="flex min-w-0 items-center gap-2 text-xs">
+                              <Users className="h-4 w-4 shrink-0 text-amber-700" />
+                              <span className="truncate font-bold text-[#0F2942]">
+                                {familySiblings.length} Siblings in this family
+                                (
+                                {familySiblings
+                                  .map((sib) => sib.studentName.split(" ")[0])
+                                  .join(", ")}
+                                )
+                              </span>
                             </div>
-                            {feeKind === "current" && selectedMonths.some(m=>resolveEffectiveFeeRate(selectedSetupStudent?.history||[],m).status==="NOT_SET") && (
-                              <p className="mt-2 text-[11px] font-semibold text-rose-700">
-                                Monthly fee is not set for this student. Set it in Admission Desk or Set Fee.
-                              </p>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => setFamilyMode(true)}
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-1.5 text-[11px] font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E]"
+                            >
+                              <Users className="h-3.5 w-3.5" />
+                              <span>Collect Combined Family Fee</span>
+                            </button>
                           </div>
                         )}
-                      </>
 
-                    <div className="space-y-3 border-t border-slate-100 pt-4">
-                      <Field
-                        label="Amount to collect (₹) *"
-                        hint={
-                          selectedSetupStudent
-                            ? feeKind !== "current"
-                              ? `${feeKind==="admission"?"Admission due":"Old balance"}: ${fmt(specialDue)}`
-                              : `Total for ${selectedMonths.length} selected month(s): ${fmt(dueForSelectedMonths)}`
-                            : undefined
-                        }
-                      >
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          value={payAmount}
-                          onChange={(e) => setPayAmount(e.target.value)}
-                          placeholder="e.g. 1800"
-                          className="h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-lg font-extrabold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 outline-none focus:border-[#0F2942]"
-                        />
-                      </Field>
+                        <div className="space-y-4 p-4 sm:p-5">
+                          {/* Fee Type Pills */}
+                          <div className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                            {(["current", "admission", "previous"] as const)
+                              .filter(
+                                (k) => k !== "previous" || previousDue > 0
+                              )
+                              .map((kind) => (
+                                <button
+                                  type="button"
+                                  key={kind}
+                                  aria-pressed={feeKind === kind}
+                                  onClick={() => {
+                                    setFormError("");
+                                    setFeeKind(kind);
+                                    setConcessionMonth("");
+                                    setConcessionAmount("");
+                                    setConcessionNote("");
+                                    setShowConcessionBox(false);
+                                    suggestAmount(
+                                      selectedStudentId,
+                                      kind,
+                                      selectedMonths,
+                                      0
+                                    );
+                                  }}
+                                  className={`min-h-9.5 rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${
+                                    feeKind === kind
+                                      ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                                      : "text-slate-600 hover:bg-white"
+                                  }`}
+                                >
+                                  {kind === "current"
+                                    ? "Monthly Fee"
+                                    : kind === "admission"
+                                      ? "Admission Fee"
+                                      : `Old Balance (${fmt(previousDue)})`}
+                                </button>
+                              ))}
+                          </div>
 
-                      <div
-                        className={`grid grid-cols-1 gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 ${
-                          feeKind === "current" ? "sm:grid-cols-3" : "sm:grid-cols-2"
-                        }`}
-                      >
-                          <Field
-                            label="School Concession / Discount (₹)"
-                            hint="Waived amount will NOT show as pending"
-                          >
+                          {/* Clean Interactive Month Chips (Zero Hidden Dropdown Friction!) */}
+                          {feeKind === "current" && (
+                            <div>
+                              <div className="mb-1.5 flex items-center justify-between text-xs">
+                                <span className="font-bold text-slate-700">
+                                  Select Month(s) • Session {feeSession}
+                                </span>
+                                <span className="font-extrabold text-emerald-700">
+                                  Selected Due: {fmt(dueForSelectedMonths)}
+                                </span>
+                              </div>
+                              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                                {sessionMonths.map((m) => {
+                                  const existingBill = bills.find(
+                                    (b) =>
+                                      b.studentId === selectedStudentId &&
+                                      b.billingMonth === m.value
+                                  );
+                                  const isPaid = Boolean(
+                                    existingBill && existingBill.dueAmount <= 0
+                                  );
+                                  const active = selectedMonths.includes(
+                                    m.value
+                                  );
+                                  const mDue = existingBill
+                                    ? existingBill.dueAmount
+                                    : rateOf(selectedSetupStudent, m.value);
+                                  return (
+                                    <button
+                                      key={m.value}
+                                      type="button"
+                                      disabled={isPaid}
+                                      onClick={() => toggleMonth(m.value)}
+                                      className={`flex flex-col items-center justify-center rounded-xl border px-1.5 py-2 text-center transition-all ${
+                                        isPaid
+                                          ? "cursor-not-allowed border-emerald-200 bg-emerald-50 text-emerald-700"
+                                          : active
+                                            ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-xs"
+                                            : "border-slate-200 bg-white text-slate-700 hover:border-[#0F2942]/40"
+                                      }`}
+                                    >
+                                      <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                                        {isPaid && (
+                                          <Check className="h-3 w-3" />
+                                        )}
+                                        {shortMonthChip(m.label)}
+                                      </span>
+                                      <span
+                                        className={`mt-0.5 text-[10px] font-bold ${
+                                          isPaid
+                                            ? "text-emerald-600"
+                                            : active
+                                              ? "text-white/85"
+                                              : "text-slate-400"
+                                        }`}
+                                      >
+                                        {isPaid
+                                          ? "Paid"
+                                          : mDue > 0
+                                            ? fmt(mDue)
+                                            : "Unset"}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              {selectedMonths.some(
+                                (m) =>
+                                  resolveEffectiveFeeRate(
+                                    selectedSetupStudent.history || [],
+                                    m
+                                  ).status === "NOT_SET"
+                              ) && (
+                                <p className="mt-2 text-[11px] font-semibold text-rose-700">
+                                  Monthly fee is not set for this student. Set
+                                  it in Set Fee or Admission first.
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Amount to Collect + Collapsible Auto-Deduct Concession */}
+                          <div className="space-y-2.5 border-t border-slate-100 pt-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label className="text-xs font-extrabold text-[#0F2942]">
+                                Amount to Collect (₹) *
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = !showConcessionBox;
+                                  setShowConcessionBox(next);
+                                  if (!next && concessionAmount) {
+                                    handleConcessionChange("");
+                                    setConcessionMonth("");
+                                    setConcessionNote("");
+                                  }
+                                }}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-extrabold transition-colors ${
+                                  showConcessionBox || concNumLive > 0
+                                    ? "border-amber-300 bg-amber-100 text-amber-950"
+                                    : "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                                }`}
+                              >
+                                <BadgePercent className="h-3.5 w-3.5" />
+                                <span>
+                                  {showConcessionBox
+                                    ? "Hide Concession"
+                                    : "+ Add Concession"}
+                                </span>
+                              </button>
+                            </div>
+
                             <input
                               type="number"
                               inputMode="numeric"
                               min={0}
-                              value={concessionAmount}
-                              onChange={(e) => setConcessionAmount(e.target.value)}
-                              placeholder="e.g. 2000"
-                              className={INPUT_CLS}
+                              value={payAmount}
+                              onChange={(e) => {
+                                setPayAmount(e.target.value);
+                                if (activeBaseDue <= 0) {
+                                  const typed = Math.max(
+                                    0,
+                                    Math.round(Number(e.target.value) || 0)
+                                  );
+                                  manualBaseRef.current = typed + concNumLive;
+                                }
+                              }}
+                              placeholder={
+                                activeBaseDue > 0
+                                  ? `Due: ${activeBaseDue}`
+                                  : "Enter amount"
+                              }
+                              className="h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3.5 text-lg font-extrabold text-[#0F2942] outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942]"
                             />
-                          </Field>
-                          {feeKind === "current" && (
-                            <Field
-                              label="Concession For Month (Optional)"
-                              hint="Leave Auto or pick a specific month"
-                            >
-                              <CustomSelect
-                                size="sm"
-                                ariaLabel="Concession Month"
-                                value={concessionMonth}
-                                onChange={setConcessionMonth}
-                                options={[
-                                  { value: "", label: "Auto (Selected Months)" },
-                                  ...sessionMonths.filter(m=>selectedMonths.includes(m.value)),
-                                ]}
+
+                            {/* Live Equation Clarity Pill When Concession Applied */}
+                            {concNumLive > 0 && liveEquationBase > 0 && (
+                              <div className="flex flex-wrap items-center justify-between gap-1 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11.5px] font-bold text-[#0F2942]">
+                                <span>
+                                  Fee {fmt(liveEquationBase)} − Concession{" "}
+                                  {fmt(concNumLive)}
+                                </span>
+                                <span className="font-extrabold text-emerald-700">
+                                  = Net {fmt(netExpectedAfterConc)}
+                                </span>
+                              </div>
+                            )}
+
+                            {/* Collapsible Concession Drawer (Hidden by Default -> Zero Rush!) */}
+                            {showConcessionBox && (
+                              <div
+                                className={`grid grid-cols-1 gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 ${
+                                  feeKind === "current" &&
+                                  selectedMonths.length > 1
+                                    ? "sm:grid-cols-3"
+                                    : "sm:grid-cols-2"
+                                }`}
+                              >
+                                <div>
+                                  <label className="mb-1 block text-[11px] font-extrabold text-amber-950">
+                                    Concession / Discount (₹)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={0}
+                                    value={concessionAmount}
+                                    onChange={(e) =>
+                                      handleConcessionChange(e.target.value)
+                                    }
+                                    placeholder="e.g. 200"
+                                    className={INPUT_CLS}
+                                  />
+                                  <p className="mt-0.5 text-[10px] font-semibold text-amber-800">
+                                    Auto-deducts from Amount above
+                                  </p>
+                                </div>
+                                {feeKind === "current" &&
+                                  selectedMonths.length > 1 && (
+                                    <div>
+                                      <label className="mb-1 block text-[11px] font-extrabold text-amber-950">
+                                        For Month (Optional)
+                                      </label>
+                                      <CustomSelect
+                                        size="sm"
+                                        ariaLabel="Concession Month"
+                                        value={concessionMonth}
+                                        onChange={setConcessionMonth}
+                                        options={[
+                                          { value: "", label: "Auto" },
+                                          ...sessionMonths.filter((m) =>
+                                            selectedMonths.includes(m.value)
+                                          ),
+                                        ]}
+                                      />
+                                    </div>
+                                  )}
+                                <div>
+                                  <label className="mb-1 block text-[11px] font-extrabold text-amber-950">
+                                    Reason (Optional)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={concessionNote}
+                                    onChange={(e) =>
+                                      setConcessionNote(e.target.value)
+                                    }
+                                    placeholder="e.g. Sibling / Principal Waiver"
+                                    className={INPUT_CLS}
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Compact 1-Row Date + Cash/UPI Pills */}
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1 block text-xs font-bold text-slate-700">
+                                Payment Date
+                              </label>
+                              <RoyalDatePicker
+                                ariaLabel="Payment Date"
+                                value={payDate}
+                                onChange={setPayDate}
                               />
-                            </Field>
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs font-bold text-slate-700">
+                                Paid By
+                              </label>
+                              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                                {[
+                                  { val: "Offline (Cash)", label: "Cash" },
+                                  {
+                                    val: "Online (UPI / Bank)",
+                                    label: "UPI / Bank",
+                                  },
+                                ].map((m) => (
+                                  <button
+                                    key={m.val}
+                                    type="button"
+                                    onClick={() => setPayMode(m.val)}
+                                    className={`h-9 rounded-lg text-xs font-extrabold transition-colors ${
+                                      payMode === m.val
+                                        ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                                        : "text-slate-600 hover:bg-white"
+                                    }`}
+                                  >
+                                    {m.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+
+                          {formError && (
+                            <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+                              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                              <span>{formError}</span>
+                            </div>
                           )}
-                          <Field label="Concession Reason (Optional)">
-                            <input
-                              type="text"
-                              value={concessionNote}
-                              onChange={(e) => setConcessionNote(e.target.value)}
-                              placeholder="e.g. Sibling / Fee Waived"
-                              className={INPUT_CLS}
-                            />
-                          </Field>
+
+                          <button
+                            type="submit"
+                            disabled={savingPayment || loading}
+                            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 shadow-sm transition-all hover:bg-[#163B5E] active:scale-[0.98] disabled:opacity-60"
+                          >
+                            {savingPayment ? (
+                              <>
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                Recording Payment...
+                              </>
+                            ) : (
+                              <>
+                                <CheckCircle2 className="h-4 w-4" />
+                                Confirm &amp; Collect
+                                {payAmount
+                                  ? ` • ${fmt(Number(payAmount) || 0)}`
+                                  : ""}
+                              </>
+                            )}
+                          </button>
                         </div>
-
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <Field label="Payment Date">
-                          <RoyalDatePicker
-                            ariaLabel="Payment Date"
-                            value={payDate}
-                            onChange={setPayDate}
-                          />
-                        </Field>
-                        <Field label="Paid By">
-                          <CustomSelect
-                            ariaLabel="Payment Mode"
-                            value={payMode}
-                            onChange={setPayMode}
-                            options={[
-                              { value: "Offline (Cash)", label: "Cash" },
-                              { value: "Online (UPI / Bank)", label: "Online (UPI / Bank)" },
-                            ]}
-                          />
-                        </Field>
-                      </div>
-                    </div>
-
-                    {formError && (
-                      <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
-                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                        <span>{formError}</span>
-                      </div>
-                    )}
-
-                    <button
-                      type="submit" disabled={savingPayment || loading || !selectedSetupStudent}
-                      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 shadow-sm transition-all hover:bg-[#163B5E] active:scale-[0.98]"
-                    >
-                      {savingPayment ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Recording Payment...
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="h-4 w-4" />
-                          Confirm Payment{payAmount ? ` • ${fmt(Number(payAmount) || 0)}` : ""}
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </form>
+                      </form>
+                    )
+                  )}
+                </>
               )}
 
+              {/* Payment Reversal Box (when Reverse clicked) */}
               {revPaymentId && actor.canWrite && (
                 <form
                   onSubmit={handleReversePayment}
                   className="space-y-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs"
                 >
-                  <p className="font-extrabold text-rose-900">Reverse this payment</p>
+                  <p className="font-extrabold text-rose-900">
+                    Reverse this payment
+                  </p>
                   <input
                     type="text"
                     required
@@ -1478,595 +2057,209 @@ export function FeeManagementWorkspace({
                 </form>
               )}
 
+              {/* Clean Receipts List (Supports Individual + Combined Family Receipts!) */}
               {(() => {
                 const groupedReceipts = groupPaymentsIntoReceipts(shownPayments);
                 return (
-              <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
-                <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                  <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                    {selectedSetupStudent ? selectedSetupStudent.studentName+" · "+selectedSetupStudent.referenceId : "Fee receipts"} · {feeSession}
-                    {selectedSetupStudent && <span className="mt-1 block text-xs font-medium">{settled.length} months cleared · {settled.map(b=>monthLabel(b.billingMonth)).reverse().join(", ")}</span>}
-                  </h2>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
-                    {groupedReceipts.length}
-                  </span>
-                </div>
-                {groupedReceipts.length === 0 ? (
-                  <p className="p-6 text-center text-xs text-slate-500">
-                    No payments recorded yet.
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-slate-100">
-                    {groupedReceipts.map((g) => {
-                      const p = g.primary;
-                      return (
-                      <li key={g.id} className="p-3.5 sm:p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="truncate font-heading text-sm font-extrabold text-[#0F2942]">
-                              {p.studentName || "Unregistered student"}
-                            </p>
-                            <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
-                              {g.receiptNo}
-                              {p.currentClass ? ` • Class ${p.currentClass}` : ""}
-                            </p>
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <p
-                              className={`font-heading text-base font-extrabold ${
-                                p.status === "REVERSED"
-                                  ? "text-rose-700 line-through"
-                                  : "text-emerald-700"
-                              }`}
-                            >
-                              {fmt(g.totalAmount)}
-                            </p>
-                            <span
-                              className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
-                                p.status === "REVERSED"
-                                  ? "bg-rose-100 text-rose-800"
-                                  : "bg-emerald-100 text-emerald-800"
-                              }`}
-                            >
-                              {p.status === "REVERSED" ? "Reversed" : "Paid"}
-                            </span>
-                          </div>
-                        </div>
-                        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
-                          {g.summaryLabel} • {formatDateDMY(p.paymentDate)} • {p.paymentMode}
-                        </p>
-                        {p.reversalReason && (
-                          <p className="mt-1 text-[11px] font-semibold text-rose-700">
-                            Reason: {p.reversalReason}
+                  <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                      <div className="min-w-0">
+                        <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                          {selectedSetupStudent
+                            ? `${selectedSetupStudent.studentName} • Receipts`
+                            : `Fee Receipts • ${feeSession}`}
+                        </h2>
+                        {selectedSetupStudent && (
+                          <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                            {settled.length} month(s) cleared
+                            {settled.length > 0
+                              ? ` • ${settled
+                                  .map((b) => monthLabel(b.billingMonth))
+                                  .reverse()
+                                  .join(", ")}`
+                              : ""}
                           </p>
                         )}
-                        <div className="mt-2.5 flex gap-1.5">
-                          {p.status==="CONFIRMED" && p.amount>0 && <button
-                            type="button"
-                            onClick={() =>
-                              downloadReceiptPng(
-                                p,
-                                p.studentName || "",
-                                p.referenceId || "",
-                                p.currentClass || "",
-                                {
-                                  receiptNo: g.receiptNo,
-                                  totalAmount: g.totalAmount,
-                                  monthBreakdown: g.monthBreakdown,
-                                }
-                              )
-                            }
-                            className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#0F2942] active:bg-slate-50"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                            Receipt
-                          </button>}
-                          {actor.canWrite && p.status === "CONFIRMED" && (
-                            <button
-                              type="button"
-                              onClick={() => setRevPaymentId(g.paymentIds.join(","))}
-                              className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 active:bg-amber-100"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              Reverse
-                            </button>
-                          )}
-                          {actor.isAdmin && p.status==="CONFIRMED" && (
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteGroupedReceipt(g)}
-                              className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-rose-300 bg-rose-50 text-xs font-bold text-rose-800 active:bg-rose-100"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              Delete
-                            </button>
-                          )}
-                        </div>
-                      </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {!selectedSetupStudent && (
+                          <div className="relative w-40 sm:w-52">
+                            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                            <input
+                              type="text"
+                              value={receiptSearch}
+                              onChange={(e) => setReceiptSearch(e.target.value)}
+                              placeholder="Filter receipts..."
+                              className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pr-2 pl-7.5 text-[11.5px] font-semibold text-[#0F2942] outline-none focus:border-[#0F2942] focus:bg-white"
+                            />
+                          </div>
+                        )}
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+                          {groupedReceipts.length}
+                        </span>
+                      </div>
+                    </div>
+
+                    {groupedReceipts.length === 0 ? (
+                      <p className="p-6 text-center text-xs text-slate-500">
+                        No payments recorded yet.
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-slate-100">
+                        {groupedReceipts.map((g) => {
+                          const p = g.primary;
+                          return (
+                            <li key={g.id} className="p-3.5 sm:p-4">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <p className="truncate font-heading text-sm font-extrabold text-[#0F2942]">
+                                      {g.isFamilyReceipt
+                                        ? g.familyChildren
+                                            .map((c) => c.studentName)
+                                            .join(" + ")
+                                        : p.studentName ||
+                                          "Unregistered student"}
+                                    </p>
+                                    {g.isFamilyReceipt && (
+                                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                                        Family • {g.familyChildren.length}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                                    {g.receiptNo}
+                                    {!g.isFamilyReceipt && p.currentClass
+                                      ? ` • Class ${p.currentClass}`
+                                      : ""}
+                                  </p>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  <p
+                                    className={`font-heading text-base font-extrabold ${
+                                      p.status === "REVERSED"
+                                        ? "text-rose-700 line-through"
+                                        : "text-emerald-700"
+                                    }`}
+                                  >
+                                    {fmt(g.totalAmount)}
+                                  </p>
+                                  <span
+                                    className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                      p.status === "REVERSED"
+                                        ? "bg-rose-100 text-rose-800"
+                                        : "bg-emerald-100 text-emerald-800"
+                                    }`}
+                                  >
+                                    {p.status === "REVERSED"
+                                      ? "Reversed"
+                                      : "Paid"}
+                                  </span>
+                                </div>
+                              </div>
+                              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+                                {g.summaryLabel} •{" "}
+                                {formatDateDMY(p.paymentDate)} • {p.paymentMode}
+                              </p>
+                              {p.reversalReason && (
+                                <p className="mt-1 text-[11px] font-semibold text-rose-700">
+                                  Reason: {p.reversalReason}
+                                </p>
+                              )}
+                              <div className="mt-2.5 flex gap-1.5">
+                                {p.status === "CONFIRMED" && g.totalAmount > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (g.isFamilyReceipt) {
+                                        const firstStu = setupStudents.find(
+                                          (s) => s.id === p.studentId
+                                        );
+                                        void downloadFamilyFeeReceiptPng({
+                                          receiptNo: g.receiptNo,
+                                          parentName:
+                                            firstStu?.fatherName ||
+                                            "Respected Parent",
+                                          totalAmount: g.totalAmount,
+                                          paymentDate: p.paymentDate,
+                                          paymentMode: p.paymentMode,
+                                          recordedBy:
+                                            p.recordedBy || "School Office",
+                                          status: p.status,
+                                          children: g.familyChildren,
+                                        });
+                                      } else {
+                                        downloadReceiptPng(
+                                          p,
+                                          p.studentName || "",
+                                          p.referenceId || "",
+                                          p.currentClass || "",
+                                          {
+                                            receiptNo: g.receiptNo,
+                                            totalAmount: g.totalAmount,
+                                            monthBreakdown: g.monthBreakdown,
+                                          }
+                                        );
+                                      }
+                                    }}
+                                    className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#0F2942] active:bg-slate-50"
+                                  >
+                                    <Download className="h-3.5 w-3.5" />
+                                    <span>
+                                      {g.isFamilyReceipt
+                                        ? "Family Receipt"
+                                        : "Receipt"}
+                                    </span>
+                                  </button>
+                                )}
+                                {actor.canWrite && p.status === "CONFIRMED" && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setRevPaymentId(g.paymentIds.join(","))
+                                    }
+                                    className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 active:bg-amber-100"
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    <span>Reverse</span>
+                                  </button>
+                                )}
+                                {actor.isAdmin && p.status === "CONFIRMED" && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleDeleteGroupedReceipt(g)
+                                    }
+                                    className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-rose-300 bg-rose-50 text-xs font-bold text-rose-800 active:bg-rose-100"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    <span>Delete</span>
+                                  </button>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
                 );
               })()}
             </div>
           )}
 
-          {activeTab === "summary" && (() => {
-            const classStats = new Map<
-              string,
-              {
-                className: string;
-                students: Set<string>;
-                expected: number;
-                collected: number;
-                concession: number;
-                pending: number;
-              }
-            >();
-            for (const s of setupStudents) {
-              if (!classStats.has(s.currentClass)) {
-                classStats.set(s.currentClass, {
-                  className: s.currentClass,
-                  students: new Set(),
-                  expected: 0,
-                  collected: 0,
-                  concession: 0,
-                  pending: 0,
-                });
-              }
-              classStats.get(s.currentClass)!.students.add(s.id);
-            }
-            const studentPending = new Map<
-              string,
-              {
-                studentId: string;
-                name: string;
-                refId: string;
-                className: string;
-                dueAmount: number;
-                dueCount: number;
-              }
-            >();
-            for (const b of bills) {
-              const cls = b.classSnapshot || "Other";
-              if (!classStats.has(cls)) {
-                classStats.set(cls, {
-                  className: cls,
-                  students: new Set(),
-                  expected: 0,
-                  collected: 0,
-                  concession: 0,
-                  pending: 0,
-                });
-              }
-              const cs = classStats.get(cls)!;
-              cs.students.add(b.studentId);
-              cs.expected += b.totalAmount || 0;
-              cs.collected += b.paidAmount || 0;
-              cs.concession += b.concessionAmount || 0;
-              cs.pending += b.dueAmount || 0;
-
-              if (b.dueAmount > 0) {
-                const cur = studentPending.get(b.studentId) || {
-                  studentId: b.studentId,
-                  name: b.studentNameSnapshot,
-                  refId: b.referenceIdSnapshot,
-                  className: cls,
-                  dueAmount: 0,
-                  dueCount: 0,
-                };
-                cur.dueAmount += b.dueAmount;
-                cur.dueCount += 1;
-                studentPending.set(b.studentId, cur);
-              }
-            }
-
-            const classRows = sortClassNames(
-              Array.from(classStats.keys())
-            ).map((k) => classStats.get(k)!);
-            const pendingList = Array.from(studentPending.values())
-              .filter(
-                (p) =>
-                  summaryClassFilter === "ALL" || p.className === summaryClassFilter
-              )
-              .sort((a, b) => b.dueAmount - a.dueAmount);
-
-            async function sendReminder(studentId?: string) {
-              setReminderBusy(studentId || "ALL");
-              setStatusBanner("");
-              setAccessError("");
-              try {
-                const res = await fetch("/api/cron/fee-reminders", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(studentId ? { studentId } : {}),
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                  setAccessError(data.error || "Could not send fee reminder.");
-                } else {
-                  setStatusBanner(
-                    `Fee reminder sent to ${data.sentCount} parent(s) via Push & Student Portal!`
-                  );
-                }
-              } catch {
-                setAccessError("Network error while sending fee reminder.");
-              } finally {
-                setReminderBusy(null);
-              }
-            }
-
-            return (
-              <div className="space-y-4">
-                <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                        Class-Wise Fee Collection Summary
-                      </h3>
-                      <p className="text-[11px] text-slate-500">
-                        Total expected, collected, concession &amp; pending balance per class
-                      </p>
-                    </div>
-                    {actor.canWrite && pendingList.length > 0 && (
-                      <button
-                        type="button"
-                        disabled={reminderBusy !== null}
-                        onClick={() => void sendReminder()}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
-                      >
-                        <Bell className="h-3.5 w-3.5" />
-                        <span>
-                          {reminderBusy === "ALL"
-                            ? "Sending..."
-                            : `Notify All Pending (${pendingList.length})`}
-                        </span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                    {classRows.map((c) => {
-                      const netExp = Math.max(0, c.expected - c.concession);
-                      const pct =
-                        netExp > 0
-                          ? Math.min(100, Math.round((c.collected / netExp) * 100))
-                          : 0;
-                      return (
-                        <div
-                          key={c.className}
-                          className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 space-y-2"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="font-heading text-xs font-extrabold text-[#0F2942]">
-                              {c.className}
-                            </span>
-                            <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                              {c.students.size} Students
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                            <div>
-                              <span className="text-slate-500">Expected: </span>
-                              <strong className="text-[#0F2942]">{fmt(c.expected)}</strong>
-                            </div>
-                            <div>
-                              <span className="text-slate-500">Collected: </span>
-                              <strong className="text-emerald-700">{fmt(c.collected)}</strong>
-                            </div>
-                            <div>
-                              <span className="text-slate-500">Concession: </span>
-                              <strong className="text-amber-700">{fmt(c.concession)}</strong>
-                            </div>
-                            <div>
-                              <span className="text-slate-500">Pending: </span>
-                              <strong className="text-rose-700">{fmt(c.pending)}</strong>
-                            </div>
-                          </div>
-                          <div>
-                            <div className="flex justify-between text-[10px] font-bold text-slate-500 mb-0.5">
-                              <span>Collection</span>
-                              <span>{pct}%</span>
-                            </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                              <div
-                                className="h-full rounded-full bg-emerald-600"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Pending Defaulters List + 1-Click Reminder + Bi-Monthly WhatsApp JPG Export */}
-                <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                        Class Fee Status &amp; Pending List ({pendingList.length})
-                      </h3>
-                      <p className="text-[11px] text-slate-500">
-                        Lists students with generated bills (Paid vs Pending). Download 2-section list for School WhatsApp Group!
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="w-40">
-                        <CustomSelect
-                          size="sm"
-                          ariaLabel="Filter Class"
-                          value={summaryClassFilter}
-                          onChange={setSummaryClassFilter}
-                          options={[
-                            { value: "ALL", label: "All Classes" },
-                            ...classRows.map((c) => ({
-                              value: c.className,
-                              label: c.className,
-                            })),
-                          ]}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const fatherMap = new Map(
-                            setupStudents.map((s) => [s.id, s.fatherName || ""])
-                          );
-                          const genderMap = new Map(
-                            setupStudents.map((s) => [s.id, s.gender || ""])
-                          );
-                          const byStu = new Map<
-                            string,
-                            {
-                              name: string;
-                              fatherName: string;
-                              relationLabel: string;
-                              refId: string;
-                              className: string;
-                              paidUpto: string;
-                              dueMonths: number;
-                              dueAmount: number;
-                            }
-                          >();
-                          for (const b of bills) {
-                            const cls = b.classSnapshot || "Other";
-                            if (
-                              summaryClassFilter !== "ALL" &&
-                              cls !== summaryClassFilter
-                            ) {
-                              continue;
-                            }
-                            const cur = byStu.get(b.studentId) || {
-                              name: b.studentNameSnapshot,
-                              fatherName: fatherMap.get(b.studentId) || "",
-                              relationLabel:
-                                (genderMap.get(b.studentId) || "").toLowerCase() === "female"
-                                  ? "D/o"
-                                  : "S/o",
-                              refId: b.referenceIdSnapshot,
-                              className: cls,
-                              paidUpto: "—",
-                              dueMonths: 0,
-                              dueAmount: 0,
-                            };
-                            if (b.status === "PAID" && b.billingMonth > cur.paidUpto) {
-                              cur.paidUpto = b.billingMonth;
-                            }
-                            if (b.dueAmount > 0) {
-                              cur.dueMonths += 1;
-                              cur.dueAmount += b.dueAmount;
-                            }
-                            byStu.set(b.studentId, cur);
-                          }
-                          const allStu = Array.from(byStu.values());
-                          const cleared = allStu.filter((s) => s.dueAmount === 0).slice(0, 24);
-                          const pending = allStu
-                            .filter((s) => s.dueAmount > 0)
-                            .sort((a, b) => b.dueAmount - a.dueAmount)
-                            .slice(0, 28);
-
-                          const totalRows = Math.max(1, cleared.length) + Math.max(1, pending.length);
-                          const HD_SCALE = 2.5;
-                          const logicalW = 1140;
-                          const logicalH = 380 + totalRows * 42;
-                          const canvas = document.createElement("canvas");
-                          canvas.width = Math.round(logicalW * HD_SCALE);
-                          canvas.height = Math.round(logicalH * HD_SCALE);
-                          const ctx = canvas.getContext("2d");
-                          if (!ctx) return;
-                          ctx.scale(HD_SCALE, HD_SCALE);
-                          ctx.imageSmoothingEnabled = true;
-                          ctx.imageSmoothingQuality = "high";
-
-                          ctx.fillStyle = "#FAF8F4";
-                          ctx.fillRect(0, 0, logicalW, logicalH);
-
-                          // Royal Navy & Gold Outer Double Border
-                          ctx.strokeStyle = "#0F2942";
-                          ctx.lineWidth = 6;
-                          ctx.strokeRect(20, 20, logicalW - 40, logicalH - 40);
-                          ctx.strokeStyle = "#D97706";
-                          ctx.lineWidth = 2;
-                          ctx.strokeRect(30, 30, logicalW - 60, logicalH - 60);
-
-                          // Royal Header Banner
-                          ctx.fillStyle = "#0F2942";
-                          ctx.fillRect(30, 30, logicalW - 60, 150);
-
-                          try {
-                            const logo = new Image();
-                            logo.crossOrigin = "anonymous";
-                            await new Promise<void>((res, rej) => {
-                              logo.onload = () => res();
-                              logo.onerror = () => rej();
-                              logo.src = "/emphss-crest-v3.png?v=5";
-                            });
-                            ctx.drawImage(logo, 58, 44, 120, 120);
-                          } catch {
-                            // ignore logo error
-                          }
-
-                          ctx.fillStyle = "#FCD34D";
-                          ctx.font = "bold 24px Georgia, serif";
-                          ctx.textAlign = "center";
-                          ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI", 625, 82);
-                          ctx.fillStyle = "#FFFFFF";
-                          ctx.font = "bold 18px Arial, sans-serif";
-                          ctx.fillText("Official Class Fee Status List", 625, 116);
-                          ctx.fillStyle = "#CBD5E1";
-                          ctx.font = "600 15px Arial, sans-serif";
-                          ctx.fillText(
-                            `Class: ${summaryClassFilter === "ALL" ? "All Classes" : `Class ${summaryClassFilter}`}   •   Date: ${formatDateDMY(new Date())}`,
-                            625,
-                            148
-                          );
-
-                          let y = 224;
-                          ctx.textAlign = "left";
-                          ctx.fillStyle = "#047857";
-                          ctx.font = "bold 19px Arial, sans-serif";
-                          ctx.fillText(`SECTION 1: FEE CLEARED / UP-TO-DATE (${cleared.length})`, 54, y);
-                          y += 30;
-                          ctx.font = "bold 15px Arial, sans-serif";
-                          if (cleared.length === 0) {
-                            ctx.fillStyle = "#64748B";
-                            ctx.fillText("No students in this list yet.", 64, y);
-                            y += 36;
-                          } else {
-                            for (const s of cleared) {
-                              ctx.fillStyle = "#ECFDF5";
-                              ctx.fillRect(54, y - 20, logicalW - 108, 34);
-                              ctx.strokeStyle = "#6EE7B7";
-                              ctx.lineWidth = 1;
-                              ctx.strokeRect(54, y - 20, logicalW - 108, 34);
-                              ctx.fillStyle = "#0F2942";
-                              ctx.fillText(
-                                `${s.name}${s.fatherName ? ` (${s.relationLabel} ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
-                                68,
-                                y + 3
-                              );
-                              ctx.textAlign = "right";
-                              ctx.fillStyle = "#047857";
-                              ctx.fillText(`Paid upto ${s.paidUpto} ✓`, logicalW - 68, y + 3);
-                              ctx.textAlign = "left";
-                              y += 40;
-                            }
-                          }
-
-                          y += 24;
-                          ctx.fillStyle = "#BE123C";
-                          ctx.font = "bold 19px Arial, sans-serif";
-                          ctx.fillText(`SECTION 2: PENDING FEE — PLEASE VISIT FEE OFFICE (${pending.length})`, 54, y);
-                          y += 30;
-                          ctx.font = "bold 15px Arial, sans-serif";
-                          if (pending.length === 0) {
-                            ctx.fillStyle = "#047857";
-                            ctx.fillText("All students cleared!", 64, y);
-                          } else {
-                            for (const s of pending) {
-                              ctx.fillStyle = "#FFF1F2";
-                              ctx.fillRect(54, y - 20, logicalW - 108, 34);
-                              ctx.strokeStyle = "#FDA4AF";
-                              ctx.lineWidth = 1;
-                              ctx.strokeRect(54, y - 20, logicalW - 108, 34);
-                              ctx.fillStyle = "#0F2942";
-                              ctx.fillText(
-                                `${s.name}${s.fatherName ? ` (${s.relationLabel} ${s.fatherName})` : ""}  •  ${s.className}  •  ${s.refId}`,
-                                68,
-                                y + 3
-                              );
-                              ctx.textAlign = "right";
-                              ctx.fillStyle = "#BE123C";
-                              ctx.fillText(
-                                `Paid upto ${s.paidUpto}  •  ${s.dueMonths} mo(s) due`,
-                                logicalW - 68,
-                                y + 3
-                              );
-                              ctx.textAlign = "left";
-                              y += 40;
-                            }
-                          }
-
-                          const url = canvas.toDataURL("image/png", 1.0);
-                          const a = document.createElement("a");
-                          a.href = url;
-                          a.download = `EMPHSS-Fee-Status-${summaryClassFilter}.png`;
-                          a.click();
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-extrabold text-[#0F2942] hover:bg-slate-100"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        <span>Download Class List</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {pendingList.length === 0 ? (
-                    <p className="text-xs text-emerald-700 font-bold py-3">
-                      All fees are cleared! No pending students.
-                    </p>
-                  ) : (
-                    <div className="divide-y divide-slate-100">
-                      {pendingList.map((p) => {
-                        const waText = encodeURIComponent(
-                          `EMPHSS Bawli — Fee Reminder: ₹${p.dueAmount.toLocaleString(
-                            "en-IN"
-                          )} is pending for ${p.name} (${p.className}, ID: ${
-                            p.refId
-                          }). Please visit the School Fee Office to clear pending dues on time.`
-                        );
-                        return (
-                          <div
-                            key={p.studentId}
-                            className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
-                          >
-                            <div>
-                              <p className="font-extrabold text-[#0F2942]">
-                                {p.name}{" "}
-                                <span className="font-semibold text-slate-500">
-                                  ({p.className} • {p.refId})
-                                </span>
-                              </p>
-                              <p className="text-[11px] font-bold text-rose-700">
-                                Pending: {fmt(p.dueAmount)} ({p.dueCount} month/bill)
-                              </p>
-                            </div>
-                            {actor.canWrite && (
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  disabled={reminderBusy !== null}
-                                  onClick={() => void sendReminder(p.studentId)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-bold text-amber-300 hover:bg-[#163B5E] disabled:opacity-50"
-                                >
-                                  <Send className="h-3 w-3" />
-                                  <span>
-                                    {reminderBusy === p.studentId ? "..." : "Remind"}
-                                  </span>
-                                </button>
-                                <a
-                                  href={`https://wa.me/?text=${waText}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
-                                >
-                                  WhatsApp
-                                </a>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
+          {/* TAB: REPORTS (Class Fee List + Download Class Fee List Photo + Concessions Register) */}
+          {activeTab === "summary" && (
+            <FeeReportsPanel
+              students={setupStudents}
+              bills={bills}
+              feeSession={feeSession}
+              sessionMonths={sessionMonths}
+              canWrite={actor.canWrite}
+              onSendReminder={sendReminder}
+              reminderBusy={reminderBusy}
+            />
+          )}
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">

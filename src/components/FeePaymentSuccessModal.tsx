@@ -4,8 +4,10 @@ import { useEffect } from "react";
 import { Download, Sparkles, X } from "lucide-react";
 import { formatDateDMY } from "@/lib/constants";
 import {
+  downloadFamilyFeeReceiptPng,
   downloadFeeReceiptPng,
   formatFeeReceiptMonth,
+  type FamilyFeeReceiptPayload,
   type FeeReceiptImagePayload,
 } from "@/lib/fee-receipt-image";
 
@@ -22,6 +24,7 @@ export interface FeeSuccessModalData {
   paymentDate: string;
   receiptNo?: string;
   receiptPayload?: FeeReceiptImagePayload | null;
+  familyReceiptPayload?: FamilyFeeReceiptPayload | null;
 }
 
 function fmtInr(n: number): string {
@@ -176,15 +179,29 @@ export function FeePaymentSuccessModal({
 
           {/* Action Buttons */}
           <div className="mt-4 flex flex-col gap-2">
-            {data.receiptPayload && data.amount > 0 && (
+            {data.familyReceiptPayload && data.amount > 0 ? (
               <button
                 type="button"
-                onClick={() => void downloadFeeReceiptPng(data.receiptPayload!)}
+                onClick={() =>
+                  void downloadFamilyFeeReceiptPng(data.familyReceiptPayload!)
+                }
                 className="inline-flex h-10.5 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 text-xs font-extrabold text-emerald-900 transition hover:bg-emerald-100"
               >
                 <Download className="h-4 w-4" />
-                <span>Download Receipt Image (PNG)</span>
+                <span>Download Combined Family Receipt (PNG)</span>
               </button>
+            ) : (
+              data.receiptPayload &&
+              data.amount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void downloadFeeReceiptPng(data.receiptPayload!)}
+                  className="inline-flex h-10.5 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 text-xs font-extrabold text-emerald-900 transition hover:bg-emerald-100"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>Download Receipt Image (PNG)</span>
+                </button>
+              )
             )}
             <button
               type="button"
