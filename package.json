@@ -2,6 +2,14 @@
   "name": "emphss-portal",
   "version": "0.1.0",
   "private": true,
+  "browserslist": [
+    "chrome >= 75",
+    "android >= 75",
+    "safari >= 13",
+    "ios_saf >= 13",
+    "firefox >= 78",
+    "edge >= 79"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
@@ -19,7 +27,9 @@
     "web-push": "^4.0.0"
   },
   "devDependencies": {
+    "@csstools/postcss-cascade-layers": "^6.0.2",
     "@prisma/client": "^6.19.3",
+    "@tailwindcss/postcss": "^4.3.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
@@ -29,6 +39,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "jsqr": "1.4.0",
+    "postcss-preset-env": "^11.6.3",
     "prisma": "^6.19.3",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
