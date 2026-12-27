@@ -3,6 +3,10 @@ import test from "node:test";
 import { verifySameOrigin } from "../src/lib/csrf.ts";
 import { checkMemoryRateLimit, resetRateLimit } from "../src/lib/rate-limit.ts";
 import { isAllowedMediaKey } from "../src/lib/r2-storage.ts";
+import {
+  isStrictMotherNameMatch,
+  normalizeDob,
+} from "../src/lib/student-auth-match.ts";
 
 function fakeReq(headersObj) {
   return new Request("https://emphss.in/api/test", {
@@ -84,4 +88,33 @@ test("isAllowedMediaKey strictly blocks path traversal and disallowed folders/ex
   assert.equal(isAllowedMediaKey("students/shell.php"), false);
   assert.equal(isAllowedMediaKey("private/dump.sql"), false);
   assert.equal(isAllowedMediaKey("students/a/b/c.jpg"), false);
+});
+
+test("isStrictMotherNameMatch rejects partial/first-word/surname-dropped/fuzzy guesses and accepts exact full name only", () => {
+  // Exact full name (case & extra whitespace normalized) -> ALLOWED
+  assert.equal(
+    isStrictMotherNameMatch("RIFAT NAAZ BEGUM", "Rifat Naaz Begum"),
+    true
+  );
+  assert.equal(
+    isStrictMotherNameMatch("RIFAT NAAZ BEGUM", "  rifat   naaz  begum "),
+    true
+  );
+  assert.equal(
+    isStrictMotherNameMatch("NAZIA KOUSER", "nazia kouser"),
+    true
+  );
+
+  // Partial first-word, missing surname, wrong order, or typos -> STRICTLY REJECTED
+  assert.equal(isStrictMotherNameMatch("RIFAT NAAZ BEGUM", "Rifat"), false);
+  assert.equal(isStrictMotherNameMatch("RIFAT NAAZ BEGUM", "Rifat Naaz"), false);
+  assert.equal(isStrictMotherNameMatch("RIFAT NAAZ BEGUM", "Rifat Begum"), false);
+  assert.equal(isStrictMotherNameMatch("RIFAT NAAZ BEGUM", "Rifat Naaz Begam"), false);
+  assert.equal(isStrictMotherNameMatch("NAZIA KOUSER", "Nazia"), false);
+  assert.equal(isStrictMotherNameMatch("SHAZIA", "SHAZI"), false);
+  assert.equal(isStrictMotherNameMatch("SHAZIA", ""), false);
+
+  // DOB format normalization stays consistent
+  assert.equal(normalizeDob("9-12-2010"), "2010-12-09");
+  assert.equal(normalizeDob("2010-12-09"), "2010-12-09");
 });

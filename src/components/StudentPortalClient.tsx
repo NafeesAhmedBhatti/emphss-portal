@@ -1514,7 +1514,7 @@ export function StudentPortalClient({
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Mother&apos;s Name *
+              Mother&apos;s Full Name *
             </label>
             <input
               type="text"
@@ -1524,7 +1524,7 @@ export function StudentPortalClient({
               value={motherName}
               onChange={(e) => setMotherName(e.target.value)}
               onBlur={() => setMotherName((m) => m.toUpperCase())}
-              placeholder="Registered mother's name"
+              placeholder="Enter mother's full name as registered"
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase text-slate-900 outline-none placeholder:normal-case focus:border-[#0F2942]"
             />
           </div>
