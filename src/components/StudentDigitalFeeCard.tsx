@@ -192,8 +192,8 @@ export function StudentDigitalFeeCard({
   const adm = data.admissionFee;
 
   return (
-    <div className="space-y-4">
-      {(data.availableSessions?.length??0)>1 && <div className="ml-auto max-w-56">
+    <div className="space-y-4 print:space-y-2 print:[&>div.rounded-3xl]:p-3">
+      {(data.availableSessions?.length??0)>1 && <div className="no-print ml-auto max-w-56">
         <CustomSelect ariaLabel="Fee card session" value={data.student.academicYear} onChange={setYear}
           options={data.availableSessions!.map(value=>({value,label:"Session "+value}))} />
       </div>}
@@ -317,8 +317,8 @@ export function StudentDigitalFeeCard({
           </span>
         </div>
 
-        <div className="mt-3 overflow-x-auto rounded-2xl border border-slate-200">
-          <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+        <div className="mt-3 overflow-x-auto rounded-2xl border border-slate-200 print:overflow-visible">
+          <table className="w-full min-w-[540px] border-collapse text-left text-xs print:min-w-0 print:[&_tr]:break-inside-avoid print:[&_td]:py-1.5 print:[&_td]:px-1.5 print:[&_th]:px-1.5">
             <thead>
               <tr className="bg-[#0F2942] text-[11px] font-extrabold text-amber-300 uppercase">
                 <th className="px-3 py-2.5">Month</th>
@@ -405,7 +405,7 @@ export function StudentDigitalFeeCard({
           <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
             Payments and concessions
           </h3>
-          <div className="mt-3 space-y-2 text-xs">
+          <div className="mt-3 space-y-2 text-xs print:[&>div]:break-inside-avoid print:[&>div]:p-2">
             {data.bills
               .filter((b) => (b.concessionAmount || 0) > 0)
               .map((b) => (
@@ -459,7 +459,7 @@ export function StudentDigitalFeeCard({
                       reversalReason: r.reversalReason,
                     })
                   }
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-3 py-1.5 font-bold text-amber-300"
+                  className="no-print inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-3 py-1.5 font-bold text-amber-300"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Receipt</span>
