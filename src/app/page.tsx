@@ -274,7 +274,7 @@ export default async function HomePage() {
                           </span>
                         </div>
                         <div className="mt-3.5 flex items-baseline gap-1.5">
-                          <span className="font-heading text-[11px] font-extrabold text-amber-600">
+                          <span className="font-heading text-[11px] font-extrabold text-amber-800">
                             {pillar.step}
                           </span>
                           <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-[15px]">
@@ -405,7 +405,7 @@ export default async function HomePage() {
                             {notice.isPinned && <Pin className="h-3 w-3" />}
                             Official Notice
                           </span>
-                          <span className="text-xs font-medium text-slate-400">
+                          <span className="text-xs font-medium text-slate-600">
                             {new Date(notice.createdAt)
                               .toLocaleDateString("en-GB", {
                                 day: "2-digit",

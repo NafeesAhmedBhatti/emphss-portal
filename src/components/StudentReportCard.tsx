@@ -1647,7 +1647,7 @@ export function StudentReportCard({
       resultStatus: "IN PROGRESS",
       updatedAt: new Date().toISOString(),
     };
-  }, [exams, selectedExamCode, session, defaultSubjects]);
+  }, [exams, selectedExamCode, session, defaultSubjects, examTabs]);
 
   const qrSvgDataUrl = useMemo(() => {
     if (!student || activeExam.enteredCount === 0) return "";
@@ -1714,9 +1714,6 @@ export function StudentReportCard({
 
   const isResultVisible =
     (activeExam.isPublished || isStaffViewer) && activeExam.enteredCount > 0;
-  const passPerSub =
-    activeExam.passMarksPerSubject ??
-    Math.ceil((activeExam.maxMarksPerSubject || 50) * 0.33);
 
   return (
     <div className="space-y-4">

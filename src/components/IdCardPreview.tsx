@@ -1534,22 +1534,25 @@ export function IdCardPreview({
   const isTeacher = card.type === "teacher";
 
   useEffect(() => {
-    if (!showReadyStatusPanel || isTeacher || !card.idNumber || typeof window === "undefined") {
-      setShowOnceReadyPanel(false);
-      return;
-    }
-    const key = `emphss_id_ready_panel_seen_${card.idNumber.toUpperCase()}`;
-    try {
-      if (window.localStorage.getItem(key) === "1") {
+    const frame = requestAnimationFrame(() => {
+      if (!showReadyStatusPanel || isTeacher || !card.idNumber || typeof window === "undefined") {
         setShowOnceReadyPanel(false);
         return;
       }
-      // Show strictly ONCE per approved student ID, then never repeat on future visits.
-      window.localStorage.setItem(key, "1");
-      setShowOnceReadyPanel(true);
-    } catch {
-      setShowOnceReadyPanel(false);
-    }
+      const key = `emphss_id_ready_panel_seen_${card.idNumber.toUpperCase()}`;
+      try {
+        if (window.localStorage.getItem(key) === "1") {
+          setShowOnceReadyPanel(false);
+          return;
+        }
+        // Show strictly ONCE per approved student ID, then never repeat on future visits.
+        window.localStorage.setItem(key, "1");
+        setShowOnceReadyPanel(true);
+      } catch {
+        setShowOnceReadyPanel(false);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [showReadyStatusPanel, isTeacher, card.idNumber]);
   const teacherDetails = useMemo(
     () => (isTeacher ? extractTeacherDetails(card) : null),
@@ -1950,26 +1953,27 @@ export function IdCardPreview({
                     </h4>
                   </div>
 
-                  <dl className="divide-y divide-slate-100 text-sm sm:mt-1">
-                    <div className="flex flex-col justify-between gap-0.5 py-2 sm:flex-row sm:items-baseline sm:gap-4 sm:py-2.5">
-                      <dt className="shrink-0 text-xs font-semibold text-slate-500 sm:w-32">
-                        Father&apos;s Name
-                      </dt>
-                      <dd className="text-[15px] leading-snug font-extrabold text-[#0B192C] sm:flex-1 sm:text-base">
-                        {studentDetails?.fatherName}
-                      </dd>
-                    </div>
+                  <div className="divide-y divide-slate-100 text-sm sm:mt-1">
+                    <dl className="divide-y divide-slate-100">
+                      <div className="flex flex-col justify-between gap-0.5 py-2 sm:flex-row sm:items-baseline sm:gap-4 sm:py-2.5">
+                        <dt className="shrink-0 text-xs font-semibold text-slate-500 sm:w-32">
+                          Father&apos;s Name
+                        </dt>
+                        <dd className="text-[15px] leading-snug font-extrabold text-[#0B192C] sm:flex-1 sm:text-base">
+                          {studentDetails?.fatherName}
+                        </dd>
+                      </div>
 
-                    <div className="flex flex-col justify-between gap-0.5 py-2 sm:flex-row sm:items-baseline sm:gap-4 sm:py-2.5">
-                      <dt className="shrink-0 text-xs font-semibold text-slate-500 sm:w-32">
-                        Mother&apos;s Name
-                      </dt>
-                      <dd className="text-[15px] leading-snug font-extrabold text-[#0B192C] sm:flex-1 sm:text-base">
-                        {studentDetails?.motherName}
-                      </dd>
-                    </div>
-
-                    <div className="grid grid-cols-2 divide-x divide-slate-100 py-2.5">
+                      <div className="flex flex-col justify-between gap-0.5 py-2 sm:flex-row sm:items-baseline sm:gap-4 sm:py-2.5">
+                        <dt className="shrink-0 text-xs font-semibold text-slate-500 sm:w-32">
+                          Mother&apos;s Name
+                        </dt>
+                        <dd className="text-[15px] leading-snug font-extrabold text-[#0B192C] sm:flex-1 sm:text-base">
+                          {studentDetails?.motherName}
+                        </dd>
+                      </div>
+                    </dl>
+                    <dl className="grid grid-cols-2 divide-x divide-slate-100 py-2.5">
                       <div className="pr-3">
                         <dt className="text-[10.5px] font-extrabold tracking-wide text-slate-500 uppercase">
                           Date of Birth
@@ -1986,9 +1990,9 @@ export function IdCardPreview({
                           {studentDetails?.mobile}
                         </dd>
                       </div>
-                    </div>
+                    </dl>
 
-                    <div className="grid grid-cols-1 gap-2 pt-2.5 sm:grid-cols-3 sm:divide-x sm:divide-slate-100 sm:gap-0">
+                    <dl className="grid grid-cols-1 gap-2 pt-2.5 sm:grid-cols-3 sm:divide-x sm:divide-slate-100 sm:gap-0">
                       <div className="sm:col-span-2 sm:pr-3">
                         <dt className="text-[10.5px] font-extrabold tracking-wide text-slate-500 uppercase">
                           Address
@@ -2005,8 +2009,8 @@ export function IdCardPreview({
                           {studentDetails?.transport}
                         </dd>
                       </div>
-                    </div>
-                  </dl>
+                    </dl>
+                  </div>
                 </div>
               </div>
             </div>

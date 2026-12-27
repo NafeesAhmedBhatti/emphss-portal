@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
-import { CLASS_ORDER, getCurrentAcademicSession } from "@/lib/constants";
+import { CLASS_ORDER, getCurrentAcademicSession, sessionOfMonth, getSessionMonths } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import {
   getAuthorizedTeacher,
@@ -19,6 +19,11 @@ import {
   validateWeeklyTestMark,
   type WeeklyTestActor,
 } from "@/lib/weekly-tests";
+
+function sessionDates(session: string) {
+  const [start] = getSessionMonths(session);
+  return { gte: start.ym + "-01", lt: (Number(start.ym.slice(0, 4)) + 1) + "-03-01" };
+}
 
 function cleanText(v: unknown, maxLen: number): string {
   return typeof v === "string" ? v.trim().slice(0, maxLen) : "";
@@ -81,6 +86,7 @@ export async function GET(request: Request) {
         weeklyTest: {
           session: activeSession,
           className: student.currentClass,
+          testDate: sessionDates(activeSession),
         },
       },
       include: {
@@ -212,6 +218,7 @@ export async function GET(request: Request) {
       where: {
         session: activeSession,
         className: selectedClass,
+        testDate: sessionDates(activeSession),
       },
       include: {
         marks: {
@@ -344,6 +351,9 @@ export async function POST(request: Request) {
 
     const activeSession = await getActiveSession();
     const monthKey = testDate.slice(0, 7);
+    if (sessionOfMonth(monthKey) !== activeSession) {
+      return privateJson({ error: "Select a date within session " + activeSession + " (March to February)." }, { status: 400 });
+    }
 
     const formTeacherClass =
       authz.teacher?.formTeacherClass && authz.teacher.formTeacherClass !== "None"
@@ -365,6 +375,9 @@ export async function POST(request: Request) {
     const existingById = editId
       ? await prisma.weeklyTest.findUnique({ where: { id: editId } })
       : null;
+    if (editId && (!existingById || existingById.session !== activeSession || existingById.className !== className)) {
+      return privateJson({ error: "This test is not in the selected class and session." }, { status: 409 });
+    }
     const existingByKey = await prisma.weeklyTest.findUnique({
       where: {
         session_className_subject_testDate: {

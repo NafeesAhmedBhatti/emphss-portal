@@ -1,3 +1,4 @@
+import { publicPortrait } from "@/lib/r2-storage";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -158,7 +159,7 @@ export default async function VerifyTeacherPage({
                       {verified.publicCard.photoData ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={verified.publicCard.photoData}
+                          src={publicPortrait(verified.publicCard.photoData) ?? undefined}
                           alt={verified.publicCard.fullName}
                           className="h-full w-full object-cover object-top"
                         />

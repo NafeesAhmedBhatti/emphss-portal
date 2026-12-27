@@ -22,11 +22,6 @@ function normalizeDob(raw: string): string {
   return s;
 }
 
-function normalizeMobile(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  return digits.length >= 10 ? digits.slice(-10) : digits;
-}
-
 function normalizeReferenceId(raw: string): string {
   const cleaned = raw.trim().toUpperCase().replace(/\s+/g, "");
   if (!cleaned) return "";

@@ -1082,11 +1082,11 @@ export function TeacherPortalClient({
         address: form.address.trim(),
         mobileNumber: form.mobileNumber.replace(/\D/g, ""),
         qualification: form.qualification.trim(),
-        classesTaught: effectiveClasses,
+        classesTaught: role !== "admin" && editingId ? undefined : effectiveClasses,
         teaching: mapping?.rows.filter(r=>form.selectedClasses.some(c=>c===r.className || r.className.startsWith(c+" ("))),
         teachingSession: mapping?.session,
-        formTeacherClass: form.formTeacherClass,
-        subjects: effectiveSubjects,
+        formTeacherClass: role !== "admin" && editingId ? undefined : form.formTeacherClass,
+        subjects: role !== "admin" && editingId ? undefined : effectiveSubjects,
         roleSummary: effectiveRole,
         photoData: form.photoData,
         ...(form.pin.trim() ? { pin: form.pin.trim() } : {}),
@@ -2115,7 +2115,7 @@ export function TeacherPortalClient({
 
         {/* Compact Grouped Mobile Drawer Menu (Zero Duplicates, Strictly Role-Scoped!) */}
         {mobileMenuOpen && (
-          <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-[#0B2034] px-3.5 py-3 shadow-2xl md:hidden">
+          <div className="max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-[#0B2034] px-3.5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl md:hidden">
             <div className="space-y-3">
               {/* Group 1: School & Office (Only for Principal, Record Section, Fee Section) */}
               {(canAccessSchoolMonitor || canMonitorFinance) && (
@@ -2596,7 +2596,7 @@ export function TeacherPortalClient({
                     setMobileMenuOpen(false);
                     handleLogout();
                   }}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/25"
+                  className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-2 text-xs font-bold text-amber-200 transition-colors hover:bg-amber-400/25"
                 >
                   <LogOut className="h-3.5 w-3.5 text-amber-300" />
                   Sign Out
@@ -3456,7 +3456,17 @@ export function TeacherPortalClient({
                   )}
                 </div>
 
-                {/* 2. Form Teacher Of (100% Optional) */}
+                {role !== "admin" && (
+                  <div className="rounded-xl border border-slate-200 p-4 text-sm sm:col-span-2">
+                    <p className="font-bold">School assignments</p>
+                    <p>Form class: {form.formTeacherClass || "None"}</p>
+                    <p>Classes: {form.selectedClasses.join(", ") || "Awaiting timetable"}</p>
+                    {editingId && <p>Subjects: {form.subjects}</p>}
+                    <p className="mt-2 text-xs text-slate-600">Ask admin to change assignments. Update scheduling preferences in My teaching subjects.</p>
+                  </div>
+                )}
+                {role === "admin" && <>
+                {/* Form class and school-assigned classes */}
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Form Teacher Of (Optional)
@@ -3477,7 +3487,7 @@ export function TeacherPortalClient({
                         value: cls,
                         label: `Form Teacher — Class ${cls}`,
                         badge:
-                          cls === "2nd" || cls === "3rd"
+                          ["UKG", "2nd", "3rd", "4th"].includes(cls)
                             ? "Sec A / B"
                             : cls === "11th" || cls === "12th"
                             ? "Arts / Medical"
@@ -3486,7 +3496,7 @@ export function TeacherPortalClient({
                     ]}
                     onChange={(base) => {
                       let nextFull = "None";
-                      if (base === "2nd" || base === "3rd") {
+                      if (["UKG", "2nd", "3rd"].includes(base)) {
                         nextFull = formatFullClassName(base, "Section A");
                       } else if (base === "11th" || base === "12th") {
                         nextFull = formatFullClassName(base, "Medical");
@@ -3505,11 +3515,7 @@ export function TeacherPortalClient({
                     }}
                   />
 
-                  {/* Compact Inline Section A / B selector when Teacher selects Class 2nd or 3rd */}
-                  {(parseClassSelection(form.formTeacherClass).baseClass ===
-                    "2nd" ||
-                    parseClassSelection(form.formTeacherClass).baseClass ===
-                      "3rd") && (
+                  {["UKG", "2nd", "3rd", "4th"].includes(parseClassSelection(form.formTeacherClass).baseClass) && (
                     <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
                       <span className="pl-2 text-xs font-bold text-slate-500">
                         Section:
@@ -3692,7 +3698,8 @@ export function TeacherPortalClient({
                   )}
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                </>}
+                {(role === "admin" || !editingId) && <div className="grid gap-3 sm:grid-cols-2">
                   {["Primary subject","Secondary subject"].map((label,i)=>{
                     const list=form.subjects.split(",").map(x=>x.trim().toUpperCase());
                     const choices=[...new Set([...TEACHER_SUBJECT_SUGGESTIONS.map(s=>s.toUpperCase()),...list.filter(Boolean)])];
@@ -3705,7 +3712,7 @@ export function TeacherPortalClient({
                   <p className="text-xs text-slate-600 sm:col-span-2">
                     Your <strong>Primary Subject</strong> appears officially on your VIP Faculty ID Card (e.g., <em>Computer Science Teacher</em>). {enabled(schoolSession)?"Confirm your classes in My teaching subjects on Home.":"The secondary subject helps with timetable planning."}
                   </p>
-                </div>
+                </div>}
                 <TeachingFields key={editingId || "new"} id={editingId} classes={form.selectedClasses} onChange={setMapping}/>
                 {!editingId && hasPendingPin ? (
                   <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
@@ -5063,6 +5070,7 @@ export function TeacherPortalClient({
       {/* Role-Specific Mobile Native Bottom Navigation Bar (Zero Double-Highlight, Zero Rush!) */}
       <nav
         aria-label="Teacher Mobile Navigation"
+        style={mobileMenuOpen ? { display: "none" } : undefined}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-1.5 pt-1.5 pb-2 shadow-[0_-4px_20px_rgba(15,41,66,0.08)] backdrop-blur-md md:hidden"
       >
         {(() => {

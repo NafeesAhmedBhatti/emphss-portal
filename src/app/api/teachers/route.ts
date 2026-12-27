@@ -112,6 +112,9 @@ export async function POST(request: Request) {
     return privateJson({ error: "Unauthorized access." }, { status: 401 });
   }
 
+  if (session.role === "teacher" && session.teacherId) {
+    return privateJson({ error: "Only admin can create another staff profile." }, { status: 403 });
+  }
   if (session.role !== "admin" && session.viaInvite !== true) {
     const settings = await prisma.schoolSettings.findUnique({
       where: { id: "main" },
@@ -309,9 +312,9 @@ export async function POST(request: Request) {
               address,
               mobileNumber,
               qualification,
-              classesTaught,
+              classesTaught: session.role === "admin" ? classesTaught : "Awaiting timetable",
               formTeacherClass:
-                formTeacherClass && formTeacherClass !== "None"
+                session.role === "admin" && formTeacherClass && formTeacherClass !== "None"
                   ? formTeacherClass
                   : null,
               subjects,
@@ -324,7 +327,7 @@ export async function POST(request: Request) {
             },
             select: SAFE_TEACHER_SELECT,
           });
-          await saveTeaching(tx, saved, body.teaching, body.teachingSession);
+          if (session.role === "admin") await saveTeaching(tx, saved, body.teaching, body.teachingSession);
           return saved;
         });
         break;

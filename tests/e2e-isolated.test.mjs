@@ -124,8 +124,8 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
       address: "TEST VILLAGE B",
       mobileNumber: "9000000002",
       qualification: "B.ED",
-      classesTaught: "2nd",
-      formTeacherClass: "2nd",
+      classesTaught: "2nd (Section A)",
+      formTeacherClass: "2nd (Section A)",
       subjects: "ENGLISH",
       roleSummary: "Class 2nd Form Teacher",
     }),
@@ -206,8 +206,25 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
       roleSummary: "Updated Bio",
     }),
   });
-  assert.equal(editSelfRes.status, 200);
-  const { teacher: updatedA } = await editSelfRes.json();
+  assert.equal(editSelfRes.status, 403);
+  const ownRes = await fetch(`${BASE_URL}/api/teachers/${teacherA.id}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: teacherACookie },
+    body: JSON.stringify({
+      fullName: "SYNTHETIC TEACHER A", fatherName: "FATHER A", motherName: "MOTHER A",
+      address: "TEST VILLAGE A", mobileNumber: "9000000001", qualification: "M.SC",
+      classesTaught: "1st, 2nd, 12th", formTeacherClass: "12th", subjects: "PHYSICS",
+    }),
+  });
+  assert.equal(ownRes.status, 403);
+  const profile = await fetch(`${BASE_URL}/api/teachers/${teacherA.id}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: teacherACookie },
+    body: JSON.stringify({
+      fullName: "SYNTHETIC TEACHER A", fatherName: "FATHER A", motherName: "MOTHER A",
+      address: "TEST VILLAGE A", mobileNumber: "9000000001", qualification: "M.SC",
+    }),
+  });
+  assert.equal(profile.status, 200);
+  const { teacher: updatedA } = await profile.json();
   assert.equal(updatedA.classesTaught, "1st");
   assert.equal(updatedA.formTeacherClass, "1st");
   assert.equal(updatedA.subjects, "MATH");
@@ -243,7 +260,7 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
 
   // 6. Parent consent & fake photo enforcement on student registration
   const baseStudentPayload = {
-    studentName: "TEST STUDENT ONE",
+    studentName: "TEST STUDENT ONE", rollNumber: 1,
     fatherName: "TEST FATHER",
     motherName: "TEST MOTHER",
     gender: "Male",
@@ -277,11 +294,15 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
   assert.equal(fakePhotoRes.status, 400);
 
   // 7. Valid registration + Pending ID card photoData withheld
-  const reg1Res = await fetch(`${BASE_URL}/api/students`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-real-ip": "10.10.2.3" },
-    body: JSON.stringify({ ...baseStudentPayload, parentConsent: true }),
-  });
+  const attempts = await Promise.all(["10.10.2.3", "10.10.2.33"].map(ip =>
+    fetch(`${BASE_URL}/api/students`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-real-ip": ip },
+      body: JSON.stringify({ ...baseStudentPayload, parentConsent: true }),
+    })
+  ));
+  assert.deepEqual(attempts.map(r => r.status).sort(), [201, 409]);
+  const reg1Res = attempts.find(r => r.status === 201);
   assert.equal(reg1Res.status, 201);
   const { student: stu1 } = await reg1Res.json();
   assert.equal(stu1.status, "Pending");
@@ -313,7 +334,7 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
       headers: { "Content-Type": "application/json", "x-real-ip": "10.10.2.5" },
       body: JSON.stringify({
         ...baseStudentPayload,
-        studentName: "TEST STUDENT TWO",
+        studentName: "TEST STUDENT TWO", rollNumber: 2,
         parentConsent: true,
       }),
     }),
@@ -322,7 +343,7 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
       headers: { "Content-Type": "application/json", "x-real-ip": "10.10.2.6" },
       body: JSON.stringify({
         ...baseStudentPayload,
-        studentName: "TEST STUDENT THREE",
+        studentName: "TEST STUDENT THREE", rollNumber: 3,
         parentConsent: true,
       }),
     }),
@@ -339,8 +360,8 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
     headers: { "Content-Type": "application/json", "x-real-ip": "10.10.2.7" },
     body: JSON.stringify({
       ...baseStudentPayload,
-      studentName: "TEST STUDENT FOUR",
-      currentClass: "2nd",
+      studentName: "TEST STUDENT FOUR", rollNumber: 4,
+      currentClass: "2nd (Section A)",
       parentConsent: true,
     }),
   });
@@ -352,7 +373,7 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
     headers: { "Content-Type": "application/json", "x-real-ip": "10.10.2.8" },
     body: JSON.stringify({
       ...baseStudentPayload,
-      studentName: "TEST STUDENT FIVE",
+      studentName: "TEST STUDENT FIVE", rollNumber: 5,
       parentConsent: true,
     }),
   });
@@ -363,7 +384,7 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
     headers: { "Content-Type": "application/json", "x-real-ip": "10.10.2.9" },
     body: JSON.stringify({
       ...baseStudentPayload,
-      studentName: "TEST STUDENT SIX",
+      studentName: "TEST STUDENT SIX", rollNumber: 6,
       parentConsent: true,
     }),
   });
@@ -433,7 +454,7 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
     method: "POST",
     headers: { "Content-Type": "application/json", Cookie: teacherACookie },
     body: JSON.stringify({
-      className: "2nd",
+      className: "2nd (Section A)",
       examName: "T1",
       subjects: ["English"],
       marks: {},
@@ -452,11 +473,32 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
     }),
   });
   assert.equal(arAuthClass.status, 200);
+  const submit = (path, cookie, body) => fetch(`${BASE_URL}/api/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify(body),
+  });
+  const invalidResult = await submit("teacher/award-roll", teacherACookie, {
+    className: "1st", examName: "T1", subjects: ["Math", "English"],
+    maxMarksPerSubject: 50, passMarksPerSubject: 20, publishAction: "publish",
+    marks: { [stu1.id]: { Math: "51", English: "42" } },
+  });
+  assert.equal(invalidResult.status, 400);
+  const invalidLeave = await submit("teacher-leaves", teacherACookie, {
+    fromDate: "2027-02-31", reason: "Impossible date",
+  });
+  assert.equal(invalidLeave.status, 400);
+  const wrongYear = await submit("weekly-tests", adminCookie, {
+    className: "1st", subject: "English", topic: "Reading", testDate: "2025-11-10",
+    maxMarks: 10, entries: [{ studentId: stu1.id, marksObtained: 8 }],
+  });
+  assert.equal(wrongYear.status, 400);
+  assert.match((await wrongYear.json()).error, /session/i);
 
   // Subject-only teacher (Teacher B assigned ENGLISH, classesTaught includes 1st via Admin update) cannot edit Math marks in 1st (403)
   await prisma.teacher.update({
     where: { id: teacherB.id },
-    data: { classesTaught: "1st, 2nd", formTeacherClass: "2nd", subjects: "ENGLISH" },
+    data: { classesTaught: "1st, 2nd (Section A)", formTeacherClass: "2nd (Section A)", subjects: "ENGLISH" },
   });
   const bindBRes = await fetch(`${BASE_URL}/api/auth/teacher-identity`, {
     method: "POST",
@@ -530,6 +572,38 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
     headers: { Cookie: teacherACookie },
   });
   assert.equal(revokedARes.status, 403);
+
+  // Pay All must serialize simultaneous clicks, even on an empty support roster.
+  const billingMonth = "2027-04";
+  const readPayroll = () => fetch(`${BASE_URL}/api/salary?month=${billingMonth}`, {
+    headers: { Cookie: adminCookie },
+  });
+  const supportCount = await prisma.supportStaff.count();
+  assert.equal((await readPayroll()).status, 200);
+  assert.equal(await prisma.supportStaff.count(), supportCount);
+  // Never settle any pre-existing salaries in a shared test environment.
+  assert.equal(await prisma.supportStaff.count({ where: { monthlySalary: { gt: 0 } } }), 0);
+  assert.equal(await prisma.teacherSalaryInvoice.count({ where: { billingMonth } }), 0);
+  assert.equal(await prisma.financeEntry.count({ where: { billingMonth } }), 0);
+  const setup = await submit("salary", adminCookie, {
+    action: "set_salary", teacherId: teacherB.id, monthlySalary: 18000,
+  });
+  assert.equal(setup.status, 200);
+  const pay = () => submit("salary", adminCookie, { action: "pay_all", billingMonth });
+  const outcomes = await Promise.all([pay(), pay()]);
+  assert.deepEqual(outcomes.map(r => r.status).sort(), [200, 400]);
+  const invoices = await prisma.teacherSalaryInvoice.findMany({ where: { billingMonth } });
+  const expenses = await prisma.financeEntry.findMany({ where: { billingMonth } });
+  assert.equal(invoices.length, 1);
+  assert.equal(expenses.length, 1);
+  assert.equal(invoices[0].status, "PAID");
+  assert.equal(invoices[0].financeEntryId, expenses[0].id);
+  assert.equal(expenses[0].amount, 18000);
+  await prisma.$transaction([
+    prisma.teacherSalaryInvoice.delete({ where: { id: invoices[0].id } }),
+    prisma.financeEntry.delete({ where: { id: expenses[0].id } }),
+    prisma.teacher.update({ where: { id: teacherB.id }, data: { monthlySalary: 0 } }),
+  ]);
 
   // 16. Distributed login rate limit (429 after 6 failed attempts)
   let got429 = false;

@@ -116,7 +116,8 @@ export function TenthStreamUpgradePanel({
   }, []);
 
   useEffect(() => {
-    loadTenthStudents();
+    const timer = window.setTimeout(() => void loadTenthStudents(), 0);
+    return () => window.clearTimeout(timer);
   }, [loadTenthStudents]);
 
   const counts = useMemo(() => {

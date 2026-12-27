@@ -86,13 +86,6 @@ export function RoyalDatePicker({
   } | null>(null);
 
   useEffect(() => {
-    if (open) {
-      setViewYear(parsed.y);
-      setViewMonth(parsed.m);
-    }
-  }, [open, parsed.y, parsed.m]);
-
-  useEffect(() => {
     if (!open) return;
     function onPointerDown(e: PointerEvent) {
       const target = e.target as Node;
@@ -205,7 +198,12 @@ export function RoyalDatePicker({
         disabled={disabled}
         aria-label={ariaLabel}
         aria-expanded={open}
-        onClick={() => !disabled && setOpen((p) => !p)}
+        onClick={() => {
+          if (disabled) return;
+          setViewYear(parsed.y);
+          setViewMonth(parsed.m);
+          setOpen(!open);
+        }}
         className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white text-left transition-all outline-none ${
           size === "sm" ? "h-10 px-3 text-xs" : "h-11 px-3.5 text-sm"
         } ${

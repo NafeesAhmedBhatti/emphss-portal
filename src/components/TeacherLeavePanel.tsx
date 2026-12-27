@@ -70,6 +70,7 @@ export function TeacherLeavePanel({
   initialSubTab?: "apply" | "approvals";
 }) {
   const [loading, setLoading] = useState(true);
+  const [canMonitor, setCanMonitor] = useState(false);
   const [canApprove, setCanApprove] = useState(mode === "admin");
   const [myLeaves, setMyLeaves] = useState<TeacherLeaveRecord[]>([]);
   const [allLeaves, setAllLeaves] = useState<TeacherLeaveRecord[]>([]);
@@ -111,6 +112,7 @@ export function TeacherLeavePanel({
       const res = await fetch("/api/teacher-leaves", { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
+      setCanMonitor(Boolean(data.canMonitor));
       setCanApprove(forceHideApprovals ? false : Boolean(data.canApprove));
       setMyLeaves(data.myLeaves || []);
       setAllLeaves(data.allLeaves || []);
@@ -132,7 +134,8 @@ export function TeacherLeavePanel({
   }
 
   useEffect(() => {
-    loadLeaves();
+    const timer = window.setTimeout(() => void loadLeaves(), 0);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -239,7 +242,7 @@ export function TeacherLeavePanel({
   return (
     <div className="space-y-4">
       {/* Sub-tabs when a Principal is logged into Teacher Portal */}
-      {mode === "teacher" && canApprove && (
+      {mode === "teacher" && (canApprove || canMonitor) && (
         <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
           <button
             type="button"
@@ -251,7 +254,7 @@ export function TeacherLeavePanel({
             }`}
           >
             <UserCheck className="h-4 w-4" />
-            <span>Principal Approvals</span>
+            <span>{canApprove ? "Principal Approvals" : "Staff leave"}</span>
             {pendingApprovalsCount > 0 && (
               <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
                 {pendingApprovalsCount}
@@ -440,7 +443,7 @@ export function TeacherLeavePanel({
       )}
 
       {/* Principal / Admin Leave Approvals — Executive Hero + Direct Filterable Queue in Admin Mode */}
-      {(mode === "admin" || (canApprove && activeSubTab === "approvals")) && (() => {
+      {(mode === "admin" || ((canApprove || canMonitor) && activeSubTab === "approvals")) && (() => {
         const approvedCount = allLeaves.filter((l) => l.status === "Approved").length;
         const rejectedCount = allLeaves.filter((l) => l.status === "Rejected").length;
         const displayedLeaves =
@@ -458,7 +461,7 @@ export function TeacherLeavePanel({
                     Faculty Leave Desk
                   </span>
                   <h1 className="font-heading mt-1.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
-                    Teacher Leave Approvals
+                    {canApprove ? "Teacher Leave Approvals" : "Staff leave · View only"}
                   </h1>
                   <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
                     Review, approve, or reject staff leave applications directly.
@@ -538,7 +541,7 @@ export function TeacherLeavePanel({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                  Teacher Leave Approvals
+                  {canApprove ? "Teacher Leave Approvals" : "Staff leave · View only"}
                 </h2>
                 {pendingApprovalsCount > 0 ? (
                   <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
@@ -551,7 +554,7 @@ export function TeacherLeavePanel({
                 )}
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                Tap to view, approve, or reject staff leave applications.
+                {canApprove ? "Tap to view, approve, or reject staff leave applications." : "View staff leave dates and status."}
               </p>
             </div>
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0F2942] transition-colors">
@@ -667,7 +670,7 @@ export function TeacherLeavePanel({
                         </div>
                       </div>
 
-                      {leave.status === "Pending" ? (
+                      {canApprove && leave.status === "Pending" ? (
                         <div className="mt-4 space-y-2.5 border-t border-slate-200/70 pt-3.5">
                           <input
                             type="text"

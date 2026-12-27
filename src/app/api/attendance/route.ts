@@ -870,18 +870,22 @@ export async function POST(request: Request) {
       const validStuMap = new Map(classStudents.map((s) => [s.id, s]));
       const prevStatusMap = new Map(prevDayRecords.map((r) => [r.studentId, r.status]));
 
-      // Build clean status map for every active student in class (defaulting to P if omitted)
+      // This endpoint replaces the full class register. Missing is never present.
       const submittedMap = new Map<string, { status: AttendanceStatus; remark: string }>();
       for (const item of rawEntries) {
-        if (!item || typeof item !== "object") continue;
-        const sid = typeof item.studentId === "string" ? item.studentId.trim() : "";
-        if (!validStuMap.has(sid)) continue;
-        const stRaw = typeof item.status === "string" ? item.status.trim().toUpperCase() : "P";
-        const status: AttendanceStatus =
-          stRaw === "A" ? "A" : stRaw === "L" ? "L" : "P";
+        const sid = typeof item?.studentId === "string" ? item.studentId.trim() : "";
+        const status = typeof item?.status === "string" ? item.status.trim().toUpperCase() : "";
+        if (!validStuMap.has(sid) || submittedMap.has(sid) ||
+            (status !== "A" && status !== "L" && status !== "P")) {
+          return privateJson({ error: "Invalid or repeated attendance entry. Refresh the class register." }, { status: 400 });
+        }
         const remark =
           typeof item.remark === "string" ? item.remark.trim().slice(0, 120) : "";
         submittedMap.set(sid, { status, remark });
+      }
+
+      if (submittedMap.size !== classStudents.length) {
+        return privateJson({ error: "Incomplete attendance. Refresh and mark every student before saving." }, { status: 400 });
       }
 
       let presentCount = 0;
@@ -896,7 +900,7 @@ export async function POST(request: Request) {
 
       const txOps = [];
       for (const stu of classStudents) {
-        const chosen = submittedMap.get(stu.id) || { status: "P" as const, remark: "" };
+        const chosen = submittedMap.get(stu.id)!;
         const prevStatus = prevStatusMap.get(stu.id);
         if (chosen.status === "P") presentCount += 1;
         else if (chosen.status === "A") absentCount += 1;

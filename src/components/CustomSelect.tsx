@@ -65,10 +65,7 @@ export function CustomSelect({
   const isPlaceholder = !selectedOption || selectedOption.value === "";
 
   useEffect(() => {
-    if (!open) {
-      setFilterText("");
-      return;
-    }
+    if (!open) return;
 
     function handleOutside(e: PointerEvent) {
       const target = e.target as Node;
@@ -235,7 +232,7 @@ export function CustomSelect({
         aria-label={ariaLabel || placeholder}
         aria-expanded={open}
         aria-haspopup="listbox"
-        onClick={() => !disabled && setOpen((prev) => !prev)}
+        onClick={() => { if (!disabled) { setFilterText(""); setOpen(prev => !prev); } }}
         className={`flex w-full min-w-0 items-center justify-between gap-1.5 rounded-xl border bg-white text-left transition-all duration-150 outline-none sm:gap-2 ${triggerPadding} ${
           open
             ? "border-[#0F2942] shadow-sm ring-2 ring-[#0F2942]/15"

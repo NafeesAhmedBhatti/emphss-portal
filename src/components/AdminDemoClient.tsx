@@ -2,35 +2,25 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowUpRight,
-  Award,
   Bell,
-  Bus,
   CalendarCheck2,
   Check,
   CheckCircle2,
   ChevronRight,
   ClipboardList,
   Command,
-  CreditCard,
   Download,
-  FileCheck2,
-  Filter,
   LayoutDashboard,
   type LucideIcon,
   Menu,
   Plus,
   Search,
-  Send,
-  ShieldCheck,
   Sparkles,
   TrendingUp,
   UserCheck,
   UserPlus,
   Users,
-  Wallet,
   X,
-  XCircle,
 } from "lucide-react";
 
 type DemoSection =

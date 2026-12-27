@@ -63,7 +63,20 @@ export async function PATCH(
       if (body.roleSummary !== undefined && cleanText(body.roleSummary) !== authz.teacher.roleSummary) {
         return privateJson({ error: "Only the school admin can change staff roles." }, { status: 403 });
       }
-      body.roleSummary = authz.teacher.roleSummary;
+      const assigned = authz.teacher;
+      const sameList = (a: unknown, b: string) => {
+        const normalize = (v: string) => v.split(",").map(x => x.trim().toUpperCase()).filter(Boolean).sort().join(",");
+        return normalize(cleanText(a)) === normalize(b);
+      };
+      if ((body.classesTaught !== undefined && !sameList(body.classesTaught, assigned.classesTaught)) ||
+          (body.formTeacherClass !== undefined && (cleanText(body.formTeacherClass) || "None") !== (assigned.formTeacherClass || "None")) ||
+          (body.subjects !== undefined && !sameList(body.subjects, assigned.subjects))) {
+        return privateJson({ error: "Ask admin to change assigned classes and subjects. Timetable preferences are separate." }, { status: 403 });
+      }
+      body.roleSummary = assigned.roleSummary;
+      body.classesTaught = assigned.classesTaught;
+      body.formTeacherClass = assigned.formTeacherClass;
+      body.subjects = assigned.subjects;
     }
 
     // Admin-only action: directly set or change a teacher's Personal PIN
@@ -188,6 +201,12 @@ export async function PATCH(
       ...(session.role === "admin" ? { roleSummary } : {}),
     };
 
+    // Never overwrite a concurrent admin assignment with stale profile data.
+    if (session.role !== "admin") {
+      delete data.classesTaught;
+      delete data.formTeacherClass;
+      delete data.subjects;
+    }
     if (session.role === "admin" && typeof body.isActive === "boolean") {
       data.isActive = body.isActive;
     }
@@ -196,7 +215,8 @@ export async function PATCH(
       const p = body.photoData.trim();
       if (isMediaReference(p)) {
         // Existing R2 photo sent back unchanged by the edit form.
-        data.photoData = p;
+        const owner = await prisma.teacher.findUnique({ where: { id }, select: { photoData: true } });
+        if (p !== owner?.photoData) return privateJson({ error: "Upload a new profile photo." }, { status: 400 });
       } else {
         const photoCheck = validateStudentPhotoDataUrl(p);
         if (!photoCheck.valid) {

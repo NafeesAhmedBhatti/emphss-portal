@@ -362,6 +362,7 @@ export function StaffLoginForm({
                     />
                     <button
                       type="button"
+                      aria-label={showSecret ? "Hide PIN" : "Show PIN"}
                       onClick={() => setShowSecret((p) => !p)}
                       className="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 hover:text-slate-700"
                     >
@@ -428,6 +429,7 @@ export function StaffLoginForm({
                     />
                     <button
                       type="button"
+                      aria-label={showSecret ? "Hide password" : "Show password"}
                       onClick={() => setShowSecret((p) => !p)}
                       className="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 hover:text-slate-700"
                     >
@@ -593,6 +595,7 @@ export function StaffLoginForm({
                     />
                     <button
                       type="button"
+                      aria-label={showSecret ? "Hide PIN" : "Show PIN"}
                       onClick={() => setShowSecret((p) => !p)}
                       className="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 hover:text-slate-700"
                     >
@@ -687,6 +690,7 @@ export function StaffLoginForm({
                 />
                 <button
                   type="button"
+                  aria-label={showSecret ? "Hide password" : "Show password"}
                   onClick={() => setShowSecret((p) => !p)}
                   className="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 hover:text-slate-700"
                 >

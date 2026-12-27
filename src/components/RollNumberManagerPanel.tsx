@@ -70,12 +70,11 @@ export function RollNumberManagerPanel({
     Boolean(fixedClass || initialClass)
   );
 
-  // Keep selectedClass synced only when the outer Student Directory class filter changes
-  useEffect(() => {
-    if (initialClass && isTeacherMode) {
-      setSelectedClass(initialClass);
-    }
-  }, [initialClass, isTeacherMode]);
+  const [classFilter, setClassFilter] = useState(initialClass);
+  if (initialClass !== classFilter) {
+    setClassFilter(initialClass);
+    if (isTeacherMode && initialClass) setSelectedClass(initialClass);
+  }
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -169,7 +168,8 @@ export function RollNumberManagerPanel({
 
   useEffect(() => {
     const cls = fixedClass || selectedClass;
-    fetchClassData(cls, !hasPickedInitialClass);
+    const timer = window.setTimeout(() => void fetchClassData(cls, !hasPickedInitialClass), 0);
+    return () => window.clearTimeout(timer);
   }, [fixedClass, selectedClass, hasPickedInitialClass, fetchClassData]);
 
   const classOptionsList = useMemo(() => {

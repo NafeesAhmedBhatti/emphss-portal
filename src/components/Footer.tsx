@@ -164,7 +164,7 @@ export function Footer() {
             <span className="text-slate-300">•</span>
             <Link
               href="/login"
-              className="inline-flex items-center gap-1 font-medium text-slate-400 transition-colors hover:text-[#0F2942]"
+              className="inline-flex items-center gap-1 font-medium text-slate-600 transition-colors hover:text-[#0F2942]"
             >
               <Lock className="h-3 w-3" />
               <span>Staff Login</span>

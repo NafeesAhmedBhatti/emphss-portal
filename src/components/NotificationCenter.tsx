@@ -887,7 +887,7 @@ export function GlobalNotificationWatcher() {
 
       {/* 3. Top Slide-Down Animated Notification Popup */}
       {activePopup && (
-        <div className="no-print pointer-events-none fixed top-3 right-0 left-0 z-[100] flex justify-center px-3 sm:top-4 sm:px-4">
+        <div className="no-print pointer-events-none fixed top-[calc(4.25rem+env(safe-area-inset-top))] right-0 left-0 z-[100] flex justify-center px-3 md:top-4 sm:px-4">
           <div className="emphss-notif-slide-down pointer-events-auto relative w-full max-w-md overflow-hidden rounded-3xl p-[2px] shadow-[0_22px_50px_-12px_rgba(15,41,66,0.55)]">
             {/* Continuous Rotating Gold-Emerald-Sky Glowing Ring */}
             <div
@@ -937,7 +937,7 @@ export function GlobalNotificationWatcher() {
                       type="button"
                       onClick={dismissPopup}
                       aria-label="Close Notification"
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -1159,7 +1159,7 @@ export function NotificationBellButton({
   const pathname = usePathname();
   const notifScope = resolveNotificationScope(pathname);
 
-  const loadNotifications = useCallback(async () => {
+  const loadNotifications = useCallback(async (signal?: AbortSignal) => {
     if (typeof window === "undefined") return;
     try {
       const savedToken = window.localStorage.getItem("emphss_student_token");
@@ -1173,7 +1173,7 @@ export function NotificationBellButton({
             : undefined,
         }
       );
-      if (!data) return;
+      if (!data || signal?.aborted) return;
       if (Array.isArray(data.notifications)) {
         const role = data.identity?.role || "guest";
         const myStudentRef = (data.identity?.studentReferenceId || "")
@@ -1239,8 +1239,13 @@ export function NotificationBellButton({
   }, [notifScope]);
 
   useEffect(() => {
-    setNotifications([]);
-    void loadNotifications();
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return;
+      setNotifications([]);
+      void loadNotifications(controller.signal);
+    });
+    return () => controller.abort();
   }, [notifScope, loadNotifications]);
 
   useEffect(() => {

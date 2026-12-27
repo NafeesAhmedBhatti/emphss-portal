@@ -157,171 +157,170 @@ export async function POST(request: Request) {
 
     const academicYear = settings?.currentSession ?? "2026-27";
 
-    // Fast parallel pre-check (single roundtrip on PgBouncer pooler)
-    const [possibleMatches, nameDobMatches, existingRoll, sameMobileCount] = await Promise.all([
-      prisma.student.findMany({
-        where: { dateOfBirth, mobileNumber },
-        select: {
-          id: true,
-          referenceId: true,
-          studentName: true,
-          fatherName: true,
-          currentClass: true,
-          rollNumber: true,
-          academicYear: true,
-          photoData: true,
-          status: true,
-          createdAt: true,
-        },
-      }),
-      prisma.student.findMany({
-        where: {
-          dateOfBirth,
-          photoData: null,
-          status: "Active",
-        },
-        select: {
-          id: true,
-          referenceId: true,
-          studentName: true,
-          fatherName: true,
-          currentClass: true,
-          rollNumber: true,
-          academicYear: true,
-          photoData: true,
-          status: true,
-          createdAt: true,
-        },
-      }),
-      prisma.student.findFirst({
-        where: {
-          currentClass,
-          rollNumber,
-          status: { in: ["Active", "Pending"] },
-        },
-        select: { id: true },
-      }),
-      prisma.student.count({
-        where: { mobileNumber },
-      }),
-    ]);
-
-    // 1. MAGIC AUTO-MATCH: If this student was already admitted at the Office (Admission Desk)
-    // with photoData = null, link their uploaded photo & details directly onto their EXISTING record
-    // so Admission Fee Receipt, Monthly Fee Rate, Reference ID & Student Strength stay 100% unified!
-    const normFirst = (s: string) => s.trim().toLowerCase().split(/\s+/)[0] || "";
-    const preAdmittedMatch =
-      possibleMatches.find(
-        (s) =>
-          !s.photoData &&
-          s.status === "Active" &&
-          (s.studentName.toLowerCase() === studentName.toLowerCase() ||
-            normFirst(s.studentName) === normFirst(studentName))
-      ) ||
-      nameDobMatches.find(
-        (s) =>
-          s.studentName.toLowerCase() === studentName.toLowerCase() &&
-          (s.fatherName.toLowerCase() === fatherName.toLowerCase() ||
-            normFirst(s.fatherName) === normFirst(fatherName))
-      );
-
-    if (preAdmittedMatch) {
-      const safeRoll =
-        existingRoll && existingRoll.id !== preAdmittedMatch.id
-          ? preAdmittedMatch.rollNumber
-          : rollNumber;
-
-      const linked = await prisma.student.update({
-        where: { id: preAdmittedMatch.id },
-        data: {
-          studentName,
-          fatherName,
-          motherName,
-          gender,
-          dateOfBirth,
-          mobileNumber,
-          currentClass,
-          rollNumber: safeRoll,
-          address,
-          transportMode,
-          vehicleRoute: transportMode === "School Transport" ? vehicleRoute : null,
-          subjects,
-          photoData: storedPhoto,
-          consentAcceptedAt: new Date(),
-          privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
-        },
-      });
-
-      const token = await signStudentToken({
-        studentId: linked.id,
-        referenceId: linked.referenceId,
-      });
-
-      const response = privateJson(
-        {
-          linkedPreAdmission: true,
-          studentToken: token,
-          student: {
-            id: linked.id,
-            referenceId: linked.referenceId,
-            studentName: linked.studentName,
-            fatherName: linked.fatherName,
-            currentClass: linked.currentClass,
-            rollNumber: linked.rollNumber,
-            academicYear: linked.academicYear,
-            status: linked.status,
-            createdAt: linked.createdAt,
+    const result = await prisma.$transaction(async (tx) => {
+      // The roll, mobile cap and gap-filled reference must be checked together.
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('school-student-registration'))`;
+      const [possibleMatches, nameDobMatches, existingRoll, sameMobileCount] = await Promise.all([
+        tx.student.findMany({
+          where: { dateOfBirth, mobileNumber },
+          select: {
+            id: true,
+            referenceId: true,
+            studentName: true,
+            fatherName: true,
+            currentClass: true,
+            rollNumber: true,
+            academicYear: true,
+            photoData: true,
+            status: true,
+            createdAt: true,
           },
-        },
-        { status: 201 }
-      );
-      response.cookies.set(STUDENT_COOKIE_NAME, token, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: 60 * 60 * 24 * 365,
-      });
-      invalidateAdminOverview();
-      return response;
-    }
+        }),
+        tx.student.findMany({
+          where: {
+            dateOfBirth,
+            photoData: null,
+            status: "Active",
+          },
+          select: {
+            id: true,
+            referenceId: true,
+            studentName: true,
+            fatherName: true,
+            currentClass: true,
+            rollNumber: true,
+            academicYear: true,
+            photoData: true,
+            status: true,
+            createdAt: true,
+          },
+        }),
+        tx.student.findFirst({
+          where: {
+            currentClass,
+            rollNumber,
+            status: { in: ["Active", "Pending"] },
+          },
+          select: { id: true },
+        }),
+        tx.student.count({
+          where: { mobileNumber },
+        }),
+      ]);
 
-    const duplicate = possibleMatches.find(
-      (s) => s.studentName.toLowerCase() === studentName.toLowerCase()
-    );
-    if (duplicate) {
-      return privateJson(
-        {
-          error:
-            "This student is already registered. Please use Student Login or contact the school office if any correction is needed.",
-        },
-        { status: 409 }
-      );
-    }
+      // 1. MAGIC AUTO-MATCH: If this student was already admitted at the Office (Admission Desk)
+      // with photoData = null, link their uploaded photo & details directly onto their EXISTING record
+      // so Admission Fee Receipt, Monthly Fee Rate, Reference ID & Student Strength stay 100% unified!
+      const normFirst = (s: string) => s.trim().toLowerCase().split(/\s+/)[0] || "";
+      const preAdmittedMatch =
+        possibleMatches.find(
+          (s) =>
+            !s.photoData &&
+            s.status === "Active" &&
+            (s.studentName.toLowerCase() === studentName.toLowerCase() ||
+              normFirst(s.studentName) === normFirst(studentName))
+        ) ||
+        nameDobMatches.find(
+          (s) =>
+            s.studentName.toLowerCase() === studentName.toLowerCase() &&
+            (s.fatherName.toLowerCase() === fatherName.toLowerCase() ||
+              normFirst(s.fatherName) === normFirst(fatherName))
+        );
 
-    if (existingRoll) {
-      return privateJson(
-        {
-          error: `Roll No. ${rollNumber} is already registered in Class ${currentClass}. Please enter your exact Class Roll Number or contact your Class Form Teacher.`,
-        },
-        { status: 409 }
-      );
-    }
+      if (preAdmittedMatch) {
+        const safeRoll =
+          existingRoll && existingRoll.id !== preAdmittedMatch.id
+            ? preAdmittedMatch.rollNumber
+            : rollNumber;
 
-    if (sameMobileCount >= 5) {
-      return privateJson(
-        {
-          error:
-            "Maximum registration limit (5 students) reached for this mobile number. Please contact the school office.",
-        },
-        { status: 400 }
-      );
-    }
+        const linked = await tx.student.update({
+          where: { id: preAdmittedMatch.id },
+          data: {
+            studentName,
+            fatherName,
+            motherName,
+            gender,
+            dateOfBirth,
+            mobileNumber,
+            currentClass,
+            rollNumber: safeRoll,
+            address,
+            transportMode,
+            vehicleRoute: transportMode === "School Transport" ? vehicleRoute : null,
+            subjects,
+            photoData: storedPhoto,
+            consentAcceptedAt: new Date(),
+            privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+          },
+        });
 
-    // Allocate unique EMPHSS-001, EMPHSS-002... referenceId (automatically fills any deleted gap like EMPHSS-010 first)
-    let created = null;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const allIds = await prisma.student.findMany({
+        const token = await signStudentToken({
+          studentId: linked.id,
+          referenceId: linked.referenceId,
+        });
+
+        const response = privateJson(
+          {
+            linkedPreAdmission: true,
+            studentToken: token,
+            student: {
+              id: linked.id,
+              referenceId: linked.referenceId,
+              studentName: linked.studentName,
+              fatherName: linked.fatherName,
+              currentClass: linked.currentClass,
+              rollNumber: linked.rollNumber,
+              academicYear: linked.academicYear,
+              status: linked.status,
+              createdAt: linked.createdAt,
+            },
+          },
+          { status: 201 }
+        );
+        response.cookies.set(STUDENT_COOKIE_NAME, token, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 365,
+        });
+        return response;
+      }
+
+      const duplicate = possibleMatches.find(
+        (s) => s.studentName.toLowerCase() === studentName.toLowerCase()
+      );
+      if (duplicate) {
+        return privateJson(
+          {
+            error:
+              "This student is already registered. Please use Student Login or contact the school office if any correction is needed.",
+          },
+          { status: 409 }
+        );
+      }
+
+      if (existingRoll) {
+        return privateJson(
+          {
+            error: `Roll No. ${rollNumber} is already registered in Class ${currentClass}. Please enter your exact Class Roll Number or contact your Class Form Teacher.`,
+          },
+          { status: 409 }
+        );
+      }
+
+      if (sameMobileCount >= 5) {
+        return privateJson(
+          {
+            error:
+              "Maximum registration limit (5 students) reached for this mobile number. Please contact the school office.",
+          },
+          { status: 400 }
+        );
+      }
+
+      // Allocate unique EMPHSS-001, EMPHSS-002... referenceId (automatically fills any deleted gap like EMPHSS-010 first)
+      const allIds = await tx.student.findMany({
         where: { referenceId: { startsWith: "EMPHSS-" } },
         select: { referenceId: true },
       });
@@ -344,81 +343,69 @@ export async function POST(request: Request) {
 
       const referenceId = `EMPHSS-${String(nextNumber).padStart(3, "0")}`;
 
-      try {
-        created = await prisma.student.create({
-          data: {
-            referenceId,
-            studentName,
-            fatherName,
-            motherName,
-            gender,
-            dateOfBirth,
-            mobileNumber,
-            currentClass,
-            rollNumber,
-            academicYear,
-            address,
-            transportMode,
-            vehicleRoute:
-              transportMode === "School Transport" ? vehicleRoute : null,
-            subjects,
-            isNewAdmission,
-            photoData: storedPhoto,
-            status: "Pending",
-            consentAcceptedAt: new Date(),
-            privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
-          },
-        });
-        break;
-      } catch (err: unknown) {
-        const code =
-          typeof err === "object" && err !== null && "code" in err
-            ? (err as { code?: string }).code
-            : undefined;
-        if (code === "P2002" && attempt < 4) {
-          continue;
-        }
-        throw err;
-      }
-    }
-
-    if (!created) {
-      throw new Error("Failed to allocate unique student reference ID.");
-    }
-
-    const token = await signStudentToken({
-      studentId: created.id,
-      referenceId: created.referenceId,
-    });
-
-    // Pending registrations receive receipt details only (official ID card photo is withheld until approval)
-    const response = privateJson(
-      {
-        studentToken: token,
-        student: {
-          id: created.id,
-          referenceId: created.referenceId,
-          studentName: created.studentName,
-          fatherName: created.fatherName,
-          currentClass: created.currentClass,
-          rollNumber: created.rollNumber,
-          academicYear: created.academicYear,
-          status: created.status,
-          createdAt: created.createdAt,
+      const created = await tx.student.create({
+        data: {
+          referenceId,
+          studentName,
+          fatherName,
+          motherName,
+          gender,
+          dateOfBirth,
+          mobileNumber,
+          currentClass,
+          rollNumber,
+          academicYear,
+          address,
+          transportMode,
+          vehicleRoute:
+            transportMode === "School Transport" ? vehicleRoute : null,
+          subjects,
+          isNewAdmission,
+          photoData: storedPhoto,
+          status: "Pending",
+          consentAcceptedAt: new Date(),
+          privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
         },
-      },
-      { status: 201 }
-    );
-    response.cookies.set(STUDENT_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-    });
-    invalidateAdminOverview();
-    return response;
+      });
+
+      const token = await signStudentToken({
+        studentId: created.id,
+        referenceId: created.referenceId,
+      });
+
+      // Pending registrations receive receipt details only (official ID card photo is withheld until approval)
+      const response = privateJson(
+        {
+          studentToken: token,
+          student: {
+            id: created.id,
+            referenceId: created.referenceId,
+            studentName: created.studentName,
+            fatherName: created.fatherName,
+            currentClass: created.currentClass,
+            rollNumber: created.rollNumber,
+            academicYear: created.academicYear,
+            status: created.status,
+            createdAt: created.createdAt,
+          },
+        },
+        { status: 201 }
+      );
+      response.cookies.set(STUDENT_COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+      });
+      return response;
+    }, { maxWait: 10000, timeout: 15000 });
+    if (result.ok) invalidateAdminOverview();
+    return result;
   } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      return privateJson({ error: "Registration changed. Check the existing application before retrying." }, { status: 409 });
+    }
     console.error("Student registration error:", error);
     return privateJson(
       { error: "Unable to submit registration right now. Please try again." },

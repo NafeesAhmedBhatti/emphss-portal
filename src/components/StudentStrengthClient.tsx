@@ -93,7 +93,8 @@ export function StudentStrengthClient({
   }, []);
 
   useEffect(() => {
-    void loadStrength();
+    const timer = window.setTimeout(() => void loadStrength(), 0);
+    return () => window.clearTimeout(timer);
   }, [loadStrength]);
 
   const filteredLeft = useMemo(() => {

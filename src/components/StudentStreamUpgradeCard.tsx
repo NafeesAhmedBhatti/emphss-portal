@@ -50,10 +50,7 @@ export function StudentStreamUpgradeCard({
   const [successMsg, setSuccessMsg] = useState("");
 
   useEffect(() => {
-    if (demoMode) {
-      setLoading(false);
-      return;
-    }
+    if (demoMode) return;
     let active = true;
     fetch("/api/students/stream-upgrade", {
       cache: "no-store",
@@ -162,7 +159,7 @@ export function StudentStreamUpgradeCard({
     }
   }
 
-  if (loading) return null;
+  if (loading && !demoMode) return null;
 
   const rule = STREAM_SUBJECT_CATALOG[stream];
   const allStreamSubjects = Array.from(

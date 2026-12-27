@@ -89,10 +89,12 @@ export function EmphssDatePicker({
   const [viewMonth, setViewMonth] = useState(() => Number(safeVal.slice(5, 7)) - 1);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
+  const [previousDate, setPreviousDate] = useState(safeVal);
+  if (previousDate !== safeVal) {
+    setPreviousDate(safeVal);
     setViewYear(Number(safeVal.slice(0, 4)));
     setViewMonth(Number(safeVal.slice(5, 7)) - 1);
-  }, [safeVal]);
+  }
 
   useEffect(() => {
     if (!open) return;

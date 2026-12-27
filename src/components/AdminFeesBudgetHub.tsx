@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { IndianRupee, Wallet } from "lucide-react";
 import { FeeManagementWorkspace } from "@/components/FeeManagementWorkspace";
 import { SchoolFinancePanel } from "@/components/SchoolFinancePanel";
@@ -10,26 +10,12 @@ export function AdminFeesBudgetHub({
 }: {
   readOnly?: boolean;
 } = {}) {
-  const [section, setSection] = useState<"fees" | "budget">("fees");
-  const hydratedRef = useRef(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const hub = new URLSearchParams(window.location.search).get("hub");
-    if (hub === "budget") {
-      setSection("budget");
-    }
-    hydratedRef.current = true;
-  }, []);
-
-  useEffect(() => {
-    if (!hydratedRef.current || typeof window === "undefined") return;
+  const section = useSearchParams().get("hub") === "budget" ? "budget" : "fees";
+  function setSection(next: string) {
     const url = new URL(window.location.href);
-    if (url.searchParams.get("hub") !== section) {
-      url.searchParams.set("hub", section);
-      window.history.replaceState(null, "", url.toString());
-    }
-  }, [section]);
+    url.searchParams.set("hub", next);
+    window.history.replaceState(null, "", url.toString());
+  }
 
   const tabs = [
     {

@@ -28,12 +28,9 @@ export default async function AdminSettingsPage({
   const isCorrections = initialTab === "corrections";
   const isNoticesOrAlerts = initialTab === "notices" || initialTab === "alerts";
 
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  if (isNoticesOrAlerts) {
-    prisma.portalNotification
-      .deleteMany({ where: { createdAt: { lt: sevenDaysAgo } } })
-      .catch(() => {});
-  }
+  // Limit the view to a week without deleting history on a page read.
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setUTCDate(sevenDaysAgo.getUTCDate() - 7);
 
   // Scope DB queries strictly to the active view — 4x–10x faster loads on Controls & Corrections!
   const [settings, aiSettings, campaigns, notices, sentAlerts, teachers, alertStudents, corrections, streamRequests] =

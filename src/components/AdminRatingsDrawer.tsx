@@ -50,12 +50,11 @@ export function AdminTransportRoutesDrawer({
     otherCount > 0
       ? [...top3, { route: `Other (${activeSorted.length - 3} Routes)`, count: otherCount }]
       : top3;
-  let cumulativePct = 0;
   const segments = donutItems.map((r, idx) => {
     const pct = transportCount > 0 ? r.count / transportCount : 0;
     const dashLength = pct * circumference;
-    const dashOffset = -cumulativePct * circumference;
-    cumulativePct += pct;
+    const prior = donutItems.slice(0, idx).reduce((sum, item) => sum + item.count, 0);
+    const dashOffset = transportCount ? -prior * circumference / transportCount : 0;
     return {
       ...r,
       color: ROUTE_COLORS[idx % ROUTE_COLORS.length],

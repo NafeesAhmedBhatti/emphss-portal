@@ -1,3 +1,4 @@
+import { publicPortrait } from "@/lib/r2-storage";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -410,7 +411,7 @@ export async function GET(request: Request) {
       availableSessions:
         allPublishedSessions.length > 0 ? allPublishedSessions : [activeSession],
       batches: sessionBatches.map((b) => decorateBatch(b, photoMap)),
-    }),
+    }, (key, value) => key === "photoData" && typeof value === "string" ? publicPortrait(value) : value),
     {
       status: 200,
       headers: {

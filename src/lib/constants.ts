@@ -27,6 +27,8 @@ export const CLASS_ORDER = [
   "3rd (Section A)",
   "3rd (Section B)",
   "4th",
+  "4th (Section A)",
+  "4th (Section B)",
   "5th",
   "6th",
   "7th",
@@ -81,6 +83,9 @@ export function formatFullClassName(
   subOption?: string
 ): string {
   if (!baseClass || baseClass === "None") return baseClass;
+  if (baseClass === "4th" && (subOption === "Section A" || subOption === "Section B")) {
+    return baseClass + " (" + subOption + ")";
+  }
   if (baseClass === "UKG" || baseClass === "2nd" || baseClass === "3rd") {
     const sec =
       subOption === "Section B" ? "Section B" : subOption === "Section A" ? "Section A" : "";
@@ -541,10 +546,14 @@ export function getNextClass(currentClass: string): string {
     case "2nd (Section B)":
       return "3rd (Section B)";
     case "3rd":
-    case "3rd (Section A)":
-    case "3rd (Section B)":
       return "4th";
+    case "3rd (Section A)":
+      return "4th (Section A)";
+    case "3rd (Section B)":
+      return "4th (Section B)";
     case "4th":
+    case "4th (Section A)":
+    case "4th (Section B)":
       return "5th";
     case "5th":
       return "6th";

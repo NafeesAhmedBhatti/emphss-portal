@@ -1,3 +1,4 @@
+import { publicPortrait } from "@/lib/r2-storage";
 import { prisma } from "@/lib/prisma";
 import {
   getCurrentAcademicSession,
@@ -481,11 +482,11 @@ export async function GET(request: Request) {
     });
     const photoMap = new Map(photos.map((p) => [p.id, p.photoData]));
     for (const t of overallSchoolToppers) {
-      t.photoData = photoMap.get(t.studentId) ?? null;
+      t.photoData = publicPortrait(photoMap.get(t.studentId) ?? null);
     }
     for (const g of classGroups) {
       for (const t of g.toppers) {
-        t.photoData = photoMap.get(t.studentId) ?? null;
+        t.photoData = publicPortrait(photoMap.get(t.studentId) ?? null);
       }
     }
   }

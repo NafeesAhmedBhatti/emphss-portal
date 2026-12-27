@@ -55,15 +55,15 @@ export function CampusLifePreview() {
   useEffect(() => {
     const el = gridRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
-      setRevealed(true);
-      return;
+      const frame = requestAnimationFrame(() => setRevealed(true));
+      return () => cancelAnimationFrame(frame);
     }
     const prefersReduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
     if (prefersReduced) {
-      setRevealed(true);
-      return;
+      const frame = requestAnimationFrame(() => setRevealed(true));
+      return () => cancelAnimationFrame(frame);
     }
 
     const observer = new IntersectionObserver(

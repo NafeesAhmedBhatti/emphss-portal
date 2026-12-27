@@ -39,6 +39,7 @@ export function EmphssAiWidget() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [boot, setBoot] = useState<AiBootstrap | null>(null);
+  const messageSequence = useRef(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [language, setLanguage] = useState<AiLang>("auto");
@@ -169,8 +170,9 @@ export function EmphssAiWidget() {
     const text = (textOverride ?? input).trim();
     if (!text || sending) return;
 
+    const sequence = ++messageSequence.current;
     const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
+      id: `u-${sequence}`,
       role: "user",
       content: text,
     };
@@ -195,7 +197,7 @@ export function EmphssAiWidget() {
       });
       const data = await res.json();
       const botMsg: ChatMessage = {
-        id: `a-${Date.now()}`,
+        id: `a-${sequence}`,
         role: "assistant",
         content: res.ok
           ? data.reply
@@ -208,7 +210,7 @@ export function EmphssAiWidget() {
       setMessages((prev) => [
         ...prev,
         {
-          id: `e-${Date.now()}`,
+          id: `e-${sequence}`,
           role: "assistant",
           content:
             "Network error. Please check your internet connection and try again.",

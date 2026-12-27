@@ -137,14 +137,18 @@ export function AdmissionEnquiryForm({
         mobileNumber?: string;
       };
       if (parsed.enquiryNo && parsed.mobileNumber) {
-        setLookupNo(parsed.enquiryNo);
-        setLookupMobile(parsed.mobileNumber);
-        void fetchLiveStatus(parsed.enquiryNo, parsed.mobileNumber);
+        const { enquiryNo, mobileNumber } = parsed;
+        const timer = window.setTimeout(() => {
+          setLookupNo(enquiryNo);
+          setLookupMobile(mobileNumber);
+          void fetchLiveStatus(enquiryNo, mobileNumber);
+        }, 0);
+        return () => window.clearTimeout(timer);
       }
     } catch {
       // ignore malformed cache
     }
-  }, [fetchLiveStatus]);
+  }, [fetchLiveStatus, admissionsOpen, initialTracked]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

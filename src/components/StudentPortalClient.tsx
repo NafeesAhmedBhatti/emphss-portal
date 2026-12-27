@@ -192,7 +192,8 @@ export function StudentPortalClient({
   const [sessionSettings, setSessionSettings] = useState<{currentSession:string; feeCardOpen:boolean} | null>(null);
 
   useEffect(() => {
-    setIosInAppTip(isIosInAppBrowser());
+    const frame = requestAnimationFrame(() => setIosInAppTip(isIosInAppBrowser()));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   function persistStudentLocally(profile: StudentProfile, token?: string | null) {

@@ -70,7 +70,8 @@ export default function TeacherHomeworkPanel({
 
   const [className, setClassName] = useState(classOptions[0] || "Class 6th");
   const subjectList = getSubjectsForClass(className);
-  const [subject, setSubject] = useState(subjectList[0] || "English");
+  const [chosenSubject, setSubject] = useState(subjectList[0] || "English");
+  const subject = subjectList.includes(chosenSubject) ? chosenSubject : subjectList[0] || "English";
   const [assignedDate, setAssignedDate] = useState(
     () => new Date().toISOString().slice(0, 10)
   );
@@ -96,13 +97,6 @@ export default function TeacherHomeworkPanel({
 
   const compressing = compressingProgress !== null;
 
-  useEffect(() => {
-    const subs = getSubjectsForClass(className);
-    if (subs.length > 0 && !subs.includes(subject)) {
-      setSubject(subs[0]);
-    }
-  }, [className, subject]);
-
   async function loadHomework() {
     setLoading(true);
     try {
@@ -117,7 +111,8 @@ export default function TeacherHomeworkPanel({
   }
 
   useEffect(() => {
-    loadHomework();
+    const timer = window.setTimeout(() => void loadHomework(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   async function handlePhotosPick(fileList: FileList | null) {

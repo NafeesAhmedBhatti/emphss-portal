@@ -254,3 +254,9 @@ test("Form Teacher sees other subject teacher marks auto-merged even when Form T
   assert.equal(master.columns[0].canEdit, false);
   assert.equal(master.rows[0].averagePct, 85);
 });
+
+test("Award sheet mark limits respect absences, decimal marks and blanks", async () => {
+  const {isValidAwardMark} = await import("../src/lib/weekly-tests.ts");
+  for (const mark of ["", "AB", "A", "0", "9.5", "10"]) assert.equal(isValidAwardMark(mark,10),true);
+  for (const mark of ["17","10.01","-1","NaN","Infinity","0xF","1e1",{}]) assert.equal(isValidAwardMark(mark,10),false);
+});

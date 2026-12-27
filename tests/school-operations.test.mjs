@@ -68,8 +68,8 @@ import {getNextClass,getSubjectsForClass} from "../src/lib/constants.ts";
 test("section promotion, shared teachers, exclusions and lunch",()=>{
  const groups=["A","B"].map(x=>getNextClass("2nd (Section "+x+")"));
  assert.deepEqual(groups,["3rd (Section A)","3rd (Section B)"]);
- assert.equal(getNextClass("3rd (Section A)"),"4th");
- assert.equal(getNextClass("3rd (Section B)"),"4th");
+ assert.equal(getNextClass("3rd (Section A)"),"4th (Section A)");
+ assert.equal(getNextClass("3rd (Section B)"),"4th (Section B)");
  const courses=groups.flatMap(group=>getSubjectsForClass(group).map(subject=>({group,subject,eligible:[subject]})));
  assert.equal(courses.length,16);
  const p={...plan,count:8,length:38,duties:allocate(courses,8),breakMinutes:15};

@@ -329,7 +329,11 @@ export function HallOfFameWishesWall({
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("emphss_hof_applauded");
-      if (saved) setApplaudedIds(JSON.parse(saved));
+      if (saved) {
+        const restored = JSON.parse(saved);
+        const frame = requestAnimationFrame(() => setApplaudedIds(restored));
+        return () => cancelAnimationFrame(frame);
+      }
     } catch {
       // ignore storage errors
     }

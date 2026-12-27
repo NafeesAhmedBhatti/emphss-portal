@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -86,9 +86,11 @@ export function AdminPromotionClient({
   const [students, setStudents] = useState<ActiveStudentItem[]>(
     initialActiveStudents
   );
-  useEffect(() => {
+  const [sourceRoster, setSourceRoster] = useState(initialActiveStudents);
+  if (sourceRoster !== initialActiveStudents) {
+    setSourceRoster(initialActiveStudents);
     setStudents(initialActiveStudents);
-  }, [initialActiveStudents]);
+  }
   const [logs, setLogs] = useState<PromotionLogItem[]>(initialLogs);
   const [mode, setMode] = useState<"manual_class" | "auto_all">("manual_class");
 

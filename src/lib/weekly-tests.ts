@@ -559,3 +559,11 @@ export function buildStudentWeeklyProgress(
     recentTests,
   };
 }
+
+// Award sheets allow blanks and absence codes, but no numeric coercion of arbitrary text.
+export function isValidAwardMark(value: unknown, maxMarks: number): boolean {
+  if (typeof value !== "string") return false;
+  const raw = value.trim().toUpperCase();
+  if (raw === "" || raw === "A" || raw === "AB") return true;
+  return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw) && validateWeeklyTestMark(raw, false, maxMarks).ok;
+}

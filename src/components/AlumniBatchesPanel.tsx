@@ -116,7 +116,8 @@ export function AlumniBatchesPanel() {
   }, []);
 
   useEffect(() => {
-    loadBatches();
+    const timer = window.setTimeout(() => void loadBatches(), 0);
+    return () => window.clearTimeout(timer);
   }, [loadBatches]);
 
   const currentBatchObj = useMemo(

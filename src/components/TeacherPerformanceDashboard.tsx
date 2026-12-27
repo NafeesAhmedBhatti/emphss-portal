@@ -239,8 +239,13 @@ export function TeacherPerformanceDashboard({
   const [sortBy, setSortBy] = useState<SortOption>("score_desc");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showFormula, setShowFormula] = useState<boolean>(false);
-  const [inspectedTeacher, setInspectedTeacher] =
-    useState<TeacherPerformanceSummary | null>(null);
+  const [inspection, setInspection] = useState<{ source?: string; id: string | null }>();
+  const inspectedId = inspection && inspection.source === initialInspectTeacherId
+    ? inspection.id : initialInspectTeacherId;
+  const inspectedTeacher = data?.teachers?.find(t => t.teacherId === inspectedId) ?? null;
+  function setInspectedTeacher(teacher: TeacherPerformanceSummary | null) {
+    setInspection({ source: initialInspectTeacherId, id: teacher?.teacherId ?? null });
+  }
 
   const fetchPerformance = useCallback(async (monthParam?: string) => {
     setLoading(true);
@@ -268,18 +273,9 @@ export function TeacherPerformanceDashboard({
   }, []);
 
   useEffect(() => {
-    fetchPerformance(selectedMonth || undefined);
+    const timer = window.setTimeout(() => void fetchPerformance(selectedMonth || undefined), 0);
+    return () => window.clearTimeout(timer);
   }, [selectedMonth, fetchPerformance]);
-
-  useEffect(() => {
-    if (!initialInspectTeacherId || !data?.teachers?.length) return;
-    const match = data.teachers.find(
-      (t) => t.teacherId === initialInspectTeacherId
-    );
-    if (match) {
-      setInspectedTeacher(match);
-    }
-  }, [initialInspectTeacherId, data?.teachers]);
 
   const monthOptions = useMemo(() => {
     const months =

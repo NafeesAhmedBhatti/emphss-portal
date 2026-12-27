@@ -248,7 +248,7 @@ export function AdminOverviewLivePanel({
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 text-[10.5px] font-bold text-slate-400">
+                  <span className="shrink-0 text-[10.5px] font-bold text-slate-600">
                     {formatRelativeTime(act.timeIso)}
                   </span>
                 </div>

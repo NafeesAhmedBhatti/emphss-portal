@@ -152,18 +152,17 @@ export function ClassAttendanceDesk({
   const [registerData, setRegisterData] = useState<RegisterResponse | null>(null);
   const [loadingRegister, setLoadingRegister] = useState<boolean>(false);
 
-  useEffect(() => {
-    if (initialClassName) setSelectedClass(initialClassName);
-  }, [initialClassName]);
-
-  useEffect(() => {
-    if (initialDate) {
+  const [previous, setPrevious] = useState({ initialClassName, initialDate });
+  if (previous.initialClassName !== initialClassName || previous.initialDate !== initialDate) {
+    setPrevious({ initialClassName, initialDate });
+    if (initialClassName && previous.initialClassName !== initialClassName) setSelectedClass(initialClassName);
+    if (initialDate && previous.initialDate !== initialDate) {
       setDate(initialDate);
       setMonthKey(initialDate.slice(0, 7));
     }
-  }, [initialDate]);
+  }
 
-  const loadRollCall = useCallback(async () => {
+  const loadRollCall = useCallback(async (signal?: AbortSignal) => {
     setLoadingRoll(true);
     setFeedback(null);
     try {
@@ -173,9 +172,11 @@ export function ClassAttendanceDesk({
         date,
       });
       const res = await fetch(`/api/attendance?${qs.toString()}`, {
+        signal,
         cache: "no-store",
       });
       const json = (await res.json()) as RollCallResponse;
+      if (signal?.aborted) return;
       setRollData(json);
       const nextSt: Record<string, AttendanceStatus> = {};
       const nextRm: Record<string, string> = {};
@@ -186,13 +187,13 @@ export function ClassAttendanceDesk({
       setStatuses(nextSt);
       setRemarks(nextRm);
     } catch {
-      setFeedback({ type: "err", text: "Unable to load class roster." });
+      if (!signal?.aborted) setFeedback({ type: "err", text: "Unable to load class roster." });
     } finally {
-      setLoadingRoll(false);
+      if (!signal?.aborted) setLoadingRoll(false);
     }
   }, [selectedClass, date]);
 
-  const loadRegister = useCallback(async () => {
+  const loadRegister = useCallback(async (signal?: AbortSignal) => {
     setLoadingRegister(true);
     try {
       const qs = new URLSearchParams({
@@ -201,25 +202,32 @@ export function ClassAttendanceDesk({
         month: monthKey,
       });
       const res = await fetch(`/api/attendance?${qs.toString()}`, {
+        signal,
         cache: "no-store",
       });
       if (!res.ok) return;
       const json = (await res.json()) as RegisterResponse;
-      setRegisterData(json);
+      if (!signal?.aborted) setRegisterData(json);
+    } catch {
+      if (!signal?.aborted) setFeedback({ type: "err", text: "Unable to load the register." });
     } finally {
-      setLoadingRegister(false);
+      if (!signal?.aborted) setLoadingRegister(false);
     }
   }, [selectedClass, monthKey]);
 
   useEffect(() => {
-    if (subTab === "roll-call") {
-      void loadRollCall();
-    } else {
-      void loadRegister();
-    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      if (subTab === "roll-call") void loadRollCall(controller.signal);
+      else void loadRegister(controller.signal);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [subTab, loadRollCall, loadRegister]);
 
-  const students = rollData?.students || [];
+  const students = useMemo(() => rollData?.students ?? [], [rollData]);
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return students;

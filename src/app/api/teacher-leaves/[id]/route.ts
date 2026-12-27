@@ -1,3 +1,4 @@
+import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -25,10 +26,7 @@ export async function PATCH(
 
   let reviewerLabel = "EMPHSS Admin";
   if (session.role === "teacher") {
-    const teacher = await prisma.teacher.findUnique({
-      where: { id: session.teacherId },
-      select: { fullName: true, roleSummary: true },
-    });
+    const teacher = (await getAuthorizedTeacher(session))?.teacher;
     if (!teacher || !isPrincipalRole(teacher.roleSummary)) {
       return NextResponse.json(
         { error: "Only Admin or Principal can approve/reject leave requests." },
@@ -58,8 +56,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Leave request not found." }, { status: 404 });
   }
 
-  const updated = await prisma.teacherLeave.update({
-    where: { id },
+  const decision = await prisma.teacherLeave.updateMany({
+    where: { id, status: "Pending" },
     data: {
       status,
       reviewedBy: reviewerLabel,
@@ -67,6 +65,9 @@ export async function PATCH(
       reviewedAt: new Date(),
     },
   });
+
+  if (!decision.count) return NextResponse.json({ error: "Leave already reviewed. Refresh the list." }, { status: 409 });
+  const updated = await prisma.teacherLeave.findUniqueOrThrow({ where: { id } });
 
   // Notify the teacher about the decision
   try {

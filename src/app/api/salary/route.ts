@@ -17,37 +17,6 @@ import {
 } from "@/lib/salary";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 
-const DEFAULT_SUPPORT_STAFF: Array<{
-  staffCode: string;
-  fullName: string;
-  staffType: "Driver" | "Peon";
-}> = [
-  { staffCode: "EMP-D01", fullName: "MOHD SHAKOOR", staffType: "Driver" },
-  { staffCode: "EMP-D02", fullName: "ZULFIQAR AHMED", staffType: "Driver" },
-  { staffCode: "EMP-D03", fullName: "KHALIL AHMED", staffType: "Driver" },
-  { staffCode: "EMP-D04", fullName: "PERVIAZ AHMED", staffType: "Driver" },
-  { staffCode: "EMP-D05", fullName: "JAVAID AHMED", staffType: "Driver" },
-  { staffCode: "EMP-P01", fullName: "TAZEEM AKHTER", staffType: "Peon" },
-  { staffCode: "EMP-P02", fullName: "MANAZ AKHTER", staffType: "Peon" },
-];
-
-async function ensureDefaultSupportStaff() {
-  const count = await prisma.supportStaff.count();
-  if (count > 0) return;
-  for (const s of DEFAULT_SUPPORT_STAFF) {
-    await prisma.supportStaff.upsert({
-      where: { staffCode: s.staffCode },
-      update: {},
-      create: {
-        staffCode: s.staffCode,
-        fullName: s.fullName,
-        staffType: s.staffType,
-        monthlySalary: 0,
-      },
-    });
-  }
-}
-
 function normalizeMonth(raw: string | null | undefined): string {
   if (raw && /^\d{4}-\d{2}$/.test(raw.trim())) return raw.trim();
   const now = new Date();
@@ -137,21 +106,7 @@ export async function GET(request: Request) {
       }),
     ]);
 
-  let supportStaffList = initialSupportStaffList;
-  if (canManage && supportStaffList.length === 0) {
-    await ensureDefaultSupportStaff();
-    supportStaffList = await prisma.supportStaff.findMany({
-      where: { isActive: true },
-      orderBy: [{ staffType: "asc" }, { fullName: "asc" }],
-      select: {
-        id: true,
-        staffCode: true,
-        fullName: true,
-        staffType: true,
-        monthlySalary: true,
-      },
-    });
-  }
+  const supportStaffList = initialSupportStaffList;
 
   const schoolStart = settings?.salarySchoolStart || "08:30";
   const schoolEnd = settings?.salarySchoolEnd || "14:00";
@@ -462,9 +417,7 @@ export async function POST(request: Request) {
       // Serialize the check, monthly warning and write across admin and monitor
       // requests. Transaction-scoped locks are also released on rollback.
       const result = await prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(
-          hashtext(${teacherId}), hashtext(${billingMonth})
-        )`;
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('school-payroll'), hashtext(${billingMonth}))`;
         const existingPaid = await tx.teacherSalaryInvoice.findUnique({
           where: { teacherId_billingMonth: { teacherId, billingMonth } },
           select: { status: true },
@@ -685,28 +638,29 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
-      const paidInv = await prisma.teacherSalaryInvoice.findUnique({
-        where: {
-          teacherId_billingMonth: {
-            teacherId: existingAdj.teacherId,
-            billingMonth: existingAdj.billingMonth,
+      return prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('school-payroll'), hashtext(${existingAdj.billingMonth}))`;
+        const paidInv = await tx.teacherSalaryInvoice.findUnique({
+          where: {
+            teacherId_billingMonth: {
+              teacherId: existingAdj.teacherId,
+              billingMonth: existingAdj.billingMonth,
+            },
           },
-        },
-        select: { status: true },
+          select: { status: true },
+        });
+        if (paidInv?.status === "PAID") {
+          return privateJson(
+            { error: "Cannot delete entry after this month's salary is already Paid." },
+            { status: 409 }
+          );
+        }
+        if (existingAdj.financeEntryId) {
+          await tx.financeEntry.deleteMany({ where: { id: existingAdj.financeEntryId } });
+        }
+        await tx.teacherSalaryAdjustment.delete({ where: { id } });
+        return privateJson({ deleted: true });
       });
-      if (paidInv?.status === "PAID") {
-        return privateJson(
-          { error: "Cannot delete entry after this month's salary is already Paid." },
-          { status: 409 }
-        );
-      }
-      if (existingAdj.financeEntryId) {
-        await prisma.financeEntry
-          .delete({ where: { id: existingAdj.financeEntryId } })
-          .catch(() => null);
-      }
-      await prisma.teacherSalaryAdjustment.delete({ where: { id } });
-      return privateJson({ deleted: true });
     }
 
     // 5b. Override / Edit Deduction at Invoice Time (Aaqib Sir & Admin only, before PAID)
@@ -727,136 +681,139 @@ export async function POST(request: Request) {
         );
       }
 
-      const existingInv = await prisma.teacherSalaryInvoice.findUnique({
-        where: { teacherId_billingMonth: { teacherId, billingMonth } },
-      });
-      if (existingInv?.status === "PAID") {
-        return privateJson(
-          { error: "Cannot edit deduction because this month's salary is already Paid." },
-          { status: 409 }
-        );
-      }
+      return prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('school-payroll'), hashtext(${billingMonth}))`;
+        const existingInv = await tx.teacherSalaryInvoice.findUnique({
+          where: { teacherId_billingMonth: { teacherId, billingMonth } },
+        });
+        if (existingInv?.status === "PAID") {
+          return privateJson(
+            { error: "Cannot edit deduction because this month's salary is already Paid." },
+            { status: 409 }
+          );
+        }
 
-      const [tRow, sRow, settings, tLeaves, tAdj] = await Promise.all([
-        prisma.teacher.findUnique({
-          where: { id: teacherId },
-          select: { id: true, teacherCode: true, fullName: true, roleSummary: true, monthlySalary: true },
-        }),
-        prisma.supportStaff.findUnique({
-          where: { id: teacherId },
-          select: { id: true, staffCode: true, fullName: true, staffType: true, monthlySalary: true },
-        }),
-        prisma.schoolSettings.findUnique({
-          where: { id: "main" },
-          select: { salarySchoolStart: true, salarySchoolEnd: true },
-        }),
-        prisma.teacherLeave.findMany({
-          where: { teacherId, status: "Approved" },
-          select: { fromDate: true, toDate: true, status: true },
-        }),
-        prisma.teacherSalaryAdjustment.findMany({
-          where: { teacherId, billingMonth },
-        }),
-      ]);
+        const [tRow, sRow, settings, tLeaves, tAdj] = await Promise.all([
+          tx.teacher.findUnique({
+            where: { id: teacherId },
+            select: { id: true, teacherCode: true, fullName: true, roleSummary: true, monthlySalary: true },
+          }),
+          tx.supportStaff.findUnique({
+            where: { id: teacherId },
+            select: { id: true, staffCode: true, fullName: true, staffType: true, monthlySalary: true },
+          }),
+          tx.schoolSettings.findUnique({
+            where: { id: "main" },
+            select: { salarySchoolStart: true, salarySchoolEnd: true },
+          }),
+          tx.teacherLeave.findMany({
+            where: { teacherId, status: "Approved" },
+            select: { fromDate: true, toDate: true, status: true },
+          }),
+          tx.teacherSalaryAdjustment.findMany({
+            where: { teacherId, billingMonth },
+          }),
+        ]);
 
-      const person = tRow
-        ? {
-            id: tRow.id,
-            code: tRow.teacherCode,
-            fullName: tRow.fullName,
-            roleSummary: tRow.roleSummary,
-            staffCategory: "Teaching",
-            monthlySalary: tRow.monthlySalary,
-            isTeaching: true,
-          }
-        : sRow
+        const person = tRow
           ? {
-              id: sRow.id,
-              code: sRow.staffCode,
-              fullName: sRow.fullName,
-              roleSummary: sRow.staffType,
-              staffCategory: sRow.staffType,
-              monthlySalary: sRow.monthlySalary,
-              isTeaching: false,
+              id: tRow.id,
+              code: tRow.teacherCode,
+              fullName: tRow.fullName,
+              roleSummary: tRow.roleSummary,
+              staffCategory: "Teaching",
+              monthlySalary: tRow.monthlySalary,
+              isTeaching: true,
             }
-          : null;
+          : sRow
+            ? {
+                id: sRow.id,
+                code: sRow.staffCode,
+                fullName: sRow.fullName,
+                roleSummary: sRow.staffType,
+                staffCategory: sRow.staffType,
+                monthlySalary: sRow.monthlySalary,
+                isTeaching: false,
+              }
+            : null;
 
-      if (!person) {
-        return privateJson({ error: "Staff member not found." }, { status: 404 });
-      }
+        if (!person) {
+          return privateJson({ error: "Staff member not found." }, { status: 404 });
+        }
 
-      const approvedDates = person.isTeaching
-        ? getApprovedLeaveDatesInMonth(tLeaves, billingMonth)
-        : new Set<string>();
-      const approvedLeaveDays = approvedDates.size;
-      const manualFullDays = countUniqueManualFullDaysInMonth(
-        tAdj,
-        approvedDates,
-        billingMonth
-      );
-      const halfDayAdjs = punctualityInSaveOrder(tAdj);
-      const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
-      const bonusAdjs = tAdj.filter((a) => a.kind === "BONUS");
-
-      const bd = computeMonthlySalaryBreakdown({
-        billingMonth,
-        baseSalary: person.monthlySalary,
-        approvedLeaveDays,
-        manualFullDays,
-        halfDayDeductions: halfDayAdjs.map((h) => h.deductionAmount),
-        advanceDeductions: advanceAdjs.map((a) => a.deductionAmount),
-        bonusAdditions: bonusAdjs.map((b) => b.deductionAmount),
-      });
-
-      const maxAllowed = bd.baseSalary + bd.bonusAmount;
-      if (customDeduction > maxAllowed) {
-        return privateJson(
-          { error: `Deduction cannot exceed ${maxAllowed.toLocaleString("en-IN")}.` },
-          { status: 400 }
+        const approvedDates = person.isTeaching
+          ? getApprovedLeaveDatesInMonth(tLeaves, billingMonth)
+          : new Set<string>();
+        const approvedLeaveDays = approvedDates.size;
+        const manualFullDays = countUniqueManualFullDaysInMonth(
+          tAdj,
+          approvedDates,
+          billingMonth
         );
-      }
+        const halfDayAdjs = punctualityInSaveOrder(tAdj);
+        const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
+        const bonusAdjs = tAdj.filter((a) => a.kind === "BONUS");
 
-      const newNet = Math.max(0, maxAllowed - customDeduction);
-      const schoolStart = settings?.salarySchoolStart || "08:30";
-      const schoolEnd = settings?.salarySchoolEnd || "14:00";
-      const invoiceNo = `SAL-${billingMonth.replace("-", "")}-${person.code}`;
-
-      await prisma.teacherSalaryInvoice.upsert({
-        where: { teacherId_billingMonth: { teacherId: person.id, billingMonth } },
-        update: {
-          totalDeduction: customDeduction,
-          netPayable: newNet,
-        },
-        create: {
-          invoiceNo,
-          teacherId: person.id,
-          teacherCode: person.code,
-          teacherName: person.fullName,
-          roleSummary: person.roleSummary,
-          staffCategory: person.staffCategory,
+        const bd = computeMonthlySalaryBreakdown({
           billingMonth,
-          baseSalary: bd.baseSalary,
-          daysInMonth: bd.daysInMonth,
-          perDayRate: bd.perDayRate,
-          approvedLeaveDays: bd.approvedLeaveDays,
-          manualFullDays: bd.manualFullDays,
-          totalFullDays: bd.totalFullDays,
-          freeLeaveDays: bd.freeLeaveDays,
-          chargeableFullDays: bd.chargeableFullDays,
-          fullDayDeduction: bd.fullDayDeduction,
-          halfDayCount: bd.halfDayCount,
-          halfDayDeduction: bd.halfDayDeduction,
-          advanceDeduction: bd.advanceDeduction,
-          totalDeduction: customDeduction,
-          netPayable: newNet,
-          schoolStartTime: schoolStart,
-          schoolEndTime: schoolEnd,
-          status: "GENERATED",
-          breakdownJson: "[]",
-        },
-      });
+          baseSalary: person.monthlySalary,
+          approvedLeaveDays,
+          manualFullDays,
+          halfDayDeductions: halfDayAdjs.map((h) => h.deductionAmount),
+          advanceDeductions: advanceAdjs.map((a) => a.deductionAmount),
+          bonusAdditions: bonusAdjs.map((b) => b.deductionAmount),
+        });
 
-      return privateJson({ ok: true, totalDeduction: customDeduction, netPayable: newNet });
+        const maxAllowed = bd.baseSalary + bd.bonusAmount;
+        if (customDeduction > maxAllowed) {
+          return privateJson(
+            { error: `Deduction cannot exceed ${maxAllowed.toLocaleString("en-IN")}.` },
+            { status: 400 }
+          );
+        }
+
+        const newNet = Math.max(0, maxAllowed - customDeduction);
+        const schoolStart = settings?.salarySchoolStart || "08:30";
+        const schoolEnd = settings?.salarySchoolEnd || "14:00";
+        const invoiceNo = `SAL-${billingMonth.replace("-", "")}-${person.code}`;
+
+        await tx.teacherSalaryInvoice.upsert({
+          where: { teacherId_billingMonth: { teacherId: person.id, billingMonth } },
+          update: {
+            totalDeduction: customDeduction,
+            netPayable: newNet,
+          },
+          create: {
+            invoiceNo,
+            teacherId: person.id,
+            teacherCode: person.code,
+            teacherName: person.fullName,
+            roleSummary: person.roleSummary,
+            staffCategory: person.staffCategory,
+            billingMonth,
+            baseSalary: bd.baseSalary,
+            daysInMonth: bd.daysInMonth,
+            perDayRate: bd.perDayRate,
+            approvedLeaveDays: bd.approvedLeaveDays,
+            manualFullDays: bd.manualFullDays,
+            totalFullDays: bd.totalFullDays,
+            freeLeaveDays: bd.freeLeaveDays,
+            chargeableFullDays: bd.chargeableFullDays,
+            fullDayDeduction: bd.fullDayDeduction,
+            halfDayCount: bd.halfDayCount,
+            halfDayDeduction: bd.halfDayDeduction,
+            advanceDeduction: bd.advanceDeduction,
+            totalDeduction: customDeduction,
+            netPayable: newNet,
+            schoolStartTime: schoolStart,
+            schoolEndTime: schoolEnd,
+            status: "GENERATED",
+            breakdownJson: "[]",
+          },
+        });
+
+        return privateJson({ ok: true, totalDeduction: customDeduction, netPayable: newNet });
+      });
     }
 
     // 6. 1-Click Pay ALL Staff (Teachers + Drivers + Peons) -> Generates Slips & Syncs Remaining Balance to Budget!
@@ -873,233 +830,242 @@ export async function POST(request: Request) {
           ? "Online (UPI / Bank)"
           : "Offline (Cash)";
 
-      const [teachers, supportStaffList, leaves, adjustments, settings] =
-        await Promise.all([
-          prisma.teacher.findMany({
-            where: { isActive: true, monthlySalary: { gt: 0 } },
-            select: {
-              id: true,
-              teacherCode: true,
-              fullName: true,
-              roleSummary: true,
-              monthlySalary: true,
+      const payment = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('school-payroll'), hashtext(${billingMonth}))`;
+        const [teachers, supportStaffList, leaves, adjustments, settings] =
+          await Promise.all([
+            tx.teacher.findMany({
+              where: { isActive: true, monthlySalary: { gt: 0 } },
+              select: {
+                id: true,
+                teacherCode: true,
+                fullName: true,
+                roleSummary: true,
+                monthlySalary: true,
+              },
+            }),
+            tx.supportStaff.findMany({
+              where: { isActive: true, monthlySalary: { gt: 0 } },
+              select: {
+                id: true,
+                staffCode: true,
+                fullName: true,
+                staffType: true,
+                monthlySalary: true,
+              },
+            }),
+            tx.teacherLeave.findMany({
+              where: { status: "Approved" },
+              select: { teacherId: true, fromDate: true, toDate: true, status: true },
+            }),
+            tx.teacherSalaryAdjustment.findMany({
+              where: { billingMonth },
+              orderBy: { entryDate: "asc" },
+            }),
+            tx.schoolSettings.findUnique({
+              where: { id: "main" },
+              select: {
+                currentSession: true,
+                salarySchoolStart: true,
+                salarySchoolEnd: true,
+              },
+            }),
+          ]);
+
+        const schoolStart = settings?.salarySchoolStart || "08:30";
+        const schoolEnd = settings?.salarySchoolEnd || "14:00";
+        const today = new Date().toISOString().slice(0, 10);
+
+        const allPeople = [
+          ...teachers.map((t) => ({
+            id: t.id,
+            code: t.teacherCode,
+            fullName: t.fullName,
+            roleSummary: t.roleSummary,
+            staffCategory: "Teaching",
+            monthlySalary: t.monthlySalary,
+            isTeaching: true,
+          })),
+          ...supportStaffList.map((s) => ({
+            id: s.id,
+            code: s.staffCode,
+            fullName: s.fullName,
+            roleSummary: s.staffType,
+            staffCategory: s.staffType,
+            monthlySalary: s.monthlySalary,
+            isTeaching: false,
+          })),
+        ];
+
+        const invoices = await tx.teacherSalaryInvoice.findMany({ where: { billingMonth } });
+        const byPerson = new Map(invoices.map(inv => [inv.teacherId, inv]));
+        const toPay: Array<{
+          id: string;
+          personId: string;
+          teacherCode: string;
+          isTeaching: boolean;
+          netPayable: number;
+        }> = [];
+
+        for (const p of allPeople) {
+          const existingInv = byPerson.get(p.id);
+          if (existingInv && existingInv.status === "PAID") {
+            continue;
+          }
+
+          const tLeaves = p.isTeaching
+            ? leaves.filter((l) => l.teacherId === p.id)
+            : [];
+          const tAdj = adjustments.filter((a) => a.teacherId === p.id);
+          const approvedDates = getApprovedLeaveDatesInMonth(tLeaves, billingMonth);
+          const approvedLeaveDays = approvedDates.size;
+          const manualFullDays = countUniqueManualFullDaysInMonth(
+            tAdj,
+            approvedDates,
+            billingMonth
+          );
+          const halfDayAdjs = punctualityInSaveOrder(tAdj);
+          const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
+          const bonusAdjs = tAdj.filter((a) => a.kind === "BONUS");
+
+          const bd = computeMonthlySalaryBreakdown({
+            billingMonth,
+            baseSalary: p.monthlySalary,
+            approvedLeaveDays,
+            manualFullDays,
+            halfDayDeductions: halfDayAdjs.map((h) => h.deductionAmount),
+            advanceDeductions: advanceAdjs.map((a) => a.deductionAmount),
+            bonusAdditions: bonusAdjs.map((b) => b.deductionAmount),
+          });
+
+          const invoiceNo = `SAL-${billingMonth.replace("-", "")}-${p.code}`;
+          const breakdownSnapshot = tAdj.map((a) => ({
+            entryDate: a.entryDate,
+            kind: a.kind,
+            departureTime: a.departureTime,
+            missedMinutes: a.missedMinutes,
+            deductionAmount: a.deductionAmount,
+            note: a.note,
+          }));
+
+          const finalDeduction =
+            existingInv && existingInv.status === "GENERATED"
+              ? existingInv.totalDeduction
+              : bd.totalDeduction;
+          const finalNetPayable =
+            existingInv && existingInv.status === "GENERATED"
+              ? existingInv.netPayable
+              : bd.netPayable;
+
+          const savedInv = await tx.teacherSalaryInvoice.upsert({
+            where: { teacherId_billingMonth: { teacherId: p.id, billingMonth } },
+            update: {
+              teacherCode: p.code,
+              teacherName: p.fullName,
+              roleSummary: p.roleSummary,
+              staffCategory: p.staffCategory,
+              baseSalary: bd.baseSalary,
+              daysInMonth: bd.daysInMonth,
+              perDayRate: bd.perDayRate,
+              approvedLeaveDays: bd.approvedLeaveDays,
+              manualFullDays: bd.manualFullDays,
+              totalFullDays: bd.totalFullDays,
+              freeLeaveDays: bd.freeLeaveDays,
+              chargeableFullDays: bd.chargeableFullDays,
+              fullDayDeduction: bd.fullDayDeduction,
+              halfDayCount: bd.halfDayCount,
+              halfDayDeduction: bd.halfDayDeduction,
+              advanceDeduction: bd.advanceDeduction,
+              totalDeduction: finalDeduction,
+              netPayable: finalNetPayable,
+              schoolStartTime: schoolStart,
+              schoolEndTime: schoolEnd,
+              breakdownJson: JSON.stringify(breakdownSnapshot),
             },
-          }),
-          prisma.supportStaff.findMany({
-            where: { isActive: true, monthlySalary: { gt: 0 } },
-            select: {
-              id: true,
-              staffCode: true,
-              fullName: true,
-              staffType: true,
-              monthlySalary: true,
+            create: {
+              invoiceNo,
+              teacherId: p.id,
+              teacherCode: p.code,
+              teacherName: p.fullName,
+              roleSummary: p.roleSummary,
+              staffCategory: p.staffCategory,
+              billingMonth,
+              baseSalary: bd.baseSalary,
+              daysInMonth: bd.daysInMonth,
+              perDayRate: bd.perDayRate,
+              approvedLeaveDays: bd.approvedLeaveDays,
+              manualFullDays: bd.manualFullDays,
+              totalFullDays: bd.totalFullDays,
+              freeLeaveDays: bd.freeLeaveDays,
+              chargeableFullDays: bd.chargeableFullDays,
+              fullDayDeduction: bd.fullDayDeduction,
+              halfDayCount: bd.halfDayCount,
+              halfDayDeduction: bd.halfDayDeduction,
+              advanceDeduction: bd.advanceDeduction,
+              totalDeduction: finalDeduction,
+              netPayable: finalNetPayable,
+              schoolStartTime: schoolStart,
+              schoolEndTime: schoolEnd,
+              status: "GENERATED",
+              breakdownJson: JSON.stringify(breakdownSnapshot),
             },
-          }),
-          prisma.teacherLeave.findMany({
-            where: { status: "Approved" },
-            select: { teacherId: true, fromDate: true, toDate: true, status: true },
-          }),
-          prisma.teacherSalaryAdjustment.findMany({
-            where: { billingMonth },
-            orderBy: { entryDate: "asc" },
-          }),
-          prisma.schoolSettings.findUnique({
-            where: { id: "main" },
-            select: {
-              currentSession: true,
-              salarySchoolStart: true,
-              salarySchoolEnd: true,
-            },
-          }),
-        ]);
+          });
 
-      const schoolStart = settings?.salarySchoolStart || "08:30";
-      const schoolEnd = settings?.salarySchoolEnd || "14:00";
-      const today = new Date().toISOString().slice(0, 10);
-
-      const allPeople = [
-        ...teachers.map((t) => ({
-          id: t.id,
-          code: t.teacherCode,
-          fullName: t.fullName,
-          roleSummary: t.roleSummary,
-          staffCategory: "Teaching",
-          monthlySalary: t.monthlySalary,
-          isTeaching: true,
-        })),
-        ...supportStaffList.map((s) => ({
-          id: s.id,
-          code: s.staffCode,
-          fullName: s.fullName,
-          roleSummary: s.staffType,
-          staffCategory: s.staffType,
-          monthlySalary: s.monthlySalary,
-          isTeaching: false,
-        })),
-      ];
-
-      const toPay: Array<{
-        id: string;
-        personId: string;
-        teacherCode: string;
-        isTeaching: boolean;
-        netPayable: number;
-      }> = [];
-
-      for (const p of allPeople) {
-        const existingInv = await prisma.teacherSalaryInvoice.findUnique({
-          where: { teacherId_billingMonth: { teacherId: p.id, billingMonth } },
-        });
-        if (existingInv && existingInv.status === "PAID") {
-          continue;
+          toPay.push({
+            id: savedInv.id,
+            personId: p.id,
+            teacherCode: p.code,
+            isTeaching: p.isTeaching,
+            netPayable: savedInv.netPayable,
+          });
         }
 
-        const tLeaves = p.isTeaching
-          ? leaves.filter((l) => l.teacherId === p.id)
-          : [];
-        const tAdj = adjustments.filter((a) => a.teacherId === p.id);
-        const approvedDates = getApprovedLeaveDatesInMonth(tLeaves, billingMonth);
-        const approvedLeaveDays = approvedDates.size;
-        const manualFullDays = countUniqueManualFullDaysInMonth(
-          tAdj,
-          approvedDates,
-          billingMonth
-        );
-        const halfDayAdjs = punctualityInSaveOrder(tAdj);
-        const advanceAdjs = tAdj.filter((a) => a.kind === "ADVANCE");
-        const bonusAdjs = tAdj.filter((a) => a.kind === "BONUS");
+        if (toPay.length === 0) {
+          return null;
+        }
 
-        const bd = computeMonthlySalaryBreakdown({
-          billingMonth,
-          baseSalary: p.monthlySalary,
-          approvedLeaveDays,
-          manualFullDays,
-          halfDayDeductions: halfDayAdjs.map((h) => h.deductionAmount),
-          advanceDeductions: advanceAdjs.map((a) => a.deductionAmount),
-          bonusAdditions: bonusAdjs.map((b) => b.deductionAmount),
-        });
+        const totalPaid = toPay.reduce((acc, x) => acc + x.netPayable, 0);
+        let financeEntryId: string | null = null;
+        if (totalPaid > 0) {
+          const financeEntry = await tx.financeEntry.create({
+            data: {
+              entryType: "EXPENSE",
+              category: "Staff Salary",
+              amount: totalPaid,
+              paymentMode,
+              entryDate: today,
+              billingMonth,
+              sessionYear: settings?.currentSession || "2026-27",
+              description: `Monthly Staff Payroll (${billingMonth}) — ${toPay.length} Staff (Teachers, Drivers & Peons)`,
+              source: "MANUAL",
+              recordedBy: actorName,
+              recordedByRole: actorRole,
+            },
+          });
+          financeEntryId = financeEntry.id;
+        }
 
-        const invoiceNo = `SAL-${billingMonth.replace("-", "")}-${p.code}`;
-        const breakdownSnapshot = tAdj.map((a) => ({
-          entryDate: a.entryDate,
-          kind: a.kind,
-          departureTime: a.departureTime,
-          missedMinutes: a.missedMinutes,
-          deductionAmount: a.deductionAmount,
-          note: a.note,
-        }));
-
-        const finalDeduction =
-          existingInv && existingInv.status === "GENERATED"
-            ? existingInv.totalDeduction
-            : bd.totalDeduction;
-        const finalNetPayable =
-          existingInv && existingInv.status === "GENERATED"
-            ? existingInv.netPayable
-            : bd.netPayable;
-
-        const savedInv = await prisma.teacherSalaryInvoice.upsert({
-          where: { teacherId_billingMonth: { teacherId: p.id, billingMonth } },
-          update: {
-            teacherCode: p.code,
-            teacherName: p.fullName,
-            roleSummary: p.roleSummary,
-            staffCategory: p.staffCategory,
-            baseSalary: bd.baseSalary,
-            daysInMonth: bd.daysInMonth,
-            perDayRate: bd.perDayRate,
-            approvedLeaveDays: bd.approvedLeaveDays,
-            manualFullDays: bd.manualFullDays,
-            totalFullDays: bd.totalFullDays,
-            freeLeaveDays: bd.freeLeaveDays,
-            chargeableFullDays: bd.chargeableFullDays,
-            fullDayDeduction: bd.fullDayDeduction,
-            halfDayCount: bd.halfDayCount,
-            halfDayDeduction: bd.halfDayDeduction,
-            advanceDeduction: bd.advanceDeduction,
-            totalDeduction: finalDeduction,
-            netPayable: finalNetPayable,
-            schoolStartTime: schoolStart,
-            schoolEndTime: schoolEnd,
-            breakdownJson: JSON.stringify(breakdownSnapshot),
-          },
-          create: {
-            invoiceNo,
-            teacherId: p.id,
-            teacherCode: p.code,
-            teacherName: p.fullName,
-            roleSummary: p.roleSummary,
-            staffCategory: p.staffCategory,
-            billingMonth,
-            baseSalary: bd.baseSalary,
-            daysInMonth: bd.daysInMonth,
-            perDayRate: bd.perDayRate,
-            approvedLeaveDays: bd.approvedLeaveDays,
-            manualFullDays: bd.manualFullDays,
-            totalFullDays: bd.totalFullDays,
-            freeLeaveDays: bd.freeLeaveDays,
-            chargeableFullDays: bd.chargeableFullDays,
-            fullDayDeduction: bd.fullDayDeduction,
-            halfDayCount: bd.halfDayCount,
-            halfDayDeduction: bd.halfDayDeduction,
-            advanceDeduction: bd.advanceDeduction,
-            totalDeduction: finalDeduction,
-            netPayable: finalNetPayable,
-            schoolStartTime: schoolStart,
-            schoolEndTime: schoolEnd,
-            status: "GENERATED",
-            breakdownJson: JSON.stringify(breakdownSnapshot),
+        const paidAt = new Date();
+        const settled = await tx.teacherSalaryInvoice.updateMany({
+          where: { id: { in: toPay.map((x) => x.id) }, status: "GENERATED" },
+          data: {
+            status: "PAID",
+            paymentMode,
+            paidBy: actorName,
+            paidAt,
+            financeEntryId,
           },
         });
-
-        toPay.push({
-          id: savedInv.id,
-          personId: p.id,
-          teacherCode: p.code,
-          isTeaching: p.isTeaching,
-          netPayable: savedInv.netPayable,
-        });
-      }
-
-      if (toPay.length === 0) {
+        if (settled.count !== toPay.length) throw new Error("Payroll changed during settlement");
+        return { toPay, totalPaid };
+      }, { timeout: 30000, maxWait: 10000 });
+      if (!payment) {
         return privateJson(
           { error: "All staff with configured salary are already paid for this month." },
           { status: 400 }
         );
       }
-
-      const totalPaid = toPay.reduce((acc, x) => acc + x.netPayable, 0);
-      let financeEntryId: string | null = null;
-      if (totalPaid > 0) {
-        const financeEntry = await prisma.financeEntry.create({
-          data: {
-            entryType: "EXPENSE",
-            category: "Staff Salary",
-            amount: totalPaid,
-            paymentMode,
-            entryDate: today,
-            billingMonth,
-            sessionYear: settings?.currentSession || "2026-27",
-            description: `Monthly Staff Payroll (${billingMonth}) — ${toPay.length} Staff (Teachers, Drivers & Peons)`,
-            source: "MANUAL",
-            recordedBy: actorName,
-            recordedByRole: actorRole,
-          },
-        });
-        financeEntryId = financeEntry.id;
-      }
-
-      const paidAt = new Date();
-      await prisma.teacherSalaryInvoice.updateMany({
-        where: { id: { in: toPay.map((x) => x.id) } },
-        data: {
-          status: "PAID",
-          paymentMode,
-          paidBy: actorName,
-          paidAt,
-          financeEntryId,
-        },
-      });
+      const { toPay, totalPaid } = payment;
 
       for (const item of toPay) {
         if (!item.isTeaching || !item.teacherCode) continue;

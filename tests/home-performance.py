@@ -22,11 +22,14 @@ def check_home(browser, width, base):
     page.wait_for_timeout(1500)  # include the first worker activation and idle prefetch window
     assert sum(kind == "document" for kind, _ in requests) == 1, "Unexpected reload"
     assert not any("quiz" in path for _, path in requests), "Quiz loaded above the fold"
-    assert not any(kind == "fetch" and path in {"/register", "/results", "/student", "/about"}
-                   for kind, path in requests), "Unrequested route prefetched"
-    with page.expect_request("**/api/daily-quiz*"):
-        page.locator("#daily-learning").scroll_into_view_if_needed()
-    page.locator("#daily-learning h2").wait_for()
+    # Navbar restores the signed-in badge via /me. No other student data belongs here.
+    assert sum(path == "/api/students/me" for _, path in requests) <= 1
+    # IntentLink preloads visible links. Guard private API traffic independently.
+    assert not any(kind == "fetch" and path != "/api/students/me" and path.startswith(("/api/admin/", "/api/fees/", "/api/students/"))
+                   for kind, path in requests), "Private data requested from homepage"
+    page.locator("#notices").scroll_into_view_if_needed()
+    page.locator("#notices h2").wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.locator('a[href="/student"]:visible').first.click()
     page.wait_for_url("**/student")
     assert not errors, errors

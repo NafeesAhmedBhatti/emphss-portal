@@ -1,3 +1,4 @@
+import { isValidAwardMark } from "@/lib/weekly-tests";
 import { readSeason, writeSeason } from "@/lib/teacher-award-store";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -255,10 +256,10 @@ export async function POST(request: Request) {
       typeof body.section === "string" && body.section.trim()
         ? body.section.trim().slice(0, 10)
         : "A");
-    const maxMarksPerSubject = Math.max(
-      1,
-      Math.min(1000, Number(body.maxMarksPerSubject) || 50)
-    );
+    const maxMarksPerSubject = Number(body.maxMarksPerSubject ?? 50);
+    if (!Number.isInteger(maxMarksPerSubject) || maxMarksPerSubject < 1 || maxMarksPerSubject > 1000) {
+      return privateJson({ error: "Select a valid maximum per subject." }, { status: 400 });
+    }
     const rawPassMarks = Number(body.passMarksPerSubject);
     const passMarksPerSubject =
       !Number.isNaN(rawPassMarks) && rawPassMarks >= 1
@@ -371,7 +372,9 @@ export async function POST(request: Request) {
           subjObj as Record<string, unknown>
         )) {
           const cleanSubj = subj.slice(0, 60);
-          if (typeof val !== "string" || val.length > 20) continue;
+          if (typeof val !== "string" || val.length > 20) {
+            return privateJson({ error: "Invalid mark for " + cleanSubj }, { status: 400 });
+          }
 
           if (!isFormTeacherOrAdmin && !canEditSubject(authz, className, cleanSubj)) {
             // Preserve existing mark if unchanged; reject if subject teacher tried to alter another subject
@@ -408,6 +411,22 @@ export async function POST(request: Request) {
         },
         { status: 403 }
       );
+    }
+
+    // Allow withdrawal without overwriting even a historically invalid mark.
+    if (publishAction === "unpublish" && existingRoll) {
+      const awardRoll = await prisma.awardRoll.update({
+        where: { id: existingRoll.id }, data: { isPublished: false, publishedAt: null },
+      });
+      invalidateAdminOverview();
+      return privateJson({ success: true, awardRoll });
+    }
+    for (const row of Object.values(sanitizedMarks)) {
+      for (const [subject, value] of Object.entries(row)) {
+        if (!isValidAwardMark(value, maxMarksPerSubject)) {
+          return privateJson({ error: "Enter 0–" + maxMarksPerSubject + " or AB for " + subject + "." }, { status: 400 });
+        }
+      }
     }
 
     const nextIsPublished =

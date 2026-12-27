@@ -36,8 +36,8 @@ function AnimatedCount({
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
-      setDisplay(target);
-      return;
+      const frame = requestAnimationFrame(() => setDisplay(target));
+      return () => cancelAnimationFrame(frame);
     }
 
     let raf = 0;

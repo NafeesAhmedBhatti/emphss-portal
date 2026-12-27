@@ -1,3 +1,4 @@
+import { isValidAwardMark } from "@/lib/weekly-tests";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
 import {
@@ -356,6 +357,8 @@ export async function GET(request: Request) {
       }
     }
     const maxPerSub = roll.maxMarksPerSubject || 50;
+    // Never turn an invalid legacy mark into a percentage or a partial result.
+    if (rollSubjects.some(sub => !isValidAwardMark(stuMarks[sub] ?? "", maxPerSub))) continue;
     const passMark =
       roll.passMarksPerSubject ?? Math.ceil(maxPerSub * 0.33);
 

@@ -1,3 +1,5 @@
+import { getAuthorizedTeacher, isRecordSectionRole } from "@/lib/teacher-authz";
+import { isValidIsoDate } from "@/lib/attendance";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -46,15 +48,7 @@ export async function GET() {
     });
   }
 
-  const teacher = await prisma.teacher.findUnique({
-    where: { id: session.teacherId },
-    select: {
-      id: true,
-      teacherCode: true,
-      fullName: true,
-      roleSummary: true,
-    },
-  });
+  const teacher = (await getAuthorizedTeacher(session))?.teacher;
 
   if (!teacher) {
     return NextResponse.json({ error: "Teacher not found" }, { status: 404 });
@@ -62,13 +56,14 @@ export async function GET() {
 
   const canApprove = isPrincipalRole(teacher.roleSummary);
 
+  const canMonitor = isRecordSectionRole(teacher.roleSummary);
   const [myLeaves, allLeaves] = await Promise.all([
     prisma.teacherLeave.findMany({
       where: { teacherId: teacher.id },
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
-    canApprove
+    canApprove || canMonitor
       ? prisma.teacherLeave.findMany({
           orderBy: { createdAt: "desc" },
           take: 100,
@@ -78,8 +73,14 @@ export async function GET() {
 
   return NextResponse.json({
     canApprove,
+    canMonitor,
     myLeaves: sortLeaves(myLeaves),
-    allLeaves: sortLeaves(allLeaves),
+    allLeaves: sortLeaves(allLeaves).map(leave => canApprove ? leave : {
+      id: leave.id, teacherName: leave.teacherName, teacherCode: leave.teacherCode,
+      teacherRole: leave.teacherRole, fromDate: leave.fromDate, toDate: leave.toDate,
+      totalDays: leave.totalDays, status: leave.status, createdAt: leave.createdAt,
+      leaveType: "Leave", reason: "",
+    }),
   });
 }
 
@@ -95,15 +96,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const teacher = await prisma.teacher.findUnique({
-    where: { id: session.teacherId },
-    select: {
-      id: true,
-      teacherCode: true,
-      fullName: true,
-      roleSummary: true,
-    },
-  });
+  const teacher = (await getAuthorizedTeacher(session))?.teacher;
 
   if (!teacher) {
     return NextResponse.json({ error: "Teacher account not found." }, { status: 404 });
@@ -118,13 +111,13 @@ export async function POST(request: Request) {
   const toDate = String(body.toDate || fromDate).trim();
   const reason = String(body.reason || "").trim();
 
-  if (!fromDate || !/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) {
+  if (!isValidIsoDate(fromDate)) {
     return NextResponse.json(
       { error: "Please select a valid From Date." },
       { status: 400 }
     );
   }
-  if (!toDate || !/^\d{4}-\d{2}-\d{2}$/.test(toDate) || toDate < fromDate) {
+  if (!isValidIsoDate(toDate) || toDate < fromDate) {
     return NextResponse.json(
       { error: "To Date must be on or after From Date." },
       { status: 400 }
@@ -139,20 +132,34 @@ export async function POST(request: Request) {
 
   const totalDays = calculateDays(fromDate, toDate);
 
-  const created = await prisma.teacherLeave.create({
-    data: {
-      teacherId: teacher.id,
-      teacherCode: teacher.teacherCode,
-      teacherName: teacher.fullName,
-      teacherRole: teacher.roleSummary || "Teaching Faculty",
-      leaveType,
-      fromDate,
-      toDate,
-      totalDays,
-      reason,
-      status: "Pending",
-    },
+  const created = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('staff-leave'), hashtext(${teacher.id}))`;
+    const overlap = await tx.teacherLeave.findFirst({
+      where: {
+        teacherId: teacher.id, status: { in: ["Pending", "Approved"] },
+        fromDate: { lte: toDate }, toDate: { gte: fromDate },
+      },
+      select: { id: true },
+    });
+    if (overlap) return null;
+    return tx.teacherLeave.create({
+      data: {
+        teacherId: teacher.id,
+        teacherCode: teacher.teacherCode,
+        teacherName: teacher.fullName,
+        teacherRole: teacher.roleSummary || "Teaching Faculty",
+        leaveType,
+        fromDate,
+        toDate,
+        totalDays,
+        reason,
+        status: "Pending",
+      },
+    });
   });
+  if (!created) {
+    return NextResponse.json({ error: "You already have pending or approved leave during these dates." }, { status: 409 });
+  }
 
   // Notify all Principals (e.g., Kifait Sir, Ehtesham Bhatti) so they see the request immediately
   try {

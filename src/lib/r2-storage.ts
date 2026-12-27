@@ -246,3 +246,27 @@ export async function putPrivateJson(key: string, data: unknown, etag: string | 
     etag ? { name: "if-match", value: etag } : { name: "if-none-match", value: "*" });
   return fetch(url, { method: "PUT", headers, body: new Uint8Array(body), signal: AbortSignal.timeout(8000) });
 }
+
+// Only issue these short-lived links when a server-rendered public view has
+// already established that this portrait belongs on that view.
+function portraitSignature(path: string, expires: number) {
+  return crypto.createHmac("sha256", process.env.AUTH_SECRET!)
+    .update("school-portrait-v1\n" + path + "\n" + expires).digest("base64url");
+}
+
+export function publicPortrait(value: string | null): string | null;
+export function publicPortrait(value: string | null) {
+  if (!value?.startsWith("/api/media/")) return value;
+  if (!process.env.AUTH_SECRET || !isAllowedMediaKey(value.slice(11)) ||
+      !/^\/api\/media\/(students|teachers|corrections)\//.test(value)) return null;
+  const expires = Math.floor(Date.now() / 1000) + 900;
+  return value + "?expires=" + expires + "&portrait=" + portraitSignature(value, expires);
+}
+
+export function verifiedPortrait(path: string, params: URLSearchParams) {
+  const expires = Number(params.get("expires"));
+  if (!process.env.AUTH_SECRET || !Number.isSafeInteger(expires) || expires <= Date.now() / 1000) return false;
+  const expected = Buffer.from(portraitSignature(path, expires));
+  const actual = Buffer.from(params.get("portrait") || "");
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}

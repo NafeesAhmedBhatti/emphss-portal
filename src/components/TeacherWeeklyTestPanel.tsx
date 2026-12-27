@@ -222,7 +222,8 @@ export function TeacherWeeklyTestPanel({
   );
 
   useEffect(() => {
-    void fetchWeeklyData(selectedClass, selectedMonth);
+    const timer = window.setTimeout(() => void fetchWeeklyData(selectedClass, selectedMonth), 0);
+    return () => window.clearTimeout(timer);
   }, [selectedClass, selectedMonth, fetchWeeklyData]);
 
   const subjectOptions = useMemo(() => {

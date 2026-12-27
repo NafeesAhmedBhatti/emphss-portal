@@ -60,13 +60,9 @@ function useEasedProgress(
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    if (!active) {
-      setProgress(0);
-      return;
-    }
+    if (!active) return;
     let raf = 0;
     const startTs = performance.now();
-    setProgress(0);
     const tick = (now: number) => {
       const raw = Math.min(1, (now - startTs) / durationMs);
       const eased = 1 - Math.pow(1 - raw, 3);
@@ -81,7 +77,7 @@ function useEasedProgress(
     return () => cancelAnimationFrame(raf);
   }, [active, durationMs, replayKey]);
 
-  return progress;
+  return active ? progress : 0;
 }
 
 export function AdminOverviewKpiGrid({
@@ -1301,7 +1297,7 @@ export function AdminBudgetOverviewCard({
 
             <div className="mt-2.5 grid grid-cols-2 gap-2 text-[11px]">
               <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
-                <p className="text-[9.5px] font-bold text-slate-400 uppercase">
+                <p className="text-[9.5px] font-bold text-slate-600 uppercase">
                   Cash Received
                 </p>
                 <p className="font-extrabold tabular-nums text-[#0F2942]">
@@ -1309,7 +1305,7 @@ export function AdminBudgetOverviewCard({
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
-                <p className="text-[9.5px] font-bold text-slate-400 uppercase">
+                <p className="text-[9.5px] font-bold text-slate-600 uppercase">
                   UPI / Bank
                 </p>
                 <p className="font-extrabold tabular-nums text-[#0F2942]">
