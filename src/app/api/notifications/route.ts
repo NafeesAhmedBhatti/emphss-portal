@@ -7,6 +7,8 @@ import {
 } from "@/lib/notification-scope";
 import {
   isPrincipalRole,
+  canAccessClass,
+  getAuthorizedTeacher,
   isRecordSectionRole,
 } from "@/lib/teacher-authz";
 import {
@@ -21,14 +23,12 @@ export async function GET(request: Request) {
     new URL(request.url).searchParams.get("scope")
   );
   const [staffSession, stuSession] = await Promise.all([
-    getSession(),
-    getStudentSession(),
+    scope === "student" ? null : getSession(),
+    scope === "teacher" || scope === "admin" ? null : getStudentSession(),
   ]);
 
-  const staffRole =
-    staffSession?.role === "admin" || staffSession?.role === "teacher"
-      ? staffSession.role
-      : null;
+  const staff = staffSession ? await getAuthorizedTeacher(staffSession) : null;
+  const staffRole = staff ? (staffSession?.role ?? null) : null;
 
   const effectiveRole = resolveEffectiveNotificationRole({
     scope,
@@ -57,13 +57,7 @@ export async function GET(request: Request) {
     studentName: string;
     currentClass: string;
   } | null = null;
-  let teacherInfo: {
-    teacherCode: string;
-    fullName: string;
-    formTeacherClass: string | null;
-    classesTaught: string;
-    roleSummary: string;
-  } | null = null;
+  const teacherInfo = staff?.teacher;
 
   if (effectiveRole === "student" && stuSession?.studentId) {
     studentInfo = await prisma.student.findUnique({
@@ -81,19 +75,6 @@ export async function GET(request: Request) {
         guest: true,
       });
     }
-  }
-
-  if (effectiveRole === "teacher" && staffSession?.teacherId) {
-    teacherInfo = await prisma.teacher.findUnique({
-      where: { id: staffSession.teacherId },
-      select: {
-        teacherCode: true,
-        fullName: true,
-        formTeacherClass: true,
-        classesTaught: true,
-        roleSummary: true,
-      },
-    });
   }
 
   const orFilters: Record<string, unknown>[] = [{ targetType: "ALL" }];
@@ -155,7 +136,7 @@ export async function GET(request: Request) {
       .catch(() => {});
   }
 
-  const [notifications, latestNotices] = await Promise.all([
+  const [alerts, latestNotices] = await Promise.all([
     prisma.portalNotification.findMany({
       where: whereClause,
       orderBy: { createdAt: "desc" },
@@ -164,6 +145,7 @@ export async function GET(request: Request) {
     prisma.notice.findMany({
       where: {
         isActive: true,
+        ...(effectiveRole === "student" ? { category: { not: "Staff Only" } } : {}),
         OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
       },
       orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
@@ -174,13 +156,26 @@ export async function GET(request: Request) {
     }),
   ]);
 
-  // Merge active Notice Board items so every student & teacher automatically gets Notice Board alerts too
+  // Legacy broadcasts may have targeted ALL. Check the source notice before sending any snippet.
+  const noticeLinks = alerts.filter(n => n.linkUrl.startsWith("/notices/"));
+  const visible = noticeLinks.length ? await prisma.notice.findMany({
+    where: {
+      id: { in: noticeLinks.map(n => n.linkUrl.slice("/notices/".length)) },
+      isActive: true,
+      ...(effectiveRole === "student" ? { category: { not: "Staff Only" } } : {}),
+      OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+    },
+    select: { id: true },
+  }) : [];
+  const allowedLinks = new Set(visible.map(n => `/notices/${n.id}`));
+  const notifications = alerts.filter(n => !n.linkUrl.startsWith("/notices/") || allowedLinks.has(n.linkUrl));
+  const existingLinks = new Set(notifications.map(n => n.linkUrl));
   const existingTitles = new Set(
     notifications.map((n) => n.title.trim().toLowerCase())
   );
 
   const syntheticNoticeAlerts = latestNotices
-    .filter((n) => !existingTitles.has(n.title.trim().toLowerCase()))
+    .filter((n) => !existingLinks.has(`/notices/${n.id}`) && !existingTitles.has(n.title.trim().toLowerCase()))
     .map((n) => {
       const firstLine =
         n.content
@@ -297,25 +292,30 @@ export async function POST(request: Request) {
       );
     }
 
-    let senderName = "EMPHSS Administration";
-    if (session.role === "teacher" && session.teacherId) {
-      const t = await prisma.teacher.findUnique({
-        where: { id: session.teacherId },
-        select: { fullName: true, roleSummary: true },
-      });
-      if (t) {
-        senderName = `${t.fullName} (${t.roleSummary || "Faculty"})`;
+    const actor = await getAuthorizedTeacher(session);
+    if (!actor) return privateJson({ error: "Please sign in again." }, { status: 403 });
+    if (!actor.isAdmin) {
+      const recipient = targetType === "STUDENT" ? await prisma.student.findFirst({
+        where: { referenceId: targetValue.toUpperCase(), status: "Active", portalAccessRevoked: false },
+        select: { currentClass: true },
+      }) : null;
+      const targetClass = targetType === "CLASS" ? targetValue : recipient?.currentClass;
+      if (!targetClass || !canAccessClass(actor, targetClass)) {
+        return privateJson({ error: "Choose an assigned class or student." }, { status: 403 });
       }
     }
+    const senderName = actor.teacher
+      ? `${actor.teacher.fullName} (${actor.teacher.roleSummary || "Faculty"})`
+      : "EMPHSS Administration";
 
     const created = await createNotificationAndDispatchPush({
       title,
       message,
-      category,
+      category: actor.isAdmin ? category : targetType === "CLASS" ? "Class" : "Personal",
       targetType,
       targetValue,
       senderName,
-      linkUrl,
+      linkUrl: actor.isAdmin ? linkUrl : "/student",
     });
 
     return privateJson(

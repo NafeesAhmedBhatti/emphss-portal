@@ -44,6 +44,7 @@ interface TeacherHomeworkItem {
   assignedDate: string;
   dueDate: string | null;
   teacherName: string;
+  canDelete: boolean;
   completedCount: number;
   completions: CompletionRow[];
 }
@@ -55,20 +56,16 @@ function getItemPhotos(hw: { photos?: string[]; photoData: string | null }): str
 
 interface TeacherHomeworkPanelProps {
   allowedClasses: string[];
-  schoolWide?: boolean;
+  isAdmin: boolean;
 }
 
 export default function TeacherHomeworkPanel({
   allowedClasses,
-  schoolWide = false,
+  isAdmin,
 }: TeacherHomeworkPanelProps) {
-  const classOptions = schoolWide
-    ? [...CLASS_ORDER]
-    : allowedClasses.length > 0
-      ? allowedClasses
-      : [...CLASS_ORDER];
-
-  const [className, setClassName] = useState(classOptions[0] || "Class 6th");
+  const classOptions = CLASS_ORDER.filter(cls => isAdmin || allowedClasses.includes(cls));
+  const [selectedClass, setClassName] = useState("");
+  const className = classOptions.find(cls => cls === selectedClass) ?? classOptions[0] ?? "";
   const subjectList = getSubjectsForClass(className);
   const [chosenSubject, setSubject] = useState(subjectList[0] || "English");
   const subject = subjectList.includes(chosenSubject) ? chosenSubject : subjectList[0] || "English";
@@ -237,7 +234,7 @@ export default function TeacherHomeworkPanel({
   return (
     <div className="space-y-5">
       {/* Assign Class Homework Form */}
-      <form
+      {className && <form
         onSubmit={handleSubmit}
         className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs space-y-4"
       >
@@ -457,7 +454,7 @@ export default function TeacherHomeworkPanel({
             {feedback.text}
           </div>
         )}
-      </form>
+      </form>}
 
       {/* Posted Homework History & Student Completion Tracker */}
       <div className="space-y-3">
@@ -567,14 +564,14 @@ export default function TeacherHomeworkPanel({
                         <ChevronDown className="h-3.5 w-3.5" />
                       )}
                     </button>
-                    <button
+                    {hw.canDelete && <button
                       type="button"
                       onClick={() => handleDelete(hw.id)}
                       title="Delete Homework"
                       className="rounded-xl border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    </button>}
                   </div>
                 </div>
 

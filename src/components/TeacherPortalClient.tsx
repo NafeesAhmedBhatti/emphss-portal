@@ -903,12 +903,7 @@ export function TeacherPortalClient({
           : activeTeacher.classesTaught.split(",")[0]?.trim();
       if (ownClass) return new Set([ownClass]);
     }
-    return new Set(
-      activeTeacher.classesTaught
-        .split(",")
-        .map((c) => c.trim())
-        .filter(Boolean)
-    );
+    return new Set(parseTeacherAllowedClasses(activeTeacher.formTeacherClass, activeTeacher.classesTaught));
   }, [activeTeacher, canAccessSchoolMonitor]);
 
   const activeTeacherClasses = useMemo(
@@ -3891,7 +3886,7 @@ export function TeacherPortalClient({
               activeTeacher?.formTeacherClass,
               activeTeacher?.classesTaught
             )}
-            schoolWide={canAccessSchoolMonitor}
+            isAdmin={role === "admin"}
           />
         </div>
       )}

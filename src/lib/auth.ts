@@ -74,36 +74,6 @@ export async function verifySessionToken(
   }
 }
 
-let cachedSessionVersion: { value: number; expiresAt: number } | null = null;
-
-export function invalidateSessionVersionCache(): void {
-  cachedSessionVersion = null;
-}
-
-async function getCurrentSessionVersion(): Promise<number | null> {
-  const now = Date.now();
-  if (cachedSessionVersion && cachedSessionVersion.expiresAt > now) {
-    return cachedSessionVersion.value;
-  }
-  try {
-    const settings = await Promise.race([
-      prisma.schoolSettings.findUnique({
-        where: { id: "main" },
-        select: { sessionVersion: true },
-      }),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
-    ]);
-    if (!settings) return null;
-    cachedSessionVersion = {
-      value: settings.sessionVersion,
-      expiresAt: now + 5 * 60_000,
-    };
-    return settings.sessionVersion;
-  } catch {
-    return null;
-  }
-}
-
 export async function getSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
@@ -111,12 +81,14 @@ export async function getSession(): Promise<SessionPayload | null> {
   const session = await verifySessionToken(token);
   if (!session) return null;
 
-  // Enforce global sessionVersion revocation whenever Admin rotates the school teacher password
-  if (session.role === "teacher" && typeof session.v === "number") {
-    const currentVersion = await getCurrentSessionVersion();
-    if (currentVersion !== null && session.v < currentVersion) {
-      return null;
-    }
+  // A process-local cache cannot see revocations made on another server.
+  if (session.role === "teacher") {
+    if ((process.env.NODE_ENV !== "production" || process.env.FEE_LOCAL_SANDBOX === "1") &&
+        session.teacherId?.startsWith("demo_t_")) return session;
+    const settings = await prisma.schoolSettings.findUnique({
+      where: { id: "main" }, select: { sessionVersion: true },
+    });
+    if (!settings || settings.sessionVersion !== session.v) return null;
   }
 
   return session;
@@ -154,7 +126,7 @@ export async function verifyStudentToken(
 }
 
 // Public references may be recycled. Never transfer a login to another internal ID.
-export async function getStudentSession(): Promise<StudentSessionPayload | null> {
+export async function getStudentCredential(): Promise<StudentSessionPayload | null> {
   const cookieStore = await cookies();
   const cookieToken = cookieStore.get(STUDENT_COOKIE_NAME)?.value;
   if (cookieToken) {
@@ -175,6 +147,20 @@ export async function getStudentSession(): Promise<StudentSessionPayload | null>
   }
 
   return null;
+}
+
+// Only the account status endpoint may use a credential to explain a deletion or graduation.
+export async function getStudentSession(): Promise<StudentSessionPayload | null> {
+  const credential = await getStudentCredential();
+  if (!credential) return null;
+  if (process.env.NODE_ENV !== "production" && credential.studentId === "local-demo-student-id") return credential;
+  if ((process.env.NODE_ENV !== "production" || process.env.FEE_LOCAL_SANDBOX === "1") &&
+      credential.studentId.startsWith("demo_stu_")) return credential;
+  const current = await prisma.student.findUnique({
+    where: { id: credential.studentId, referenceId: credential.referenceId, portalAccessRevoked: false },
+    select: { id: true },
+  });
+  return current ? credential : null;
 }
 
 export async function signTeacherDeviceToken(

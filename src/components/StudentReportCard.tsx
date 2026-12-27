@@ -1500,7 +1500,9 @@ async function renderReportCardCanvasDataUrl(
 
 export function StudentReportCard({
   referenceId,
+  studentView = false,
 }: {
+  studentView?: boolean;
   referenceId?: string;
 }) {
   const [loading, setLoading] = useState(true);
@@ -1550,6 +1552,7 @@ export function StudentReportCard({
             ? window.localStorage.getItem("emphss_student_token")
             : null;
         const params = new URLSearchParams();
+        if (studentView) params.set("scope", "student");
         if (referenceId) params.set("referenceId", referenceId);
         if (selectedSession) params.set("session", selectedSession);
         const qs = params.toString();
@@ -1615,7 +1618,7 @@ export function StudentReportCard({
     return () => {
       active = false;
     };
-  }, [referenceId, selectedSession]);
+  }, [referenceId, selectedSession, studentView]);
 
   const activeExam: ExamReportCard = useMemo(() => {
     const found = exams.find((e) => e.examName === selectedExamCode);

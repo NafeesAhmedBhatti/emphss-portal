@@ -224,7 +224,7 @@ export function normalizeTeacherSubjects(rawSubjects: string): string[] {
   return Array.from(found);
 }
 
-function canonicalizeAwardSubject(subj: string): string {
+export function canonicalizeAwardSubject(subj: string): string {
   const low = subj.trim().toLowerCase();
   for (const [alias, canonical] of SUBJECT_ALIASES) {
     if (low === alias || low === canonical) return canonical;

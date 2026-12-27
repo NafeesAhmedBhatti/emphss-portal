@@ -6,7 +6,7 @@ import {
   canAccessClass,
   getAuthorizedTeacher,
   hasSchoolWideMonitoringAccess,
-  parseClassList,
+  assignedClasses,
 } from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 import { storeImageInR2 } from "@/lib/r2-storage";
@@ -90,18 +90,7 @@ export async function GET(request: Request) {
     }
 
     const schoolWide = hasSchoolWideMonitoringAccess(authz);
-    let allowedClasses: string[] | null = null;
-
-    if (!schoolWide && authz.teacher) {
-      const set = new Set<string>();
-      if (authz.teacher.formTeacherClass) {
-        set.add(authz.teacher.formTeacherClass);
-      }
-      for (const c of parseClassList(authz.teacher.classesTaught)) {
-        set.add(c);
-      }
-      allowedClasses = Array.from(set);
-    }
+    const allowedClasses = !schoolWide && authz.teacher ? assignedClasses(authz.teacher) : null;
 
     if (filterClass && allowedClasses && !canAccessClass(authz, filterClass)) {
       return privateJson(
@@ -141,6 +130,7 @@ export async function GET(request: Request) {
         const photos = parseHomeworkPhotos(hw.photoData);
         return {
           ...hw,
+          canDelete: authz.isAdmin || hw.teacherId === authz.teacher?.id,
           photoData: photos[0] ?? null,
           photos,
           completedCount: hw.completions.length,
@@ -244,7 +234,7 @@ export async function POST(request: Request) {
       return privateJson({ error: "Please select a valid class." }, { status: 400 });
     }
 
-    if (!hasSchoolWideMonitoringAccess(authz) && !canAccessClass(authz, className)) {
+    if (!canAccessClass(authz, className)) {
       return privateJson(
         { error: "You can only assign homework to your assigned classes." },
         { status: 403 }
@@ -310,6 +300,7 @@ export async function POST(request: Request) {
       {
         homework: {
           ...created,
+          canDelete: true,
           photoData: storedPhotos[0] ?? null,
           photos: storedPhotos,
           completedCount: 0,
@@ -351,10 +342,7 @@ export async function DELETE(request: Request) {
     return privateJson({ error: "Homework not found." }, { status: 404 });
   }
 
-  const canDelete =
-    hasSchoolWideMonitoringAccess(authz) ||
-    (authz.teacher && existing.teacherId === authz.teacher.id) ||
-    canAccessClass(authz, existing.className);
+  const canDelete = authz.isAdmin || existing.teacherId === authz.teacher?.id;
 
   if (!canDelete) {
     return privateJson({ error: "You cannot delete this homework." }, { status: 403 });

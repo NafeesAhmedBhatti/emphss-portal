@@ -33,7 +33,6 @@ export async function GET() {
 
   if (
     session.role === "teacher" &&
-    typeof session.tv === "number" &&
     teacher.pinVersion !== session.tv
   ) {
     return privateJson({ teacher: null });

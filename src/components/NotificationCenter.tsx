@@ -128,10 +128,10 @@ export function GlobalNotificationWatcher() {
     if (Notification.permission !== "granted") return;
     // Sync at most once per browser session so returning to tabs never triggers redundant Neon DB writes!
     try {
-      if (window.sessionStorage.getItem("emphss_push_synced_v1") === "1") {
+      if (window.sessionStorage.getItem("emphss_push_synced_v2_" + notifScope) === "1") {
         return;
       }
-      window.sessionStorage.setItem("emphss_push_synced_v1", "1");
+      window.sessionStorage.setItem("emphss_push_synced_v2_" + notifScope, "1");
     } catch {
       // ignore storage errors
     }
@@ -151,8 +151,6 @@ export function GlobalNotificationWatcher() {
         }));
 
       const savedToken = window.localStorage.getItem("emphss_student_token");
-      const activeTeacherId =
-        window.localStorage.getItem("emphss_active_teacher_id") || "";
       await fetch("/api/notifications/subscribe", {
         method: "POST",
         headers: {
@@ -161,13 +159,13 @@ export function GlobalNotificationWatcher() {
         },
         body: JSON.stringify({
           subscription: sub.toJSON(),
-          activeTeacherId,
+          scope: notifScope,
         }),
       });
     } catch {
       // ignore background subscription errors
     }
-  }, []);
+  }, [notifScope]);
 
   // Trigger a native Chrome / Android system status-bar notification through the Service Worker
   const dispatchChromeSystemNotification = useCallback(
@@ -1313,8 +1311,6 @@ export function NotificationBellButton({
             ) as BufferSource,
           }));
         const savedToken = window.localStorage.getItem("emphss_student_token");
-        const activeTeacherId =
-          window.localStorage.getItem("emphss_active_teacher_id") || "";
         await fetch("/api/notifications/subscribe", {
           method: "POST",
           headers: {
@@ -1323,12 +1319,12 @@ export function NotificationBellButton({
           },
           body: JSON.stringify({
             subscription: sub.toJSON(),
-            activeTeacherId,
+            scope: notifScope,
           }),
         });
       })
       .catch(() => {});
-  }, [pushState, vapidPublicKey]);
+  }, [pushState, vapidPublicKey, notifScope]);
 
   // Close drawer when tapping anywhere outside
   useEffect(() => {
@@ -1384,8 +1380,6 @@ export function NotificationBellButton({
       });
 
       const savedToken = window.localStorage.getItem("emphss_student_token");
-      const activeTeacherId =
-        window.localStorage.getItem("emphss_active_teacher_id") || "";
       await fetch("/api/notifications/subscribe", {
         method: "POST",
         headers: {
@@ -1394,7 +1388,7 @@ export function NotificationBellButton({
         },
         body: JSON.stringify({
           subscription: sub.toJSON(),
-          activeTeacherId,
+          scope: notifScope,
         }),
       });
       setPushState("granted");

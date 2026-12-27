@@ -1,3 +1,4 @@
+import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -10,6 +11,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  if (!(await getAuthorizedTeacher(session))) return NextResponse.json({ error: "Sign in first." }, { status: 403 });
   const now = new Date();
   const notices = await prisma.notice.findMany({
     where: {

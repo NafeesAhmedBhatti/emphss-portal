@@ -157,6 +157,10 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
   });
   assert.equal(unboundApprovals.status, 403);
 
+  assert.equal((await fetch(`${BASE_URL}/api/teacher/notices`, {
+    headers: { Cookie: unboundCookie },
+  })).status, 403);
+
   // 4. Teacher A cannot take over Teacher B's un-enrolled profile without enrollmentCode
   const takeoverRes = await fetch(`${BASE_URL}/api/auth/teacher-identity`, {
     method: "POST",
@@ -478,6 +482,47 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
     headers: { "Content-Type": "application/json", Cookie: cookie },
     body: JSON.stringify(body),
   });
+  // A personal student view must not inherit staff previews on shared devices.
+  const getAs = (path, cookie) => fetch(BASE_URL + path, {
+    headers: { Cookie: cookie }, redirect: "manual",
+  });
+  const mixed = stu1Cookie + "; " + adminCookie;
+  const results = "/api/students/results?referenceId=" + stu1.referenceId;
+  const preview = await (await getAs(results, teacherACookie)).json();
+  assert.equal(preview.isStaffViewer, true);
+  assert.ok(preview.exams.some(exam => exam.examName === "T1" && !exam.isPublished));
+  const published = await (await getAs(results + "&scope=student", mixed)).json();
+  assert.equal(published.student.id, stu1.id);
+  assert.equal(published.isStaffViewer, false);
+  assert.ok(published.exams.every(exam => exam.isPublished));
+  const teacherPage = await (await getAs("/teacher/dashboard", teacherACookie)).text();
+  assert.ok(teacherPage.includes(stu1.id));
+  assert.ok(!teacherPage.includes(stu4.id));
+  assert.ok(!teacherPage.includes("monthlySalary"));
+  const directory = await (await getAs("/api/teachers", teacherACookie)).json();
+  assert.equal(directory.teachers.find(t => t.id === teacherA.id).mobileNumber, "9000000001");
+  assert.equal(directory.teachers.find(t => t.id === teacherB.id).mobileNumber, undefined);
+
+  // No subscription is required for these synthetic checks. Avoid any external delivery.
+  const privateNotice = await prisma.notice.create({data: {
+    title: "Private QA", content: "Test staff only", category: "Staff Only",
+  }});
+  const linkUrl = "/notices/" + privateNotice.id;
+  const pastAlert = await prisma.portalNotification.create({data: {
+    title: privateNotice.title, message: privateNotice.content, category: "Notice",
+    targetType: "ALL", linkUrl,
+  }});
+  try {
+    const feed = await (await getAs("/api/notifications?scope=student", mixed)).json();
+    assert.equal(feed.identity.role, "student");
+    assert.ok(!feed.notifications.some(n => n.linkUrl === linkUrl));
+    assert.ok(!(await (await getAs(linkUrl, stu1Cookie)).text()).includes(privateNotice.content));
+    assert.ok((await (await getAs(linkUrl, teacherACookie)).text()).includes(privateNotice.content));
+  } finally {
+    await prisma.portalNotification.delete({where:{id:pastAlert.id}});
+    await prisma.notice.delete({where:{id:privateNotice.id}});
+  }
+
   const invalidResult = await submit("teacher/award-roll", teacherACookie, {
     className: "1st", examName: "T1", subjects: ["Math", "English"],
     maxMarksPerSubject: 50, passMarksPerSubject: 20, publishAction: "publish",
@@ -523,6 +568,16 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
     }),
   });
   assert.equal(arUnauthSubject.status, 403);
+
+  const englishSave = await submit("teacher/award-roll", teacherBCookie, {
+    className: "1st", examName: "T1", subjects: ["English"], maxMarksPerSubject: 100,
+    marks: { [stu1.id]: { English: "43" } },
+  });
+  assert.equal(englishSave.status, 200);
+  const patched = (await englishSave.json()).awardRoll;
+  assert.equal(patched.maxMarksPerSubject, 50);
+  assert.deepEqual(JSON.parse(patched.subjectsJson), ["English", "Math"]);
+  assert.deepEqual(JSON.parse(patched.marksJson)[stu1.id], { Math: "45", English: "43" });
 
   // 14. Admin CSV Export & Promotion
   const csvRes = await fetch(`${BASE_URL}/api/admin/students/export`, {

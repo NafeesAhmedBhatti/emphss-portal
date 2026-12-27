@@ -1,3 +1,5 @@
+import { getSession } from "@/lib/auth";
+import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, Calendar } from "lucide-react";
@@ -7,7 +9,7 @@ import { Footer } from "@/components/Footer";
 import { U3DateSheetNoticeView } from "@/components/U3DateSheetNoticeView";
 import { parseDateSheetContent } from "@/lib/datesheet-parser";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function NoticeDetailPage({
   params,
@@ -21,8 +23,13 @@ export default async function NoticeDetailPage({
     null
   );
 
-  if (!notice || !notice.isActive) {
+  if (!notice || !notice.isActive || (notice.expiresAt && notice.expiresAt <= new Date())) {
     redirect("/#notices");
+  }
+
+  if (notice.category === "Staff Only") {
+    const session = await getSession();
+    if (!session || !(await getAuthorizedTeacher(session))) redirect("/login?tab=teacher");
   }
 
   const formattedDate = new Date(notice.createdAt)

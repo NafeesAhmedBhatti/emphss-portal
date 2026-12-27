@@ -83,6 +83,7 @@ interface ActorInfo {
   canToggleOpen?: boolean;
   canApprove: boolean;
   canEdit: boolean;
+  canDelete: boolean;
   actorName: string;
   actorRole: string;
 }
@@ -1021,7 +1022,7 @@ export function AdmissionsManagerClient({
 
                   {/* Secondary Utility Row — Clean Even 2-Col Edit & Delete (Zero Awkward Wrapping!) */}
                   {actor?.canEdit && (
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className={actor.canDelete ? "grid grid-cols-2 gap-2" : "grid"}>
                       <button
                         type="button"
                         onClick={() => startEdit(item)}
@@ -1030,7 +1031,7 @@ export function AdmissionsManagerClient({
                         <Edit3 className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                         <span>Edit Details</span>
                       </button>
-                      <button
+                      {actor.canDelete && <button
                         type="button"
                         disabled={actingId === item.id}
                         onClick={() => void handleDelete(item)}
@@ -1038,7 +1039,7 @@ export function AdmissionsManagerClient({
                       >
                         <Trash2 className="h-3.5 w-3.5 shrink-0" />
                         <span>Delete</span>
-                      </button>
+                      </button>}
                     </div>
                   )}
                 </div>

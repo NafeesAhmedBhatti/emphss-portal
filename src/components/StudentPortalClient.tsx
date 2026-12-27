@@ -1209,11 +1209,11 @@ export function StudentPortalClient({
                 </div>
 
                 {resultSubTab === "marks" ? (
-                  <StudentReportCard key={student.referenceId+"-"+sessionSettings?.currentSession} referenceId={student.referenceId} />
+                  <StudentReportCard studentView key={student.referenceId+"-"+sessionSettings?.currentSession} referenceId={student.referenceId} />
                 ) : resultSubTab === "weekly" ? (
                   <StudentWeeklyTestProgress key={`wt-${student.referenceId}-${sessionSettings?.currentSession}`} />
                 ) : (
-                  <StudentProgressGraph key={student.referenceId+"-"+sessionSettings?.currentSession}
+                  <StudentProgressGraph studentView key={student.referenceId+"-"+sessionSettings?.currentSession}
                     referenceId={student.referenceId}
                     studentName={student.studentName}
                     studentClass={student.currentClass}

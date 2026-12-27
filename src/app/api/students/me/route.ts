@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import {
-  getStudentSession,
+  getStudentCredential,
   signStudentToken,
   STUDENT_COOKIE_NAME,
 } from "@/lib/auth";
@@ -8,7 +8,7 @@ import { privateJson } from "@/lib/http";
 import { LOCAL_DEMO_STUDENT } from "@/lib/local-demo";
 
 export async function GET() {
-  const stuSession = await getStudentSession();
+  const stuSession = await getStudentCredential();
   if (!stuSession) {
     return privateJson({ student: null, corrections: [] });
   }

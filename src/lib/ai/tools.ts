@@ -1,3 +1,5 @@
+import { assignedClasses, getAuthorizedTeacher, hasSchoolWideMonitoringAccess, isRecordSectionRole } from "@/lib/teacher-authz";
+import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
 import type { AiRole } from "./knowledge";
@@ -41,26 +43,15 @@ export async function resolveAiIdentity(
   }
 
   if (isStaffPortalPath && staffSession?.role === "teacher" && staffSession.teacherId) {
-    const teacher = await prisma.teacher.findUnique({
-      where: { id: staffSession.teacherId },
-      select: {
-        id: true,
-        teacherCode: true,
-        fullName: true,
-        roleSummary: true,
-        formTeacherClass: true,
-        classesTaught: true,
-        isActive: true,
-      },
-    });
-
-    if (teacher && teacher.isActive) {
+    const authz = await getAuthorizedTeacher(staffSession);
+    if (authz?.teacher) {
+      const teacher = authz.teacher;
+      const finance = await getFeeRegisterAccess(staffSession);
       const normalized = (teacher.roleSummary || "").trim().toLowerCase();
       const isPrincipal = normalized === "principal";
       const isAccountant =
         normalized.includes("accountant") || normalized.includes("fee section");
-      const isOffice =
-        normalized.includes("office") || normalized.includes("administrative");
+      const isOffice = isRecordSectionRole(normalized);
 
       const role: AiRole = isPrincipal
         ? "principal"
@@ -77,9 +68,9 @@ export async function resolveAiIdentity(
         teacherId: teacher.id,
         formTeacherClass: teacher.formTeacherClass,
         classesTaught: teacher.classesTaught,
-        canMonitorSchool: isPrincipal || isOffice,
-        canViewFinance: isPrincipal || isAccountant || isOffice,
-        canManageFinance: isAccountant,
+        canMonitorSchool: hasSchoolWideMonitoringAccess(authz),
+        canViewFinance: finance.ok && finance.actor.canRead,
+        canManageFinance: finance.ok && finance.actor.canWrite,
         canApproveLeaves: isPrincipal,
       };
     }
@@ -338,7 +329,12 @@ export async function searchStudentsForStaff(
   const rollMatch = trimmed.match(/\broll\s*(?:no\.?|number)?\s*(\d+)\b/i);
 
   const students = await prisma.student.findMany({
-    where: isRefId
+    where: {
+      ...(identity.canMonitorSchool ? {} : {
+        status: "Active",
+        currentClass: { in: assignedClasses(identity) },
+      }),
+      ...(isRefId
       ? { referenceId: { contains: trimmed, mode: "insensitive" } }
       : rollMatch
         ? { rollNumber: Number(rollMatch[1]) }
@@ -348,7 +344,8 @@ export async function searchStudentsForStaff(
               { fatherName: { contains: trimmed, mode: "insensitive" } },
               { referenceId: { contains: trimmed, mode: "insensitive" } },
             ],
-          },
+          }),
+    },
     orderBy: [{ currentClass: "asc" }, { rollNumber: "asc" }],
     take: 10,
     select: {

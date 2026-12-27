@@ -355,7 +355,8 @@ export async function POST(request: Request) {
     const isFormTeacherOrAdmin =
       authz.isAdmin || authz.teacher?.formTeacherClass === className;
 
-    const sanitizedMarks: Record<string, Record<string, string>> = {};
+    // A subject-only save is a patch. Rows omitted by the sender must survive.
+    const sanitizedMarks: Record<string, Record<string, string>> = isFormTeacherOrAdmin ? {} : { ...existingMarks };
     if (body.marks && typeof body.marks === "object" && !Array.isArray(body.marks)) {
       for (const [stuId, subjObj] of Object.entries(
         body.marks as Record<string, unknown>
@@ -413,6 +414,28 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!isFormTeacherOrAdmin && existingRoll) {
+      if (existingRoll.isPublished) {
+        return privateJson({ error: "Ask the form teacher to withdraw the result before editing." }, { status: 403 });
+      }
+      const allowedSubjects: string[] = JSON.parse(existingRoll.subjectsJson);
+      for (const [id, row] of Object.entries(sanitizedMarks)) {
+        for (const [subject, mark] of Object.entries(row)) {
+          if (existingMarks[id]?.[subject] === mark) continue;
+          if (!allowedSubjects.includes(subject) || !isValidAwardMark(mark, existingRoll.maxMarksPerSubject)) {
+            return privateJson({ error: "Check the subject and maximum marks on the current sheet." }, { status: 400 });
+          }
+        }
+      }
+      const [saved] = await prisma.awardRoll.updateManyAndReturn({
+        where: { id: existingRoll.id, updatedAt: existingRoll.updatedAt, isPublished: false },
+        data: { marksJson: JSON.stringify(sanitizedMarks) },
+      });
+      if (!saved) return privateJson({ error: "The sheet changed. Refresh before saving." }, { status: 409 });
+      invalidateAdminOverview();
+      return privateJson({ success: true, awardRoll: saved });
+    }
+
     // Allow withdrawal without overwriting even a historically invalid mark.
     if (publishAction === "unpublish" && existingRoll) {
       const awardRoll = await prisma.awardRoll.update({
@@ -443,36 +466,22 @@ export async function POST(request: Request) {
         ? null
         : existingRoll?.publishedAt ?? null;
 
-    const save = (db: Pick<typeof prisma, "awardRoll">) => db.awardRoll.upsert({
-      where: {
-        className_examName_session: {
-          className,
-          examName,
-          session: currentSession,
-        },
-      },
-      update: {
-        section,
-        maxMarksPerSubject,
-        passMarksPerSubject,
-        subjectsJson: JSON.stringify(subjects),
-        marksJson: JSON.stringify(sanitizedMarks),
-        isPublished: nextIsPublished,
-        publishedAt: nextPublishedAt,
-      },
-      create: {
-        className,
-        examName,
-        session: currentSession,
-        section,
-        maxMarksPerSubject,
-        passMarksPerSubject,
-        subjectsJson: JSON.stringify(subjects),
-        marksJson: JSON.stringify(sanitizedMarks),
-        isPublished: nextIsPublished,
-        publishedAt: nextPublishedAt,
-      },
-    });
+    const key = { className, examName, session: currentSession };
+    const fields = {
+      section, maxMarksPerSubject, passMarksPerSubject,
+      subjectsJson: JSON.stringify(subjects),
+      marksJson: JSON.stringify(sanitizedMarks),
+      isPublished: nextIsPublished, publishedAt: nextPublishedAt,
+    };
+    const save = (db: Pick<typeof prisma, "awardRoll">) => {
+      // A new subject draft must not overwrite a concurrently created sheet.
+      if (!isFormTeacherOrAdmin) return db.awardRoll.create({ data: { ...key, ...fields } });
+      return db.awardRoll.upsert({
+        where: { className_examName_session: key },
+        update: fields,
+        create: { ...key, ...fields },
+      });
+    };
 
     // The first release fixes teaching credit even after a correction or republication.
     const saved = publishAction === "publish" ? await prisma.$transaction(async tx => {
@@ -503,6 +512,9 @@ export async function POST(request: Request) {
     invalidateAdminOverview();
     return privateJson({ success: true, awardRoll: saved });
   } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      return privateJson({ error: "The sheet changed. Refresh before saving." }, { status: 409 });
+    }
     console.error("Save award roll error:", error);
     return privateJson(
       { error: "Unable to save Award Roll draft." },

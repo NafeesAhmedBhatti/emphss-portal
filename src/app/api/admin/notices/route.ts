@@ -75,12 +75,13 @@ export async function POST(request: Request) {
       },
     });
 
-    // Automatically broadcast a school-wide live popup + background Web Push notification
+    // Keep confidential text off lock screens, including on previously registered devices.
+    const staffOnly = category === "Staff Only";
     await createNotificationAndDispatchPush({
-      title: `📢 ${title}`,
-      message: content,
+      title: staffOnly ? "New staff notice" : `📢 ${title}`,
+      message: staffOnly ? "Sign in to read the staff notice." : content,
       category: "Notice",
-      targetType: "ALL",
+      targetType: staffOnly ? "TEACHERS_ALL" : "ALL",
       targetValue: "",
       senderName: "EMPHSS Notice Board",
       linkUrl: `/notices/${notice.id}`,

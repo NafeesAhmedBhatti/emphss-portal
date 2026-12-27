@@ -41,6 +41,7 @@ export interface ProgressExamItem {
 }
 
 interface StudentProgressGraphProps {
+  studentView?: boolean;
   referenceId?: string;
   studentName?: string;
   studentClass?: string;
@@ -135,6 +136,7 @@ function shortSubjectLabel(name: string): string {
 }
 
 export default function StudentProgressGraph({
+  studentView = false,
   referenceId,
   studentName,
   studentClass,
@@ -170,11 +172,12 @@ export default function StudentProgressGraph({
       setLoading(true);
       setError("");
       try {
-        const url = referenceId
-          ? `/api/students/results?referenceId=${encodeURIComponent(referenceId)}`
-          : "/api/students/results";
+        const params = new URLSearchParams();
+        if (studentView) params.set("scope", "student");
+        if (referenceId) params.set("referenceId", referenceId);
+        if (year) params.set("session", year);
         const token=savedStudentToken();
-        const res = await fetch(url+(year?(url.includes("?")?"&":"?")+"session="+encodeURIComponent(year):""), {
+        const res = await fetch("/api/students/results?" + params, {
           headers:token?{"x-emphss-student-token":token}:undefined,
           cache: "no-store",
           signal: controller.signal,
@@ -211,7 +214,7 @@ export default function StudentProgressGraph({
       window.clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [referenceId, initialExams, studentName, studentClass, rollNumber,year]);
+  }, [referenceId, initialExams, studentName, studentClass, rollNumber,year,studentView]);
 
   const scoredExams = useMemo(
     () => exams.filter((e) => e.enteredCount > 0 && e.totalMax > 0),

@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import {
   getSession,
-  invalidateSessionVersionCache,
   signTeacherInviteToken,
 } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -70,7 +69,6 @@ export async function DELETE(request: Request) {
       where: { id: "main" },
       data: { sessionVersion: { increment: 1 } },
     });
-    invalidateSessionVersionCache();
     return privateJson({
       success: true,
       message: "All previously shared Teacher Invite Links have been revoked.",

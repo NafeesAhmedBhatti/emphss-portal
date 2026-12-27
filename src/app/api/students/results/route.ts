@@ -68,7 +68,7 @@ export async function GET(request: Request) {
   const queryRefId = isManualRef ? rawRefParam : rawRefParam.toUpperCase();
 
   const [staffSession, stuSession] = await Promise.all([
-    getSession(),
+    searchParams.get("scope") === "student" || !queryRefId ? null : getSession(),
     getStudentSession(),
   ]);
 

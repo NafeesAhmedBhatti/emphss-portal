@@ -12,13 +12,13 @@ async function canReadMedia(key: string, params: URLSearchParams) {
   if (verifiedPortrait(path, params)) return true;
   const session = await getSession();
   if (session?.role === "admin") return true;
+  const staff = session ? await getAuthorizedTeacher(session) : null;
   if (folder === "notices") {
     return Boolean(await prisma.notice.findFirst({
-      where: { attachmentData: path, isActive: true, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+      where: { attachmentData: path, isActive: true, ...(staff ? {} : {category: {not: "Staff Only"}}), OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
       select: { id: true },
     }));
   }
-  const staff = session ? await getAuthorizedTeacher(session) : null;
   const pupil = await getStudentSession();
   const student = pupil && await prisma.student.findFirst({
     where: { id: pupil.studentId, referenceId: pupil.referenceId, status: "Active" },

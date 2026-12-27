@@ -46,6 +46,7 @@ export async function GET() {
 
   // Unbound shared-passcode sessions only see minimal profile selector (no PII)
   const authz = await getAuthorizedTeacher(session);
+  if (!authz && session.teacherId) return privateJson({ error: "Please sign in again." }, { status: 403 });
   if (!authz) {
     const directory = await prisma.teacher.findMany({
       where: { isActive: true },
@@ -89,7 +90,11 @@ export async function GET() {
   const now = new Date();
   const safeTeachers = teachers.map(
     ({ pinHash, enrollmentCodeHash, enrollmentCodeExpiresAt, ...rest }) => ({
-      ...rest,
+      ...(authz.isAdmin || rest.id === authz.teacher?.id ? rest : {
+        id: rest.id, teacherCode: rest.teacherCode, fullName: rest.fullName,
+        roleSummary: rest.roleSummary, classesTaught: rest.classesTaught,
+        formTeacherClass: rest.formTeacherClass, subjects: rest.subjects,
+      }),
       hasPin: Boolean(pinHash),
       hasEnrollmentCode: Boolean(
         enrollmentCodeHash &&

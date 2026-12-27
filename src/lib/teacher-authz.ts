@@ -1,3 +1,5 @@
+import { canonicalizeAwardSubject } from "@/lib/teacher-performance";
+import { parseTeacherAllowedClasses } from "@/lib/weekly-tests";
 import { awardAccess } from "@/lib/award-access";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/auth";
@@ -126,24 +128,18 @@ export function hasSchoolWideMonitoringAccess(
   return (
     isPrincipalRole(authz.teacher.roleSummary) ||
     isFeeAccountantRole(authz.teacher.roleSummary) ||
-    role.includes("record") ||
-    role.includes("office") ||
+    isRecordSectionRole(role) ||
     role.includes("monitor")
   );
 }
 
-export function canAccessClass(
-  authz: AuthorizedTeacherContext,
-  className: string
-): boolean {
-  if (authz.isAdmin) return true;
-  if (!authz.teacher) return false;
-  if (/^principal$/i.test((authz.teacher.roleSummary || "").trim())) return true;
-  if (authz.teacher.formTeacherClass === className) return true;
-  const baseTarget = className.split("(")[0].trim();
-  return parseClassList(authz.teacher.classesTaught).some(
-    (c) => c === className || c === baseTarget
-  );
+// School-wide monitoring is a read grant, not a teaching assignment.
+export function assignedClasses(teacher: {formTeacherClass?: string | null; classesTaught?: string}) {
+  return parseTeacherAllowedClasses(teacher.formTeacherClass, teacher.classesTaught);
+}
+
+export function canAccessClass(authz: AuthorizedTeacherContext, className: string): boolean {
+  return authz.isAdmin || Boolean(authz.teacher && assignedClasses(authz.teacher).includes(className));
 }
 
 export function canReadAwardRoll(authz: AuthorizedTeacherContext, className: string) {
@@ -178,6 +174,6 @@ export function canEditSubject(
   if (!authz.teacher) return false;
   if (authz.teacher.formTeacherClass === className) return true;
   const assigned = parseSubjectList(authz.teacher.subjects);
-  const norm = subject.trim().toLowerCase();
-  return assigned.some((s) => norm === s || norm.includes(s) || s.includes(norm));
+  const norm = canonicalizeAwardSubject(subject);
+  return Boolean(norm) && assigned.some(s => canonicalizeAwardSubject(s) === norm);
 }

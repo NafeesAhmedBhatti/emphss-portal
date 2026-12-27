@@ -1,3 +1,5 @@
+import { parseNotificationScope, resolveEffectiveNotificationRole } from "@/lib/notification-scope";
+import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -8,19 +10,19 @@ export async function POST(request: Request) {
   }
 
   try {
-    const [staffSession, stuSession] = await Promise.all([
-      getSession(),
-      getStudentSession(),
-    ]);
-
-    if (!staffSession && !stuSession?.studentId) {
-      return privateJson(
-        { error: "Please log in to enable notifications." },
-        { status: 401 }
-      );
-    }
-
     const body = await request.json();
+    const scope = parseNotificationScope(body.scope);
+    const [staffSession, stuSession] = await Promise.all([
+      scope === "student" ? null : getSession(),
+      scope === "teacher" || scope === "admin" ? null : getStudentSession(),
+    ]);
+    const staff = staffSession && await getAuthorizedTeacher(staffSession);
+    const audience = resolveEffectiveNotificationRole({
+      scope, staffRole: staff ? staffSession?.role ?? null : null, hasStudent: Boolean(stuSession),
+    });
+    if (audience === "guest") {
+      return privateJson({ error: "Please log in to enable notifications." }, { status: 401 });
+    }
     const sub = body.subscription;
     if (
       !sub ||
@@ -39,25 +41,11 @@ export async function POST(request: Request) {
     let referenceId = "";
     let className = "";
 
-    const activeTeacherIdFromBody =
-      staffSession?.role === "admin" && typeof body.activeTeacherId === "string"
-        ? body.activeTeacherId.trim()
-        : "";
-
-    if (staffSession?.teacherId || activeTeacherIdFromBody) {
-      const targetTeacherId =
-        staffSession?.teacherId || activeTeacherIdFromBody;
-      const tea = await prisma.teacher.findUnique({
-        where: { id: targetTeacherId },
-        select: { teacherCode: true, formTeacherClass: true },
-      });
-      if (!tea) {
-        return privateJson({ error: "Teacher not found." }, { status: 404 });
-      }
+    if (audience === "teacher" && staff?.teacher) {
       role = "teacher";
-      referenceId = tea.teacherCode;
-      className = tea.formTeacherClass || "";
-    } else if (staffSession?.role === "admin") {
+      referenceId = staff.teacher.teacherCode;
+      className = staff.teacher.formTeacherClass || "";
+    } else if (audience === "admin") {
       role = "admin";
       referenceId = "ADMIN";
     } else if (stuSession?.studentId) {

@@ -2,7 +2,7 @@ import {validSession} from "@/lib/constants";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { getSession, invalidateSessionVersionCache } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 import { getAuthorizedTeacher, isPrincipalRole } from "@/lib/teacher-authz";
@@ -173,7 +173,6 @@ export async function PATCH(request: Request) {
       }).catch(() => {});
     }
 
-    invalidateSessionVersionCache();
     invalidateAdminOverview();
     invalidateHallOfFameCache();
     revalidatePath("/");

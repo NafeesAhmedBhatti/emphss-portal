@@ -116,6 +116,7 @@ export async function GET() {
     canToggleOpen: access.actor.isAdmin || access.actor.isPrincipal,
     canApprove: access.actor.canApprove,
     canEdit: access.actor.canEdit,
+    canDelete: access.actor.canDelete,
     actorName: access.actor.actorName,
     actorRole: access.actor.actorRole,
   };
@@ -538,7 +539,7 @@ export async function PATCH(request: NextRequest) {
     return privateJson(
       {
         error:
-          "Access denied. Only Admin, Principal, Record Section, or Fee Section can approve admissions.",
+          "Access denied. Only Admin, Principal or Record Section can approve admissions.",
       },
       { status: access.status }
     );
@@ -564,7 +565,7 @@ export async function PATCH(request: NextRequest) {
       return privateJson(
         {
           error:
-            "Only Admin and Principal can edit admission details. Record Section and Fee Section have approval access only.",
+            "You do not have permission to edit admission details.",
         },
         { status: 403 }
       );

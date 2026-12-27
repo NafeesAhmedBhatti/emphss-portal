@@ -1,3 +1,4 @@
+import type { Student } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { CLASS_ORDER } from "@/lib/constants";
@@ -5,6 +6,25 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 import { canApproveClass, getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
+
+// Recheck the approved row inside the write. Concurrent changes cancel the whole operation.
+async function removeWithNotice(target: Student, reason: string, deletedBy: string, exitCategory?: "LEFT_SCHOOL" | "FORM_REJECTED") {
+  return prisma.$transaction(async tx => {
+    const { id, currentClass, status, updatedAt } = target;
+    const deleted = await tx.student.deleteMany({ where: { id, currentClass, status, updatedAt } });
+    if (!deleted.count) return false;
+    if (exitCategory) await tx.correctionRequest.deleteMany({ where: { studentId: id } });
+    await tx.deletedStudentNotice.create({
+      data: {
+        studentId: id, currentClass, reason, deletedBy, exitCategory,
+        referenceId: target.referenceId, studentName: target.studentName,
+        fatherName: target.fatherName, motherName: target.motherName,
+        dateOfBirth: target.dateOfBirth, mobileNumber: target.mobileNumber, rollNumber: target.rollNumber,
+      },
+    });
+    return true;
+  });
+}
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -116,7 +136,7 @@ export async function POST(request: Request) {
       }
 
       const result = await prisma.student.updateMany({
-        where: { id: studentId, status: "Pending" },
+        where: { id: studentId, currentClass: target.currentClass, status: "Pending" },
         data: { status: "Active" },
       });
       if (result.count === 0) {
@@ -161,23 +181,10 @@ export async function POST(request: Request) {
         pendingWhere.currentClass = className;
       }
 
-      const pendingTargets = await prisma.student.findMany({
-        where: pendingWhere,
-        select: {
-          id: true,
-          referenceId: true,
-          studentName: true,
-          currentClass: true,
-        },
-      });
-
-      if (pendingTargets.length === 0) {
-        return privateJson({ success: true, count: 0 });
-      }
-
-      const result = await prisma.student.updateMany({
+      const pendingTargets = await prisma.student.updateManyAndReturn({
         where: pendingWhere,
         data: { status: "Active" },
+        select: { referenceId: true, studentName: true, currentClass: true },
       });
 
       const senderLabel = authz.isAdmin
@@ -199,7 +206,7 @@ export async function POST(request: Request) {
       }
 
       invalidateAdminOverview();
-      return privateJson({ success: true, count: result.count });
+      return privateJson({ success: true, count: pendingTargets.length });
     }
 
     if (action === "reject" && studentId) {
@@ -228,30 +235,9 @@ export async function POST(request: Request) {
         ? `${authz.teacher.fullName} (Class ${target.currentClass} Form Teacher)`
         : "Class Form Teacher";
 
-      await prisma.deletedStudentNotice.create({
-        data: {
-          studentId: target.id,
-          referenceId: target.referenceId,
-          studentName: target.studentName,
-          fatherName: target.fatherName,
-          motherName: target.motherName,
-          dateOfBirth: target.dateOfBirth,
-          mobileNumber: target.mobileNumber,
-          currentClass: target.currentClass,
-          rollNumber: target.rollNumber,
-          reason,
-          deletedBy: deletedByLabel,
-        },
-      });
-
-      const result = await prisma.student.deleteMany({
-        where: { id: studentId, status: "Pending" },
-      });
-      if (result.count === 0) {
-        return privateJson(
-          { error: "Only pending registrations can be rejected." },
-          { status: 404 }
-        );
+      const removed = await removeWithNotice(target, reason, deletedByLabel);
+      if (!removed) {
+        return privateJson({ error: "Student record changed. Refresh and try again." }, { status: 409 });
       }
 
       createNotificationAndDispatchPush({
@@ -278,8 +264,8 @@ export async function POST(request: Request) {
       const target = await prisma.student.findUnique({
         where: { id: studentId },
       });
-      if (!target) {
-        return privateJson({ error: "Student not found." }, { status: 404 });
+      if (!target || target.status !== "Active") {
+        return privateJson({ error: "Active student not found." }, { status: 404 });
       }
       if (!canApproveClass(authz, target.currentClass)) {
         return privateJson(
@@ -298,27 +284,10 @@ export async function POST(request: Request) {
           ? "LEFT_SCHOOL"
           : "FORM_REJECTED";
 
-      await prisma.deletedStudentNotice.create({
-        data: {
-          studentId: target.id,
-          referenceId: target.referenceId,
-          studentName: target.studentName,
-          fatherName: target.fatherName,
-          motherName: target.motherName,
-          dateOfBirth: target.dateOfBirth,
-          mobileNumber: target.mobileNumber,
-          currentClass: target.currentClass,
-          rollNumber: target.rollNumber,
-          reason,
-          exitCategory,
-          deletedBy: deletedByLabel,
-        },
-      });
-
-      await prisma.correctionRequest.deleteMany({
-        where: { studentId: target.id },
-      });
-      await prisma.student.delete({ where: { id: target.id } });
+      const removed = await removeWithNotice(target, reason, deletedByLabel, exitCategory);
+      if (!removed) {
+        return privateJson({ error: "Student record changed. Refresh and try again." }, { status: 409 });
+      }
 
       createNotificationAndDispatchPush({
         title:
