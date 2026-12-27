@@ -104,5 +104,16 @@ test("compiled .next CSS chunks (when built) have zero @layer, zero range media 
     );
     assert.equal(/:where\(/.test(css), false, `${file} must not contain :where()`);
     assert.equal(/:is\(/.test(css), false, `${file} must not contain :is()`);
+    // Guard against circular font CSS variables (--font-sans: var(--font-sans)) when @layer is unwrapped
+    assert.equal(
+      /--font-sans\s*:\s*var\(--font-sans\)/i.test(css),
+      false,
+      `${file} must not have circular --font-sans self-reference`
+    );
+    assert.equal(
+      /--font-heading\s*:\s*var\(--font-heading\)/i.test(css),
+      false,
+      `${file} must not have circular --font-heading self-reference`
+    );
   }
 });

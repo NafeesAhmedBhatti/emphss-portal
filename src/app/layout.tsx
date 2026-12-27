@@ -7,13 +7,13 @@ import { TopProgressBar } from "@/components/TopProgressBar";
 import { GlobalNotificationWatcher } from "@/components/NotificationCenter";
 
 const plusJakarta = Plus_Jakarta_Sans({
-  variable: "--font-heading",
+  variable: "--font-jakarta",
   subsets: ["latin"],
   weight: ["500", "600", "700", "800"],
 });
 
 const inter = Inter({
-  variable: "--font-sans",
+  variable: "--font-inter",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
