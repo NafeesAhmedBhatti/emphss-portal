@@ -1,7 +1,7 @@
 "use client";
 
 import {feeMonths as getMonthsForSession,feeChoices} from "@/lib/constants";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Bus,
@@ -10,8 +10,14 @@ import {
   IndianRupee,
   Loader2,
   RefreshCw,
+  Search,
   UserPlus,
+  X,
 } from "lucide-react";
+import {
+  computeAutoAdjustedPayAmount,
+  getRelationLabel,
+} from "@/lib/fee-helpers";
 import { CustomSelect } from "@/components/CustomSelect";
 import { DobPicker } from "@/components/DobPicker";
 import { RoyalDatePicker } from "@/components/RoyalDatePicker";
@@ -30,6 +36,8 @@ export interface AdmissionDeskStudentOption {
   referenceId: string;
   studentName: string;
   fatherName?: string;
+  gender?: string;
+  mobileNumber?: string;
   currentClass: string;
   rollNumber?: number;
   transportMode?: string;
@@ -160,10 +168,26 @@ export function AdmissionDeskPanel({
   const [transportMode, setTransportMode] = useState<"Local" | "School Transport">("Local");
   const [vehicleRoute, setVehicleRoute] = useState("");
 
-  // Existing Re-Admission fields
+  // Existing Re-Admission fields (with Instant Live Search)
   const [reClassFilter, setReClassFilter] = useState("ALL");
   const [reSearch, setReSearch] = useState("");
+  const [reSearchFocused, setReSearchFocused] = useState(false);
+  const reSearchBoxRef = useRef<HTMLDivElement | null>(null);
   const [selectedStudentId, setSelectedStudentId] = useState("");
+
+  useEffect(() => {
+    if (!reSearchFocused) return;
+    function handleOutside(e: MouseEvent) {
+      if (
+        reSearchBoxRef.current &&
+        !reSearchBoxRef.current.contains(e.target as Node)
+      ) {
+        setReSearchFocused(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [reSearchFocused]);
 
   const sessionMonths = useMemo(
     () => getMonthsForSession(sessionYear),
@@ -193,16 +217,27 @@ export function AdmissionDeskPanel({
 
   const filteredExistingStudents = useMemo(() => {
     const q = reSearch.trim().toLowerCase();
-    return students.filter((s) => {
-      if (reClassFilter !== "ALL" && s.currentClass !== reClassFilter) return false;
-      if (q) {
-        return `${s.studentName} ${s.referenceId} ${s.rollNumber || ""}`
-          .toLowerCase()
-          .includes(q);
-      }
-      return true;
-    });
+    return students
+      .filter((s) => {
+        if (reClassFilter !== "ALL" && s.currentClass !== reClassFilter) return false;
+        if (q) {
+          return `${s.studentName} ${s.fatherName || ""} ${s.referenceId} ${s.rollNumber || ""} ${s.mobileNumber || ""} ${s.currentClass}`
+            .toLowerCase()
+            .includes(q);
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (reClassFilter !== "ALL") {
+          return (a.rollNumber ?? 9999) - (b.rollNumber ?? 9999);
+        }
+        return a.studentName.localeCompare(b.studentName);
+      });
   }, [students, reClassFilter, reSearch]);
+
+  const showReInstantList =
+    !selectedStudentId &&
+    (reSearch.trim().length > 0 || reClassFilter !== "ALL" || reSearchFocused);
 
   const selectedExisting = useMemo(
     () => students.find((s) => s.id === selectedStudentId) || null,
@@ -211,6 +246,8 @@ export function AdmissionDeskPanel({
 
   function handleSelectExistingStudent(sid: string) {
     setSelectedStudentId(sid);
+    setReSearch("");
+    setReSearchFocused(false);
     const stu = students.find((s) => s.id === sid);
     if (!stu) return;
     if (
@@ -231,14 +268,35 @@ export function AdmissionDeskPanel({
     }
     if (stu.admissionFee && stu.admissionFee > 0) {
       setAdmissionTotal(String(stu.admissionFee));
-      if (!paidEditedManually) setAdmissionPaid(String(stu.admissionFee));
+      if (!paidEditedManually) {
+        const concNum = Math.max(0, Math.round(Number(admissionConcession) || 0));
+        setAdmissionPaid(
+          String(computeAutoAdjustedPayAmount(stu.admissionFee, concNum))
+        );
+      }
     }
   }
 
   function handleAdmissionTotalChange(val: string) {
     setAdmissionTotal(val);
     if (!paidEditedManually) {
-      setAdmissionPaid(val);
+      const totalNum = Math.max(0, Math.round(Number(val) || 0));
+      const concNum = Math.max(0, Math.round(Number(admissionConcession) || 0));
+      setAdmissionPaid(
+        val.trim() === ""
+          ? ""
+          : String(computeAutoAdjustedPayAmount(totalNum, concNum))
+      );
+    }
+  }
+
+  function handleAdmissionConcessionChange(val: string) {
+    setAdmissionConcession(val);
+    const totalNum = Math.max(0, Math.round(Number(admissionTotal) || 0));
+    if (totalNum > 0) {
+      const concNum = Math.max(0, Math.round(Number(val) || 0));
+      setPaidEditedManually(false);
+      setAdmissionPaid(String(computeAutoAdjustedPayAmount(totalNum, concNum)));
     }
   }
 
@@ -686,10 +744,35 @@ export function AdmissionDeskPanel({
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div ref={reSearchBoxRef} className="space-y-3">
               <SectionBanner step="1" title="Select Existing Student" accent="navy" />
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <DeskField label="Class">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={reSearch}
+                    onFocus={() => setReSearchFocused(true)}
+                    onChange={(e) => {
+                      setReSearch(e.target.value);
+                      setReSearchFocused(true);
+                      if (selectedStudentId) setSelectedStudentId("");
+                    }}
+                    placeholder="Search student by name, roll no., ID, father or mobile..."
+                    className="h-10.5 w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 pr-9 pl-9.5 text-xs font-semibold text-[#0F2942] outline-none placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white sm:text-sm"
+                  />
+                  {reSearch && (
+                    <button
+                      type="button"
+                      aria-label="Clear re-admission search"
+                      onClick={() => setReSearch("")}
+                      className="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-slate-200/80 text-slate-600 hover:bg-slate-300"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div className="sm:w-44">
                   <CustomSelect
                     size="sm"
                     ariaLabel="Re-Admission Class Filter"
@@ -697,53 +780,103 @@ export function AdmissionDeskPanel({
                     onChange={(val) => {
                       setReClassFilter(val);
                       setSelectedStudentId("");
+                      setReSearchFocused(true);
                     }}
                     options={[
                       { value: "ALL", label: "All Classes" },
                       ...sortedClasses.map((c) => ({ value: c, label: `Class ${c}` })),
                     ]}
                   />
-                </DeskField>
-                <DeskField label="Search (optional)">
-                  <input
-                    type="text"
-                    value={reSearch}
-                    onChange={(e) => setReSearch(e.target.value)}
-                    placeholder="Name, ID or roll no."
-                    className={INPUT_CLS}
-                  />
-                </DeskField>
+                </div>
               </div>
-              <DeskField label={`Student (${filteredExistingStudents.length}) *`}>
-                <CustomSelect
-                  size="sm"
-                  ariaLabel="Select Existing Student"
-                  value={selectedStudentId}
-                  placeholder="Choose student"
-                  onChange={handleSelectExistingStudent}
-                  options={filteredExistingStudents.map((s) => ({
-                    value: s.id,
-                    label: `${s.rollNumber ? `Roll ${s.rollNumber} — ` : ""}${s.studentName}`,
-                    badge: s.referenceId,
-                  }))}
-                />
-              </DeskField>
+
+              {/* Instant Live Student Results Directly Below Search Bar! */}
+              {showReInstantList && (
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-3.5 py-2 text-[11px] font-bold text-slate-500">
+                    <span>
+                      {filteredExistingStudents.length} matching student
+                      {filteredExistingStudents.length === 1 ? "" : "s"} — tap
+                      to select
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setReSearchFocused(false)}
+                      className="text-slate-400 hover:text-slate-700"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  {filteredExistingStudents.length === 0 ? (
+                    <p className="p-4 text-center text-xs font-semibold text-slate-500">
+                      No active student matched &ldquo;{reSearch}&rdquo;.
+                    </p>
+                  ) : (
+                    <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto">
+                      {filteredExistingStudents.slice(0, 25).map((s) => (
+                        <li key={s.id}>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectExistingStudent(s.id)}
+                            className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-amber-50/60 active:bg-amber-50"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                                {s.rollNumber ? `Roll ${s.rollNumber} • ` : ""}
+                                {s.studentName}
+                              </p>
+                              <p className="truncate text-[11px] font-medium text-slate-500">
+                                Class {s.currentClass}
+                                {s.fatherName
+                                  ? ` • ${getRelationLabel(s.gender)} ${s.fatherName}`
+                                  : ""}{" "}
+                                • {s.referenceId}
+                              </p>
+                            </div>
+                            <span className="shrink-0 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300">
+                              Select
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
               {selectedExisting && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs">
-                  <span className="font-extrabold text-[#0F2942]">
-                    {selectedExisting.studentName} • Class {selectedExisting.currentClass}
-                  </span>
-                  <span className="font-bold text-slate-600">
-                    Current:{" "}
-                    <strong className="text-[#0F2942]">
-                      {selectedExisting.effectiveRate?.totalFee
-                        ? `${fmt(selectedExisting.effectiveRate.totalFee)}/mo`
-                        : "Not Set"}
-                    </strong>
-                    {selectedExisting.previousBalance
-                      ? ` • Old Due: ${fmt(selectedExisting.previousBalance)}`
-                      : ""}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="truncate font-extrabold text-[#0F2942]">
+                      {selectedExisting.studentName} • Class{" "}
+                      {selectedExisting.currentClass}
+                      {selectedExisting.rollNumber
+                        ? ` (Roll ${selectedExisting.rollNumber})`
+                        : ""}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-semibold text-slate-600">
+                      {selectedExisting.referenceId} • Current Fee:{" "}
+                      <strong className="text-[#0F2942]">
+                        {selectedExisting.effectiveRate?.totalFee
+                          ? `${fmt(selectedExisting.effectiveRate.totalFee)}/mo`
+                          : "Not Set"}
+                      </strong>
+                      {selectedExisting.previousBalance
+                        ? ` • Old Due: ${fmt(selectedExisting.previousBalance)}`
+                        : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedStudentId("");
+                      setReSearchFocused(true);
+                    }}
+                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-[#0F2942]/20 bg-white px-2.5 text-[11px] font-extrabold text-[#0F2942] hover:bg-slate-50"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    <span>Change</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -855,8 +988,10 @@ export function AdmissionDeskPanel({
                     inputMode="numeric"
                     min={0}
                     value={admissionConcession}
-                    onChange={(e) => setAdmissionConcession(e.target.value)}
-                    placeholder="0 (optional)"
+                    onChange={(e) =>
+                      handleAdmissionConcessionChange(e.target.value)
+                    }
+                    placeholder="0 (auto-deducts)"
                     className={INPUT_CLS}
                   />
                 </DeskField>

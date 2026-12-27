@@ -282,8 +282,11 @@ export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:
             </p>
           </div>
 
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
-            <div className="w-full sm:w-auto sm:min-w-[150px]">
+          <div className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3 lg:w-auto lg:min-w-[480px]">
+            <div className="col-span-2 sm:col-span-1">
+              <label className="mb-1 block text-[10.5px] font-extrabold tracking-wide text-slate-500 uppercase">
+                Class
+              </label>
               <CustomSelect
                 ariaLabel="Filter by Class"
                 value={selectedClass}
@@ -298,16 +301,37 @@ export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:
                 }))}
               />
             </div>
-            <div className="w-full sm:w-auto sm:min-w-[165px]">
+            <div>
+              <label className="mb-1 block text-[10.5px] font-extrabold tracking-wide text-slate-500 uppercase">
+                Session
+              </label>
               <CustomSelect
                 ariaLabel="Fee Session"
                 value={selectedSession}
-                onChange={year=>{setSelectedStudentId("");chooseMonth("");setSelectedSession(year);onYearChange?.(year)}}
+                onChange={(year) => {
+                  setSelectedStudentId("");
+                  chooseMonth("");
+                  setSelectedSession(year);
+                  onYearChange?.(year);
+                }}
                 size="sm"
                 options={FEE_SESSION_OPTIONS}
               />
-              <CustomSelect ariaLabel="Fee effective month" value={targetMonth} size="sm"
-                options={feeMonths(selectedSession)} onChange={m=>{setSelectedStudentId("");chooseMonth(m)}}/>
+            </div>
+            <div>
+              <label className="mb-1 block text-[10.5px] font-extrabold tracking-wide text-slate-500 uppercase">
+                Month
+              </label>
+              <CustomSelect
+                ariaLabel="Fee effective month"
+                value={targetMonth}
+                size="sm"
+                options={feeMonths(selectedSession)}
+                onChange={(m) => {
+                  setSelectedStudentId("");
+                  chooseMonth(m);
+                }}
+              />
             </div>
           </div>
         </div>
