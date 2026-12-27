@@ -9,8 +9,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
-  Play,
   Sparkles,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 
@@ -20,7 +21,6 @@ interface CampusHighlightItem {
   previewVideoSrc?: string;
   fullVideoSrc?: string;
   posterSrc?: string;
-  durationLabel?: string;
   title: string;
   tag: string;
   desc: string;
@@ -40,10 +40,9 @@ const CAMPUS_HIGHLIGHTS: CampusHighlightItem[] = [
     previewVideoSrc: "/videos/physics-lab-preview.mp4",
     fullVideoSrc: "/videos/physics-lab-practical.mp4",
     posterSrc: "/videos/physics-lab-poster.jpg",
-    durationLabel: "0:35",
-    title: "Physics Lab Practical",
-    tag: "Lab Video",
-    desc: "Hands-on Refraction of Light practical — students performing glass slab optical ray alignment with teacher guidance.",
+    title: "Science Lab",
+    tag: "Campus Reel",
+    desc: "Real hands-on classroom learning and practical sessions at EMPHSS Bawli.",
   },
   {
     kind: "image",
@@ -71,26 +70,11 @@ function getHiddenTransform(idx: number): string {
 export function CampusLifePreview() {
   const gridRef = useRef<HTMLDivElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const modalVideoRef = useRef<HTMLVideoElement | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [inViewport, setInViewport] = useState(false);
-  const [canAutoplayPreview, setCanAutoplayPreview] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
-
-  useEffect(() => {
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const conn =
-      typeof navigator !== "undefined"
-        ? (navigator as Navigator & { connection?: { saveData?: boolean } })
-            .connection
-        : undefined;
-    const saveData = Boolean(conn?.saveData);
-    if (!prefersReduced && !saveData) {
-      const frame = requestAnimationFrame(() => setCanAutoplayPreview(true));
-      return () => cancelAnimationFrame(frame);
-    }
-  }, []);
+  const [modalMuted, setModalMuted] = useState(false);
 
   useEffect(() => {
     const el = gridRef.current;
@@ -128,21 +112,51 @@ export function CampusLifePreview() {
     return () => observer.disconnect();
   }, []);
 
-  // Auto-play ultra-light 256 KB muted preview ONLY while visible & modal closed; pause immediately off-screen
+  // Auto-play ultra-light 256 KB muted preview from 0:00 whenever visible; pause & reset to 0:00 when scrolled away
   useEffect(() => {
     const v = previewVideoRef.current;
     if (!v) return;
-    if (inViewport && lightboxIdx === null && canAutoplayPreview) {
+    if (inViewport && lightboxIdx === null && !document.hidden) {
+      try {
+        v.currentTime = 0;
+      } catch {
+        /* Metadata initializing */
+      }
       const p = v.play();
       if (p && typeof p.catch === "function") {
-        p.catch(() => {
-          /* Poster stays crisp if browser blocks muted autoplay */
-        });
+        p.catch(() => {});
       }
-    } else if (!v.paused) {
-      v.pause();
+    } else {
+      if (!v.paused) v.pause();
+      try {
+        v.currentTime = 0;
+      } catch {
+        /* Ignore */
+      }
     }
-  }, [inViewport, lightboxIdx, canAutoplayPreview]);
+  }, [inViewport, lightboxIdx]);
+
+  // Also pause preview when tab becomes hidden and restart from 0:00 when returning
+  useEffect(() => {
+    const onVis = () => {
+      const v = previewVideoRef.current;
+      if (!v) return;
+      if (document.hidden) {
+        if (!v.paused) v.pause();
+        try {
+          v.currentTime = 0;
+        } catch {}
+      } else if (inViewport && lightboxIdx === null) {
+        try {
+          v.currentTime = 0;
+        } catch {}
+        const p = v.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [inViewport, lightboxIdx]);
 
   // Close lightbox cleanly on Escape key
   useEffect(() => {
@@ -159,7 +173,7 @@ export function CampusLifePreview() {
 
   return (
     <section
-      aria-label="Campus Life, Lab Video and Photo Gallery"
+      aria-label="Campus Life and Photo Gallery"
       className="mx-auto max-w-6xl px-4 sm:px-6"
     >
       <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-6">
@@ -167,14 +181,14 @@ export function CampusLifePreview() {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-extrabold text-[#0F2942]">
               <Camera className="h-3.5 w-3.5 text-amber-600" />
-              Campus, Classrooms &amp; Lab Video
+              Campus &amp; Classrooms
             </span>
             <h2 className="font-heading mt-1.5 text-lg font-extrabold text-[#0F2942] sm:text-2xl">
               Explore School Life at EMPHSS
             </h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-600 sm:text-sm">
-              Real glimpses of our campus, hands-on Physics lab practicals,
-              classrooms, and school library.
+              Real glimpses of our campus, classrooms, science lab, and school
+              library.
             </p>
           </div>
 
@@ -188,7 +202,7 @@ export function CampusLifePreview() {
           </Link>
         </div>
 
-        {/* Choreographed Directional Sweep-In Grid (3 Photos + 1 Zero-Lag Practical Video Card) */}
+        {/* Choreographed Directional Sweep-In Grid (3 Photos + 1 Pure Autoplay Video Card) */}
         <div
           ref={gridRef}
           className="mt-4 grid grid-cols-2 gap-2.5 overflow-hidden p-0.5 sm:mt-5 sm:gap-3.5 lg:grid-cols-4"
@@ -199,16 +213,15 @@ export function CampusLifePreview() {
               <button
                 key={item.src}
                 type="button"
-                onClick={() => setLightboxIdx(idx)}
+                onClick={() => {
+                  setModalMuted(false);
+                  setLightboxIdx(idx);
+                }}
                 style={{
                   transitionDelay: revealed ? `${idx * 130}ms` : "0ms",
                   transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
                 }}
-                className={`group relative aspect-[4/3] overflow-hidden rounded-2xl border bg-slate-100 text-left shadow-2xs transition-all duration-[850ms] hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-lg ${
-                  isVideo
-                    ? "border-amber-300/80 bg-[#08192B]"
-                    : "border-slate-200"
-                } ${
+                className={`group relative aspect-[4/3] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-left shadow-2xs transition-all duration-[850ms] hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-lg ${
                   revealed
                     ? "translate-x-0 translate-y-0 scale-100 opacity-100"
                     : getHiddenTransform(idx)
@@ -223,12 +236,13 @@ export function CampusLifePreview() {
                       sizes="(max-width: 640px) 50vw, 25vw"
                       className="object-cover"
                     />
-                    {canAutoplayPreview && revealed && item.previewVideoSrc && (
+                    {revealed && item.previewVideoSrc && (
                       <video
                         ref={previewVideoRef}
                         src={item.previewVideoSrc}
                         poster={item.src}
                         muted
+                        autoPlay
                         loop
                         playsInline
                         preload="metadata"
@@ -255,27 +269,12 @@ export function CampusLifePreview() {
 
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08192B]/90 via-[#08192B]/20 to-transparent transition-opacity duration-300 group-hover:from-[#08192B]/95"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08192B]/88 via-[#08192B]/15 to-transparent transition-opacity duration-300 group-hover:from-[#08192B]/95"
                 />
 
-                {isVideo ? (
-                  <>
-                    <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-950/70 px-2 py-0.5 text-[9.5px] font-extrabold text-amber-300 backdrop-blur-xs">
-                      <Play className="h-2.5 w-2.5 fill-current" />
-                      {item.durationLabel}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-1/2 left-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-amber-400/95 text-[#0F2942] shadow-lg ring-4 ring-amber-300/30 transition-transform duration-300 group-hover:scale-110 sm:h-11 sm:w-11"
-                    >
-                      <Play className="ml-0.5 h-4 w-4 fill-current sm:h-5 sm:w-5" />
-                    </span>
-                  </>
-                ) : (
-                  <span className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/55 text-white opacity-85 backdrop-blur-xs transition-transform duration-300 group-hover:scale-110 group-hover:bg-amber-400 group-hover:text-[#0F2942]">
-                    <Maximize2 className="h-3.5 w-3.5" />
-                  </span>
-                )}
+                <span className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/55 text-white opacity-85 backdrop-blur-xs transition-transform duration-300 group-hover:scale-110 group-hover:bg-amber-400 group-hover:text-[#0F2942]">
+                  <Maximize2 className="h-3.5 w-3.5" />
+                </span>
 
                 <div className="absolute right-2.5 bottom-2.5 left-2.5">
                   <span className="inline-block rounded-full bg-amber-400/95 px-2 py-0.5 text-[9.5px] font-extrabold text-[#0F2942] shadow-2xs">
@@ -291,7 +290,7 @@ export function CampusLifePreview() {
         </div>
       </div>
 
-      {/* Tap-to-Zoom Photo & HD Practical Video Lightbox */}
+      {/* Clean Full-View Lightbox (Pure Autoplay Loop Video with No Progress Bar) */}
       {lightboxIdx !== null && activeItem && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/88 p-3 backdrop-blur-xs sm:p-5"
@@ -304,11 +303,7 @@ export function CampusLifePreview() {
             <div className="mb-2 flex items-center justify-between gap-2 px-1">
               <div className="min-w-0">
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
-                  {activeItem.tag}
-                  {activeItem.durationLabel
-                    ? ` • ${activeItem.durationLabel}`
-                    : ""}{" "}
-                  • {lightboxIdx + 1}/{CAMPUS_HIGHLIGHTS.length}
+                  {activeItem.tag} • {lightboxIdx + 1}/{CAMPUS_HIGHLIGHTS.length}
                 </span>
                 <p className="font-heading mt-0.5 truncate text-sm font-extrabold text-[#0F2942]">
                   {activeItem.title}
@@ -325,18 +320,38 @@ export function CampusLifePreview() {
             </div>
 
             {activeItem.kind === "video" && activeItem.fullVideoSrc ? (
-              <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
+              <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[#08192B]">
                 <video
+                  ref={modalVideoRef}
                   key={activeItem.fullVideoSrc}
                   src={activeItem.fullVideoSrc}
                   poster={activeItem.posterSrc || activeItem.src}
-                  controls
+                  muted={modalMuted}
                   autoPlay
+                  loop
                   playsInline
                   preload="auto"
-                  controlsList="nodownload"
-                  className="h-full w-full object-contain"
+                  disablePictureInPicture
+                  className="h-full w-full object-cover"
                 />
+                <button
+                  type="button"
+                  aria-label={modalMuted ? "Unmute video" : "Mute video"}
+                  onClick={() => {
+                    const next = !modalMuted;
+                    setModalMuted(next);
+                    if (modalVideoRef.current) {
+                      modalVideoRef.current.muted = next;
+                    }
+                  }}
+                  className="absolute right-2.5 bottom-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs hover:bg-black/75"
+                >
+                  {modalMuted ? (
+                    <VolumeX className="h-4 w-4" />
+                  ) : (
+                    <Volume2 className="h-4 w-4 text-amber-300" />
+                  )}
+                </button>
               </div>
             ) : (
               <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-slate-100">
