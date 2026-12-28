@@ -98,22 +98,24 @@
   color: #cbd5e1;
   line-height: 1.45;
 }
-.academic-head .academic-btn-light {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.22);
+.academic-calendar .academic-head button.academic-btn-light {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
   color: #ffffff;
 }
-.academic-head .academic-btn-light:hover {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.36);
+.academic-calendar .academic-head button.academic-btn-light:hover {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.42);
 }
-.academic-calendar .academic-gold {
+.academic-calendar .academic-head button.academic-gold,
+.academic-calendar button.academic-gold {
   background: #f59e0b;
   border-color: #f59e0b;
   color: #071829;
   font-weight: 700;
 }
-.academic-calendar .academic-gold:hover:not(:disabled) {
+.academic-calendar .academic-head button.academic-gold:hover:not(:disabled),
+.academic-calendar button.academic-gold:hover:not(:disabled) {
   background: #fbbf24;
   border-color: #fbbf24;
 }
@@ -141,7 +143,7 @@
   width: fit-content;
   max-width: 100%;
 }
-.academic-tabs button {
+.academic-calendar .academic-tabs button {
   background: transparent;
   border: 0;
   min-height: 34px;
@@ -151,7 +153,7 @@
   color: #475569;
   border-radius: 10px;
 }
-.academic-tabs button[aria-pressed="true"] {
+.academic-calendar .academic-tabs button[aria-pressed="true"] {
   background: #0f2942;
   color: #fcd34d;
   box-shadow: 0 1px 3px rgba(15, 41, 66, 0.16);
@@ -219,10 +221,11 @@
   font-weight: 700;
   color: #0f2942;
 }
-.academic-panel .academic-event {
+.academic-calendar .academic-panel .academic-event {
   display: block;
   text-align: left;
   width: 100%;
+  background: transparent;
   border: none;
   border-top: 1px solid #eef2f6;
   border-radius: 0;
@@ -278,7 +281,7 @@
 .academic-grid > small:last-of-type {
   color: #94a3b8;
 }
-.academic-grid button {
+.academic-calendar .academic-grid button {
   position: relative;
   font-size: 15px;
   font-weight: 600;
@@ -654,7 +657,7 @@
     gap: 3px;
     padding: 3px;
   }
-  .academic-tabs button {
+  .academic-calendar .academic-tabs button {
     padding: 5px 2px;
     min-height: 32px;
     font-size: 11.5px;
@@ -670,7 +673,7 @@
     font-weight: 600;
     padding: 2px 0;
   }
-  .academic-grid button {
+  .academic-calendar .academic-grid button {
     min-height: 44px;
     font-size: 13.5px;
     font-weight: 600;
