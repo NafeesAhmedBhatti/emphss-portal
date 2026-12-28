@@ -85,7 +85,6 @@ function DeskField({
 function SectionBanner({
   step,
   title,
-  accent = "navy",
   rightBadge,
 }: {
   step: string;
@@ -93,22 +92,13 @@ function SectionBanner({
   accent?: "navy" | "amber" | "emerald";
   rightBadge?: string;
 }) {
-  const styles =
-    accent === "amber"
-      ? "border-l-amber-500 bg-amber-50/80 text-[#0F2942]"
-      : accent === "emerald"
-        ? "border-l-emerald-600 bg-emerald-50/75 text-emerald-950"
-        : "border-l-[#0F2942] bg-slate-100/90 text-[#0F2942]";
-
   return (
-    <div
-      className={`flex items-center justify-between gap-2 rounded-xl border-l-4 px-3 py-2 ${styles}`}
-    >
+    <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2 text-[#0F2942]">
       <div className="flex items-center gap-2">
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#0F2942] text-[10px] font-extrabold text-amber-300">
           {step}
         </span>
-        <span className="font-heading text-xs font-extrabold tracking-tight sm:text-[13px]">
+        <span className="font-heading text-xs font-extrabold tracking-tight sm:text-[13.5px]">
           {title}
         </span>
       </div>
