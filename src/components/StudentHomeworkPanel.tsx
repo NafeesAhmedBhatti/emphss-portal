@@ -301,20 +301,19 @@ export default function StudentHomeworkPanel() {
                         downloadPrefix: `EMPHSS-Homework-${hw.subject}`,
                       })
                     }
-                    className="group relative block w-full max-w-xs overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-left"
+                    className="group relative block w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-2xs"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       loading="lazy"
                       decoding="async"
-                      fetchPriority="low"
                       src={hwPhotos[0]}
                       alt={hw.topic}
-                      className="max-h-52 w-full object-cover transition group-hover:scale-[1.02]"
+                      className="max-h-80 w-full object-contain bg-white transition group-hover:scale-[1.01]"
                     />
-                    <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-900/75 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-xs">
+                    <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-[#0F2942]/90 px-3 py-1 text-[10.5px] font-bold text-amber-300 shadow-sm backdrop-blur-xs">
                       <ImageIcon className="h-3 w-3" />
-                      Tap to Zoom
+                      Tap to Zoom Full HD
                     </span>
                   </button>
                 </div>

@@ -26,7 +26,7 @@ interface HomeworkPhotoLightboxProps {
   allowDownload?: boolean;
 }
 
-const ZOOM_STEPS = [1, 1.75, 2.5, 3.25] as const;
+const ZOOM_STEPS = [1, 1.75, 2.5, 3.25, 4] as const;
 
 export function HomeworkPhotoLightbox({
   lightbox,
@@ -85,11 +85,11 @@ export function HomeworkPhotoLightbox({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-2 sm:p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/92 p-1.5 sm:p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white p-2.5 sm:p-3.5 shadow-2xl"
+        className="relative flex max-h-[96vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl sm:rounded-3xl bg-white p-2 sm:p-3.5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Bar: Title + HD Zoom Controls + Download/Close */}

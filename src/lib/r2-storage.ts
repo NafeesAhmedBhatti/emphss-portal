@@ -72,7 +72,7 @@ function hmac(key: Buffer | string, data: string): Buffer {
  */
 function signedR2Request(
   config: R2Config,
-  method: "GET" | "PUT" | "HEAD",
+  method: "GET" | "PUT" | "HEAD" | "DELETE",
   key: string,
   body?: Buffer,
   contentType?: string,
@@ -260,6 +260,40 @@ export async function fetchR2Object(key: string): Promise<Response | null> {
   if (!config) return null;
   const { url, headers } = signedR2Request(config, "GET", key);
   return fetch(url, { method: "GET", headers, cache: "no-store", signal: AbortSignal.timeout(8000) });
+}
+
+/** Permanently deletes an object from R2 so deleted/replaced homework photos use zero storage. */
+export async function deleteR2Object(key: string): Promise<boolean> {
+  if (!isAllowedMediaKey(key)) return false;
+  const config = getR2Config();
+  if (!config) return false;
+  try {
+    const { url, headers } = signedR2Request(config, "DELETE", key);
+    const res = await fetch(url, {
+      method: "DELETE",
+      headers,
+      signal: AbortSignal.timeout(8000),
+    });
+    return res.ok || res.status === 404;
+  } catch (error) {
+    console.error("R2 delete error:", error);
+    return false;
+  }
+}
+
+/** Extracts safe R2 object keys strictly inside the homework/ folder for cleanup. */
+export function extractDeletableHomeworkR2Keys(refs: readonly string[]): string[] {
+  const keys: string[] = [];
+  for (const ref of refs) {
+    if (typeof ref !== "string") continue;
+    const trimmed = ref.trim();
+    if (!trimmed.startsWith("/api/media/homework/")) continue;
+    const key = trimmed.slice("/api/media/".length);
+    if (isAllowedMediaKey(key) && key.startsWith("homework/") && !keys.includes(key)) {
+      keys.push(key);
+    }
+  }
+  return keys;
 }
 
 export async function checkPrivateStorage() {

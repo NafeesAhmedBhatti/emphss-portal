@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     }
     if (file.size > MAX_HOMEWORK_BINARY_BYTES) {
       return privateJson(
-        { error: "Each homework photo must be under 3 MB." },
+        { error: "Each homework photo must be under 4 MB." },
         { status: 400 }
       );
     }

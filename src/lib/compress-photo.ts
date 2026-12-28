@@ -82,11 +82,12 @@ function loadImageFromFile(
 }
 
 /**
- * Prepares a homework notebook / textbook / blackboard photo in CRYSTAL-CLEAR FULL HD
- * so even small handwritten notes & diagrams stay 100% readable when zoomed in:
- * - Preserves lossless PNG / crisp WebP untouched when <= 2200px & <= 2.2 MB (zero re-compression blur!)
- * - Renders camera photos / large images at up to 2200px (longest side) @ 0.92 JPEG quality
- *   using high-quality canvas resampling, never crushing below 1800px / 0.84 quality.
+ * Prepares a homework notebook / textbook / blackboard photo at 100% REAL ORIGINAL QUALITY
+ * so every single handwritten letter & diagram is crystal-clear and readable:
+ * - ANY JPG, PNG, or WebP file <= 4.0 MB is uploaded PIXEL-FOR-PIXEL UNTOUCHED (ZERO compression,
+ *   ZERO resizing, ZERO canvas blur!).
+ * - Only huge raw camera photos (> 4.0 MB, e.g. 8–20 MB phone shots) are gently scaled to
+ *   ultra-sharp 3200px @ 0.95 JPEG quality so they fit cleanly under the 4.2 MB upload limit.
  */
 export async function prepareHdHomeworkPhotoBlob(
   file: File
@@ -99,25 +100,31 @@ export async function prepareHdHomeworkPhotoBlob(
   try {
     const naturalW = img.naturalWidth || img.width;
     const naturalH = img.naturalHeight || img.height;
-    const longest = Math.max(naturalW, naturalH);
+    const isDirectMime =
+      file.type === "image/jpeg" ||
+      file.type === "image/jpg" ||
+      file.type === "image/png" ||
+      file.type === "image/webp";
 
-    // Lossless PNG or crisp WebP already within HD bounds: keep pixel-for-pixel original!
-    if (
-      (file.type === "image/png" || file.type === "image/webp") &&
-      longest <= 2200 &&
-      file.size <= 2_400_000
-    ) {
+    // ZERO-LOSS ORIGINAL PASS-THROUGH: Keep exact real pixels untouched up to 4.0 MB!
+    if (isDirectMime && file.size > 0 && file.size <= 4_000_000) {
+      const ext =
+        file.type === "image/png"
+          ? "png"
+          : file.type === "image/webp"
+            ? "webp"
+            : "jpg";
       return {
         blob: file,
         previewUrl: objectUrl,
         width: naturalW,
         height: naturalH,
-        mimeType: file.type,
-        fileName: file.name || `homework.${file.type === "image/png" ? "png" : "webp"}`,
+        mimeType: file.type === "image/jpg" ? "image/jpeg" : file.type,
+        fileName: file.name || `homework-original.${ext}`,
       };
     }
 
-    // Draw via canvas (auto-bakes phone EXIF orientation safely even for older Android browsers)
+    // Only huge (> 4 MB) raw camera images or HEIC/BMP get high-resolution 3200px @ 0.95 encoding
     const renderBlob = async (maxSide: number, quality: number) => {
       const scale = Math.min(1, maxSide / Math.max(naturalW, naturalH));
       const w = Math.max(1, Math.round(naturalW * scale));
@@ -136,13 +143,12 @@ export async function prepareHdHomeworkPhotoBlob(
       return { blob, w, h };
     };
 
-    // High-clarity HD ladder (NEVER crushes to blurry passport/thumbnail sizes!)
-    let result = await renderBlob(2200, 0.92);
-    if (result.blob.size > 2_400_000) {
-      result = await renderBlob(2000, 0.88);
+    let result = await renderBlob(3200, 0.95);
+    if (result.blob.size > 3_900_000) {
+      result = await renderBlob(2600, 0.92);
     }
-    if (result.blob.size > 2_400_000) {
-      result = await renderBlob(1800, 0.84);
+    if (result.blob.size > 3_900_000) {
+      result = await renderBlob(2200, 0.9);
     }
 
     URL.revokeObjectURL(objectUrl);

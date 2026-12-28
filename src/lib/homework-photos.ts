@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 
 export const MAX_HOMEWORK_PHOTOS = 6;
-export const MAX_HOMEWORK_PHOTO_DATA_URL_LEN = 2_600_000;
-export const MAX_HOMEWORK_BINARY_BYTES = 3_200_000; // 3.2 MB Full-HD per photo
+export const MAX_HOMEWORK_PHOTO_DATA_URL_LEN = 3_600_000;
+export const MAX_HOMEWORK_BINARY_BYTES = 4_200_000; // 4.2 MB exact original Full-HD per photo (safely under Vercel 4.5 MB limit)
 
 const ALLOWED_DATA_URL_PREFIX =
   /^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;

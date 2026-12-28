@@ -112,6 +112,8 @@ export default function TeacherHomeworkPanel({
   const [items, setItems] = useState<TeacherHomeworkItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [updatingPhotoHwId, setUpdatingPhotoHwId] = useState<string | null>(null);
+  const [updatingPhotoMsg, setUpdatingPhotoMsg] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
     text: string;
@@ -320,6 +322,96 @@ export default function TeacherHomeworkPanel({
     } finally {
       setSaving(false);
       setUploadStatus(null);
+    }
+  }
+
+  async function handleReplaceExistingPhotos(
+    hw: TeacherHomeworkItem,
+    fileList: FileList | null
+  ) {
+    if (!fileList || fileList.length === 0) return;
+    const picked = Array.from(fileList).slice(0, MAX_HOMEWORK_PHOTOS);
+    setUpdatingPhotoHwId(hw.id);
+    setFeedback(null);
+    try {
+      const uploadedPhotos: SignedHomeworkUpload[] = [];
+      const fallbackDataUrls: string[] = [];
+
+      for (let i = 0; i < picked.length; i += 1) {
+        setUpdatingPhotoMsg(
+          picked.length > 1
+            ? `Uploading Full HD ${i + 1}/${picked.length}...`
+            : "Uploading Full HD..."
+        );
+        const prepared = await prepareHdHomeworkPhotoBlob(picked[i]);
+        try {
+          const fd = new FormData();
+          fd.append("file", prepared.blob, prepared.fileName);
+          const upRes = await fetch("/api/homework/upload", {
+            method: "POST",
+            body: fd,
+          });
+          const upJson = await upRes.json().catch(() => ({}));
+          if (!upRes.ok) {
+            setFeedback({
+              type: "err",
+              text: upJson.error || `Photo ${i + 1} failed to upload.`,
+            });
+            return;
+          }
+          if (upJson.uploaded) {
+            uploadedPhotos.push(upJson.uploaded as SignedHomeworkUpload);
+          } else if (typeof upJson.fallbackDataUrl === "string") {
+            fallbackDataUrls.push(upJson.fallbackDataUrl);
+          }
+        } finally {
+          URL.revokeObjectURL(prepared.previewUrl);
+        }
+      }
+
+      setUpdatingPhotoMsg("Saving HD photos...");
+      const res = await fetch("/api/homework", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: hw.id,
+          uploadedPhotos,
+          photos: fallbackDataUrls,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({
+          type: "err",
+          text: json.error || "Could not update homework photos.",
+        });
+        return;
+      }
+
+      const freshPhotos = Array.isArray(json.photos) ? json.photos : [];
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === hw.id
+            ? {
+                ...item,
+                photoData: freshPhotos[0] ?? null,
+                photos: freshPhotos,
+              }
+            : item
+        )
+      );
+      setFeedback({
+        type: "ok",
+        text: `${hw.className} (${hw.subject}) homework updated with ${freshPhotos.length} original Full HD ${freshPhotos.length === 1 ? "photo" : "photos"}!`,
+      });
+    } catch {
+      setFeedback({
+        type: "err",
+        text: "Could not read or upload the selected image. Please choose JPG, PNG, or WebP.",
+      });
+    } finally {
+      setUpdatingPhotoHwId(null);
+      setUpdatingPhotoMsg(null);
     }
   }
 
@@ -575,6 +667,17 @@ export default function TeacherHomeworkPanel({
 
       {/* Posted Homework History & Student Completion Tracker */}
       <div className="space-y-3">
+        {feedback && (
+          <div
+            className={`rounded-2xl px-3.5 py-2.5 text-xs font-bold ${
+              feedback.type === "ok"
+                ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                : "bg-rose-50 text-rose-700 border border-rose-200"
+            }`}
+          >
+            {feedback.text}
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <div>
             <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
@@ -701,7 +804,7 @@ export default function TeacherHomeworkPanel({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() =>
@@ -717,6 +820,36 @@ export default function TeacherHomeworkPanel({
                         <ChevronDown className="h-3.5 w-3.5" />
                       )}
                     </button>
+                    {hw.canDelete && (
+                      <label
+                        title="Replace with original Full HD photos (keeps topic & Done counts)"
+                        className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100 ${
+                          updatingPhotoHwId === hw.id ? "opacity-70 pointer-events-none" : ""
+                        }`}
+                      >
+                        {updatingPhotoHwId === hw.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Camera className="h-3.5 w-3.5 text-amber-700" />
+                        )}
+                        <span>
+                          {updatingPhotoHwId === hw.id
+                            ? updatingPhotoMsg || "Updating..."
+                            : "Update HD Photo"}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          disabled={updatingPhotoHwId !== null}
+                          className="hidden"
+                          onChange={(e) => {
+                            void handleReplaceExistingPhotos(hw, e.target.files);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    )}
                     {hw.canDelete && (
                       <button
                         type="button"

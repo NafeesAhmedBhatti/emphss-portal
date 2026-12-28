@@ -11,7 +11,11 @@ import {
   isRecordSectionRole,
 } from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
-import { storeImageInR2 } from "@/lib/r2-storage";
+import {
+  deleteR2Object,
+  extractDeletableHomeworkR2Keys,
+  storeImageInR2,
+} from "@/lib/r2-storage";
 import {
   extractIncomingHomeworkPhotos,
   parseHomeworkPhotos,
@@ -400,6 +404,93 @@ export async function POST(request: Request) {
   }
 }
 
+export async function PATCH(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
+
+  const session = await getSession();
+  if (!session || (session.role !== "admin" && session.role !== "teacher")) {
+    return privateJson({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const authz = await getAuthorizedTeacher(session);
+  if (!authz) {
+    return privateJson({ error: "Forbidden." }, { status: 403 });
+  }
+
+  try {
+    const body = await request.json();
+    const id = cleanText(body.id, 60);
+    if (!id) {
+      return privateJson({ error: "Homework ID is required." }, { status: 400 });
+    }
+
+    const existing = await prisma.homework.findUnique({ where: { id } });
+    if (!existing) {
+      return privateJson({ error: "Homework not found." }, { status: 404 });
+    }
+
+    const canEdit = authz.isAdmin || existing.teacherId === authz.teacher?.id;
+    if (!canEdit) {
+      return privateJson(
+        { error: "You can only update photos on your own homework." },
+        { status: 403 }
+      );
+    }
+
+    const actorId = authz.isAdmin ? "admin" : authz.teacher?.id || "teacher";
+    const incomingPhotos = extractIncomingHomeworkPhotos(body, actorId);
+    if (!incomingPhotos.ok) {
+      return privateJson({ error: incomingPhotos.error }, { status: 400 });
+    }
+    if (
+      incomingPhotos.preUploaded.length === 0 &&
+      incomingPhotos.photos.length === 0
+    ) {
+      return privateJson(
+        { error: "Please select at least one HD photo to update." },
+        { status: 400 }
+      );
+    }
+
+    const uploadedInline =
+      incomingPhotos.photos.length > 0
+        ? await Promise.all(
+            incomingPhotos.photos.map((raw) => storeImageInR2(raw, "homework"))
+          )
+        : [];
+    const newPhotos = [...incomingPhotos.preUploaded, ...uploadedInline];
+    const newPhotoData = serializeHomeworkPhotos(newPhotos);
+    const oldPhotos = parseHomeworkPhotos(existing.photoData);
+
+    await prisma.homework.update({
+      where: { id },
+      data: { photoData: newPhotoData },
+    });
+
+    // Clean up replaced old/blurry homework files from R2 so zero storage is wasted!
+    const removedRefs = oldPhotos.filter((p) => !newPhotos.includes(p));
+    const keysToDelete = extractDeletableHomeworkR2Keys(removedRefs);
+    if (keysToDelete.length > 0) {
+      await Promise.allSettled(keysToDelete.map((k) => deleteR2Object(k)));
+    }
+
+    return privateJson({
+      updated: true,
+      id,
+      photoData: newPhotos[0] ?? null,
+      photos: newPhotos,
+    });
+  } catch (err) {
+    console.error("PATCH /api/homework error:", err);
+    return privateJson(
+      { error: "Failed to update homework photos." },
+      { status: 500 }
+    );
+  }
+}
+
 export async function DELETE(request: Request) {
   if (!verifySameOrigin(request)) {
     return privateJson({ error: "Invalid request origin." }, { status: 403 });
@@ -432,6 +523,14 @@ export async function DELETE(request: Request) {
     return privateJson({ error: "You cannot delete this homework." }, { status: 403 });
   }
 
+  const oldPhotos = parseHomeworkPhotos(existing.photoData);
   await prisma.homework.delete({ where: { id } });
+
+  // Also purge the homework's R2 images immediately so storage is completely freed!
+  const keysToDelete = extractDeletableHomeworkR2Keys(oldPhotos);
+  if (keysToDelete.length > 0) {
+    await Promise.allSettled(keysToDelete.map((k) => deleteR2Object(k)));
+  }
+
   return privateJson({ deleted: true });
 }

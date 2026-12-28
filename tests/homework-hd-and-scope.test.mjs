@@ -3,10 +3,12 @@ import test from "node:test";
 import {
   detectImageMimeFromBytes,
   extractIncomingHomeworkPhotos,
+  MAX_HOMEWORK_BINARY_BYTES,
   resolveStaffHomeworkScope,
   signUploadedHomeworkPhoto,
   verifyUploadedHomeworkPhoto,
 } from "../src/lib/homework-photos.ts";
+import { extractDeletableHomeworkR2Keys } from "../src/lib/r2-storage.ts";
 
 test("regular teacher (e.g. Nafees Sir) ONLY sees own posted homework + own Form Class — NEVER another teacher's 11th/12th homework", () => {
   const scope = resolveStaffHomeworkScope({
@@ -119,4 +121,19 @@ test("binary magic-byte detector accepts valid JPEG, PNG, and WebP and rejects f
   assert.equal(detectImageMimeFromBytes(png), "image/png");
   assert.equal(detectImageMimeFromBytes(webp), "image/webp");
   assert.equal(detectImageMimeFromBytes(fake), null);
+});
+
+test("R2 auto-cleanup strictly deletes ONLY homework/ keys and allows 4+ MB Full-HD original photos", () => {
+  assert.ok(MAX_HOMEWORK_BINARY_BYTES >= 4_000_000);
+  const keys = extractDeletableHomeworkR2Keys([
+    "/api/media/homework/50bfb322-8b65-4d7b-8a9b-30f604024055.jpg",
+    "/api/media/students/secret-student-photo.jpg",
+    "/api/media/teachers/nafees.jpg",
+    "/api/media/homework/../students/hack.jpg",
+    "data:image/jpeg;base64,abc",
+    "/campus-classroom.jpg",
+  ]);
+  assert.deepEqual(keys, [
+    "homework/50bfb322-8b65-4d7b-8a9b-30f604024055.jpg",
+  ]);
 });
