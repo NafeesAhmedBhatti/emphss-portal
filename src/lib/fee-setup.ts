@@ -142,3 +142,21 @@ export function currentFeeBalance<T extends Charge>(
   const hasCharges = previous.amount > 0 || admission.amount > 0 || current.some(b => b.totalAmount > 0);
   return { previous, admission, monthly, dueNow, hasCharges };
 }
+
+// A concession without a payment has no receipt key. Compare the displayed
+// balance inside the serializable transaction before applying any increment.
+type ConcessionBill = { studentId: string; billingMonth: string; concessionAmount?: number | null };
+export function concessionSnapshot(bills: ConcessionBill[], studentId: string, months: string[]) {
+  return Object.fromEntries(months.map(month => [
+    month, bills.find(b => b.studentId === studentId && b.billingMonth === month)?.concessionAmount ?? 0,
+  ]));
+}
+
+export class ConcessionConflict extends Error {}
+export function checkConcession(expected: unknown, month: string, current: number) {
+  if (!expected || typeof expected !== "object" ||
+      !Object.prototype.hasOwnProperty.call(expected, month) ||
+      (expected as Record<string, unknown>)[month] !== current) {
+    throw new ConcessionConflict("Concession changed or already saved. Refresh and review the bill before trying again.");
+  }
+}

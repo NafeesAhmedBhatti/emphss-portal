@@ -1,3 +1,4 @@
+import { checkConcession, ConcessionConflict } from "@/lib/fee-setup";
 import {feeSessionForWrite,defaultFeeSession} from "@/lib/fee-session";
 import {allocateNextReceiptSeq,formatMasterReceiptNo,formatReceiptPartNo} from "@/lib/fee-receipt-seq";
 import {billKey,billKind} from "@/lib/fee-setup";
@@ -356,6 +357,10 @@ export async function POST(request: Request) {
         if(!remaining && !waiver) break;
         const key=billKey(month,sessionYear);
         let bill=explicit || (student ? await tx.feeBill.findFirst({where:{studentId,sessionYear,billingMonth:{in:[month,key]}}}) : null);
+        if (amount === 0) {
+          if (manual) throw new RangeError("Select an existing student or bill to save a concession without payment.");
+          checkConcession(body.expectedConcessions, month, bill?.concessionAmount ?? 0);
+        }
         if(!bill){
           const rate=resolveEffectiveFeeRate(rates,month);
           if(!manual && (!student || !validMonths.includes(month) || rate.status!=="SET"))
@@ -416,6 +421,7 @@ export async function POST(request: Request) {
     }:null;
     return privateJson({...result,combinedReceipt},{status:result.deduplicated?200:201});
   } catch(error) {
+    if (error instanceof ConcessionConflict) return privateJson({ error: error.message }, { status: 409 });
     if(error instanceof RangeError) return privateJson({error:error.message},{status:400});
     if(["P2034","P2002"].includes((error as {code?:string}).code||""))
       return privateJson({error:"Another entry was saved. Refresh and check receipts before retrying."},{status:409});

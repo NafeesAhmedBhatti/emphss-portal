@@ -1,3 +1,4 @@
+import { checkConcession, ConcessionConflict } from "@/lib/fee-setup";
 import {billKey} from "@/lib/fee-setup";
 import {feeSessionForWrite,defaultFeeSession} from "@/lib/fee-session";
 import {sessionOfMonth} from "@/lib/constants";
@@ -450,6 +451,9 @@ export async function POST(request: Request) {
       },
     });
 
+    if (mode === "readmission" && admissionConcession > 0 && admissionPaid === 0) {
+      checkConcession(body.expectedConcessions, "ADMISSION-FEE", bill?.concessionAmount ?? 0);
+    }
     if (!bill) {
       bill = await prisma.feeBill.create({
         data: {
@@ -708,6 +712,7 @@ export async function POST(request: Request) {
     revalidatePath("/student");
     return result;
   } catch(e){
+    if (e instanceof ConcessionConflict) return privateJson({ error: e.message }, { status: 409 });
     if(e instanceof RangeError)return privateJson({error:e.message},{status:400});
     if(["P2034","P2002"].includes((e as {code?:string}).code||""))return privateJson({error:"Another entry was saved. Refresh and verify before retrying."},{status:409});
     throw e;

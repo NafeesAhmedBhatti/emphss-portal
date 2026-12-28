@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { currentFeeBalance } from "../src/lib/fee-setup.ts";
+import { checkConcession, ConcessionConflict, concessionSnapshot, currentFeeBalance } from "../src/lib/fee-setup.ts";
 import { canSendFeeUpdates } from "../src/lib/fee-roles.ts";
 import { getSessionMonths, getCurrentIstMonth, nextAcademicSession } from "../src/lib/constants.ts";
 
@@ -39,4 +39,18 @@ test("Promotion derives one valid following session",()=>{
   assert.equal(nextAcademicSession("2027-28"),"2028-29");
   assert.equal(nextAcademicSession("2099-00"),"2100-01");
   assert.throws(()=>nextAcademicSession("2027-29"));
+});
+
+test("Concession-only retries and missing balances are rejected until the bill is refreshed",()=>{
+  const bills = [{studentId:"b",billingMonth:"2027-03",concessionAmount:250},
+                 {studentId:"a",billingMonth:"2027-03",concessionAmount:100}];
+  const before = concessionSnapshot(bills, "a", ["2027-03","2027-04"]);
+  assert.deepEqual(before, {"2027-03":100,"2027-04":0});
+  checkConcession(before,"2027-03",100);
+  checkConcession(before,"2027-04",0);
+  for (const snapshot of [undefined, null, {}, before, {"2027-03":"200"}]) {
+    assert.throws(()=>checkConcession(snapshot,"2027-03",200),ConcessionConflict);
+  }
+  bills[1].concessionAmount = 200;
+  checkConcession(concessionSnapshot(bills,"a",["2027-03"]),"2027-03",200);
 });

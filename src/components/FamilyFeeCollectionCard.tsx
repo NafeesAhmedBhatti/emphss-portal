@@ -14,6 +14,7 @@ import { RoyalDatePicker } from "@/components/RoyalDatePicker";
 import {
   resolveEffectiveFeeRate,
   type StudentFeeRateRecord,
+  concessionSnapshot,
 } from "@/lib/fee-setup";
 import {
   allocateFamilyLumpSum,
@@ -310,6 +311,8 @@ export function FamilyFeeCollectionCard({
         billingMonths: drafts[s.id].months,
         amount: childStats[s.id].amount,
         concessionAmount: childStats[s.id].concession,
+        expectedConcessions: totalSplitAmount === 0
+          ? concessionSnapshot(bills, s.id, drafts[s.id].months) : undefined,
         concessionNote: drafts[s.id].concessionNote.trim(),
       })),
       idempotencyKey: "",

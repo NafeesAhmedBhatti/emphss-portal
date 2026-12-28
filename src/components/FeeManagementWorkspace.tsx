@@ -12,6 +12,7 @@ import {
 import {
   resolveEffectiveFeeRate,
   type StudentFeeRateRecord,
+  concessionSnapshot,
 } from "@/lib/fee-setup";
 import {
   computeAutoAdjustedPayAmount,
@@ -741,6 +742,8 @@ export function FeeManagementWorkspace({
       billingMonths: monthsToSend,
       amount: amtNum,
       concessionAmount: concNum,
+      expectedConcessions: amtNum === 0
+        ? concessionSnapshot(bills, selectedStudentId, monthsToSend) : undefined,
       concessionMonth:
         feeKind === "current" ? concessionMonth || undefined : undefined,
       concessionNote: concessionNote.trim(),
@@ -1416,6 +1419,7 @@ export function FeeManagementWorkspace({
           {/* TAB: ADMISSION */}
           {activeTab === "admission" && actor.canWrite && (
             <AdmissionDeskPanel
+              bills={bills}
               initialSession={defaultYear}
               selectedYear={feeSession}
               onYearChange={selectSession}

@@ -1,5 +1,7 @@
 "use client";
 
+import { concessionSnapshot } from "@/lib/fee-setup";
+
 import {feeMonths as getMonthsForSession,feeChoices} from "@/lib/constants";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -112,6 +114,7 @@ function SectionBanner({
 }
 
 export function AdmissionDeskPanel({
+  bills,
   initialSession,selectedYear,onYearChange,
   canWrite,
   students,
@@ -120,6 +123,7 @@ export function AdmissionDeskPanel({
   initialSession:string;selectedYear:string;onYearChange:(value:string)=>void;
   canWrite: boolean;
   students: AdmissionDeskStudentOption[];
+  bills: Parameters<typeof concessionSnapshot>[0];
   onAdmissionCompleted: () => Promise<void> | void;
 }) {
   const [mode, setMode] = useState<"new" | "readmission">("new");
@@ -386,6 +390,7 @@ export function AdmissionDeskPanel({
           : {
               mode: "readmission",
               studentId: selectedStudentId,
+              expectedConcessions: concessionSnapshot(bills, selectedStudentId, ["ADMISSION-FEE"]),
               sessionYear,
               effectiveMonth,
               monthlyTuition: Math.round(tuitionNum),

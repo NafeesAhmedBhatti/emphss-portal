@@ -43,7 +43,7 @@ function extractCookies(res) {
   return raw.map((c) => c.split(";")[0]).join("; ");
 }
 
-test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async () => {
+test("Full Isolated DB E2E Security & Functional Suite (21 Scenarios)", async () => {
   // Clean & seed synthetic data only in isolated test-e2e DB
   await prisma.rateLimit.deleteMany({});
   await prisma.correctionRequest.deleteMany({});
@@ -623,6 +623,27 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
   assert.equal(assigned.currentClass, "11th (Medical)");
   assert.equal(assigned.academicYear, "2027-28");
   assert.equal((await submit("admin/promotion", adminCookie, { mode: "auto_all", toSession: "2027-28" })).status, 409);
+
+  // Concessions have no receipt to deduplicate against. A retry must not
+  // change the balance, create a receipt, or produce an internal server error.
+  const targetBill = await prisma.feeBill.create({ data: {
+    studentId: assigned.id, billingMonth: "2027-04", sessionYear: "2027-28",
+    tuitionAmount: 1000, totalAmount: 1000, studentNameSnapshot: assigned.studentName,
+    referenceIdSnapshot: assigned.referenceId, classSnapshot: assigned.currentClass, createdBy: "QA",
+  }});
+  try {
+    const saveDiscount = () => submit("fees/payments", adminCookie, {
+      studentId: assigned.id, sessionYear:"2027-28", billingMonth:"2027-04", amount:0,
+      concessionAmount:100, expectedConcessions:{"2027-04":0}, idempotencyKey:targetBill.id,
+    });
+    assert.equal((await saveDiscount()).status, 201);
+    assert.equal((await saveDiscount()).status, 409);
+    const stored = await prisma.feeBill.findUniqueOrThrow({where:{id:targetBill.id}});
+    assert.equal(stored.concessionAmount, 100);
+    assert.equal(await prisma.feePayment.count({where:{billId:targetBill.id}}), 0);
+  } finally {
+    await prisma.feeBill.delete({where:{id:targetBill.id}});
+  }
 
   // 15. Admin registration toggle + Teacher PIN reset revokes Teacher A session
   const regCloseRes = await fetch(`${BASE_URL}/api/admin/settings`, {

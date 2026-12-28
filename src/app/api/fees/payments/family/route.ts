@@ -1,3 +1,4 @@
+import { checkConcession, ConcessionConflict } from "@/lib/fee-setup";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -31,6 +32,7 @@ interface FamilyPaymentItemInput {
   amount: number;
   concessionAmount: number;
   concessionNote: string;
+  expectedConcessions: unknown;
 }
 
 export async function POST(request: Request) {
@@ -123,6 +125,7 @@ export async function POST(request: Request) {
       amount: amt,
       concessionAmount: conc,
       concessionNote: note,
+      expectedConcessions: raw.expectedConcessions,
     });
   }
 
@@ -389,6 +392,9 @@ export async function POST(request: Request) {
               },
             });
 
+            if (sumAmount === 0) {
+              checkConcession(item.expectedConcessions, month, bill?.concessionAmount ?? 0);
+            }
             if (!bill) {
               const rate = resolveEffectiveFeeRate(rates, month);
               if (!validMonths.includes(month) || rate.status !== "SET") {
@@ -559,6 +565,7 @@ export async function POST(request: Request) {
       { status: result.deduplicated ? 200 : 201 }
     );
   } catch (error) {
+    if (error instanceof ConcessionConflict) return privateJson({ error: error.message }, { status: 409 });
     if (error instanceof RangeError) {
       return privateJson({ error: error.message }, { status: 400 });
     }
