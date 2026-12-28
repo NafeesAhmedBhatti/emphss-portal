@@ -4,23 +4,26 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
 import { privateJson, verifySameOrigin } from "@/lib/http";
-import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import { createNotificationAndDispatchPush, portalNotificationData, pushStoredNotification, type CreateAndPushAlertInput } from "@/lib/web-push";
 
 export const dynamic = "force-dynamic";
 
 async function dispatchPendingFeeReminders(options?: {
-  studentId?: string;
+  studentIds?: string[];
+  sessionYear?: string;
+  scheduled?: boolean;
   senderName?: string;
 }) {
   const currentYm=getCurrentIstMonth();
   const {currentSession:sessionYear,feeCardOpen}=await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true,feeCardOpen:true}});
+  if (options?.sessionYear && options.sessionYear !== sessionYear) return { stale: true, sentCount: 0 };
   if(!feeCardOpen || sessionYear<firstFullSession) return {sentCount:0, pendingCount:0};
 
   const [students, bills, payments] = await Promise.all([
     prisma.student.findMany({
       where: {
-        status: "Active",
-        ...(options?.studentId ? { id: options.studentId } : {}),
+        status: "Active", portalAccessRevoked: false,
+        ...(options?.studentIds ? { id: { in: options.studentIds } } : {}),
       },
       select: {
         id: true,
@@ -32,7 +35,7 @@ async function dispatchPendingFeeReminders(options?: {
     prisma.feeBill.findMany({
       where: {
         sessionYear,
-        ...(options?.studentId ? { studentId: options.studentId } : {}),
+        ...(options?.studentIds ? { studentId: { in: options.studentIds } } : {}),
       },
       select: {
         id: true,
@@ -46,7 +49,7 @@ async function dispatchPendingFeeReminders(options?: {
       where: {
         status: "CONFIRMED",
         sessionYear,
-        ...(options?.studentId ? { studentId: options.studentId } : {}),
+        ...(options?.studentIds ? { studentId: { in: options.studentIds } } : {}),
       },
       select: { billId: true, studentId: true, billingMonth: true, amount: true },
     }),
@@ -83,7 +86,7 @@ async function dispatchPendingFeeReminders(options?: {
     const info = dueByStudent.get(stu.id);
     if (!info || info.dueAmount <= 0) continue;
 
-    await createNotificationAndDispatchPush({
+    const input: CreateAndPushAlertInput = {
       targetType: "STUDENT",
       targetValue: stu.referenceId,
       title: `Polite Fee Reminder — ₹${info.dueAmount.toLocaleString("en-IN")}`,
@@ -91,7 +94,18 @@ async function dispatchPendingFeeReminders(options?: {
       category: "FEE_REMINDER",
       senderName: options?.senderName || "EMPHSS Fee Office",
       linkUrl: "/student",
-    });
+    };
+    if (options?.scheduled) {
+      // Overlapping cron retries share one portal alert per pupil and month.
+      const id = "fee-auto-" + sessionYear + "-" + currentYm + "-" + stu.id;
+      const [created] = await prisma.portalNotification.createManyAndReturn({
+        data: [{ ...portalNotificationData(input), id }], skipDuplicates: true,
+      });
+      if (!created) continue;
+      await pushStoredNotification(created);
+    } else {
+      await createNotificationAndDispatchPush(input);
+    }
     sentCount += 1;
   }
 
@@ -110,6 +124,7 @@ export async function GET(request: Request) {
   }
 
   const result = await dispatchPendingFeeReminders({
+    scheduled: true,
     senderName: "EMPHSS Fee Office (Auto Reminder)",
   });
   return Response.json({ ok: true, ...result });
@@ -135,16 +150,17 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = await request.json().catch(() => ({}));
-  const studentId =
-    typeof body?.studentId === "string" && body.studentId.trim()
-      ? body.studentId.trim()
-      : undefined;
-
+  const body = await request.json().catch(() => null);
+  const ids: unknown = body?.studentIds;
+  if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== "string" || !id.trim()) ||
+      typeof body?.sessionYear !== "string" || !body.sessionYear) {
+    return privateJson({ error: "Refresh the fee report and select the recipients again." }, { status: 400 });
+  }
   const result = await dispatchPendingFeeReminders({
-    studentId,
+    studentIds: [...new Set(ids.map(id => id.trim()))],
+    sessionYear: body.sessionYear,
     senderName: access.actor.actorName,
   });
-
+  if (result.stale) return privateJson({ error: "Select the active fee session." }, { status: 409 });
   return privateJson({ ok: true, ...result });
 }

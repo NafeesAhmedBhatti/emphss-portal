@@ -80,6 +80,13 @@ import { fetchR2Object, isAllowedMediaKey } from "@/lib/r2-storage";
  * references; this route fetches the object server-side with a
  * signed request so the bucket itself stays private.
  */
+function mediaError(status: 404 | 502 | 503) {
+  return new Response(status === 404 ? "Not found" : "Unable to load image", {
+    status,
+    headers: { "Cache-Control": "private, no-store", Vary: "Cookie, x-emphss-student-token" },
+  });
+}
+
 export async function GET(
   _request: Request,
   context: { params: Promise<{ key: string[] }> }
@@ -88,17 +95,16 @@ export async function GET(
   const key = (segments ?? []).join("/");
 
   if (!isAllowedMediaKey(key)) {
-    return new Response("Not found", { status: 404 });
+    return mediaError(404);
   }
 
   try {
     if (!await canReadMedia(key, new URL(_request.url).searchParams)) {
-      return new Response("Not found", { status: 404, headers: { "Cache-Control": "private, no-store" } });
+      return mediaError(404);
     }
     const upstream = await fetchR2Object(key);
-    if (!upstream || !upstream.ok || !upstream.body) {
-      return new Response("Not found", { status: 404 });
-    }
+    if (upstream?.status === 404) return mediaError(404);
+    if (!upstream?.ok || !upstream.body) return mediaError(503);
 
     const contentType =
       upstream.headers.get("content-type") || "image/jpeg";
@@ -116,6 +122,6 @@ export async function GET(
     });
   } catch (error) {
     console.error("Media fetch error:", error);
-    return new Response("Unable to load image", { status: 502 });
+    return mediaError(502);
   }
 }

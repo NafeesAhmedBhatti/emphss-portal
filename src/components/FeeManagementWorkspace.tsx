@@ -299,7 +299,7 @@ export function FeeManagementWorkspace({
     "current"
   );
   const [payAmount, setPayAmount] = useState("");
-  const manualBaseRef = useRef<number>(0);
+  const [manualBase, setManualBase] = useState(0);
   const [showConcessionBox, setShowConcessionBox] = useState(false);
   const [concessionAmount, setConcessionAmount] = useState("");
   const [concessionMonth, setConcessionMonth] = useState("");
@@ -459,7 +459,6 @@ export function FeeManagementWorkspace({
     return counts;
   }, [setupStudents]);
 
-  const monthlyRate = rateOf(selectedSetupStudent, selectedMonths[0] || "");
   const dueForSelectedMonths = selectedMonths.reduce((sum, m) => {
     const bill = selectedStudentId
       ? bills.find(
@@ -593,7 +592,7 @@ export function FeeManagementWorkspace({
     setConcessionAmount("");
     setConcessionMonth("");
     setConcessionNote("");
-    manualBaseRef.current = 0;
+    setManualBase(0);
 
     const chosen = setupStudents.find((s) => s.id === stuId);
     const hasPrev =
@@ -627,7 +626,7 @@ export function FeeManagementWorkspace({
     setSelectedStudentId("");
     setFamilyMode(false);
     setPayAmount("");
-    manualBaseRef.current = 0;
+    setManualBase(0);
     setShowConcessionBox(false);
     setConcessionAmount("");
     setConcessionMonth("");
@@ -638,7 +637,7 @@ export function FeeManagementWorkspace({
   function toggleMonth(monthVal: string) {
     setConcessionMonth("");
     setFormError("");
-    manualBaseRef.current = 0;
+    setManualBase(0);
     setSelectedMonths((prev) => {
       const exists = prev.includes(monthVal);
       const next = exists
@@ -658,12 +657,12 @@ export function FeeManagementWorkspace({
     const effectiveBase =
       activeBaseDue > 0
         ? activeBaseDue
-        : manualBaseRef.current > 0
-          ? manualBaseRef.current
+        : manualBase > 0
+          ? manualBase
           : Math.max(0, Math.round(Number(payAmount) || 0));
     if (effectiveBase > 0) {
-      if (activeBaseDue <= 0 && manualBaseRef.current === 0) {
-        manualBaseRef.current = effectiveBase;
+      if (activeBaseDue <= 0 && manualBase === 0) {
+        setManualBase(effectiveBase);
       }
       const nextNet = computeAutoAdjustedPayAmount(effectiveBase, concNum);
       setPayAmount(String(nextNet));
@@ -966,22 +965,25 @@ export function FeeManagementWorkspace({
     await refreshStaffData();
   }
 
-  async function sendReminder(studentId?: string) {
-    setReminderBusy(studentId || "ALL");
+  async function sendReminder(studentIds: string[], single = false) {
+    if (!studentIds.length || reminderBusy !== null) return;
+    setReminderBusy(single ? studentIds[0] : "ALL");
     setStatusBanner("");
     setAccessError("");
     try {
       const res = await fetch("/api/cron/fee-reminders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(studentId ? { studentId } : {}),
+        body: JSON.stringify({ studentIds, sessionYear: feeSession }),
       });
       const data = await res.json();
       if (!res.ok) {
         setAccessError(data.error || "Could not send fee reminder.");
       } else {
         setStatusBanner(
-          `Fee reminder sent to ${data.sentCount} parent(s) via Push & Student Portal!`
+          data.sentCount
+            ? `Fee reminders posted in ${data.sentCount} student portal(s). Phone delivery is not confirmed.`
+            : "No reminders posted. Check the fee portal and current dues."
         );
       }
     } catch {
@@ -1009,7 +1011,7 @@ export function FeeManagementWorkspace({
 
   const concNumLive = Math.max(0, Math.round(Number(concessionAmount) || 0));
   const liveEquationBase =
-    activeBaseDue > 0 ? activeBaseDue : manualBaseRef.current;
+    activeBaseDue > 0 ? activeBaseDue : manualBase;
   const netExpectedAfterConc = computeAutoAdjustedPayAmount(
     liveEquationBase,
     concNumLive
@@ -1853,7 +1855,7 @@ export function FeeManagementWorkspace({
                                     0,
                                     Math.round(Number(e.target.value) || 0)
                                   );
-                                  manualBaseRef.current = typed + concNumLive;
+                                  setManualBase(typed + concNumLive);
                                 }
                               }}
                               placeholder={

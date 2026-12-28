@@ -85,6 +85,18 @@ test("JWT verification rejects tampered tokens and honors role/teacherId claims"
   await assert.rejects(() => jwtVerify(tampered, TEST_SECRET));
 });
 
+test("Private media and legacy aliases never inherit public image caching", async () => {
+  for (const path of ["/api/media/students/qa-no-photo.png", "/students/qa-no-photo.png",
+    "/api/media/certificates/qa-no-file.jpg", "/api/media/private/qa-no-file.png"]) {
+    const response = await fetch(BASE_URL + path);
+    assert.equal(response.status, 404);
+    assert.match(response.headers.get("cache-control") || "", /private.*no-store/);
+  }
+  const crest = await fetch(BASE_URL + "/emphss-crest-192-v3.png");
+  assert.equal(crest.status, 200);
+  assert.match(crest.headers.get("cache-control") || "", /public/);
+});
+
 test("Security headers and private Cache-Control are enforced on public & API responses", async () => {
   const pub = await fetch(`${BASE_URL}/`);
   assert.equal(pub.status, 200);

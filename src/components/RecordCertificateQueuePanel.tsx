@@ -165,7 +165,7 @@ export default function RecordCertificateQueuePanel({
       }}>Delete</button>
   }
 
-  async function handleAction(item: QueueItem, action: "issue" | "reject") {
+  async function handleAction(item: QueueItem, action: "issue" | "reject", holdReason?: string) {
     setBusyId(item.id);
     try {
       const res = await fetch("/api/certificates", {
@@ -179,12 +179,13 @@ export default function RecordCertificateQueuePanel({
             purposeMap[item.id] ??
             formalizePurpose(item.purpose, item.certType),
           issueDate: new Date().toISOString().slice(0, 10),
-          remarks: remarkMap[item.id] ?? "",
+          remarks: holdReason ?? remarkMap[item.id] ?? "",
         }),
       });
-      if (res.ok) {
-        await load();
-      }
+      if (!res.ok) alert((await res.json()).error || "Check the certificate queue.");
+      await load();
+    } catch {
+      alert("Could not confirm the action. Refresh the queue before trying again.");
     } finally {
       setBusyId(null);
     }
@@ -434,21 +435,7 @@ export default function RecordCertificateQueuePanel({
                         disabled={busyId === item.id}
                         onClick={() => {
                           const amt = (item.feePendingAmount ?? 0).toLocaleString("en-IN");
-                          setRemarkMap((prev) => ({
-                            ...prev,
-                            [item.id]: `School fee balance of ₹${amt} is pending. Please clear dues at the Fee Section first.`,
-                          }));
-                          setTimeout(() => {
-                            fetch("/api/certificates", {
-                              method: "PATCH",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                id: item.id,
-                                action: "reject",
-                                remarks: `School fee balance of ₹${amt} is pending. Please clear dues at the Fee Section first.`,
-                              }),
-                            }).then(() => load());
-                          }, 50);
+                          void handleAction(item, "reject", `School fee balance of ₹${amt} is pending. Please clear dues at the Fee Section first.`);
                         }}
                         className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-rose-700 disabled:opacity-60"
                       >

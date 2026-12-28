@@ -55,7 +55,8 @@ const nextConfig: NextConfig = {
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
       {
-        source: "/:path*\\.(png|jpg|jpeg|webp|svg|ico)",
+        // Public branding lives at the root. Nested media and legacy rewrites must stay private.
+        source: "/:file([A-Za-z0-9_-]+)\\.(png|jpg|jpeg|webp|svg|ico)",
         headers: [
           {
             key: "Cache-Control",

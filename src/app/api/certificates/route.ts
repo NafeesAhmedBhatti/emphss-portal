@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
-import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import { portalNotificationData, pushStoredNotification } from "@/lib/web-push";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 function isRecordOfficeOrAdmin(
@@ -292,16 +292,42 @@ export async function POST(request: Request) {
       );
     }
 
-    // Prevent duplicate pending request of same type
-    const existingPending = await prisma.certificateRequest.findFirst({
-      where: {
-        studentId: student.id,
-        certType,
-        status: "Pending",
-      },
-    });
+    const created = await prisma.$transaction(async tx => {
+      // Serialize requests for this pupil, even across multiple browser tabs.
+      const active = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Student" WHERE id = ${student.id} AND status = 'Active' AND NOT "portalAccessRevoked" FOR UPDATE`;
+      if (!active.length) return false;
+      // Prevent duplicate pending request of same type
+      const existingPending = await tx.certificateRequest.findFirst({
+        where: {
+          studentId: student.id,
+          certType,
+          status: "Pending",
+        },
+      });
 
-    if (existingPending) {
+      if (existingPending) return null;
+      return tx.certificateRequest.create({
+        data: {
+          studentId: student.id,
+          referenceId: student.referenceId,
+          studentName: student.studentName,
+          fatherName: student.fatherName,
+          motherName: student.motherName,
+          gender: student.gender,
+          dateOfBirth: student.dateOfBirth,
+          currentClass: student.currentClass,
+          rollNumber: student.rollNumber,
+          academicYear: settings?.currentSession || student.academicYear,
+          address: student.address,
+          photoData: student.photoData,
+          certType,
+          purpose: purpose || "Official Use",
+          status: "Pending",
+        },
+      });
+    });
+    if (created === false) return privateJson({ error: "Student access changed." }, { status: 403 });
+    if (!created) {
       return privateJson(
         {
           error: `Your ${certLabel(certType)} request is already pending at the Record Office.`,
@@ -309,26 +335,6 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
-
-    const created = await prisma.certificateRequest.create({
-      data: {
-        studentId: student.id,
-        referenceId: student.referenceId,
-        studentName: student.studentName,
-        fatherName: student.fatherName,
-        motherName: student.motherName,
-        gender: student.gender,
-        dateOfBirth: student.dateOfBirth,
-        currentClass: student.currentClass,
-        rollNumber: student.rollNumber,
-        academicYear: settings?.currentSession || student.academicYear,
-        address: student.address,
-        photoData: student.photoData,
-        certType,
-        purpose: purpose || "Official Use",
-        status: "Pending",
-      },
-    });
 
     invalidateAdminOverview();
     return privateJson(
@@ -372,7 +378,10 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json();
     const id = typeof body.id === "string" ? body.id.trim() : "";
-    const action = body.action === "reject" ? "reject" : "issue";
+    const action = body.action;
+    if (action !== "issue" && action !== "reject") {
+      return privateJson({ error: "Select an action." }, { status: 400 });
+    }
     const refNumber =
       typeof body.refNumber === "string" ? body.refNumber.trim().slice(0, 80) : "";
     const editedPurpose =
@@ -399,33 +408,31 @@ export async function PATCH(request: Request) {
       ? "School Administration"
       : authz?.teacher?.fullName || "Record Section";
 
-    const updated = await prisma.certificateRequest.update({
-      where: { id },
-      data: {
-        status: action === "issue" ? "Issued" : "Rejected",
-        purpose: editedPurpose || existing.purpose,
-        refNumber: action === "issue" ? refNumber : existing.refNumber,
-        issueDate: action === "issue" ? issueDate : existing.issueDate,
-        remarks,
-        reviewedBy: reviewerName,
-        reviewedAt: new Date(),
-      },
-    });
+    const result = await prisma.$transaction(async tx => {
+      const [updated] = await tx.certificateRequest.updateManyAndReturn({
+        where: { id, status: "Pending" },
+        data: {
+          status: action === "issue" ? "Issued" : "Rejected",
+          purpose: editedPurpose || existing.purpose,
+          refNumber: action === "issue" ? refNumber : existing.refNumber,
+          issueDate: action === "issue" ? issueDate : existing.issueDate,
+          remarks,
+          reviewedBy: reviewerName,
+          reviewedAt: new Date(),
+        },
+      });
 
-    // When a Transfer Certificate (TC) is officially issued by Record Section / Admin,
-    // automatically record the student as LEFT_SCHOOL in Student Strength (deduplicated)
-    // and mark their Student status as "Left" so Active vs Left Strength stays 100% accurate!
-    if (action === "issue" && existing.certType === "tc") {
-      try {
-        const alreadyLogged = await prisma.deletedStudentNotice.findFirst({
+      if (!updated) return null;
+      if (action === "issue" && existing.certType === "tc") {
+        const alreadyLogged = await tx.deletedStudentNotice.findFirst({
           where: {
-            referenceId: existing.referenceId,
+            studentId: existing.studentId,
             exitCategory: "LEFT_SCHOOL",
           },
           select: { id: true },
         });
         if (!alreadyLogged) {
-          await prisma.deletedStudentNotice.create({
+          await tx.deletedStudentNotice.create({
             data: {
               studentId: existing.studentId,
               referenceId: existing.referenceId,
@@ -439,18 +446,12 @@ export async function PATCH(request: Request) {
             },
           });
         }
-        await prisma.student.updateMany({
+        await tx.student.updateMany({
           where: { id: existing.studentId, status: "Active" },
           data: { status: "Left" },
         });
-      } catch (tcSyncErr) {
-        console.error("TC Left-Strength sync error:", tcSyncErr);
       }
-    }
-
-    // Notify student
-    try {
-      await createNotificationAndDispatchPush({
+      const notification = await tx.portalNotification.create({ data: portalNotificationData({
         targetType: "STUDENT",
         targetValue: existing.referenceId,
         title:
@@ -464,11 +465,12 @@ export async function PATCH(request: Request) {
         category: "GENERAL",
         senderName: reviewerName,
         linkUrl: "/student?tab=certificates&request="+encodeURIComponent(id),
-      });
-    } catch {
-      // ignore push errors
-    }
-
+      }) });
+      return { updated, notification };
+    });
+    if (!result) return privateJson({ error: "This request has already been processed. Refresh the queue." }, { status: 409 });
+    const { updated, notification } = result;
+    await pushStoredNotification(notification);
     invalidateAdminOverview();
     return privateJson({
       request: {

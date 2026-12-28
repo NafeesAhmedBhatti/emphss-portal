@@ -194,6 +194,7 @@ export async function storeImageInR2(
       method: "PUT",
       headers,
       body: new Uint8Array(parsed.bytes),
+      signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) {
       console.error(
@@ -216,7 +217,7 @@ export async function fetchR2Object(key: string): Promise<Response | null> {
   const config = getR2Config();
   if (!config) return null;
   const { url, headers } = signedR2Request(config, "GET", key);
-  return fetch(url, { method: "GET", headers });
+  return fetch(url, { method: "GET", headers, cache: "no-store", signal: AbortSignal.timeout(8000) });
 }
 
 export async function checkPrivateStorage() {

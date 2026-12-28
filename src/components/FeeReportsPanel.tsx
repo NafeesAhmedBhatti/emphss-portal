@@ -57,7 +57,7 @@ export function FeeReportsPanel({
   feeSession: string;
   sessionMonths: Array<{ value: string; label: string }>;
   canWrite: boolean;
-  onSendReminder: (studentId?: string) => Promise<void>;
+  onSendReminder: (studentIds: string[], single?: boolean) => Promise<void>;
   reminderBusy: string | null;
 }) {
   const [subTab, setSubTab] = useState<"class_list" | "concessions">(
@@ -336,7 +336,7 @@ export function FeeReportsPanel({
                 <button
                   type="button"
                   disabled={reminderBusy !== null}
-                  onClick={() => void onSendReminder()}
+                  onClick={() => void onSendReminder(pendingList.map(p => p.studentId))}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
                 >
                   <Bell className="h-3.5 w-3.5" />
@@ -473,7 +473,7 @@ export function FeeReportsPanel({
                           <button
                             type="button"
                             disabled={reminderBusy !== null}
-                            onClick={() => void onSendReminder(p.studentId)}
+                            onClick={() => void onSendReminder([p.studentId], true)}
                             className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-bold text-amber-300 hover:bg-[#163B5E] disabled:opacity-50"
                           >
                             <Send className="h-3 w-3" />

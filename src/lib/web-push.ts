@@ -45,39 +45,36 @@ export interface CreateAndPushAlertInput {
   linkUrl?: string;
 }
 
-async function runCreateNotificationAndDispatchPush(
-  input: CreateAndPushAlertInput
-) {
+export function portalNotificationData(input: CreateAndPushAlertInput) {
   const cleanTargetValue = (input.targetValue || "").trim().toUpperCase();
   const cleanClassTarget = (input.targetValue || "").trim();
 
-  const notification = await prisma.portalNotification.create({
-    data: {
-      title: input.title.trim(),
-      message: input.message.trim(),
-      category: input.category || "General",
-      targetType: input.targetType,
-      targetValue:
-        input.targetType === "CLASS" ? cleanClassTarget : cleanTargetValue,
-      senderName: input.senderName || "EMPHSS Administration",
-      linkUrl: input.linkUrl || "/",
-    },
-  });
+  return {
+    title: input.title.trim(),
+    message: input.message.trim(),
+    category: input.category || "General",
+    targetType: input.targetType,
+    targetValue:
+      input.targetType === "CLASS" ? cleanClassTarget : cleanTargetValue,
+    senderName: input.senderName || "EMPHSS Administration",
+    linkUrl: input.linkUrl || "/",
+  };
+}
 
+export async function pushStoredNotification(notification: {
+  id: string; title: string; message: string; targetType: string; targetValue: string; linkUrl: string;
+}) {
   // MUST await Web Push dispatch on Vercel Serverless before lambda exits
   try {
-    await dispatchWebPushForNotification({
-      id: notification.id,
-      title: notification.title,
-      message: notification.message,
-      targetType: input.targetType,
-      targetValue: notification.targetValue,
-      linkUrl: notification.linkUrl,
-    });
+    await dispatchWebPushForNotification(notification);
   } catch (err) {
     console.error("Web push dispatch error:", err);
   }
+}
 
+async function runCreateNotificationAndDispatchPush(input: CreateAndPushAlertInput) {
+  const notification = await prisma.portalNotification.create({ data: portalNotificationData(input) });
+  await pushStoredNotification(notification);
   return notification;
 }
 
@@ -168,7 +165,7 @@ async function dispatchWebPushForNotification(item: {
             },
           },
           payloadStr,
-          { TTL: 86400 }
+          { TTL: 86400, timeout: 8000 }
         );
       } catch (err: unknown) {
         const statusCode =
