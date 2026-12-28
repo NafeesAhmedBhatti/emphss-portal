@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { prisma, withFastFallback } from "@/lib/prisma";
+import { createPageMetadata } from "@/lib/seo";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { StudentRegistrationForm } from "@/components/StudentRegistrationForm";
@@ -6,6 +8,13 @@ import { Lock } from "lucide-react";
 import Link from "next/link";
 
 export const revalidate = 3600;
+
+export const metadata: Metadata = createPageMetadata({
+  path: "/register",
+  title: "Student Registration & Digital ID Form",
+  description:
+    "Submit your student profile to generate your official EMPHSS Bawli Digital Student ID Card — English Medium Public Higher Secondary School, Bawli.",
+});
 
 export default async function RegisterPage() {
   const settings = await withFastFallback(

@@ -1,6 +1,16 @@
+import type { Metadata } from "next";
+import { createPageMetadata } from "@/lib/seo";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { HallOfFameClient } from "@/components/HallOfFameClient";
+
+export const metadata: Metadata = createPageMetadata({
+  path: "/hall-of-fame",
+  title: "Hall of Fame",
+  description:
+    "EMPHSS Bawli student toppers and academic achievements showcase.",
+  noindex: true,
+});
 
 export default function HallOfFamePage() {
   return (

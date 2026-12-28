@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { SITE_URL } from "@/lib/site-url";
+import { createPageMetadata } from "@/lib/seo";
 import Link from "@/components/IntentLink";
 import Image from "next/image";
 import dynamic from "next/dynamic";
@@ -44,6 +46,15 @@ import { getJkboseJammuNotices } from "@/lib/jkbose";
 // appear immediately, while repeat visits stop re-rendering on the server
 // (saves Vercel Fluid CPU on the free plan).
 export const revalidate = 300;
+
+export const metadata: Metadata = createPageMetadata({
+  path: "/",
+  title:
+    "EMPHSS School | English Medium Public Higher Secondary School, Bawli",
+  description:
+    "Official Website & Digital School Portal of EMPHSS School — English Medium Public Higher Secondary School, Bawli (EMPHSS Bawli, Rajouri, J&K). Nursery to Class 12th JKBOSE. Admissions, Official Notices, School Life, Exam Results & Student Portal.",
+  absoluteTitle: true,
+});
 
 const website = {
   "@context": "https://schema.org",

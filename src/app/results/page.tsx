@@ -1,8 +1,18 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
+import { createPageMetadata } from "@/lib/seo";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { StudentPortalClient } from "@/components/StudentPortalClient";
 import { StudentReportCard } from "@/components/StudentReportCard";
+
+export const metadata: Metadata = createPageMetadata({
+  path: "/results",
+  title: "Exam Results",
+  description:
+    "Private student exam result verification portal for EMPHSS Bawli.",
+  noindex: true,
+});
 
 export default async function StudentResultsPage({
   searchParams,

@@ -27,7 +27,6 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  alternates: { canonical: "./" },
   title: {
     default: "EMPHSS School | English Medium Public Higher Secondary School, Bawli",
     template: "%s | EMPHSS Bawli",
@@ -53,7 +52,6 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: "./",
     siteName: "EMPHSS Bawli",
     title: "EMPHSS School | English Medium Public Higher Secondary School, Bawli",
     description:

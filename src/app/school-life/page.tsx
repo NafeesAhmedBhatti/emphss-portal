@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { createPageMetadata } from "@/lib/seo";
 import {
   ArrowRight,
   BookOpen,
@@ -18,6 +20,13 @@ import {
 } from "@/components/CampusScrollStack";
 
 export const revalidate = 3600;
+
+export const metadata: Metadata = createPageMetadata({
+  path: "/school-life",
+  title: "Campus & School Life",
+  description:
+    "Explore campus buildings, primary & senior classrooms, school library, and hands-on Science Lab Practicals at English Medium Public Higher Secondary School (EMPHSS), Bawli.",
+});
 
 const CAMPUS_GALLERY: CampusCardItem[] = [
   {

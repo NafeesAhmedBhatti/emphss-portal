@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { createPageMetadata } from "@/lib/seo";
 import {
   ArrowLeft,
   Database,
@@ -12,11 +14,12 @@ import {
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 
-export const metadata = {
-  title: "Privacy Policy | EMPHSS Bawli",
+export const metadata: Metadata = createPageMetadata({
+  path: "/privacy-policy",
+  title: "Privacy Policy",
   description:
-    "Official Privacy Policy and Student Data Protection standards for English Medium Public Higher Secondary School, Bawli.",
-};
+    "Official Privacy Policy and Student Data Protection standards for English Medium Public Higher Secondary School (EMPHSS), Bawli.",
+});
 
 const POLICY_SECTIONS = [
   {

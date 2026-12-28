@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import { getSession } from "@/lib/auth";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
+import { createPageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, Calendar } from "lucide-react";
@@ -10,6 +12,47 @@ import { U3DateSheetNoticeView } from "@/components/U3DateSheetNoticeView";
 import { parseDateSheetContent } from "@/lib/datesheet-parser";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const notice = await withFastFallback(
+    prisma.notice.findUnique({
+      where: { id },
+      select: { title: true, content: true, category: true, isActive: true, expiresAt: true },
+    }),
+    3000,
+    null
+  );
+
+  if (
+    !notice ||
+    !notice.isActive ||
+    (notice.expiresAt && notice.expiresAt <= new Date()) ||
+    notice.category === "Staff Only"
+  ) {
+    return createPageMetadata({
+      path: `/notices/${id}`,
+      title: "Official School Notice",
+      description:
+        "Official school circular and notice board for English Medium Public Higher Secondary School (EMPHSS), Bawli.",
+      noindex: true,
+    });
+  }
+
+  const summary =
+    notice.content.replace(/\s+/g, " ").trim().slice(0, 155) ||
+    "Official school notice from English Medium Public Higher Secondary School (EMPHSS), Bawli.";
+
+  return createPageMetadata({
+    path: `/notices/${id}`,
+    title: notice.title,
+    description: summary,
+  });
+}
 
 export default async function NoticeDetailPage({
   params,

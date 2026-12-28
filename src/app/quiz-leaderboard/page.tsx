@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { createPageMetadata } from "@/lib/seo";
 import { ArrowLeft, Award, Crown, Medal, Sparkles } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { ensureCurrentQuizWeek } from "@/lib/quiz-weekly";
@@ -6,6 +8,14 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = createPageMetadata({
+  path: "/quiz-leaderboard",
+  title: "Weekly Quiz Leaderboard",
+  description:
+    "EMPHSS Bawli weekly student quiz standings and champions.",
+  noindex: true,
+});
 
 export default async function QuizLeaderboardPage() {
   const { lastWeekWinners } = await ensureCurrentQuizWeek();

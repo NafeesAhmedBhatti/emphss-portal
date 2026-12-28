@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "@/components/IntentLink";
+import { createPageMetadata } from "@/lib/seo";
 import {
   ArrowRight,
   Clock,
@@ -16,11 +18,12 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { getCachedPublicSettings } from "@/lib/public-settings";
 
-export const metadata = {
+export const metadata: Metadata = createPageMetadata({
+  path: "/contact",
   title: "Contact Us & Location",
   description:
     "Official contact details, school office timings, direct desk numbers, and Google Maps location of English Medium Public Higher Secondary School (EMPHSS), Bawli, Thana Mandi, Rajouri.",
-};
+});
 
 export const revalidate = 300;
 

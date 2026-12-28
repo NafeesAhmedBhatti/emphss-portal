@@ -19,13 +19,24 @@ const cspHeader = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  // Redirect legacy emphss.vercel.app traffic permanently to the official custom domain
+  // Redirect legacy emphss.vercel.app traffic and accidental /index requests
+  // permanently to the canonical root URL https://emphss.in/
   async redirects() {
     return [
       {
         source: "/:path*",
         has: [{ type: "host", value: "emphss.vercel.app" }],
         destination: "https://emphss.in/:path*",
+        permanent: true,
+      },
+      {
+        source: "/index",
+        destination: "/",
+        permanent: true,
+      },
+      {
+        source: "/index.html",
+        destination: "/",
         permanent: true,
       },
     ];

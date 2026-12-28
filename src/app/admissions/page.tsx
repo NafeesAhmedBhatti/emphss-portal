@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { Lock, Sparkles } from "lucide-react";
+import { createPageMetadata } from "@/lib/seo";
 import { getCachedPublicSettings } from "@/lib/public-settings";
 import { getAdmissionSessionForDate } from "@/lib/constants";
 import { Navbar } from "@/components/Navbar";
@@ -7,6 +9,13 @@ import { AdmissionEnquiryForm } from "@/components/AdmissionEnquiryForm";
 import { PrintableAdmissionFormCard } from "@/components/PrintableAdmissionFormCard";
 
 export const revalidate = 60;
+
+export const metadata: Metadata = createPageMetadata({
+  path: "/admissions",
+  title: "Admissions & Campus Enquiry",
+  description:
+    "Apply for admission or check admission enquiry status at English Medium Public Higher Secondary School (EMPHSS), Bawli, Rajouri — Nursery to Class 12th (JKBOSE).",
+});
 
 export default async function AdmissionsPage() {
   const settings = await getCachedPublicSettings();

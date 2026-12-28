@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { createPageMetadata } from "@/lib/seo";
 import {
   ArrowRight,
   Award,
@@ -17,11 +19,12 @@ import { PrintableAdmissionFormCard } from "@/components/PrintableAdmissionFormC
 import { getCachedPublicSettings } from "@/lib/public-settings";
 import { getAdmissionSessionForDate } from "@/lib/constants";
 
-export const metadata = {
+export const metadata: Metadata = createPageMetadata({
+  path: "/record-office",
   title: "Record Section",
   description:
-    "Official Record Section of English Medium Public Higher Secondary School (EMPHSS), Bawli — Managed by Mr. Khalid Latief. View Record Section services and admission details.",
-};
+    "Official Record Section of English Medium Public Higher Secondary School (EMPHSS), Bawli — Managed by Mr. Khalid Latief. View Record Section services, certificates, and admission details.",
+});
 
 export const revalidate = 60;
 

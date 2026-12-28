@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "@/components/IntentLink";
+import { createPageMetadata } from "@/lib/seo";
 import {
   ArrowRight,
   Award,
@@ -14,11 +16,12 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { getCurrentPrincipalMessage } from "@/lib/principal-messages";
 
-export const metadata = {
+export const metadata: Metadata = createPageMetadata({
+  path: "/principal",
   title: "Principal's Desk — Mr. Kafayat Hussain",
   description:
     "Official message from Mr. Kafayat Hussain, Principal of English Medium Public Higher Secondary School (EMPHSS), Bawli, Thana Mandi, Rajouri.",
-};
+});
 
 export const revalidate = 3600;
 

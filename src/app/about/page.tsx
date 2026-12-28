@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { createPageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import {
   Award,
@@ -19,11 +20,12 @@ import { AboutFaqAccordion, type FaqItem } from "@/components/AboutFaqAccordion"
 
 export const revalidate = 3600;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = createPageMetadata({
+  path: "/about",
   title: "About School",
   description:
     "Learn about English Medium Public Higher Secondary School (EMPHSS), Bawli — Est. 2003, JKBOSE Affiliated, Nursery to Class 12th, Academic Wings, School Bus Routes, and Parent FAQs.",
-};
+});
 
 const ACADEMIC_WINGS = [
   {
