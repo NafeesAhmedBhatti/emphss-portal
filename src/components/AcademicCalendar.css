@@ -508,15 +508,16 @@
 .academic-year-row:last-child {
   border-bottom: none;
 }
-.academic-dot {
-  width: 7px;
-  height: 7px;
+.academic-dot,
+.academic-calendar .academic-dot[data-kind]:not([data-kind=""]) {
+  width: 7.5px;
+  height: 7.5px;
   border-radius: 999px;
   display: inline-block;
   align-self: center;
   background: var(--key, #94a3b8);
 }
-.academic-dot[data-kind="Tentative"] {
+.academic-calendar .academic-dot[data-kind="Tentative"] {
   background: #ffffff;
   border: 1.5px solid #a0826d;
 }
