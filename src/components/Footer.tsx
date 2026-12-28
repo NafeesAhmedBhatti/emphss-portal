@@ -4,7 +4,7 @@ import { ArrowUpRight, Clock, Lock, MapPin } from "lucide-react";
 export function Footer() {
   return (
     <footer className="no-print border-t border-slate-200 bg-white">
-      <div className="mx-auto max-w-6xl px-4 pt-7 pb-20 sm:px-6 sm:py-10 lg:pb-10">
+      <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9">
         {/* Mobile: Clean Compact Header + 2-Column Pill Grid (Original Beloved Layout) */}
         <div className="lg:hidden">
           <div className="flex flex-col items-center text-center">

@@ -507,13 +507,17 @@ export function FamilyFeeCollectionCard({
                             onClick={() => toggleChildMonth(s, m.value)}
                             className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-colors ${
                               isPaid
-                                ? "cursor-not-allowed border border-emerald-200 bg-emerald-50 text-emerald-700"
+                                ? "cursor-default border border-blue-300 bg-blue-50 text-blue-800"
                                 : selected
                                   ? "bg-[#0F2942] text-amber-300 shadow-2xs"
                                   : "border border-slate-200 bg-white text-slate-600 hover:border-[#0F2942]/40"
                             }`}
                           >
-                            {isPaid && <Check className="h-3 w-3" />}
+                            {isPaid && (
+                              <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-blue-600 text-white">
+                                <Check className="h-2.5 w-2.5 stroke-[3]" />
+                              </span>
+                            )}
                             <span>{shortMonth(m.label)}</span>
                             {!isPaid && due > 0 && (
                               <span className="opacity-75">

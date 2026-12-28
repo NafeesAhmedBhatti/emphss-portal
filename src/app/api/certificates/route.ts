@@ -5,6 +5,11 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
 import { portalNotificationData, pushStoredNotification } from "@/lib/web-push";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
+import {
+  decodeCertificateRemarks,
+  encodeCertificateRemarks,
+  sanitizeAdmissionNumber,
+} from "@/lib/certificate-meta";
 
 function isRecordOfficeOrAdmin(
   authz: Awaited<ReturnType<typeof getAuthorizedTeacher>>
@@ -139,8 +144,14 @@ export async function GET(request:Request) {
           referenceId: true,
           studentName: true,
           fatherName: true,
+          motherName: true,
+          gender: true,
+          dateOfBirth: true,
           currentClass: true,
           rollNumber: true,
+          academicYear: true,
+          address: true,
+          photoData: true,
           transportMode: true,
           vehicleRoute: true,
         },
@@ -185,8 +196,15 @@ export async function GET(request:Request) {
       refId: s.referenceId,
       name: s.studentName,
       fatherName: s.fatherName,
+      motherName: s.motherName,
+      gender: s.gender,
+      dateOfBirth: s.dateOfBirth,
       className: s.currentClass,
       rollNumber: s.rollNumber,
+      academicYear: s.academicYear,
+      address: s.address,
+      photoData:
+        s.photoData && !s.photoData.startsWith("data:") ? s.photoData : null,
       transportMode: s.transportMode,
       vehicleRoute: s.vehicleRoute || "",
       hasFeeSetup: hasFeeSetupFor(s.id),
@@ -202,8 +220,11 @@ export async function GET(request:Request) {
       studentFeeRoster,
       items: items.map((r) => {
         const feePendingAmount = getPendingFor(r.studentId);
+        const decoded = decodeCertificateRemarks(r.remarks);
         return {
           ...r,
+          remarks: decoded.remarks,
+          admissionNumber: decoded.admissionNumber,
           feePendingAmount,
           feeCleared: feePendingAmount === 0,
           createdAt: r.createdAt.toISOString(),
@@ -224,12 +245,17 @@ export async function GET(request:Request) {
 
     return privateJson({
       role: "student",
-      items: items.map((r) => ({
-        ...r,
-        createdAt: r.createdAt.toISOString(),
-        updatedAt: r.updatedAt.toISOString(),
-        reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
-      })),
+      items: items.map((r) => {
+        const decoded = decodeCertificateRemarks(r.remarks);
+        return {
+          ...r,
+          remarks: decoded.remarks,
+          admissionNumber: decoded.admissionNumber,
+          createdAt: r.createdAt.toISOString(),
+          updatedAt: r.updatedAt.toISOString(),
+          reviewedAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
+        };
+      }),
     });
   }
 
@@ -393,7 +419,24 @@ export async function PATCH(request: Request) {
         ? body.issueDate
         : new Date().toISOString().slice(0, 10);
     const remarks =
-      typeof body.remarks === "string" ? body.remarks.trim().slice(0, 300) : "";
+      typeof body.remarks === "string" ? body.remarks.trim().slice(0, 240) : "";
+    const admissionNumber = sanitizeAdmissionNumber(body.admissionNumber);
+    const hasRollInput =
+      body.rollNumber !== undefined &&
+      body.rollNumber !== null &&
+      String(body.rollNumber).trim() !== "";
+    const parsedRoll = hasRollInput
+      ? Number.parseInt(String(body.rollNumber).trim(), 10)
+      : null;
+    if (
+      hasRollInput &&
+      (parsedRoll === null || Number.isNaN(parsedRoll) || parsedRoll < 0 || parsedRoll > 9999)
+    ) {
+      return privateJson(
+        { error: "Enter a valid Roll Number (0–9999)." },
+        { status: 400 }
+      );
+    }
 
     if (!id) {
       return privateJson({ error: "Request ID is required." }, { status: 400 });
@@ -408,6 +451,10 @@ export async function PATCH(request: Request) {
       ? "School Administration"
       : authz?.teacher?.fullName || "Record Section";
 
+    const storedRemarks = encodeCertificateRemarks(remarks, admissionNumber);
+    const resolvedRollNumber =
+      parsedRoll !== null ? parsedRoll : existing.rollNumber;
+
     const result = await prisma.$transaction(async tx => {
       const [updated] = await tx.certificateRequest.updateManyAndReturn({
         where: { id, status: "Pending" },
@@ -416,7 +463,8 @@ export async function PATCH(request: Request) {
           purpose: editedPurpose || existing.purpose,
           refNumber: action === "issue" ? refNumber : existing.refNumber,
           issueDate: action === "issue" ? issueDate : existing.issueDate,
-          remarks,
+          rollNumber: resolvedRollNumber,
+          remarks: storedRemarks,
           reviewedBy: reviewerName,
           reviewedAt: new Date(),
         },
@@ -472,9 +520,12 @@ export async function PATCH(request: Request) {
     const { updated, notification } = result;
     await pushStoredNotification(notification);
     invalidateAdminOverview();
+    const decodedUpdated = decodeCertificateRemarks(updated.remarks);
     return privateJson({
       request: {
         ...updated,
+        remarks: decodedUpdated.remarks,
+        admissionNumber: decodedUpdated.admissionNumber,
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString(),
         reviewedAt: updated.reviewedAt ? updated.reviewedAt.toISOString() : null,

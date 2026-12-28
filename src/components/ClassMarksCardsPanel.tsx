@@ -56,7 +56,7 @@ export function ClassMarksCardsPanel({
         const res = await fetch(
           `/api/teacher/award-roll?className=${encodeURIComponent(
             selectedClass
-          )}&examName=U3`,
+          )}`,
           { cache: "no-store" }
         );
         const data = await res.json();

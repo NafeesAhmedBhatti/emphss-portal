@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 import {
   getCurrentAcademicSession,
+  getDefaultMarksForExam,
   getExamOptionsForSession,
+  isCceSession,
   parseClassSelection,
 } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -54,13 +56,10 @@ export function AwardRollClient({
   const { baseClass, subOption } = parseClassSelection(formTeacherClass);
   const fixedSection = subOption.startsWith("Section ");
   const classLabel = fixedSection ? baseClass : formTeacherClass;
-  const [examName, setExamName] = useState(() => {
-    const opts = getExamOptionsForSession(
-      getCurrentAcademicSession(),
-      formTeacherClass
-    );
-    return opts[0] || "U3";
-  });
+  const [examName, setExamName] = useState("");
+  const [savedExamStatuses, setSavedExamStatuses] = useState<
+    Array<{ examName: string; isPublished: boolean; hasMarks: boolean }>
+  >([]);
   const [section, setSection] = useState("A");
   const [maxMarks, setMaxMarks] = useState(50);
   const [maxMarksInput, setMaxMarksInput] = useState("50");
@@ -193,10 +192,13 @@ export function AwardRollClient({
         const sessionQuery = selectedSession
           ? `&session=${encodeURIComponent(selectedSession)}`
           : "";
+        const examQuery = examName
+          ? `&examName=${encodeURIComponent(examName)}`
+          : "";
         const res = await fetch(
           `/api/teacher/award-roll?className=${encodeURIComponent(
             formTeacherClass
-          )}&examName=${encodeURIComponent(examName)}${sessionQuery}`
+          )}${examQuery}${sessionQuery}`
         );
         const data = await res.json();
         if (!active) return;
@@ -205,11 +207,19 @@ export function AwardRollClient({
           setLoading(false);
           return;
         }
-        const loadedMax = Number(data.maxMarksPerSubject) || 50;
+        const resolvedExam = data.examName || examName || "U3";
+        if (resolvedExam !== examName) {
+          setExamName(resolvedExam);
+        }
+        const defaultsForExam = getDefaultMarksForExam(resolvedExam);
+        const loadedMax = Number(data.maxMarksPerSubject) || defaultsForExam.maxMarks;
         const loadedPass =
           Number(data.passMarksPerSubject) || Math.ceil(loadedMax * 0.33);
         const resolvedSession = data.session || getCurrentAcademicSession();
         setSessionName(resolvedSession);
+        if (Array.isArray(data.savedExams)) {
+          setSavedExamStatuses(data.savedExams);
+        }
         if (Array.isArray(data.availableSessions) && data.availableSessions.length > 0) {
           setAvailableSessions(data.availableSessions);
         } else {
@@ -257,8 +267,11 @@ export function AwardRollClient({
   function handleMarkChange(studentId: string, subject: string, raw: string) {
     const val = raw.toUpperCase().trim();
     if (val !== "" && val !== "A" && val !== "AB") {
+      if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{0,2})$/.test(val)) {
+        return;
+      }
       const num = Number(val);
-      if (Number.isNaN(num) || num < 0 || num > maxMarks) {
+      if (val !== "." && (Number.isNaN(num) || num < 0 || num > maxMarks)) {
         return;
       }
     }
@@ -307,7 +320,12 @@ export function AwardRollClient({
         return;
       }
       if (data.awardRoll) {
-        setIsPublished(Boolean(data.awardRoll.isPublished));
+        const nextPub = Boolean(data.awardRoll.isPublished);
+        setIsPublished(nextPub);
+        setSavedExamStatuses((prev) => {
+          const rest = prev.filter((item) => item.examName !== examName);
+          return [...rest, { examName, isPublished: nextPub, hasMarks: true }];
+        });
       }
       if (publishAction === "publish") {
         setSavedMsg(
@@ -805,12 +823,83 @@ export function AwardRollClient({
     );
   }
 
+  const examOptions = getExamOptionsForSession(sessionName, formTeacherClass);
+  const cceMode = isCceSession(sessionName);
+
   return (
     <div className="space-y-5">
-      {/* Controls Bar (Hidden on Print) — Balanced 2-Row Layout for Mobile & Laptop */}
+      {/* Controls Bar (Hidden on Print) — Crisp Assessment Switcher + Config */}
       <div className="no-print rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4 space-y-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          {/* 4 Uniform Exam Config Inputs */}
+        {/* Direct Clickable Assessment Pill Switcher (F1-F6 + SA in 2027-28+ | U3/T2 in 2026-27) */}
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10.5px] font-extrabold tracking-wide text-slate-500 uppercase">
+              {cceMode
+                ? `CCE Assessments — Session ${sessionName} (Tap any pill to open Award Roll)`
+                : `Examination — Session ${sessionName}`}
+            </span>
+            {cceMode && (
+              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 border border-amber-200">
+                F1–F6 (5m each = 30) + SA (70m) = 100
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {examOptions.map((ex) => {
+              const st = savedExamStatuses.find((s) => s.examName === ex);
+              const active = ex === examName;
+              const defMarks = getDefaultMarksForExam(ex);
+              return (
+                <button
+                  key={ex}
+                  type="button"
+                  onClick={() => {
+                    if (ex !== examName) {
+                      setLoading(true);
+                      setExamName(ex);
+                    }
+                  }}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-all ${
+                    active
+                      ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-xs"
+                      : st?.isPublished
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-900 hover:border-emerald-400"
+                        : st?.hasMarks
+                          ? "border-amber-200 bg-amber-50/70 text-[#0F2942] hover:border-amber-400"
+                          : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-white"
+                  }`}
+                >
+                  <span>{ex}</span>
+                  {cceMode && (
+                    <span
+                      className={`text-[10px] font-bold ${
+                        active ? "text-white/75" : "text-slate-400"
+                      }`}
+                    >
+                      {ex === "Pre-Board" ? "Board" : `${defMarks.maxMarks}m`}
+                    </span>
+                  )}
+                  {st?.isPublished ? (
+                    <span
+                      title="Published to Students"
+                      className={`h-2 w-2 rounded-full ${
+                        active ? "bg-emerald-400" : "bg-emerald-500"
+                      }`}
+                    />
+                  ) : st?.hasMarks ? (
+                    <span
+                      title="Saved Draft"
+                      className="h-2 w-2 rounded-full bg-amber-400"
+                    />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-t border-slate-100 pt-3">
+          {/* Uniform Exam Config Inputs */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:max-w-lg sm:flex-1">
             {availableSessions.length > 1 && (
               <div className="min-w-0">
@@ -829,7 +918,7 @@ export function AwardRollClient({
                         formTeacherClass
                       );
                       if (!nextExams.includes(examName)) {
-                        setExamName(nextExams[0] || "U3");
+                        setExamName(nextExams[0] || "F1");
                       }
                     }
                   }}
@@ -841,30 +930,6 @@ export function AwardRollClient({
                 />
               </div>
             )}
-
-            <div className="min-w-0">
-              <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">
-                Examination
-              </label>
-              <CustomSelect
-                ariaLabel="Examination"
-                value={examName}
-                onChange={(exam) => {
-                  if (exam !== examName) {
-                    setLoading(true);
-                    setExamName(exam);
-                  }
-                }}
-                size="sm"
-                options={getExamOptionsForSession(
-                  sessionName,
-                  formTeacherClass
-                ).map((ex) => ({
-                  value: ex,
-                  label: ex,
-                }))}
-              />
-            </div>
 
             <div className="min-w-0">
               <label className="mb-1 block truncate text-[10.5px] font-bold tracking-wide text-slate-500 uppercase">

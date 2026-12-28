@@ -638,7 +638,7 @@ export function AdminShell({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className="min-w-0 flex-1 px-3.5 py-5 pb-24 sm:px-6 sm:py-7 md:pb-10">
+          <main className="min-w-0 px-3.5 py-5 pb-6 sm:px-6 sm:py-6 md:pb-8">
             {showDeveloperProfile ? (
               <DeveloperProfileContent
                 portalMode="admin"
@@ -649,7 +649,7 @@ export function AdminShell({
             )}
           </main>
 
-          <footer className="mb-16 border-t border-slate-200/80 bg-[#F8FAFC] px-4 py-4 text-center text-xs text-slate-500 md:mb-0">
+          <footer className="mt-2 mb-16 border-t border-slate-200/80 bg-[#F8FAFC] px-4 py-4 text-center text-xs text-slate-500 md:mt-auto md:mb-0">
             <button
               type="button"
               onClick={() => {

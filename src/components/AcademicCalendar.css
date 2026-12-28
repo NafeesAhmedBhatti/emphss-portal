@@ -1,9 +1,9 @@
-/* AcademicCalendar styles — specificity-protected for legacy + modern browsers (v196) */
+/* AcademicCalendar styles — specificity-protected for legacy + modern browsers (v199) */
 .academic-calendar {
   color: #0f2942;
   min-width: 0;
   font-size: 13.5px;
-  padding-bottom: 28px;
+  padding-bottom: 6px;
 }
 .academic-calendar button,
 .academic-calendar select,
@@ -324,6 +324,16 @@
   --ink: #0f5c57;
   --key: #0d9488;
 }
+.academic-calendar [data-kind="PreBoard"] {
+  --wash: #eef2ff;
+  --ink: #3730a3;
+  --key: #4f46e5;
+}
+.academic-calendar [data-kind="Activity"] {
+  --wash: #e0f2fe;
+  --ink: #0369a1;
+  --key: #0284c7;
+}
 .academic-calendar [data-kind="Result"] {
   --wash: #eaf5e4;
   --ink: #2c5e20;
@@ -355,7 +365,7 @@
   background: #ffffff;
   border: 1.5px dashed var(--key);
 }
-.academic-grid button:is([data-kind="Exam"], [data-kind="Holiday"]) {
+.academic-grid button:is([data-kind="Exam"], [data-kind="PreBoard"], [data-kind="Activity"], [data-kind="Holiday"]) {
   box-shadow: inset 0 -2.5px var(--key);
 }
 .academic-grid button[data-kind="Tentative"] {
@@ -431,25 +441,123 @@
   height: 9px;
 }
 
+/* Redesigned Sleek Full-Year Cards (Mobile + Desktop — Zero Clunky Squares!) */
 .academic-year {
   display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
 }
-.academic-year .academic-panel {
-  align-items: stretch;
-  text-align: left;
+.academic-year-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  font-size: 12.5px;
-  padding: 14px;
-  font-weight: 400;
-  gap: 5px;
+}
+.academic-year-card:hover {
+  border-color: #94a3b8;
+  box-shadow: 0 4px 14px rgba(15, 41, 66, 0.06);
+}
+.academic-year-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: linear-gradient(90deg, #f8fafc 0%, #f1f5f9 100%);
+  border-bottom: 1px solid #e2e8f0;
+}
+.academic-year-card-head h2 {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f2942;
+  margin: 0;
+}
+.academic-year-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+}
+.academic-year-card-list {
+  padding: 8px 13px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.academic-year-empty {
+  font-size: 12px;
+  color: #94a3b8;
+  padding: 4px 0;
+}
+.academic-year-row {
+  display: grid;
+  grid-template-columns: 8px auto 1fr;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 3px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+.academic-year-row:last-child {
+  border-bottom: none;
+}
+.academic-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+  align-self: center;
+  background: var(--key, #94a3b8);
+}
+.academic-dot[data-kind="Tentative"] {
+  background: #ffffff;
+  border: 1.5px solid #a0826d;
+}
+.academic-year-date {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f2942;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.academic-year-title {
+  color: #334155;
+  font-weight: 500;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.academic-year h2 {
-  margin-bottom: 4px;
-  font-size: 14px;
+.academic-year-tbc {
+  font-style: normal;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.academic-summary-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.academic-summary-name small {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+}
+.academic-summary > div[data-board="true"] {
+  background: #f5f7ff;
+  margin: 0 -12px;
+  padding-left: 12px;
+  padding-right: 12px;
 }
 
 .academic-row,
@@ -966,14 +1074,14 @@
   }
   .academic-strip {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     margin: 3mm 0 0;
-    padding: 2.4mm 0;
+    padding: 2mm 0;
     background: #f1f5f9;
     border: 0.7pt solid #cbd5e1;
     border-radius: 2mm;
-    font-size: 8.3pt;
-    line-height: 1.48;
+    font-size: 8pt;
+    line-height: 1.42;
   }
   .academic-strip > div {
     padding-left: 2.5mm;

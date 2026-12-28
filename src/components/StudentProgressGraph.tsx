@@ -50,7 +50,12 @@ interface StudentProgressGraphProps {
   compact?: boolean;
 }
 
-import {getExamOptionsForSession} from "@/lib/constants";
+import {
+  formatCleanMark,
+  getExamOptionsForSession,
+  isCceSession,
+  roundGrandTotal,
+} from "@/lib/constants";
 
 function getBarColor(pct: number): {
   bar: string;
@@ -230,8 +235,14 @@ export default function StudentProgressGraph({
         ? scoredExams
         : scoredExams.filter((e) => e.examName === selectedExam);
 
-    const totalObt = targetExams.reduce((acc, e) => acc + e.totalObtained, 0);
+    const rawTotalObt =
+      Math.round(targetExams.reduce((acc, e) => acc + e.totalObtained, 0) * 100) /
+      100;
     const totalMax = targetExams.reduce((acc, e) => acc + e.totalMax, 0);
+    const totalObt =
+      selectedExam === "ALL" && isCceSession(meta.session)
+        ? roundGrandTotal(rawTotalObt)
+        : rawTotalObt;
     const avgPct = totalMax > 0 ? Math.round((totalObt / totalMax) * 1000) / 10 : 0;
 
     let delta: number | null = null;
@@ -270,7 +281,7 @@ export default function StudentProgressGraph({
       for (const s of exam.subjects) {
         if (s.numericMark === null || s.maxMarks <= 0) continue;
         const prev = map.get(s.subject) ?? { obtained: 0, max: 0 };
-        prev.obtained += s.numericMark;
+        prev.obtained = Math.round((prev.obtained + s.numericMark) * 100) / 100;
         prev.max += s.maxMarks;
         map.set(s.subject, prev);
       }
@@ -310,7 +321,7 @@ export default function StudentProgressGraph({
       <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#0f2544]" />
         <p className="mt-2 text-xs font-medium text-slate-500">
-          Loading U1 → T2 Academic Progress...
+          Loading Academic Progress...
         </p>
       </div>
     );
@@ -382,7 +393,9 @@ export default function StudentProgressGraph({
             No Exam Marks Published Yet
           </p>
           <p className="mt-1 text-[11px] text-slate-500">
-            U1–T2 progress bars will appear here automatically once marks are published.
+            {isCceSession(meta.session)
+              ? "F1–F6 & SA progress bars will appear here automatically as each assessment is published."
+              : "Exam progress bars will appear here automatically once marks are published."}
           </p>
         </div>
       ) : (
@@ -430,7 +443,7 @@ export default function StudentProgressGraph({
                   {selectedExam === "ALL" ? "Overall Average" : `${selectedExam} Exam`}
                 </p>
                 <span className="text-[11px] font-bold text-slate-500">
-                  {overallStats.totalObt}/{overallStats.totalMax}
+                  {formatCleanMark(overallStats.totalObt)}/{overallStats.totalMax}
                 </span>
               </div>
 

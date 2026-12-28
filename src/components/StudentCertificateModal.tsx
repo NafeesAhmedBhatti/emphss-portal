@@ -18,6 +18,7 @@ export interface CertificateStudent {
   academicYear: string;
   address: string;
   photoData?: string | null;
+  admissionNumber?: string;
 }
 
 type CertType =
@@ -35,6 +36,8 @@ export function StudentCertificateModal({
   initialRefNumber,
   initialPurpose,
   initialIssueDate,
+  initialRollNumber,
+  initialAdmissionNumber,
   readOnlyMode = false,
 }: {
   student: CertificateStudent;
@@ -43,6 +46,8 @@ export function StudentCertificateModal({
   initialRefNumber?: string;
   initialPurpose?: string;
   initialIssueDate?: string;
+  initialRollNumber?: number | string;
+  initialAdmissionNumber?: string;
   readOnlyMode?: boolean;
 }) {
   const [certType, setCertType] = useState<CertType>(initialCertType);
@@ -55,10 +60,21 @@ export function StudentCertificateModal({
         ? initialRefNumber
         : `EMPHSS/BF/${student.academicYear || "2026-27"}/${student.referenceId.replace("EMPHSS-", "")}`
   );
+  const [rollNumberInput, setRollNumberInput] = useState(() => {
+    const v =
+      initialRollNumber !== undefined ? initialRollNumber : student.rollNumber;
+    return v !== undefined && v !== null && Number(v) > 0 ? String(v) : "";
+  });
+  const [admissionNumberInput, setAdmissionNumberInput] = useState(
+    () => initialAdmissionNumber ?? student.admissionNumber ?? ""
+  );
   const [issueDate, setIssueDate] = useState(
     () => initialIssueDate || new Date().toISOString().slice(0, 10)
   );
   const [downloading, setDownloading] = useState(false);
+
+  const cleanRollNo = rollNumberInput.trim();
+  const cleanAdmNo = admissionNumberInput.trim();
 
   const pronoun =
     student.gender?.toLowerCase() === "female"
@@ -232,12 +248,27 @@ export function StudentCertificateModal({
       }
 
       // Structured Student Particulars Box
+      const detailRows: Array<[string, string]> = [
+        ["Student Name", student.studentName],
+        ["Parentage", `${pronoun.sonDaughter} Mr. ${student.fatherName} & Mrs. ${student.motherName}`],
+        [
+          "Class & Session",
+          `${formattedClass}${cleanRollNo ? `  •  Roll No: ${cleanRollNo}` : ""}  •  Session ${student.academicYear || "2026-27"}`,
+        ],
+        [
+          "Date of Birth",
+          `${formatDobDisplay(student.dateOfBirth)}  •  ID: ${student.referenceId}`,
+        ],
+        ...(cleanAdmNo ? ([["Admission No.", cleanAdmNo]] as Array<[string, string]>) : []),
+      ];
+
+      const boxHeight = Math.max(198, 60 + detailRows.length * 34);
       const boxWidth = hasPhoto ? 856 : 1048;
       ctx.fillStyle = "#F8FAFC";
-      ctx.fillRect(96, 472, boxWidth, 198);
+      ctx.fillRect(96, 472, boxWidth, boxHeight);
       ctx.strokeStyle = "#CBD5E1";
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(96, 472, boxWidth, 198);
+      ctx.strokeRect(96, 472, boxWidth, boxHeight);
 
       ctx.fillStyle = "#0F2942";
       ctx.fillRect(96, 472, boxWidth, 38);
@@ -246,20 +277,6 @@ export function StudentCertificateModal({
       ctx.textAlign = "left";
       ctx.fillText("OFFICIAL STUDENT PARTICULARS", 116, 497);
 
-      const formattedClass =
-        student.currentClass === "Nursery" ||
-        student.currentClass === "LKG" ||
-        student.currentClass.startsWith("UKG") ||
-        student.currentClass.toLowerCase().startsWith("class")
-          ? student.currentClass
-          : `Class ${student.currentClass}`;
-
-      const detailRows: Array<[string, string]> = [
-        ["Student Name", student.studentName],
-        ["Parentage", `${pronoun.sonDaughter} Mr. ${student.fatherName} & Mrs. ${student.motherName}`],
-        ["Class & Session", `${formattedClass}  •  Session ${student.academicYear || "2026-27"}`],
-        ["Date of Birth", `${formatDobDisplay(student.dateOfBirth)}  •  ID: ${student.referenceId}`],
-      ];
       detailRows.forEach(([lbl, val], idx) => {
         const ry = 540 + idx * 34;
         ctx.fillStyle = "#64748B";
@@ -333,7 +350,7 @@ export function StudentCertificateModal({
                       `We wish ${pronoun.hisHer.toLowerCase()} every success in all future endeavours.`,
                     ];
 
-      let y = 740;
+      let y = 472 + boxHeight + 56;
       ctx.fillStyle = "#0F2942";
       ctx.font = "bold 24px Arial, sans-serif";
       ctx.textAlign = "left";
@@ -588,8 +605,9 @@ export function StudentCertificateModal({
             <div class="part-rows">
               <div><span class="part-lbl">Student Name:</span><span class="part-val">${esc(student.studentName)}</span></div>
               <div><span class="part-lbl">Parentage:</span><span class="part-val">${pronoun.sonDaughter} Mr. ${esc(student.fatherName)} &amp; Mrs. ${esc(student.motherName)}</span></div>
-              <div><span class="part-lbl">Class &amp; Session:</span><span class="part-val">${esc(formattedClass)} &bull; Session ${esc(student.academicYear || "2026-27")}</span></div>
+              <div><span class="part-lbl">Class &amp; Session:</span><span class="part-val">${esc(formattedClass)}${cleanRollNo ? ` &bull; Roll No: ${esc(cleanRollNo)}` : ""} &bull; Session ${esc(student.academicYear || "2026-27")}</span></div>
               <div><span class="part-lbl">Date of Birth:</span><span class="part-val">${esc(formatDobDisplay(student.dateOfBirth))} &bull; ID: ${esc(student.referenceId)}</span></div>
+              ${cleanAdmNo ? `<div><span class="part-lbl">Admission No.:</span><span class="part-val">${esc(cleanAdmNo)}</span></div>` : ""}
             </div>
           </div>
           ${photoHtml}
@@ -705,6 +723,38 @@ export function StudentCertificateModal({
                 ))}
               </div>
 
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
+                    Roll Number (Record Office)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={rollNumberInput}
+                    onChange={(e) =>
+                      setRollNumberInput(e.target.value.replace(/\D/g, "").slice(0, 4))
+                    }
+                    placeholder="e.g. 14"
+                    className="w-full rounded-xl border border-amber-300 bg-amber-50/40 px-3 py-2 text-xs font-bold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
+                    Admission Number (Register)
+                  </label>
+                  <input
+                    type="text"
+                    value={admissionNumberInput}
+                    onChange={(e) =>
+                      setAdmissionNumberInput(e.target.value.slice(0, 40))
+                    }
+                    placeholder="e.g. ADM-2026-104 or 1452"
+                    className="w-full rounded-xl border border-amber-300 bg-amber-50/40 px-3 py-2 text-xs font-bold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
@@ -718,19 +768,17 @@ export function StudentCertificateModal({
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
                   />
                 </div>
-                {certType === "bonafide" && (
-                  <div>
-                    <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
-                      Purpose (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={purpose}
-                      onChange={(e) => setPurpose(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                )}
+                <div>
+                  <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
+                    Purpose (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={purpose}
+                    onChange={(e) => setPurpose(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                  />
+                </div>
                 <div>
                   <label className="mb-1 block text-[10.5px] font-bold text-slate-500 uppercase">
                     Issue Date
@@ -787,6 +835,21 @@ export function StudentCertificateModal({
                           : "CHARACTER CERTIFICATE"}
               </span>
             </div>
+
+            {(cleanRollNo || cleanAdmNo) && (
+              <div className="mb-3 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-bold text-[#0F2942]">
+                {cleanRollNo && (
+                  <span className="rounded-md bg-white px-2 py-0.5 border border-slate-200">
+                    Roll No.: {cleanRollNo}
+                  </span>
+                )}
+                {cleanAdmNo && (
+                  <span className="rounded-md bg-amber-50 px-2 py-0.5 border border-amber-200 text-amber-950">
+                    Admission No.: {cleanAdmNo}
+                  </span>
+                )}
+              </div>
+            )}
 
             <p className="text-xs sm:text-sm leading-relaxed text-slate-700">
               {certType === "bonafide" ? (

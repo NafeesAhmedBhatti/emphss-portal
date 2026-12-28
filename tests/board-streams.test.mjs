@@ -66,11 +66,23 @@ test("Board classes (10th, 11th, 12th) omit T2 while Nursery-9th keep T2", () =>
 
   assert.deepEqual(getExamOptionsForSession("2026-27", "9th"), ["U3", "T2"]);
   assert.deepEqual(getExamOptionsForSession("2026-27", "10th"), ["U3"]);
+  assert.deepEqual(getExamOptionsForSession("2027-28", "9th"), [
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "SA",
+  ]);
   assert.deepEqual(getExamOptionsForSession("2027-28", "12th (Medical)"), [
-    "U1",
-    "U2",
-    "T1",
-    "U3",
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "Pre-Board",
   ]);
 });
 

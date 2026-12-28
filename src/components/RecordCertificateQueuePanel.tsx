@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  Award,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -11,7 +12,10 @@ import {
   Send,
   XCircle,
 } from "lucide-react";
-import { StudentCertificateModal } from "@/components/StudentCertificateModal";
+import {
+  StudentCertificateModal,
+  type CertificateStudent,
+} from "@/components/StudentCertificateModal";
 import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
 
 interface QueueItem {
@@ -34,6 +38,7 @@ interface QueueItem {
   refNumber: string;
   issueDate: string;
   remarks: string;
+  admissionNumber?: string;
   reviewedBy: string | null;
   updatedAt:string;
   createdAt: string;
@@ -99,9 +104,13 @@ export default function RecordCertificateQueuePanel({
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [refMap, setRefMap] = useState<Record<string, string>>({});
+  const [rollMap, setRollMap] = useState<Record<string, string>>({});
+  const [admMap, setAdmMap] = useState<Record<string, string>>({});
   const [purposeMap, setPurposeMap] = useState<Record<string, string>>({});
   const [remarkMap, setRemarkMap] = useState<Record<string, string>>({});
   const [previewItem, setPreviewItem] = useState<QueueItem | null>(null);
+  const [directCertStudent, setDirectCertStudent] =
+    useState<CertificateStudent | null>(null);
   const [drawerStudentId, setDrawerStudentId] = useState<string | null>(null);
   const [feeSearch, setFeeSearch] = useState("");
   const [stuFeeList, setStuFeeList] = useState<
@@ -109,9 +118,15 @@ export default function RecordCertificateQueuePanel({
       studentId: string;
       name: string;
       fatherName?: string;
+      motherName?: string;
+      gender?: string;
+      dateOfBirth?: string;
       refId: string;
       className: string;
       rollNumber?: number;
+      academicYear?: string;
+      address?: string;
+      photoData?: string | null;
       transportMode?: string;
       vehicleRoute?: string;
       hasFeeSetup?: boolean;
@@ -175,6 +190,8 @@ export default function RecordCertificateQueuePanel({
           id: item.id,
           action,
           refNumber: refMap[item.id] ?? item.refNumber ?? "",
+          rollNumber: rollMap[item.id] ?? String(item.rollNumber || ""),
+          admissionNumber: admMap[item.id] ?? item.admissionNumber ?? "",
           purpose:
             purposeMap[item.id] ??
             formalizePurpose(item.purpose, item.certType),
@@ -260,13 +277,15 @@ export default function RecordCertificateQueuePanel({
           return (
             <div className="max-h-72 space-y-1.5 overflow-y-auto pt-1">
               {matched.slice(0, 15).map((s) => (
-                <button
+                <div
                   key={s.studentId}
-                  type="button"
-                  onClick={() => setDrawerStudentId(s.studentId)}
-                  className="group flex w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200/90 bg-slate-50/50 px-3 py-2.5 text-left transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-2xs active:scale-[0.99]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/50 px-3 py-2.5 transition-all hover:border-[#0F2942]/40 hover:bg-white hover:shadow-2xs"
                 >
-                  <div className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setDrawerStudentId(s.studentId)}
+                    className="group min-w-0 flex-1 text-left"
+                  >
                     <div className="flex items-center gap-1.5">
                       <p className="truncate text-xs font-extrabold text-[#0F2942] group-hover:underline">
                         {s.name}
@@ -282,7 +301,7 @@ export default function RecordCertificateQueuePanel({
                         ? ` • Van${s.vehicleRoute ? ` (${s.vehicleRoute})` : ""}`
                         : " • Local"}
                     </p>
-                  </div>
+                  </button>
                   <div className="flex shrink-0 items-center gap-1.5">
                     {!s.hasFeeSetup ? (
                       <span className="whitespace-nowrap rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
@@ -297,9 +316,41 @@ export default function RecordCertificateQueuePanel({
                         Due: ₹{s.dueAmount.toLocaleString("en-IN")}
                       </span>
                     )}
-                    <ChevronRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                    {!effectiveReadOnly && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDirectCertStudent({
+                            id: s.studentId,
+                            referenceId: s.refId,
+                            studentName: s.name,
+                            fatherName: s.fatherName || "",
+                            motherName: s.motherName || "",
+                            gender: s.gender || "",
+                            dateOfBirth: s.dateOfBirth || "",
+                            currentClass: s.className,
+                            rollNumber: s.rollNumber,
+                            academicYear: s.academicYear || "2026-27",
+                            address: s.address || "Bawli",
+                            photoData: s.photoData ?? null,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E]"
+                      >
+                        <Award className="h-3 w-3" />
+                        <span>Certificate</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Open Student 360"
+                      onClick={() => setDrawerStudentId(s.studentId)}
+                      className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-[#0F2942]"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
                   </div>
-                </button>
+                </div>
               ))}
             </div>
           );
@@ -382,6 +433,43 @@ export default function RecordCertificateQueuePanel({
                         placeholder="e.g., Scholarship Verification / Higher Studies"
                         className="w-full rounded-xl border border-amber-300 bg-amber-50/40 px-3 py-2 text-xs font-semibold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
                       />
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[10px] font-extrabold text-slate-600 uppercase">
+                          Roll Number (Editable)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={rollMap[item.id] ?? (item.rollNumber ? String(item.rollNumber) : "")}
+                          onChange={(e) =>
+                            setRollMap((prev) => ({
+                              ...prev,
+                              [item.id]: e.target.value.replace(/\D/g, "").slice(0, 4),
+                            }))
+                          }
+                          placeholder="e.g., 14"
+                          className="w-full rounded-xl border border-amber-300 bg-amber-50/40 px-3 py-2 text-xs font-bold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[10px] font-extrabold text-slate-600 uppercase">
+                          Admission Number (Register)
+                        </label>
+                        <input
+                          type="text"
+                          value={admMap[item.id] ?? item.admissionNumber ?? ""}
+                          onChange={(e) =>
+                            setAdmMap((prev) => ({
+                              ...prev,
+                              [item.id]: e.target.value.slice(0, 40),
+                            }))
+                          }
+                          placeholder="e.g., ADM-2026-104 or 1452"
+                          className="w-full rounded-xl border border-amber-300 bg-amber-50/40 px-3 py-2 text-xs font-bold text-[#0F2942] focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                        />
+                      </div>
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <input
@@ -480,6 +568,8 @@ export default function RecordCertificateQueuePanel({
                     </div>
                     <p className="mt-0.5 text-[11px] text-slate-500">
                       Purpose: <strong className="text-slate-700">{item.purpose}</strong>
+                      {item.rollNumber ? ` • Roll #${item.rollNumber}` : ""}
+                      {item.admissionNumber ? ` • Adm No: ${item.admissionNumber}` : ""}
                       {item.issueDate ? ` • Issued: ${item.issueDate.split("-").reverse().join("-")}` : ""}
                       {item.reviewedBy ? ` • By: ${item.reviewedBy}` : ""}
                     </p>
@@ -522,7 +612,17 @@ export default function RecordCertificateQueuePanel({
           initialRefNumber={previewItem.refNumber}
           initialPurpose={previewItem.purpose}
           initialIssueDate={previewItem.issueDate}
+          initialRollNumber={previewItem.rollNumber}
+          initialAdmissionNumber={previewItem.admissionNumber}
           onClose={() => setPreviewItem(null)}
+        />
+      )}
+      {directCertStudent && (
+        <StudentCertificateModal
+          student={directCertStudent}
+          initialRollNumber={directCertStudent.rollNumber}
+          initialAdmissionNumber={directCertStudent.admissionNumber}
+          onClose={() => setDirectCertStudent(null)}
         />
       )}
       <AdminStudent360Drawer

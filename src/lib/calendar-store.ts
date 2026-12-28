@@ -1,25 +1,30 @@
-import { planningCalendar,storedCalendarError, type Schedule } from "./academic-calendar";
+import { planningCalendar, storedCalendarError, type Schedule } from "./academic-calendar";
 import { initialCalendar } from "./calendar-defaults";
 import { fetchR2Object, putPrivateJson } from "./r2-storage";
 
-// Outside the public media allowlist. The seed is only for a missing object,
-// never a substitute for a failed read of an edited school calendar.
-const keyFor=(year:number)=>"private/academic-calendar-"+year+".json";
+// Versioned CCE schema key ("cce-") so the new F1–F6 + Pre-Board + SA + Picnic
+// academic calendar loads cleanly without conflicting with legacy U1–T2 objects.
+const keyFor = (year: number) => "private/academic-calendar-cce-" + year + ".json";
 
-export async function readCalendar(year=2027) {
-  const key=keyFor(year);
+export async function readCalendar(year = 2027) {
+  const key = keyFor(year);
   const res = await fetchR2Object(key);
   if (!res) throw new Error("Calendar storage unavailable.");
-  if (res.status === 404) return { data: year===2027?initialCalendar:planningCalendar(year), version: "initial" };
+  if (res.status === 404) {
+    return {
+      data: year === 2027 ? initialCalendar : planningCalendar(year),
+      version: "initial",
+    };
+  }
   const version = res.headers.get("etag");
   if (!res.ok || !version) throw new Error("Cannot read calendar revision.");
   const data: Schedule = await res.json();
-  if (storedCalendarError(data,year)) throw new Error("Invalid calendar revision.");
+  if (storedCalendarError(data, year)) throw new Error("Invalid calendar revision.");
   return { data, version };
 }
 
-export async function saveCalendar(data: Schedule, version: string,year=2027) {
-  const key=keyFor(year);
+export async function saveCalendar(data: Schedule, version: string, year = 2027) {
+  const key = keyFor(year);
   const current = await readCalendar(year);
   if (version !== current.version) return null;
   const res = await putPrivateJson(key, data, version === "initial" ? null : version);

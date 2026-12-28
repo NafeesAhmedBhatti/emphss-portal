@@ -160,11 +160,58 @@ export const ALL_EXAM_DEFINITIONS = [
   { code: "T1", short: "T1", label: "Term 1 (T1)" },
   { code: "U3", short: "U3", label: "Unit Test 3 (U3)" },
   { code: "T2", short: "T2", label: "Final Term 2 (T2)" },
+  { code: "F1", short: "F1", label: "Formative 1 (F1)" },
+  { code: "F2", short: "F2", label: "Formative 2 (F2)" },
+  { code: "F3", short: "F3", label: "Formative 3 (F3)" },
+  { code: "F4", short: "F4", label: "Formative 4 (F4)" },
+  { code: "F5", short: "F5", label: "Formative 5 (F5)" },
+  { code: "F6", short: "F6", label: "Formative 6 (F6)" },
+  { code: "Pre-Board", short: "Pre-Board", label: "Pre-Board Exam" },
+  { code: "SA", short: "SA", label: "Summative Assessment (SA)" },
 ] as const;
+
+export const CCE_FA_CODES = ["F1", "F2", "F3", "F4", "F5", "F6"] as const;
+export type CceFaCode = (typeof CCE_FA_CODES)[number];
+
+/**
+ * Returns true for Session 2027-28 onwards where the school follows the
+ * J&K Govt / SCERT CCE scheme: F1–F6 (5 marks each = 30) + SA (70 marks) = 100.
+ * Session 2026-27 stays on the legacy U3 / T2 model untouched.
+ */
+export function isCceSession(session?: string | null): boolean {
+  const match = String(session || "").match(/^(\d{4})-/);
+  const startYear = match ? Number.parseInt(match[1], 10) : 2026;
+  return startYear >= 2027;
+}
+
+export function getDefaultMarksForExam(examName: string): {
+  maxMarks: number;
+  passMarks: number;
+} {
+  const code = String(examName || "").trim();
+  if (/^F[1-6]$/i.test(code)) return { maxMarks: 5, passMarks: 2 };
+  if (code.toUpperCase() === "SA") return { maxMarks: 70, passMarks: 23 };
+  if (code.toUpperCase() === "PRE-BOARD") return { maxMarks: 80, passMarks: 27 };
+  return { maxMarks: 50, passMarks: 17 };
+}
+
+export function formatCleanMark(n: number): string {
+  const rounded = Math.round(n * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+}
+
+/**
+ * School Grand Total rounding rule: F1–F6, FA Total, SA, and Subject Totals
+ * may carry decimals (e.g., 4.5, 27.5, 80.5), but Grand Total is strictly a
+ * whole integer (e.g., 168.5 -> 169).
+ */
+export function roundGrandTotal(rawTotal: number): number {
+  return Math.round(rawTotal);
+}
 
 /**
  * JKBOSE Board Classes (10th, 11th, 12th) — their Final Exam is conducted by JKBOSE Board,
- * NOT school T2. All internal school exams (U1, U2, T1, U3) apply, but T2 is omitted!
+ * NOT school T2/SA. In 2027-28+, board classes take F1–F6 + Pre-Board before JKBOSE boards.
  */
 export function isBoardClass(className?: string | null): boolean {
   if (!className) return false;
@@ -179,18 +226,20 @@ export function isBoardClass(className?: string | null): boolean {
 }
 
 /**
- * Session 2026-27 has U3 & T2 remaining; Session 2027-28 onwards shows all 5 exams
- * (U1, U2, T1, U3, T2). For JKBOSE Board classes (10th, 11th, 12th), T2 is excluded.
+ * Session 2026-27 keeps U3 & T2 (Board classes: U3).
+ * Session 2027-28 onwards automatically switches to F1, F2, F3, F4, F5, F6 + SA
+ * (Board classes 10th, 11th & 12th: F1–F6 + Pre-Board).
  */
 export function getExamOptionsForSession(
   session: string,
   className?: string | null
 ): string[] {
-  const match = String(session || "").match(/^(\d{4})-/);
-  const startYear = match ? Number.parseInt(match[1], 10) : 2026;
-  const base =
-    startYear >= 2027 ? ["U1", "U2", "T1", "U3", "T2"] : ["U3", "T2"];
-  return isBoardClass(className) ? base.filter((e) => e !== "T2") : base;
+  if (isCceSession(session)) {
+    return isBoardClass(className)
+      ? ["F1", "F2", "F3", "F4", "F5", "F6", "Pre-Board"]
+      : ["F1", "F2", "F3", "F4", "F5", "F6", "SA"];
+  }
+  return isBoardClass(className) ? ["U3"] : ["U3", "T2"];
 }
 
 export function getExamTabsForSession(

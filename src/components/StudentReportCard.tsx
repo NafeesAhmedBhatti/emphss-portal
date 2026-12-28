@@ -19,7 +19,10 @@ import {
   formatDobDisplay,
   getCurrentAcademicSession,
   getExamTabsForSession,
+  isCceSession,
 } from "@/lib/constants";
+import { buildUnifiedCceMarksCard } from "@/lib/cce-marks-card";
+import { UnifiedCceMarksCard } from "@/components/UnifiedCceMarksCard";
 import type { ExamReportCard } from "@/app/api/students/results/route";
 import { CustomSelect } from "@/components/CustomSelect";
 
@@ -1702,6 +1705,20 @@ export function StudentReportCard({
     }
   }
 
+  const cceMode = isCceSession(session);
+  const unifiedCceCard = useMemo(
+    () =>
+      cceMode && student
+        ? buildUnifiedCceMarksCard(
+            exams,
+            defaultSubjects,
+            session,
+            student.currentClass
+          )
+        : null,
+    [cceMode, student, exams, defaultSubjects, session]
+  );
+
   if (loading) {
     return (
       <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white py-14 text-sm text-slate-500 shadow-xs">
@@ -1713,6 +1730,54 @@ export function StudentReportCard({
 
   if (!student) {
     return null;
+  }
+
+  if (cceMode && unifiedCceCard) {
+    return (
+      <div className="space-y-4">
+        {boardResults.length > 0 && (
+          <div className="no-print space-y-2.5">
+            {boardResults.map((br) => (
+              <div
+                key={`${br.session}-${br.boardClass}`}
+                className="overflow-hidden rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-[#071829] via-[#0F2942] to-[#163B5E] p-4 text-white shadow-md sm:rounded-3xl sm:p-5"
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-[#0F2942] uppercase">
+                      Official JKBOSE Board Result • Session {br.session}
+                    </span>
+                    <h3 className="font-heading mt-1 text-base font-extrabold text-white sm:text-lg">
+                      Class {br.boardClass}
+                      {br.stream ? ` (${br.stream})` : ""} Final Board Result
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-2xl border border-amber-300/40 bg-white/10 px-4 py-2.5">
+                    <div>
+                      <p className="font-heading text-xl font-black text-amber-300">
+                        {br.marksObtained} / {br.maxMarks}
+                      </p>
+                      <p className="text-[11px] font-bold text-slate-200">
+                        {br.percentage.toFixed(2)}% • {br.division}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <UnifiedCceMarksCard
+          student={student}
+          card={unifiedCceCard}
+          availableSessions={availableSessions}
+          selectedSession={selectedSession || session}
+          onSessionChange={setSelectedSession}
+          attendanceSummary={attendanceSummary}
+          isStaffViewer={isStaffViewer}
+        />
+      </div>
+    );
   }
 
   const isResultVisible =

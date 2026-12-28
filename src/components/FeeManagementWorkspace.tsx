@@ -1762,6 +1762,14 @@ export function FeeManagementWorkspace({
                                   const mDue = existingBill
                                     ? existingBill.dueAmount
                                     : rateOf(selectedSetupStudent, m.value);
+                                  const rateInfo = resolveEffectiveFeeRate(
+                                    selectedSetupStudent.history || [],
+                                    m.value
+                                  );
+                                  const noRate =
+                                    !isPaid &&
+                                    mDue <= 0 &&
+                                    rateInfo.status === "NOT_SET";
                                   return (
                                     <button
                                       key={m.value}
@@ -1770,22 +1778,26 @@ export function FeeManagementWorkspace({
                                       onClick={() => toggleMonth(m.value)}
                                       className={`flex flex-col items-center justify-center rounded-xl border px-1.5 py-2 text-center transition-all ${
                                         isPaid
-                                          ? "cursor-not-allowed border-emerald-200 bg-emerald-50 text-emerald-700"
+                                          ? "cursor-default border-blue-300 bg-blue-50 text-blue-800 shadow-2xs"
                                           : active
                                             ? "border-[#0F2942] bg-[#0F2942] text-amber-300 shadow-xs"
-                                            : "border-slate-200 bg-white text-slate-700 hover:border-[#0F2942]/40"
+                                            : noRate
+                                              ? "border-dashed border-slate-200 bg-slate-50/70 text-slate-500 hover:border-slate-300"
+                                              : "border-slate-200 bg-white text-slate-700 hover:border-[#0F2942]/40"
                                       }`}
                                     >
                                       <span className="inline-flex items-center gap-1 text-xs font-extrabold">
                                         {isPaid && (
-                                          <Check className="h-3 w-3" />
+                                          <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-blue-600 text-white">
+                                            <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                          </span>
                                         )}
                                         {shortMonthChip(m.label)}
                                       </span>
                                       <span
                                         className={`mt-0.5 text-[10px] font-bold ${
                                           isPaid
-                                            ? "text-emerald-600"
+                                            ? "text-blue-700"
                                             : active
                                               ? "text-white/85"
                                               : "text-slate-400"
@@ -1795,7 +1807,7 @@ export function FeeManagementWorkspace({
                                           ? "Paid"
                                           : mDue > 0
                                             ? fmt(mDue)
-                                            : "Unset"}
+                                            : "No Rate"}
                                       </span>
                                     </button>
                                   );
@@ -1808,10 +1820,21 @@ export function FeeManagementWorkspace({
                                     m
                                   ).status === "NOT_SET"
                               ) && (
-                                <p className="mt-2 text-[11px] font-semibold text-rose-700">
-                                  Monthly fee is not set for this student. Set
-                                  it in Set Fee or Admission first.
-                                </p>
+                                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] font-semibold text-amber-950">
+                                  <span>
+                                    Monthly fee rate is not configured for one or
+                                    more selected months yet (&ldquo;No Rate&rdquo;).
+                                  </span>
+                                  {actor.canWrite && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setActiveTab("setup")}
+                                      className="rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                                    >
+                                      Set Fee →
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </div>
                           )}

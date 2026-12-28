@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import {
   CLASS_ORDER,
+  getDefaultMarksForExam,
+  getExamOptionsForSession,
   getSubjectsForClass,
   isBoardClass,
   sortSubjectsCanonically,
@@ -44,7 +46,7 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const className = (searchParams.get("className") || "").trim();
-  const examName = (searchParams.get("examName") || "U1").trim().slice(0, 30);
+  const requestedExamRaw = (searchParams.get("examName") || "").trim().slice(0, 30);
 
   if (!CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
     return privateJson(
@@ -66,7 +68,13 @@ export async function GET(request: Request) {
     ? requestedSession
     : defaultSession;
 
-  const [registeredStudents, manualStudents, existingRoll, distinctRollSessions] = await Promise.all([
+  const validSessionExams = getExamOptionsForSession(currentSession, className);
+  const examName =
+    requestedExamRaw && validSessionExams.includes(requestedExamRaw)
+      ? requestedExamRaw
+      : validSessionExams[0] || requestedExamRaw || "U3";
+
+  const [registeredStudents, manualStudents, existingRoll, distinctRollSessions, classSessionRolls] = await Promise.all([
     prisma.student.findMany({
       where: { status: "Active", currentClass: className },
       orderBy: [{ rollNumber: "asc" }, { studentName: "asc" }],
@@ -98,6 +106,10 @@ export async function GET(request: Request) {
       orderBy: { session: "desc" },
       take: 10,
     }),
+    prisma.awardRoll.findMany({
+      where: { className, session: currentSession },
+      select: { examName: true, isPublished: true, marksJson: true },
+    }),
   ]);
 
   const sessionSet = new Set<string>([defaultSession, currentSession]);
@@ -115,11 +127,12 @@ export async function GET(request: Request) {
   const availableSessions = Array.from(sessionSet).sort((a, b) => b.localeCompare(a));
 
   const defaultSubjects = getSubjectsForClass(className);
+  const examDefaults = getDefaultMarksForExam(examName);
   let subjects = defaultSubjects;
   let marks: Record<string, Record<string, string>> = {};
   let section = "A";
-  let maxMarksPerSubject = 50;
-  let passMarksPerSubject = Math.ceil(50 * 0.33);
+  let maxMarksPerSubject = examDefaults.maxMarks;
+  let passMarksPerSubject = examDefaults.passMarks;
   let isPublished = false;
   let publishedAt: string | null = null;
 
@@ -207,11 +220,29 @@ export async function GET(request: Request) {
     return a.studentName.localeCompare(b.studentName);
   });
 
+  const savedExams = classSessionRolls.map((r) => {
+    let hasMarks = false;
+    try {
+      const m = JSON.parse(r.marksJson) as Record<string, Record<string, string>>;
+      hasMarks = Object.values(m || {}).some((row) =>
+        Object.values(row || {}).some((v) => String(v || "").trim() !== "")
+      );
+    } catch {
+      hasMarks = false;
+    }
+    return {
+      examName: r.examName,
+      isPublished: Boolean(r.isPublished),
+      hasMarks,
+    };
+  });
+
   return privateJson({
     session: currentSession,
     availableSessions,
     className,
     examName,
+    savedExams,
     section: classSection(className) || section,
     maxMarksPerSubject,
     passMarksPerSubject,
@@ -273,11 +304,14 @@ export async function POST(request: Request) {
       );
     }
 
-    if (isBoardClass(className) && examName.toUpperCase() === "T2") {
+    if (
+      isBoardClass(className) &&
+      (examName.toUpperCase() === "T2" || examName.toUpperCase() === "SA")
+    ) {
       return privateJson(
         {
           error:
-            "Class 10th, 11th & 12th are JKBOSE Board classes — Final T2 is conducted by the Board. Use the JKBOSE Board Results tab to publish board marks.",
+            "Class 10th, 11th & 12th are JKBOSE Board classes — Final Board Examination is conducted by JKBOSE. Use Pre-Board for school rehearsal or JKBOSE Board Results to publish board marks.",
         },
         { status: 400 }
       );

@@ -691,7 +691,7 @@ export function TeacherPortalClient({
     );
   }, [role, teachers, selectedTeacherId, verifiedTeacherId]);
 
-  const canSeeCalendar = isCalendarPrincipal(activeTeacher?.roleSummary);
+  const canSeeCalendar = Boolean(activeTeacher);
   const isPrincipalProfile = useMemo(() => {
     if (!activeTeacher) return false;
     return /\bprincipal\b/i.test(activeTeacher.roleSummary || "");
@@ -787,7 +787,6 @@ export function TeacherPortalClient({
           !/principal|fee|accountant|office|record/i.test(nextSummary)) ||
         (activeTab === "staff-performance" &&
           !/\bprincipal\b/i.test(nextSummary)) ||
-        (activeTab === "calendar" && !isCalendarPrincipal(nextSummary)) ||
         (activeTab === "awards" &&
           !/\bprincipal\b/i.test(nextSummary)) ||
         (activeTab === "discipline" &&
@@ -1859,6 +1858,7 @@ export function TeacherPortalClient({
                   activeTab === "salary" ||
                   activeTab === "performance" ||
                   activeTab === "timetable" ||
+                  activeTab === "calendar" ||
                   activeTab === "monitoring" ||
                   activeTab === "strength" ||
                   activeTab === "admissions" ||
@@ -1974,6 +1974,23 @@ export function TeacherPortalClient({
                     <TrendingUp className="h-3.5 w-3.5" />
                     My Performance
                   </button>
+                  {canSeeCalendar && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("calendar");
+                        setOfficeMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                        activeTab === "calendar"
+                          ? "bg-[#0F2942] text-amber-300"
+                          : "hover:bg-slate-100"
+                      }`}
+                    >
+                      <CalendarDays className="h-3.5 w-3.5 text-amber-600" />
+                      Academic Calendar
+                    </button>
+                  )}
                   {enabled(schoolSession) && (
                     <button
                       type="button"
@@ -2509,6 +2526,23 @@ export function TeacherPortalClient({
                     <ClipboardList className="h-4 w-4 shrink-0" />
                     <span>Weekly Tests</span>
                   </button>
+                  {canSeeCalendar && !isPrincipalProfile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("calendar");
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                        activeTab === "calendar"
+                          ? "bg-amber-500 text-[#0F2942]"
+                          : "text-amber-200 hover:bg-white/10"
+                      }`}
+                    >
+                      <CalendarDays className="h-4 w-4 shrink-0" />
+                      <span>Academic Calendar</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

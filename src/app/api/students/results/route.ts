@@ -46,9 +46,31 @@ const EXAM_FULL_LABELS: Record<string, string> = {
   T1: "Term 1 Examination (T1)",
   U3: "Unit Test 3 (U3)",
   T2: "Final / Term 2 Examination (T2)",
+  F1: "Formative Assessment 1 (F1)",
+  F2: "Formative Assessment 2 (F2)",
+  F3: "Formative Assessment 3 (F3)",
+  F4: "Formative Assessment 4 (F4)",
+  F5: "Formative Assessment 5 (F5)",
+  F6: "Formative Assessment 6 (F6)",
+  "Pre-Board": "Pre-Board Examination (10th–12th)",
+  SA: "Summative Assessment (SA)",
 };
 
-const EXAM_SORT_ORDER = ["U1", "U2", "T1", "U3", "T2"];
+const EXAM_SORT_ORDER = [
+  "U1",
+  "U2",
+  "T1",
+  "U3",
+  "T2",
+  "F1",
+  "F2",
+  "F3",
+  "F4",
+  "F5",
+  "F6",
+  "Pre-Board",
+  "SA",
+];
 
 function computeGrade(pct: number): string {
   if (pct >= 90) return "A+";
@@ -395,7 +417,7 @@ export async function GET(request: Request) {
         const num = Number(raw);
         if (!Number.isNaN(num)) {
           enteredCount += 1;
-          totalObtained += num;
+          totalObtained = Math.round((totalObtained + num) * 100) / 100;
           totalMax += maxPerSub;
           const passed = num >= passMark;
           if (!passed) anyFailed = true;
