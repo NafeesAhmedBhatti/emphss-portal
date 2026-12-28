@@ -1266,7 +1266,7 @@ export function TeacherPortalClient({
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
       {/* Outside-tap overlay to close mobile menu when tapping anywhere below */}
       {mobileMenuOpen && (
         <div
@@ -2637,7 +2637,7 @@ export function TeacherPortalClient({
         )}
       </header>
 
-      <div className="w-full px-4 py-5 sm:px-6">
+      <div className="w-full flex-1 px-4 py-5 sm:px-6">
         {/* Personalized Animated Faculty / Principal Welcome Hero Banner — Strictly on Teacher Main Page (Profile Tab) Only */}
         {activeTab === "profile" && activeTeacher && !editingId && !creatingNew && (
           <div className="no-print relative mx-auto mb-5 max-w-5xl overflow-hidden rounded-[26px] p-[2.5px] shadow-xl">
@@ -4921,7 +4921,7 @@ export function TeacherPortalClient({
       )}
       </div>
 
-      <footer className="no-print border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-500">
+      <footer className="no-print mt-auto border-t border-slate-200 bg-white px-4 pt-4 pb-20 text-center text-xs text-slate-500 md:py-4">
         <button
           type="button"
           onClick={() => {

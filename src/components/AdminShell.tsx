@@ -649,7 +649,7 @@ export function AdminShell({
             )}
           </main>
 
-          <footer className="mt-2 mb-16 border-t border-slate-200/80 bg-[#F8FAFC] px-4 py-4 text-center text-xs text-slate-500 md:mt-auto md:mb-0">
+          <footer className="mt-2 border-t border-slate-200/80 bg-[#F8FAFC] px-4 pt-4 pb-20 text-center text-xs text-slate-500 md:mt-auto md:py-4">
             <button
               type="button"
               onClick={() => {
