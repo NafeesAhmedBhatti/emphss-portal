@@ -1,3 +1,4 @@
+/* AcademicCalendar styles — specificity-protected for legacy + modern browsers (v196) */
 .academic-calendar {
   color: #0f2942;
   min-width: 0;

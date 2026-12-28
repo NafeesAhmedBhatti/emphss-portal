@@ -1,3 +1,4 @@
+/* TimetableGrid styles — specificity-protected for legacy + modern browsers (v196) */
 .emphss-tt-root { min-width:0; color:#0f2942; font-size:13px; display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
 .emphss-tt-actions,.emphss-tt-tools,.emphss-tt-days,.emphss-tt-tools button,.emphss-tt-back,.emphss-tt-swipe { display:flex; align-items:center; gap:8px }
 .emphss-tt-actions { flex-wrap:wrap; justify-content:space-between }

@@ -30,7 +30,7 @@ const config = {
         "is-pseudo-class": false,
       },
     },
-    [legacyCompatPluginPath]: {},
+    [legacyCompatPluginPath]: { v: 2 },
   },
 };
 
