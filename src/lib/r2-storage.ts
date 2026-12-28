@@ -158,6 +158,48 @@ export function parseImageDataUrl(dataUrl: string): ParsedDataUrl | null {
 }
 
 /**
+ * Upload raw validated image bytes directly to Cloudflare R2 and return
+ * "/api/media/<folder>/<uuid>.<ext>". Returns null if R2 is unavailable.
+ */
+export async function storeBufferInR2(
+  bytes: Buffer,
+  mimeType: string,
+  folder: string
+): Promise<string | null> {
+  if (!ALLOWED_FOLDERS.has(folder)) return null;
+  const extension = MIME_TO_EXT[mimeType];
+  if (!extension || bytes.length === 0) return null;
+
+  const config = getR2Config();
+  if (!config) return null;
+
+  const key = `${folder}/${crypto.randomUUID()}.${extension}`;
+  try {
+    const { url, headers } = signedR2Request(
+      config,
+      "PUT",
+      key,
+      bytes,
+      mimeType
+    );
+    const response = await fetch(url, {
+      method: "PUT",
+      headers,
+      body: new Uint8Array(bytes),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) {
+      console.error(`R2 binary upload failed (${response.status}) for ${key}`);
+      return null;
+    }
+    return `/api/media/${key}`;
+  } catch (error) {
+    console.error("R2 binary upload error:", error);
+    return null;
+  }
+}
+
+/**
  * Upload an image data URL to R2 and return the reference to store in
  * the database ("/api/media/<folder>/<file>"). On any failure — R2 not
  * configured, network error, bad data — returns the original data URL

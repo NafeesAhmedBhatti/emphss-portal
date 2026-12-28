@@ -5,16 +5,17 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Image as ImageIcon,
   Loader2,
   Search,
   Trash2,
   User,
-  X,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
+import {
+  HomeworkPhotoLightbox,
+  type HomeworkLightboxState,
+} from "@/components/HomeworkPhotoLightbox";
 import { CLASS_ORDER, formatDateDMY } from "@/lib/constants";
 
 interface HomeworkItem {
@@ -43,11 +44,7 @@ export function AdminHomeworkMonitorClient() {
   const [classFilter, setClassFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [lightbox, setLightbox] = useState<{
-    photos: string[];
-    index: number;
-    title: string;
-  } | null>(null);
+  const [lightbox, setLightbox] = useState<HomeworkLightboxState | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -256,85 +253,13 @@ export function AdminHomeworkMonitorClient() {
         </div>
       )}
 
-      {lightbox && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 sm:p-4 backdrop-blur-xs"
-          onClick={() => setLightbox(null)}
-        >
-          <div
-            className="relative max-h-[92vh] w-full max-w-2xl overflow-auto rounded-3xl bg-white p-3 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-2 flex items-center justify-between gap-2 px-1">
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-[#0F2942]">
-                  {lightbox.title}
-                </p>
-                {lightbox.photos.length > 1 && (
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Photo {lightbox.index + 1} of {lightbox.photos.length}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setLightbox(null)}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="relative flex items-center justify-center rounded-2xl bg-slate-50">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={lightbox.photos[lightbox.index]}
-                alt={`${lightbox.title} (${lightbox.index + 1})`}
-                className="max-h-[72vh] w-full rounded-2xl object-contain"
-              />
-              {lightbox.photos.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    aria-label="Previous photo"
-                    onClick={() =>
-                      setLightbox((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              index:
-                                (prev.index - 1 + prev.photos.length) %
-                                prev.photos.length,
-                            }
-                          : null
-                      )
-                    }
-                    className="absolute left-2 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next photo"
-                    onClick={() =>
-                      setLightbox((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              index: (prev.index + 1) % prev.photos.length,
-                            }
-                          : null
-                      )
-                    }
-                    className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <HomeworkPhotoLightbox
+        lightbox={lightbox}
+        onClose={() => setLightbox(null)}
+        onIndexChange={(idx) =>
+          setLightbox((prev) => (prev ? { ...prev, index: idx } : null))
+        }
+      />
     </div>
   );
 }

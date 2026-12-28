@@ -3921,6 +3921,9 @@ export function TeacherPortalClient({
               activeTeacher?.classesTaught
             )}
             isAdmin={role === "admin"}
+            teacherId={activeTeacher?.id}
+            formTeacherClass={activeTeacher?.formTeacherClass}
+            canMonitorAll={canAccessSchoolMonitor}
           />
         </div>
       )}

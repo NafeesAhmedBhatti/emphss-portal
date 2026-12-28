@@ -6,18 +6,31 @@ import {
   canAccessClass,
   getAuthorizedTeacher,
   hasSchoolWideMonitoringAccess,
-  assignedClasses,
+  isFeeAccountantRole,
+  isPrincipalRole,
+  isRecordSectionRole,
 } from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 import { storeImageInR2 } from "@/lib/r2-storage";
 import {
   extractIncomingHomeworkPhotos,
   parseHomeworkPhotos,
+  resolveStaffHomeworkScope,
   serializeHomeworkPhotos,
 } from "@/lib/homework-photos";
 
 function cleanText(v: unknown, maxLen: number): string {
   return typeof v === "string" ? v.trim().slice(0, maxLen) : "";
+}
+
+function isMonitorSummary(roleSummary?: string | null): boolean {
+  const role = (roleSummary || "").trim().toLowerCase();
+  return (
+    isPrincipalRole(roleSummary) ||
+    isFeeAccountantRole(roleSummary) ||
+    isRecordSectionRole(roleSummary) ||
+    role.includes("monitor")
+  );
 }
 
 export async function GET(request: Request) {
@@ -29,11 +42,14 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const scope = cleanText(searchParams.get("scope"), 20).toLowerCase();
   const filterClass = cleanText(searchParams.get("className"), 40);
+  const requestedTeacherId = cleanText(searchParams.get("teacherId"), 60);
+  const viewMode = cleanText(searchParams.get("view"), 16).toLowerCase();
 
   // Localhost-only demo homework preview (zero DB pollution)
   if (
     process.env.NODE_ENV !== "production" &&
-    (searchParams.get("demo") === "1" || stuSession?.referenceId === "EMPHSS-DEMO")
+    (searchParams.get("demo") === "1" ||
+      stuSession?.referenceId === "EMPHSS-DEMO")
   ) {
     return privateJson({
       role: "student",
@@ -89,21 +105,64 @@ export async function GET(request: Request) {
       );
     }
 
-    const schoolWide = hasSchoolWideMonitoringAccess(authz);
-    const allowedClasses = !schoolWide && authz.teacher ? assignedClasses(authz.teacher) : null;
+    const schoolWideMonitor = hasSchoolWideMonitoringAccess(authz);
 
-    if (filterClass && allowedClasses && !canAccessClass(authz, filterClass)) {
+    // When Admin opens a specific Teacher ID on /teacher/dashboard?teacherId=...,
+    // resolve that teacher so Admin sees THAT teacher's exact scoped homework (not all classes!).
+    let viewedTeacher: {
+      id: string;
+      formTeacherClass: string | null;
+      isMonitorRole: boolean;
+    } | null = null;
+
+    if (authz.isAdmin && requestedTeacherId) {
+      const target = await prisma.teacher.findFirst({
+        where: { id: requestedTeacherId, isActive: true },
+        select: { id: true, formTeacherClass: true, roleSummary: true },
+      });
+      if (target) {
+        viewedTeacher = {
+          id: target.id,
+          formTeacherClass: target.formTeacherClass,
+          isMonitorRole: isMonitorSummary(target.roleSummary),
+        };
+      }
+    }
+
+    const resolvedScope = resolveStaffHomeworkScope({
+      isAdmin: authz.isAdmin,
+      schoolWideMonitor,
+      loggedInTeacher: authz.teacher
+        ? {
+            id: authz.teacher.id,
+            formTeacherClass: authz.teacher.formTeacherClass,
+          }
+        : null,
+      viewedTeacher,
+      viewMode,
+    });
+
+    if (filterClass && !schoolWideMonitor && !canAccessClass(authz, filterClass)) {
       return privateJson(
         { error: "You can only view homework for your assigned classes." },
         { status: 403 }
       );
     }
 
-    const where = filterClass
-      ? { className: filterClass }
-      : allowedClasses
-        ? { className: { in: allowedClasses } }
-        : {};
+    let where: Record<string, unknown> = {};
+    if (resolvedScope.mode === "teacher_owned_and_form") {
+      const ownerOrForm: Record<string, unknown>[] = [
+        { teacherId: resolvedScope.teacherId },
+      ];
+      if (resolvedScope.formClass) {
+        ownerOrForm.push({ className: resolvedScope.formClass });
+      }
+      where = filterClass
+        ? { AND: [{ className: filterClass }, { OR: ownerOrForm }] }
+        : { OR: ownerOrForm };
+    } else if (filterClass) {
+      where = { className: filterClass };
+    }
 
     const items = await prisma.homework.findMany({
       where,
@@ -125,7 +184,8 @@ export async function GET(request: Request) {
 
     return privateJson({
       role: staffSession.role,
-      schoolWide,
+      schoolWide: resolvedScope.mode === "all",
+      scopeMode: resolvedScope.mode,
       items: items.map((hw) => {
         const photos = parseHomeworkPhotos(hw.photoData);
         return {
@@ -225,7 +285,9 @@ export async function POST(request: Request) {
       cleanText(body.assignedDate, 10) ||
       new Date().toISOString().slice(0, 10);
     const dueDate = cleanText(body.dueDate, 10) || null;
-    const incomingPhotos = extractIncomingHomeworkPhotos(body);
+    const actorId = authz.isAdmin ? "admin" : authz.teacher?.id || "teacher";
+
+    const incomingPhotos = extractIncomingHomeworkPhotos(body, actorId);
     if (!incomingPhotos.ok) {
       return privateJson({ error: incomingPhotos.error }, { status: 400 });
     }
@@ -245,27 +307,49 @@ export async function POST(request: Request) {
       return privateJson({ error: "Please select a subject." }, { status: 400 });
     }
     if (!topic) {
-      return privateJson({ error: "Please enter the homework topic/heading." }, { status: 400 });
+      return privateJson(
+        { error: "Please enter the homework topic/heading." },
+        { status: 400 }
+      );
     }
-    if (!instructions && incomingPhotos.photos.length === 0) {
+    if (
+      !instructions &&
+      incomingPhotos.preUploaded.length === 0 &&
+      incomingPhotos.photos.length === 0
+    ) {
       return privateJson(
         { error: "Please write homework instructions or attach at least one photo." },
         { status: 400 }
       );
     }
 
-    // Upload all photos to Cloudflare R2 in parallel; DB stores only compact references.
-    const storedPhotos =
+    // Upload any inline data-URL photos to R2 in parallel, and combine with verified pre-uploaded HD R2 URLs.
+    const uploadedInline =
       incomingPhotos.photos.length > 0
         ? await Promise.all(
             incomingPhotos.photos.map((raw) => storeImageInR2(raw, "homework"))
           )
         : [];
+    const storedPhotos = [...incomingPhotos.preUploaded, ...uploadedInline];
     const photoData = serializeHomeworkPhotos(storedPhotos);
 
-    const teacherName = authz.isAdmin
+    // If Admin posts from inside a specific Teacher's dashboard profile, stamp that teacher cleanly.
+    let teacherId: string | null = authz.teacher?.id ?? null;
+    let teacherName = authz.isAdmin
       ? "School Administration"
       : authz.teacher?.fullName || "Faculty";
+
+    const actingTeacherId = authz.isAdmin ? cleanText(body.teacherId, 60) : "";
+    if (authz.isAdmin && actingTeacherId) {
+      const targetTeacher = await prisma.teacher.findFirst({
+        where: { id: actingTeacherId, isActive: true },
+        select: { id: true, fullName: true },
+      });
+      if (targetTeacher) {
+        teacherId = targetTeacher.id;
+        teacherName = targetTeacher.fullName;
+      }
+    }
 
     const created = await prisma.homework.create({
       data: {
@@ -276,7 +360,7 @@ export async function POST(request: Request) {
         photoData,
         assignedDate,
         dueDate,
-        teacherId: authz.teacher?.id ?? null,
+        teacherId,
         teacherName,
       },
     });

@@ -28,10 +28,10 @@ async function canReadMedia(key: string, params: URLSearchParams) {
   if (folder === "homework") {
     if (!student && !staff) return false;
     const matches = await prisma.homework.findMany({
-      where: { photoData: { contains: path } }, select: { className: true, photoData: true },
+      where: { photoData: { contains: path } }, select: { className: true, photoData: true, teacherId: true },
     });
     return matches.some(h => parseHomeworkPhotos(h.photoData).includes(path) &&
-      (h.className === student?.currentClass || (staff && canAccessClass(staff, h.className))));
+      (h.className === student?.currentClass || (staff && (h.teacherId === staff.teacher?.id || canAccessClass(staff, h.className)))));
   }
   if (student && await prisma.certificateRequest.findFirst({
     where: { studentId: student.id, photoData: path }, select: { id: true },

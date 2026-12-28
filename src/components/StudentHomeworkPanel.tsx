@@ -7,16 +7,17 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Circle,
   Clock,
   Download,
   Image as ImageIcon,
   Loader2,
   User,
-  X,
 } from "lucide-react";
+import {
+  HomeworkPhotoLightbox,
+  type HomeworkLightboxState,
+} from "@/components/HomeworkPhotoLightbox";
 
 interface StudentHomeworkItem {
   id: string;
@@ -56,12 +57,9 @@ export default function StudentHomeworkPanel() {
   const [error, setError] = useState("");
   const [subjectFilter, setSubjectFilter] = useState("ALL");
   const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [zoomGallery, setZoomGallery] = useState<{
-    photos: string[];
-    index: number;
-    title: string;
-    subject: string;
-  } | null>(null);
+  const [zoomGallery, setZoomGallery] = useState<HomeworkLightboxState | null>(
+    null
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -300,7 +298,7 @@ export default function StudentHomeworkPanel() {
                         photos: hwPhotos,
                         index: 0,
                         title: `${hw.subject} — ${hw.topic}`,
-                        subject: hw.subject,
+                        downloadPrefix: `EMPHSS-Homework-${hw.subject}`,
                       })
                     }
                     className="group relative block w-full max-w-xs overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-left"
@@ -333,7 +331,7 @@ export default function StudentHomeworkPanel() {
                           photos: hwPhotos,
                           index: idx,
                           title: `${hw.subject} — ${hw.topic}`,
-                          subject: hw.subject,
+                          downloadPrefix: `EMPHSS-Homework-${hw.subject}`,
                         })
                       }
                       className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-left"
@@ -400,7 +398,7 @@ export default function StudentHomeworkPanel() {
                         photos: hwPhotos,
                         index: 0,
                         title: `${hw.subject} — ${hw.topic}`,
-                        subject: hw.subject,
+                        downloadPrefix: `EMPHSS-Homework-${hw.subject}`,
                       })
                     }
                     className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-[#0F2942] hover:bg-slate-50"
@@ -416,125 +414,14 @@ export default function StudentHomeworkPanel() {
         </div>
       )}
 
-      {/* Full-Screen Multi-Photo Zoom Modal */}
-      {zoomGallery && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 sm:p-4 backdrop-blur-xs"
-          onClick={() => setZoomGallery(null)}
-        >
-          <div
-            className="relative max-h-[92vh] w-full max-w-2xl overflow-auto rounded-3xl bg-white p-3 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-2 flex items-center justify-between gap-2 px-1">
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[#0F2942] truncate">
-                  {zoomGallery.title}
-                </p>
-                {zoomGallery.photos.length > 1 && (
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Photo {zoomGallery.index + 1} of {zoomGallery.photos.length}
-                  </p>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <a
-                  href={zoomGallery.photos[zoomGallery.index]}
-                  download={`EMPHSS-Homework-${zoomGallery.subject}-${zoomGallery.index + 1}.jpg`}
-                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-[#0F2942] hover:bg-slate-200"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Save
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setZoomGallery(null)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="relative flex items-center justify-center rounded-2xl bg-slate-50">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={zoomGallery.photos[zoomGallery.index]}
-                alt={`${zoomGallery.title} (${zoomGallery.index + 1})`}
-                className="max-h-[70vh] w-full rounded-2xl object-contain"
-              />
-              {zoomGallery.photos.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    aria-label="Previous photo"
-                    onClick={() =>
-                      setZoomGallery((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              index:
-                                (prev.index - 1 + prev.photos.length) %
-                                prev.photos.length,
-                            }
-                          : null
-                      )
-                    }
-                    className="absolute left-2 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next photo"
-                    onClick={() =>
-                      setZoomGallery((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              index: (prev.index + 1) % prev.photos.length,
-                            }
-                          : null
-                      )
-                    }
-                    className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/75 text-white shadow hover:bg-slate-900"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </>
-              )}
-            </div>
-
-            {zoomGallery.photos.length > 1 && (
-              <div className="mt-2.5 flex justify-center gap-1.5 overflow-x-auto pb-1">
-                {zoomGallery.photos.map((thumb, idx) => (
-                  <button
-                    key={`stu-lb-${idx}`}
-                    type="button"
-                    onClick={() =>
-                      setZoomGallery((prev) =>
-                        prev ? { ...prev, index: idx } : null
-                      )
-                    }
-                    className={`h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 transition ${
-                      idx === zoomGallery.index
-                        ? "border-[#0F2942] ring-2 ring-amber-400/60"
-                        : "border-slate-200 opacity-70 hover:opacity-100"
-                    }`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={thumb}
-                      alt={`Photo ${idx + 1}`}
-                      className="h-full w-full object-cover"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {/* Full-Screen Interactive HD Zoom Lightbox */}
+      <HomeworkPhotoLightbox
+        lightbox={zoomGallery}
+        onClose={() => setZoomGallery(null)}
+        onIndexChange={(idx) =>
+          setZoomGallery((prev) => (prev ? { ...prev, index: idx } : null))
+        }
+      />
     </div>
   );
 }
