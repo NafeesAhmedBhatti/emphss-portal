@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import {
   CLASS_ORDER,
+  nextAcademicSession,
   getSubjectsForClass,
   PASSED_OUT_STATUS,
 } from "@/lib/constants";
@@ -12,6 +13,7 @@ import { findUnpromotedTenthStudents } from "@/lib/roll-number-plan";
 import {
   renumberClassesAlphabetically,
   runAutoPromotion,
+  PromotionConflict,
 } from "@/lib/promotion";
 
 export async function POST(request: Request) {
@@ -25,7 +27,10 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const mode = body.mode === "manual_class" ? "manual_class" : "auto_all";
+    const mode = body?.mode;
+    if (mode !== "manual_class" && mode !== "auto_all") {
+      return privateJson({error: "Choose a promotion mode."}, {status: 400});
+    }
 
     const settings = await prisma.schoolSettings.findUnique({
       where: { id: "main" },
@@ -190,7 +195,7 @@ export async function POST(request: Request) {
           where: { id: { in: idsToPromote } },
           data: {
             currentClass: targetClass,
-            academicYear: fromSession,
+            academicYear: fromClass.startsWith("10th") && targetClass.startsWith("11th") ? nextAcademicSession(fromSession) : fromSession,
             ...(newSubjects ? { subjects: newSubjects } : {}),
           },
         });
@@ -250,10 +255,10 @@ export async function POST(request: Request) {
     }
 
     // MODE 2: Automatic Full-School Promotion Across All Classes
-    const toSession =
-      typeof body.toSession === "string" && body.toSession.trim().length >= 4
-        ? body.toSession.trim()
-        : fromSession;
+    const toSession = nextAcademicSession(fromSession);
+    if (body.toSession !== toSession) {
+      return privateJson({error: "Refresh and select session " + toSession + "."}, {status: 409});
+    }
     const heldBackIds = Array.isArray(body.heldBackStudentIds)
       ? (body.heldBackStudentIds.filter(
           (id: unknown) => typeof id === "string"
@@ -261,7 +266,7 @@ export async function POST(request: Request) {
       : [];
 
     const activeList = await prisma.student.findMany({
-      where: { status: "Active" },
+      where: { status: "Active", academicYear: {lt: toSession} },
       select: { id: true, currentClass: true },
     });
     if (activeList.length === 0) {
@@ -309,6 +314,11 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
+    if (error instanceof PromotionConflict) return privateJson({error: error.message}, {status:409});
+    if (error instanceof Error && "code" in error && (error.code === "P2034" ||
+      (error.code === "P2010" && "meta" in error && (error.meta as {code?: string})?.code === "40001"))) {
+      return privateJson({error: "Records changed. Please refresh before promoting."}, {status:409});
+    }
     console.error("Class promotion error:", error);
     return privateJson(
       { error: "Unable to complete class promotion. Please try again." },

@@ -431,7 +431,18 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
   assert.equal(lookupRes.status, 200);
   const lookupData = await lookupRes.json();
   assert.equal(lookupData.student.status, "Active");
-  assert.equal(lookupData.student.photoData, VALID_PNG_DATA_URL);
+  const photo = lookupData.student.photoData;
+  if (photo?.startsWith("/api/media/students/")) {
+    const url = new URL(photo, BASE_URL);
+    assert.equal(url.origin, new URL(BASE_URL).origin);
+    const image = await fetch(url, { headers: { Cookie: stu1Cookie }, redirect: "error" });
+    assert.equal(image.status, 200);
+    assert.match(image.headers.get("cache-control"), /no-store/);
+    assert.equal("data:image/png;base64," + Buffer.from(await image.arrayBuffer()).toString("base64"), VALID_PNG_DATA_URL);
+    assert.equal((await fetch(url)).status, 404);
+  } else {
+    assert.equal(photo, VALID_PNG_DATA_URL);
+  }
 
   // 12. Student correction request & Admin approval
   const corrCreateRes = await fetch(`${BASE_URL}/api/students/correction`, {
@@ -588,14 +599,30 @@ test("Full Isolated DB E2E Security & Functional Suite (20 Scenarios)", async ()
   assert.match(csvText, /TEST STUDENT ONE/);
   assert.match(csvText, /NEW TEST VILLAGE/);
 
+  assert.equal((await submit("admin/promotion", adminCookie, {})).status, 400);
+  const tenth = await prisma.student.create({data:{
+    ...baseStudentPayload, studentName: "QA STREAM", referenceId: "QA-STREAM-7",
+    mobileNumber: "9100000099", currentClass: "10th", academicYear: "2026-27", status: "Active",
+  }});
+  const promote = { mode: "auto_all", toSession: "2027-28", heldBackStudentIds: [] };
+  assert.equal((await submit("admin/promotion", adminCookie, promote)).status, 409);
+  const stream = await fetch(BASE_URL + "/api/students/stream-upgrade", {
+    method:"PATCH", headers: { "Content-Type":"application/json", Cookie:adminCookie },
+    body: JSON.stringify({assignments:[{studentId:tenth.id,action:"promote",stream:"Medical",subjects:["Physical Education"]}]}),
+  });
+  assert.equal(stream.status, 200);
   const promoRes = await fetch(`${BASE_URL}/api/admin/promotion`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Cookie: adminCookie },
-    body: JSON.stringify({ toSession: "2027-28", heldBackStudentIds: [] }),
+    body: JSON.stringify(promote),
   });
   assert.equal(promoRes.status, 200);
   const promoData = await promoRes.json();
   assert.equal(promoData.summary.promotedCount, 1);
+  const assigned = await prisma.student.findUniqueOrThrow({where:{id:tenth.id}});
+  assert.equal(assigned.currentClass, "11th (Medical)");
+  assert.equal(assigned.academicYear, "2027-28");
+  assert.equal((await submit("admin/promotion", adminCookie, { mode: "auto_all", toSession: "2027-28" })).status, 409);
 
   // 15. Admin registration toggle + Teacher PIN reset revokes Teacher A session
   const regCloseRes = await fetch(`${BASE_URL}/api/admin/settings`, {

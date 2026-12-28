@@ -1,5 +1,6 @@
 "use client";
 
+import { canSendFeeUpdates } from "@/lib/fee-roles";
 import SchoolOperations from "@/components/SchoolOperations";
 import {
   CLASS_ORDER,
@@ -252,6 +253,7 @@ export function FeeManagementWorkspace({
     "payments" | "summary" | "setup" | "admission"
   >(forceReadOnly ? "summary" : "payments");
   const [showAdminControls, setShowAdminControls] = useState(false);
+  const [feeCardOpen, setFeeCardOpen] = useState(false);
   const [reminderBusy, setReminderBusy] = useState<string | null>(null);
   const [actor, setActor] = useState<ActorInfo | null>(null);
   const [accessError, setAccessError] = useState("");
@@ -341,6 +343,7 @@ export function FeeManagementWorkspace({
         return { bills: [] as BillRow[] };
       }
       if (current !== refreshId.current) return;
+      setFeeCardOpen(permData.feeCardOpen === true);
       setDefaultYear(permData.feeSession);
       const year = feeSession || permData.feeSession;
       if (!feeSession) {
@@ -965,7 +968,7 @@ export function FeeManagementWorkspace({
     await refreshStaffData();
   }
 
-  async function sendReminder(studentIds: string[], single = false) {
+  async function sendReminder(studentIds: string[], single = false, mode: "status" | "pending" = "pending") {
     if (!studentIds.length || reminderBusy !== null) return;
     setReminderBusy(single ? studentIds[0] : "ALL");
     setStatusBanner("");
@@ -974,16 +977,14 @@ export function FeeManagementWorkspace({
       const res = await fetch("/api/cron/fee-reminders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentIds, sessionYear: feeSession }),
+        body: JSON.stringify({ studentIds, sessionYear: feeSession, mode }),
       });
       const data = await res.json();
       if (!res.ok) {
         setAccessError(data.error || "Could not send fee reminder.");
       } else {
         setStatusBanner(
-          data.sentCount
-            ? `Fee reminders posted in ${data.sentCount} student portal(s). Phone delivery is not confirmed.`
-            : "No reminders posted. Check the fee portal and current dues."
+          `Posted to student portals · ${data.clearCount} clear · ${data.pendingCount} pending · ${data.repeated} already notified today · ${data.skipped} skipped. Phone delivery is not confirmed.`
         );
       }
     } catch {
@@ -1341,7 +1342,7 @@ export function FeeManagementWorkspace({
                   }`}
                 >
                   <ShieldCheck className="h-3 w-3" />
-                  {actor.canWrite ? "Accountant" : "View Only"}
+                  {actor.canWrite ? "Accountant" : canSendFeeUpdates(actor.permission) ? "Record Section" : "View Only"}
                 </span>
               </div>
             )}
@@ -2258,6 +2259,9 @@ export function FeeManagementWorkspace({
               feeSession={feeSession}
               sessionMonths={sessionMonths}
               canWrite={actor.canWrite}
+              canUpdateParents={canSendFeeUpdates(actor.permission)}
+              messagingOpen={feeCardOpen && feeSession === defaultYear}
+              feedback={statusBanner}
               onSendReminder={sendReminder}
               reminderBusy={reminderBusy}
             />

@@ -11,7 +11,7 @@ import {
   Send,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
-import { CLASS_ORDER } from "@/lib/constants";
+import { CLASS_ORDER, getCurrentIstMonth } from "@/lib/constants";
 import {
   buildConcessionsSummary,
   buildMonthlyClassFeeStatus,
@@ -49,6 +49,9 @@ export function FeeReportsPanel({
   feeSession,
   sessionMonths,
   canWrite,
+  canUpdateParents,
+  messagingOpen,
+  feedback,
   onSendReminder,
   reminderBusy,
 }: {
@@ -57,7 +60,10 @@ export function FeeReportsPanel({
   feeSession: string;
   sessionMonths: Array<{ value: string; label: string }>;
   canWrite: boolean;
-  onSendReminder: (studentIds: string[], single?: boolean) => Promise<void>;
+  canUpdateParents: boolean;
+  messagingOpen: boolean;
+  feedback: string;
+  onSendReminder: (studentIds: string[], single?: boolean, mode?: "status" | "pending") => Promise<void>;
   reminderBusy: string | null;
 }) {
   const [subTab, setSubTab] = useState<"class_list" | "concessions">(
@@ -79,6 +85,9 @@ export function FeeReportsPanel({
     return sortClassNames(Array.from(set));
   }, [students, bills]);
 
+  const recipients = students.filter(student =>
+    summaryClassFilter === "ALL" || student.currentClass === summaryClassFilter
+  ).map(student => student.id);
   const [photoClass, setPhotoClass] = useState<string>("");
   const [photoMonth, setPhotoMonth] = useState<string>("");
   const [downloadingPhoto, setDownloadingPhoto] = useState(false);
@@ -141,6 +150,8 @@ export function FeeReportsPanel({
     let concession = 0;
     let pending = 0;
 
+    const current = getCurrentIstMonth();
+    const roster = new Map(students.map(s => [s.id, s]));
     for (const b of bills) {
       const cls = b.classSnapshot || "Other";
       if (!classStats.has(cls)) {
@@ -165,12 +176,14 @@ export function FeeReportsPanel({
       concession += b.concessionAmount || 0;
       pending += b.dueAmount || 0;
 
-      if (b.dueAmount > 0) {
+      const pupil = roster.get(b.studentId);
+      if (pupil && b.dueAmount > 0 && (b.billingMonth === "ADMISSION-FEE" ||
+          b.billingMonth === "PREVIOUS-BALANCE" || b.billingMonth <= current)) {
         const cur = studentPending.get(b.studentId) || {
           studentId: b.studentId,
           name: b.studentNameSnapshot,
           refId: b.referenceIdSnapshot,
-          className: cls,
+          className: pupil.currentClass,
           dueAmount: 0,
           dueCount: 0,
         };
@@ -321,6 +334,58 @@ export function FeeReportsPanel({
       {/* SUB-TAB 1: CLASS FEE LIST */}
       {subTab === "class_list" && (
         <div className="space-y-4">
+          <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                  {canUpdateParents ? "Parent fee updates" : canWrite ? "Pending fee reminders" : "Filter pending fees"}
+                </h3>
+                <p className="mt-1 text-xs text-slate-600">{canUpdateParents || canWrite ? "Class filter for messages and the pending list" : "Select a class to view pending fees."}</p>
+              </div>
+              <div className="w-full sm:w-48">
+                <CustomSelect
+                  size="md"
+                  ariaLabel="Filter fee class"
+                  value={summaryClassFilter}
+                  onChange={setSummaryClassFilter}
+                  options={[
+                    { value: "ALL", label: "All Classes" },
+                    ...classRows.map((c) => ({
+                      value: c.className,
+                      label: `Class ${c.className}`,
+                    })),
+                  ]}
+                />
+              </div>
+            </div>
+            {(canUpdateParents || canWrite) && (messagingOpen ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                <p className="max-w-lg text-xs leading-5 text-slate-600">
+                  {canUpdateParents
+                    ? "Send a thank-you for cleared fees or a gentle reminder for the amount due today. Students without a current bill are skipped."
+                    : "Send a reminder only to students with fees due today."}
+                  {" "}Unchanged balances are notified once a day.
+                </p>
+                <button
+                  type="button"
+                  disabled={reminderBusy !== null || !(canUpdateParents ? recipients.length : pendingList.length)}
+                  onClick={() => void onSendReminder(
+                    canUpdateParents ? recipients : pendingList.map(p => p.studentId),
+                    false, canUpdateParents ? "status" : "pending"
+                  )}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-3 text-xs font-bold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60 sm:w-auto"
+                >
+                  <Bell aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  {reminderBusy === "ALL" ? "Sending..." : canUpdateParents
+                    ? `Send Fee Updates · ${summaryClassFilter === "ALL" ? "All Classes" : summaryClassFilter}`
+                    : `Notify Pending (${pendingList.length})`}
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-600">Sending is available when the active session’s digital fee card is open.</p>
+            ))}
+            <p role="status" className="text-xs font-semibold leading-5 text-[#0F2942]">{feedback}</p>
+          </section>
           {/* Class-Wise Cards */}
           <div className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -332,21 +397,6 @@ export function FeeReportsPanel({
                   Expected, collected, concession &amp; pending balance per class
                 </p>
               </div>
-              {canWrite && pendingList.length > 0 && (
-                <button
-                  type="button"
-                  disabled={reminderBusy !== null}
-                  onClick={() => void onSendReminder(pendingList.map(p => p.studentId))}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60"
-                >
-                  <Bell className="h-3.5 w-3.5" />
-                  <span>
-                    {reminderBusy === "ALL"
-                      ? "Sending..."
-                      : `Notify Pending (${pendingList.length})`}
-                  </span>
-                </button>
-              )}
             </div>
 
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -421,29 +471,14 @@ export function FeeReportsPanel({
                   Pending Fee Students ({pendingList.length})
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  Students with partial or unpaid bills in session {feeSession}
+                  Active students with a balance due today in session {feeSession}
                 </p>
-              </div>
-              <div className="w-40">
-                <CustomSelect
-                  size="sm"
-                  ariaLabel="Filter Pending Class"
-                  value={summaryClassFilter}
-                  onChange={setSummaryClassFilter}
-                  options={[
-                    { value: "ALL", label: "All Classes" },
-                    ...classRows.map((c) => ({
-                      value: c.className,
-                      label: `Class ${c.className}`,
-                    })),
-                  ]}
-                />
               </div>
             </div>
 
             {pendingList.length === 0 ? (
               <p className="py-3 text-xs font-bold text-emerald-700">
-                All generated bills are cleared! No pending students.
+                No outstanding bills due today for this selection.
               </p>
             ) : (
               <div className="divide-y divide-slate-100">
@@ -468,7 +503,7 @@ export function FeeReportsPanel({
                           {p.dueCount > 1 ? "s" : ""})
                         </p>
                       </div>
-                      {canWrite && (
+                      {canWrite && messagingOpen && (
                         <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"

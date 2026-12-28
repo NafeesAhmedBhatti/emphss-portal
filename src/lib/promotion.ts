@@ -1,12 +1,13 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   getNextClass,
+  nextAcademicSession,
   getSubjectsForClass,
   PASSED_OUT_STATUS,
 } from "@/lib/constants";
 import {
   findUnpromotedTenthStudents,
-  isClassTenth,
   planClassRollNumbers,
 } from "@/lib/roll-number-plan";
 
@@ -23,11 +24,12 @@ export interface AutoPromotionSummary {
 
 /**
  * Re-numbers all Active students in the given class(es) alphabetically (A -> Z)
- * starting from Roll #1. Uses PgBouncer-safe chunked transactions (25 rows/chunk)
+ * starting from Roll #1. Uses parameterized batches
  * and only updates students whose roll number actually changed.
  */
 export async function renumberClassesAlphabetically(
-  classNames: string[]
+  classNames: string[],
+  db: Prisma.TransactionClient = prisma
 ): Promise<{
   updatedStudents: number;
   classesUpdated: number;
@@ -44,7 +46,7 @@ export async function renumberClassesAlphabetically(
     return { updatedStudents: 0, classesUpdated: 0, rollByStudentId: {} };
   }
 
-  const activeStudents = await prisma.student.findMany({
+  const activeStudents = await db.student.findMany({
     where: {
       status: "Active",
       currentClass: { in: uniqueClasses },
@@ -60,16 +62,12 @@ export async function renumberClassesAlphabetically(
 
   const plan = planClassRollNumbers(activeStudents);
 
-  for (let i = 0; i < plan.updates.length; i += 25) {
-    const chunk = plan.updates.slice(i, i + 25);
-    await prisma.$transaction(
-      chunk.map((u) =>
-        prisma.student.update({
-          where: { id: u.id },
-          data: { rollNumber: u.rollNumber },
-        })
-      )
-    );
+  // One parameterized statement per batch, including when part of the annual transaction.
+  for (let i = 0; i < plan.updates.length; i += 250) {
+    const chunk = plan.updates.slice(i, i + 250);
+    const values = chunk.map(u => Prisma.sql`(${u.id}::text, ${u.rollNumber}::integer)`);
+    await db.$executeRaw`UPDATE "Student" AS s SET "rollNumber" = v.roll, "updatedAt" = NOW()
+      FROM (VALUES ${Prisma.join(values)}) AS v(id, roll) WHERE s.id = v.id`;
   }
 
   return {
@@ -148,187 +146,170 @@ export async function runAutoPromotion(
   heldBackIds: string[] = [],
   options: { autoRenumber?: boolean } = {}
 ): Promise<{ summary: AutoPromotionSummary; logId: string; createdAt: Date }> {
-  const shouldAutoRenumber = options.autoRenumber !== false;
-  const settings = await prisma.schoolSettings.findUnique({
-    where: { id: "main" },
-    select: { currentSession: true },
-  });
-  const fromSession = settings?.currentSession ?? "2026-27";
-  const toSession =
-    toSessionInput && toSessionInput.trim().length >= 4
-      ? toSessionInput.trim()
-      : fromSession;
+  return prisma.$transaction(async tx => {
+    const shouldAutoRenumber = options.autoRenumber !== false;
+    const [settings] = await tx.$queryRaw<{ currentSession: string }[]>
+      `SELECT "currentSession" FROM "SchoolSettings" WHERE id = 'main' FOR UPDATE`;
+    const fromSession = settings.currentSession;
+    const toSession = nextAcademicSession(fromSession);
+    if (toSessionInput !== toSession) throw new PromotionConflict("Refresh and select the next academic session.");
+    const heldBackSet = new Set(heldBackIds);
+    const activeStudents = await tx.student.findMany({
+      where: { status: "Active", academicYear: { lt: toSession } },
+      select: { id: true, currentClass: true },
+    });
 
-  const heldBackSet = new Set(heldBackIds);
-  const activeStudents = await prisma.student.findMany({
-    where: { status: "Active" },
-    select: { id: true, currentClass: true },
-  });
-
-  const unpromotedTenthIds = findUnpromotedTenthStudents(
-    activeStudents,
-    heldBackSet
-  );
-  const hasUnpromotedTenth = unpromotedTenthIds.length > 0;
-
-  let promotedCount = 0;
-  let heldBackCount = 0;
-  let passedOutCount = 0;
-  let skippedTenthCount = 0;
-  const idsByTargetClass = new Map<string, string[]>();
-  const eleventhToTwelfthByTarget = new Map<string, string[]>();
-  const passedOutByStream = new Map<string, string[]>();
-  const heldBackList: string[] = [];
-
-  for (const s of activeStudents) {
-    if (heldBackSet.has(s.id)) {
-      heldBackCount += 1;
-      heldBackList.push(s.id);
-      continue;
-    }
-    // SAFETY GUARD: Never blindly push Class 10th students into 11th (Medical)!
-    // Class 10th must be promoted through the 10th -> 11th Stream Selection Desk.
-    if (isClassTenth(s.currentClass)) {
-      skippedTenthCount += 1;
-      continue;
-    }
-    const nextClass = getNextClass(s.currentClass);
-    // COLLISION GUARD: Never move Class 9th into Class 10th while unpromoted
-    // Class 10th students are still sitting in Class 10th!
-    if (hasUnpromotedTenth && isClassTenth(nextClass)) {
-      continue;
-    }
-    if (nextClass === PASSED_OUT_STATUS) {
-      passedOutCount += 1;
-      const streamList = passedOutByStream.get(s.currentClass) ?? [];
-      streamList.push(s.id);
-      passedOutByStream.set(s.currentClass, streamList);
-      continue;
-    }
-    promotedCount += 1;
-    // Preserve exact chosen subjects when moving 11th -> 12th!
-    if (s.currentClass.startsWith("11th") && nextClass.startsWith("12th")) {
-      const list = eleventhToTwelfthByTarget.get(nextClass) ?? [];
-      list.push(s.id);
-      eleventhToTwelfthByTarget.set(nextClass, list);
-    } else {
-      const list = idsByTargetClass.get(nextClass) ?? [];
-      list.push(s.id);
-      idsByTargetClass.set(nextClass, list);
-    }
-  }
-
-  const ops: Promise<unknown>[] = [];
-
-  if (heldBackList.length > 0 && toSession !== fromSession) {
-    ops.push(
-      prisma.student.updateMany({
-        where: { id: { in: heldBackList } },
-        data: { academicYear: toSession },
-      })
+    const unpromotedTenthIds = findUnpromotedTenthStudents(
+      activeStudents,
+      heldBackSet
     );
-  }
+    if (unpromotedTenthIds.length) throw new PromotionConflict("Complete Class 10th stream selection first.");
+    if (!activeStudents.length) throw new PromotionConflict("No active students need promotion.");
 
-  // 12th Passed Out: preserve passing batch (fromSession) & graduated stream!
-  for (const [origStream, ids] of passedOutByStream.entries()) {
-    if (ids.length === 0) continue;
-    ops.push(
-      prisma.student.updateMany({
-        where: { id: { in: ids } },
-        data: {
-          currentClass: PASSED_OUT_STATUS,
-          status: "Passed Out",
-          academicYear: fromSession,
-          graduatedBatch: fromSession,
-          graduatedStream: origStream,
-        },
-      })
-    );
-  }
+    let promotedCount = 0;
+    let heldBackCount = 0;
+    let passedOutCount = 0;
+    const skippedTenthCount = 0;
+    const idsByTargetClass = new Map<string, string[]>();
+    const eleventhToTwelfthByTarget = new Map<string, string[]>();
+    const passedOutByStream = new Map<string, string[]>();
+    const heldBackList: string[] = [];
 
-  // 11th -> 12th: preserve student's exact 11th subjects untouched!
-  for (const [targetCls, ids] of eleventhToTwelfthByTarget.entries()) {
-    if (ids.length === 0) continue;
-    ops.push(
-      prisma.student.updateMany({
-        where: { id: { in: ids } },
-        data: {
-          currentClass: targetCls,
-          academicYear: toSession,
-        },
-      })
-    );
-  }
-
-  // Nursery -> 9th: update class + standard wing subjects
-  for (const [targetCls, ids] of idsByTargetClass.entries()) {
-    if (ids.length === 0) continue;
-    ops.push(
-      prisma.student.updateMany({
-        where: { id: { in: ids } },
-        data: {
-          currentClass: targetCls,
-          academicYear: toSession,
-          subjects: getSubjectsForClass(targetCls).join(", "),
-        },
-      })
-    );
-  }
-
-  if (toSession !== fromSession) {
-    ops.push(
-      prisma.schoolSettings.update({
-        where: { id: "main" },
-        data: {
-          currentSession: toSession,
-          admissionsOpen: true,
-        },
-      })
-    );
-  }
-
-  await Promise.all(ops);
-
-  // Automatically re-number Roll Nos (A -> Z) across all affected active classes!
-  let renumberedStudents = 0;
-  let renumberedClasses = 0;
-  if (shouldAutoRenumber) {
-    const affectedClasses = new Set<string>([
-      ...idsByTargetClass.keys(),
-      ...eleventhToTwelfthByTarget.keys(),
-    ]);
     for (const s of activeStudents) {
-      if (heldBackSet.has(s.id) && s.currentClass !== PASSED_OUT_STATUS) {
-        affectedClasses.add(s.currentClass);
+      if (heldBackSet.has(s.id)) {
+        heldBackCount += 1;
+        heldBackList.push(s.id);
+        continue;
+      }
+      const nextClass = getNextClass(s.currentClass);
+      if (nextClass === s.currentClass) throw new PromotionConflict("Review the class mapping for " + s.currentClass + ".");
+      if (nextClass === PASSED_OUT_STATUS) {
+        passedOutCount += 1;
+        const streamList = passedOutByStream.get(s.currentClass) ?? [];
+        streamList.push(s.id);
+        passedOutByStream.set(s.currentClass, streamList);
+        continue;
+      }
+      promotedCount += 1;
+      // Preserve exact chosen subjects when moving 11th -> 12th!
+      if (s.currentClass.startsWith("11th") && nextClass.startsWith("12th")) {
+        const list = eleventhToTwelfthByTarget.get(nextClass) ?? [];
+        list.push(s.id);
+        eleventhToTwelfthByTarget.set(nextClass, list);
+      } else {
+        const list = idsByTargetClass.get(nextClass) ?? [];
+        list.push(s.id);
+        idsByTargetClass.set(nextClass, list);
       }
     }
-    const renum = await renumberClassesAlphabetically(Array.from(affectedClasses));
-    renumberedStudents = renum.updatedStudents;
-    renumberedClasses = renum.classesUpdated;
-  }
 
-  const log = await prisma.promotionLog.create({
-    data: {
-      fromSession,
-      toSession,
-      promotedCount,
-      heldBackCount,
-      passedOutCount,
-    },
-  });
+    const ops: Promise<unknown>[] = [];
 
-  return {
-    summary: {
-      fromSession,
-      toSession,
-      promotedCount,
-      heldBackCount,
-      passedOutCount,
-      skippedTenthCount,
-      renumberedStudents,
-      renumberedClasses,
-    },
-    logId: log.id,
-    createdAt: log.createdAt,
-  };
+    if (heldBackList.length > 0) {
+      ops.push(
+        tx.student.updateMany({
+          where: { id: { in: heldBackList } },
+          data: { academicYear: toSession },
+        })
+      );
+    }
+
+    // 12th Passed Out: preserve passing batch (fromSession) & graduated stream!
+    for (const [origStream, ids] of passedOutByStream.entries()) {
+      if (ids.length === 0) continue;
+      ops.push(
+        tx.student.updateMany({
+          where: { id: { in: ids } },
+          data: {
+            currentClass: PASSED_OUT_STATUS,
+            status: "Passed Out",
+            academicYear: fromSession,
+            graduatedBatch: fromSession,
+            graduatedStream: origStream,
+          },
+        })
+      );
+    }
+
+    // 11th -> 12th: preserve student's exact 11th subjects untouched!
+    for (const [targetCls, ids] of eleventhToTwelfthByTarget.entries()) {
+      if (ids.length === 0) continue;
+      ops.push(
+        tx.student.updateMany({
+          where: { id: { in: ids } },
+          data: {
+            currentClass: targetCls,
+            academicYear: toSession,
+          },
+        })
+      );
+    }
+
+    // Nursery -> 9th: update class + standard wing subjects
+    for (const [targetCls, ids] of idsByTargetClass.entries()) {
+      if (ids.length === 0) continue;
+      ops.push(
+        tx.student.updateMany({
+          where: { id: { in: ids } },
+          data: {
+            currentClass: targetCls,
+            academicYear: toSession,
+            subjects: getSubjectsForClass(targetCls).join(", "),
+          },
+        })
+      );
+    }
+
+    ops.push(tx.schoolSettings.update({
+      where: { id: "main" },
+      data: { currentSession: toSession, admissionsOpen: true },
+    }));
+
+    await Promise.all(ops);
+
+    // Automatically re-number Roll Nos (A -> Z) across all affected active classes!
+    let renumberedStudents = 0;
+    let renumberedClasses = 0;
+    if (shouldAutoRenumber) {
+      const affectedClasses = new Set<string>([
+        ...idsByTargetClass.keys(),
+        ...eleventhToTwelfthByTarget.keys(),
+      ]);
+      for (const s of activeStudents) {
+        if (heldBackSet.has(s.id) && s.currentClass !== PASSED_OUT_STATUS) {
+          affectedClasses.add(s.currentClass);
+        }
+      }
+      const renum = await renumberClassesAlphabetically(Array.from(affectedClasses), tx);
+      renumberedStudents = renum.updatedStudents;
+      renumberedClasses = renum.classesUpdated;
+    }
+
+    const log = await tx.promotionLog.create({
+      data: {
+        fromSession,
+        toSession,
+        promotedCount,
+        heldBackCount,
+        passedOutCount,
+      },
+    });
+
+    return {
+      summary: {
+        fromSession,
+        toSession,
+        promotedCount,
+        heldBackCount,
+        passedOutCount,
+        skippedTenthCount,
+        renumberedStudents,
+        renumberedClasses,
+      },
+      logId: log.id,
+      createdAt: log.createdAt,
+    };
+  }, {timeout: 30000, isolationLevel: "Serializable"});
 }
+
+export class PromotionConflict extends Error {}

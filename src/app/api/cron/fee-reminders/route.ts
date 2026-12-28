@@ -1,166 +1,107 @@
-import {getCurrentIstMonth,firstFullSession} from "@/lib/constants";
-import {billKind} from "@/lib/fee-setup";
+import { createHash } from "node:crypto";
+import { after } from "next/server";
+import { firstFullSession, getCurrentIstMonth, getSessionMonths } from "@/lib/constants";
+import { currentFeeBalance } from "@/lib/fee-setup";
+import { canSendFeeUpdates } from "@/lib/fee-roles";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
+import { isLocalFeeSandboxEnabled } from "@/lib/local-fee-sandbox";
 import { privateJson, verifySameOrigin } from "@/lib/http";
-import { createNotificationAndDispatchPush, portalNotificationData, pushStoredNotification, type CreateAndPushAlertInput } from "@/lib/web-push";
+import { portalNotificationData, pushStoredNotification } from "@/lib/web-push";
 
 export const dynamic = "force-dynamic";
 
-async function dispatchPendingFeeReminders(options?: {
-  studentIds?: string[];
-  sessionYear?: string;
-  scheduled?: boolean;
-  senderName?: string;
-}) {
-  const currentYm=getCurrentIstMonth();
-  const {currentSession:sessionYear,feeCardOpen}=await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true,feeCardOpen:true}});
-  if (options?.sessionYear && options.sessionYear !== sessionYear) return { stale: true, sentCount: 0 };
-  if(!feeCardOpen || sessionYear<firstFullSession) return {sentCount:0, pendingCount:0};
-
-  const [students, bills, payments] = await Promise.all([
-    prisma.student.findMany({
-      where: {
-        status: "Active", portalAccessRevoked: false,
-        ...(options?.studentIds ? { id: { in: options.studentIds } } : {}),
-      },
-      select: {
-        id: true,
-        referenceId: true,
-        studentName: true,
-        currentClass: true,
-      },
-    }),
-    prisma.feeBill.findMany({
-      where: {
-        sessionYear,
-        ...(options?.studentIds ? { studentId: { in: options.studentIds } } : {}),
-      },
-      select: {
-        id: true,
-        studentId: true,
-        billingMonth: true,
-        totalAmount: true,
-        concessionAmount: true,
-      },
-    }),
-    prisma.feePayment.findMany({
-      where: {
-        status: "CONFIRMED",
-        sessionYear,
-        ...(options?.studentIds ? { studentId: { in: options.studentIds } } : {}),
-      },
-      select: { billId: true, studentId: true, billingMonth: true, amount: true },
-    }),
-  ]);
-
-  const paidByBill = new Map<string, number>();
-  for (const p of payments) {
-    paidByBill.set(p.billId, (paidByBill.get(p.billId) || 0) + p.amount);
+function byStudent<T extends {studentId: string}>(rows: T[]) {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const list = groups.get(row.studentId) ?? [];
+    list.push(row);
+    groups.set(row.studentId, list);
   }
-
-  const dueByStudent = new Map<string, { dueAmount: number; dueMonths: number }>();
-  for (const b of bills) {
-    if (
-      billKind(b.billingMonth) !== "PREVIOUS-BALANCE" &&
-      billKind(b.billingMonth) !== "ADMISSION-FEE" &&
-      b.billingMonth > currentYm
-    ) {
-      continue;
-    }
-    const net = Math.max(0, b.totalAmount - (b.concessionAmount || 0));
-    const paid = paidByBill.get(b.id) || 0;
-    const due = Math.max(0, net - paid);
-    if (due > 0) {
-      const prev = dueByStudent.get(b.studentId) || { dueAmount: 0, dueMonths: 0 };
-      dueByStudent.set(b.studentId, {
-        dueAmount: prev.dueAmount + due,
-        dueMonths: prev.dueMonths + 1,
-      });
-    }
-  }
-
-  let sentCount = 0;
-  for (const stu of students) {
-    const info = dueByStudent.get(stu.id);
-    if (!info || info.dueAmount <= 0) continue;
-
-    const input: CreateAndPushAlertInput = {
-      targetType: "STUDENT",
-      targetValue: stu.referenceId,
-      title: `Polite Fee Reminder — ₹${info.dueAmount.toLocaleString("en-IN")}`,
-      message: `Respected Parent, this is a polite reminder that ₹${info.dueAmount.toLocaleString("en-IN")} (${info.dueMonths} pending bill/month) is currently due for ${stu.studentName} (${stu.currentClass}). We kindly request you to visit the EMPHSS Fee Office at your convenience to clear the pending dues. If already paid, kindly ignore this message. Thank you sincerely for your continued cooperation.`,
-      category: "FEE_REMINDER",
-      senderName: options?.senderName || "EMPHSS Fee Office",
-      linkUrl: "/student",
-    };
-    if (options?.scheduled) {
-      // Overlapping cron retries share one portal alert per pupil and month.
-      const id = "fee-auto-" + sessionYear + "-" + currentYm + "-" + stu.id;
-      const [created] = await prisma.portalNotification.createManyAndReturn({
-        data: [{ ...portalNotificationData(input), id }], skipDuplicates: true,
-      });
-      if (!created) continue;
-      await pushStoredNotification(created);
-    } else {
-      await createNotificationAndDispatchPush(input);
-    }
-    sentCount += 1;
-  }
-
-  return { sentCount };
+  return groups;
 }
 
-/**
- * Vercel Cron: runs on the 25th of every month at 09:00 UTC (14:30 IST)
- * to automatically remind parents with pending school fees.
- */
-export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  const auth = request.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const result = await dispatchPendingFeeReminders({
-    scheduled: true,
-    senderName: "EMPHSS Fee Office (Auto Reminder)",
-  });
-  return Response.json({ ok: true, ...result });
-}
-
-/**
- * Manual trigger by Aaqib Sir or Admin from the Fee Desk (single student or all pending).
- */
+// Manual only. Never infer a school-wide audience from missing or invalid input.
 export async function POST(request: Request) {
-  if (!verifySameOrigin(request)) {
-    return privateJson({ error: "Invalid request origin." }, { status: 403 });
-  }
-
-  const session = await getSession();
-  const access = await getFeeRegisterAccess(session);
-  if (!access.ok) {
-    return privateJson({ error: access.error }, { status: access.status });
-  }
-  if (!access.actor.canWrite) {
-    return privateJson(
-      { error: "Only Admin or Fee Section (Mr. Aaqib Sir) can send fee reminders." },
-      { status: 403 }
-    );
-  }
-
+  if (!verifySameOrigin(request)) return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  const access = await getFeeRegisterAccess(await getSession());
+  if (!access.ok) return privateJson({ error: access.error }, { status: access.status });
   const body = await request.json().catch(() => null);
+  const updates = body?.mode === "status";
+  if (!(updates ? canSendFeeUpdates(access.actor.permission) : access.actor.canWrite)) {
+    return privateJson({ error: "You do not have permission to send these updates." }, { status: 403 });
+  }
   const ids: unknown = body?.studentIds;
-  if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== "string" || !id.trim()) ||
+  if ((!updates && body?.mode !== undefined && body.mode !== "pending") ||
+      !Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== "string" || !id.trim()) ||
       typeof body?.sessionYear !== "string" || !body.sessionYear) {
     return privateJson({ error: "Refresh the fee report and select the recipients again." }, { status: 400 });
   }
-  const result = await dispatchPendingFeeReminders({
-    studentIds: [...new Set(ids.map(id => id.trim()))],
-    sessionYear: body.sessionYear,
-    senderName: access.actor.actorName,
-  });
-  if (result.stale) return privateJson({ error: "Select the active fee session." }, { status: 409 });
-  return privateJson({ ok: true, ...result });
+  if (isLocalFeeSandboxEnabled()) return privateJson({error: "Messaging is disabled in demo mode."}, {status: 403});
+  const studentIds = [...new Set<string>(ids.map(id => id.trim()))];
+  const now = new Date();
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now);
+  const asOfMonth = getCurrentIstMonth(now);
+  const date = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" }).format(now);
+  try {
+    const result = await prisma.$transaction(async tx => {
+      const { currentSession: sessionYear, feeCardOpen } = await tx.schoolSettings.findUniqueOrThrow({
+        where: { id: "main" }, select: { currentSession: true, feeCardOpen: true },
+      });
+      if (body.sessionYear !== sessionYear) return { error: "Select the active fee session." };
+      if (!feeCardOpen || sessionYear < firstFullSession) return { error: "The digital fee card is closed." };
+      const months = getSessionMonths(sessionYear).map(m => m.ym);
+      const students = await tx.student.findMany({
+        where: { id: { in: studentIds }, status: "Active", portalAccessRevoked: false },
+        select: { id: true, referenceId: true },
+      });
+      const where = { sessionYear, studentId: { in: studentIds } };
+      const bills = byStudent(await tx.feeBill.findMany({
+        where, select: { id: true, studentId: true, billingMonth: true, totalAmount: true, concessionAmount: true },
+      }));
+      const payments = byStudent(await tx.feePayment.findMany({
+        where: { ...where, status: "CONFIRMED" },
+        select: { studentId: true, billId: true, amount: true, status: true },
+      }));
+      const clearIds = new Set<string>();
+      const data = students.flatMap(student => {
+        const { dueNow, hasCharges } = currentFeeBalance(
+          bills.get(student.id) ?? [], payments.get(student.id) ?? [], months, asOfMonth
+        );
+        if (!hasCharges || (!updates && !dueNow)) return [];
+        // Same-day retries, double taps and overlapping class selections share a single alert.
+        const id = "fee-" + createHash("sha256").update(JSON.stringify([sessionYear, day, student.id, dueNow])).digest("hex");
+        if (!dueNow) clearIds.add(id);
+        const message = dueNow
+          ? `Dear Parent or Guardian, our records show a balance of ₹${dueNow.toLocaleString("en-IN")} as of ${date}. We kindly request payment at your convenience. If you have already paid, please disregard this reminder. Thank you for your support. — EMPHSS Fee Office`
+          : `Dear Parent or Guardian, thank you for your continued support. All fees billed and due as of ${date} have been cleared. No payment is needed at this time. — EMPHSS Fee Office`;
+        return [{ id, ...portalNotificationData({
+          targetType: "STUDENT", targetValue: student.referenceId,
+          title: dueNow ? "Fee reminder" : "Fees cleared", message,
+          category: dueNow ? "FEE_REMINDER" : "FEE_CLEARED",
+          senderName: access.actor.actorName, linkUrl: "/student?tab=fees",
+        }) }];
+      });
+      const created = data.length ? await tx.portalNotification.createManyAndReturn({data, skipDuplicates: true}) : [];
+      const clearCount = created.filter(n => clearIds.has(n.id)).length;
+      return { created, clearCount, repeated: data.length - created.length, skipped: studentIds.length - data.length };
+    }, {isolationLevel: "RepeatableRead", timeout: 15000});
+    if (!result.created) return privateJson({error: result.error}, {status: 409});
+    const {created, clearCount, repeated, skipped} = result;
+    if (created.length) after(async () => {
+      // Do not put financial details on a shared phone's lock screen.
+      for (let i = 0; i < created.length; i += 16) {
+        await Promise.all(created.slice(i, i + 16).map(item => pushStoredNotification({
+          ...item, title: "EMPHSS Fee Office", message: "Dear Parent or Guardian, please open the student portal to view your fee update.",
+        })));
+      }
+    });
+    return privateJson({ok: true, sentCount: created.length, clearCount, pendingCount: created.length - clearCount, repeated, skipped});
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "P2034") {
+      return privateJson({error: "Another fee update was in progress. Refresh and retry."}, {status: 409});
+    }
+    return privateJson({error: "Could not post fee updates. Please refresh and retry."}, {status: 500});
+  }
 }

@@ -1,9 +1,8 @@
-import {billKind} from "@/lib/fee-setup";
 import {sessionRange,firstFullSession,operationalSession} from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
 import { getStudentSession } from "@/lib/auth";
 import { privateJson } from "@/lib/http";
-import { cardRate } from "@/lib/fee-setup";
+import { cardRate, currentFeeBalance } from "@/lib/fee-setup";
 import { getSessionMonths, getCurrentIstMonth } from "@/lib/constants";
 import {
   isLocalFeeSandboxEnabled,
@@ -134,7 +133,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const [rates, rawBills, payments] = await Promise.all([
+    const [rates, bills, payments] = await Promise.all([
       prisma.studentFeeRate.findMany({
         where: { studentId: student.id },
         orderBy: [{ effectiveMonth: "desc" }, { createdAt: "desc" }],
@@ -149,7 +148,6 @@ export async function GET(request: Request) {
       }),
     ]);
 
-    const bills=rawBills.map(b=>({...b,billingMonth:billKind(b.billingMonth)}));
     const monthlyRates = Object.fromEntries(
       months.map((m) => [m, cardRate(rates, m)]),
     );
@@ -157,66 +155,13 @@ export async function GET(request: Request) {
       monthlyRates[
         months.find((m) => m >= asOfMonth) ?? months[months.length - 1]
       ];
-    const prevPaid = payments
-      .filter(
-        (p) =>
-          p.billingMonth === "PREVIOUS-BALANCE" && p.status === "CONFIRMED",
-      )
-      .reduce((sum, p) => sum + p.amount, 0);
-    const prevConc = bills
-      .filter((b) => b.billingMonth === "PREVIOUS-BALANCE")
-      .reduce((sum, b) => sum + (b.concessionAmount || 0), 0);
-    const prevOpening = bills.find(b=>b.billingMonth==="PREVIOUS-BALANCE")?.totalAmount ?? 0;
-    const prevRemaining = Math.max(0, prevOpening - prevConc - prevPaid);
-
-    const admPaid = payments
-      .filter(
-        (p) => p.billingMonth === "ADMISSION-FEE" && p.status === "CONFIRMED",
-      )
-      .reduce((sum, p) => sum + p.amount, 0);
-    const admConc = bills
-      .filter((b) => b.billingMonth === "ADMISSION-FEE")
-      .reduce((sum, b) => sum + (b.concessionAmount || 0), 0);
-    const admSet = bills.find(b=>b.billingMonth==="ADMISSION-FEE")?.totalAmount ?? 0;
-    const admRemaining = Math.max(0, admSet - admConc - admPaid);
-    const admStatus: "CONFIRMED" | "PENDING" =
-      (admPaid > 0 || admConc > 0) && admRemaining === 0
-        ? "CONFIRMED"
-        : "PENDING";
-
-    const studentBills = bills
-      .filter((b) => months.includes(b.billingMonth))
-      .map((b) => {
-        const confirmedPaid = payments
-          .filter((p) => p.billId === b.id && p.status === "CONFIRMED")
-          .reduce((sum, p) => sum + p.amount, 0);
-        const concession = b.concessionAmount || 0;
-        const netTotal = Math.max(0, b.totalAmount - concession);
-        const dueAmount = Math.max(0, netTotal - confirmedPaid);
-        const status: "PAID" | "PARTIAL" | "UNPAID" =
-          dueAmount === 0 && (netTotal > 0 || concession > 0)
-            ? "PAID"
-            : confirmedPaid > 0
-              ? "PARTIAL"
-              : "UNPAID";
-        const isFuture = b.billingMonth > asOfMonth;
-        return {
-          ...b,
-          paidAmount: confirmedPaid,
-          dueAmount,
-          status,
-          isFuture,
-        };
-      });
-
-    const paidTotal =
-      studentBills.reduce((s, b) => s + b.paidAmount, 0) + prevPaid + admPaid;
-    const dueNow =
-      studentBills
-        .filter((b) => !b.isFuture)
-        .reduce((s, b) => s + b.dueAmount, 0) +
-      prevRemaining +
-      admRemaining;
+    const { previous, admission, monthly: studentBills, dueNow } =
+      currentFeeBalance(bills, payments, months, asOfMonth);
+    const { amount: prevOpening, paidAmount: prevPaid, remaining: prevRemaining } = previous;
+    const { amount: admSet, paidAmount: admPaid, remaining: admRemaining } = admission;
+    const admStatus = (admPaid > 0 || admission.concession > 0) && admRemaining === 0
+      ? "CONFIRMED" : "PENDING";
+    const paidTotal = studentBills.reduce((s, b) => s + b.paidAmount, 0) + prevPaid + admPaid;
     const futureCharges = studentBills
       .filter((b) => b.isFuture)
       .reduce((s, b) => s + b.dueAmount, 0);

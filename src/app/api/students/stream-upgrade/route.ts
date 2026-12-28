@@ -5,6 +5,7 @@ import { getSession, getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import {
   HIGHER_SECONDARY_STREAMS,
+  nextAcademicSession,
   STREAM_SUBJECT_CATALOG,
   sortSubjectsCanonically,
   type HigherSecondaryStream,
@@ -353,11 +354,11 @@ export async function PATCH(request: Request) {
       await prisma.$transaction(
         chunk.flatMap((u) => [
           prisma.student.update({
-            where: { id: u.studentId },
+            where: { id: u.studentId, status: "Active", currentClass: {in:tenthGrades} },
             data: {
               currentClass: u.targetClass,
               subjects: u.subjects,
-              academicYear: currentSession,
+              academicYear: nextAcademicSession(currentSession),
             },
           }),
           prisma.streamUpgradeRequest.updateMany({
@@ -392,7 +393,7 @@ export async function PATCH(request: Request) {
       await prisma.promotionLog.create({
         data: {
           fromSession: `${currentSession} (10th)`,
-          toSession: `${currentSession} (11th Streams)`,
+          toSession: `${nextAcademicSession(currentSession)} (11th Streams)`,
           promotedCount: toPromote.length,
           heldBackCount: heldCount,
           passedOutCount: toLeft.length,

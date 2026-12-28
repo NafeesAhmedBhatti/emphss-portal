@@ -105,3 +105,40 @@ export function billKey(month:string, session:string) {
 export function billKind(key:string) {
   return key.split("@")[0];
 }
+
+// Use the same due-now calculation for the student card and parent updates.
+// Callers supply bills and payments for one session and one student.
+type Charge = { id: string; billingMonth: string; totalAmount: number; concessionAmount?: number | null };
+type Payment = { billId: string; amount: number; status: string };
+export function currentFeeBalance<T extends Charge>(
+  bills: T[], payments: Payment[], months: string[], asOfMonth: string
+) {
+  const paid = new Map<string, number>();
+  for (const p of payments) {
+    if (p.status === "CONFIRMED") paid.set(p.billId, (paid.get(p.billId) ?? 0) + p.amount);
+  }
+  const charges = bills.map(b => {
+    const billingMonth = billKind(b.billingMonth);
+    const paidAmount = paid.get(b.id) ?? 0;
+    const concession = b.concessionAmount ?? 0;
+    const net = Math.max(0, b.totalAmount - concession);
+    const dueAmount = Math.max(0, net - paidAmount);
+    const status = dueAmount === 0 && (net > 0 || concession > 0)
+      ? "PAID" : paidAmount > 0 ? "PARTIAL" : "UNPAID";
+    return { ...b, billingMonth, paidAmount, dueAmount, status, isFuture: billingMonth > asOfMonth };
+  });
+  const special = (kind: string) => {
+    const entries = charges.filter(b => b.billingMonth === kind);
+    const amount = entries.reduce((sum,b) => sum + b.totalAmount, 0);
+    const paidAmount = entries.reduce((sum,b) => sum + b.paidAmount, 0);
+    const concession = entries.reduce((sum,b) => sum + (b.concessionAmount ?? 0), 0);
+    return { amount, paidAmount, concession, remaining: Math.max(0, amount - concession - paidAmount) };
+  };
+  const previous = special("PREVIOUS-BALANCE");
+  const admission = special("ADMISSION-FEE");
+  const monthly = charges.filter(b => months.includes(b.billingMonth));
+  const current = monthly.filter(b => !b.isFuture);
+  const dueNow = current.reduce((sum,b) => sum + b.dueAmount, 0) + previous.remaining + admission.remaining;
+  const hasCharges = previous.amount > 0 || admission.amount > 0 || current.some(b => b.totalAmount > 0);
+  return { previous, admission, monthly, dueNow, hasCharges };
+}

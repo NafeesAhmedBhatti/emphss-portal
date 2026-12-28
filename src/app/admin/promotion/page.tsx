@@ -41,6 +41,7 @@ export default async function AdminPromotionPage({
         studentName: true,
         fatherName: true,
         currentClass: true,
+        academicYear: true,
       },
     }),
     prisma.promotionLog.findMany({

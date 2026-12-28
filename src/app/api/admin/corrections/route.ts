@@ -1,3 +1,5 @@
+import { nextAcademicSession } from "@/lib/constants";
+import { isClassTenth } from "@/lib/roll-number-plan";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -89,22 +91,21 @@ export async function PATCH(request: Request) {
         if (action === "Approved") {
           const stu = await tx.student.findUnique({
             where: { id: streamReq.studentId },
-            select: { id: true, referenceId: true },
+            select: { id: true, referenceId: true, currentClass: true, status: true },
           });
-          if (stu) {
-            await tx.student.update({
-              where: { id: stu.id },
-              data: {
-                currentClass: streamReq.requestedClass,
-                subjects: streamReq.requestedSubjects,
-                academicYear: currentSession,
-              },
-            });
-          }
+          if (!stu || stu.status !== "Active" || !isClassTenth(stu.currentClass) || streamReq.session !== currentSession) return null;
+          await tx.student.update({
+            where: { id: stu.id, status: "Active", currentClass: stu.currentClass },
+            data: {
+              currentClass: streamReq.requestedClass,
+              subjects: streamReq.requestedSubjects,
+              academicYear: nextAcademicSession(currentSession),
+            },
+          });
           await tx.promotionLog.create({
             data: {
               fromSession: `${currentSession} (10th)`,
-              toSession: `${currentSession} (${streamReq.requestedClass})`,
+              toSession: `${nextAcademicSession(currentSession)} (${streamReq.requestedClass})`,
               promotedCount: 1,
               heldBackCount: 0,
               passedOutCount: 0,
@@ -112,11 +113,12 @@ export async function PATCH(request: Request) {
           });
         }
         return tx.streamUpgradeRequest.update({
-          where: { id },
+          where: { id, status: "Pending" },
           data: { status: action },
         });
       });
 
+      if (!updatedStream) return privateJson({error:"Refresh the student and stream request."}, {status:409});
       if (action === "Approved") {
         createNotificationAndDispatchPush({
           targetType: "STUDENT",

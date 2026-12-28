@@ -19,6 +19,7 @@ import {
 import {
   CLASS_ORDER,
   getNextClass,
+  nextAcademicSession,
   PASSED_OUT_STATUS,
 } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -45,6 +46,7 @@ interface ActiveStudentItem {
   studentName: string;
   fatherName: string;
   currentClass: string;
+  academicYear: string;
 }
 
 interface PromotionLogItem {
@@ -55,14 +57,6 @@ interface PromotionLogItem {
   heldBackCount: number;
   passedOutCount: number;
   createdAt: string;
-}
-
-function suggestNextSession(current: string): string {
-  const match = current.match(/^(\d{4})-(\d{2})$/);
-  if (!match) return "2027-28";
-  const start = Number.parseInt(match[1], 10) + 1;
-  const end = String((start + 1) % 100).padStart(2, "0");
-  return `${start}-${end}`;
 }
 
 export function AdminPromotionClient({
@@ -144,9 +138,8 @@ export function AdminPromotionClient({
   const [excludedIdsInClass, setExcludedIdsInClass] = useState<string[]>([]);
   const [classSearch, setClassSearch] = useState("");
 
-  const [toSession, setToSession] = useState(() =>
-    suggestNextSession(currentSession)
-  );
+  const toSession = nextAcademicSession(currentSession);
+  const eligible = useMemo(() => students.filter(s => s.academicYear < toSession), [students, toSession]);
   const [heldBackIds, setHeldBackIds] = useState<string[]>([]);
   const [autoSearch, setAutoSearch] = useState("");
 
@@ -312,7 +305,7 @@ export function AdminPromotionClient({
     let passedOut = 0;
     let heldBack = 0;
     let pendingTenth = 0;
-    for (const s of students) {
+    for (const s of eligible) {
       if (heldBackSet.has(s.id)) heldBack += 1;
       else if (isClassTenth(s.currentClass)) pendingTenth += 1;
       else if (getNextClass(s.currentClass) === PASSED_OUT_STATUS)
@@ -320,18 +313,18 @@ export function AdminPromotionClient({
       else promoted += 1;
     }
     return { promoted, passedOut, heldBack, pendingTenth };
-  }, [students, heldBackSet]);
+  }, [eligible, heldBackSet]);
 
   const filteredAutoStudents = useMemo(() => {
     const q = autoSearch.trim().toLowerCase();
-    if (!q) return students;
-    return students.filter(
+    if (!q) return eligible;
+    return eligible.filter(
       (s) =>
         s.studentName.toLowerCase().includes(q) ||
         s.referenceId.toLowerCase().includes(q) ||
         s.currentClass.toLowerCase().includes(q)
     );
-  }, [students, autoSearch]);
+  }, [eligible, autoSearch]);
 
   function toggleHoldBack(id: string) {
     setHeldBackIds((prev) =>
@@ -837,7 +830,7 @@ export function AdminPromotionClient({
                 1-Click Full-School Transition
               </h2>
               <p className="mt-0.5 text-[11.5px] text-slate-500">
-                Moves every active class up by 1 level (12th → Passed Out), except students checked for Hold Back.
+                Students already assigned to {toSession} stay in their class. {students.length - eligible.length} already assigned.
               </p>
             </div>
 
@@ -855,13 +848,7 @@ export function AdminPromotionClient({
                 <label className="block text-[9.5px] font-bold text-slate-500 uppercase">
                   To Session
                 </label>
-                <input
-                  type="text"
-                  value={toSession}
-                  onChange={(e) => setToSession(e.target.value)}
-                  placeholder="2027-28"
-                  className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-heading text-xs font-extrabold text-[#0F2942] outline-none focus:border-[#0F2942]"
-                />
+                <p className="font-heading text-sm font-extrabold text-[#0F2942]">{toSession}</p>
               </div>
             </div>
 
@@ -942,7 +929,7 @@ export function AdminPromotionClient({
               type="button"
               disabled={
                 promoting ||
-                students.length === 0 ||
+                eligible.length === 0 ||
                 autoCounts.pendingTenth > 0
               }
               onClick={handleAutoPromoteAll}
@@ -979,9 +966,9 @@ export function AdminPromotionClient({
               </div>
             </div>
 
-            {students.length === 0 ? (
+            {eligible.length === 0 ? (
               <p className="py-6 text-center text-xs text-slate-500">
-                No active students found.
+                No students awaiting promotion.
               </p>
             ) : (
               <div className="max-h-72 space-y-1.5 overflow-y-auto pr-0.5">

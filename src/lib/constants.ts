@@ -128,6 +128,11 @@ export function validSession(value: string) {
   return /^\d{4}-\d{2}$/.test(value) && yearLabel(Number(value.slice(0,4))) === value;
 }
 
+export function nextAcademicSession(current: string) {
+  if (!validSession(current)) throw new Error("Invalid school session");
+  return yearLabel(Number(current.slice(0, 4)) + 1);
+}
+
 export function sessionOfMonth(month: string) {
   return yearLabel(Number(month.slice(0,4)) - (Number(month.slice(5,7)) < 3 ? 1 : 0));
 }
