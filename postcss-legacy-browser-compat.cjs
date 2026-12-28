@@ -127,11 +127,80 @@ function parsePercentToUnitless(val) {
   return String(Number((parseFloat(m[1]) / 100).toFixed(4)));
 }
 
+function splitTopLevelSelectors(str) {
+  const parts = [];
+  let depth = 0;
+  let cur = "";
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    if (ch === "," && depth === 0) {
+      parts.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts;
+}
+
+/**
+ * Adds `:not(#\#):not(#\#):not(#\#)` (3 IDs) to standalone non-layered component CSS
+ * selectors (such as AcademicCalendar.css and TimetableGrid.css) so Tailwind v4's
+ * unwrapped `@layer base` reset (`:not(#\#):not(#\#)`, 2 IDs) NEVER overrides their
+ * padding, margin, or border — while Tailwind utilities (4 IDs) still win when applied.
+ */
+function boostStandaloneSelector(selector) {
+  const BOOST = ":not(#\\#):not(#\\#):not(#\\#)";
+  return splitTopLevelSelectors(selector)
+    .map((sel) => {
+      if (!sel || sel.includes(":not(#\\#)")) return sel;
+      // Place boost immediately before any trailing pseudo-element (::before, ::after, ::backdrop, :before, :after)
+      const pseudoMatch = sel.match(/^(.*?)(::[a-zA-Z0-9_-]+|:(?:before|after|first-line|first-letter))$/);
+      if (pseudoMatch) {
+        return `${pseudoMatch[1]}${BOOST}${pseudoMatch[2]}`;
+      }
+      return `${sel}${BOOST}`;
+    })
+    .join(",");
+}
+
+function isInsideKeyframes(node) {
+  let p = node.parent;
+  while (p) {
+    if (p.type === "atrule" && /keyframes$/i.test(p.name || "")) return true;
+    p = p.parent;
+  }
+  return false;
+}
+
+function isFontVariableOnlyRule(rule) {
+  let hasDecls = false;
+  let allFontVars = true;
+  rule.walkDecls((d) => {
+    hasDecls = true;
+    if (!d.prop.startsWith("--font-")) allFontVars = false;
+  });
+  return hasDecls && allFontVars;
+}
+
 function createPlugin() {
   return {
     postcssPlugin: "postcss-legacy-browser-compat",
     OnceExit(root, { AtRule, Rule, Declaration }) {
       const transformFallbackRules = [];
+
+      // Detect whether this CSS file already went through `@csstools/postcss-cascade-layers`
+      // (globals.css has `:not(#\#)` from Tailwind layers; standalone component CSS files do not)
+      let fileHasLayerBoost = false;
+      root.walkRules((r) => {
+        if (r.selector && r.selector.includes(":not(#\\#)")) {
+          fileHasLayerBoost = true;
+          return false;
+        }
+      });
 
       // 1. Extend Tailwind v4 `@property` fallback `@supports` for Chrome 75-84
       root.walkAtRules("supports", (atRule) => {
@@ -147,10 +216,17 @@ function createPlugin() {
 
       // 2. Walk declarations & rules
       root.walkRules((rule) => {
+        if (isInsideKeyframes(rule)) return;
+
         // Rewrite legacy-unsafe selectors (`:where()`, `:is()`)
         if (rule.selector && (rule.selector.includes(":where(") || rule.selector.includes(":is("))) {
-          // Drop duplicate `-webkit-any` / `-moz-any` siblings only if needed? No, keep them; just normalize safely.
           rule.selector = normalizeLegacySelector(rule.selector);
+        }
+
+        // Protect standalone component CSS files (AcademicCalendar.css, TimetableGrid.css, etc.)
+        // from being crushed by globals.css unwrapped `@layer base` reset (`:not(#\#):not(#\#)`).
+        if (!fileHasLayerBoost && rule.selector && !isFontVariableOnlyRule(rule)) {
+          rule.selector = boostStandaloneSelector(rule.selector);
         }
 
         let translateVal = null;

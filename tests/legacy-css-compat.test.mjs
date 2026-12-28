@@ -115,5 +115,14 @@ test("compiled .next CSS chunks (when built) have zero @layer, zero range media 
       false,
       `${file} must not have circular --font-heading self-reference`
     );
+    // Standalone component CSS (AcademicCalendar.css, TimetableGrid.css) must outrank Tailwind's
+    // unwrapped `@layer base` reset (`:not(#\#):not(#\#)` = 2 IDs) with 3 IDs (`:not(#\#):not(#\#):not(#\#)`).
+    if (css.includes(".academic-head") || css.includes(".emphss-tt-root")) {
+      assert.equal(
+        css.includes(":not(#\\#):not(#\\#):not(#\\#)"),
+        true,
+        `${file} component styles must have 3-ID specificity boost above Tailwind base reset`
+      );
+    }
   }
 });
