@@ -4,7 +4,7 @@ import { fetchR2Object, putPrivateJson } from "./r2-storage";
 
 // Versioned CCE schema key ("cce-") so the new F1–F6 + Pre-Board + SA + Picnic
 // academic calendar loads cleanly without conflicting with legacy U1–T2 objects.
-const keyFor = (year: number) => "private/academic-calendar-cce-" + year + ".json";
+const keyFor = (year: number) => "private/academic-calendar-cce2-" + year + ".json";
 
 export async function readCalendar(year = 2027) {
   const key = keyFor(year);

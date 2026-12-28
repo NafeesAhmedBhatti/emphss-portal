@@ -215,6 +215,7 @@ export async function GET(request:Request) {
 
     return privateJson({
       role: staffSession.role,
+      currentSession,
       readOnly: !canManage,
       canDelete:mayDelete(authz),
       studentFeeRoster,

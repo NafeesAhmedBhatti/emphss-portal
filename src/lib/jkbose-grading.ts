@@ -189,7 +189,8 @@ export function computeClassAnnualCombinedCandidates(
     }
 
     if (passedAll && combinedMax > 0) {
-      const pct = Number(((combinedObtained / combinedMax) * 100).toFixed(2));
+      const roundedObtained = Math.round(combinedObtained);
+      const pct = Number(((roundedObtained / combinedMax) * 100).toFixed(2));
       candidates.push({
         studentId: stu.studentId,
         referenceId: stu.referenceId,
@@ -198,7 +199,7 @@ export function computeClassAnnualCombinedCandidates(
         fatherName: stu.fatherName,
         currentClass: stu.currentClass,
         photoData: stu.photoData ?? null,
-        totalObtained: combinedObtained,
+        totalObtained: roundedObtained,
         totalMax: combinedMax,
         percentage: pct,
         division: computeJkboseDivision(pct, "PASS", "10th"),

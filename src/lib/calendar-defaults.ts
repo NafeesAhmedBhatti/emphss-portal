@@ -5,11 +5,13 @@ function holiday(title: string, day: string, confirmed = true, until = day): Hol
   return { title, from: date(day), to: date(until), confirmed };
 }
 
-// J&K SCERT / JKBOSE CCE Assessment Model (Session 2027-28):
-// F1–F6 (5 marks each = 30 marks FA Total) + Summative Assessment SA (70 marks) = 100 marks per subject.
-// Plus Pre-Board Examination for Classes 10th, 11th & 12th right before JKBOSE Annual Board Exams,
-// and Annual School Picnic Day during pleasant autumn weather (early November).
-// Holidays follow J&K GAD 2215-JK(GAD) of 2026, Annexure A and Jammu division.
+// EMPHSS Bawli — Session 2027-28 Official Academic Calendar
+// • CCE Pattern: F1–F6 (5 marks each = 30m FA Total) + Summative Assessment SA (70m) = 100 marks/subject
+// • Zero confirmed holidays inside ANY exam window
+// • Pre-Board (10th–12th) completes BEFORE Winter Break (10–18 Dec)
+// • Board Practicals (10th–12th) run 11–19 Jan (strictly finished before 20 Jan)
+// • Annual School Picnic Day in pleasant September weather (Sat 18 Sep)
+// • Class-wise staggered PTM (2 rounds/year) + Teachers' Day, Children's Day, Annual & Parents' Day
 export const initialCalendar: Schedule = {
   exams: [
     {
@@ -51,25 +53,25 @@ export const initialCalendar: Schedule = {
       name: "F6",
       marks: 5,
       subtitle: "Formative Assessment 6 • Nursery to Class 10th",
-      days: ["2027-12-06", "2027-12-07", "2027-12-08", "2027-12-09", "2027-12-10", "2027-12-11"],
-      result: "2027-12-15",
+      days: ["2027-11-29", "2027-11-30", "2027-12-01", "2027-12-02", "2027-12-03", "2027-12-04"],
+      result: "2027-12-08",
     },
     {
       name: "Pre-Board",
       marks: 0,
       boardOnly: true,
-      subtitle: "Classes 10th, 11th & 12th • Before JKBOSE Annual Board Exams",
+      subtitle: "Classes 10th, 11th & 12th • Finishes Before Winter Break",
       days: [
-        "2028-01-17",
-        "2028-01-18",
-        "2028-01-19",
-        "2028-01-20",
-        "2028-01-21",
-        "2028-01-22",
-        "2028-01-24",
-        "2028-01-25",
+        "2027-12-10",
+        "2027-12-11",
+        "2027-12-13",
+        "2027-12-14",
+        "2027-12-15",
+        "2027-12-16",
+        "2027-12-17",
+        "2027-12-18",
       ],
-      result: "2028-01-29",
+      result: "2027-12-20",
     },
     {
       name: "SA",
@@ -92,9 +94,76 @@ export const initialCalendar: Schedule = {
   ],
   activities: [
     {
+      title: "Parent–Teacher Meet (PTM 1) — Pre-Primary & Primary Wing",
+      from: "2027-08-27",
+      to: "2027-08-27",
+      kind: "PTM",
+      audience: "Nursery – Class 5th",
+      note: "Mid-year progress review • Staggered Day 1 (avoids campus rush; internal schedule)",
+    },
+    {
+      title: "Parent–Teacher Meet (PTM 1) — Middle, High & Senior Wing",
+      from: "2027-08-28",
+      to: "2027-08-28",
+      kind: "PTM",
+      audience: "Class 6th – 12th",
+      note: "Mid-year progress review • Staggered Day 2 (avoids campus rush; internal schedule)",
+    },
+    {
+      title: "Teachers' Day Celebration",
+      from: "2027-09-04",
+      to: "2027-09-04",
+      kind: "Event",
+      audience: "All Students & Faculty",
+      note: "Observed on Sat 4 Sep (5 Sep falls on Sunday)",
+    },
+    {
       title: "Annual School Picnic Day",
-      date: "2027-11-04",
-      note: "Pleasant autumn transition weather • Full-day educational & recreational school picnic",
+      from: "2027-09-18",
+      to: "2027-09-18",
+      kind: "Event",
+      audience: "All Classes",
+      note: "Pleasant J&K September weather (summer fading, long comfortable daylight) after August/F4 exams",
+    },
+    {
+      title: "Annual Day & Parents' Day Celebration",
+      from: "2027-10-23",
+      to: "2027-10-23",
+      kind: "Event",
+      audience: "Students, Parents & Faculty",
+      note: "Cultural celebration, prize distribution & Parents' Day",
+    },
+    {
+      title: "Children's Day (Bal Diwas) Celebration",
+      from: "2027-11-13",
+      to: "2027-11-13",
+      kind: "Event",
+      audience: "All Classes",
+      note: "Observed on Sat 13 Nov (14 Nov falls on Sunday & Guru Nanak Jayanti)",
+    },
+    {
+      title: "Parent–Teacher Meet (PTM 2) — Pre-Primary & Primary Wing",
+      from: "2027-11-19",
+      to: "2027-11-19",
+      kind: "PTM",
+      audience: "Nursery – Class 5th",
+      note: "Pre-final review before F6 & SA • Staggered Day 1 (internal schedule)",
+    },
+    {
+      title: "Parent–Teacher Meet (PTM 2) — Middle, High & Senior Wing",
+      from: "2027-11-20",
+      to: "2027-11-20",
+      kind: "PTM",
+      audience: "Class 6th – 12th",
+      note: "Pre-final review before F6 & Board Pre-Board • Staggered Day 2 (internal schedule)",
+    },
+    {
+      title: "Board Practical Examinations (10th, 11th & 12th)",
+      from: "2028-01-11",
+      to: "2028-01-19",
+      kind: "Practical",
+      audience: "Classes 10th, 11th & 12th",
+      note: "Practical window opens 11 Jan · Must complete before 20 Jan 2028 (ahead of JKBOSE Annual Board Exams)",
     },
   ],
   holidays: [
@@ -112,7 +181,7 @@ export const initialCalendar: Schedule = {
     holiday("Summer vacation", "06-01", false, "07-22"),
     holiday("Ashoora", "06-16", false),
     holiday("Guru Hargobind Jayanti", "07-05"),
-    holiday("Independence Day", "08-15"),
+    holiday("Independence Day (Flag Hoisting & Celebration)", "08-15"),
     holiday("Eid-i-Milad", "08-15", false),
     holiday("Friday following Eid-i-Milad", "08-20", false),
     holiday("Janmashtami", "08-25"),
@@ -126,7 +195,7 @@ export const initialCalendar: Schedule = {
     holiday("Christmas Day", "12-25"),
     holiday("Winter vacation", "12-21", false, "2028-01-09"),
     holiday("Lohri", "2028-01-13", false),
-    holiday("Republic Day", "2028-01-26"),
+    holiday("Republic Day (Flag Hoisting & Celebration)", "2028-01-26"),
     holiday("Guru Ravidas Jayanti", "2028-02-10", false),
     holiday("Maha Shivratri", "2028-02-23", false),
     holiday("Jumat-ul-Vida", "2028-02-25", false),

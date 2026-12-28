@@ -9,12 +9,13 @@ import {
   todayIST,
   holidayNotices,
   offset,
+  clearDaysBetween,
   expectedPaperCount,
   isBoardOnlyExam,
 } from "../src/lib/academic-calendar.ts";
 import { initialCalendar } from "../src/lib/calendar-defaults.ts";
 
-test("CCE 2027-28 schedule: F1-F6 (30m) + SA (70m) = 100m, Pre-Board (10th-12th), and School Picnic Day", () => {
+test("CCE 2027-28 schedule: F1-F6 (30m) + SA (70m) = 100m, Dec Pre-Board, Jan Practicals, Sep Picnic & Class-wise PTMs", () => {
   assert.equal(calendarError(initialCalendar), null);
   assert.deepEqual(
     initialCalendar.exams.map((e) => [e.name, e.marks]),
@@ -29,21 +30,50 @@ test("CCE 2027-28 schedule: F1-F6 (30m) + SA (70m) = 100m, Pre-Board (10th-12th)
       ["SA", 70],
     ]
   );
+
   for (const exam of initialCalendar.exams) {
     assert.equal(new Set(exam.days).size, expectedPaperCount(exam.name));
-    assert.ok(
-      exam.result >=
-        offset(exam.days.at(-1), exam.name === "SA" ? 6 : 4)
-    );
+    const minDelay = exam.name === "SA" ? 6 : exam.name === "Pre-Board" ? 2 : 4;
+    assert.ok(exam.result >= offset(exam.days.at(-1), minDelay));
   }
-  const picnic = initialCalendar.activities?.find((a) =>
-    /picnic/i.test(a.title)
+
+  // Zero confirmed holidays inside ANY exam window
+  const confirmedHolidays = initialCalendar.holidays.filter((h) => h.confirmed);
+  for (const exam of initialCalendar.exams) {
+    for (const day of [...exam.days, exam.result]) {
+      const clash = confirmedHolidays.find((h) => day >= h.from && day <= h.to);
+      assert.equal(clash, undefined, `${exam.name} on ${day} clashed with ${clash?.title}`);
+    }
+  }
+
+  // September Picnic (Sat 18 Sep 2027)
+  const picnic = initialCalendar.activities?.find((a) => /picnic/i.test(a.title));
+  assert.ok(picnic, "Annual School Picnic Day must exist");
+  assert.equal(picnic.from, "2027-09-18");
+  assert.equal(picnic.to, "2027-09-18");
+  assert.equal(picnic.kind, "Event");
+
+  // Teachers' Day, Annual & Parents' Day, Children's Day
+  assert.ok(initialCalendar.activities?.some((a) => /teacher/i.test(a.title) && a.from === "2027-09-04"));
+  assert.ok(initialCalendar.activities?.some((a) => /annual day/i.test(a.title) && a.from === "2027-10-23"));
+  assert.ok(initialCalendar.activities?.some((a) => /children/i.test(a.title) && a.from === "2027-11-13"));
+
+  // Class-wise staggered PTMs (2 rounds × 2 staggered wing days = 4 PTM entries)
+  const ptms = initialCalendar.activities?.filter((a) => a.kind === "PTM") ?? [];
+  assert.equal(ptms.length, 4);
+  assert.deepEqual(
+    ptms.map((p) => p.from),
+    ["2027-08-27", "2027-08-28", "2027-11-19", "2027-11-20"]
   );
-  assert.ok(picnic, "Annual School Picnic Day must exist on the calendar");
-  assert.equal(picnic.date, "2027-11-04");
+
+  // Board Practicals Window (11 Jan – 19 Jan, must finish before 20 Jan)
+  const practical = initialCalendar.activities?.find((a) => a.kind === "Practical");
+  assert.ok(practical, "Board Practicals window must exist");
+  assert.equal(practical.from, "2028-01-11");
+  assert.equal(practical.to, "2028-01-19");
 });
 
-test("closure checks work in both directions for every paper, result, and picnic day", () => {
+test("closure checks work in both directions for every paper, result, and single-day event/PTM", () => {
   for (const exam of initialCalendar.exams) {
     for (const date of [...exam.days, exam.result]) {
       for (const confirmed of [true, false]) {
@@ -60,12 +90,21 @@ test("closure checks work in both directions for every paper, result, and picnic
   }
   const picnicClash = structuredClone(initialCalendar);
   picnicClash.holidays.push({
-    from: "2027-11-04",
-    to: "2027-11-04",
+    from: "2027-09-18",
+    to: "2027-09-18",
     title: "Local Closure",
     confirmed: true,
   });
   assert.match(calendarError(picnicClash), /Local Closure/);
+
+  const ptmClash = structuredClone(initialCalendar);
+  ptmClash.holidays.push({
+    from: "2027-08-27",
+    to: "2027-08-27",
+    title: "Special Break",
+    confirmed: true,
+  });
+  assert.match(calendarError(ptmClash), /Special Break/);
 });
 
 test("Saturday is open, Sunday closed, invalid dates, repeats and annual marks total enforced", () => {
@@ -103,25 +142,34 @@ test("principal helper matches exact Principal designation", () => {
   }
 });
 
-test("compact FA gaps (>=14d), large >=35d (51d) gap before SA, Pre-Board in Jan, SA fixed on 1 Feb", () => {
+test("exact inter-exam gaps, Dec Pre-Board before Winter Break, Jan Practicals, SA fixed on 1 Feb", () => {
   const nonBoard = initialCalendar.exams.filter((e) => !isBoardOnlyExam(e.name));
-  const gaps = nonBoard.slice(1).map(
-    (e, i) =>
-      (Date.parse(e.days[0]) - Date.parse(nonBoard[i].days.at(-1))) / 86400000 -
-      1
-  );
-  // F1->F2 (26), F2->F3 (66 incl. summer), F3->F4 (29), F4->F5 (29), F5->F6 (50), F6->SA (51 = ~1.5+ months!)
-  assert.ok(gaps.slice(0, 5).every((g) => g >= 14));
-  assert.ok(gaps[5] >= 45, "SA should have ~1.5 months preparation gap after F6");
+  const gaps = nonBoard
+    .slice(1)
+    .map((e, i) => clearDaysBetween(nonBoard[i].days.at(-1), e.days[0]));
+  // Exact verified gaps: F1->F2 (26), F2->F3 (66 incl. summer), F3->F4 (29), F4->F5 (29), F5->F6 (43), F6->SA (58)
+  assert.deepEqual(gaps, [26, 66, 29, 29, 43, 58]);
 
-  // Non-board exams stay out of January; Pre-Board (10th-12th) sits in mid-January before JKBOSE boards
+  // Pre-Board (10th-12th) completes cleanly in December BEFORE Winter Break (21 Dec)
   const preBoard = initialCalendar.exams.find((e) => e.name === "Pre-Board");
-  assert.ok(preBoard.days.every((d) => d.startsWith("2028-01-")));
+  assert.ok(preBoard.days.every((d) => d.startsWith("2027-12-") && d < "2027-12-21"));
+  assert.equal(preBoard.result, "2027-12-20");
 
   // Moving SA off 1 Feb is rejected
   const movedSa = structuredClone(initialCalendar);
   const sa = movedSa.exams.find((e) => e.name === "SA");
-  sa.days = ["2028-02-02","2028-02-03","2028-02-04","2028-02-05","2028-02-07","2028-02-08","2028-02-09","2028-02-11","2028-02-12","2028-02-14"];
+  sa.days = [
+    "2028-02-02",
+    "2028-02-03",
+    "2028-02-04",
+    "2028-02-05",
+    "2028-02-07",
+    "2028-02-08",
+    "2028-02-09",
+    "2028-02-11",
+    "2028-02-12",
+    "2028-02-14",
+  ];
   sa.result = "2028-02-21";
   assert.match(calendarError(movedSa), /1 February/);
 
@@ -147,12 +195,14 @@ test("extending summer vacation proposes valid shifted F3+ dates without moving 
   assert.equal(calendarError(proposal.data, 2027), null);
 });
 
-test("later planning drafts (2028-2050) generate valid CCE F1-F6 + Pre-Board + SA + Picnic calendars", () => {
+test("later planning drafts (2028-2050) generate valid CCE + Dec Pre-Board + Jan Practicals + Sep Picnic + PTMs", () => {
   for (let year = 2028; year <= 2050; year++) {
     const draft = planningCalendar(year);
     assert.equal(calendarError(draft, year), null, `Year ${year} failed`);
     assert.ok(calendarError(draft, year - 1));
     assert.equal(draft.holidays.some((h) => h.confirmed), false);
-    assert.ok(draft.activities?.length === 1);
+    assert.equal(draft.activities?.length, 9);
+    assert.ok(draft.activities?.some((a) => a.kind === "Practical"));
+    assert.equal(draft.activities?.filter((a) => a.kind === "PTM").length, 4);
   }
 });

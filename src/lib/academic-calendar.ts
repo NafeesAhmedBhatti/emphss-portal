@@ -5,9 +5,16 @@ export const exams = ["F1", "F2", "F3", "F4", "F5", "F6", "Pre-Board", "SA"] as 
 export type ExamCode = (typeof exams)[number];
 
 export type Holiday = { title: string; from: string; to: string; confirmed: boolean };
+export type ActivityKind = "Event" | "PTM" | "Practical";
 export type SchoolActivity = {
   title: string;
-  date: string;
+  /** Start date (YYYY-MM-DD) */
+  from: string;
+  /** End date (YYYY-MM-DD); equals `from` for single-day events */
+  to: string;
+  kind: ActivityKind;
+  /** Optional class/wing audience (e.g., "Nursery – Class 5th" or "Classes 10th, 11th & 12th") */
+  audience?: string;
   note?: string;
 };
 export type ExamScheduleEntry = {
@@ -41,7 +48,7 @@ export function dateLabel(date: string) {
     ? new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
     : "Select date";
 }
-export function covers(h: Holiday, day: string) {
+export function covers(h: { from: string; to: string }, day: string) {
   return day >= h.from && day <= h.to;
 }
 export function calendarBounds(year = 2027) {
@@ -69,9 +76,15 @@ export function isBoardOnlyExam(name: string): boolean {
   return name === "Pre-Board";
 }
 
-const resultDelay = (name: string) => (name === "SA" ? 6 : 4);
+/** Returns exact number of full clear calendar days between two dates (excluding both endpoints). */
+export function clearDaysBetween(prevEnd: string, nextStart: string): number {
+  return Math.max(0, Math.round((Date.parse(nextStart) - Date.parse(prevEnd)) / 86400000) - 1);
+}
+
+const resultDelay = (name: string) =>
+  name === "SA" ? 6 : name === "Pre-Board" ? 2 : 4;
 const minFaGap = 14; // Compact realistic gap between 5-mark Formative Assessments (F1–F6)
-const minSaGap = 35; // 1 to 1.5 months preparation gap before 70-mark Summative Assessment (SA)
+const minSaGap = 35; // 1 to 1.5+ months preparation gap before 70-mark Summative Assessment (SA)
 
 const closure = (holidays: Holiday[], day: string) =>
   new Date(day).getUTCDay() === 0
@@ -113,19 +126,29 @@ export function storedCalendarError(data: Schedule, year = 2027): string | null 
   }
 
   if (data.activities !== undefined) {
-    if (!Array.isArray(data.activities) || data.activities.length > 40) {
+    if (!Array.isArray(data.activities) || data.activities.length > 60) {
       return "Invalid school events list.";
     }
+    const validKinds = new Set(["Event", "PTM", "Practical"]);
     for (const act of data.activities) {
-      if (!act || typeof act.title !== "string" || !act.title.trim() || act.title.length > 100) {
-        return "Enter a valid event name (1–100 characters).";
+      if (
+        !act ||
+        typeof act.title !== "string" ||
+        !act.title.trim() ||
+        act.title.length > 120 ||
+        !validKinds.has(act.kind)
+      ) {
+        return "Enter a valid school event name and category.";
       }
-      if (!valid(act.date, year)) {
-        return "Check the date for " + act.title + ".";
+      if (!valid(act.from, year) || !valid(act.to, year) || act.from > act.to) {
+        return "Check the dates for " + act.title + ".";
       }
-      const reason = closure(data.holidays, act.date);
-      if (reason) {
-        return `${act.title} · ${dateLabel(act.date)} falls on ${reason}. Choose a working day.`;
+      // Single-day events/PTMs must land on a working day; multi-day practical windows skip Sundays/holidays naturally
+      if (act.from === act.to) {
+        const reason = closure(data.holidays, act.from);
+        if (reason) {
+          return `${act.title} · ${dateLabel(act.from)} falls on ${reason}. Choose a working day.`;
+        }
       }
     }
   }
@@ -200,7 +223,7 @@ export function calendarError(data: Schedule, year = 2027): string | null {
       if (reason) return `${exam.name} · ${dateLabel(day)} is reserved for ${reason}.`;
     }
     if (!isBoardOnlyExam(exam.name) && exam.days.some((day) => day.startsWith((year + 1) + "-01-"))) {
-      return "January is reserved for revision & Board Pre-Board. Choose a different paper date.";
+      return "January is reserved for Board Practicals & SA revision. Choose a different paper date.";
     }
     if (exam.name === "SA" && exam.days[0] !== firstFebruaryPaper(year)) {
       return (
@@ -239,7 +262,6 @@ export function proposeSchedule(
 ): CalendarProposal | null {
   const { start: s, end: eEnd } = calendarBounds(year);
   if (JSON.stringify(saved.holidays) === JSON.stringify(draft.holidays)) return null;
-  // Never silently replace a manual paper/result edit in the same draft.
   if (
     draft.exams.some(
       (e, i) =>
@@ -376,6 +398,10 @@ export function planningCalendar(year: number): Schedule {
     while (closure(holidays, date)) date = offset(date, 1);
     return date;
   };
+  const prevWorking = (date: string) => {
+    while (closure(holidays, date)) date = offset(date, -1);
+    return date;
+  };
 
   const starts = [
     year + "-04-19",
@@ -383,8 +409,8 @@ export function planningCalendar(year: number): Schedule {
     year + "-08-02",
     year + "-09-06",
     year + "-10-11",
-    year + "-12-06",
-    (year + 1) + "-01-14",
+    year + "-11-29",
+    year + "-12-10",
     firstFebruaryPaper(year),
   ];
 
@@ -396,38 +422,117 @@ export function planningCalendar(year: number): Schedule {
     "Formative Assessment 4 • Nursery to Class 10th",
     "Formative Assessment 5 • Nursery to Class 10th",
     "Formative Assessment 6 • Nursery to Class 10th",
-    "Classes 10th, 11th & 12th • Before JKBOSE Board Exams",
+    "Classes 10th, 11th & 12th • Before Winter Break & JKBOSE Boards",
     "Summative Assessment (Final) • Nursery to Class 9th",
   ];
 
-  const picnicDate = available(year + "-11-04");
+  const teachersDay = prevWorking(year + "-09-05");
+  const picnicDate = available(year + "-09-18");
+  const ptm1Day1 = prevWorking(year + "-08-27");
+  const ptm1Day2 = available(offset(ptm1Day1, 1));
+  const annualDay = available(year + "-10-23");
+  const childrensDay = prevWorking(year + "-11-14");
+  const ptm2Day1 = prevWorking(year + "-11-19");
+  const ptm2Day2 = available(offset(ptm2Day1, 1));
 
   return {
     holidays,
     activities: [
       {
+        title: "Parent–Teacher Meet (PTM 1) — Pre-Primary & Primary",
+        from: ptm1Day1,
+        to: ptm1Day1,
+        kind: "PTM",
+        audience: "Nursery – Class 5th",
+        note: "Staggered Day 1 to prevent parent rush (internal draft)",
+      },
+      {
+        title: "Parent–Teacher Meet (PTM 1) — Middle & Senior Wing",
+        from: ptm1Day2,
+        to: ptm1Day2,
+        kind: "PTM",
+        audience: "Class 6th – 12th",
+        note: "Staggered Day 2 to prevent parent rush (internal draft)",
+      },
+      {
+        title: "Teachers' Day Celebration",
+        from: teachersDay,
+        to: teachersDay,
+        kind: "Event",
+        audience: "All Students & Faculty",
+      },
+      {
         title: "Annual School Picnic Day",
-        date: picnicDate,
-        note: "Pleasant autumn outing for students & faculty",
+        from: picnicDate,
+        to: picnicDate,
+        kind: "Event",
+        audience: "All Classes",
+        note: "Golden September weather after August exams",
+      },
+      {
+        title: "Annual Day & Parents' Day",
+        from: annualDay,
+        to: annualDay,
+        kind: "Event",
+        audience: "Students, Parents & Faculty",
+      },
+      {
+        title: "Children's Day (Bal Diwas)",
+        from: childrensDay,
+        to: childrensDay,
+        kind: "Event",
+        audience: "All Classes",
+      },
+      {
+        title: "Parent–Teacher Meet (PTM 2) — Pre-Primary & Primary",
+        from: ptm2Day1,
+        to: ptm2Day1,
+        kind: "PTM",
+        audience: "Nursery – Class 5th",
+        note: "Pre-final progress review • Staggered Day 1",
+      },
+      {
+        title: "Parent–Teacher Meet (PTM 2) — Middle & Senior Wing",
+        from: ptm2Day2,
+        to: ptm2Day2,
+        kind: "PTM",
+        audience: "Class 6th – 12th",
+        note: "Pre-final progress review • Staggered Day 2",
+      },
+      {
+        title: "Board Practical Examinations (10th, 11th & 12th)",
+        from: (year + 1) + "-01-11",
+        to: (year + 1) + "-01-19",
+        kind: "Practical",
+        audience: "Classes 10th, 11th & 12th",
+        note: "Starts 11 Jan · Must complete before 20 Jan (ahead of JKBOSE Board Exams)",
       },
     ],
-    exams: exams.map((name, i) => {
-      const days: string[] = [];
-      let cursor = starts[i];
-      const count = expectedPaperCount(name);
-      for (let j = 0; j < count; j++) {
-        cursor = available(cursor);
-        days.push(cursor);
-        cursor = offset(cursor, 1);
-      }
-      return {
-        name,
-        days,
-        marks: marksMap[i],
-        boardOnly: isBoardOnlyExam(name) || undefined,
-        subtitle: subtitles[i],
-        result: available(offset(days[days.length - 1], resultDelay(name))),
-      };
-    }),
+    exams: (() => {
+      let prevResult = "";
+      return exams.map((name, i) => {
+        const days: string[] = [];
+        let cursor =
+          prevResult && starts[i] <= prevResult
+            ? offset(prevResult, 1)
+            : starts[i];
+        const count = expectedPaperCount(name);
+        for (let j = 0; j < count; j++) {
+          cursor = available(cursor);
+          days.push(cursor);
+          cursor = offset(cursor, 1);
+        }
+        const result = available(offset(days[days.length - 1], resultDelay(name)));
+        prevResult = result;
+        return {
+          name,
+          days,
+          marks: marksMap[i],
+          boardOnly: isBoardOnlyExam(name) || undefined,
+          subtitle: subtitles[i],
+          result,
+        };
+      });
+    })(),
   };
 }

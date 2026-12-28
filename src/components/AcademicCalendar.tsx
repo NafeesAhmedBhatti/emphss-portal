@@ -10,20 +10,25 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  FlaskConical,
   Pencil,
   Plus,
   Printer,
+  ShieldCheck,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import {
   calendarBounds,
+  clearDaysBetween,
   dateLabel,
   todayIST,
   offset,
   calendarError,
   proposeSchedule,
   isBoardOnlyExam,
+  type ActivityKind,
   type Schedule,
   type Holiday,
   type SchoolActivity,
@@ -51,6 +56,8 @@ type CalendarEntry = {
   title: string;
   type: string;
   exam?: string;
+  shortTag?: string;
+  audience?: string;
   note?: string;
 };
 
@@ -61,6 +68,16 @@ function escapePrintHtml(v: string | number | null | undefined): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function shortActivityTag(title: string, kind: ActivityKind): string {
+  if (kind === "PTM") return "PTM";
+  if (kind === "Practical") return "Prac";
+  if (/picnic/i.test(title)) return "Picnic";
+  if (/teacher/i.test(title)) return "T-Day";
+  if (/children|bal diwas/i.test(title)) return "C-Day";
+  if (/annual|parent/i.test(title)) return "Annual";
+  return "Event";
 }
 
 function entries(data: Schedule, year: number): CalendarEntry[] {
@@ -92,10 +109,12 @@ function entries(data: Schedule, year: number): CalendarEntry[] {
       ];
     }),
     ...(data.activities ?? []).map((act) => ({
-      from: act.date,
-      to: act.date,
+      from: act.from,
+      to: act.to,
       title: act.title,
-      type: "Activity",
+      type: act.kind,
+      shortTag: shortActivityTag(act.title, act.kind),
+      audience: act.audience,
       note: act.note,
     })),
     ...data.holidays.map((h) => ({
@@ -111,21 +130,33 @@ const optionsFor = (months: Date[]) =>
     value: String(i),
     label: monthName(m),
   }));
+
 const categories = [
   "Exam",
   "PreBoard",
+  "Practical",
   "Result",
-  "Activity",
+  "Event",
+  "PTM",
   "Holiday",
   "Tentative",
   "Sunday",
   "Session",
 ];
+
 const labels: Record<string, string> = {
-  Session: "Classes begin",
+  Exam: "CCE Exam",
   PreBoard: "Pre-Board (10–12)",
-  Activity: "Picnic / Event",
+  Practical: "Practicals (10–12)",
+  Result: "Result",
+  Event: "School Event",
+  PTM: "PTM (Class-wise)",
+  Holiday: "Holiday",
+  Tentative: "Tentative",
+  Sunday: "Sunday",
+  Session: "Classes begin",
 };
+
 const shortLabels: Record<string, string> = {
   Result: "RES",
   Holiday: "HOL",
@@ -133,7 +164,8 @@ const shortLabels: Record<string, string> = {
   Sunday: "SUN",
   Session: "Start",
   PreBoard: "Pre-B",
-  Activity: "Picnic",
+  Practical: "PRAC",
+  PTM: "PTM",
 };
 
 function monthDays(first: Date) {
@@ -145,27 +177,50 @@ function monthDays(first: Date) {
 
 function dayInfo(events: ReturnType<typeof entries>, d: string) {
   const sunday = new Date(d).getUTCDay() === 0;
-  // Keep Sundays visible within a long vacation, retaining its tentative marker.
+  // Keep Sundays visibly closed even when inside a multi-day vacation or practical window.
   const main =
-    events.find((e) => e.type !== "Tentative") ??
+    events.find((e) => e.type !== "Tentative" && !(sunday && e.from !== e.to)) ??
     events.find((e) => e.from === e.to) ??
     (sunday ? undefined : events[0]);
   const kind = main?.type ?? (sunday ? "Sunday" : "");
+  const badge =
+    main?.type === "Exam" || main?.type === "PreBoard"
+      ? main.exam ?? kind
+      : main?.shortTag
+        ? main.shortTag
+        : kind === "Session"
+          ? "Start"
+          : kind;
   return {
     sunday,
     kind,
     pending:
       kind !== "Tentative" && events.some((e) => e.type === "Tentative"),
     exam: main?.exam,
-    label:
-      main?.type === "Exam" || main?.type === "PreBoard"
-        ? main.exam ?? kind
-        : kind === "Session"
-          ? "Start"
-          : kind === "Activity"
-            ? "Picnic"
-            : kind,
+    shortTag: main?.shortTag,
+    label: badge,
   };
+}
+
+function computeExamGapMap(data: Schedule) {
+  const nonBoard = data.exams.filter((e) => !isBoardOnlyExam(e.name));
+  const map = new Map<
+    string,
+    { prevName: string; days: number; includesSummer: boolean }
+  >();
+  const summer = data.holidays.find((h) => /summer/i.test(h.title));
+  for (let i = 1; i < nonBoard.length; i++) {
+    const prev = nonBoard[i - 1];
+    const curr = nonBoard[i];
+    const prevEnd = prev.days[prev.days.length - 1];
+    const currStart = curr.days[0];
+    const days = clearDaysBetween(prevEnd, currStart);
+    const includesSummer = Boolean(
+      summer && summer.from >= prevEnd && summer.to <= currStart
+    );
+    map.set(curr.name, { prevName: prev.name, days, includesSummer });
+  }
+  return map;
 }
 
 function Legend() {
@@ -194,7 +249,7 @@ function PrintHeader({ title, year }: { title: string; year: number }) {
       />
       <div>
         <h1>English Medium Public Higher Secondary School</h1>
-        <p>Bawli • Recognised &amp; Affiliated with JKBOSE</p>
+        <p>Bawli • Official Academic Session Calendar</p>
         <div className="academic-publication">
           <strong>{title}</strong>
           <span>
@@ -247,14 +302,24 @@ function formatPaperDatesHtml(days: string[]): string {
   }).join("");
 }
 
-function buildCalendarPrintHtml(data: Schedule, year: number, origin: string): string {
+function buildCalendarPrintHtml(
+  data: Schedule,
+  year: number,
+  origin: string
+): string {
   const months = monthsFor(year);
   const { end } = calendarBounds(year);
   const events = entries(data, year);
-  const holidays = [...data.holidays].sort((a, b) => a.from.localeCompare(b.from));
-  const activities = [...(data.activities ?? [])].sort((a, b) =>
-    a.date.localeCompare(b.date)
+  const gapMap = computeExamGapMap(data);
+  const holidays = [...data.holidays].sort((a, b) =>
+    a.from.localeCompare(b.from)
   );
+  const activities = [...(data.activities ?? [])].sort((a, b) =>
+    a.from.localeCompare(b.from)
+  );
+  const practicalActs = activities.filter((a) => a.kind === "Practical");
+  const ptmActs = activities.filter((a) => a.kind === "PTM");
+  const celebrationActs = activities.filter((a) => a.kind === "Event");
   const sessionLabel = `${year}–${String(year + 1).slice(-2)}`;
   const logoUrl = `${origin}/emphss-crest-v3.png?v=5`;
 
@@ -269,18 +334,16 @@ function buildCalendarPrintHtml(data: Schedule, year: number, origin: string): s
     .map((m) => {
       const cells = monthDays(m)
         .map((d, i) => {
-          const { kind, pending, exam } = dayInfo(
+          const { kind, pending, exam, shortTag } = dayInfo(
             events.filter((e) => e.from <= d && e.to >= d),
             d
           );
           const styleAttr =
-            i === 0 ? ` style="grid-column-start:${((m.getUTCDay() + 6) % 7) + 1}"` : "";
-          const badge =
-            exam
-              ? `<b>${escapePrintHtml(exam)}</b>`
-              : kind === "Activity"
-                ? "<b>Picnic</b>"
-                : "";
+            i === 0
+              ? ` style="grid-column-start:${((m.getUTCDay() + 6) % 7) + 1}"`
+              : "";
+          const badgeText = exam || shortTag || "";
+          const badge = badgeText ? `<b>${escapePrintHtml(badgeText)}</b>` : "";
           return `<span class="cell ${kind ? "k-" + kind : ""}${pending ? " pending" : ""}"${styleAttr}>${i + 1}${badge}</span>`;
         })
         .join("");
@@ -298,10 +361,11 @@ function buildCalendarPrintHtml(data: Schedule, year: number, origin: string): s
   const stripHtml = data.exams
     .map((e) => {
       const boardOnly = isBoardOnlyExam(e.name);
+      const gap = gapMap.get(e.name);
       return `<div class="strip-cell${boardOnly ? " strip-board" : ""}">
         <div class="strip-top"><strong>${escapePrintHtml(e.name)}</strong><b>${boardOnly ? "10th–12th" : `${e.marks} marks`}</b></div>
         <div class="strip-dates">${escapePrintHtml(range(e.days[0], e.days[e.days.length - 1]))}</div>
-        <div class="strip-res">Result · ${escapePrintHtml(dateLabel(e.result))}</div>
+        <div class="strip-res">Result · ${escapePrintHtml(dateLabel(e.result))}${gap ? ` <span class="strip-gap">(${gap.days}d gap)</span>` : ""}</div>
       </div>`;
     })
     .join("");
@@ -309,9 +373,16 @@ function buildCalendarPrintHtml(data: Schedule, year: number, origin: string): s
   const examRowsHtml = data.exams
     .map((e) => {
       const boardOnly = isBoardOnlyExam(e.name);
-      return `<tr>
+      const gap = gapMap.get(e.name);
+      const gapText = boardOnly
+        ? "Before Break"
+        : gap
+          ? `${gap.days}d${gap.includesSummer ? "*" : ""}`
+          : "Opening";
+      return `<tr class="${boardOnly ? "row-board" : ""}">
         <th>${escapePrintHtml(e.name)}<div class="sub-note">${escapePrintHtml(e.subtitle || (boardOnly ? "Classes 10th, 11th & 12th" : ""))}</div></th>
         <td>${formatPaperDatesHtml(e.days)}</td>
+        <td class="gap-col">${escapePrintHtml(gapText)}</td>
         <td class="res-col">${escapePrintHtml(dateLabel(e.result))}</td>
         <td class="num-col">${boardOnly ? "Board Prep" : `${e.marks}`}</td>
       </tr>`;
@@ -323,18 +394,47 @@ function buildCalendarPrintHtml(data: Schedule, year: number, origin: string): s
     .reduce((sum, e) => sum + e.marks, 0);
   const saMarks = data.exams.find((e) => e.name === "SA")?.marks ?? 70;
 
-  const activityRowsHtml =
-    activities.length > 0
-      ? `<h3>School Events &amp; Picnic Day <small>Co-curricular highlights</small></h3>
-        <div class="act-box">
-          ${activities
+  const practicalHtml =
+    practicalActs.length > 0
+      ? `<div class="vip-box vip-prac">
+          <div class="vip-box-title">Board Practical Examinations (Classes 10th, 11th &amp; 12th)</div>
+          ${practicalActs
             .map(
-              (act) =>
-                `<div class="act-row"><span class="act-badge">${escapePrintHtml(dateLabel(act.date))}</span><div><strong>${escapePrintHtml(act.title)}</strong>${act.note ? ` — <span>${escapePrintHtml(act.note)}</span>` : ""}</div></div>`
+              (a) =>
+                `<div class="vip-row"><span class="pill pill-prac">${escapePrintHtml(range(a.from, a.to))}</span><div><strong>${escapePrintHtml(a.title)}</strong>${a.note ? ` — <span>${escapePrintHtml(a.note)}</span>` : ""}</div></div>`
             )
             .join("")}
         </div>`
       : "";
+
+  const ptmAndEventsHtml = `<div class="vip-two-col">
+    ${
+      celebrationActs.length > 0
+        ? `<div class="vip-box vip-event">
+            <div class="vip-box-title">School Celebrations &amp; Picnic Day</div>
+            ${celebrationActs
+              .map(
+                (a) =>
+                  `<div class="vip-row"><span class="pill pill-event">${escapePrintHtml(range(a.from, a.to))}</span><div><strong>${escapePrintHtml(a.title)}</strong></div></div>`
+              )
+              .join("")}
+          </div>`
+        : ""
+    }
+    ${
+      ptmActs.length > 0
+        ? `<div class="vip-box vip-ptm">
+            <div class="vip-box-title">Class-Wise Parent–Teacher Meetings (Internal Staff Schedule)</div>
+            ${ptmActs
+              .map(
+                (a) =>
+                  `<div class="vip-row"><span class="pill pill-ptm">${escapePrintHtml(range(a.from, a.to))}</span><div><strong>${escapePrintHtml(a.audience || a.title)}</strong> <span>(${escapePrintHtml(a.title.includes("PTM 1") ? "PTM 1" : a.title.includes("PTM 2") ? "PTM 2" : "PTM")})</span></div></div>`
+              )
+              .join("")}
+          </div>`
+        : ""
+    }
+  </div>`;
 
   const holidayRowsHtml = holidays
     .map(
@@ -361,77 +461,97 @@ function buildCalendarPrintHtml(data: Schedule, year: number, origin: string): s
   <meta charset="utf-8" />
   <title>EMPHSS Academic Calendar ${escapePrintHtml(sessionLabel)}</title>
   <style>
-    @page { size: A4 portrait; margin: 9mm 10mm; }
+    @page { size: A4 portrait; margin: 8.5mm 9.5mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    html, body { background: #ffffff; color: #0f2942; font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 9.2pt; line-height: 1.32; }
+    html, body { background: #ffffff; color: #0f2942; font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 9pt; line-height: 1.3; }
     .sheet { width: 100%; }
     .sheet + .sheet { page-break-before: always; break-before: page; }
-    .mast { display: flex; align-items: center; gap: 4mm; padding-bottom: 2.2mm; border-bottom: 2pt solid #0f2942; box-shadow: 0 1.2pt 0 #d97706; }
-    .mast img { width: 17.5mm; height: 17.5mm; object-fit: contain; flex: none; }
+    .mast { display: flex; align-items: center; gap: 4mm; padding-bottom: 2mm; border-bottom: 2pt solid #0f2942; box-shadow: 0 1.2pt 0 #d97706; }
+    .mast img { width: 16.5mm; height: 16.5mm; object-fit: contain; flex: none; }
     .mast > div { flex: 1; text-align: center; }
-    .mast h1 { font-size: 14.5pt; font-weight: 800; color: #0f2942; text-transform: uppercase; letter-spacing: -0.2pt; }
-    .mast p { font-size: 8.4pt; color: #475569; margin: 0.6mm 0 1.2mm; }
-    .pub { display: inline-flex; align-items: center; gap: 2.5mm; padding: 0.7mm 4mm; border-radius: 1.2mm; background: #fef3c7; border: 0.8pt solid #d97706; }
-    .pub strong { font-size: 9.2pt; letter-spacing: 0.5pt; text-transform: uppercase; color: #0f2942; }
-    .pub span { padding-left: 2.5mm; border-left: 1.2pt solid #b45309; font-size: 9pt; font-weight: 700; color: #92400e; }
-    .legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.5mm 3mm; padding: 2.4mm 0 2mm; font-size: 7.8pt; font-weight: 600; color: #334155; }
-    .legend span { display: inline-flex; align-items: center; gap: 1.2mm; }
-    .sw { display: inline-block; width: 2.6mm; height: 2.6mm; border-radius: 0.7mm; }
-    .sw-Exam { background: #0d9488; }
-    .sw-PreBoard { background: #4f46e5; }
-    .sw-Result { background: #4d8b31; }
-    .sw-Activity { background: #0284c7; }
+    .mast h1 { font-size: 14pt; font-weight: 800; color: #0f2942; text-transform: uppercase; letter-spacing: -0.2pt; }
+    .mast p { font-size: 8.2pt; color: #475569; margin: 0.5mm 0 1mm; }
+    .pub { display: inline-flex; align-items: center; gap: 2.5mm; padding: 0.6mm 3.8mm; border-radius: 1.2mm; background: #fef7e6; border: 0.8pt solid #d97706; }
+    .pub strong { font-size: 9pt; letter-spacing: 0.45pt; text-transform: uppercase; color: #0f2942; }
+    .pub span { padding-left: 2.5mm; border-left: 1.2pt solid #b45309; font-size: 8.8pt; font-weight: 700; color: #92400e; }
+    .legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.2mm 2.6mm; padding: 2mm 0 1.8mm; font-size: 7.4pt; font-weight: 600; color: #334155; }
+    .legend span { display: inline-flex; align-items: center; gap: 1mm; }
+    .sw { display: inline-block; width: 2.4mm; height: 2.4mm; border-radius: 0.6mm; }
+    .sw-Exam { background: #0f766e; }
+    .sw-PreBoard { background: #be123c; }
+    .sw-Practical { background: #c2410c; }
+    .sw-Result { background: #15803d; }
+    .sw-Event { background: #0284c7; }
+    .sw-PTM { background: #7c3aed; }
     .sw-Holiday { background: #d97706; }
-    .sw-Tentative { background: #ffffff; border: 1pt dashed #a0826d; }
+    .sw-Tentative { background: #ffffff; border: 1pt dashed #a8a29e; }
     .sw-Sunday { background: #94a3b8; }
     .sw-Session { background: #0f2942; }
-    .atlas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.2mm; }
-    .mini { padding: 1.3mm 1.8mm; border: 0.7pt solid #cbd5e1; border-radius: 1.8mm; break-inside: avoid; }
-    .mini h2 { display: flex; justify-content: space-between; align-items: center; margin: 0 0.8mm 0.8mm; font-size: 9.6pt; font-weight: 700; color: #0f2942; }
-    .mini h2 span { font-size: 7.6pt; font-weight: 600; color: #64748b; }
-    .mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 3.6mm; grid-auto-rows: 5.25mm; gap: 0.3mm; text-align: center; font-size: 8.2pt; font-variant-numeric: tabular-nums; }
-    .mini-grid small { font-size: 6.8pt; font-weight: 700; line-height: 3.6mm; background: #eef2f6; color: #475569; }
+    .atlas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.1mm; }
+    .mini { padding: 1.2mm 1.7mm; border: 0.7pt solid #cbd5e1; border-radius: 1.8mm; break-inside: avoid; }
+    .mini h2 { display: flex; justify-content: space-between; align-items: center; margin: 0 0.8mm 0.7mm; font-size: 9.4pt; font-weight: 700; color: #0f2942; }
+    .mini h2 span { font-size: 7.4pt; font-weight: 600; color: #64748b; }
+    .mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 3.5mm; grid-auto-rows: 5.15mm; gap: 0.28mm; text-align: center; font-size: 8pt; font-variant-numeric: tabular-nums; }
+    .mini-grid small { font-size: 6.6pt; font-weight: 700; line-height: 3.5mm; background: #eef2f6; color: #475569; }
     .cell { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; border-radius: 0.8mm; position: relative; font-weight: 500; }
-    .cell b { font-size: 5.4pt; font-weight: 800; line-height: 1; margin-top: 0.2mm; }
-    .k-Exam { background: #e6f4f1; color: #0f5c57; font-weight: 700; border-bottom: 0.7pt solid #0d9488; }
-    .k-PreBoard { background: #eef2ff; color: #3730a3; font-weight: 700; border-bottom: 0.7pt solid #4f46e5; }
-    .k-Result { background: #3f7628; color: #ffffff; font-weight: 700; border-radius: 40%; }
-    .k-Activity { background: #e0f2fe; color: #0369a1; font-weight: 700; border-bottom: 0.7pt solid #0284c7; }
-    .k-Holiday { background: #fdf1e6; color: #9a3412; font-weight: 700; border-bottom: 0.7pt solid #d97706; }
-    .k-Tentative { background: #f5f0eb; color: #785a46; border-bottom: 0.7pt dashed #a0826d; }
+    .cell b { font-size: 5.1pt; font-weight: 800; line-height: 1; margin-top: 0.15mm; }
+    .k-Exam { background: #e8f5f1; color: #0e5a50; font-weight: 700; border-bottom: 0.7pt solid #0f766e; }
+    .k-PreBoard { background: #faf0f4; color: #881337; font-weight: 700; border-bottom: 0.7pt solid #be123c; }
+    .k-Practical { background: #fdf3ec; color: #9a3412; font-weight: 700; border-bottom: 0.7pt solid #c2410c; }
+    .k-Result { background: #15803d; color: #ffffff; font-weight: 700; border-radius: 40%; }
+    .k-Event { background: #edf6fd; color: #0c4a6e; font-weight: 700; border-bottom: 0.7pt solid #0284c7; }
+    .k-PTM { background: #f4f0fa; color: #5b21b6; font-weight: 700; border-bottom: 0.7pt solid #7c3aed; }
+    .k-Holiday { background: #fef7e6; color: #92400e; font-weight: 700; border-bottom: 0.7pt solid #d97706; }
+    .k-Tentative { background: #faf8f5; color: #78716c; border-bottom: 0.7pt dashed #a8a29e; }
     .k-Sunday { background: #f1f5f9; color: #64748b; }
     .k-Session { background: #0f2942; color: #ffffff; font-weight: 700; }
-    .strip { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 2.5mm; border: 0.7pt solid #cbd5e1; border-radius: 1.8mm; background: #f8fafc; overflow: hidden; }
-    .strip-cell { padding: 1.8mm 2.2mm; border-right: 0.6pt solid #cbd5e1; border-bottom: 0.6pt solid #cbd5e1; font-size: 7.7pt; line-height: 1.38; }
+    .strip { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 2.3mm; border: 0.7pt solid #cbd5e1; border-radius: 1.8mm; background: #f8fafc; overflow: hidden; }
+    .strip-cell { padding: 1.6mm 2mm; border-right: 0.6pt solid #cbd5e1; border-bottom: 0.6pt solid #cbd5e1; font-size: 7.5pt; line-height: 1.35; }
     .strip-cell:nth-child(4n) { border-right: 0; }
     .strip-cell:nth-child(n+5) { border-bottom: 0; }
-    .strip-board { background: #eef2ff; }
+    .strip-board { background: #faf0f4; }
     .strip-top { display: flex; justify-content: space-between; align-items: baseline; }
-    .strip-top strong { font-size: 9pt; color: #0f2942; }
-    .strip-top b { font-size: 7.2pt; color: #475569; }
+    .strip-top strong { font-size: 8.8pt; color: #0f2942; }
+    .strip-board .strip-top strong { color: #881337; }
+    .strip-top b { font-size: 7pt; color: #475569; }
     .strip-dates { color: #334155; font-weight: 600; }
-    .strip-res { color: #2c5e20; font-weight: 700; }
-    footer { display: flex; justify-content: space-between; font-size: 8pt; border-top: 1.1pt solid #d97706; margin-top: 2.6mm; padding-top: 1.6mm; color: #334155; }
-    h3 { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5pt; font-weight: 800; margin: 3.8mm 0 1.8mm; color: #0f2942; }
-    h3 small { font-size: 8.2pt; font-weight: 600; color: #64748b; }
-    table { width: 100%; border-collapse: collapse; font-size: 8.6pt; }
+    .strip-res { color: #166534; font-weight: 700; }
+    .strip-gap { color: #64748b; font-weight: 600; }
+    footer { display: flex; justify-content: space-between; font-size: 7.8pt; border-top: 1.1pt solid #d97706; margin-top: 2.2mm; padding-top: 1.4mm; color: #334155; }
+    h3 { display: flex; justify-content: space-between; align-items: baseline; font-size: 10.6pt; font-weight: 800; margin: 2.8mm 0 1.4mm; color: #0f2942; }
+    h3 small { font-size: 7.8pt; font-weight: 600; color: #64748b; }
+    table { width: 100%; border-collapse: collapse; font-size: 8.1pt; }
     thead { background: #0f2942; color: #ffffff; }
-    th, td { padding: 1.5mm 2.5mm; border-bottom: 0.7pt solid #cbd5e1; text-align: left; vertical-align: top; }
+    th, td { padding: 1.15mm 2.2mm; border-bottom: 0.6pt solid #cbd5e1; text-align: left; vertical-align: top; }
     tbody tr:nth-child(even) { background: #f8fafc; }
-    tbody th { font-size: 9.4pt; color: #0f2942; font-weight: 800; }
-    .sub-note { font-size: 7.2pt; font-weight: 500; color: #64748b; margin-top: 0.3mm; }
-    td b { display: inline-block; width: 8.5mm; color: #0f2942; }
-    .res-col { color: #2c5e20; font-weight: 700; white-space: nowrap; }
+    tbody tr.row-board { background: #faf0f4; }
+    tbody th { font-size: 8.8pt; color: #0e5a50; font-weight: 800; }
+    tbody tr.row-board th { color: #881337; }
+    .sub-note { font-size: 6.8pt; font-weight: 500; color: #64748b; margin-top: 0.2mm; }
+    td b { display: inline-block; width: 8mm; color: #0f2942; }
+    .gap-col { color: #475569; font-weight: 700; white-space: nowrap; }
+    .res-col { color: #166534; font-weight: 700; white-space: nowrap; }
     .num-col { text-align: right; font-weight: 700; white-space: nowrap; }
-    .sum-row { background: #fef3c7 !important; font-weight: 800; }
-    .act-box { border: 0.7pt solid #7dd3fc; background: #f0f9ff; border-radius: 1.6mm; padding: 2mm 2.8mm; margin-bottom: 1.5mm; }
-    .act-row { display: flex; align-items: center; gap: 2.5mm; font-size: 8.6pt; }
-    .act-badge { background: #0284c7; color: #ffffff; font-weight: 700; padding: 0.5mm 2mm; border-radius: 1mm; font-size: 8pt; white-space: nowrap; }
-    .hol-key { display: flex; gap: 5mm; margin-bottom: 1.6mm; padding: 1.4mm 2.2mm; background: #f8fafc; border: 0.6pt solid #e2e8f0; border-radius: 1.4mm; font-size: 8.2pt; }
-    .hol-key b, .hol-row > b { display: inline-block; width: 4.2mm; text-align: center; border-radius: 0.8mm; background: #fdf1e6; color: #9a3412; font-size: 7.4pt; line-height: 4.2mm; }
-    .hol-key span + span b, .hol-row.tbc > b { background: #f5f0eb; color: #785a46; }
-    .cols { columns: 2; column-gap: 6mm; column-rule: 0.7pt solid #cbd5e1; }
-    .hol-row { display: grid; grid-template-columns: 4.2mm 1fr; gap: 1.8mm; padding: 1mm 0; font-size: 8.3pt; border-bottom: 0.6pt solid #e2e8f0; break-inside: avoid; }
+    .sum-row { background: #fef7e6 !important; font-weight: 800; }
+    .vip-box { border-radius: 1.6mm; padding: 1.6mm 2.4mm; margin-top: 2mm; }
+    .vip-box-title { font-size: 8pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3pt; margin-bottom: 1mm; }
+    .vip-prac { border: 0.7pt solid #fdba74; background: #fdf3ec; }
+    .vip-prac .vip-box-title { color: #9a3412; }
+    .vip-event { border: 0.7pt solid #bae6fd; background: #edf6fd; }
+    .vip-event .vip-box-title { color: #0c4a6e; }
+    .vip-ptm { border: 0.7pt solid #ddd6fe; background: #f4f0fa; }
+    .vip-ptm .vip-box-title { color: #5b21b6; }
+    .vip-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 2.4mm; }
+    .vip-row { display: flex; align-items: baseline; gap: 1.8mm; font-size: 7.7pt; padding: 0.45mm 0; }
+    .pill { display: inline-block; font-weight: 700; padding: 0.35mm 1.6mm; border-radius: 0.9mm; font-size: 7.2pt; white-space: nowrap; color: #ffffff; }
+    .pill-prac { background: #c2410c; }
+    .pill-event { background: #0284c7; }
+    .pill-ptm { background: #7c3aed; }
+    .hol-key { display: flex; gap: 5mm; margin-bottom: 1.4mm; padding: 1.1mm 2mm; background: #f8fafc; border: 0.6pt solid #e2e8f0; border-radius: 1.4mm; font-size: 7.7pt; }
+    .hol-key b, .hol-row > b { display: inline-block; width: 4mm; text-align: center; border-radius: 0.7mm; background: #fef7e6; color: #92400e; font-size: 7pt; line-height: 4mm; }
+    .hol-key span + span b, .hol-row.tbc > b { background: #faf8f5; color: #78716c; }
+    .cols { columns: 2; column-gap: 5.5mm; column-rule: 0.6pt solid #cbd5e1; }
+    .hol-row { display: grid; grid-template-columns: 4mm 1fr; gap: 1.6mm; padding: 0.85mm 0; font-size: 7.7pt; border-bottom: 0.5pt solid #e2e8f0; break-inside: avoid; }
     .hol-row strong { margin-right: 1mm; }
   </style>
 </head>
@@ -442,18 +562,19 @@ function buildCalendarPrintHtml(data: Schedule, year: number, origin: string): s
     <div class="atlas">${atlasHtml}</div>
     <div class="strip">${stripHtml}</div>
     <footer>
-      <b>EMPHSS Bawli &bull; F1–F6 (30 Marks) + SA (70 Marks) = 100 Marks + Pre-Board (10th–12th)</b>
+      <b>EMPHSS Bawli &bull; F1–F6 (${faTotal}m) + SA (${saMarks}m) = 100m &bull; Pre-Board &amp; Practicals (10th–12th)</b>
       <span>1 March ${year} – ${end.slice(8)} February ${year + 1}</span>
     </footer>
   </section>
   <section class="sheet">
-    ${mast("Examination, Picnic & Holiday Schedule")}
-    <h3>Examination Schedule <small>CCE Pattern: F1–F6 (${faTotal}m) + SA (${saMarks}m) = ${faTotal + saMarks} Marks &bull; Pre-Board for 10th–12th</small></h3>
+    ${mast("Examinations, Practicals, Events, PTM & Holidays")}
+    <h3>Examination Schedule <small>CCE Pattern: F1–F6 (${faTotal}m) + SA (${saMarks}m) = ${faTotal + saMarks} Marks &bull; *Includes Summer Break</small></h3>
     <table>
       <thead>
         <tr>
           <th>Assessment</th>
           <th>Paper Dates</th>
+          <th>Gap</th>
           <th>Result</th>
           <th class="num-col">Marks</th>
         </tr>
@@ -461,13 +582,14 @@ function buildCalendarPrintHtml(data: Schedule, year: number, origin: string): s
       <tbody>
         ${examRowsHtml}
         <tr class="sum-row">
-          <td colspan="3">Annual CCE Total per Subject (F1–F6 Formative ${faTotal} + SA Summative ${saMarks})</td>
+          <td colspan="4">Annual CCE Total per Subject (F1–F6 Formative ${faTotal} + SA Summative ${saMarks})</td>
           <td class="num-col">${faTotal + saMarks}</td>
         </tr>
       </tbody>
     </table>
-    ${activityRowsHtml}
-    <h3>School Holidays <small>March ${year} – February ${year + 1}</small></h3>
+    ${practicalHtml}
+    ${ptmAndEventsHtml}
+    <h3>School Holidays <small>March ${year} – February ${year + 1} &bull; Zero confirmed holidays inside exam dates</small></h3>
     <div class="hol-key">
       <span><b>H</b> Confirmed holiday</span>
       <span><b>?</b> Tentative date &bull; subject to confirmation</span>
@@ -498,6 +620,7 @@ function PrintCalendar({ data, year }: { data: Schedule; year: number }) {
   const months = monthsFor(year);
   const { end } = calendarBounds(year);
   const events = entries(data, year);
+  const gapMap = computeExamGapMap(data);
   const holidays = [...data.holidays].sort((a, b) =>
     a.from.localeCompare(b.from)
   );
@@ -518,10 +641,11 @@ function PrintCalendar({ data, year }: { data: Schedule; year: number }) {
                   <small key={w}>{w.slice(0, 2)}</small>
                 ))}
                 {monthDays(m).map((d, i) => {
-                  const { kind, pending, exam } = dayInfo(
+                  const { kind, pending, exam, shortTag } = dayInfo(
                     events.filter((e) => e.from <= d && e.to >= d),
                     d
                   );
+                  const badge = exam || shortTag;
                   return (
                     <span
                       key={d}
@@ -534,7 +658,7 @@ function PrintCalendar({ data, year }: { data: Schedule; year: number }) {
                       }
                     >
                       {i + 1}
-                      {exam && <b>{exam}</b>}
+                      {badge && <b>{badge}</b>}
                     </span>
                   );
                 })}
@@ -546,14 +670,19 @@ function PrintCalendar({ data, year }: { data: Schedule; year: number }) {
           {data.exams.map((e) => (
             <div key={e.name}>
               <strong>{e.name}</strong>{" "}
-              <b>{isBoardOnlyExam(e.name) ? "10th–12th" : `${e.marks} marks`}</b>
+              <b>
+                {isBoardOnlyExam(e.name) ? "10th–12th" : `${e.marks} marks`}
+              </b>
               <div>{range(e.days[0], e.days[e.days.length - 1])}</div>
               <span>Result · {dateLabel(e.result)}</span>
             </div>
           ))}
         </div>
         <footer>
-          <b>EMPHSS Bawli · F1–F6 (30m) + SA (70m) + Pre-Board (10th–12th)</b>
+          <b>
+            EMPHSS Bawli · F1–F6 (30m) + SA (70m) + Pre-Board &amp; Practicals
+            (10th–12th)
+          </b>
           <span>
             1 March {year} – {end.slice(8)} February {year + 1}
           </span>
@@ -569,21 +698,32 @@ function PrintCalendar({ data, year }: { data: Schedule; year: number }) {
             <tr>
               <th>Exam</th>
               <th>Paper dates</th>
+              <th>Gap</th>
               <th>Result</th>
               <th>Marks</th>
             </tr>
           </thead>
           <tbody>
-            {data.exams.map((e) => (
-              <tr key={e.name}>
-                <th>{e.name}</th>
-                <td>
-                  <PaperDates days={e.days} />
-                </td>
-                <td>{dateLabel(e.result)}</td>
-                <td>{isBoardOnlyExam(e.name) ? "Board Prep" : e.marks}</td>
-              </tr>
-            ))}
+            {data.exams.map((e) => {
+              const gap = gapMap.get(e.name);
+              return (
+                <tr key={e.name}>
+                  <th>{e.name}</th>
+                  <td>
+                    <PaperDates days={e.days} />
+                  </td>
+                  <td>
+                    {isBoardOnlyExam(e.name)
+                      ? "Before Break"
+                      : gap
+                        ? `${gap.days}d`
+                        : "Opening"}
+                  </td>
+                  <td>{dateLabel(e.result)}</td>
+                  <td>{isBoardOnlyExam(e.name) ? "Board Prep" : e.marks}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         <h3>
@@ -653,15 +793,22 @@ function DateField({
 }
 
 function ExamList({ data }: { data: Schedule }) {
+  const gapMap = computeExamGapMap(data);
   return (
     <div className="academic-summary">
       {data.exams.map((e) => {
         const boardOnly = isBoardOnlyExam(e.name);
+        const gap = gapMap.get(e.name);
         return (
           <div key={e.name} data-board={boardOnly || undefined}>
             <div className="academic-summary-name">
               <strong>{e.name}</strong>
               {boardOnly && <small>10th–12th</small>}
+              {gap && (
+                <em className="academic-gap-chip">
+                  +{gap.days}d{gap.includesSummer ? " (incl. Summer)" : " gap"}
+                </em>
+              )}
             </div>
             <span>{range(e.days[0], e.days[e.days.length - 1])}</span>
             <span>Result · {dateLabel(e.result)}</span>
@@ -740,7 +887,9 @@ export default function AcademicCalendar({
 
   const data = draft ?? saved.data;
   const problem = calendarError(data, year);
-  const month = months.findIndex((m) => iso(m).slice(0, 7) === day.slice(0, 7));
+  const month = months.findIndex(
+    (m) => iso(m).slice(0, 7) === day.slice(0, 7)
+  );
   const first = months[month >= 0 ? month : 0];
   const days = monthDays(first);
   const items = entries(data, year);
@@ -748,6 +897,7 @@ export default function AcademicCalendar({
     items.filter((item) => item.from <= d && item.to >= d);
   const selected = forDay(day);
   const closedSunday = new Date(day).getUTCDay() === 0;
+  const gapMap = computeExamGapMap(data);
 
   function agenda(from: string, until: string) {
     const papers = data.exams.flatMap((e) => {
@@ -781,7 +931,13 @@ export default function AcademicCalendar({
   const holidayList = data.holidays
     .map((h, i) => ({ h, i }))
     .sort((a, b) => a.h.from.localeCompare(b.h.from));
-  const activityList = (data.activities ?? []).map((a, i) => ({ a, i }));
+  const activityList = (data.activities ?? [])
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => x.a.from.localeCompare(y.a.from));
+  const practicalList = activityList.filter(({ a }) => a.kind === "Practical");
+  const ptmList = activityList.filter(({ a }) => a.kind === "PTM");
+  const eventList = activityList.filter(({ a }) => a.kind === "Event");
+  const preBoardExam = data.exams.find((e) => isBoardOnlyExam(e.name));
   const showEditor = editable && editing;
 
   function update(fn: (d: Schedule) => void) {
@@ -878,7 +1034,10 @@ export default function AcademicCalendar({
               F1–F6 ({faMarksSum}m) + SA ({saMarks}m)
             </span>{" "}
             ·{" "}
-            <span className="whitespace-nowrap">Pre-Board (10th–12th)</span> ·{" "}
+            <span className="whitespace-nowrap">
+              Pre-Board &amp; Practicals (10th–12th)
+            </span>{" "}
+            ·{" "}
             <span className="whitespace-nowrap">
               {confirmedHolidayCount} Confirmed Holidays
             </span>
@@ -997,7 +1156,7 @@ export default function AcademicCalendar({
             <h2 id="review-title">Review exam changes</h2>
             <p>
               Nothing has been saved yet. Formative Assessments (F1–F6) keep
-              compact gaps while leaving a full 1+ month gap before SA.
+              compact gaps while leaving a full 1.5+ month gap before SA.
             </p>
             {proposal.shortened && (
               <p className="academic-review-note">
@@ -1121,6 +1280,7 @@ export default function AcademicCalendar({
                     ...selected.map(
                       (e) =>
                         e.title +
+                        (e.audience ? ` (${e.audience})` : "") +
                         (e.type === "Tentative" ? " (tentative)" : "")
                     ),
                   ].join(" · ") || "Working day"}
@@ -1176,10 +1336,20 @@ export default function AcademicCalendar({
                     timeZone: "UTC",
                   })}
                 </h2>
+                {closedSunday && (
+                  <p className="mb-2 text-xs font-semibold text-slate-500">
+                    Sunday · School closed
+                  </p>
+                )}
                 {selected.map((e, i) => (
                   <div className="academic-row" key={i}>
                     <div className="min-w-0">
                       <strong>{e.title}</strong>
+                      {e.audience && (
+                        <p className="mt-0.5 text-[11px] font-semibold text-slate-600">
+                          {e.audience}
+                        </p>
+                      )}
                       {e.note && (
                         <p className="mt-0.5 text-[11px] text-slate-500">
                           {e.note}
@@ -1191,13 +1361,7 @@ export default function AcademicCalendar({
                     </span>
                   </div>
                 ))}
-                {!selected.length && (
-                  <p>
-                    {new Date(day).getUTCDay() === 0
-                      ? "Sunday · School closed"
-                      : "Working day"}
-                  </p>
-                )}
+                {!selected.length && !closedSunday && <p>Working day</p>}
               </div>
               <h3>This month</h3>
               {agenda(days[0], days[days.length - 1]).map((e, i) => (
@@ -1222,7 +1386,7 @@ export default function AcademicCalendar({
           </div>
         )}
 
-        {/* Redesigned Sleek Full-Year View (Zero Clunky Color Squares on Mobile!) */}
+        {/* Sleek Full-Year View with Vivid Palette Dots */}
         {tab === "Full year" && (
           <div className="academic-year">
             {months.map((m, i) => {
@@ -1255,7 +1419,9 @@ export default function AcademicCalendar({
                   </div>
                   <div className="academic-year-card-list">
                     {monthEvents.length === 0 ? (
-                      <p className="academic-year-empty">Regular working month</p>
+                      <p className="academic-year-empty">
+                        Regular working month
+                      </p>
                     ) : (
                       monthEvents.map((e, j) => (
                         <div className="academic-year-row" key={j}>
@@ -1270,7 +1436,10 @@ export default function AcademicCalendar({
                           <span className="academic-year-title">
                             {e.title}
                             {e.type === "Tentative" && (
-                              <em className="academic-year-tbc"> (tentative)</em>
+                              <em className="academic-year-tbc">
+                                {" "}
+                                (tentative)
+                              </em>
                             )}
                           </span>
                         </div>
@@ -1284,152 +1453,276 @@ export default function AcademicCalendar({
         )}
 
         {tab === "Exams" && (
-          <div className="academic-panel">
-            <h2>CCE Examination &amp; Pre-Board Schedule</h2>
-            <p className="academic-subnote">
-              F1–F6 ({faMarksSum} marks total, 5 marks each) + Summative
-              Assessment SA ({saMarks} marks) ={" "}
-              <strong>{faMarksSum + saMarks} marks per subject</strong> · Plus
-              Pre-Board Examination for JKBOSE Board Classes (10th, 11th &amp;
-              12th).
-            </p>
-            <ExamList data={data} />
-            {data.exams.map((e, i) => {
-              const boardOnly = isBoardOnlyExam(e.name);
-              return (
-                <details key={e.name} open={showEditor && i === 0}>
-                  <summary>
+          <div className="space-y-4">
+            {/* JKBOSE Board Prep Window Card (Pre-Board + Practicals for 10th, 11th & 12th) */}
+            {(preBoardExam || practicalList.length > 0) && (
+              <div className="academic-board-card">
+                <div className="academic-board-card-head">
+                  <div className="flex items-center gap-2">
+                    <FlaskConical size={16} className="text-rose-800 shrink-0" />
+                    <h2>
+                      JKBOSE Board Prep Window — Classes 10th, 11th &amp; 12th
+                    </h2>
+                  </div>
+                  <span className="academic-board-pill">Board Classes Only</span>
+                </div>
+                <div className="academic-board-grid">
+                  {preBoardExam && (
+                    <div className="academic-board-tile" data-kind="PreBoard">
+                      <span className="academic-board-kicker">
+                        Pre-Board Written Exams
+                      </span>
+                      <strong>
+                        {range(
+                          preBoardExam.days[0],
+                          preBoardExam.days[preBoardExam.days.length - 1]
+                        )}
+                      </strong>
+                      <p>
+                        Result: <b>{dateLabel(preBoardExam.result)}</b> ·
+                        Completes cleanly before Winter Break
+                      </p>
+                    </div>
+                  )}
+                  {practicalList.map(({ a, i }) => (
+                    <div
+                      key={i}
+                      className="academic-board-tile"
+                      data-kind="Practical"
+                    >
+                      <span className="academic-board-kicker">
+                        Board Practicals Window
+                      </span>
+                      <strong>{range(a.from, a.to)}</strong>
+                      <p>
+                        Starts <b>{dateLabel(a.from)}</b> · Must finish before{" "}
+                        <b>{dateLabel(offset(a.to, 1))}</b> (ahead of JKBOSE
+                        Board Exams)
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Main CCE Schedule + Inter-Exam Gap Strip */}
+            <div className="academic-panel">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2>CCE Examination &amp; Pre-Board Schedule</h2>
+                  <p className="academic-subnote">
+                    F1–F6 ({faMarksSum} marks total, 5 marks each) + Summative
+                    Assessment SA ({saMarks} marks) ={" "}
+                    <strong>{faMarksSum + saMarks} marks per subject</strong> ·
+                    Zero confirmed holidays inside any exam window.
+                  </p>
+                </div>
+                <span className="academic-verified-badge">
+                  <ShieldCheck size={13} />
+                  <span>Clash-Free Dates</span>
+                </span>
+              </div>
+
+              {/* Inter-Exam Clear-Day Gap Strip */}
+              <div className="academic-gap-strip" aria-label="Gaps between exams">
+                {Array.from(gapMap.entries()).map(([name, info]) => (
+                  <div key={name} className="academic-gap-item">
                     <span>
-                      {e.name} ·{" "}
-                      {boardOnly
-                        ? "Classes 10th, 11th & 12th (Pre-Board)"
-                        : "Paper dates"}
+                      {info.prevName} → {name}
                     </span>
-                    <small>
-                      {range(e.days[0], e.days[e.days.length - 1])} (
-                      {boardOnly ? "Board Prep" : `${e.marks}m`})
-                    </small>
-                  </summary>
-                  {showEditor ? (
-                    <div className="academic-fields">
-                      {e.days.map((d, j) => (
-                        <DateField
-                          year={year}
-                          key={j}
-                          label={`${e.name} Paper ${j + 1}`}
-                          value={d}
-                          change={(v) =>
-                            update((s) => {
-                              s.exams[i].days[j] = v;
-                            })
-                          }
-                        />
-                      ))}
-                      <DateField
-                        year={year}
-                        label={`${e.name} Result`}
-                        value={e.result}
-                        change={(v) =>
-                          update((s) => {
-                            s.exams[i].result = v;
-                          })
-                        }
-                      />
-                      {!boardOnly && (
-                        <label>
-                          <span>{e.name} Marks</span>
-                          <input
-                            type="number"
-                            min="1"
-                            max="99"
-                            value={e.marks || ""}
-                            onChange={(ev) =>
+                    <strong>
+                      {info.days}d{info.includesSummer ? "*" : ""}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                *F2 → F3 gap includes Summer Vacation; F6 → SA provides nearly 2
+                months for full revision.
+              </p>
+
+              <ExamList data={data} />
+
+              {data.exams.map((e, i) => {
+                const boardOnly = isBoardOnlyExam(e.name);
+                return (
+                  <details key={e.name} open={showEditor && i === 0}>
+                    <summary>
+                      <span>
+                        {e.name} ·{" "}
+                        {boardOnly
+                          ? "Classes 10th, 11th & 12th (Pre-Board)"
+                          : "Paper dates"}
+                      </span>
+                      <small>
+                        {range(e.days[0], e.days[e.days.length - 1])} (
+                        {boardOnly ? "Board Prep" : `${e.marks}m`})
+                      </small>
+                    </summary>
+                    {showEditor ? (
+                      <div className="academic-fields">
+                        {e.days.map((d, j) => (
+                          <DateField
+                            year={year}
+                            key={j}
+                            label={`${e.name} Paper ${j + 1}`}
+                            value={d}
+                            change={(v) =>
                               update((s) => {
-                                s.exams[i].marks = Number(ev.target.value);
+                                s.exams[i].days[j] = v;
                               })
                             }
                           />
-                        </label>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="academic-papers">
-                      {e.days.map((d) => (
-                        <button
-                          type="button"
-                          key={d}
-                          onClick={() => {
-                            setDay(d);
-                            setTab("Month");
-                          }}
-                        >
-                          {dateLabel(d)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </details>
-              );
-            })}
+                        ))}
+                        <DateField
+                          year={year}
+                          label={`${e.name} Result`}
+                          value={e.result}
+                          change={(v) =>
+                            update((s) => {
+                              s.exams[i].result = v;
+                            })
+                          }
+                        />
+                        {!boardOnly && (
+                          <label>
+                            <span>{e.name} Marks</span>
+                            <input
+                              type="number"
+                              min="1"
+                              max="99"
+                              value={e.marks || ""}
+                              onChange={(ev) =>
+                                update((s) => {
+                                  s.exams[i].marks = Number(ev.target.value);
+                                })
+                              }
+                            />
+                          </label>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="academic-papers">
+                        {e.days.map((d) => (
+                          <button
+                            type="button"
+                            key={d}
+                            onClick={() => {
+                              setDay(d);
+                              setTab("Month");
+                            }}
+                          >
+                            {dateLabel(d)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </details>
+                );
+              })}
+            </div>
           </div>
         )}
 
         {tab === "Holidays" && (
           <div className="space-y-4">
-            {/* Special School Events & Picnic Day Card */}
-            <div className="academic-panel">
-              <div className="academic-row academic-row-head">
-                <div className="flex items-center gap-2">
-                  <Compass size={16} className="text-sky-600" />
-                  <h2>School Picnic &amp; Special Days</h2>
-                </div>
-                {showEditor && (
+            {/* Editable / Viewable School Activities: Practicals, Class-Wise PTM & Celebrations */}
+            {showEditor ? (
+              <div className="academic-panel">
+                <div className="academic-row academic-row-head">
+                  <div className="flex items-center gap-2">
+                    <Compass size={16} className="text-sky-700" />
+                    <h2>School Events, PTM &amp; Board Practicals</h2>
+                  </div>
                   <button
                     type="button"
                     className="academic-add-btn"
                     onClick={() =>
                       update((s) => {
                         if (!s.activities) s.activities = [];
-                        s.activities.push({
-                          title: "Annual School Picnic Day",
-                          date: day,
+                        s.activities.unshift({
+                          title: "School Celebration",
+                          from: day,
+                          to: day,
+                          kind: "Event",
+                          audience: "All Classes",
                           note: "",
                         });
                       })
                     }
                   >
                     <Plus size={14} />
-                    <span>Add event</span>
+                    <span>Add item</span>
                   </button>
-                )}
-              </div>
-              <p className="academic-subnote">
-                Planned during pleasant autumn weather (mild days between summer
-                and winter) so students enjoy comfortably.
-              </p>
-              {showEditor ? (
-                activityList.map(({ a, i }) => (
-                  <div key={i} className="academic-holiday mt-2">
+                </div>
+                <p className="academic-subnote">
+                  Edit Picnic Day, Celebrations, Class-wise PTM rounds, or Board
+                  Practicals window dates below. Single-day events/PTMs must fall
+                  on a working day.
+                </p>
+                {activityList.map(({ a, i }) => (
+                  <div key={i} className="academic-activity-editor mt-2">
                     <label>
-                      <span>Event title</span>
+                      <span>Title</span>
                       <input
-                        maxLength={100}
+                        maxLength={120}
                         value={a.title}
                         onChange={(ev) =>
                           changeActivity(i, { title: ev.target.value })
                         }
                       />
                     </label>
+                    <div className="academic-status">
+                      <span>Category</span>
+                      <CustomSelect
+                        ariaLabel={"Category for " + (a.title || "activity")}
+                        size="sm"
+                        value={a.kind}
+                        options={[
+                          { label: "School Event / Picnic", value: "Event" },
+                          { label: "PTM (Class-wise)", value: "PTM" },
+                          {
+                            label: "Board Practicals (10–12)",
+                            value: "Practical",
+                          },
+                        ]}
+                        onChange={(value) =>
+                          changeActivity(i, { kind: value as ActivityKind })
+                        }
+                      />
+                    </div>
                     <DateField
                       year={year}
-                      label="Date"
-                      value={a.date}
-                      change={(v) => changeActivity(i, { date: v })}
+                      label="From"
+                      value={a.from}
+                      change={(v) =>
+                        changeActivity(i, {
+                          from: v,
+                          to: a.from === a.to || a.to < v ? v : a.to,
+                        })
+                      }
                     />
+                    <DateField
+                      year={year}
+                      label="Through"
+                      value={a.to}
+                      change={(v) => changeActivity(i, { to: v })}
+                    />
+                    <label>
+                      <span>Classes / Wing</span>
+                      <input
+                        maxLength={80}
+                        value={a.audience || ""}
+                        placeholder="e.g. Nursery – Class 5th"
+                        onChange={(ev) =>
+                          changeActivity(i, { audience: ev.target.value })
+                        }
+                      />
+                    </label>
                     <label>
                       <span>Note</span>
                       <input
-                        maxLength={140}
+                        maxLength={160}
                         value={a.note || ""}
                         placeholder="Optional note"
                         onChange={(ev) =>
@@ -1450,32 +1743,116 @@ export default function AcademicCalendar({
                       <span>Remove</span>
                     </button>
                   </div>
-                ))
-              ) : activityList.length === 0 ? (
-                <p className="mt-2 text-xs text-slate-500">
-                  No special school events added yet.
-                </p>
-              ) : (
-                activityList.map(({ a, i }) => (
-                  <div className="academic-row" key={i}>
-                    <span className="academic-holiday-line">
-                      <b>{dateLabel(a.date)}</b> · {a.title}
-                      {a.note && (
-                        <small className="block text-[11px] text-slate-500">
-                          {a.note}
-                        </small>
-                      )}
+                ))}
+              </div>
+            ) : (
+              <>
+                {/* 1. School Celebrations & Annual Picnic Day */}
+                <div className="academic-panel">
+                  <div className="academic-row academic-row-head">
+                    <div className="flex items-center gap-2">
+                      <Compass size={16} className="text-sky-700" />
+                      <h2>School Celebrations &amp; Annual Picnic Day</h2>
+                    </div>
+                    <span data-kind="Event" className="academic-inline-tag">
+                      {eventList.length} Days
                     </span>
-                    <span data-kind="Activity">Picnic / Event</span>
                   </div>
-                ))
-              )}
-            </div>
+                  <p className="academic-subnote">
+                    Picnic scheduled in golden September weather right after
+                    August exams; Teachers&apos; Day, Annual &amp; Parents&apos;
+                    Day, and Children&apos;s Day clearly marked (Independence
+                    Day &amp; Republic Day flag hoisting listed in Holidays
+                    below).
+                  </p>
+                  {eventList.map(({ a, i }) => (
+                    <div className="academic-row" key={i}>
+                      <span className="academic-holiday-line">
+                        <b>{range(a.from, a.to)}</b> · {a.title}
+                        {a.note && (
+                          <small className="block text-[11px] text-slate-500">
+                            {a.note}
+                          </small>
+                        )}
+                      </span>
+                      <span data-kind="Event">
+                        {shortActivityTag(a.title, a.kind)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
 
-            {/* Holidays List */}
+                {/* 2. Class-Wise Staggered Parent-Teacher Meetings (Internal Staff Draft) */}
+                <div className="academic-panel">
+                  <div className="academic-row academic-row-head">
+                    <div className="flex items-center gap-2">
+                      <Users size={16} className="text-violet-700" />
+                      <h2>Class-Wise Parent–Teacher Meetings (PTM)</h2>
+                    </div>
+                    <span data-kind="PTM" className="academic-inline-tag">
+                      Internal Staff Only
+                    </span>
+                  </div>
+                  <p className="academic-subnote">
+                    Staggered across two consecutive days (Pre-Primary/Primary
+                    on Day 1, Middle/Senior Wing on Day 2) so parents face zero
+                    rush. Visible to Admin, Principal &amp; Teachers only (not
+                    exposed on Parent Portal).
+                  </p>
+                  {ptmList.map(({ a, i }) => (
+                    <div className="academic-row" key={i}>
+                      <span className="academic-holiday-line">
+                        <b>{range(a.from, a.to)}</b> · {a.title}
+                        {a.audience && (
+                          <em className="academic-audience-chip">
+                            {a.audience}
+                          </em>
+                        )}
+                        {a.note && (
+                          <small className="block text-[11px] text-slate-500">
+                            {a.note}
+                          </small>
+                        )}
+                      </span>
+                      <span data-kind="PTM">PTM</span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* 3. Board Practicals Window (10th, 11th & 12th) */}
+                {practicalList.length > 0 && (
+                  <div className="academic-panel">
+                    <div className="academic-row academic-row-head">
+                      <div className="flex items-center gap-2">
+                        <FlaskConical size={16} className="text-orange-700" />
+                        <h2>Board Practical Examinations Window</h2>
+                      </div>
+                      <span data-kind="Practical" className="academic-inline-tag">
+                        10th, 11th &amp; 12th
+                      </span>
+                    </div>
+                    {practicalList.map(({ a, i }) => (
+                      <div className="academic-row" key={i}>
+                        <span className="academic-holiday-line">
+                          <b>{range(a.from, a.to)}</b> · {a.title}
+                          {a.note && (
+                            <small className="block text-[11px] text-slate-500">
+                              {a.note}
+                            </small>
+                          )}
+                        </span>
+                        <span data-kind="Practical">Practicals</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* 4. School Holidays List */}
             <div className="academic-panel">
               <div className="academic-row academic-row-head">
-                <h2>School holidays</h2>
+                <h2>School Holidays</h2>
                 {showEditor && (
                   <button
                     type="button"

@@ -99,6 +99,7 @@ export default function RecordCertificateQueuePanel({
   readOnly?: boolean;
 } = {}) {
   const [items, setItems] = useState<QueueItem[]>([]);
+  const [activeSession, setActiveSession] = useState("2026-27");
   const [canDelete,allowDelete]=useState(false);
   const [serverReadOnly, setServerReadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -143,6 +144,9 @@ export default function RecordCertificateQueuePanel({
       if (res.ok) {
         const data = await res.json();
         setItems(Array.isArray(data.items) ? data.items : []);
+        if (typeof data.currentSession === "string" && data.currentSession) {
+          setActiveSession(data.currentSession);
+        }
         allowDelete(data.canDelete===true);
         setPreviewItem(old=>old && data.items.some((r:QueueItem)=>r.id===old.id)?old:null);
         setServerReadOnly(Boolean(data.readOnly));
@@ -330,7 +334,7 @@ export default function RecordCertificateQueuePanel({
                             dateOfBirth: s.dateOfBirth || "",
                             currentClass: s.className,
                             rollNumber: s.rollNumber,
-                            academicYear: s.academicYear || "2026-27",
+                            academicYear: activeSession || s.academicYear || "2026-27",
                             address: s.address || "Bawli",
                             photoData: s.photoData ?? null,
                           })

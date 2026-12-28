@@ -293,12 +293,13 @@ export async function GET(request: Request) {
     });
   }
 
-  // Fetch ALL published Award Rolls for Nursery–9th in this session (combines U1 + U2 + T1 + U3 + T2!)
+  // Fetch ALL published Award Rolls for Nursery–9th in this session (supports both legacy U1–T2 and CCE F1–F6 + SA, excluding Pre-Board)
   const allPublishedRolls = await prisma.awardRoll.findMany({
     where: {
       session: currentSession,
       isPublished: true,
       className: { in: [...HALL_OF_FAME_CLASSES] },
+      examName: { not: "Pre-Board" },
     },
   });
 

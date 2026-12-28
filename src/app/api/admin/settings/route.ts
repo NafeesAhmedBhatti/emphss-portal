@@ -176,18 +176,18 @@ export async function PATCH(request: Request) {
     invalidateAdminOverview();
     invalidateHallOfFameCache();
     revalidatePath("/");
-    revalidatePath("/hall-of-fame");
-    revalidatePath("/register");
+    revalidatePath("/student");
     revalidatePath("/admissions");
     revalidatePath("/record-office");
-    revalidatePath("/student");
     revalidatePath("/results");
     revalidatePath("/hall-of-fame");
+    revalidatePath("/register");
     revalidatePath("/login");
+    revalidatePath("/teacher/dashboard");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     revalidatePath("/admin/teachers");
     revalidatePath("/admin/settings");
-    revalidatePath("/teacher/dashboard");
 
     return privateJson({ settings: updated });
   } catch (error) {

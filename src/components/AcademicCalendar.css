@@ -313,31 +313,41 @@
   outline-offset: 1px;
 }
 
-/* Category Tokens */
+/* VIP Soothing Editorial Category Palette (Zero Eye Strain · Instantly Distinguishable) */
 .academic-calendar [data-kind="Sunday"] {
   --wash: #f1f5f9;
   --ink: #64748b;
   --key: #94a3b8;
 }
 .academic-calendar [data-kind="Exam"] {
-  --wash: #e6f4f1;
-  --ink: #0f5c57;
-  --key: #0d9488;
+  --wash: #e8f5f1;
+  --ink: #0e5a50;
+  --key: #0f766e;
 }
 .academic-calendar [data-kind="PreBoard"] {
-  --wash: #eef2ff;
-  --ink: #3730a3;
-  --key: #4f46e5;
+  --wash: #faf0f4;
+  --ink: #881337;
+  --key: #be123c;
 }
-.academic-calendar [data-kind="Activity"] {
-  --wash: #e0f2fe;
-  --ink: #0369a1;
+.academic-calendar [data-kind="Practical"] {
+  --wash: #fdf3ec;
+  --ink: #9a3412;
+  --key: #c2410c;
+}
+.academic-calendar [data-kind="Event"] {
+  --wash: #edf6fd;
+  --ink: #0c4a6e;
   --key: #0284c7;
 }
+.academic-calendar [data-kind="PTM"] {
+  --wash: #f4f0fa;
+  --ink: #5b21b6;
+  --key: #7c3aed;
+}
 .academic-calendar [data-kind="Result"] {
-  --wash: #eaf5e4;
-  --ink: #2c5e20;
-  --key: #4d8b31;
+  --wash: #ecf7ee;
+  --ink: #166534;
+  --key: #15803d;
 }
 .academic-calendar [data-kind="Session"] {
   --wash: #0f2942;
@@ -345,14 +355,14 @@
   --key: #0f2942;
 }
 .academic-calendar [data-kind="Holiday"] {
-  --wash: #fdf1e6;
-  --ink: #9a3412;
+  --wash: #fef7e6;
+  --ink: #92400e;
   --key: #d97706;
 }
 .academic-calendar [data-kind="Tentative"] {
-  --wash: #fefcf9;
-  --ink: #785a46;
-  --key: #a0826d;
+  --wash: #faf8f5;
+  --ink: #78716c;
+  --key: #a8a29e;
 }
 .academic-calendar [data-kind]:not([data-kind=""]) {
   background: var(--wash);
@@ -365,14 +375,20 @@
   background: #ffffff;
   border: 1.5px dashed var(--key);
 }
-.academic-grid button:is([data-kind="Exam"], [data-kind="PreBoard"], [data-kind="Activity"], [data-kind="Holiday"]) {
+.academic-grid button[data-kind="Exam"],
+.academic-grid button[data-kind="PreBoard"],
+.academic-grid button[data-kind="Practical"],
+.academic-grid button[data-kind="Event"],
+.academic-grid button[data-kind="PTM"],
+.academic-grid button[data-kind="Holiday"] {
   box-shadow: inset 0 -2.5px var(--key);
 }
 .academic-grid button[data-kind="Tentative"] {
   border: 1px dashed var(--key);
 }
-.academic-grid button[data-kind="Result"] :is(span, small) {
-  background: #3f7628;
+.academic-grid button[data-kind="Result"] span,
+.academic-grid button[data-kind="Result"] small {
+  background: #15803d;
   color: #ffffff;
   padding: 0 4px;
   border-radius: 4px;
@@ -551,14 +567,155 @@
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
-  background: #eef2ff;
-  color: #3730a3;
+  background: #faf0f4;
+  color: #881337;
+  border: 1px solid #fecdd3;
 }
 .academic-summary > div[data-board="true"] {
-  background: #f5f7ff;
+  background: #fdf4f7;
   margin: 0 -12px;
   padding-left: 12px;
   padding-right: 12px;
+}
+.academic-gap-chip {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e8f5f1;
+  color: #0e5a50;
+  white-space: nowrap;
+}
+.academic-verified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ecf7ee;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.academic-gap-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 7px;
+  margin-top: 12px;
+}
+.academic-gap-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 11.5px;
+}
+.academic-gap-item span {
+  color: #475569;
+  font-weight: 600;
+}
+.academic-gap-item strong {
+  color: #0e5a50;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* JKBOSE Board Prep Window Card (Pre-Board + Practicals for 10th, 11th & 12th) */
+.academic-board-card {
+  background: #ffffff;
+  border: 1px solid #f1d5df;
+  border-radius: 18px;
+  padding: 15px 16px;
+  box-shadow: 0 2px 10px rgba(136, 19, 55, 0.04);
+}
+.academic-board-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 11px;
+}
+.academic-board-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #faf0f4;
+  color: #881337;
+  border: 1px solid #f5c2d1;
+}
+.academic-board-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.academic-board-tile {
+  border-radius: 13px;
+  padding: 11px 13px;
+  border: 1px solid rgba(15, 41, 66, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.academic-board-tile[data-kind="PreBoard"] {
+  border-color: #f3c4d3;
+  box-shadow: inset 3.5px 0 0 #be123c;
+}
+.academic-board-tile[data-kind="Practical"] {
+  border-color: #f6cfb4;
+  box-shadow: inset 3.5px 0 0 #c2410c;
+}
+.academic-board-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.academic-board-tile strong {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.academic-board-tile p {
+  font-size: 11.5px;
+  color: #475569;
+  line-height: 1.4;
+}
+.academic-inline-tag {
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+.academic-audience-chip {
+  display: inline-block;
+  margin-left: 7px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f4f0fa;
+  color: #5b21b6;
+  border: 1px solid #ddd6fe;
+}
+.academic-activity-editor {
+  display: grid;
+  gap: 9px;
+  align-items: end;
+  grid-template-columns: 1.5fr 1.1fr 1fr 1fr 1.1fr 1.4fr auto;
+  padding: 11px 0;
+  border-bottom: 1px solid #eef2f6;
 }
 
 .academic-row,
@@ -687,10 +844,12 @@
 }
 
 @media (max-width: 1120px) {
-  .academic-holiday {
+  .academic-holiday,
+  .academic-activity-editor {
     grid-template-columns: 1fr 1fr;
   }
-  .academic-holiday label:first-child {
+  .academic-holiday label:first-child,
+  .academic-activity-editor label:first-child {
     grid-column: span 2;
   }
   .academic-split {
@@ -817,8 +976,20 @@
   }
   .academic-legend {
     display: grid;
-    grid-template-columns: 1fr 1fr max-content;
-    gap: 5px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 8px;
+  }
+  .academic-board-grid {
+    grid-template-columns: 1fr;
+  }
+  .academic-gap-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .academic-activity-editor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .academic-activity-editor label:first-child {
+    grid-column: 1 / -1;
   }
   .academic-legend span {
     font-size: 10.5px;
@@ -1058,11 +1229,15 @@
     letter-spacing: 0.15pt;
   }
   .academic-mini-grid [data-kind="Result"] {
-    --wash: #3f7628;
+    --wash: #15803d;
     --ink: #ffffff;
     border-radius: 45%;
   }
-  .academic-mini-grid [data-kind="Exam"] {
+  .academic-mini-grid [data-kind="Exam"],
+  .academic-mini-grid [data-kind="PreBoard"],
+  .academic-mini-grid [data-kind="Practical"],
+  .academic-mini-grid [data-kind="Event"],
+  .academic-mini-grid [data-kind="PTM"] {
     border-bottom: 0.65pt solid var(--key);
   }
   .academic-mini-grid [data-kind="Holiday"] {

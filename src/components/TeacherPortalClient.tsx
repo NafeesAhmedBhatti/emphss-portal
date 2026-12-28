@@ -3828,7 +3828,7 @@ export function TeacherPortalClient({
       )}
 
       {activeTab === "salary" && (
-        <div className="mb-20">
+        <div className="mb-6">
           <TeacherSalaryPanel
             mode="my-salary"
             previewTeacherId={activeTeacher?.id}
@@ -3837,7 +3837,7 @@ export function TeacherPortalClient({
       )}
 
       {activeTab === "payroll" && canViewSchoolPayroll && (
-        <div className="mb-20">
+        <div className="mb-6">
           <TeacherSalaryPanel
             mode="manage"
             previewRoleSummary={
@@ -3848,7 +3848,7 @@ export function TeacherPortalClient({
       )}
 
       {activeTab === "performance" && (
-        <div className="mb-20">
+        <div className="mb-6">
           <TeacherPerformanceDashboard
             mode="self"
             teacherIdFilter={activeTeacher?.id}
@@ -3857,7 +3857,7 @@ export function TeacherPortalClient({
       )}
 
       {activeTab === "staff-performance" && canViewAllStaffPerformance && (
-        <div className="mb-20">
+        <div className="mb-6">
           <TeacherPerformanceDashboard mode="manage" />
         </div>
       )}
@@ -3865,12 +3865,12 @@ export function TeacherPortalClient({
       {/* TAB: Student Attendance (Principal: Full School Command Desk; Form Teacher: 15-Sec Daily Roll Call) */}
       {activeTab === "attendance" &&
         (isPrincipalProfile ? (
-          <div className="mb-20">
+          <div className="mb-6">
             <AdminAttendanceCommandDesk />
           </div>
         ) : activeTeacher?.formTeacherClass &&
           activeTeacher.formTeacherClass !== "None" ? (
-          <div className="mb-20">
+          <div className="mb-6">
             <ClassAttendanceDesk
               initialClassName={activeTeacher.formTeacherClass}
             />
@@ -3881,7 +3881,7 @@ export function TeacherPortalClient({
       {activeTab === "discipline" &&
         activeTeacher?.formTeacherClass &&
         activeTeacher.formTeacherClass !== "None" && (
-          <div className="mb-20">
+          <div className="mb-6">
             <TeacherDisciplineDesk sessionYear={schoolSession}
               formTeacherClass={activeTeacher.formTeacherClass}
             />
@@ -3893,28 +3893,28 @@ export function TeacherPortalClient({
 
       {/* TAB: Principal Private Discipline Leaderboard & Live Voting Monitor */}
       {activeTab === "awards" && isPrincipalProfile && (
-        <div className="mb-20">
+        <div className="mb-6">
           <AdminAwardsCenterClient readOnly />
         </div>
       )}
 
       {/* TAB: Principal Live Hall of Fame View */}
       {activeTab === "hall-of-fame" && isPrincipalProfile && (
-        <div className="mb-20">
+        <div className="mb-6">
           <HallOfFameClient />
         </div>
       )}
 
       {/* TAB: Student Strength Register (Principal, Record Office, Fee Section) */}
       {activeTab === "strength" && canAccessSchoolMonitor && (
-        <div className="mb-20">
+        <div className="mb-6">
           <StudentStrengthClient />
         </div>
       )}
 
       {/* TAB: Class Homework Diary */}
       {activeTab === "homework" && (
-        <div className="mb-20">
+        <div className="mb-6">
           <TeacherHomeworkPanel
             allowedClasses={parseTeacherAllowedClasses(
               activeTeacher?.formTeacherClass,
@@ -3927,21 +3927,21 @@ export function TeacherPortalClient({
 
       {/* TAB: Weekly Tests & Form Teacher Auto-Merged Master Award Roll */}
       {activeTab === "weekly-tests" && (
-        <div className="mb-20">
+        <div className="mb-6">
           <TeacherWeeklyTestPanel />
         </div>
       )}
 
       {/* TAB: Record Office Certificate Requests (Mr. Khalid Full; Principal Read-Only) */}
       {activeTab === "certificates" && canViewCertificates && (
-        <div className="mb-20">
+        <div className="mb-6">
           <RecordCertificateQueuePanel readOnly={!isRecordProfile} />
         </div>
       )}
 
       {/* TAB: Teacher Leave & Principal Approvals */}
       {activeTab === "leave" && (
-        <div className="mb-20">
+        <div className="mb-6">
           <TeacherLeavePanel
             key={leavePanelKey}
             initialSubTab={isPrincipalProfile ? "approvals" : leaveInitialSubTab}
@@ -4469,7 +4469,7 @@ export function TeacherPortalClient({
                               dateOfBirth: s.dateOfBirth || "",
                               currentClass: s.currentClass,
                               rollNumber: s.rollNumber,
-                              academicYear: s.academicYear || "2026-27",
+                              academicYear: schoolSession || s.academicYear || "2026-27",
                               address: s.address || "",
                               photoData: s.photoData ?? null,
                             })
