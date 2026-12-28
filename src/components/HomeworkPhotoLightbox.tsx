@@ -93,22 +93,32 @@ export function HomeworkPhotoLightbox({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Bar: Title + HD Zoom Controls + Download/Close */}
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs sm:text-sm font-extrabold text-[#0F2942]">
-              {lightbox.title}
-            </p>
-            <p className="text-[11px] font-semibold text-slate-500">
-              {canStep
-                ? `Photo ${lightbox.index + 1} of ${lightbox.photos.length} · `
-                : ""}
-              {zoom > 1
-                ? `Zoom ${zoomPct}% — Scroll/drag to read clearly`
-                : "Tap image or use + to zoom HD"}
-            </p>
+        <div className="mb-2 flex flex-col gap-2 px-1 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start justify-between gap-2 min-w-0 flex-1">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs sm:text-sm font-extrabold text-[#0F2942]">
+                {lightbox.title}
+              </p>
+              <p className="text-[11px] font-semibold text-slate-500">
+                {canStep
+                  ? `Photo ${lightbox.index + 1} of ${lightbox.photos.length} · `
+                  : ""}
+                {zoom > 1
+                  ? `Zoom ${zoomPct}% — Scroll/drag to read clearly`
+                  : "Tap image or use + to zoom HD"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close viewer"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 sm:hidden"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 shrink-0">
             {/* Interactive HD Zoom Bar */}
             <div className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5">
               <button
@@ -150,38 +160,40 @@ export function HomeworkPhotoLightbox({
               )}
             </div>
 
-            {isHttpOrMedia && (
-              <a
-                href={currentUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0F2942] hover:bg-slate-50"
-                title="Open full resolution in new tab"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Full HD</span>
-              </a>
-            )}
+            <div className="flex items-center gap-1.5">
+              {isHttpOrMedia && (
+                <a
+                  href={currentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0F2942] hover:bg-slate-50"
+                  title="Open full resolution in new tab"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Full HD</span>
+                </a>
+              )}
 
-            {allowDownload && (
-              <a
-                href={currentUrl}
-                download={downloadName}
-                className="inline-flex items-center gap-1 rounded-full bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-bold text-amber-300 hover:bg-[#163B5E]"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Save</span>
-              </a>
-            )}
+              {allowDownload && (
+                <a
+                  href={currentUrl}
+                  download={downloadName}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-bold text-amber-300 hover:bg-[#163B5E]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Save</span>
+                </a>
+              )}
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close viewer"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
-            >
-              <X className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close viewer"
+                className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
 

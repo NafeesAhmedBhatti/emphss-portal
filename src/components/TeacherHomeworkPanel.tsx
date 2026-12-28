@@ -733,8 +733,8 @@ export default function TeacherHomeworkPanel({
                 key={hw.id}
                 className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[10.5px] font-extrabold text-amber-300">
                         {hw.className}
@@ -804,7 +804,7 @@ export default function TeacherHomeworkPanel({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 sm:border-t-0 sm:pt-0 shrink-0">
                     <button
                       type="button"
                       onClick={() =>
