@@ -161,39 +161,32 @@ function getCategoryPill(category: StaffPerformanceCategory): {
   };
 }
 
-function getBasisExplanation(t: TeacherPerformanceSummary): string {
-  if (
-    t.evaluationBasis === "COMBINED_WITH_PRINCIPAL" &&
-    t.academicScore !== null &&
-    t.principalRating !== null
-  ) {
-    return `Overall ${t.overallScore}% = 55% Exam Results (${t.academicScore}%) + 25% Punctuality (${t.punctualityScore}%) + 20% Principal Rating (${t.principalRating.scorePct}% • ${t.principalRating.averageStars.toFixed(1)}★)`;
-  }
-  if (t.evaluationBasis === "COMBINED" && t.academicScore !== null) {
-    return `Overall ${t.overallScore}% = 60% Published Exam Results (${t.academicScore}%) + 40% Punctuality (${t.punctualityScore}%)`;
-  }
-  if (
-    t.evaluationBasis === "PUNCTUALITY_AND_PRINCIPAL" &&
-    t.principalRating !== null
-  ) {
-    return `Overall ${t.overallScore}% = 65% Punctuality (${t.punctualityScore}%) + 35% Principal Rating (${t.principalRating.scorePct}% • ${t.principalRating.averageStars.toFixed(1)}★)`;
-  }
-  if (t.evaluationBasis === "PUNCTUALITY_AWAITING_EXAMS") {
-    return `Overall ${t.overallScore}% = Monthly Punctuality Score (Awaiting Published Exam Results & Principal Rating)`;
-  }
-  if (t.evaluationBasis === "PUNCTUALITY_ADMIN") {
-    return `Overall ${t.overallScore}% = Monthly Punctuality & Attendance Basis (Administrative / Office Role)`;
-  }
-  return `Overall ${t.overallScore}% = Monthly Punctuality & Attendance Basis (Support Staff — Drivers & Peons)`;
+function formatShortDateLabel(isoDate: string): string {
+  const m = (isoDate || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return formatDateDMY(isoDate);
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(dt);
 }
 
 function PrincipalRatingEditor({
   teacher,
+  nextTeacherName,
   onSaved,
   onCancel,
 }: {
   teacher: TeacherPerformanceSummary;
-  onSaved: () => Promise<void>;
+  nextTeacherName?: string | null;
+  onSaved: (result: {
+    teacherName: string;
+    stars: string;
+    pct: number;
+    advanceNext: boolean;
+  }) => Promise<void>;
   onCancel?: () => void;
 }) {
   const initialTuple =
@@ -208,7 +201,7 @@ function PrincipalRatingEditor({
   const [values, setValues] = useState<number[]>(
     initialTuple ? [...initialTuple] : [0, 0, 0, 0]
   );
-  const [saving, setSaving] = useState(false);
+  const [savingMode, setSavingMode] = useState<"close" | "next" | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
     text: string;
@@ -227,9 +220,10 @@ function PrincipalRatingEditor({
   const isComplete = values.every((n) => n >= 1 && n <= 5);
   const sum = values.reduce((a, b) => a + b, 0);
   const previewPct = isComplete ? Math.round((sum / 20) * 100) : 0;
-  const previewStars = isComplete ? (sum / 4).toFixed(1) : null;
+  const previewStars = isComplete ? (sum / 4).toFixed(1) : "0.0";
+  const saving = savingMode !== null;
 
-  async function handleSave() {
+  async function handleSave(advanceNext: boolean) {
     if (!isComplete) {
       setFeedback({
         type: "err",
@@ -238,7 +232,7 @@ function PrincipalRatingEditor({
       return;
     }
     if (saving) return;
-    setSaving(true);
+    setSavingMode(advanceNext ? "next" : "close");
     setFeedback(null);
     try {
       const res = await fetch("/api/teacher-performance/rating", {
@@ -260,64 +254,58 @@ function PrincipalRatingEditor({
         });
         return;
       }
-      setFeedback({
-        type: "ok",
-        text: `Rating saved for ${teacher.fullName} (★ ${previewStars} / 5 • ${previewPct}%). Teacher ID & Progress Bar updated!`,
+      await onSaved({
+        teacherName: teacher.fullName,
+        stars: previewStars,
+        pct: previewPct,
+        advanceNext,
       });
-      await onSaved();
     } catch {
       setFeedback({
         type: "err",
         text: "Network error while saving rating. Please try again.",
       });
     } finally {
-      setSaving(false);
+      setSavingMode(null);
     }
   }
 
   return (
-    <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/60 via-white to-slate-50/70 p-3.5 sm:p-4">
+    <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/50 via-white to-slate-50/70 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-            <Star className="h-4 w-4 fill-amber-400 text-amber-600" />
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] font-extrabold text-slate-500">
+            Quick Set:
           </span>
-          <div>
-            <p className="text-xs font-extrabold text-[#0F2942]">
-              {teacher.principalRating?.myValues
-                ? "Update Principal Rating"
-                : "Give Principal Rating"}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              Tap 1 (Needs Work) to 5 (Outstanding) for all 4 areas
-            </p>
-          </div>
+          {[3, 4, 5].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => {
+                setValues([preset, preset, preset, preset]);
+                if (feedback?.type === "err") setFeedback(null);
+              }}
+              className={`rounded-lg border px-2 py-1 text-[11px] font-extrabold transition ${
+                values.every((v) => v === preset)
+                  ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                  : "border-slate-200 bg-white text-[#0F2942] hover:border-amber-400 hover:bg-amber-50"
+              }`}
+            >
+              All {preset}★
+            </button>
+          ))}
         </div>
+
         {isComplete && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#0F2942] px-2.5 py-1 text-[11px] font-extrabold text-amber-300">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#0F2942] px-2.5 py-1 text-[11px] font-extrabold text-amber-300 tabular-nums">
             <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
             {previewStars} / 5 • {previewPct}%
           </span>
         )}
       </div>
 
-      {/* Live Preview Progress Bar */}
-      <div className="mt-3">
-        <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-600">
-          <span>Principal Evaluation Progress Preview</span>
-          <span className="tabular-nums text-[#0F2942]">
-            {isComplete ? `${previewPct}% (${sum}/20 pts)` : "Select all 4 areas"}
-          </span>
-        </div>
-        <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-500 transition-all duration-300"
-            style={{ width: `${isComplete ? previewPct : (values.filter((v) => v > 0).length / 4) * 20}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      {/* Compact 4-Criteria Grid */}
+      <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {PRINCIPAL_RATING_CRITERIA.map((label, idx) => (
           <div
             key={label}
@@ -328,7 +316,7 @@ function PrincipalRatingEditor({
                 {label}
               </span>
               <span className="text-[11px] font-extrabold text-amber-700 tabular-nums">
-                {values[idx] > 0 ? `${values[idx]} / 5 ★` : "Not selected"}
+                {values[idx] > 0 ? `${values[idx]} / 5 ★` : "Select"}
               </span>
             </div>
             <div className="grid grid-cols-5 gap-1.5">
@@ -361,45 +349,70 @@ function PrincipalRatingEditor({
         ))}
       </div>
 
-      <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2">
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
             disabled={saving}
-            className="inline-flex h-9.5 items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+            className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
           >
-            Close
+            Cancel
           </button>
         )}
         <button
           type="button"
-          onClick={handleSave}
+          onClick={() => void handleSave(false)}
           disabled={saving}
-          className="inline-flex h-9.5 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 shadow-xs transition hover:bg-[#163B5E] disabled:opacity-60"
+          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold transition disabled:opacity-60 ${
+            nextTeacherName
+              ? "border border-[#0F2942]/25 bg-white text-[#0F2942] hover:bg-slate-100"
+              : "bg-[#0F2942] text-amber-300 shadow-xs hover:bg-[#163B5E]"
+          }`}
         >
-          {saving ? (
+          {savingMode === "close" ? (
             <>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span>Saving Rating…</span>
+              <span>Saving…</span>
             </>
           ) : (
             <>
               <Check className="h-3.5 w-3.5" />
               <span>
                 {teacher.principalRating?.myValues
-                  ? "Update Rating"
-                  : "Save Rating"}
+                  ? "Update & Close"
+                  : "Save & Close"}
               </span>
             </>
           )}
         </button>
+
+        {nextTeacherName && (
+          <button
+            type="button"
+            onClick={() => void handleSave(true)}
+            disabled={saving}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 shadow-xs transition hover:bg-[#163B5E] disabled:opacity-60"
+          >
+            {savingMode === "next" ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Saving…</span>
+              </>
+            ) : (
+              <>
+                <span>Save &amp; Next</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       {feedback && (
         <div
           role="status"
-          className={`mt-3 flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold ${
+          className={`mt-2.5 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${
             feedback.type === "ok"
               ? "border-emerald-200 bg-emerald-50 text-emerald-800"
               : "border-rose-200 bg-rose-50 text-rose-700"
@@ -491,6 +504,7 @@ export function TeacherPerformanceDashboard({
   const [rateFilter, setRateFilter] = useState<"all" | "pending" | "rated">("all");
   const [rateSearch, setRateSearch] = useState<string>("");
   const [expandedRateTeacherId, setExpandedRateTeacherId] = useState<string | null>(null);
+  const [saveToast, setSaveToast] = useState<string>("");
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [tierFilter, setTierFilter] = useState<PerformanceTier | "all">("all");
@@ -731,11 +745,6 @@ export function TeacherPerformanceDashboard({
             <ScoreDonut score={self.overallScore} size={54} strokeWidth={5} darkBg />
           </div>
 
-          {/* Transparent 1-line Calculation Basis */}
-          <p className="mt-2.5 rounded-xl border border-white/10 bg-white/8 px-3 py-1.5 text-[11px] font-semibold text-amber-100">
-            {getBasisExplanation(self)}
-          </p>
-
           {/* Compact Month Picker Bar */}
           <div className="mt-3 flex items-center justify-between gap-2.5">
             <span className="text-[11px] font-bold tracking-wide text-slate-300 uppercase">
@@ -870,33 +879,18 @@ export function TeacherPerformanceDashboard({
 
         {/* Dedicated Principal Evaluation Card on Teacher's Own ID */}
         <div className="rounded-3xl border border-amber-200/80 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                <Star className="h-4.5 w-4.5 fill-amber-400 text-amber-500" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
               </span>
-              <div className="min-w-0">
-                <h3 className="text-sm font-extrabold text-[#0F2942]">
-                  Principal Rating
-                </h3>
-                <p className="text-[11px] leading-snug text-slate-500">
-                  {self.principalRating
-                    ? `${
-                        self.principalRating.ratedByNames.length > 0
-                          ? `By Principal ${self.principalRating.ratedByNames.join(", ")}`
-                          : "Official Principal Evaluation"
-                      }${
-                        self.principalRating.updatedAt
-                          ? ` • ${formatDateDMY(self.principalRating.updatedAt.slice(0, 10))}`
-                          : ""
-                      }`
-                    : `Session ${data.overview.currentSession}`}
-                </p>
-              </div>
+              <h3 className="truncate text-sm font-extrabold text-[#0F2942]">
+                Principal Rating
+              </h3>
             </div>
 
             {self.principalRating ? (
-              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-800 ring-1 ring-amber-200">
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-800 ring-1 ring-amber-200 tabular-nums">
                 <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
                 {self.principalRating.averageStars.toFixed(1)} / 5 ({self.principalRating.scorePct}%)
               </span>
@@ -906,6 +900,19 @@ export function TeacherPerformanceDashboard({
               </span>
             )}
           </div>
+          <p className="mt-1.5 text-[11px] font-medium text-slate-500">
+            {self.principalRating
+              ? `${
+                  self.principalRating.ratedByNames.length > 0
+                    ? `Evaluated by Principal ${self.principalRating.ratedByNames.join(", ")}`
+                    : "Official Principal Evaluation"
+                }${
+                  self.principalRating.updatedAt
+                    ? ` • ${formatShortDateLabel(self.principalRating.updatedAt.slice(0, 10))}`
+                    : ""
+                }`
+              : `Session ${data.overview.currentSession}`}
+          </p>
 
           {self.principalRating ? (
             <div className="mt-3.5 space-y-3">
@@ -1195,28 +1202,23 @@ export function TeacherPerformanceDashboard({
 
   return (
     <div className="space-y-4">
-      {/* ZONE 1: Compact Single-Row Control Header */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-4">
+      {/* ZONE 1: Clean Single-Row Control Header (Zero Orphan Mobile Buttons!) */}
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-              Staff Performance &amp; Rating • {formatMonthLabel(data.billingMonth)}
-            </h2>
-            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700">
-              Results + Punctuality + Principal Rating
-            </span>
-          </div>
+          <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+            Staff Performance &amp; Rating
+          </h2>
           <p className="mt-0.5 text-[11px] text-slate-500">
-            {overview.teachingStaffCount} Teaching • {overview.adminStaffCount} Admin/Office •{" "}
+            {overview.teachingStaffCount} Teaching • {overview.adminStaffCount} Office •{" "}
             {overview.supportStaffCount} Support •{" "}
             <strong className="text-amber-700">
-              {overview.ratedByPrincipalCount}/{overview.rateableStaffCount} Rated by Principal
+              {overview.ratedByPrincipalCount}/{overview.rateableStaffCount} Rated
             </strong>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="w-40 sm:w-44">
+        <div className="flex items-center gap-1.5">
+          <div className="min-w-0 flex-1 sm:w-44 sm:flex-initial">
             <CustomSelect
               value={selectedMonth || data.billingMonth}
               onChange={setSelectedMonth}
@@ -1228,7 +1230,7 @@ export function TeacherPerformanceDashboard({
           <button
             type="button"
             onClick={() => setShowFormula((v) => !v)}
-            className={`inline-flex h-9 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold transition ${
+            className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold transition ${
               showFormula
                 ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
                 : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
@@ -1236,14 +1238,15 @@ export function TeacherPerformanceDashboard({
             title="See exact scoring formula"
           >
             <HelpCircle className="h-3.5 w-3.5" />
-            <span>Formula</span>
+            <span className="hidden xs:inline sm:inline">Formula</span>
           </button>
           <button
             type="button"
             onClick={() => fetchPerformance(selectedMonth || undefined)}
             disabled={loading}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-[#0F2942] transition hover:bg-slate-100 disabled:opacity-50"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-[#0F2942] transition hover:bg-slate-100 disabled:opacity-50"
             title="Refresh staff performance"
+            aria-label="Refresh staff performance"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             <span className="hidden sm:inline">Refresh</span>
@@ -1251,35 +1254,35 @@ export function TeacherPerformanceDashboard({
         </div>
       </div>
 
-      {/* Prominent 2-Tab Mode Switcher: Performance Overview vs 1-Tap Principal Rate Teachers Desk */}
+      {/* Clean Single-Line 2-Tab Mode Switcher (Never Wraps on 360px Mobile!) */}
       <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs">
         <button
           type="button"
           onClick={() => setManageView("overview")}
-          className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${
+          className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition ${
             manageView === "overview"
               ? "bg-[#0F2942] text-white shadow-xs"
               : "text-slate-600 hover:bg-slate-100 hover:text-[#0F2942]"
           }`}
         >
           <TrendingUp
-            className={`h-4 w-4 shrink-0 ${
+            className={`h-3.5 w-3.5 shrink-0 ${
               manageView === "overview" ? "text-amber-300" : "text-slate-400"
             }`}
           />
-          <span>Performance Overview</span>
+          <span>Overview</span>
         </button>
         <button
           type="button"
           onClick={() => setManageView("rate")}
-          className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${
+          className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2.5 text-xs font-extrabold transition ${
             manageView === "rate"
               ? "bg-[#0F2942] text-amber-300 shadow-xs"
               : "bg-amber-50/70 text-[#0F2942] hover:bg-amber-100/70"
           }`}
         >
           <Star
-            className={`h-4 w-4 shrink-0 ${
+            className={`h-3.5 w-3.5 shrink-0 ${
               manageView === "rate"
                 ? "fill-amber-300 text-amber-300"
                 : "fill-amber-400 text-amber-500"
@@ -1287,7 +1290,7 @@ export function TeacherPerformanceDashboard({
           />
           <span>Rate Teachers</span>
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
+            className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
               manageView === "rate"
                 ? "bg-amber-400 text-[#0F2942]"
                 : "bg-[#0F2942] text-amber-300"
@@ -1347,65 +1350,80 @@ export function TeacherPerformanceDashboard({
 
       {/* DEDICATED 1-TAP PRINCIPAL RATE TEACHERS DESK */}
       {manageView === "rate" && (
-        <div className="space-y-3.5">
-          {/* Progress Summary Card */}
-          <div className="rounded-3xl bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-4 text-white shadow-sm sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
-                  <Star className="h-3 w-3 fill-amber-300" />
-                  Principal Teacher Evaluation • {overview.currentSession}
-                </span>
-                <h3 className="font-heading mt-1.5 text-base font-extrabold text-white sm:text-lg">
-                  Rate Staff Performance
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-300">
-                  Tap any teacher below to give or update their 1–5 rating. Saved ratings appear immediately on the Teacher&apos;s ID &amp; Progress Bar.
+        <div className="space-y-3">
+          {/* Sleek Compact Progress Strip (So Teachers Are Visible Immediately on Mobile!) */}
+          <div className="rounded-2xl bg-gradient-to-r from-[#0F2942] via-[#133454] to-[#0B2034] p-3.5 text-white shadow-sm sm:p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
+                  Principal Rating • {overview.currentSession}
                 </p>
-              </div>
-              <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 text-right">
-                <p className="text-[10px] font-bold tracking-wider text-amber-200 uppercase">
-                  Completion
-                </p>
-                <p className="font-heading text-xl font-black text-white tabular-nums">
-                  {overview.ratedByPrincipalCount} / {overview.rateableStaffCount}
-                </p>
-                <p className="text-[10.5px] font-semibold text-emerald-300">
+                <p className="mt-0.5 text-xs font-bold text-slate-200 sm:text-[13px]">
+                  {overview.ratedByPrincipalCount} of {overview.rateableStaffCount} Staff Rated
                   {overview.avgPrincipalStars !== null
-                    ? `Avg ★ ${overview.avgPrincipalStars.toFixed(1)} / 5 (${overview.avgPrincipalRatingPct}%)`
-                    : "Start rating below"}
+                    ? ` • Avg ★ ${overview.avgPrincipalStars.toFixed(1)}/5`
+                    : ""}
                 </p>
               </div>
+              <span className="shrink-0 whitespace-nowrap rounded-xl bg-white/12 px-2.5 py-1 font-heading text-sm font-black text-amber-300 tabular-nums">
+                {overview.rateableStaffCount > 0
+                  ? Math.round(
+                      (overview.ratedByPrincipalCount /
+                        overview.rateableStaffCount) *
+                        100
+                    )
+                  : 0}
+                %
+              </span>
             </div>
 
-            <div className="mt-3.5">
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/15">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-500"
-                  style={{
-                    width: `${
-                      overview.rateableStaffCount > 0
-                        ? Math.round(
-                            (overview.ratedByPrincipalCount /
-                              overview.rateableStaffCount) *
-                              100
-                          )
-                        : 0
-                    }%`,
-                  }}
-                />
-              </div>
+            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-500"
+                style={{
+                  width: `${
+                    overview.rateableStaffCount > 0
+                      ? Math.round(
+                          (overview.ratedByPrincipalCount /
+                            overview.rateableStaffCount) *
+                            100
+                        )
+                      : 0
+                  }%`,
+                }}
+              />
             </div>
 
             {!data.canRateTeachers && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-400/15 px-3 py-2 text-xs font-semibold text-amber-100">
-                <AlertCircle className="h-4 w-4 shrink-0 text-amber-300" />
+              <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-400/15 px-3 py-1.5 text-[11px] font-semibold text-amber-100">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                 <span>
-                  Viewing in Admin Preview Mode. Sign in directly with the Principal&apos;s Teacher ID to submit or edit ratings.
+                  Admin Preview Mode — sign in with Principal&apos;s Teacher ID to edit ratings.
                 </span>
               </div>
             )}
           </div>
+
+          {/* Instant Auto-Close Save Confirmation Toast */}
+          {saveToast && (
+            <div
+              role="status"
+              className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-extrabold text-emerald-800 shadow-2xs"
+            >
+              <span className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>{saveToast}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setSaveToast("")}
+                className="rounded-lg p-0.5 text-emerald-700 hover:bg-emerald-100"
+                aria-label="Dismiss notification"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           {/* Filter Pills + Quick Search */}
           <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
@@ -1479,11 +1497,24 @@ export function TeacherPerformanceDashboard({
             </div>
           ) : (
             <div className="space-y-2.5">
-              {rateableTeachers.map((t) => {
+              {rateableTeachers.map((t, rowIdx) => {
                 const isExpanded = expandedRateTeacherId === t.teacherId;
+                const nextPending =
+                  rateableTeachers.find(
+                    (cand, i) => i > rowIdx && cand.principalRating === null
+                  ) ??
+                  rateableTeachers.find(
+                    (cand) =>
+                      cand.teacherId !== t.teacherId &&
+                      cand.principalRating === null
+                  ) ??
+                  rateableTeachers[rowIdx + 1] ??
+                  null;
+
                 return (
                   <div
                     key={t.teacherId}
+                    id={`rate-card-${t.teacherId}`}
                     className={`overflow-hidden rounded-2xl border bg-white shadow-2xs transition ${
                       isExpanded
                         ? "border-[#0F2942]/40 ring-2 ring-[#0F2942]/10"
@@ -1590,11 +1621,29 @@ export function TeacherPerformanceDashboard({
                     </div>
 
                     {isExpanded && data.canRateTeachers && (
-                      <div className="border-t border-slate-100 bg-slate-50/50 p-3.5 sm:p-4">
+                      <div className="border-t border-slate-100 bg-slate-50/50 p-3 sm:p-4">
                         <PrincipalRatingEditor
                           teacher={t}
-                          onSaved={async () => {
-                            await fetchPerformance(selectedMonth || undefined);
+                          nextTeacherName={nextPending?.fullName ?? null}
+                          onSaved={async ({ teacherName, stars, pct, advanceNext }) => {
+                            setSaveToast(
+                              `Saved ${teacherName} — ★ ${stars} / 5 (${pct}%). Progress bar updated!`
+                            );
+                            if (advanceNext && nextPending) {
+                              setExpandedRateTeacherId(nextPending.teacherId);
+                              await fetchPerformance(selectedMonth || undefined);
+                              window.setTimeout(() => {
+                                document
+                                  .getElementById(`rate-card-${nextPending.teacherId}`)
+                                  ?.scrollIntoView({
+                                    behavior: "smooth",
+                                    block: "center",
+                                  });
+                              }, 120);
+                            } else {
+                              setExpandedRateTeacherId(null);
+                              await fetchPerformance(selectedMonth || undefined);
+                            }
                           }}
                           onCancel={() => setExpandedRateTeacherId(null)}
                         />
@@ -2192,26 +2241,21 @@ export function TeacherPerformanceDashboard({
               </button>
             </div>
 
-            <div className="space-y-5 p-5">
-              {/* Transparent Formula Banner */}
-              <div className="rounded-2xl border border-[#0F2942]/15 bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-[#0F2942]">
-                {getBasisExplanation(inspectedTeacher)}
-              </div>
-
+            <div className="space-y-5 p-4 sm:p-5">
               {/* Pillar 0: Principal Evaluation Rating + Direct 1-Tap Editor for Principal */}
               {(inspectedTeacher.principalRating || inspectedTeacher.canBeRatedByPrincipal) && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <h4 className="flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-[#0F2942] uppercase">
-                      <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
-                      Principal Evaluation Rating
+                      <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-500" />
+                      <span>Principal Rating</span>
                     </h4>
                     {inspectedTeacher.principalRating ? (
-                      <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-800">
+                      <span className="shrink-0 whitespace-nowrap rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-800 ring-1 ring-amber-200 tabular-nums">
                         ★ {inspectedTeacher.principalRating.averageStars.toFixed(1)} / 5 ({inspectedTeacher.principalRating.scorePct}%)
                       </span>
                     ) : (
-                      <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">
+                      <span className="shrink-0 whitespace-nowrap rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">
                         Pending Rating
                       </span>
                     )}
@@ -2248,7 +2292,11 @@ export function TeacherPerformanceDashboard({
                   {data.canRateTeachers && inspectedTeacher.canBeRatedByPrincipal && (
                     <PrincipalRatingEditor
                       teacher={inspectedTeacher}
-                      onSaved={async () => {
+                      onSaved={async ({ teacherName, stars, pct }) => {
+                        setSaveToast(
+                          `Saved ${teacherName} — ★ ${stars} / 5 (${pct}%). Progress bar updated!`
+                        );
+                        setInspectedTeacher(null);
                         await fetchPerformance(selectedMonth || undefined);
                       }}
                     />

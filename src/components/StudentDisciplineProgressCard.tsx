@@ -48,7 +48,9 @@ export function StudentDisciplineProgressCard({
       ? `&referenceId=${encodeURIComponent(referenceId)}`
       : "";
     const headers: Record<string, string> = {};
-    if (typeof window !== "undefined") {
+    // Only send student device token when viewing student's own portal (no explicit referenceId).
+    // When staff/Principal inspects a student by referenceId, rely on staff session cookie cleanly!
+    if (!referenceId && typeof window !== "undefined") {
       try {
         const tok = window.localStorage.getItem("emphss_student_token");
         if (tok) headers["x-emphss-student-token"] = tok;
@@ -72,7 +74,14 @@ export function StudentDisciplineProgressCard({
     };
   }, [referenceId,sessionYear]);
 
-  if (!loaded) return null;
+  if (!loaded) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+        <div className="h-4 w-44 animate-pulse rounded bg-slate-200" />
+        <div className="mt-2.5 h-2.5 w-full animate-pulse rounded-full bg-slate-200" />
+      </div>
+    );
+  }
 
   if (!summary || !summary.hasRatings) {
     return (

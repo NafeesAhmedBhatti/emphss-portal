@@ -34,15 +34,13 @@ export async function GET(request: Request) {
     const refParam = (searchParams.get("referenceId") || "").trim();
 
     let studentId: string | null = null;
-    if (stuSession?.studentId) {
-      // Logged-in student ALWAYS sees ONLY their own assessment (refParam ignored for students!)
-      studentId = stuSession.studentId;
-    } else if (
+    if (
       refParam &&
       staffSession &&
       (staffSession.role === "admin" || staffSession.role === "teacher")
     ) {
-      // Staff inspecting Student 360° drawer
+      // Staff / Principal / Admin inspecting a student's Progress Bar or 360° drawer
+      // MUST resolve refParam first even if a stale student token exists on the same browser!
       const stu = await prisma.student.findUnique({
         where: { referenceId: refParam },
         select: { id: true, currentClass: true },
@@ -62,6 +60,9 @@ export async function GET(request: Request) {
           }
         }
       }
+    } else if (stuSession?.studentId) {
+      // Logged-in student ALWAYS sees ONLY their own assessment (refParam ignored for students!)
+      studentId = stuSession.studentId;
     }
 
     if (!studentId) {
@@ -359,6 +360,13 @@ export async function GET(request: Request) {
       admittedAt: s.createdAt,
     }));
 
+    const ratingsByStudent = new Map<string, typeof ratings>();
+    for (const r of ratings) {
+      const arr = ratingsByStudent.get(r.studentId) || [];
+      arr.push(r);
+      ratingsByStudent.set(r.studentId, arr);
+    }
+
     const classGroups = computeClassTop3ByTrack(cleanStudents, ratings, track, {
       session: monthFilter === "ALL" ? activeSession : undefined,
       officialMonthsByClass:
@@ -377,11 +385,54 @@ export async function GET(request: Request) {
           ? Math.round((grp.ratedStudents / grp.totalStudents) * 100)
           : 0;
 
+      const classStudents = cleanStudents
+        .filter((s) => s.currentClass === grp.className)
+        .map((s) => {
+          const sRows = ratingsByStudent.get(s.id) || [];
+          const sum = computeDisciplineSummary(sRows);
+          return {
+            studentId: s.id,
+            referenceId: s.referenceId,
+            studentName: s.studentName,
+            fatherName: s.fatherName,
+            rollNumber: s.rollNumber,
+            hasRatings: sum.hasRatings,
+            disciplinePct: sum.pct,
+            uniformPct: sum.uniformPct,
+            behaviorPct: sum.behaviorPct,
+            disciplinePillarPct: sum.disciplinePct,
+            regularityPct: sum.regularityPct,
+            monthsRated: sum.monthsRated,
+            badge: sum.badge,
+            latestNote: sum.latestNote,
+          };
+        })
+        .sort((a, b) => {
+          if (Number(b.hasRatings) !== Number(a.hasRatings)) {
+            return Number(b.hasRatings) - Number(a.hasRatings);
+          }
+          if (b.disciplinePct !== a.disciplinePct) {
+            return b.disciplinePct - a.disciplinePct;
+          }
+          return a.rollNumber - b.rollNumber;
+        });
+
+      const ratedOnly = classStudents.filter((s) => s.hasRatings);
+      const classAvgPct =
+        ratedOnly.length > 0
+          ? Math.round(
+              ratedOnly.reduce((acc, s) => acc + s.disciplinePct, 0) /
+                ratedOnly.length
+            )
+          : null;
+
       return {
         ...grp,
         lockedRatingsCount: classLockedCount,
         isMonthLocked: isFilteredMonthLocked,
         completionPct,
+        classAvgPct,
+        students: classStudents,
         top3: grp.top3.map((item) => ({
           ...item,
           academicPct:

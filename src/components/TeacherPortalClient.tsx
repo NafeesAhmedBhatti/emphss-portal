@@ -4704,10 +4704,7 @@ export function TeacherPortalClient({
             key={leavePanelKey}
             initialSubTab={isPrincipalProfile ? "approvals" : leaveInitialSubTab}
             mode="teacher"
-            forceHideApprovals={
-              (activeTeacher?.roleSummary || "").trim().toLowerCase() !==
-              "principal"
-            }
+            forceHideApprovals={!isPrincipalProfile}
             onPendingCountChange={setPendingLeavesCount}
           />
         </div>

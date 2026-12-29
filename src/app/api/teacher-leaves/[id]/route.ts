@@ -1,4 +1,4 @@
-import { getAuthorizedTeacher } from "@/lib/teacher-authz";
+import { getAuthorizedTeacher, isPrincipalRole } from "@/lib/teacher-authz";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -6,11 +6,6 @@ import { verifySameOrigin } from "@/lib/http";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export const dynamic = "force-dynamic";
-
-function isPrincipalRole(roleSummary?: string | null): boolean {
-  const role = (roleSummary || "").trim().toLowerCase();
-  return role === "principal";
-}
 
 export async function PATCH(
   request: Request,

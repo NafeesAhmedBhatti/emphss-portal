@@ -1,4 +1,8 @@
-import { getAuthorizedTeacher, isRecordSectionRole } from "@/lib/teacher-authz";
+import {
+  getAuthorizedTeacher,
+  isPrincipalRole,
+  isRecordSectionRole,
+} from "@/lib/teacher-authz";
 import { isValidIsoDate } from "@/lib/attendance";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -7,11 +11,6 @@ import { verifySameOrigin } from "@/lib/http";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export const dynamic = "force-dynamic";
-
-function isPrincipalRole(roleSummary?: string | null): boolean {
-  const role = (roleSummary || "").trim().toLowerCase();
-  return role === "principal";
-}
 
 function sortLeaves<T extends { status: string; createdAt: Date }>(items: T[]): T[] {
   return [...items].sort((a, b) => {

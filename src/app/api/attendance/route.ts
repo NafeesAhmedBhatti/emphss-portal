@@ -83,30 +83,7 @@ export async function GET(request: Request) {
       createdAt: Date;
     } | null = null;
 
-    if (stuSession?.studentId) {
-      if (!settings.attendanceOpen || activeSession<firstFullSession) {
-        return privateJson({
-          attendanceOpen: false,
-          student: null,
-          monthKey,
-          availableMonths: [],
-          days: [],
-          monthSummary: computeStudentAttendanceSummary([]),
-          sessionSummary: computeStudentAttendanceSummary([]),
-        });
-      }
-      studentRow = await prisma.student.findUnique({
-        where: { id: stuSession.studentId },
-        select: {
-          id: true,
-          referenceId: true,
-          studentName: true,
-          currentClass: true,
-          rollNumber: true,
-          createdAt: true,
-        },
-      });
-    } else if (
+    if (
       staffSession &&
       (staffSession.role === "admin" || staffSession.role === "teacher") &&
       (stuIdParam || refParam)
@@ -135,6 +112,29 @@ export async function GET(request: Request) {
           }
         }
       }
+    } else if (stuSession?.studentId) {
+      if (!settings.attendanceOpen || activeSession<firstFullSession) {
+        return privateJson({
+          attendanceOpen: false,
+          student: null,
+          monthKey,
+          availableMonths: [],
+          days: [],
+          monthSummary: computeStudentAttendanceSummary([]),
+          sessionSummary: computeStudentAttendanceSummary([]),
+        });
+      }
+      studentRow = await prisma.student.findUnique({
+        where: { id: stuSession.studentId },
+        select: {
+          id: true,
+          referenceId: true,
+          studentName: true,
+          currentClass: true,
+          rollNumber: true,
+          createdAt: true,
+        },
+      });
     }
 
     if (!studentRow) {

@@ -332,3 +332,25 @@ test("launch student shortlist only takes December and January conduct",()=>{
  assert.equal(group.top3[0].monthsRated,2);
  assert.equal(group.top3[0].preciseDisciplinePct,100)
 });
+
+test("December-only ratings in 2026-27 immediately qualify for Principal Class Progress without waiting for future January 2027", () => {
+ const students = [
+  { id: "s1", referenceId: "EMPHSS-001", studentName: "Amina", fatherName: "F1", currentClass: "4th", rollNumber: 1, photoData: null },
+  { id: "s2", referenceId: "EMPHSS-002", studentName: "Bilal", fatherName: "F2", currentClass: "4th", rollNumber: 2, photoData: null },
+ ];
+ const decRatings = [
+  { studentId: "s1", className: "4th", monthKey: "2026-12", uniform: 5, behavior: 5, discipline: 5, regularity: 5, totalScore: 20 },
+  { studentId: "s2", className: "4th", monthKey: "2026-12", uniform: 4, behavior: 4, discipline: 4, regularity: 4, totalScore: 16 },
+ ];
+ const group = computeClassTop3ByTrack(students, decRatings, "MIDDLE_4_10", {
+  session: "2026-27",
+  officialMonthsByClass: new Map([["4th", ["2026-12"]]]),
+ }).find((g) => g.className === "4th");
+ assert.ok(group);
+ assert.equal(group.ratedStudents, 2);
+ assert.equal(group.top3.length, 2);
+ assert.equal(group.top3[0].studentId, "s1");
+ assert.equal(group.top3[0].disciplinePct, 100);
+ assert.equal(group.top3[1].studentId, "s2");
+ assert.equal(group.top3[1].disciplinePct, 80);
+});

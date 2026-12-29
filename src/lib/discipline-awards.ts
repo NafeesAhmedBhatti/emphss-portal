@@ -495,24 +495,34 @@ export function computeClassTop3ByTrack(
     // Determine official assessment calendar months for this class:
     // Use provided officialMonthsByClass if present; otherwise count months where >= 50% of active students were rated
     // (fallback to all rated months if a class only has partial ratings so teachers still see preview).
+    // IMPORTANT: When a session window like 2026-27 (Dec + Jan) is configured, never count future unrated
+    // months against students before that month has any ratings or locks (e.g. during December, only Dec counts!).
     let officialMonths: string[] = [];
-    const provided = windowMonths ?? options?.officialMonthsByClass?.get(cls);
+    const mMap = byClassMonth.get(cls);
+    const explicitOfficial = options?.officialMonthsByClass?.get(cls);
+    const provided = windowMonths
+      ? (() => {
+          const activeInWindow = windowMonths.filter(
+            (m) =>
+              Boolean(mMap?.has(m)) ||
+              Boolean(explicitOfficial?.includes(m))
+          );
+          return activeInWindow.length > 0 ? activeInWindow : windowMonths;
+        })()
+      : explicitOfficial;
     if (provided && provided.length > 0) {
       officialMonths = Array.from(new Set(provided)).sort();
-    } else {
-      const mMap = byClassMonth.get(cls);
-      if (mMap) {
-        const minClassCoverage = Math.max(1, Math.ceil(classStudents.length * 0.5));
-        const validMonths: string[] = [];
-        const allClassMonths: string[] = [];
-        for (const [mKey, set] of mMap.entries()) {
-          allClassMonths.push(mKey);
-          if (set.size >= minClassCoverage) {
-            validMonths.push(mKey);
-          }
+    } else if (mMap) {
+      const minClassCoverage = Math.max(1, Math.ceil(classStudents.length * 0.5));
+      const validMonths: string[] = [];
+      const allClassMonths: string[] = [];
+      for (const [mKey, set] of mMap.entries()) {
+        allClassMonths.push(mKey);
+        if (set.size >= minClassCoverage) {
+          validMonths.push(mKey);
         }
-        officialMonths = (validMonths.length > 0 ? validMonths : allClassMonths).sort();
       }
+      officialMonths = (validMonths.length > 0 ? validMonths : allClassMonths).sort();
     }
 
     const scored = classStudents
