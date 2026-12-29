@@ -1289,42 +1289,42 @@ export function AdminSettingsClient({
                   </button>
                 </div>
 
-                {/* 9. 10th -> 11th Stream & Subject Self-Update Toggle */}
-                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50/40 px-3.5 py-3 sm:col-span-2">
+                {/* 9. Hall of Fame Annual School Toppers (Nursery - 9th Combined Overall Marks) */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-200/90 bg-amber-50/45 px-3.5 py-3">
                   <div className="flex min-w-0 items-start gap-2.5">
-                    {streamUpgradeOpen ? (
+                    {hallOfFameToppersOpen ? (
                       <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                     ) : (
-                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                     )}
                     <div className="min-w-0">
                       <p className="text-xs font-extrabold text-[#0F2942]">
-                        10th → 11th Stream &amp; Subject Self-Update
+                        Hall of Fame — Annual School Toppers (Nursery–9th)
                       </p>
                       <p className="text-[10.5px] leading-snug text-slate-600">
-                        Opening sends an instant alert to Class 10th students to choose Medical, Non-Medical, Combined or Arts from their existing ID (Admin approves before promoting).
+                        Publishes combined overall annual marks (U1+U2+T1+U3+T2) Top 3 School &amp; Class Toppers on the public Hall of Fame.
                       </p>
                       <p
                         className={`mt-0.5 text-[10.5px] font-extrabold ${
-                          streamUpgradeOpen ? "text-emerald-700" : "text-rose-700"
+                          hallOfFameToppersOpen ? "text-emerald-700" : "text-amber-800"
                         }`}
                       >
-                        {streamUpgradeOpen ? "OPEN (Class 10th Notified)" : "CLOSED"}
+                        {hallOfFameToppersOpen ? "PUBLISHED LIVE" : "HIDDEN (DRAFT)"}
                       </p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    disabled={togglingStreamUpgrade}
-                    onClick={handleToggleStreamUpgrade}
+                    disabled={togglingHallOfFameToppers}
+                    onClick={handleToggleHallOfFameToppers}
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                      streamUpgradeOpen
+                      hallOfFameToppersOpen
                         ? "bg-rose-600 hover:bg-rose-700"
                         : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
-                    {togglingStreamUpgrade && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    {streamUpgradeOpen ? "Close" : "Open"}
+                    {togglingHallOfFameToppers && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {hallOfFameToppersOpen ? "Hide" : "Publish"}
                   </button>
                 </div>
 
@@ -1406,42 +1406,42 @@ export function AdminSettingsClient({
                   </button>
                 </div>
 
-                {/* 12. Hall of Fame Annual School Toppers (Nursery - 9th Combined Overall Marks) */}
-                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-200/90 bg-amber-50/45 px-3.5 py-3">
+                {/* 12. 10th -> 11th Stream & Subject Self-Update Toggle (Full-Width Highlight) */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50/40 px-3.5 py-3 sm:col-span-2">
                   <div className="flex min-w-0 items-start gap-2.5">
-                    {hallOfFameToppersOpen ? (
+                    {streamUpgradeOpen ? (
                       <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                     ) : (
-                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                     )}
                     <div className="min-w-0">
                       <p className="text-xs font-extrabold text-[#0F2942]">
-                        Hall of Fame — Annual School Toppers (Nursery–9th)
+                        10th → 11th Stream &amp; Subject Self-Update
                       </p>
                       <p className="text-[10.5px] leading-snug text-slate-600">
-                        Publishes combined overall annual marks (U1+U2+T1+U3+T2) Top 3 School &amp; Class Toppers on the public Hall of Fame.
+                        Opening sends an instant alert to Class 10th students to choose Medical, Non-Medical, Combined or Arts from their existing ID (Admin approves before promoting).
                       </p>
                       <p
                         className={`mt-0.5 text-[10.5px] font-extrabold ${
-                          hallOfFameToppersOpen ? "text-emerald-700" : "text-amber-800"
+                          streamUpgradeOpen ? "text-emerald-700" : "text-rose-700"
                         }`}
                       >
-                        {hallOfFameToppersOpen ? "PUBLISHED LIVE" : "HIDDEN (DRAFT)"}
+                        {streamUpgradeOpen ? "OPEN (Class 10th Notified)" : "CLOSED"}
                       </p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    disabled={togglingHallOfFameToppers}
-                    onClick={handleToggleHallOfFameToppers}
+                    disabled={togglingStreamUpgrade}
+                    onClick={handleToggleStreamUpgrade}
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                      hallOfFameToppersOpen
+                      streamUpgradeOpen
                         ? "bg-rose-600 hover:bg-rose-700"
                         : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
-                    {togglingHallOfFameToppers && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    {hallOfFameToppersOpen ? "Hide" : "Publish"}
+                    {togglingStreamUpgrade && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {streamUpgradeOpen ? "Close" : "Open"}
                   </button>
                 </div>
               </div>
