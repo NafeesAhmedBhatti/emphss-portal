@@ -2677,80 +2677,84 @@ export function TeacherPortalClient({
       </header>
 
       <div className="w-full flex-1 px-4 py-5 sm:px-6">
-        {/* Personalized Animated Faculty / Principal Welcome Hero Banner — Strictly on Teacher Main Page (Profile Tab) Only */}
+        {/* Clean Royal Faculty / Principal Hero Banner — Strictly on Dashboard Home Tab */}
         {activeTab === "profile" && activeTeacher && !editingId && !creatingNew && (
-          <div className="no-print relative mx-auto mb-5 max-w-5xl overflow-hidden rounded-[26px] p-[2.5px] shadow-xl">
-            {/* Continuous 360-degree colorful rotating border aura */}
-            <div
-              aria-hidden="true"
-              className="emphss-ring-spin-slow pointer-events-none absolute -inset-[130%] bg-[conic-gradient(from_0deg,#f59e0b_0deg,#10b981_75deg,#38bdf8_155deg,#a855f7_235deg,#ec4899_295deg,#fbbf24_360deg)] opacity-90"
-            />
-
+          <div className="no-print mx-auto mb-5 max-w-5xl">
             {(() => {
               const isPrin =
                 /\bprincipal\b/i.test(activeTeacher.roleSummary || "") &&
                 !/\bvice\s*principal\b/i.test(activeTeacher.roleSummary || "");
+              const heroHasFormClass =
+                Boolean(activeTeacher.formTeacherClass) &&
+                activeTeacher.formTeacherClass !== "None";
+              const heroFormClass = heroHasFormClass
+                ? activeTeacher.formTeacherClass!.trim()
+                : "";
+              const heroFormCount = heroFormClass
+                ? students.filter((s) => s.currentClass.trim() === heroFormClass)
+                    .length
+                : 0;
+              const heroFormattedClass = heroFormClass
+                ? /^(Nursery|LKG|UKG|\d+(st|nd|rd|th))\b/i.test(heroFormClass)
+                  ? `Class ${heroFormClass}`
+                  : heroFormClass
+                : "";
+
               return (
                 <div
                   key={activeTeacher.id}
-                  className={`relative overflow-hidden rounded-[23.5px] p-4 text-white sm:p-6 ${
-                    isPrin
-                      ? "bg-gradient-to-br from-[#061423] via-[#0F2942] to-[#3B2806]"
-                      : "bg-gradient-to-br from-[#071829] via-[#0F2942] to-[#163B5E]"
-                  }`}
+                  className="relative overflow-hidden rounded-3xl border border-[#0F2942]/15 bg-gradient-to-br from-[#0B2034] via-[#0F2942] to-[#153657] text-white shadow-md"
                 >
-                  {/* Floating animated ambient orbs & twinkling stars */}
-                  <div className="emphss-float pointer-events-none absolute -top-16 -right-12 h-48 w-48 rounded-full bg-amber-400/20 blur-2xl" />
-                  <div className="emphss-float-delayed pointer-events-none absolute -bottom-16 -left-12 h-48 w-48 rounded-full bg-sky-400/20 blur-2xl" />
-                  <div className="emphss-twinkle pointer-events-none absolute top-5 right-1/4 h-2 w-2 rounded-full bg-amber-300/80 shadow-[0_0_10px_#fbbf24]" />
-                  <div className="emphss-twinkle pointer-events-none absolute bottom-6 left-1/3 h-2 w-2 rounded-full bg-emerald-300/75 shadow-[0_0_10px_#34d399]" />
+                  {/* Subtle Royal Gold top hairline */}
+                  <div
+                    aria-hidden="true"
+                    className="h-1 w-full bg-gradient-to-r from-amber-400/20 via-amber-400 to-amber-400/20"
+                  />
 
-                  <div className="emphss-rise relative z-10 flex flex-col justify-between gap-3.5 lg:flex-row lg:items-center">
-                    <div className="min-w-0 flex-1 space-y-2.5">
-                      {/* Row 1: Photo + Clean Separate Badges + Animated Welcome Name (Zero Empty Gap Below Photo!) */}
-                      <div className="flex items-center gap-3.5 sm:gap-4">
+                  <div className="p-4 sm:p-6">
+                    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                      {/* Identity Block: Portrait + Name + Role */}
+                      <div className="flex min-w-0 flex-1 items-center gap-3.5 sm:gap-4">
                         <div className="relative shrink-0">
-                          <div className="rounded-2xl border border-amber-400/40 bg-white/10 p-1 shadow-md">
-                            <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border-2 border-amber-400 bg-[#153656] sm:h-18 sm:w-18">
-                              {activeTeacher.photoData ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={activeTeacher.photoData}
-                                  alt={activeTeacher.fullName}
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <User className="h-7 w-7 text-amber-200" />
-                              )}
-                            </div>
-                          </div>
-                          <span className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#0F2942] bg-amber-400 text-[#0F2942] shadow-xs">
-                            {isPrin ? (
-                              <Award className="h-3.5 w-3.5" />
+                          <div className="flex h-15 w-15 items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-[#153656] shadow-sm sm:h-17 sm:w-17">
+                            {activeTeacher.photoData ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={activeTeacher.photoData}
+                                alt={activeTeacher.fullName}
+                                className="h-full w-full object-cover object-top"
+                              />
                             ) : (
-                              <BadgeCheck className="h-3.5 w-3.5" />
+                              <User className="h-7 w-7 text-amber-200" />
+                            )}
+                          </div>
+                          <span className="absolute -right-1 -bottom-1 flex h-5.5 w-5.5 items-center justify-center rounded-full border-2 border-[#0F2942] bg-amber-400 text-[#0F2942]">
+                            {isPrin ? (
+                              <Award className="h-3 w-3" />
+                            ) : (
+                              <BadgeCheck className="h-3 w-3" />
                             )}
                           </span>
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942] shadow-2xs">
-                            <Sparkles className="h-2.5 w-2.5 shrink-0" />
-                            {activeTeacher.teacherCode}
-                          </span>
-
-                          {/* Personalized Animated Welcome Title Right Next to Photo */}
-                          <h1 className="font-heading mt-1.5 text-base leading-snug font-extrabold tracking-tight text-white sm:text-xl">
-                            <span className="emphss-wave mr-1.5">👋</span>
-                            {isPrin ? "Welcome, Principal " : "Welcome, "}
-                            <span className="emphss-shimmer-text">
-                              {activeTeacher.fullName}!
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-[#0F2942]">
+                              {activeTeacher.teacherCode}
                             </span>
+                            <span className="inline-flex items-center rounded-md border border-white/15 bg-white/8 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+                              Session {schoolSession}
+                            </span>
+                          </div>
+
+                          <h1 className="font-heading mt-1.5 text-base leading-tight font-extrabold tracking-tight text-white sm:text-xl">
+                            {isPrin ? "Principal " : ""}
+                            {activeTeacher.fullName}
                           </h1>
 
-                          <p className="mt-0.5 truncate text-xs font-medium text-amber-100/90">
+                          <p className="mt-0.5 text-xs leading-snug font-medium text-slate-200/90">
                             {isPrin
-                              ? "Principal"
+                              ? "Head of Institution • EMPHSS Bawli"
                               : activeTeacher.roleSummary || "Teaching Faculty"}
                             {activeTeacher.qualification
                               ? ` • ${activeTeacher.qualification}`
@@ -2759,63 +2763,151 @@ export function TeacherPortalClient({
                         </div>
                       </div>
 
-                      {/* Clean Welcome & Role Header */}
-                    </div>
-
-                    {/* Right Quick Switch / Edit Controls */}
-                    <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-col lg:items-end">
-                      {role === "admin" && teachers.length > 1 && (
-                        <div className="w-full lg:w-56">
-                          <CustomSelect
-                            ariaLabel="Switch Faculty Profile"
-                            value={activeTeacher.id}
-                            onChange={selectActiveTeacher}
-                            size="sm"
-                            align="right"
-                            options={teachers.map((t) => ({
-                              value: t.id,
-                              label: t.fullName,
-                              badge: t.teacherCode,
-                              description: t.roleSummary || "Teaching Faculty",
-                            }))}
-                          />
-                        </div>
-                      )}
-                      <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
-                        <button
-                          type="button"
-                          onClick={() => setShowIdCardModal(true)}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-300/40 bg-white/12 px-3 py-2.5 text-xs font-extrabold whitespace-nowrap text-amber-200 shadow-sm transition-colors hover:bg-white/20 sm:px-3.5 lg:flex-initial"
-                        >
-                          <CreditCard className="h-3.5 w-3.5 shrink-0" />
-                          <span>My ID Card</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => startEdit(activeTeacher)}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2.5 text-xs font-extrabold whitespace-nowrap text-[#0F2942] shadow-sm transition-colors hover:bg-amber-300 sm:px-3.5 lg:flex-initial"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          <span>Edit Profile</span>
-                        </button>
-                        {role === "admin" && (
+                      {/* Clean Action Controls */}
+                      <div className="flex shrink-0 flex-col gap-2 lg:items-end">
+                        {role === "admin" && teachers.length > 1 && (
+                          <div className="w-full lg:w-56">
+                            <CustomSelect
+                              ariaLabel="Switch Faculty Profile"
+                              value={activeTeacher.id}
+                              onChange={selectActiveTeacher}
+                              size="sm"
+                              align="right"
+                              options={teachers.map((t) => ({
+                                value: t.id,
+                                label: t.fullName,
+                                badge: t.teacherCode,
+                                description:
+                                  t.roleSummary || "Teaching Faculty",
+                              }))}
+                            />
+                          </div>
+                        )}
+                        <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingId(null);
-                              setForm(EMPTY_FORM);
-                              setMapping(undefined);
-                              setCreatingNew(true);
-                              setError("");
-                              setSuccess("");
-                            }}
-                            className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/25 bg-white/10 px-3 py-2.5 text-xs font-bold text-white hover:bg-white/20"
+                            onClick={() => setShowIdCardModal(true)}
+                            className="inline-flex h-9.5 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-white/18 lg:flex-initial"
                           >
-                            <UserPlus className="h-3.5 w-3.5 text-amber-300" />
-                            <span>Add New</span>
+                            <CreditCard className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                            <span>My ID Card</span>
                           </button>
-                        )}
+                          <button
+                            type="button"
+                            onClick={() => startEdit(activeTeacher)}
+                            className="inline-flex h-9.5 flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3.5 text-xs font-extrabold whitespace-nowrap text-[#0F2942] shadow-xs transition-colors hover:bg-amber-300 lg:flex-initial"
+                          >
+                            <Pencil className="h-3.5 w-3.5 shrink-0" />
+                            <span>Edit Profile</span>
+                          </button>
+                          {role === "admin" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(null);
+                                setForm(EMPTY_FORM);
+                                setMapping(undefined);
+                                setCreatingNew(true);
+                                setError("");
+                                setSuccess("");
+                              }}
+                              className="inline-flex h-9.5 items-center justify-center gap-1 rounded-xl border border-white/20 bg-white/8 px-3 text-xs font-bold text-white hover:bg-white/18"
+                            >
+                              <UserPlus className="h-3.5 w-3.5 text-amber-300" />
+                              <span>Add New</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
+                    </div>
+
+                    {/* Clean At-a-Glance Summary Strip Inside Hero */}
+                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-white/12 pt-3 text-[11.5px] font-semibold text-slate-200">
+                      {isPrincipalProfile ? (
+                        <>
+                          <span className="inline-flex items-center gap-1.5">
+                            <Users className="h-3.5 w-3.5 text-amber-300" />
+                            <span>
+                              <strong className="text-white">{students.length}</strong> Active Students
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <UserCheck className="h-3.5 w-3.5 text-emerald-300" />
+                            <span>
+                              Leaves:{" "}
+                              <strong
+                                className={
+                                  pendingLeavesCount > 0
+                                    ? "text-amber-300"
+                                    : "text-emerald-300"
+                                }
+                              >
+                                {pendingLeavesCount > 0
+                                  ? `${pendingLeavesCount} Pending`
+                                  : "All Reviewed"}
+                              </strong>
+                            </span>
+                          </span>
+                        </>
+                      ) : isRecordProfile || canManageFinance ? (
+                        <>
+                          <span className="inline-flex items-center gap-1.5">
+                            <ShieldCheck className="h-3.5 w-3.5 text-amber-300" />
+                            <span>
+                              {isRecordProfile
+                                ? "Record & Admissions Office"
+                                : "Fees, Accounts & Payroll Desk"}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <Users className="h-3.5 w-3.5 text-sky-300" />
+                            <span>
+                              <strong className="text-white">{students.length}</strong> Active Students
+                            </span>
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          {heroHasFormClass ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <BookOpen className="h-3.5 w-3.5 text-amber-300" />
+                              <span>
+                                Form Teacher:{" "}
+                                <strong className="text-white">
+                                  {heroFormattedClass}
+                                </strong>{" "}
+                                ({heroFormCount} Students)
+                              </span>
+                            </span>
+                          ) : activeTeacher.classesTaught ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <BookOpen className="h-3.5 w-3.5 text-amber-300" />
+                              <span>
+                                Classes:{" "}
+                                <strong className="text-white">
+                                  {activeTeacher.classesTaught}
+                                </strong>
+                              </span>
+                            </span>
+                          ) : null}
+                          {activeTeacher.subjects && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <ClipboardList className="h-3.5 w-3.5 text-sky-300" />
+                              <span>
+                                Subjects:{" "}
+                                <strong className="text-white">
+                                  {activeTeacher.subjects}
+                                </strong>
+                              </span>
+                            </span>
+                          )}
+                          {heroHasFormClass && pendingForMyClass.length > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-200">
+                              {pendingForMyClass.length} ID Approval Pending
+                            </span>
+                          )}
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -2838,371 +2930,961 @@ export function TeacherPortalClient({
 
               {role==="teacher"&&enabled(schoolSession)&&activeTeacher.id===verifiedTeacherId&&
                 <TimetablePreferences key={activeTeacher.id+schoolSession} session={schoolSession} teacher={activeTeacher.id}/>}
-              {/* At-a-Glance Today's Status Strip */}
+              {/* Clear, Grouped Role-Aware Home Sections */}
               {(() => {
-                const ownClass =
-                  activeTeacher.formTeacherClass &&
-                  activeTeacher.formTeacherClass !== "None"
-                    ? activeTeacher.formTeacherClass.trim()
-                    : activeTeacher.classesTaught.split(",")[0]?.trim() || "";
+                const hasFormClass =
+                  Boolean(activeTeacher.formTeacherClass) &&
+                  activeTeacher.formTeacherClass !== "None";
+                const ownClass = hasFormClass
+                  ? activeTeacher.formTeacherClass!.trim()
+                  : activeTeacher.classesTaught.split(",")[0]?.trim() || "";
+                const formattedOwnClass = ownClass
+                  ? /^(Nursery|LKG|UKG|\d+(st|nd|rd|th))\b/i.test(ownClass)
+                    ? `Class ${ownClass}`
+                    : ownClass
+                  : activeTeacher.classesTaught || "Assigned Classes";
                 const classStudentCount = ownClass
                   ? students.filter((s) => s.currentClass.trim() === ownClass).length
                   : students.length;
 
-                // Principal gets an Executive School-Command Home (zero "0 Students" teacher clutter!)
+                // -----------------------------------------------------------
+                // 1. PRINCIPAL HOME — Neat Grouped School-Command Workspace
+                // -----------------------------------------------------------
                 if (isPrincipalProfile) {
                   return (
-                    <>
-                      <div className="no-print grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("monitoring")}
-                          className="flex flex-col justify-between gap-1.5 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-white p-3 text-left shadow-xs transition-colors hover:border-amber-400"
-                        >
-                          <div className="flex w-full items-center justify-between gap-2">
-                            <span className="truncate text-[11px] font-bold text-slate-600">
-                              School Monitor
-                            </span>
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
-                              <BarChart3 className="h-3.5 w-3.5" />
-                            </span>
-                          </div>
-                          <p className="truncate text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
-                            Today at School
-                          </p>
-                          <p className="truncate text-[11px] font-bold text-amber-800">
-                            Live Pulse →
-                          </p>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("attendance")}
-                          className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
-                        >
-                          <div className="flex w-full items-center justify-between gap-2">
-                            <span className="truncate text-[11px] font-bold text-slate-500">
-                              Attendance Desk
-                            </span>
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
-                              <CalendarCheck2 className="h-3.5 w-3.5" />
-                            </span>
-                          </div>
-                          <p className="truncate text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
-                            Classes &amp; Alerts
-                          </p>
-                          <p className="truncate text-[11px] font-bold text-emerald-700">
-                            Open Register →
-                          </p>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLeaveInitialSubTab("approvals");
-                            setLeavePanelKey((k) => k + 1);
-                            setActiveTab("leave");
-                          }}
-                          className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
-                        >
-                          <div className="flex w-full items-center justify-between gap-2">
-                            <span className="truncate text-[11px] font-bold text-slate-500">
-                              Leave Approvals
-                            </span>
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-700">
-                              <UserCheck className="h-3.5 w-3.5" />
-                            </span>
-                          </div>
-                          <p className="truncate text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
-                            {pendingLeavesCount > 0
-                              ? `${pendingLeavesCount} Pending`
-                              : "All Reviewed"}
-                          </p>
-                          <p className="truncate text-[11px] font-bold text-rose-700">
-                            Open Approvals →
-                          </p>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("strength")}
-                          className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
-                        >
-                          <div className="flex w-full items-center justify-between gap-2">
-                            <span className="truncate text-[11px] font-bold text-slate-500">
-                              Student Strength
-                            </span>
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
-                              <Users className="h-3.5 w-3.5" />
-                            </span>
-                          </div>
-                          <p className="truncate text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
-                            {students.length} Active
-                          </p>
-                          <p className="truncate text-[11px] font-bold text-sky-700">
-                            Van &amp; Local →
-                          </p>
-                        </button>
-                      </div>
-
-                      {/* 1-Tap Principal Rate Teachers Spotlight Card (Zero Deep Navigation!) */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStaffPerfInitialView("rate");
-                          setActiveTab("staff-performance");
-                        }}
-                        className="no-print flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-300/90 bg-gradient-to-r from-[#0F2942] via-[#153657] to-[#0F2942] px-4 py-3.5 text-left text-white shadow-sm transition hover:brightness-110"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/40">
-                            <Star className="h-5 w-5 fill-amber-300 text-amber-300" />
+                    <div className="no-print space-y-5">
+                      {/* Section 1: Today's School Command */}
+                      <section className="space-y-2.5">
+                        <div className="flex items-center justify-between px-0.5">
+                          <h2 className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+                            Today&apos;s School Command
+                          </h2>
+                          <span className="text-[11px] font-semibold text-slate-400">
+                            Daily Overview
                           </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-extrabold text-white">
-                              Rate Teachers
-                            </p>
-                            <p className="truncate text-[11px] font-medium text-amber-100/90">
-                              Give 1–5 Principal Rating • Updates Teacher ID &amp; Progress Bar
-                            </p>
-                          </div>
                         </div>
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-[#0F2942]">
-                          Rate Now
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </span>
-                      </button>
+                        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("monitoring")}
+                            className="group flex flex-col justify-between gap-2 rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/70 to-white p-3.5 text-left shadow-xs transition hover:border-amber-400 hover:shadow-sm"
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                                <BarChart3 className="h-4 w-4" />
+                              </span>
+                              <ChevronRight className="h-4 w-4 text-amber-500 transition group-hover:translate-x-0.5" />
+                            </div>
+                            <div>
+                              <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                School Monitor
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                Today&apos;s live attendance, fees &amp; staff pulse
+                              </p>
+                            </div>
+                          </button>
 
-                      <div className="no-print grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("attendance")}
+                            className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35 hover:shadow-sm"
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                                <CalendarCheck2 className="h-4 w-4" />
+                              </span>
+                              <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                            </div>
+                            <div>
+                              <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                Attendance Desk
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                All classes daily status &amp; absent alerts
+                              </p>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLeaveInitialSubTab("approvals");
+                              setLeavePanelKey((k) => k + 1);
+                              setActiveTab("leave");
+                            }}
+                            className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35 hover:shadow-sm"
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
+                                <UserCheck className="h-4 w-4" />
+                              </span>
+                              {pendingLeavesCount > 0 ? (
+                                <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                  {pendingLeavesCount} Pending
+                                </span>
+                              ) : (
+                                <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                Leave Approvals
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                {pendingLeavesCount > 0
+                                  ? `${pendingLeavesCount} staff request(s) awaiting decision`
+                                  : "Review & approve teacher leave requests"}
+                              </p>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("strength")}
+                            className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35 hover:shadow-sm"
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                                <Users className="h-4 w-4" />
+                              </span>
+                              <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-extrabold text-sky-800">
+                                {students.length}
+                              </span>
+                            </div>
+                            <div>
+                              <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                Student Strength
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                Class-wise active count, Van &amp; Local list
+                              </p>
+                            </div>
+                          </button>
+                        </div>
+                      </section>
+
+                      {/* Section 2: Staff Evaluation & Academics */}
+                      <section className="space-y-2.5">
+                        <div className="flex items-center justify-between px-0.5">
+                          <h2 className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+                            Staff Evaluation &amp; Academics
+                          </h2>
+                          <span className="text-[11px] font-semibold text-amber-700">
+                            1-Tap Rating
+                          </span>
+                        </div>
+
                         <button
                           type="button"
                           onClick={() => {
-                            setStaffPerfInitialView("overview");
+                            setStaffPerfInitialView("rate");
                             setActiveTab("staff-performance");
                           }}
-                          className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]/40"
+                          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-300/90 bg-gradient-to-r from-[#0F2942] via-[#153657] to-[#0F2942] px-4 py-3.5 text-left text-white shadow-sm transition hover:brightness-110"
                         >
-                          <span className="flex items-center gap-2">
-                            <TrendingUp className="h-4 w-4 text-indigo-600" />
-                            <span>Staff Perf.</span>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/40">
+                              <Star className="h-5 w-5 fill-amber-300 text-amber-300" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-extrabold text-white">
+                                Rate Teachers
+                              </p>
+                              <p className="truncate text-[11px] font-medium text-amber-100/90">
+                                Give 1–5 Principal Rating • Updates Teacher ID &amp; Progress Bar
+                              </p>
+                            </div>
+                          </div>
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-[#0F2942]">
+                            Rate Now
+                            <ChevronRight className="h-3.5 w-3.5" />
                           </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                         </button>
-                        {canMonitorFinance && (
+
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                           <button
                             type="button"
-                            onClick={() => setActiveTab("finance")}
-                            className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]/40"
+                            onClick={() => {
+                              setStaffPerfInitialView("overview");
+                              setActiveTab("staff-performance");
+                            }}
+                            className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 hover:shadow-xs"
                           >
-                            <span className="flex items-center gap-2">
-                              <Wallet className="h-4 w-4 text-emerald-600" />
-                              <span>Fees &amp; Budget</span>
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                              <TrendingUp className="h-4.5 w-4.5" />
                             </span>
-                            <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                Staff Performance
+                              </p>
+                              <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                Punctuality, Ratings &amp; Exam progress
+                              </p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
                           </button>
-                        )}
-                        {canViewSchoolPayroll && (
+
                           <button
                             type="button"
-                            onClick={() => setActiveTab("payroll")}
-                            className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]/40"
+                            onClick={() => setActiveTab("award-roll")}
+                            className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 hover:shadow-xs"
                           >
-                            <span className="flex items-center gap-2">
-                              <Banknote className="h-4 w-4 text-teal-600" />
-                              <span>School Payroll</span>
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                              <ClipboardList className="h-4.5 w-4.5" />
                             </span>
-                            <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                Award Rolls
+                              </p>
+                              <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                Inspect class exam marks &amp; results
+                              </p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("award-roll")}
-                          className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]/40"
-                        >
-                          <span className="flex items-center gap-2">
-                            <ClipboardList className="h-4 w-4 text-amber-600" />
-                            <span>Award Rolls</span>
-                          </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                        </button>
-                      </div>
-                    </>
+
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("awards")}
+                            className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 hover:shadow-xs"
+                          >
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                              <Trophy className="h-4.5 w-4.5" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                Discipline &amp; Awards
+                              </p>
+                              <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                Student &amp; Teacher of the Year desk
+                              </p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                          </button>
+                        </div>
+                      </section>
+
+                      {/* Section 3: Office & Finance Oversight */}
+                      {(canMonitorFinance || canViewSchoolPayroll) && (
+                        <section className="space-y-2.5">
+                          <div className="flex items-center justify-between px-0.5">
+                            <h2 className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+                              Office &amp; Finance (Read-Only View)
+                            </h2>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                            {canMonitorFinance && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("finance")}
+                                className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35"
+                              >
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                                  <Wallet className="h-4.5 w-4.5" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                    Fees &amp; Budget
+                                  </p>
+                                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                    Fee collection &amp; daily expenses
+                                  </p>
+                                </div>
+                              </button>
+                            )}
+                            {canViewSchoolPayroll && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("payroll")}
+                                className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35"
+                              >
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                                  <Banknote className="h-4.5 w-4.5" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                    School Payroll
+                                  </p>
+                                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                    Monthly staff salary register
+                                  </p>
+                                </div>
+                              </button>
+                            )}
+                            {canSeeCalendar && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("calendar")}
+                                className="group col-span-2 flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 sm:col-span-1"
+                              >
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                                  <CalendarDays className="h-4.5 w-4.5" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                    Academic Calendar
+                                  </p>
+                                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                    Exams, holidays &amp; annual dates
+                                  </p>
+                                </div>
+                              </button>
+                            )}
+                          </div>
+                        </section>
+                      )}
+                    </div>
                   );
                 }
 
-                // Keep Home Tab strictly personal & clutter-free for every other role!
-                // Office/Monitor modules live cleanly in their dedicated tabs (no 12-button rush on Home).
+                // -----------------------------------------------------------
+                // 2. RECORD OFFICE / ACCOUNTANT HOME — Office Desk + Personal HR
+                // -----------------------------------------------------------
+                if (isRecordProfile || canManageFinance) {
+                  return (
+                    <div className="no-print space-y-5">
+                      <section className="space-y-2.5">
+                        <div className="flex items-center justify-between px-0.5">
+                          <h2 className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+                            {isRecordProfile
+                              ? "Record Office Workspace"
+                              : "Accounts & Payroll Workspace"}
+                          </h2>
+                          <span className="text-[11px] font-semibold text-slate-400">
+                            Daily Desk
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                          {isRecordProfile ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("monitoring")}
+                                className="group flex flex-col justify-between gap-2 rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/60 to-white p-3.5 text-left shadow-xs transition hover:border-amber-400"
+                              >
+                                <div className="flex w-full items-center justify-between">
+                                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                                    <BarChart3 className="h-4 w-4" />
+                                  </span>
+                                  <ChevronRight className="h-4 w-4 text-amber-500 transition group-hover:translate-x-0.5" />
+                                </div>
+                                <div>
+                                  <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                    Record Desk
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                    Student search, 360° profiles &amp; register
+                                  </p>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("certificates")}
+                                className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35"
+                              >
+                                <div className="flex w-full items-center justify-between">
+                                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                                    <FileCheck2 className="h-4 w-4" />
+                                  </span>
+                                  <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                                </div>
+                                <div>
+                                  <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                    Certificates Queue
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                    Issue Bonafide, Character &amp; TC records
+                                  </p>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("admissions")}
+                                className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35"
+                              >
+                                <div className="flex w-full items-center justify-between">
+                                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                                    <UserPlus className="h-4 w-4" />
+                                  </span>
+                                  <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                                </div>
+                                <div>
+                                  <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                    Admissions
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                    Review &amp; process admission enquiries
+                                  </p>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("strength")}
+                                className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35"
+                              >
+                                <div className="flex w-full items-center justify-between">
+                                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                                    <Users className="h-4 w-4" />
+                                  </span>
+                                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700">
+                                    {students.length}
+                                  </span>
+                                </div>
+                                <div>
+                                  <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                    Student Strength
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                    Class-wise enrollment &amp; van list
+                                  </p>
+                                </div>
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("finance")}
+                                className="group flex flex-col justify-between gap-2 rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/60 to-white p-3.5 text-left shadow-xs transition hover:border-emerald-400"
+                              >
+                                <div className="flex w-full items-center justify-between">
+                                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
+                                    <Wallet className="h-4 w-4" />
+                                  </span>
+                                  <ChevronRight className="h-4 w-4 text-emerald-600 transition group-hover:translate-x-0.5" />
+                                </div>
+                                <div>
+                                  <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                    Accounts &amp; Budget
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                    Collect fees, receipts &amp; daily budget
+                                  </p>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("payroll")}
+                                className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35"
+                              >
+                                <div className="flex w-full items-center justify-between">
+                                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                                    <Banknote className="h-4 w-4" />
+                                  </span>
+                                  <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                                </div>
+                                <div>
+                                  <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                    School Payroll
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                    Staff attendance, advances &amp; salary slips
+                                  </p>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("monitoring")}
+                                className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35"
+                              >
+                                <div className="flex w-full items-center justify-between">
+                                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                                    <BarChart3 className="h-4 w-4" />
+                                  </span>
+                                  <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                                </div>
+                                <div>
+                                  <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                    School Monitor
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                    Live daily overview &amp; student lookup
+                                  </p>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("strength")}
+                                className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35"
+                              >
+                                <div className="flex w-full items-center justify-between">
+                                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                                    <Users className="h-4 w-4" />
+                                  </span>
+                                  <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-extrabold text-sky-800">
+                                    {students.length}
+                                  </span>
+                                </div>
+                                <div>
+                                  <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                    Student Strength
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                    Active class &amp; transport headcount
+                                  </p>
+                                </div>
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </section>
+
+                      {/* Personal HR Strip */}
+                      <section className="space-y-2.5">
+                        <h2 className="px-0.5 text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+                          My Profile &amp; HR
+                        </h2>
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("performance")}
+                            className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35"
+                          >
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                              <TrendingUp className="h-4.5 w-4.5" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                My Performance
+                              </p>
+                              <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                Punctuality &amp; Principal Rating progress
+                              </p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("salary")}
+                            className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35"
+                          >
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                              <Wallet className="h-4.5 w-4.5" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                My Salary Slip
+                              </p>
+                              <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                Monthly pay slip &amp; deductions
+                              </p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("leave")}
+                            className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35"
+                          >
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
+                              <CalendarCheck2 className="h-4.5 w-4.5" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                Leave Desk
+                              </p>
+                              <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                Apply for leave &amp; track status
+                              </p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                          </button>
+                        </div>
+                      </section>
+                    </div>
+                  );
+                }
+
+                // -----------------------------------------------------------
+                // 3. TEACHING FACULTY HOME — Crystal-Clear 3-Section Layout
+                // -----------------------------------------------------------
                 return (
-                  <>
-                    <div className="no-print grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("students")}
-                        className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
-                      >
-                        <div className="flex w-full items-center justify-between gap-2">
-                          <span className="truncate text-[11px] font-bold text-slate-500">
-                            {ownClass ? "My Class" : "My Classes"}
+                  <div className="no-print space-y-5">
+                    {/* Section 1: Daily Classroom Work */}
+                    <section className="space-y-2.5">
+                      <div className="flex items-center justify-between px-0.5">
+                        <h2 className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+                          Daily Classroom Work
+                        </h2>
+                        {hasFormClass && (
+                          <span className="rounded-full bg-[#0F2942]/8 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#0F2942]">
+                            {formattedOwnClass} • {classStudentCount} Students
                           </span>
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
-                            <BookOpen className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                        <p className="truncate text-[13px] sm:text-sm font-extrabold text-[#0F2942]">
-                          {ownClass
-                            ? /^(Nursery|LKG|UKG|\d+(st|nd|rd|th))\b/i.test(ownClass)
-                              ? `Class ${ownClass}`
-                              : ownClass
-                            : activeTeacher.classesTaught || "Assigned"}
-                        </p>
-                        <p className="truncate text-[11px] font-bold text-sky-700">
-                          {classStudentCount} Students →
-                        </p>
-                      </button>
+                        )}
+                      </div>
 
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("performance")}
-                        className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
-                      >
-                        <div className="flex w-full items-center justify-between gap-2">
-                          <span className="truncate text-[11px] font-bold text-slate-500">
-                            My Performance
-                          </span>
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
-                            <TrendingUp className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                        <p className="truncate text-[13px] sm:text-sm font-extrabold text-[#0F2942]">
-                          Score &amp; Rating
-                        </p>
-                        <p className="truncate text-[11px] font-bold text-indigo-700">
-                          View Progress →
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("salary")}
-                        className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
-                      >
-                        <div className="flex w-full items-center justify-between gap-2">
-                          <span className="truncate text-[11px] font-bold text-slate-500">
-                            My Salary
-                          </span>
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-                            <Wallet className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                        <p className="truncate text-[13px] sm:text-sm font-extrabold text-[#0F2942]">
-                          Slip &amp; Attendance
-                        </p>
-                        <p className="truncate text-[11px] font-bold text-teal-700">
-                          Open Salary →
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("leave")}
-                        className="flex flex-col justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-xs transition-colors hover:border-[#0F2942]/40"
-                      >
-                        <div className="flex w-full items-center justify-between gap-2">
-                          <span className="truncate text-[11px] font-bold text-slate-500">
-                            Leave Desk
-                          </span>
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-700">
-                            <CalendarCheck2 className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                        <p className="truncate text-[13px] sm:text-sm font-extrabold text-[#0F2942]">
-                          {isPrincipalProfile && pendingLeavesCount > 0
-                            ? `${pendingLeavesCount} Pending`
-                            : "Apply & Status"}
-                        </p>
-                        <p className="truncate text-[11px] font-bold text-rose-700">
-                          Open Leaves →
-                        </p>
-                      </button>
-                    </div>
-
-                    {/* Clean Personal Shortcuts — Equal Single-Line Pills (ID Approvals, Homework, Award Roll, Weekly Tests) */}
-                    <div className="no-print grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
-                      {ownClass && (
+                      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                        {/* Card 1: My Students */}
                         <button
                           type="button"
-                          onClick={() => setActiveTab("approvals")}
-                          className="flex h-11 items-center justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white px-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs transition-colors hover:border-[#0F2942]/40"
+                          onClick={() => setActiveTab("students")}
+                          className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35 hover:shadow-sm"
                         >
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                            <span className="truncate whitespace-nowrap">
-                              ID Approvals
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                              <Users className="h-4 w-4" />
                             </span>
-                          </span>
-                          <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900">
-                            {pendingForMyClass.length}
-                          </span>
+                            <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-extrabold text-sky-800">
+                              {classStudentCount}
+                            </span>
+                          </div>
+                          <div>
+                            <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                              {hasFormClass ? formattedOwnClass : "My Students"}
+                            </p>
+                            <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                              View student list, roll nos &amp; parent details
+                            </p>
+                          </div>
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("homework")}
-                        className="flex h-11 items-center justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white px-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs transition-colors hover:border-[#0F2942]/40"
-                      >
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <BookOpen className="h-4 w-4 shrink-0 text-emerald-600" />
-                          <span className="truncate whitespace-nowrap">
-                            Homework
+
+                        {/* Card 2: Daily Attendance (Form Teachers) OR Homework (Subject Teachers) */}
+                        {hasFormClass ? (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("attendance")}
+                            className="group flex flex-col justify-between gap-2 rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/60 to-white p-3.5 text-left shadow-xs transition hover:border-emerald-400 hover:shadow-sm"
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                                <CalendarCheck2 className="h-4 w-4" />
+                              </span>
+                              <ChevronRight className="h-4 w-4 text-emerald-600 transition group-hover:translate-x-0.5" />
+                            </div>
+                            <div>
+                              <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                Daily Attendance
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
+                                Mark today&apos;s Present &amp; Absent roll call
+                              </p>
+                            </div>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("homework")}
+                            className="group flex flex-col justify-between gap-2 rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/60 to-white p-3.5 text-left shadow-xs transition hover:border-emerald-400 hover:shadow-sm"
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                                <BookOpen className="h-4 w-4" />
+                              </span>
+                              <ChevronRight className="h-4 w-4 text-emerald-600 transition group-hover:translate-x-0.5" />
+                            </div>
+                            <div>
+                              <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                Homework Diary
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
+                                Assign daily work &amp; upload HD photos
+                              </p>
+                            </div>
+                          </button>
+                        )}
+
+                        {/* Card 3: Homework (Form Teachers) OR Award Rolls (Subject Teachers) */}
+                        {hasFormClass ? (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("homework")}
+                            className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35 hover:shadow-sm"
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                                <BookOpen className="h-4 w-4" />
+                              </span>
+                              <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                            </div>
+                            <div>
+                              <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                Homework Diary
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                Send class work &amp; full-HD photo sheets
+                              </p>
+                            </div>
+                          </button>
+                        ) : showResults ? (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("award-roll")}
+                            className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35 hover:shadow-sm"
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                                <ClipboardList className="h-4 w-4" />
+                              </span>
+                              <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                            </div>
+                            <div>
+                              <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                Award Rolls
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                Enter &amp; print subject exam marks
+                              </p>
+                            </div>
+                          </button>
+                        ) : null}
+
+                        {/* Card 4: ID Approvals (Form Teachers) OR Weekly Tests (Subject Teachers) */}
+                        {hasFormClass ? (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("approvals")}
+                            className={`group flex flex-col justify-between gap-2 rounded-2xl border p-3.5 text-left shadow-xs transition hover:shadow-sm ${
+                              pendingForMyClass.length > 0
+                                ? "border-amber-300 bg-amber-50/50 hover:border-amber-400"
+                                : "border-slate-200/90 bg-white hover:border-[#0F2942]/35"
+                            }`}
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                                <CheckCircle2 className="h-4 w-4" />
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                                  pendingForMyClass.length > 0
+                                    ? "bg-amber-500 text-white"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {pendingForMyClass.length} Pending
+                              </span>
+                            </div>
+                            <div>
+                              <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                ID Approvals
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                Verify &amp; approve new student ID forms
+                              </p>
+                            </div>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("weekly-tests")}
+                            className="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-xs transition hover:border-[#0F2942]/35 hover:shadow-sm"
+                          >
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                                <BarChart3 className="h-4 w-4" />
+                              </span>
+                              <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                            </div>
+                            <div>
+                              <p className="text-[13px] font-extrabold text-[#0F2942] sm:text-sm">
+                                Weekly Tests
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                                Record class test scores &amp; progress
+                              </p>
+                            </div>
+                          </button>
+                        )}
+                      </div>
+                    </section>
+
+                    {/* Section 2: Exams, Marks & Discipline (Form Teachers see all 4; Subject Teachers see Marks Cards + Calendar) */}
+                    {(hasFormClass || showResults || canSeeCalendar) && (
+                      <section className="space-y-2.5">
+                        <div className="flex items-center justify-between px-0.5">
+                          <h2 className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+                            {hasFormClass
+                              ? "Exams, Tests & Discipline"
+                              : "Results & School Schedule"}
+                          </h2>
+                          <span className="text-[11px] font-semibold text-slate-400">
+                            Academic Tools
                           </span>
+                        </div>
+
+                        <div
+                          className={`grid gap-2.5 ${
+                            hasFormClass
+                              ? "grid-cols-2 lg:grid-cols-4"
+                              : "grid-cols-2 sm:grid-cols-3"
+                          }`}
+                        >
+                          {hasFormClass && showResults && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("award-roll")}
+                              className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 hover:shadow-xs"
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                                <ClipboardList className="h-4.5 w-4.5" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                  Award Rolls
+                                </p>
+                                <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                                  Enter &amp; print exam marks
+                                </p>
+                              </div>
+                            </button>
+                          )}
+
+                          {hasFormClass && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("weekly-tests")}
+                              className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 hover:shadow-xs"
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                                <BarChart3 className="h-4.5 w-4.5" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                  Weekly Tests
+                                </p>
+                                <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                                  Record weekly test marks
+                                </p>
+                              </div>
+                            </button>
+                          )}
+
+                          {hasFormClass && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("discipline")}
+                              className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 hover:shadow-xs"
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                                <Star className="h-4.5 w-4.5" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                  Discipline
+                                </p>
+                                <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                                  Monthly student rating
+                                </p>
+                              </div>
+                            </button>
+                          )}
+
+                          {showResults && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("marks-cards")}
+                              className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 hover:shadow-xs"
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                                <Award className="h-4.5 w-4.5" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                  Marks Cards
+                                </p>
+                                <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                                  Student report cards
+                                </p>
+                              </div>
+                            </button>
+                          )}
+
+                          {!hasFormClass && canSeeCalendar && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("calendar")}
+                              className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 hover:shadow-xs"
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                                <CalendarDays className="h-4.5 w-4.5" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                                  Calendar
+                                </p>
+                                <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                                  Exams &amp; holiday dates
+                                </p>
+                              </div>
+                            </button>
+                          )}
+                        </div>
+                      </section>
+                    )}
+
+                    {/* Section 3: My Profile, Performance & HR */}
+                    <section className="space-y-2.5">
+                      <div className="flex items-center justify-between px-0.5">
+                        <h2 className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">
+                          My Profile &amp; HR
+                        </h2>
+                        <span className="text-[11px] font-semibold text-slate-400">
+                          Personal Record
                         </span>
-                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      </button>
-                      {showResults && (
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                         <button
                           type="button"
-                          onClick={() => setActiveTab("award-roll")}
-                          className="flex h-11 items-center justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white px-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs transition-colors hover:border-[#0F2942]/40"
+                          onClick={() => setActiveTab("performance")}
+                          className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 hover:shadow-xs"
                         >
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <ClipboardList className="h-4 w-4 shrink-0 text-indigo-600" />
-                            <span className="truncate whitespace-nowrap">
-                              Award Roll
-                            </span>
+                          <span className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                            <TrendingUp className="h-4.5 w-4.5" />
                           </span>
-                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                              My Performance
+                            </p>
+                            <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                              Punctuality, Principal Rating &amp; Exam progress
+                            </p>
+                          </div>
+                          <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("weekly-tests")}
-                        className="flex h-11 items-center justify-between gap-1.5 rounded-2xl border border-amber-200/90 bg-amber-50/50 px-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs transition-colors hover:border-amber-300 hover:bg-amber-50"
-                      >
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <BarChart3 className="h-4 w-4 shrink-0 text-amber-600" />
-                          <span className="truncate whitespace-nowrap">
-                            Weekly Tests
-                          </span>
-                        </span>
-                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                      </button>
-                      {canAccessSchoolMonitor && (
+
                         <button
                           type="button"
-                          onClick={() => setActiveTab("monitoring")}
-                          className="col-span-2 flex h-11 items-center justify-between gap-1.5 rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 text-left text-xs font-extrabold text-[#0F2942] shadow-2xs transition-colors hover:bg-amber-100 sm:col-span-4"
+                          onClick={() => setActiveTab("salary")}
+                          className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 hover:shadow-xs"
                         >
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <BarChart3 className="h-4 w-4 shrink-0 text-amber-700" />
-                            <span className="truncate whitespace-nowrap">
-                              {isRecordProfile ? "Record Desk" : "School Monitor"}
-                            </span>
+                          <span className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                            <Wallet className="h-4.5 w-4.5" />
                           </span>
-                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                              My Salary
+                            </p>
+                            <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                              Monthly pay slip, leaves &amp; attendance
+                            </p>
+                          </div>
+                          <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
                         </button>
-                      )}
-                    </div>
-                  </>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("leave")}
+                          className="group flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 text-left shadow-2xs transition hover:border-[#0F2942]/35 hover:shadow-xs"
+                        >
+                          <span className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
+                            <CalendarCheck2 className="h-4.5 w-4.5" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-extrabold text-[#0F2942] sm:text-[13px]">
+                              Leave Desk
+                            </p>
+                            <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                              Apply for leave &amp; check approval status
+                            </p>
+                          </div>
+                          <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F2942]" />
+                        </button>
+                      </div>
+                    </section>
+                  </div>
                 );
               })()}
 
