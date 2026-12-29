@@ -44,6 +44,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Star,
   Trash2,
   TrendingUp,
   Trophy,
@@ -483,6 +484,7 @@ export function TeacherPortalClient({
   const [pendingLeavesCount, setPendingLeavesCount] = useState<number>(0);
   const [leaveInitialSubTab, setLeaveInitialSubTab] = useState<"apply" | "approvals">("apply");
   const [leavePanelKey, setLeavePanelKey] = useState(0);
+  const [staffPerfInitialView, setStaffPerfInitialView] = useState<"overview" | "rate">("overview");
   const [students, setStudents] = useState<TeacherStudentLookupItem[]>(
     initialActiveStudents
   );
@@ -1443,15 +1445,33 @@ export function TeacherPortalClient({
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab("staff-performance")}
+                onClick={() => {
+                  setStaffPerfInitialView("overview");
+                  setActiveTab("staff-performance");
+                }}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                  activeTab === "staff-performance"
+                  activeTab === "staff-performance" && staffPerfInitialView === "overview"
                     ? "bg-amber-500 text-[#0F2942]"
                     : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <TrendingUp className="h-3.5 w-3.5" />
                 Staff Perf.
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStaffPerfInitialView("rate");
+                  setActiveTab("staff-performance");
+                }}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                  activeTab === "staff-performance" && staffPerfInitialView === "rate"
+                    ? "bg-amber-500 text-[#0F2942]"
+                    : "bg-amber-400/15 text-amber-200 hover:bg-amber-400/25 hover:text-white"
+                }`}
+              >
+                <Star className="h-3.5 w-3.5" />
+                Rate Teachers
               </button>
               {showResults && (
                 <button
@@ -2182,11 +2202,30 @@ export function TeacherPortalClient({
                         <button
                           type="button"
                           onClick={() => {
+                            setStaffPerfInitialView("rate");
                             setActiveTab("staff-performance");
                             setMobileMenuOpen(false);
                           }}
                           className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                            activeTab === "staff-performance"
+                            activeTab === "staff-performance" &&
+                            staffPerfInitialView === "rate"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-amber-300 hover:bg-white/10"
+                          }`}
+                        >
+                          <Star className="h-4 w-4 shrink-0" />
+                          <span>Rate Teachers</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStaffPerfInitialView("overview");
+                            setActiveTab("staff-performance");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "staff-performance" &&
+                            staffPerfInitialView === "overview"
                               ? "bg-amber-500 text-[#0F2942]"
                               : "text-amber-200 hover:bg-white/10"
                           }`}
@@ -2906,10 +2945,41 @@ export function TeacherPortalClient({
                         </button>
                       </div>
 
+                      {/* 1-Tap Principal Rate Teachers Spotlight Card (Zero Deep Navigation!) */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStaffPerfInitialView("rate");
+                          setActiveTab("staff-performance");
+                        }}
+                        className="no-print flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-300/90 bg-gradient-to-r from-[#0F2942] via-[#153657] to-[#0F2942] px-4 py-3.5 text-left text-white shadow-sm transition hover:brightness-110"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/40">
+                            <Star className="h-5 w-5 fill-amber-300 text-amber-300" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-extrabold text-white">
+                              Rate Teachers
+                            </p>
+                            <p className="truncate text-[11px] font-medium text-amber-100/90">
+                              Give 1–5 Principal Rating • Updates Teacher ID &amp; Progress Bar
+                            </p>
+                          </div>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-[#0F2942]">
+                          Rate Now
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </span>
+                      </button>
+
                       <div className="no-print grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                         <button
                           type="button"
-                          onClick={() => setActiveTab("staff-performance")}
+                          onClick={() => {
+                            setStaffPerfInitialView("overview");
+                            setActiveTab("staff-performance");
+                          }}
                           className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left text-xs font-bold text-[#0F2942] shadow-2xs hover:border-[#0F2942]/40"
                         >
                           <span className="flex items-center gap-2">
@@ -3858,7 +3928,10 @@ export function TeacherPortalClient({
 
       {activeTab === "staff-performance" && canViewAllStaffPerformance && (
         <div className="mb-6">
-          <TeacherPerformanceDashboard mode="manage" />
+          <TeacherPerformanceDashboard
+            mode="manage"
+            initialView={staffPerfInitialView}
+          />
         </div>
       )}
 

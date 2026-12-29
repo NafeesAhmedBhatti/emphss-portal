@@ -4,6 +4,30 @@ import {
   getApprovedLeaveDatesInMonth,
   getDaysInMonth,
 } from "@/lib/salary";
+import { excluded } from "@/lib/teacher-awards";
+
+export const PRINCIPAL_RATING_CRITERIA = [
+  "Teaching Quality",
+  "Behaviour",
+  "Discipline",
+  "Responsibility",
+] as const;
+
+export interface PrincipalReviewEntryInput {
+  values: number[];
+  at?: string;
+}
+
+export interface PrincipalRatingSummary {
+  averageStars: number;
+  scorePct: number;
+  awardPoints: number;
+  criteria: [number, number, number, number];
+  reviewerCount: number;
+  myValues: [number, number, number, number] | null;
+  ratedByNames: string[];
+  updatedAt: string | null;
+}
 
 export interface PerformanceTeacherInput {
   id: string;
@@ -86,6 +110,8 @@ export type StaffPerformanceCategory = "Teaching" | "Admin" | "Support";
 
 export type PerformanceEvaluationBasis =
   | "COMBINED"
+  | "COMBINED_WITH_PRINCIPAL"
+  | "PUNCTUALITY_AND_PRINCIPAL"
   | "PUNCTUALITY_AWAITING_EXAMS"
   | "PUNCTUALITY_ADMIN"
   | "PUNCTUALITY_SUPPORT";
@@ -135,6 +161,10 @@ export interface TeacherPerformanceSummary {
   academicScore: number | null;
   subjectResults: SubjectResultMetric[];
 
+  // Pillar 3: Principal Evaluation Rating (4 criteria × 1–5 stars)
+  principalRating: PrincipalRatingSummary | null;
+  canBeRatedByPrincipal: boolean;
+
   // Combined Overall Rating
   overallScore: number;
   tier: PerformanceTier;
@@ -149,6 +179,10 @@ export interface SchoolPerformanceOverview {
   supportStaffCount: number;
   evaluatedWithResultsCount: number;
   awaitingExamCount: number;
+  ratedByPrincipalCount: number;
+  rateableStaffCount: number;
+  avgPrincipalRatingPct: number | null;
+  avgPrincipalStars: number | null;
   avgPunctualityScore: number;
   totalLeavesCount: number;
   totalLateEarlyCount: number;
@@ -335,9 +369,92 @@ function inferAcademicStaff(teacher: PerformanceTeacherInput): boolean {
   return Boolean(teacher.formTeacherClass || hasRealClass || hasAcademicSubj);
 }
 
+function isValidRatingTuple(values: unknown): values is [number, number, number, number] {
+  return (
+    Array.isArray(values) &&
+    values.length === 4 &&
+    values.every((n) => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 5)
+  );
+}
+
+export function summarizePrincipalRating(
+  reviewsByReviewer: Record<string, PrincipalReviewEntryInput> | undefined,
+  reviewerNames?: Record<string, string>,
+  viewerTeacherId?: string | null
+): PrincipalRatingSummary | null {
+  if (!reviewsByReviewer || typeof reviewsByReviewer !== "object") return null;
+
+  const validEntries: Array<{
+    reviewerId: string;
+    values: [number, number, number, number];
+    at: string | null;
+  }> = [];
+
+  for (const [reviewerId, entry] of Object.entries(reviewsByReviewer)) {
+    if (!entry || !isValidRatingTuple(entry.values)) continue;
+    validEntries.push({
+      reviewerId,
+      values: [
+        entry.values[0],
+        entry.values[1],
+        entry.values[2],
+        entry.values[3],
+      ],
+      at: typeof entry.at === "string" && entry.at ? entry.at : null,
+    });
+  }
+
+  if (validEntries.length === 0) return null;
+
+  const count = validEntries.length;
+  const sums: [number, number, number, number] = [0, 0, 0, 0];
+  let latestAt: string | null = null;
+  let myValues: [number, number, number, number] | null = null;
+  const ratedByNames: string[] = [];
+
+  for (const item of validEntries) {
+    for (let i = 0; i < 4; i++) {
+      sums[i] += item.values[i];
+    }
+    if (item.at && (!latestAt || item.at > latestAt)) {
+      latestAt = item.at;
+    }
+    if (viewerTeacherId && item.reviewerId === viewerTeacherId) {
+      myValues = item.values;
+    }
+    const resolvedName = reviewerNames?.[item.reviewerId];
+    if (resolvedName && !ratedByNames.includes(resolvedName)) {
+      ratedByNames.push(resolvedName);
+    }
+  }
+
+  const criteria: [number, number, number, number] = [
+    Math.round((sums[0] / count) * 10) / 10,
+    Math.round((sums[1] / count) * 10) / 10,
+    Math.round((sums[2] / count) * 10) / 10,
+    Math.round((sums[3] / count) * 10) / 10,
+  ];
+  const totalSum = sums[0] + sums[1] + sums[2] + sums[3];
+  const scorePct = Math.round((totalSum / (20 * count)) * 100);
+  const averageStars = Math.round((totalSum / (4 * count)) * 10) / 10;
+  const awardPoints = Math.round(((totalSum * 15) / (20 * count)) * 100) / 100;
+
+  return {
+    averageStars,
+    scorePct,
+    awardPoints,
+    criteria,
+    reviewerCount: count,
+    myValues,
+    ratedByNames,
+    updatedAt: latestAt,
+  };
+}
+
 /**
- * Computes EMPHSS Teacher Performance solely from Punctuality (Leaves + Late/Early
- * payroll adjustments) and Exam Results (AwardRoll marks). Homework is intentionally
+ * Computes EMPHSS Teacher Performance from Punctuality (Leaves + Late/Early
+ * payroll adjustments), Published Exam Results (AwardRoll marks), and Principal
+ * Evaluation Ratings (TeacherAwardSeason reviews). Homework is intentionally
  * excluded per administrative rules.
  */
 export function computeTeachersPerformance(params: {
@@ -348,6 +465,9 @@ export function computeTeachersPerformance(params: {
   awardRolls: PerformanceAwardRollInput[];
   billingMonth: string;
   currentSession: string;
+  principalReviews?: Record<string, Record<string, PrincipalReviewEntryInput>>;
+  reviewerNames?: Record<string, string>;
+  viewerTeacherId?: string | null;
   subjectOwner?: (rollId: string, subject: string) => string | undefined;
 }): {
   teachers: TeacherPerformanceSummary[];
@@ -361,6 +481,9 @@ export function computeTeachersPerformance(params: {
     awardRolls,
     billingMonth,
     currentSession,
+    principalReviews = {},
+    reviewerNames = {},
+    viewerTeacherId = null,
   } = params;
   const daysInMonth = getDaysInMonth(billingMonth);
 
@@ -589,20 +712,44 @@ export function computeTeachersPerformance(params: {
         ? Math.round(resultPassPct * 0.55 + resultAvgPct * 0.45)
         : null;
 
+    const principalRating = summarizePrincipalRating(
+      principalReviews[teacher.id],
+      reviewerNames,
+      viewerTeacherId
+    );
+    const canBeRatedByPrincipal =
+      !excluded(teacher.teacherCode, teacher.fullName) &&
+      teacher.id !== viewerTeacherId;
+
     const overallScore =
-      academicScore !== null
-        ? Math.round(academicScore * 0.6 + punctualityScore * 0.4)
-        : punctualityScore;
+      academicScore !== null && principalRating !== null
+        ? Math.round(
+            academicScore * 0.55 +
+              punctualityScore * 0.25 +
+              principalRating.scorePct * 0.2
+          )
+        : academicScore !== null
+          ? Math.round(academicScore * 0.6 + punctualityScore * 0.4)
+          : principalRating !== null
+            ? Math.round(
+                punctualityScore * 0.65 + principalRating.scorePct * 0.35
+              )
+            : punctualityScore;
 
     const isAcademicStaff = inferAcademicStaff(teacher) || hasExamData;
     const staffCategory: StaffPerformanceCategory = isAcademicStaff
       ? "Teaching"
       : "Admin";
-    const evaluationBasis: PerformanceEvaluationBasis = hasExamData
-      ? "COMBINED"
-      : isAcademicStaff
-        ? "PUNCTUALITY_AWAITING_EXAMS"
-        : "PUNCTUALITY_ADMIN";
+    const evaluationBasis: PerformanceEvaluationBasis =
+      hasExamData && principalRating !== null
+        ? "COMBINED_WITH_PRINCIPAL"
+        : hasExamData
+          ? "COMBINED"
+          : principalRating !== null
+            ? "PUNCTUALITY_AND_PRINCIPAL"
+            : isAcademicStaff
+              ? "PUNCTUALITY_AWAITING_EXAMS"
+              : "PUNCTUALITY_ADMIN";
 
     return {
       teacherId: teacher.id,
@@ -636,6 +783,8 @@ export function computeTeachersPerformance(params: {
       resultAvgPct,
       academicScore,
       subjectResults,
+      principalRating,
+      canBeRatedByPrincipal,
       overallScore,
       tier: getPerformanceTier(overallScore),
     };
@@ -747,6 +896,8 @@ export function computeTeachersPerformance(params: {
       resultAvgPct: null,
       academicScore: null,
       subjectResults: [],
+      principalRating: null,
+      canBeRatedByPrincipal: false,
       overallScore: punctualityScore,
       tier: getPerformanceTier(punctualityScore),
     };
@@ -777,6 +928,28 @@ export function computeTeachersPerformance(params: {
   const supportStaffRows = allSummaries.filter((s) => s.staffCategory === "Support");
   const withResults = allSummaries.filter((s) => s.hasExamData);
   const awaitingExamCount = teachingStaff.filter((s) => !s.hasExamData).length;
+  const rateableStaff = allSummaries.filter((s) => s.canBeRatedByPrincipal);
+  const ratedByPrincipal = allSummaries.filter((s) => s.principalRating !== null);
+  const avgPrincipalRatingPct =
+    ratedByPrincipal.length > 0
+      ? Math.round(
+          ratedByPrincipal.reduce(
+            (acc, s) => acc + (s.principalRating?.scorePct ?? 0),
+            0
+          ) / ratedByPrincipal.length
+        )
+      : null;
+  const avgPrincipalStars =
+    ratedByPrincipal.length > 0
+      ? Math.round(
+          (ratedByPrincipal.reduce(
+            (acc, s) => acc + (s.principalRating?.averageStars ?? 0),
+            0
+          ) /
+            ratedByPrincipal.length) *
+            10
+        ) / 10
+      : null;
 
   const avgPunctualityScore =
     allSummaries.length > 0
@@ -842,6 +1015,10 @@ export function computeTeachersPerformance(params: {
       supportStaffCount: supportStaffRows.length,
       evaluatedWithResultsCount: withResults.length,
       awaitingExamCount,
+      ratedByPrincipalCount: ratedByPrincipal.length,
+      rateableStaffCount: rateableStaff.length,
+      avgPrincipalRatingPct,
+      avgPrincipalStars,
       avgPunctualityScore,
       totalLeavesCount,
       totalLateEarlyCount,

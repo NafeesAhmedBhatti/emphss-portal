@@ -1,7 +1,7 @@
 import { evaluateParticipation } from "@/lib/discipline-awards";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
-import { getAuthorizedTeacher } from "@/lib/teacher-authz";
+import { getAuthorizedTeacher, isPrincipalRole } from "@/lib/teacher-authz";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import {
   AwardError,
@@ -39,7 +39,7 @@ async function actor() {
     : null;
   return {
     admin: staff?.role === "admin",
-    principal: teacher?.roleSummary.trim().toLowerCase() === "principal",
+    principal: isPrincipalRole(teacher?.roleSummary),
     teacher: teacher?.id,
     voter: teacher
       ? "teacher:" + teacher.id

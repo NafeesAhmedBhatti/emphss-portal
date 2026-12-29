@@ -6,7 +6,16 @@ import {
   useRef,
   useLayoutEffect,
 } from "react";
-import { Trophy, Check, ChevronDown, Clock3 } from "lucide-react";
+import {
+  Trophy,
+  Check,
+  ChevronDown,
+  Clock3,
+  Star,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import { CLASS_ORDER, getSubjectsForClass } from "@/lib/constants";
 import {
@@ -215,60 +224,200 @@ function Board({
 
 function Review({
   teacher,
-  save,
+  session,
+  round,
+  onSaved,
 }: {
   teacher: Candidate & { myReview?: number[] };
-  save: (t: Task) => void;
+  session: string;
+  round: number;
+  onSaved: () => Promise<void>;
 }) {
-  const [values, set] = useState(teacher.myReview || [0, 0, 0, 0]);
+  const reviewKey = teacher.myReview ? teacher.myReview.join(",") : "";
+  const [values, setValues] = useState<number[]>(
+    teacher.myReview && teacher.myReview.length === 4
+      ? [...teacher.myReview]
+      : [0, 0, 0, 0],
+  );
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (teacher.myReview && teacher.myReview.length === 4) {
+      setValues([...teacher.myReview]);
+    }
+  }, [reviewKey, teacher.myReview]);
+
+  const isComplete = values.every((n) => n >= 1 && n <= 5);
+  const previewTotal = values.reduce((a, b) => a + b, 0);
+  const previewPct = isComplete ? Math.round((previewTotal / 20) * 100) : null;
+  const previewStars = isComplete
+    ? (previewTotal / 4).toFixed(1)
+    : null;
+
+  async function handleSave() {
+    if (!isComplete) {
+      setFeedback({
+        type: "err",
+        text: "Please select 1–5 for all 4 criteria before saving.",
+      });
+      return;
+    }
+    if (saving) return;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { ...headers(), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "rate",
+          id: teacher.id,
+          values,
+          session,
+          round,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({
+          type: "err",
+          text: data.error || "Unable to save rating. Please try again.",
+        });
+        return;
+      }
+      setFeedback({
+        type: "ok",
+        text: `Saved! ★ ${previewStars} / 5 (${previewPct}%) — synced to Staff Performance & Teacher ID.`,
+      });
+      await onSaved();
+    } catch {
+      setFeedback({
+        type: "err",
+        text: "Connection interrupted. Please try saving again.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <details className="mt-1">
-      <summary className="cursor-pointer py-1 text-xs font-bold text-[#195485]">
-        {teacher.myReview ? "Edit my rating" : "Rate teacher"}
-      </summary>
-      <div className="my-2 grid gap-2 sm:grid-cols-2">
-        {["Teaching quality", "Behaviour", "Discipline", "Responsibility"].map(
-          (criterion, i) => (
-            <div key={criterion}>
-              <div className="mb-1 text-xs">{criterion}</div>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    type="button"
-                    className={
-                      "size-9 rounded-lg text-xs font-bold " +
-                      (values[i] === n
-                        ? "bg-[#0F2942] text-white"
-                        : "bg-slate-100")
-                    }
-                    key={n}
-                    aria-label={criterion + " " + n}
-                    aria-pressed={values[i] === n}
-                    onClick={() => set(values.map((v, j) => (i === j ? n : v)))}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ),
-        )}
-      </div>
+    <div className="mt-2">
       <button
-        className={button}
-        disabled={values.includes(0)}
-        onClick={() =>
-          save({
-            action: "rate",
-            id: teacher.id,
-            values,
-            label: "Save rating for " + teacher.name + "?",
-          })
-        }
+        type="button"
+        onClick={() => {
+          setOpen((v) => !v);
+          setFeedback(null);
+        }}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-[#0F2942]/20 bg-slate-50 px-3 py-1.5 text-xs font-extrabold text-[#0F2942] transition hover:border-[#0F2942]/40 hover:bg-slate-100"
       >
-        Save rating
+        <Star className="h-3.5 w-3.5 text-amber-500" />
+        {open
+          ? "Close rating form"
+          : teacher.myReview
+            ? "Edit my rating"
+            : "Rate teacher"}
       </button>
-    </details>
+
+      {open && (
+        <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {[
+              "Teaching Quality",
+              "Behaviour",
+              "Discipline",
+              "Responsibility",
+            ].map((criterion, i) => (
+              <div key={criterion} className="rounded-lg bg-white p-2.5 shadow-2xs">
+                <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-[#0F2942]">
+                  <span>{criterion}</span>
+                  <span className="text-[11px] font-extrabold text-amber-700">
+                    {values[i] ? `${values[i]} / 5` : "Select"}
+                  </span>
+                </div>
+                <div className="flex gap-1.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      type="button"
+                      className={
+                        "flex size-9 flex-1 items-center justify-center rounded-lg text-xs font-extrabold transition " +
+                        (values[i] === n
+                          ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                          : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100")
+                      }
+                      key={n}
+                      aria-label={criterion + " " + n}
+                      aria-pressed={values[i] === n}
+                      onClick={() => {
+                        setValues(values.map((v, j) => (i === j ? n : v)));
+                        if (feedback?.type === "err") setFeedback(null);
+                      }}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-600">
+              {isComplete ? (
+                <>
+                  Score:{" "}
+                  <strong className="text-[#0F2942]">
+                    ★ {previewStars} / 5 ({previewPct}%)
+                  </strong>
+                </>
+              ) : (
+                "Select 1–5 for all 4 criteria to save"
+              )}
+            </span>
+            <button
+              type="button"
+              className={button}
+              disabled={saving}
+              onClick={handleSave}
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                <>
+                  <Check className="h-3.5 w-3.5 text-amber-300" />
+                  Save Rating
+                </>
+              )}
+            </button>
+          </div>
+
+          {feedback && (
+            <div
+              role="status"
+              className={`mt-2.5 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${
+                feedback.type === "ok"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-rose-200 bg-rose-50 text-rose-700"
+              }`}
+            >
+              {feedback.type === "ok" ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              )}
+              <span>{feedback.text}</span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -293,7 +442,6 @@ export function TeacherAwards({
   const [busy, setBusy] = useState(false);
   const [msg, say] = useState("");
   const [error, setError] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
   const seq = useRef(0);
   const load = useCallback(async () => {
     const version = ++seq.current;
@@ -331,9 +479,13 @@ export function TeacherAwards({
     };
   }, [load, view?.round, view?.done, error, task, busy]);
   useEffect(() => {
-    if (task && !dialog.current?.open) dialog.current?.showModal();
-    else dialog.current?.close();
-  }, [task]);
+    if (!task) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) choose(undefined);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [task, busy]);
   async function submit() {
     if (!view || !task || busy) return;
     setBusy(true);
@@ -415,6 +567,14 @@ export function TeacherAwards({
         )}
       </header>
       <div className="space-y-3 p-3 sm:p-5">
+        {msg && (
+          <p
+            role="status"
+            className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-[#0F2942]"
+          >
+            {msg}
+          </p>
+        )}
         {manage && view.slate && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -471,21 +631,36 @@ export function TeacherAwards({
                     <strong>{t.name}</strong>
                     <span className={badge}>{t.wings.join(" + ")}</span>
                   </div>
-                  <div className="mt-1 text-xs text-slate-600">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
                     {!first && (
                       <>
-                        Results{" "}
-                        {t.academic === null
-                          ? "pending"
-                          : (t.academic * 0.7).toFixed(2)}{" "}
-                        / 70 · Punctuality{" "}
-                        {t.punctuality === null
-                          ? "pending"
-                          : (t.punctuality * 0.15).toFixed(2)}{" "}
-                        / 15 ·{" "}
+                        <span>
+                          Results{" "}
+                          {t.academic === null
+                            ? "pending"
+                            : (t.academic * 0.7).toFixed(2)}{" "}
+                          / 70
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Punctuality{" "}
+                          {t.punctuality === null
+                            ? "pending"
+                            : (t.punctuality * 0.15).toFixed(2)}{" "}
+                          / 15
+                        </span>
+                        <span>·</span>
                       </>
                     )}
-                    Principal {t.rating?.toFixed(2) ?? "pending"} / 15{" "}
+                    {t.rating !== null ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-900">
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                        Principal {((t.rating / 15) * 5).toFixed(1)} / 5 (
+                        {Math.round((t.rating / 15) * 100)}%)
+                      </span>
+                    ) : (
+                      <span>Principal rating pending</span>
+                    )}
                     {!first && (
                       <strong>
                         {" "}
@@ -495,7 +670,12 @@ export function TeacherAwards({
                     )}
                   </div>
                   {view.principal && !view.round && view.self !== t.id && (
-                    <Review teacher={t} save={choose} />
+                    <Review
+                      teacher={t}
+                      session={view.session}
+                      round={view.round}
+                      onSaved={load}
+                    />
                   )}
                 </div>
               ))}
@@ -506,14 +686,6 @@ export function TeacherAwards({
           <p className="text-xs leading-relaxed font-medium text-slate-600">
             Choose a different teacher in each wing. One vote per wing in each
             round. Every vote counts equally.
-          </p>
-        )}
-        {msg && (
-          <p
-            role="status"
-            className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold"
-          >
-            {msg}
           </p>
         )}
         {view.ranked && view.electorate && !view.done && (
@@ -560,39 +732,53 @@ export function TeacherAwards({
           </div>
         )}
       </div>
-      <dialog
-        ref={dialog}
-        onCancel={(event) => {
-          if (busy) event.preventDefault();
-          else choose(undefined);
-        }}
-        className="fixed inset-0 m-auto w-[min(90vw,24rem)] rounded-2xl p-5 text-[#0F2942] shadow-xl backdrop:bg-slate-950/45"
-      >
-        <h3 className="text-lg font-bold">{task?.label}</h3>
-        <p className="my-3 text-sm text-slate-600">
-          {task?.action === "vote"
-            ? "Your vote is final for this round."
-            : task?.action === "open"
-              ? "This freezes the candidate list and opens both wings for voting."
-              : task?.action === "final"
-                ? "This closes qualifying immediately. Votes start again at zero."
-                : task?.action === "publish"
-                  ? "Voting will close immediately and both winners will be public."
-                  : "Confirm to save."}
-        </p>
-        <div className="flex justify-end gap-3">
-          <button
-            className={badge}
-            disabled={busy}
-            onClick={() => choose(undefined)}
+      {task && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={task.label}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
+          onClick={() => {
+            if (!busy) choose(undefined);
+          }}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white p-5 text-[#0F2942] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
           >
-            Cancel
-          </button>
-          <button className={button} disabled={busy} onClick={submit}>
-            {busy ? "Saving…" : "Confirm"}
-          </button>
+            <h3 className="text-lg font-bold">{task.label}</h3>
+            <p className="my-3 text-sm text-slate-600">
+              {task.action === "vote"
+                ? "Your vote is final for this round."
+                : task.action === "open"
+                  ? "This freezes the candidate list and opens both wings for voting."
+                  : task.action === "final"
+                    ? "This closes qualifying immediately. Votes start again at zero."
+                    : task.action === "publish"
+                      ? "Voting will close immediately and both winners will be public."
+                      : "Confirm to save."}
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                className={badge}
+                disabled={busy}
+                onClick={() => choose(undefined)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={button}
+                disabled={busy}
+                onClick={submit}
+              >
+                {busy ? "Saving…" : "Confirm"}
+              </button>
+            </div>
+          </div>
         </div>
-      </dialog>
+      )}
     </section>
   );
 }
