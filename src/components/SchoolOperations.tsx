@@ -126,11 +126,12 @@ export default function SchoolOperations({feesOnly=false}:{feesOnly?:boolean}={}
               {busy ? "Checking…" : tabs[tab]}
             </h2>
             <button
+              type="button"
               disabled={busy}
-              className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold hover:bg-slate-50"
+              className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold hover:bg-slate-50 disabled:opacity-60"
               onClick={() => open(tab)}
             >
-              <RefreshCw size={14} />
+              <RefreshCw size={14} className={busy ? "animate-spin" : ""} />
               Refresh
             </button>
           </div>

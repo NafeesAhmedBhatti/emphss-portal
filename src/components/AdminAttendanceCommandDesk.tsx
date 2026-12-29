@@ -164,6 +164,26 @@ export function AdminAttendanceCommandDesk() {
     return () => controller.abort();
   }, [loadOverview]);
 
+  // Smart 60s live auto-refresh while viewing today's attendance overview (paused in background tabs)
+  useEffect(() => {
+    if (tab !== "overview") return;
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadOverview();
+      }
+    }, 60_000);
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        void loadOverview();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [tab, loadOverview]);
+
   async function handleAddHoliday(e: React.FormEvent) {
     e.preventDefault();
     if (!holidayDate || holidayTitle.trim().length < 2) return;

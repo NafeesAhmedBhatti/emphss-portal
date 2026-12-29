@@ -1142,7 +1142,7 @@ export function StudentPortalClient({
                 />
                 {checkingApproval
                   ? "Checking Status..."
-                  : "Check Approval Status (Auto-updates every 15s)"}
+                  : "Check Approval Status (Auto-updates every 60s)"}
               </button>
             </div>
           </div>

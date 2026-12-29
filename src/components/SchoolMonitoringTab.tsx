@@ -7,12 +7,14 @@ import {
   Calendar,
   CalendarCheck2,
   ChevronDown,
+  ChevronRight,
   Clock,
   Home,
   LogOut,
   MapPin,
   Phone,
   Plus,
+  RefreshCw,
   Search,
   ShieldCheck,
   User,
@@ -231,13 +233,16 @@ export function SchoolMonitoringTab({
         : "School Monitoring Desk";
 
   const [today, setToday] = useState<TodayData | null>(null);
+  const [todayLoading, setTodayLoading] = useState(false);
   const [todayError, setTodayError] = useState(false);
+  const [todayUpdatedAt, setTodayUpdatedAt] = useState<string>("");
   const [studentTodayDrawer, setStudentTodayDrawer] = useState<
     "absent" | "leave" | null
   >(null);
   const [perfList, setPerfList] = useState<StaffPerfSummaryItem[]>([]);
 
   const loadToday = useCallback((fresh = false) => {
+    setTodayLoading(true);
     fetch(fresh ? "/api/monitor/today?fresh=1" : "/api/monitor/today", {
       cache: "no-store",
     })
@@ -245,23 +250,38 @@ export function SchoolMonitoringTab({
       .then((data) => {
         setToday(data);
         setTodayError(false);
+        setTodayUpdatedAt(
+          new Intl.DateTimeFormat("en-IN", {
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+            timeZone: "Asia/Kolkata",
+          }).format(new Date())
+        );
       })
-      .catch(() => setTodayError(true));
+      .catch(() => setTodayError(true))
+      .finally(() => setTodayLoading(false));
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/monitor/today", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("today"))))
-      .then((data) => {
-        if (!cancelled) {
-          setToday(data);
-          setTodayError(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setTodayError(true);
-      });
+    const initTimer = window.setTimeout(() => {
+      if (!cancelled) loadToday(false);
+    }, 0);
+
+    // Smart auto-refresh every 60 seconds while tab is visible + instant refresh on tab return
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadToday(true);
+      }
+    }, 60_000);
+
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        loadToday(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
 
     // STRICT: Only Principal & Admin load school-wide teacher performance
     if (canViewAllStaffPerf) {
@@ -278,8 +298,11 @@ export function SchoolMonitoringTab({
 
     return () => {
       cancelled = true;
+      window.clearTimeout(initTimer);
+      window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVis);
     };
-  }, [canViewAllStaffPerf]);
+  }, [canViewAllStaffPerf, loadToday]);
 
   const perfById = useMemo(() => {
     const map: Record<string, StaffPerfSummaryItem> = {};
@@ -479,13 +502,35 @@ export function SchoolMonitoringTab({
 
       {/* 2. COMPACT TODAY AT SCHOOL — Tap Absent / Late / Early to Expand & Scroll Smoothly */}
       <div className="rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-            Today at School
-          </h2>
-          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
-            {today ? formatDateDMY(today.date) : "Today"}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+              Today at School
+            </h2>
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
+              {today ? formatDateDMY(today.date) : "Today"}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {todayUpdatedAt && (
+              <span className="hidden text-[10.5px] font-semibold text-slate-400 sm:inline">
+                Updated {todayUpdatedAt} • Auto 60s
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={todayLoading}
+              onClick={() => loadToday(true)}
+              aria-label="Refresh Today at School"
+              title="Refresh live attendance & staff pulse"
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-[#0F2942] transition hover:bg-slate-100 disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${todayLoading ? "animate-spin" : ""}`}
+              />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
         {todayError && (
@@ -1005,162 +1050,121 @@ export function SchoolMonitoringTab({
         )}
       </div>
 
-      {/* 4. SCHOOL STRENGTH & TRANSPORT VISUAL OVERVIEW (Directly below Search — Performance lives in Staff tab!) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        {/* 3 Clean Student Strength Cards (Zero Mobile Icon/Text Overlap!) */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-2.5 lg:col-span-2 lg:grid-cols-1">
+      {/* 4. UNIFIED SCHOOL STRENGTH & VAN ROUTES OVERVIEW (Zero Duplication, Zero Blank Space!) */}
+      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs">
+        {/* Clean Header Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
+              School Strength &amp; Transport
+            </h3>
+            <p className="text-[11px] font-medium text-slate-500">
+              {totalActiveStudents} Active Students • {activeRoutesCount} Active Van Routes
+              {totalPendingStudents > 0
+                ? ` • ${totalPendingStudents} Pending IDs`
+                : ""}
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => jumpToFilteredStudents({})}
-            className={`flex flex-col justify-between rounded-2xl border p-2.5 text-left shadow-2xs transition-all sm:p-3.5 ${
-              openSection === "students" &&
-              selectedTransport === "All" &&
-              selectedClass === "All"
-                ? "border-[#0F2942] bg-[#0F2942] text-white"
-                : "border-slate-200 bg-white hover:border-[#0F2942]/40"
-            }`}
+            className="inline-flex h-8.5 items-center gap-1 rounded-xl bg-[#0F2942] px-3 text-[11px] font-extrabold text-amber-300 shadow-2xs transition hover:bg-[#163B5E]"
           >
-            <div className="flex items-center justify-between gap-1">
-              <span className="truncate text-[10.5px] font-bold opacity-75 sm:text-[11px]">
-                <span className="sm:hidden">Students</span>
-                <span className="hidden sm:inline">Total Students</span>
-              </span>
-              <Users className="h-3.5 w-3.5 shrink-0 text-amber-500 sm:h-4 sm:w-4" />
-            </div>
-            <p className="font-heading mt-1 text-xl font-extrabold sm:text-2xl">
-              {totalActiveStudents}
-            </p>
-            <p className="truncate text-[10px] font-semibold opacity-75 sm:text-[10.5px]">
-              {totalPendingStudents > 0
-                ? `+${totalPendingStudents} pending`
-                : "Browse →"}
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              jumpToFilteredStudents({ transport: "School Transport" })
-            }
-            className={`flex flex-col justify-between rounded-2xl border p-2.5 text-left shadow-2xs transition-all sm:p-3.5 ${
-              openSection === "students" &&
-              selectedTransport === "School Transport"
-                ? "border-[#0F2942] bg-[#0F2942] text-white"
-                : "border-slate-200 bg-white hover:border-[#0F2942]/40"
-            }`}
-          >
-            <div className="flex items-center justify-between gap-1">
-              <span className="truncate text-[10.5px] font-bold opacity-75 sm:text-[11px]">
-                <span className="sm:hidden">Van</span>
-                <span className="hidden sm:inline">School Van</span>
-              </span>
-              <Bus className="h-3.5 w-3.5 shrink-0 text-amber-600 sm:h-4 sm:w-4" />
-            </div>
-            <p className="font-heading mt-1 text-xl font-extrabold sm:text-2xl">
-              {transportStudentsCount}
-            </p>
-            <p className="truncate text-[10px] font-semibold opacity-75 sm:text-[10.5px]">
-              {activeRoutesCount} routes →
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => jumpToFilteredStudents({ transport: "Local" })}
-            className={`flex flex-col justify-between rounded-2xl border p-2.5 text-left shadow-2xs transition-all sm:p-3.5 ${
-              openSection === "students" && selectedTransport === "Local"
-                ? "border-[#0F2942] bg-[#0F2942] text-white"
-                : "border-slate-200 bg-white hover:border-[#0F2942]/40"
-            }`}
-          >
-            <div className="flex items-center justify-between gap-1">
-              <span className="truncate text-[10.5px] font-bold opacity-75 sm:text-[11px]">
-                Local
-              </span>
-              <Home className="h-3.5 w-3.5 shrink-0 text-emerald-600 sm:h-4 sm:w-4" />
-            </div>
-            <p className="font-heading mt-1 text-xl font-extrabold sm:text-2xl">
-              {localStudentsCount}
-            </p>
-            <p className="truncate text-[10px] font-semibold opacity-75 sm:text-[10.5px]">
-              Self / Walk →
-            </p>
+            <span>Browse All ({totalActiveStudents})</span>
+            <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        {/* Transport vs Local Animated Donut */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:col-span-3">
-          <h3 className="font-heading text-sm font-extrabold text-[#0F2942] sm:text-base">
-            Transport vs Local Breakdown
-          </h3>
-          <div
-            ref={donutRef}
-            className="mt-3 flex flex-col items-center gap-4 sm:flex-row"
-          >
-            {(() => {
-              const pct = totalActiveStudents
-                ? Math.round(
-                    (transportStudentsCount / totalActiveStudents) * 100
-                  )
-                : 0;
-              const localPct = totalActiveStudents ? 100 - pct : 0;
-              const r = 50;
-              const c = 2 * Math.PI * r;
-              const shown = donutAnimated ? pct : 0;
-              const shownLocal = donutAnimated ? localPct : 0;
-              return (
-                <button
-                  type="button"
-                  aria-label="View students on school transport"
-                  onClick={() =>
-                    jumpToFilteredStudents({ transport: "School Transport" })
-                  }
-                  onMouseEnter={() => setDonutFocus("transport")}
-                  onMouseLeave={() => setDonutFocus(null)}
-                  className="relative h-34 w-34 shrink-0 rounded-full transition-transform hover:scale-[1.03]"
-                >
-                  <svg viewBox="0 0 132 132" className="h-full w-full -rotate-90">
-                    <circle
-                      cx="66"
-                      cy="66"
-                      r={r}
-                      fill="none"
-                      stroke="#E2E8F0"
-                      strokeWidth={donutFocus === "local" ? 18 : 15}
-                      strokeDasharray={`${(shownLocal / 100) * c} ${c}`}
-                      strokeDashoffset={-(shown / 100) * c}
-                      style={{
-                        transition:
-                          "stroke-dasharray 1.2s cubic-bezier(0.22,1,0.36,1)",
-                      }}
-                    />
-                    <circle
-                      cx="66"
-                      cy="66"
-                      r={r}
-                      fill="none"
-                      stroke="#F59E0B"
-                      strokeWidth={donutFocus === "transport" ? 18 : 15}
-                      strokeLinecap="round"
-                      strokeDasharray={`${(shown / 100) * c} ${c}`}
-                      style={{
-                        transition:
-                          "stroke-dasharray 1.2s cubic-bezier(0.22,1,0.36,1)",
-                      }}
-                    />
-                  </svg>
-                  <span className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="font-heading text-xl font-extrabold text-[#0F2942]">
-                      {donutFocus === "local" ? `${localPct}%` : `${pct}%`}
+        <div className="grid grid-cols-1 gap-5 p-4 sm:p-5 lg:grid-cols-12 lg:items-center">
+          {/* Left: Clean Donut + 3 Interactive Split Pills (Zero Duplication!) */}
+          <div className="flex flex-col items-center gap-4 sm:flex-row lg:col-span-5">
+            <div ref={donutRef} className="shrink-0">
+              {(() => {
+                const pct = totalActiveStudents
+                  ? Math.round(
+                      (transportStudentsCount / totalActiveStudents) * 100
+                    )
+                  : 0;
+                const localPct = totalActiveStudents ? 100 - pct : 0;
+                const r = 46;
+                const c = 2 * Math.PI * r;
+                const shown = donutAnimated ? pct : 0;
+                const shownLocal = donutAnimated ? localPct : 0;
+                return (
+                  <button
+                    type="button"
+                    aria-label="View students on school transport"
+                    onClick={() =>
+                      jumpToFilteredStudents({ transport: "School Transport" })
+                    }
+                    onMouseEnter={() => setDonutFocus("transport")}
+                    onMouseLeave={() => setDonutFocus(null)}
+                    className="relative h-30 w-30 shrink-0 rounded-full transition-transform hover:scale-[1.03]"
+                  >
+                    <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+                      <circle
+                        cx="60"
+                        cy="60"
+                        r={r}
+                        fill="none"
+                        stroke="#E2E8F0"
+                        strokeWidth={donutFocus === "local" ? 15 : 13}
+                        strokeDasharray={`${(shownLocal / 100) * c} ${c}`}
+                        strokeDashoffset={-(shown / 100) * c}
+                        style={{
+                          transition:
+                            "stroke-dasharray 1.1s cubic-bezier(0.22,1,0.36,1)",
+                        }}
+                      />
+                      <circle
+                        cx="60"
+                        cy="60"
+                        r={r}
+                        fill="none"
+                        stroke="#F59E0B"
+                        strokeWidth={donutFocus === "transport" ? 15 : 13}
+                        strokeLinecap="round"
+                        strokeDasharray={`${(shown / 100) * c} ${c}`}
+                        style={{
+                          transition:
+                            "stroke-dasharray 1.1s cubic-bezier(0.22,1,0.36,1)",
+                        }}
+                      />
+                    </svg>
+                    <span className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="font-heading text-lg font-extrabold text-[#0F2942] tabular-nums">
+                        {donutFocus === "local" ? `${localPct}%` : `${pct}%`}
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-500">
+                        {donutFocus === "local" ? "local" : "on van"}
+                      </span>
                     </span>
-                    <span className="text-[10.5px] font-bold text-slate-500">
-                      {donutFocus === "local" ? "local" : "on van"}
-                    </span>
-                  </span>
-                </button>
-              );
-            })()}
-            <div className="w-full min-w-0 flex-1 space-y-2 text-xs">
+                  </button>
+                );
+              })()}
+            </div>
+
+            <div className="w-full min-w-0 flex-1 space-y-2">
+              <button
+                type="button"
+                onClick={() => jumpToFilteredStudents({})}
+                className={`flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left transition ${
+                  openSection === "students" &&
+                  selectedTransport === "All" &&
+                  selectedClass === "All"
+                    ? "border-[#0F2942] bg-[#0F2942] text-white"
+                    : "border-slate-200 bg-slate-50/70 text-[#0F2942] hover:border-[#0F2942]/35 hover:bg-white"
+                }`}
+              >
+                <span className="flex items-center gap-2 text-xs font-bold">
+                  <Users className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                  <span>Total Active</span>
+                </span>
+                <span className="font-heading text-sm font-extrabold tabular-nums">
+                  {totalActiveStudents}
+                </span>
+              </button>
+
               <button
                 type="button"
                 onMouseEnter={() => setDonutFocus("transport")}
@@ -1168,32 +1172,121 @@ export function SchoolMonitoringTab({
                 onClick={() =>
                   jumpToFilteredStudents({ transport: "School Transport" })
                 }
-                className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-left hover:border-amber-300 hover:bg-white"
+                className={`flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left transition ${
+                  openSection === "students" &&
+                  selectedTransport === "School Transport" &&
+                  selectedRoute === "All"
+                    ? "border-[#0F2942] bg-[#0F2942] text-white"
+                    : "border-amber-200/80 bg-amber-50/50 text-[#0F2942] hover:border-amber-400 hover:bg-amber-50"
+                }`}
               >
-                <span className="inline-flex items-center gap-2 font-bold text-[#0F2942]">
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-                  School Van ({activeRoutesCount} routes)
+                <span className="flex items-center gap-2 text-xs font-bold">
+                  <Bus className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span>School Van</span>
                 </span>
-                <span className="font-extrabold text-[#0F2942]">
-                  {transportStudentsCount} →
+                <span className="font-heading text-sm font-extrabold tabular-nums">
+                  {transportStudentsCount}
                 </span>
               </button>
+
               <button
                 type="button"
                 onMouseEnter={() => setDonutFocus("local")}
                 onMouseLeave={() => setDonutFocus(null)}
                 onClick={() => jumpToFilteredStudents({ transport: "Local" })}
-                className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-left hover:border-slate-300 hover:bg-white"
+                className={`flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left transition ${
+                  openSection === "students" && selectedTransport === "Local"
+                    ? "border-[#0F2942] bg-[#0F2942] text-white"
+                    : "border-emerald-200/80 bg-emerald-50/45 text-[#0F2942] hover:border-emerald-400 hover:bg-emerald-50"
+                }`}
               >
-                <span className="inline-flex items-center gap-2 font-bold text-[#0F2942]">
-                  <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                  Local Students
+                <span className="flex items-center gap-2 text-xs font-bold">
+                  <Home className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                  <span>Local / Walk</span>
                 </span>
-                <span className="font-extrabold text-[#0F2942]">
-                  {localStudentsCount} →
+                <span className="font-heading text-sm font-extrabold tabular-nums">
+                  {localStudentsCount}
                 </span>
               </button>
             </div>
+          </div>
+
+          {/* Right: Actionable Route-Wise Student Breakdown (Tap Any Route to View Roster!) */}
+          <div className="border-t border-slate-100 pt-4 lg:col-span-7 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-extrabold tracking-wider text-slate-400 uppercase">
+                Active Van Routes ({activeRoutesCount})
+              </p>
+              <span className="text-[10.5px] font-semibold text-slate-400">
+                Tap any route to filter
+              </span>
+            </div>
+
+            {(() => {
+              const activeRoutes = routeBreakdown
+                .filter((r) => r.count > 0)
+                .sort((a, b) => b.count - a.count);
+              const maxRoute = Math.max(1, activeRoutes[0]?.count ?? 1);
+
+              if (activeRoutes.length === 0) {
+                return (
+                  <p className="mt-3 rounded-2xl bg-slate-50 p-4 text-center text-xs text-slate-500">
+                    No active van routes assigned yet.
+                  </p>
+                );
+              }
+
+              return (
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {activeRoutes.map((r) => {
+                    const isSelected =
+                      openSection === "students" &&
+                      selectedRoute.toUpperCase() === r.route.toUpperCase();
+                    const pct = Math.round((r.count / maxRoute) * 100);
+                    return (
+                      <button
+                        key={r.route}
+                        type="button"
+                        onClick={() =>
+                          jumpToFilteredStudents({
+                            transport: "School Transport",
+                            route: r.route,
+                          })
+                        }
+                        className={`rounded-xl border px-2.5 py-2 text-left transition ${
+                          isSelected
+                            ? "border-[#0F2942] bg-[#0F2942] text-white shadow-2xs"
+                            : "border-slate-200/80 bg-slate-50/70 text-[#0F2942] hover:border-amber-400 hover:bg-white"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5 text-[11px] font-extrabold">
+                          <span className="truncate">{r.route}</span>
+                          <span
+                            className={`shrink-0 tabular-nums ${
+                              isSelected ? "text-amber-300" : "text-amber-700"
+                            }`}
+                          >
+                            {r.count}
+                          </span>
+                        </div>
+                        <div
+                          className={`mt-1.5 h-1.5 w-full overflow-hidden rounded-full ${
+                            isSelected ? "bg-white/20" : "bg-slate-200/80"
+                          }`}
+                        >
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              isSelected ? "bg-amber-400" : "bg-amber-500"
+                            }`}
+                            style={{ width: `${Math.max(10, pct)}%` }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>
