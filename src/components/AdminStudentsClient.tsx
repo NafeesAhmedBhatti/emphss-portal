@@ -8,6 +8,7 @@ import {
   AlertCircle,
   Award,
   BarChart3,
+  Camera,
   Check,
   CreditCard,
   Download,
@@ -147,8 +148,51 @@ export function AdminStudentsClient({
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [approvingAll, setApprovingAll] = useState(false);
+  const [photoUploadingId, setPhotoUploadingId] = useState<string | null>(null);
+  const [editPhotoBusy, setEditPhotoBusy] = useState(false);
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  async function handleQuickStudentPhoto(student: StudentRecord, file: File) {
+    setPhotoUploadingId(student.id);
+    setPhotoError(null);
+    try {
+      const dataUrl = await compressStudentPhotoFile(file);
+      const res = await fetch(`/api/admin/students/${student.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update_photo", photoData: dataUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPhotoError(data.error || "Unable to upload student photo.");
+        return;
+      }
+      const nextPhoto = data.student?.photoData ?? dataUrl;
+      setStudents((prev) =>
+        prev.map((s) =>
+          s.id === student.id ? { ...s, photoData: nextPhoto } : s
+        )
+      );
+      setIdCardStudent((prev) =>
+        prev?.id === student.id ? { ...prev, photoData: nextPhoto } : prev
+      );
+      setEditing((prev) =>
+        prev?.id === student.id ? { ...prev, photoData: nextPhoto } : prev
+      );
+      setPhotoNotice(
+        `Updated photo for ${student.studentName} (${student.referenceId}).`
+      );
+    } catch (err) {
+      setPhotoError(
+        err instanceof Error ? err.message : "Unable to process student photo."
+      );
+    } finally {
+      setPhotoUploadingId(null);
+    }
+  }
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -366,6 +410,35 @@ export function AdminStudentsClient({
         </div>
       </div>
 
+      {photoNotice && (
+        <div className="flex flex-col justify-between gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-3.5 text-xs text-emerald-950 sm:flex-row sm:items-center">
+          <p className="font-bold">{photoNotice}</p>
+          <button
+            type="button"
+            onClick={() => setPhotoNotice(null)}
+            className="self-end rounded-xl border border-emerald-300 bg-white px-3 py-1.5 font-bold text-emerald-900 hover:bg-emerald-100 sm:self-auto"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {photoError && (
+        <div className="flex flex-col justify-between gap-2 rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-900 sm:flex-row sm:items-center">
+          <p className="flex items-center gap-1.5 font-bold">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            <span>{photoError}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setPhotoError(null)}
+            className="self-end rounded-xl border border-rose-300 bg-white px-3 py-1.5 font-bold text-rose-900 hover:bg-rose-100 sm:self-auto"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Filters Bar */}
       <div className="space-y-2.5 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4">
         <div className="relative">
@@ -478,22 +551,48 @@ export function AdminStudentsClient({
                     : "border-slate-200"
                 }`}
               >
-                {/* Top Header: Photo + Badges + Student Name + Tap-to-Call Mobile */}
+                {/* Top Header: Photo (1-Tap Quick Upload) + Badges + Student Name + Tap-to-Call Mobile */}
                 <div className="flex items-start gap-3.5">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-[#0F2942] to-[#1a446c] text-white shadow-2xs">
-                    {s.photoData ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={s.photoData}
-                        alt={s.studentName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <span className="font-heading text-sm font-extrabold text-amber-300">
-                        {s.studentName.slice(0, 2).toUpperCase()}
-                      </span>
-                    )}
-                  </div>
+                  <label
+                    title={`Upload or change photo for ${s.studentName}`}
+                    aria-label={`Upload photo for ${s.studentName}`}
+                    className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-gradient-to-br from-[#0F2942] to-[#1a446c] text-white shadow-2xs transition hover:ring-2 hover:ring-amber-400"
+                  >
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={photoUploadingId === s.id}
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) {
+                          void handleQuickStudentPhoto(s, file);
+                        }
+                      }}
+                    />
+                    <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[15px]">
+                      {photoUploadingId === s.id ? (
+                        <Loader2 className="h-5 w-5 animate-spin text-amber-300" />
+                      ) : s.photoData ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          src={s.photoData}
+                          alt={s.studentName}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      ) : (
+                        <span className="font-heading text-sm font-extrabold text-amber-300">
+                          {s.studentName.slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                    </span>
+                    <span className="pointer-events-none absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#0F2942] text-amber-300 shadow-xs ring-2 ring-white transition group-hover:scale-105">
+                      <Camera className="h-2.5 w-2.5" />
+                    </span>
+                  </label>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -680,20 +779,46 @@ export function AdminStudentsClient({
                   <tr key={s.id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-[#0F2942] to-[#1a446c] text-white">
-                          {s.photoData ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={s.photoData}
-                              alt={s.studentName}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <span className="font-heading text-xs font-extrabold text-amber-300">
-                              {s.studentName.slice(0, 2).toUpperCase()}
-                            </span>
-                          )}
-                        </div>
+                        <label
+                          title={`Upload or change photo for ${s.studentName}`}
+                          aria-label={`Upload photo for ${s.studentName}`}
+                          className="group relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-gradient-to-br from-[#0F2942] to-[#1a446c] text-white transition hover:ring-2 hover:ring-amber-400"
+                        >
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={photoUploadingId === s.id}
+                            className="sr-only"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (file) {
+                                void handleQuickStudentPhoto(s, file);
+                              }
+                            }}
+                          />
+                          <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[11px]">
+                            {photoUploadingId === s.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin text-amber-300" />
+                            ) : s.photoData ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                loading="lazy"
+                                decoding="async"
+                                src={s.photoData}
+                                alt={s.studentName}
+                                className="h-full w-full object-cover object-top"
+                              />
+                            ) : (
+                              <span className="font-heading text-xs font-extrabold text-amber-300">
+                                {s.studentName.slice(0, 2).toUpperCase()}
+                              </span>
+                            )}
+                          </span>
+                          <span className="pointer-events-none absolute -right-1 -bottom-1 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#0F2942] text-amber-300 shadow-xs ring-2 ring-white transition group-hover:scale-105">
+                            <Camera className="h-2.5 w-2.5" />
+                          </span>
+                        </label>
                         <div>
                           <button
                             type="button"
@@ -933,8 +1058,10 @@ export function AdminStudentsClient({
             <form onSubmit={handleSaveEdit} className="mt-4 space-y-3.5 text-sm">
               {/* Student Photo Upload / Update */}
               <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-                <div className="h-16 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-300 bg-white">
-                  {editing.photoData ? (
+                <div className="flex h-16 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-300 bg-white">
+                  {editPhotoBusy ? (
+                    <Loader2 className="h-5 w-5 animate-spin text-[#0F2942]" />
+                  ) : editing.photoData ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={editing.photoData}
@@ -955,13 +1082,17 @@ export function AdminStudentsClient({
                     Upload a new passport photo to update ID card immediately.
                   </p>
                   <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#0F2942] px-3 py-1.5 text-[11px] font-extrabold text-amber-300 hover:bg-[#163B5E]">
+                    <Camera className="h-3.5 w-3.5 shrink-0" />
                     <input
                       type="file"
                       accept="image/*"
+                      disabled={editPhotoBusy}
                       className="hidden"
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
+                        e.target.value = "";
                         if (!file) return;
+                        setEditPhotoBusy(true);
                         try {
                           const dataUrl = await compressStudentPhotoFile(file);
                           setEditing((prev) =>
@@ -974,10 +1105,18 @@ export function AdminStudentsClient({
                               ? err.message
                               : "Unable to process photo."
                           );
+                        } finally {
+                          setEditPhotoBusy(false);
                         }
                       }}
                     />
-                    <span>Upload / Change Photo</span>
+                    <span>
+                      {editPhotoBusy
+                        ? "Processing..."
+                        : editing.photoData
+                          ? "Change Photo"
+                          : "Upload Photo"}
+                    </span>
                   </label>
                 </div>
               </div>
@@ -1357,6 +1496,17 @@ export function AdminStudentsClient({
       <AdminStudent360Drawer
         studentId={student360Id}
         onClose={() => setStudent360Id(null)}
+        canEditPhoto
+        onPhotoUpdated={(updatedId, nextPhoto) => {
+          setStudents((prev) =>
+            prev.map((s) =>
+              s.id === updatedId ? { ...s, photoData: nextPhoto } : s
+            )
+          );
+          setIdCardStudent((prev) =>
+            prev?.id === updatedId ? { ...prev, photoData: nextPhoto } : prev
+          );
+        }}
       />
     </div>
   );

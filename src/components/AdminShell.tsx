@@ -540,6 +540,7 @@ export function AdminShell({
       <AdminStudent360Drawer
         studentId={drawerStudentId}
         onClose={() => setDrawerStudentId(null)}
+        canEditPhoto
       />
 
       {/* Full-Width Edge-to-Edge Admin Layout (Zero-Scrollbar Full-Height Royal Sidebar + Right Content & Footer Column) */}

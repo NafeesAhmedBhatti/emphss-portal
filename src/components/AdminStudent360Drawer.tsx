@@ -4,11 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { formatDateDMY } from "@/lib/constants";
 import { StudentDisciplineProgressCard } from "@/components/StudentDisciplineProgressCard";
+import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import {
   AlertCircle,
   Award,
   BarChart3,
   Bus,
+  Camera,
   CheckCircle2,
   Loader2,
   Phone,
@@ -98,6 +100,8 @@ interface DrawerProps {
   studentId: string | null;
   onClose: () => void;
   readOnly?: boolean;
+  canEditPhoto?: boolean;
+  onPhotoUpdated?: (studentId: string, photoData: string) => void;
   initialTab?: "profile" | "fees" | "progress" | "results";
 }
 
@@ -155,13 +159,63 @@ function StudentDetails({
   studentId,
   onClose,
   readOnly = false,
+  canEditPhoto = false,
+  onPhotoUpdated,
   initialTab = "profile",
 }: DrawerProps & { studentId: string }) {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<Student360Data | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoFeedback, setPhotoFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
   const [tab, setTab] = useState<"profile" | "fees" | "progress" | "results">(
     initialTab
   );
+
+  async function handleUpdatePhoto(file: File) {
+    if (!data) return;
+    setPhotoBusy(true);
+    setPhotoFeedback(null);
+    try {
+      const dataUrl = await compressStudentPhotoFile(file);
+      const res = await fetch(`/api/admin/students/${data.student.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update_photo", photoData: dataUrl }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setPhotoFeedback({
+          type: "err",
+          text: json.error || "Unable to update student photo.",
+        });
+        return;
+      }
+      const nextPhoto: string = json.student?.photoData || dataUrl;
+      setData((prev) =>
+        prev
+          ? { ...prev, student: { ...prev.student, photoData: nextPhoto } }
+          : prev
+      );
+      onPhotoUpdated?.(data.student.id, nextPhoto);
+      setPhotoFeedback({
+        type: "ok",
+        text: "Student photo updated.",
+      });
+    } catch (err) {
+      setPhotoFeedback({
+        type: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Unable to process selected photo.",
+      });
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -312,20 +366,61 @@ function StudentDetails({
             <div className="bg-gradient-to-br from-[#0F2942] via-[#133454] to-[#0B2034] p-4 text-white sm:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-400/70 bg-white/10 text-amber-300 sm:h-16 sm:w-16">
-                    {data.student.photoData ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={data.student.photoData}
-                        alt={data.student.studentName}
-                        className="h-full w-full object-cover object-top"
+                  {canEditPhoto ? (
+                    <label
+                      title={`Upload or change photo for ${data.student.studentName}`}
+                      aria-label={`Upload photo for ${data.student.studentName}`}
+                      className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-2xl border-2 border-amber-400/70 bg-white/10 text-amber-300 transition hover:border-amber-300 sm:h-16 sm:w-16"
+                    >
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={photoBusy}
+                        className="sr-only"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (file) {
+                            void handleUpdatePhoto(file);
+                          }
+                        }}
                       />
-                    ) : (
-                      <span className="font-heading text-base font-extrabold text-amber-300">
-                        {data.student.studentName.slice(0, 2).toUpperCase()}
+                      <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[14px]">
+                        {photoBusy ? (
+                          <Loader2 className="h-5 w-5 animate-spin text-amber-300" />
+                        ) : data.student.photoData ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={data.student.photoData}
+                            alt={data.student.studentName}
+                            className="h-full w-full object-cover object-top"
+                          />
+                        ) : (
+                          <span className="font-heading text-base font-extrabold text-amber-300">
+                            {data.student.studentName.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </div>
+                      <span className="pointer-events-none absolute -right-1.5 -bottom-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-[#0F2942] shadow-sm ring-2 ring-[#0F2942] transition group-hover:scale-105">
+                        <Camera className="h-3 w-3" />
+                      </span>
+                    </label>
+                  ) : (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-amber-400/70 bg-white/10 text-amber-300 sm:h-16 sm:w-16">
+                      {data.student.photoData ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={data.student.photoData}
+                          alt={data.student.studentName}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      ) : (
+                        <span className="font-heading text-base font-extrabold text-amber-300">
+                          {data.student.studentName.slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-[#0F2942]">
@@ -349,6 +444,17 @@ function StudentDetails({
                     <p className="text-[10.5px] font-medium text-slate-300">
                       Session {data.student.academicYear} • {data.student.status}
                     </p>
+                    {photoFeedback && (
+                      <p
+                        className={`mt-1 text-[11px] font-bold ${
+                          photoFeedback.type === "ok"
+                            ? "text-emerald-300"
+                            : "text-rose-300"
+                        }`}
+                      >
+                        {photoFeedback.text}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <button

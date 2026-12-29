@@ -79,6 +79,35 @@ export async function PATCH(
       body.subjects = assigned.subjects;
     }
 
+    // Admin-only action: 1-tap quick update of a teacher's profile photo
+    if (body.action === "update_photo") {
+      if (session.role !== "admin") {
+        return privateJson({ error: "Forbidden." }, { status: 403 });
+      }
+      const rawPhoto =
+        typeof body.photoData === "string" ? body.photoData.trim() : "";
+      const photoCheck = validateStudentPhotoDataUrl(rawPhoto);
+      if (!photoCheck.valid) {
+        return privateJson(
+          { error: photoCheck.error || "Invalid or oversized photo file." },
+          { status: 400 }
+        );
+      }
+      const storedPhoto = await storeImageInR2(rawPhoto, "teachers");
+      const updated = await prisma.teacher.update({
+        where: { id },
+        data: { photoData: storedPhoto },
+        select: {
+          ...SAFE_TEACHER_SELECT,
+          pinHash: true,
+        },
+      });
+      const { pinHash, ...rest } = updated;
+      return privateJson({
+        teacher: { ...rest, hasPin: Boolean(pinHash) },
+      });
+    }
+
     // Admin-only action: directly set or change a teacher's Personal PIN
     if (body.action === "set_pin") {
       if (session.role !== "admin") {

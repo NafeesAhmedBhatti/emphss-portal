@@ -8,6 +8,7 @@ import {
   AlertCircle,
   BarChart3,
   BookOpen,
+  Camera,
   Check,
   ChevronDown,
   ChevronUp,
@@ -28,6 +29,7 @@ import type { TeacherRecord } from "@/components/TeacherPortalClient";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { CustomSelect } from "@/components/CustomSelect";
 import { CLASS_ORDER } from "@/lib/constants";
+import { compressStudentPhotoFile } from "@/lib/compress-photo";
 
 const TeacherPerformanceDashboard = dynamic(
   () =>
@@ -101,7 +103,43 @@ export function AdminTeachersClient({
     null
   );
   const [savingEdit, setSavingEdit] = useState(false);
+  const [editPhotoBusy, setEditPhotoBusy] = useState(false);
+  const [photoUploadingId, setPhotoUploadingId] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [editError, setEditError] = useState("");
+
+  async function handleQuickTeacherPhoto(teacher: TeacherRecord, file: File) {
+    setPhotoUploadingId(teacher.id);
+    setErrorBanner(null);
+    try {
+      const dataUrl = await compressStudentPhotoFile(file);
+      const res = await fetch(`/api/teachers/${teacher.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update_photo", photoData: dataUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorBanner(data.error || "Unable to upload teacher photo.");
+        return;
+      }
+      setTeachers((prev) =>
+        prev.map((t) => (t.id === teacher.id ? data.teacher : t))
+      );
+      setIdCardTeacher((prev) =>
+        prev?.id === teacher.id ? data.teacher : prev
+      );
+      setStatusMessage(
+        `Updated photo for ${data.teacher.fullName} (${data.teacher.teacherCode}).`
+      );
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error ? err.message : "Unable to process teacher photo."
+      );
+    } finally {
+      setPhotoUploadingId(null);
+    }
+  }
 
   async function handleSetTeacherPin(teacher: TeacherRecord, e: React.FormEvent) {
     e.preventDefault();
@@ -156,6 +194,9 @@ export function AdminTeachersClient({
           subjects: editingTeacher.subjects,
           roleSummary: editingTeacher.roleSummary,
           isActive: editingTeacher.isActive,
+          ...(editingTeacher.photoData
+            ? { photoData: editingTeacher.photoData }
+            : {}),
         }),
       });
       const data = await res.json();
@@ -238,6 +279,22 @@ export function AdminTeachersClient({
             type="button"
             onClick={() => setStatusMessage(null)}
             className="self-end rounded-xl border border-emerald-300 bg-white px-3 py-1.5 font-bold text-emerald-900 hover:bg-emerald-100 sm:self-auto"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {errorBanner && (
+        <div className="flex flex-col justify-between gap-2 rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-900 sm:flex-row sm:items-center">
+          <p className="flex items-center gap-1.5 font-bold">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            <span>{errorBanner}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setErrorBanner(null)}
+            className="self-end rounded-xl border border-rose-300 bg-white px-3 py-1.5 font-bold text-rose-900 hover:bg-rose-100 sm:self-auto"
           >
             Dismiss
           </button>
@@ -330,63 +387,89 @@ export function AdminTeachersClient({
                       : "border-slate-200"
                 }`}
               >
-                {/* Compact Tap-to-Expand Header Row */}
-                <button
-                  type="button"
-                  onClick={() => setExpandedId(isExpanded ? null : t.id)}
-                  className="flex w-full items-center gap-3 text-left"
-                >
-                  <div
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-400 ${
+                {/* Compact Tap-to-Expand Header Row with 1-Tap Quick Photo Upload */}
+                <div className="flex w-full items-center gap-3">
+                  <label
+                    title={`Upload or change photo for ${t.fullName}`}
+                    aria-label={`Upload photo for ${t.fullName}`}
+                    className={`group relative flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-slate-100 text-slate-400 transition hover:ring-2 hover:ring-amber-400 ${
                       isPrincipal
                         ? "border-2 border-amber-500 shadow-xs"
                         : "border border-slate-200"
                     }`}
                   >
-                    {t.photoData ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        loading="lazy" decoding="async" fetchPriority="low"
-                        src={t.photoData}
-                        alt={t.fullName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <User className="h-5 w-5" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-md bg-[#0F2942] px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
-                        {t.teacherCode}
-                      </span>
-                      <span
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
-                          isPrincipal
-                            ? "bg-amber-100 text-amber-900"
-                            : "bg-slate-100 text-slate-700"
-                        }`}
-                      >
-                        {t.roleSummary || "Teaching Faculty"}
-                      </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={photoUploadingId === t.id}
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) {
+                          void handleQuickTeacherPhoto(t, file);
+                        }
+                      }}
+                    />
+                    <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[10px]">
+                      {photoUploadingId === t.id ? (
+                        <Loader2 className="h-5 w-5 animate-spin text-[#0F2942]" />
+                      ) : t.photoData ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          fetchPriority="low"
+                          src={t.photoData}
+                          alt={t.fullName}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      ) : (
+                        <User className="h-5 w-5" />
+                      )}
+                    </span>
+                    <span className="pointer-events-none absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#0F2942] text-amber-300 shadow-xs ring-2 ring-white transition group-hover:scale-105">
+                      <Camera className="h-2.5 w-2.5" />
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(isExpanded ? null : t.id)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md bg-[#0F2942] px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                          {t.teacherCode}
+                        </span>
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                            isPrincipal
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {t.roleSummary || "Teaching Faculty"}
+                        </span>
+                      </div>
+                      <h2 className="font-heading mt-0.5 truncate text-sm font-extrabold text-[#0F2942]">
+                        {t.fullName}
+                      </h2>
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
+                        {t.formTeacherClass ? `Class ${t.formTeacherClass} • ` : ""}
+                        {t.subjects || t.classesTaught || "Staff Member"}
+                      </p>
                     </div>
-                    <h2 className="font-heading mt-0.5 truncate text-sm font-extrabold text-[#0F2942]">
-                      {t.fullName}
-                    </h2>
-                    <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-                      {t.formTeacherClass ? `Class ${t.formTeacherClass} • ` : ""}
-                      {t.subjects || t.classesTaught || "Staff Member"}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-[#0F2942]">
-                    <span>{isExpanded ? "Hide" : "Manage"}</span>
-                    {isExpanded ? (
-                      <ChevronUp className="h-3.5 w-3.5" />
-                    ) : (
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    )}
-                  </div>
-                </button>
+                    <div className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-[#0F2942]">
+                      <span>{isExpanded ? "Hide" : "Manage"}</span>
+                      {isExpanded ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                    </div>
+                  </button>
+                </div>
 
                 {isExpanded && (
                 <div className="mt-3 border-t border-slate-100 pt-3">
@@ -647,6 +730,69 @@ export function AdminTeachersClient({
               onSubmit={handleSaveTeacherEdit}
               className="mt-4 space-y-3.5 text-sm"
             >
+              {/* Teacher Photo Upload / Update */}
+              <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
+                <div className="flex h-16 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-300 bg-white">
+                  {editPhotoBusy ? (
+                    <Loader2 className="h-5 w-5 animate-spin text-[#0F2942]" />
+                  ) : editingTeacher.photoData ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={editingTeacher.photoData}
+                      alt={editingTeacher.fullName}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <User className="h-6 w-6 text-slate-300" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-extrabold text-[#0F2942]">
+                    Teacher / Staff Photo
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Upload a clear passport photo to update profile &amp; ID card immediately.
+                  </p>
+                  <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#0F2942] px-3 py-1.5 text-[11px] font-extrabold text-amber-300 hover:bg-[#163B5E]">
+                    <Camera className="h-3.5 w-3.5 shrink-0" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={editPhotoBusy}
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        setEditPhotoBusy(true);
+                        try {
+                          const dataUrl = await compressStudentPhotoFile(file);
+                          setEditingTeacher((prev) =>
+                            prev ? { ...prev, photoData: dataUrl } : prev
+                          );
+                          setEditError("");
+                        } catch (err) {
+                          setEditError(
+                            err instanceof Error
+                              ? err.message
+                              : "Unable to process photo."
+                          );
+                        } finally {
+                          setEditPhotoBusy(false);
+                        }
+                      }}
+                    />
+                    <span>
+                      {editPhotoBusy
+                        ? "Processing..."
+                        : editingTeacher.photoData
+                          ? "Change Photo"
+                          : "Upload Photo"}
+                    </span>
+                  </label>
+                </div>
+              </div>
+
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Full Name *

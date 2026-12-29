@@ -6,10 +6,12 @@ import {
   Bus,
   Calendar,
   CalendarCheck2,
+  Camera,
   ChevronDown,
   ChevronRight,
   Clock,
   Home,
+  Loader2,
   LogOut,
   MapPin,
   Phone,
@@ -24,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { CLASS_ORDER, formatDateDMY, formatDobDisplay, TRANSPORT_ROUTES } from "@/lib/constants";
+import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import { CustomSelect } from "@/components/CustomSelect";
 import { StudentReportCard } from "@/components/StudentReportCard";
 import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
@@ -129,6 +132,8 @@ export function SchoolMonitoringTab({
   isAdminViewer = false,
   activeTeacherId = "",
   onSelectTeacher,
+  onStudentPhotoUpdated,
+  onTeacherPhotoUpdated,
   onNavigate,
 }: {
   viewerName: string;
@@ -139,6 +144,8 @@ export function SchoolMonitoringTab({
   isAdminViewer?: boolean;
   activeTeacherId?: string;
   onSelectTeacher?: (id: string) => void;
+  onStudentPhotoUpdated?: (studentId: string, photoData: string) => void;
+  onTeacherPhotoUpdated?: (teacherId: string, photoData: string) => void;
   onNavigate?: (
     tab:
       | "leave"
@@ -192,6 +199,51 @@ export function SchoolMonitoringTab({
     studentName: string;
   } | null>(null);
   const [selectedTeacherId, setSelectedTeacherId] = useState<string | null>(null);
+  const [teacherPhotoBusy, setTeacherPhotoBusy] = useState(false);
+  const [teacherPhotoNotice, setTeacherPhotoNotice] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+
+  async function handleUpdateSelectedTeacherPhoto(
+    teacherId: string,
+    file: File
+  ) {
+    setTeacherPhotoBusy(true);
+    setTeacherPhotoNotice(null);
+    try {
+      const dataUrl = await compressStudentPhotoFile(file);
+      const res = await fetch(`/api/teachers/${teacherId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update_photo", photoData: dataUrl }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setTeacherPhotoNotice({
+          type: "err",
+          text: json.error || "Unable to update teacher photo.",
+        });
+        return;
+      }
+      const nextPhoto: string = json.teacher?.photoData || dataUrl;
+      onTeacherPhotoUpdated?.(teacherId, nextPhoto);
+      setTeacherPhotoNotice({
+        type: "ok",
+        text: "Teacher photo updated.",
+      });
+    } catch (err) {
+      setTeacherPhotoNotice({
+        type: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Unable to process selected photo.",
+      });
+    } finally {
+      setTeacherPhotoBusy(false);
+    }
+  }
   const [staffEntryOpen, setStaffEntryOpen] = useState(false);
   const [activeTodayDrawer, setActiveTodayDrawer] = useState<
     "absent" | "late" | "early" | null
@@ -1479,7 +1531,10 @@ export function SchoolMonitoringTab({
       {selectedTeacher && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-xs sm:items-center sm:p-6"
-          onClick={() => setSelectedTeacherId(null)}
+          onClick={() => {
+            setSelectedTeacherId(null);
+            setTeacherPhotoNotice(null);
+          }}
         >
           <div
             className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-6"
@@ -1487,18 +1542,60 @@ export function SchoolMonitoringTab({
           >
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-[#0F2942] text-amber-300">
-                  {selectedTeacher.photoData ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={selectedTeacher.photoData}
-                      alt={selectedTeacher.fullName}
-                      className="h-full w-full object-cover"
+                {isAdminViewer ? (
+                  <label
+                    title={`Upload or change photo for ${selectedTeacher.fullName}`}
+                    aria-label={`Upload photo for ${selectedTeacher.fullName}`}
+                    className="group relative flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-[#0F2942] text-amber-300 transition hover:ring-2 hover:ring-amber-400"
+                  >
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={teacherPhotoBusy}
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) {
+                          void handleUpdateSelectedTeacherPhoto(
+                            selectedTeacher.id,
+                            file
+                          );
+                        }
+                      }}
                     />
-                  ) : (
-                    <User className="h-5 w-5" />
-                  )}
-                </div>
+                    <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[15px]">
+                      {teacherPhotoBusy ? (
+                        <Loader2 className="h-5 w-5 animate-spin text-amber-300" />
+                      ) : selectedTeacher.photoData ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={selectedTeacher.photoData}
+                          alt={selectedTeacher.fullName}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      ) : (
+                        <User className="h-5 w-5" />
+                      )}
+                    </span>
+                    <span className="pointer-events-none absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-[#0F2942] shadow-xs ring-2 ring-white transition group-hover:scale-105">
+                      <Camera className="h-2.5 w-2.5" />
+                    </span>
+                  </label>
+                ) : (
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-[#0F2942] text-amber-300">
+                    {selectedTeacher.photoData ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={selectedTeacher.photoData}
+                        alt={selectedTeacher.fullName}
+                        className="h-full w-full object-cover object-top"
+                      />
+                    ) : (
+                      <User className="h-5 w-5" />
+                    )}
+                  </div>
+                )}
                 <div className="min-w-0">
                   <h3 className="font-heading truncate text-base font-extrabold text-[#0F2942]">
                     {selectedTeacher.fullName}
@@ -1507,12 +1604,26 @@ export function SchoolMonitoringTab({
                     {selectedTeacher.teacherCode} •{" "}
                     {selectedTeacher.roleSummary || "Teaching Faculty"}
                   </p>
+                  {teacherPhotoNotice && (
+                    <p
+                      className={`mt-0.5 text-[11px] font-bold ${
+                        teacherPhotoNotice.type === "ok"
+                          ? "text-emerald-700"
+                          : "text-rose-600"
+                      }`}
+                    >
+                      {teacherPhotoNotice.text}
+                    </p>
+                  )}
                 </div>
               </div>
               <button
                 type="button"
                 aria-label="Close Teacher Profile"
-                onClick={() => setSelectedTeacherId(null)}
+                onClick={() => {
+                  setSelectedTeacherId(null);
+                  setTeacherPhotoNotice(null);
+                }}
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
               >
                 <X className="h-4 w-4" />
@@ -1665,6 +1776,8 @@ export function SchoolMonitoringTab({
         initialTab={drawerInitialTab}
         onClose={() => setDrawerStudentId(null)}
         readOnly={true}
+        canEditPhoto={isAdminViewer}
+        onPhotoUpdated={onStudentPhotoUpdated}
       />
     </div>
   );

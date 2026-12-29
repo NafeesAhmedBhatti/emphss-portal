@@ -40,6 +40,7 @@ export default async function AdminStudentsPage({
         address: true,
         transportMode: true,
         vehicleRoute: true,
+        photoData: true,
         status: true,
         createdAt: true,
       },
@@ -48,7 +49,10 @@ export default async function AdminStudentsPage({
 
   const serialized = students.map((s) => ({
     ...s,
-    photoData: null,
+    photoData:
+      s.photoData && s.photoData.startsWith("/api/media/")
+        ? s.photoData
+        : null,
     createdAt: s.createdAt.toISOString(),
   }));
 

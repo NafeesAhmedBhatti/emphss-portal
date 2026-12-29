@@ -4,7 +4,8 @@ import { CLASS_ORDER, GENDER_OPTIONS, PASSED_OUT_STATUS, TRANSPORT_ROUTES } from
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
-import { storeImageInR2 } from "@/lib/r2-storage";
+import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
+import { isMediaReference, storeImageInR2 } from "@/lib/r2-storage";
 
 function cleanText(val: unknown): string {
   return typeof val === "string" ? val.trim().replace(/\s+/g, " ") : "";
@@ -78,6 +79,26 @@ export async function PATCH(
       return privateJson({ success: true });
     }
 
+    // Direct 1-tap Admin photo update for any student
+    if (body.action === "update_photo") {
+      const rawPhoto =
+        typeof body.photoData === "string" ? body.photoData.trim() : "";
+      const photoCheck = validateStudentPhotoDataUrl(rawPhoto);
+      if (!photoCheck.valid) {
+        return privateJson(
+          { error: photoCheck.error || "Invalid or oversized photo file." },
+          { status: 400 }
+        );
+      }
+      const storedPhoto = await storeImageInR2(rawPhoto, "students");
+      const updated = await prisma.student.update({
+        where: { id },
+        data: { photoData: storedPhoto },
+      });
+      invalidateAdminOverview();
+      return privateJson({ student: updated });
+    }
+
     const studentName = cleanText(body.studentName).toUpperCase();
     const fatherName = cleanText(body.fatherName).toUpperCase();
     const motherName = cleanText(body.motherName).toUpperCase();
@@ -134,16 +155,21 @@ export async function PATCH(
       );
     }
 
-    const rawIncomingPhoto =
-      typeof body.photoData === "string" &&
-      body.photoData.startsWith("data:image/") &&
-      body.photoData.length <= 300_000
-        ? body.photoData
-        : undefined;
-    // New photo goes to Cloudflare R2; DB keeps only the reference.
-    const incomingPhoto = rawIncomingPhoto
-      ? await storeImageInR2(rawIncomingPhoto, "students")
-      : undefined;
+    let incomingPhoto: string | undefined;
+    if (typeof body.photoData === "string" && body.photoData.trim() !== "") {
+      const trimmedPhoto = body.photoData.trim();
+      if (!isMediaReference(trimmedPhoto)) {
+        const photoCheck = validateStudentPhotoDataUrl(trimmedPhoto);
+        if (!photoCheck.valid) {
+          return privateJson(
+            { error: photoCheck.error || "Invalid or oversized photo file." },
+            { status: 400 }
+          );
+        }
+        // New photo goes to Cloudflare R2; DB keeps only the reference.
+        incomingPhoto = await storeImageInR2(trimmedPhoto, "students");
+      }
+    }
 
     const updated = await prisma.student.update({
       where: { id },

@@ -4721,6 +4721,20 @@ export function TeacherPortalClient({
           isAdminViewer={role === "admin"}
           activeTeacherId={activeTeacher.id}
           onSelectTeacher={selectActiveTeacher}
+          onStudentPhotoUpdated={(studentId, photoData) => {
+            setStudents((prev) =>
+              prev.map((s) =>
+                s.id === studentId ? { ...s, photoData } : s
+              )
+            );
+          }}
+          onTeacherPhotoUpdated={(teacherId, photoData) => {
+            setTeachers((prev) =>
+              prev.map((t) =>
+                t.id === teacherId ? { ...t, photoData } : t
+              )
+            );
+          }}
           onNavigate={(tab) => {
             if (tab === "leave-approvals") {
               setLeaveInitialSubTab("approvals");
@@ -5850,6 +5864,12 @@ export function TeacherPortalClient({
         studentId={drawerStudentId}
         onClose={() => setDrawerStudentId(null)}
         readOnly={role !== "admin"}
+        canEditPhoto={role === "admin"}
+        onPhotoUpdated={(studentId, photoData) => {
+          setStudents((prev) =>
+            prev.map((s) => (s.id === studentId ? { ...s, photoData } : s))
+          );
+        }}
       />
 
       {/* Role-Specific Mobile Native Bottom Navigation Bar (Zero Double-Highlight, Zero Rush!) */}
