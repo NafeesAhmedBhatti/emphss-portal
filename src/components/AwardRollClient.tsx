@@ -1750,13 +1750,13 @@ export function AwardRollClient({
             <table className="w-full border-collapse border border-black text-xs text-black">
               <thead>
                 <tr className="bg-slate-100/80 text-black">
-                  <th className="w-12 border border-black px-2 py-2.5 text-center font-heading text-[11px] font-extrabold text-black">
+                  <th className="w-10 border border-black px-1.5 py-2.5 text-center font-heading text-[11px] font-extrabold text-black">
                     Roll No.
                   </th>
-                  <th className="sticky left-0 z-10 min-w-[165px] border border-black bg-slate-100 px-3 py-2.5 text-left font-heading text-[11px] font-extrabold text-black print:static">
+                  <th className="sticky left-0 z-10 min-w-[140px] border border-black bg-slate-100 px-2.5 py-2.5 text-left font-heading text-[11px] font-extrabold text-black [box-shadow:inset_0_-1px_0_#000,inset_-1px_0_0_#000] print:static print:shadow-none">
                     Student Name
                   </th>
-                  <th className="min-w-[155px] border border-black px-3 py-2.5 text-left font-heading text-[11px] font-extrabold text-black">
+                  <th className="min-w-[130px] border border-black px-2.5 py-2.5 text-left font-heading text-[11px] font-extrabold text-black">
                     Parentage
                   </th>
                   {displaySubjects.map((sub, colIdx) => {
@@ -1764,7 +1764,7 @@ export function AwardRollClient({
                     return (
                       <th
                         key={sub}
-                        className={`min-w-[72px] border border-black px-2 py-2 text-center font-heading text-[11px] font-extrabold transition-colors ${
+                        className={`min-w-[56px] border border-black px-1.5 py-2 text-center font-heading text-[11px] font-extrabold transition-colors ${
                           isColActive
                             ? "bg-amber-100/90 text-[#0F2942]"
                             : "text-black"
@@ -1777,13 +1777,13 @@ export function AwardRollClient({
                       </th>
                     );
                   })}
-                  <th className="min-w-[82px] border border-black bg-slate-100/80 px-2 py-2 text-center font-heading text-[11px] font-extrabold text-black">
+                  <th className="min-w-[74px] border border-black bg-slate-100/80 px-1.5 py-2 text-center font-heading text-[11px] font-extrabold text-black">
                     <div>Total Marks</div>
                     <div className="mt-0.5 text-[9.5px] font-bold text-neutral-700 tabular-nums">
                       MM {totalMaxPerStudent}
                     </div>
                   </th>
-                  <th className="min-w-[78px] border border-black bg-slate-100/80 px-2 py-2 text-center font-heading text-[11px] font-extrabold text-black">
+                  <th className="min-w-[66px] border border-black bg-slate-100/80 px-1.5 py-2 text-center font-heading text-[11px] font-extrabold text-black">
                     <div>Percentage</div>
                     <div className="mt-0.5 text-[9.5px] font-bold text-neutral-700">
                       (%)
@@ -1826,7 +1826,7 @@ export function AwardRollClient({
                         {stu.rollNumber || rowIdx + 1}
                       </td>
                       <td
-                        className={`sticky left-0 z-10 border border-black px-3 py-1.5 print:static ${
+                        className={`sticky left-0 z-10 border border-black px-2.5 py-1.5 [box-shadow:inset_0_-1px_0_#000,inset_-1px_0_0_#000] print:static print:shadow-none ${
                           isRowActive ? "bg-amber-50" : "bg-white"
                         }`}
                       >
@@ -1889,7 +1889,7 @@ export function AwardRollClient({
                         </div>
                       </td>
                       <td
-                        className="border border-black px-3 py-1.5 text-[12px] font-medium tracking-[0.015em] text-neutral-900"
+                        className="border border-black px-2.5 py-1.5 text-[11.5px] font-medium tracking-[0.015em] text-neutral-900"
                         style={{
                           fontFamily: 'Georgia, "Times New Roman", Times, serif',
                         }}
@@ -1967,14 +1967,14 @@ export function AwardRollClient({
                           </td>
                         );
                       })}
-                      <td className="border border-black bg-white/80 px-2 py-1.5 text-center font-heading text-[12.5px] font-extrabold text-black tabular-nums">
+                      <td className="border border-black bg-white/80 px-1.5 py-1.5 text-center font-heading text-[12px] font-extrabold whitespace-nowrap text-black tabular-nums">
                         {blankPrintMode
                           ? ""
                           : hasAnyMark
                           ? `${cleanRowSum} / ${totalMaxPerStudent}`
                           : ""}
                       </td>
-                      <td className="border border-black bg-white/80 px-2 py-1.5 text-center font-heading text-[12.5px] font-extrabold text-black tabular-nums">
+                      <td className="border border-black bg-white/80 px-1.5 py-1.5 text-center font-heading text-[12px] font-extrabold whitespace-nowrap text-black tabular-nums">
                         {blankPrintMode ? "" : rowPct ? `${rowPct}%` : ""}
                       </td>
                     </tr>
