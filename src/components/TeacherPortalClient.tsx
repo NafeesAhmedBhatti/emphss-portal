@@ -5935,7 +5935,7 @@ export function TeacherPortalClient({
       <nav
         aria-label="Teacher Mobile Navigation"
         style={mobileMenuOpen ? { display: "none" } : undefined}
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-1.5 pt-1.5 pb-2 shadow-[0_-4px_20px_rgba(15,41,66,0.08)] backdrop-blur-md md:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-1.5 pt-1.5 pb-2 shadow-[0_-4px_20px_rgba(15,41,66,0.08)] backdrop-blur-md md:hidden"
       >
         {(() => {
           type BottomTabItem = {

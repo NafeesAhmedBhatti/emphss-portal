@@ -37,6 +37,55 @@ import { CustomSelect } from "@/components/CustomSelect";
 
 const SCHOOL_NAME = "English Medium Public Higher Secondary School, Bawli";
 const SCHOOL_CREST = "/emphss-crest-v3.png?v=5";
+let cachedCrestDataUri: string | null = null;
+
+async function resolveCrestDataUri(imgEl?: HTMLImageElement | null): Promise<string> {
+  if (cachedCrestDataUri) return cachedCrestDataUri;
+
+  // 1) Fastest path: draw the already-loaded on-screen crest directly into an offscreen canvas (0ms, zero network wait)
+  if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+    try {
+      const canvas = document.createElement("canvas");
+      const size = Math.min(512, imgEl.naturalWidth);
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(imgEl, 0, 0, size, size);
+        const dataUri = canvas.toDataURL("image/png");
+        if (dataUri.startsWith("data:image/png;base64,")) {
+          cachedCrestDataUri = dataUri;
+          return dataUri;
+        }
+      }
+    } catch {
+      // Fallback to fetch below
+    }
+  }
+
+  // 2) Fetch same-origin PNG directly as Base64 Data URI so Print Preview NEVER loses the crest image
+  try {
+    const res = await fetch(SCHOOL_CREST, { cache: "force-cache" });
+    if (res.ok) {
+      const blob = await res.blob();
+      const dataUri = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () =>
+          resolve(typeof reader.result === "string" ? reader.result : "");
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(blob);
+      });
+      if (dataUri.startsWith("data:image/")) {
+        cachedCrestDataUri = dataUri;
+        return dataUri;
+      }
+    }
+  } catch {
+    // Fallback to absolute URL
+  }
+
+  return new URL(SCHOOL_CREST, window.location.origin).href;
+}
 
 function escapeHtml(val: string | number | null | undefined): string {
   return String(val ?? "")
@@ -103,6 +152,7 @@ export function AwardRollClient({
     col: number;
   } | null>(null);
   const cellInputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
+  const crestImgRef = useRef<HTMLImageElement | null>(null);
 
   // Manual Unregistered Student Entry State (for students without an online ID Card)
   const [showManualForm, setShowManualForm] = useState(false);
@@ -566,8 +616,10 @@ export function AwardRollClient({
     };
   }, [students, displaySubjects, marks, maxMarks, passMarks]);
 
-  function handlePrintAwardRoll() {
+  async function handlePrintAwardRoll() {
     if (typeof window === "undefined" || students.length === 0) return;
+
+    const crestSrc = await resolveCrestDataUri(crestImgRef.current);
 
     const subjectHeadersHtml = displaySubjects
       .map(
@@ -658,12 +710,12 @@ export function AwardRollClient({
             <table class="toppers-table">
               <thead>
                 <tr>
-                  <th style="width: 82px;">Position</th>
-                  <th style="width: 66px;">Roll No.</th>
+                  <th style="width: 96px;">Position</th>
+                  <th style="width: 64px;">Roll No.</th>
                   <th class="left">Student Name</th>
                   <th class="left">Parentage</th>
-                  <th style="width: 120px;">Total Marks</th>
-                  <th style="width: 105px;">Percentage</th>
+                  <th style="width: 118px;">Total Marks</th>
+                  <th style="width: 102px;">Percentage</th>
                 </tr>
               </thead>
               <tbody>
@@ -690,67 +742,94 @@ export function AwardRollClient({
   <meta charset="utf-8" />
   <title>${escapeHtml(title)}</title>
   <style>
-    @page { size: A4 landscape; margin: 7.5mm; }
+    @page { size: A4 landscape; margin: 10mm 9mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    body {
-      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    html, body {
+      width: 100%;
       background: #ffffff;
       color: #000000;
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
       font-size: 11px;
       line-height: 1.3;
     }
+    body {
+      padding: 1px 1px 0 1px;
+    }
+    /* Complete 4-sided crisp outer frame enclosing School Crest, School Name, Badge & Metadata Bar */
     .sheet-header {
-      margin-bottom: 10px;
+      border: 2px solid #000000;
+      background: #ffffff;
+      margin-bottom: 8px;
+      page-break-inside: avoid;
+      break-inside: avoid;
     }
     .header-top {
       display: flex;
       align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      border-bottom: 1.5px solid #000000;
+      background: #ffffff;
+    }
+    .header-lockup {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       gap: 14px;
-      padding: 2px 4px 8px 4px;
-      border-bottom: 3px double #000000;
+      max-width: 100%;
     }
     .header-crest {
-      width: 74px;
-      height: 74px;
+      width: 68px;
+      height: 68px;
       object-fit: contain;
       filter: none !important;
       flex-shrink: 0;
       display: block;
     }
     .header-title-stack {
-      flex: 1;
       min-width: 0;
       text-align: center;
     }
     .header-title-stack h1 {
       font-family: "Segoe UI", "Helvetica Neue", Arial, Helvetica, sans-serif;
       font-weight: 800;
-      font-size: 22.5px;
-      line-height: 1.12;
-      letter-spacing: 0.45px;
+      font-size: 20.5px;
+      line-height: 1.15;
+      letter-spacing: 0.35px;
       white-space: nowrap;
       text-transform: uppercase;
       color: #000000;
     }
+    @media (max-width: 820px) {
+      .header-crest { width: 52px; height: 52px; }
+      .header-title-stack h1 { font-size: 15.5px; white-space: normal; }
+    }
     .award-badge-wrap {
       margin-top: 6px;
-      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .badge-rule {
+      height: 1.5px;
+      flex: 1;
+      background: #000000;
     }
     .award-badge {
       display: inline-block;
-      border: 1.6px solid #000000;
-      padding: 2.5px 22px;
-      font: 800 11px/1.25 "Segoe UI", Arial, Helvetica, sans-serif;
+      border: 1.5px solid #000000;
+      padding: 2px 18px;
+      font: 800 10.5px/1.25 "Segoe UI", Arial, Helvetica, sans-serif;
       letter-spacing: 2px;
       text-transform: uppercase;
-      background: #ffffff;
+      background: #f4f6f8;
       color: #000000;
+      white-space: nowrap;
     }
     .meta-bar {
-      margin-top: 7px;
       display: grid;
       grid-template-columns: repeat(6, 1fr);
-      border: 1.5px solid #000000;
       background: #ffffff;
     }
     .meta-cell {
@@ -815,7 +894,7 @@ export function AwardRollClient({
       color: #222222;
     }
     .roll-col {
-      width: 44px;
+      width: 42px;
       text-align: center;
       font-family: "Segoe UI", Arial, Helvetica, sans-serif;
       font-weight: 700;
@@ -827,7 +906,7 @@ export function AwardRollClient({
       font-size: 11.2px;
       font-weight: 700;
       letter-spacing: 0.25px;
-      min-width: 145px;
+      min-width: 140px;
       color: #000000;
     }
     .parent-col {
@@ -836,12 +915,12 @@ export function AwardRollClient({
       font-size: 10.8px;
       font-weight: 500;
       letter-spacing: 0.2px;
-      min-width: 138px;
+      min-width: 132px;
       color: #111111;
     }
     .num-col {
       text-align: center;
-      min-width: 48px;
+      min-width: 46px;
       font-family: "Segoe UI", Arial, Helvetica, sans-serif;
       font-variant-numeric: tabular-nums;
     }
@@ -870,7 +949,7 @@ export function AwardRollClient({
       letter-spacing: 0.4px;
     }
     .summary-grid {
-      margin-top: 11px;
+      margin-top: 10px;
       border: 1.5px solid #000000;
       padding: 8px 12px;
       display: grid;
@@ -940,11 +1019,15 @@ export function AwardRollClient({
 <body>
   <div class="sheet-header">
     <div class="header-top">
-      <img class="header-crest" src="${escapeHtml(new URL(SCHOOL_CREST, window.location.origin).href)}" alt="EMPHSS Crest" />
-      <div class="header-title-stack">
-        <h1>${escapeHtml(SCHOOL_NAME)}</h1>
-        <div class="award-badge-wrap">
-          <span class="award-badge">Official Award Roll</span>
+      <div class="header-lockup">
+        <img class="header-crest" src="${escapeHtml(crestSrc)}" alt="EMPHSS Crest" width="68" height="68" />
+        <div class="header-title-stack">
+          <h1>${escapeHtml(SCHOOL_NAME)}</h1>
+          <div class="award-badge-wrap">
+            <span class="badge-rule"></span>
+            <span class="award-badge">Official Award Roll</span>
+            <span class="badge-rule"></span>
+          </div>
         </div>
       </div>
     </div>
@@ -983,16 +1066,16 @@ export function AwardRollClient({
 </body>
 </html>`;
 
-    // Popup-blocker-proof hidden iframe print engine (never falls back to broken live webpage print!)
+    // Offscreen full-dimension print iframe (NEVER 0x0 or visibility:hidden/opacity:0!) so Chromium paints every pixel of crest & borders at 100% fidelity before Print Preview opens
     const iframe = document.createElement("iframe");
     iframe.setAttribute("aria-hidden", "true");
     iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
+    iframe.style.left = "-12000px";
+    iframe.style.top = "0";
+    iframe.style.width = "1080px";
+    iframe.style.height = "760px";
     iframe.style.border = "0";
-    iframe.style.visibility = "hidden";
+    iframe.style.pointerEvents = "none";
     document.body.appendChild(iframe);
 
     const doc = iframe.contentDocument || iframe.contentWindow?.document;
@@ -1007,44 +1090,61 @@ export function AwardRollClient({
     doc.write(html);
     doc.close();
 
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    };
+
+    win.onafterprint = cleanup;
+    // Generous fallback cleanup in case onafterprint isn't fired
+    setTimeout(cleanup, 60_000);
+
     const triggerPrint = () => {
-      try {
-        win.focus();
-        win.print();
-      } finally {
-        setTimeout(() => {
-          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-        }, 1500);
-      }
+      win.requestAnimationFrame(() => {
+        win.requestAnimationFrame(() => {
+          try {
+            win.focus();
+            win.print();
+          } catch {
+            cleanup();
+            window.print();
+          }
+        });
+      });
     };
 
     const imgs = Array.from(doc.querySelectorAll("img"));
     if (imgs.length === 0) {
-      setTimeout(triggerPrint, 120);
+      triggerPrint();
       return;
     }
-    let settled = false;
-    let remaining = imgs.length;
-    const doneOne = () => {
-      remaining -= 1;
-      if (remaining <= 0 && !settled) {
-        settled = true;
-        setTimeout(triggerPrint, 120);
-      }
-    };
-    imgs.forEach((img) => {
-      if (img.complete) doneOne();
-      else {
-        img.onload = doneOne;
-        img.onerror = doneOne;
-      }
-    });
-    setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        triggerPrint();
-      }
-    }, 1200);
+
+    await Promise.race([
+      Promise.all(
+        imgs.map(
+          (img) =>
+            new Promise<void>((resolve) => {
+              const finish = () => {
+                if (typeof img.decode === "function") {
+                  img.decode().catch(() => {}).finally(resolve);
+                } else {
+                  resolve();
+                }
+              };
+              if (img.complete) finish();
+              else {
+                img.onload = finish;
+                img.onerror = () => resolve();
+              }
+            })
+        )
+      ),
+      new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+    ]);
+
+    triggerPrint();
   }
 
   if (loading) {
@@ -1644,40 +1744,43 @@ export function AwardRollClient({
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border-2 border-black bg-white p-4 text-black shadow-xs sm:p-6">
-          {/* Official Executive Sheet Header — Prominent Left Crest + Commanding Full-Width Bold School Name */}
-          <div className="text-black">
-            <div className="@container border-b-[3px] border-double border-black pb-3">
-              <div className="flex items-center gap-3 sm:gap-4">
-                {/* Large prominent full-color EMPHSS Crest anchored cleanly on the left */}
+          <div className="overflow-hidden rounded-2xl border-2 border-black bg-white p-3.5 text-black shadow-xs sm:p-5 print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none">
+          {/* Complete 4-Sided Bordered Official Gazette Header (Tight Crest+Title Lockup + Seamless Metadata Bar) */}
+          <div className="border-2 border-black bg-white text-black">
+            <div className="@container border-b-[1.5px] border-black bg-white px-3 py-3 text-center sm:px-5 sm:py-3.5">
+              <div className="inline-flex max-w-full items-center justify-center gap-2.5 sm:gap-3.5">
+                {/* Crisp Full-Color Official EMPHSS Crest — tightly paired beside School Name with ZERO dead gap */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
+                  ref={crestImgRef}
                   src={SCHOOL_CREST}
                   alt="EMPHSS Crest"
-                  width={76}
-                  height={76}
-                  className="h-13 w-13 sm:h-[74px] sm:w-[74px] shrink-0 object-contain"
+                  width={70}
+                  height={70}
+                  className="h-12 w-12 shrink-0 object-contain sm:h-[68px] sm:w-[68px]"
                 />
-                <div className="min-w-0 flex-1 text-center">
+                <div className="min-w-0 text-center">
                   <h2
-                    className="font-heading font-black uppercase leading-[1.12] tracking-[0.025em] text-black sm:whitespace-nowrap"
+                    className="font-heading font-extrabold uppercase leading-[1.12] tracking-[0.02em] text-black sm:whitespace-nowrap"
                     style={{
-                      fontSize: "clamp(12px, 2.38cqw, 26px)",
+                      fontSize: "clamp(12px, 2.28cqw, 24px)",
                     }}
                   >
                     {SCHOOL_NAME}
                   </h2>
-                  <div className="mt-1.5 sm:mt-2">
-                    <span className="inline-block border-[1.6px] border-black bg-white px-5 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.2em] text-black">
+                  <div className="mt-1.5 flex items-center justify-center gap-2.5">
+                    <span className="hidden h-[1.5px] flex-1 bg-black/80 sm:block" />
+                    <span className="inline-block border-[1.5px] border-black bg-slate-50 px-4 py-0.5 font-heading text-[10px] font-extrabold uppercase tracking-[0.2em] text-black sm:text-[10.5px]">
                       Official Award Roll
                     </span>
+                    <span className="hidden h-[1.5px] flex-1 bg-black/80 sm:block" />
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Structured Examination Metadata Bar */}
-            <div className="mt-2.5 grid grid-cols-3 sm:grid-cols-6 border-[1.5px] border-black bg-white text-center text-black">
+            {/* Structured Examination Metadata Bar (Seamlessly inside the same 2px black border box) */}
+            <div className="grid grid-cols-3 bg-white text-center text-black sm:grid-cols-6">
               <div className="border-b sm:border-b-0 border-r border-black px-2 py-1.5">
                 <span className="block text-[9px] font-bold uppercase tracking-wider text-neutral-700">
                   Class
@@ -1750,13 +1853,13 @@ export function AwardRollClient({
             <table className="w-full border-collapse border border-black text-xs text-black">
               <thead>
                 <tr className="bg-slate-100/80 text-black">
-                  <th className="w-10 border border-black px-1.5 py-2.5 text-center font-heading text-[11px] font-extrabold text-black">
-                    Roll No.
+                  <th className="w-9 border border-black px-1 py-2 text-center font-heading text-[10.5px] font-extrabold text-black">
+                    Roll
                   </th>
-                  <th className="sticky left-0 z-10 min-w-[140px] border border-black bg-slate-100 px-2.5 py-2.5 text-left font-heading text-[11px] font-extrabold text-black [box-shadow:inset_0_-1px_0_#000,inset_-1px_0_0_#000] print:static print:shadow-none">
+                  <th className="sticky left-0 z-10 min-w-[126px] border border-black bg-slate-100 px-2 py-2 text-left font-heading text-[11px] font-extrabold text-black [box-shadow:inset_0_-1px_0_#000,inset_-1px_0_0_#000] print:static print:shadow-none">
                     Student Name
                   </th>
-                  <th className="min-w-[130px] border border-black px-2.5 py-2.5 text-left font-heading text-[11px] font-extrabold text-black">
+                  <th className="min-w-[116px] border border-black px-2 py-2 text-left font-heading text-[11px] font-extrabold text-black">
                     Parentage
                   </th>
                   {displaySubjects.map((sub, colIdx) => {
@@ -1764,28 +1867,28 @@ export function AwardRollClient({
                     return (
                       <th
                         key={sub}
-                        className={`min-w-[56px] border border-black px-1.5 py-2 text-center font-heading text-[11px] font-extrabold transition-colors ${
+                        className={`min-w-[50px] border border-black px-1 py-2 text-center font-heading text-[10.5px] font-extrabold transition-colors ${
                           isColActive
                             ? "bg-amber-100/90 text-[#0F2942]"
                             : "text-black"
                         }`}
                       >
                         <div>{sub}</div>
-                        <div className="mt-0.5 text-[9.5px] font-bold text-neutral-700 tabular-nums">
+                        <div className="mt-0.5 text-[9px] font-bold text-neutral-700 tabular-nums">
                           MM {maxMarks}
                         </div>
                       </th>
                     );
                   })}
-                  <th className="min-w-[74px] border border-black bg-slate-100/80 px-1.5 py-2 text-center font-heading text-[11px] font-extrabold text-black">
-                    <div>Total Marks</div>
-                    <div className="mt-0.5 text-[9.5px] font-bold text-neutral-700 tabular-nums">
+                  <th className="min-w-[68px] border border-black bg-slate-100/80 px-1 py-2 text-center font-heading text-[10.5px] font-extrabold text-black">
+                    <div>Total</div>
+                    <div className="mt-0.5 text-[9px] font-bold text-neutral-700 tabular-nums">
                       MM {totalMaxPerStudent}
                     </div>
                   </th>
-                  <th className="min-w-[66px] border border-black bg-slate-100/80 px-1.5 py-2 text-center font-heading text-[11px] font-extrabold text-black">
-                    <div>Percentage</div>
-                    <div className="mt-0.5 text-[9.5px] font-bold text-neutral-700">
+                  <th className="min-w-[62px] border border-black bg-slate-100/80 px-1 py-2 text-center font-heading text-[10.5px] font-extrabold text-black">
+                    <div>%age</div>
+                    <div className="mt-0.5 text-[9px] font-bold text-neutral-700">
                       (%)
                     </div>
                   </th>

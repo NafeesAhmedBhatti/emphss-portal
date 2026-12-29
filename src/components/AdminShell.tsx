@@ -269,7 +269,7 @@ export function AdminShell({
       {/* Top Admin Header */}
       <header
         ref={headerRef}
-        className="sticky top-0 z-40 border-b border-slate-200 bg-[#0F2942] text-white shadow-sm"
+        className="no-print sticky top-0 z-40 border-b border-slate-200 bg-[#0F2942] text-white shadow-sm"
       >
         <div className="flex w-full items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
@@ -548,8 +548,8 @@ export function AdminShell({
       />
 
       {/* Full-Width Edge-to-Edge Admin Layout (Zero-Scrollbar Full-Height Royal Sidebar + Right Content & Footer Column) */}
-      <div className="flex min-h-[calc(100vh-65px)] w-full items-stretch">
-        <div className="hidden w-62 shrink-0 bg-gradient-to-b from-[#0F2942] via-[#0C2238] to-[#081726] md:block">
+      <div className="flex min-h-[calc(100vh-65px)] w-full items-stretch print:block print:min-h-0">
+        <div className="no-print hidden w-62 shrink-0 bg-gradient-to-b from-[#0F2942] via-[#0C2238] to-[#081726] md:block">
           <aside className="no-scrollbar sticky top-[65px] flex h-[calc(100vh-65px)] w-full flex-col justify-between overflow-x-hidden overflow-y-auto py-5 pl-3 pr-0 text-white">
           <nav
             ref={sidebarNavRef}
@@ -642,8 +642,8 @@ export function AdminShell({
           </aside>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <main className="min-w-0 px-3.5 py-5 pb-6 sm:px-6 sm:py-6 md:pb-8">
+        <div className="flex min-w-0 flex-1 flex-col print:block">
+          <main className="min-w-0 px-3.5 py-5 pb-6 sm:px-6 sm:py-6 md:pb-8 print:p-0">
             {showDeveloperProfile ? (
               <DeveloperProfileContent
                 portalMode="admin"
@@ -654,7 +654,7 @@ export function AdminShell({
             )}
           </main>
 
-          <footer className="mt-2 border-t border-slate-200/80 bg-[#F8FAFC] px-4 pt-4 pb-20 text-center text-xs text-slate-500 md:mt-auto md:py-4">
+          <footer className="no-print mt-2 border-t border-slate-200/80 bg-[#F8FAFC] px-4 pt-4 pb-20 text-center text-xs text-slate-500 md:mt-auto md:py-4">
             <button
               type="button"
               onClick={() => {
@@ -682,7 +682,7 @@ export function AdminShell({
       {/* Mobile Native-Style Bottom Navigation Bar */}
       <nav
         aria-label="Admin Mobile Navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-1.5 pt-1.5 pb-2 shadow-[0_-4px_20px_rgba(15,41,66,0.08)] backdrop-blur-md md:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-1.5 pt-1.5 pb-2 shadow-[0_-4px_20px_rgba(15,41,66,0.08)] backdrop-blur-md md:hidden"
       >
         <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           {MOBILE_BOTTOM_TABS.map((item) => {
