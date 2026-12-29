@@ -870,20 +870,20 @@ export function TeacherPerformanceDashboard({
 
         {/* Dedicated Principal Evaluation Card on Teacher's Own ID */}
         <div className="rounded-3xl border border-amber-200/80 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
                 <Star className="h-4.5 w-4.5 fill-amber-400 text-amber-500" />
               </span>
               <div className="min-w-0">
-                <h3 className="truncate text-sm font-extrabold text-[#0F2942]">
-                  Principal Evaluation Rating
+                <h3 className="text-sm font-extrabold text-[#0F2942]">
+                  Principal Rating
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] leading-snug text-slate-500">
                   {self.principalRating
                     ? `${
                         self.principalRating.ratedByNames.length > 0
-                          ? `Evaluated by Principal ${self.principalRating.ratedByNames.join(", ")}`
+                          ? `By Principal ${self.principalRating.ratedByNames.join(", ")}`
                           : "Official Principal Evaluation"
                       }${
                         self.principalRating.updatedAt
