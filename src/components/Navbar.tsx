@@ -243,9 +243,42 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* Right Action Cluster (Desktop — Family/Admissions CTA, No Faculty Portal) */}
+          {/* Right Action Cluster (Desktop — Student Avatar + Bell + Admissions CTA) */}
           <div className="hidden shrink-0 items-center gap-2 lg:flex">
             {activeStudent && <NotificationBellButton variant="light" />}
+            {activeStudent && (
+              <Link
+                href="/student"
+                title={`${activeStudent.studentName} (${activeStudent.referenceId}) — Open My Student ID`}
+                aria-label={`Open Student ID for ${activeStudent.studentName}`}
+                className={`group inline-flex h-9.5 items-center gap-2 rounded-xl border pr-3 pl-1 transition-all active:scale-[0.98] ${
+                  pathname === "/student"
+                    ? "border-amber-400 bg-amber-50/80 text-[#0F2942] shadow-2xs"
+                    : "border-slate-200 bg-slate-50/90 text-[#0F2942] hover:border-amber-400/80 hover:bg-amber-50/40"
+                }`}
+              >
+                <span className="relative flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg border border-amber-400/80 bg-[#0F2942] text-amber-300">
+                  <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[7px]">
+                    {activeStudent.photoData ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={activeStudent.photoData}
+                        alt={activeStudent.studentName}
+                        className="h-full w-full object-cover object-top"
+                      />
+                    ) : (
+                      <span className="text-[10px] font-extrabold">
+                        {activeStudent.studentName.slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                  </span>
+                  <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+                </span>
+                <span className="max-w-[84px] truncate text-xs font-extrabold text-[#0F2942]">
+                  {activeStudent.studentName.split(" ")[0]}
+                </span>
+              </Link>
+            )}
             <Link
               href="/admissions"
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-extrabold whitespace-nowrap transition-all active:scale-[0.98] ${
@@ -259,35 +292,53 @@ export function Navbar() {
             </Link>
           </div>
 
-          {/* Mobile & Tablet Controls */}
-          <div className="flex shrink-0 items-center gap-2 lg:hidden">
+          {/* Mobile & Tablet Controls (Photo taps directly to Student ID; Burger opens Menu) */}
+          <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
             {activeStudent && <NotificationBellButton variant="light" />}
+
+            {activeStudent && (
+              <Link
+                href="/student"
+                onClick={() => setOpen(false)}
+                title={`${activeStudent.studentName} (${activeStudent.referenceId}) — Open My Student ID`}
+                aria-label={`Open Student ID for ${activeStudent.studentName}`}
+                className={`relative flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 ${
+                  pathname === "/student"
+                    ? "border-amber-400 bg-amber-50 shadow-2xs"
+                    : "border-amber-400/80 bg-[#0F2942] text-amber-300"
+                }`}
+              >
+                <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[10px]">
+                  {activeStudent.photoData ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={activeStudent.photoData}
+                      alt={activeStudent.studentName}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <span className="text-[11px] font-extrabold">
+                      {activeStudent.studentName.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
+                </span>
+                <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+              </Link>
+            )}
 
             <button
               type="button"
               onClick={() => setOpen((prev) => !prev)}
               aria-label="Toggle Menu"
               aria-expanded={open}
-              className={`flex h-9.5 items-center justify-center gap-1.5 rounded-xl border transition-colors active:scale-95 ${
+              className={`flex h-9.5 w-9.5 items-center justify-center rounded-xl border transition-colors active:scale-95 ${
                 open
-                  ? "w-9.5 border-[#0F2942] bg-[#0F2942] text-white"
-                  : activeStudent?.photoData
-                  ? "border-slate-200 bg-slate-50 pr-2.5 pl-1 text-[#0F2942] hover:bg-slate-100"
-                  : "w-9.5 border-slate-200 bg-white text-[#0F2942] hover:bg-slate-50"
+                  ? "border-[#0F2942] bg-[#0F2942] text-white"
+                  : "border-slate-200 bg-white text-[#0F2942] hover:bg-slate-50"
               }`}
             >
               {open ? (
                 <X className="h-4.5 w-4.5" />
-              ) : activeStudent?.photoData ? (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={activeStudent.photoData}
-                    alt={activeStudent.studentName}
-                    className="h-7 w-7 rounded-lg border border-amber-400/70 object-cover"
-                  />
-                  <Menu className="h-4 w-4 text-[#0F2942]" />
-                </>
               ) : (
                 <Menu className="h-4.5 w-4.5" />
               )}

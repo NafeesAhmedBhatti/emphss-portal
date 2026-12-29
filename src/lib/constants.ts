@@ -18,12 +18,21 @@ export const BASE_CLASS_ORDER = [
 
 export const CLASS_ORDER = [
   "Nursery",
+  "Nursery (Section A)",
+  "Nursery (Section B)",
   "LKG",
+  "LKG (Section A)",
+  "LKG (Section B)",
+  "UKG",
   "UKG (Section A)",
   "UKG (Section B)",
   "1st",
+  "1st (Section A)",
+  "1st (Section B)",
+  "2nd",
   "2nd (Section A)",
   "2nd (Section B)",
+  "3rd",
   "3rd (Section A)",
   "3rd (Section B)",
   "4th",
@@ -103,10 +112,18 @@ export const TEACHER_SUBJECT_OPTIONS = [
 ] as const;
 
 /**
- * Future/promoted-only sections that must NEVER clutter dropdowns until
- * students are actually promoted into them (e.g. 3rd Sec A/B -> 4th Sec A/B -> 5th Sec A/B ... -> 10th Sec A/B).
+ * Dynamic section splits supported across ALL grades Nursery -> 10th.
+ * - Any grade with NO active students in Section A/B stays clean as a single class.
+ * - The moment students are promoted or split into Section A/B, both sections
+ *   appear automatically across every dropdown on the site.
  */
 const CONDITIONAL_SECTION_SPLITS: Record<string, readonly [string, string]> = {
+  Nursery: ["Nursery (Section A)", "Nursery (Section B)"],
+  LKG: ["LKG (Section A)", "LKG (Section B)"],
+  UKG: ["UKG (Section A)", "UKG (Section B)"],
+  "1st": ["1st (Section A)", "1st (Section B)"],
+  "2nd": ["2nd (Section A)", "2nd (Section B)"],
+  "3rd": ["3rd (Section A)", "3rd (Section B)"],
   "4th": ["4th (Section A)", "4th (Section B)"],
   "5th": ["5th (Section A)", "5th (Section B)"],
   "6th": ["6th (Section A)", "6th (Section B)"],
@@ -116,23 +133,34 @@ const CONDITIONAL_SECTION_SPLITS: Record<string, readonly [string, string]> = {
   "10th": ["10th (Section A)", "10th (Section B)"],
 };
 
+const DEFAULT_ACTIVE_SPLIT_BASES = new Set<string>(["UKG", "2nd", "3rd"]);
+
 /**
  * Returns the canonical list of classes to show in dropdowns & summaries.
- * - While Class 4th has NO students in 4th (Section A/B), only "4th" appears.
- * - The moment 3rd (Section A) or 3rd (Section B) is promoted into 4th (Section A/B),
- *   4th (Section A) & 4th (Section B) automatically appear in every dropdown!
- * - Once bare "4th" has 0 students left after promotion, bare "4th" automatically hides.
+ * - When activeClasses from DB is provided, ONLY classes that actually have
+ *   Section A/B students show Section A/B; single-section classes stay bare.
+ * - When bare class has 0 students left after splitting/promoting into A/B,
+ *   the bare class automatically hides.
+ * - When called without DB data (static fallback), defaults to UKG/2nd/3rd splits.
  */
 export function getVisibleClassOptions(
   activeClasses?: readonly string[]
 ): string[] {
-  const activeSet = new Set(
-    (activeClasses ?? []).map((c) => c.trim()).filter(Boolean)
-  );
+  const cleaned = (activeClasses ?? []).map((c) => c.trim()).filter(Boolean);
+  const activeSet = new Set(cleaned);
   const splitActiveBases = new Set<string>();
-  for (const [base, [secA, secB]] of Object.entries(CONDITIONAL_SECTION_SPLITS)) {
-    if (activeSet.has(secA) || activeSet.has(secB)) {
+
+  if (cleaned.length === 0) {
+    for (const base of DEFAULT_ACTIVE_SPLIT_BASES) {
       splitActiveBases.add(base);
+    }
+  } else {
+    for (const [base, [secA, secB]] of Object.entries(
+      CONDITIONAL_SECTION_SPLITS
+    )) {
+      if (activeSet.has(secA) || activeSet.has(secB)) {
+        splitActiveBases.add(base);
+      }
     }
   }
 
@@ -163,18 +191,19 @@ export function getVisibleClassOptions(
 
 /**
  * True when a base class currently uses Section A / Section B splits.
- * UKG, 2nd, 3rd always have sections; 4th splits automatically once promoted.
+ * Automatically reflects live DB active sections across Nursery -> 10th.
  */
 export function hasSectionSplitForClass(
   baseClass: string,
   activeClasses?: readonly string[]
 ): boolean {
-  if (baseClass === "UKG" || baseClass === "2nd" || baseClass === "3rd") {
-    return true;
-  }
   const split = CONDITIONAL_SECTION_SPLITS[baseClass];
   if (!split) return false;
-  const activeSet = new Set((activeClasses ?? []).map((c) => c.trim()));
+  const cleaned = (activeClasses ?? []).map((c) => c.trim()).filter(Boolean);
+  if (cleaned.length === 0) {
+    return DEFAULT_ACTIVE_SPLIT_BASES.has(baseClass);
+  }
+  const activeSet = new Set(cleaned);
   return activeSet.has(split[0]) || activeSet.has(split[1]);
 }
 
@@ -203,16 +232,20 @@ export function formatFullClassName(
   subOption?: string
 ): string {
   if (!baseClass || baseClass === "None") return baseClass;
+  if (baseClass === "UKG" || baseClass === "2nd" || baseClass === "3rd") {
+    const sec =
+      subOption === "Section B"
+        ? "Section B"
+        : subOption === "Section A"
+          ? "Section A"
+          : "";
+    return sec ? `${baseClass} (${sec})` : "";
+  }
   if (
     baseClass in CONDITIONAL_SECTION_SPLITS &&
     (subOption === "Section A" || subOption === "Section B")
   ) {
-    return baseClass + " (" + subOption + ")";
-  }
-  if (baseClass === "UKG" || baseClass === "2nd" || baseClass === "3rd") {
-    const sec =
-      subOption === "Section B" ? "Section B" : subOption === "Section A" ? "Section A" : "";
-    return sec ? `${baseClass} (${sec})` : "";
+    return `${baseClass} (${subOption})`;
   }
   if (baseClass === "11th" || baseClass === "12th") {
     const stream =
@@ -731,15 +764,30 @@ export function getNextClass(currentClass: string): string {
   switch (currentClass) {
     case "Nursery":
       return "LKG";
+    case "Nursery (Section A)":
+      return "LKG (Section A)";
+    case "Nursery (Section B)":
+      return "LKG (Section B)";
     case "LKG":
+      return "UKG";
+    case "LKG (Section A)":
       return "UKG (Section A)";
+    case "LKG (Section B)":
+      return "UKG (Section B)";
     case "UKG":
-    case "UKG (Section A)":
-    case "UKG (Section B)":
       return "1st";
+    case "UKG (Section A)":
+      return "1st (Section A)";
+    case "UKG (Section B)":
+      return "1st (Section B)";
     case "1st":
+      return "2nd";
+    case "1st (Section A)":
       return "2nd (Section A)";
+    case "1st (Section B)":
+      return "2nd (Section B)";
     case "2nd":
+      return "3rd";
     case "2nd (Section A)":
       return "3rd (Section A)";
     case "2nd (Section B)":

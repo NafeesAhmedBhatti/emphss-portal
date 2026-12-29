@@ -136,6 +136,7 @@ export function AdminPromotionClient({
   }, [classCounts]);
 
   const [fromClass, setFromClass] = useState<string>(initialPopulatedClass);
+  const [allowSectionSplit, setAllowSectionSplit] = useState(false);
   const [targetClass, setTargetClass] = useState<string>(() =>
     initialPopulatedClass === ALL_12TH_CLASS
       ? PASSED_OUT_STATUS
@@ -401,10 +402,36 @@ export function AdminPromotionClient({
       fromClass === ALL_12TH_CLASS
         ? PASSED_OUT_STATUS
         : getNextClass(fromClass);
-    const targetList = getVisibleClassOptions([
+    const extraTargets: string[] = [];
+    if (suggested && suggested !== PASSED_OUT_STATUS) {
+      extraTargets.push(suggested);
+    }
+    if (allowSectionSplit && fromClass !== ALL_12TH_CLASS) {
+      const bases = Array.from(
+        new Set([
+          fromClass.split(" (")[0],
+          ...(suggested && suggested !== PASSED_OUT_STATUS
+            ? [suggested.split(" (")[0]]
+            : []),
+        ])
+      ).filter((b) => b && !b.startsWith("11th") && !b.startsWith("12th"));
+      for (const b of bases) {
+        extraTargets.push(b, `${b} (Section A)`, `${b} (Section B)`);
+      }
+    }
+    const baseVisible = getVisibleClassOptions([
       ...students.map((s) => s.currentClass),
-      ...(suggested && suggested !== PASSED_OUT_STATUS ? [suggested] : []),
+      ...extraTargets,
     ]);
+    const targetList = Array.from(
+      new Set([...baseVisible, ...extraTargets])
+    )
+      .filter((c) => (CLASS_ORDER as readonly string[]).includes(c))
+      .sort(
+        (a, b) =>
+          (CLASS_ORDER as readonly string[]).indexOf(a) -
+          (CLASS_ORDER as readonly string[]).indexOf(b)
+      );
     return [
       ...targetList.map((c) => ({
         value: c,
@@ -420,7 +447,7 @@ export function AdminPromotionClient({
         badge: suggested === PASSED_OUT_STATUS ? "Next" : "12th Exit",
       },
     ];
-  }, [fromClass, students]);
+  }, [fromClass, students, allowSectionSplit]);
 
   return (
     <div className="space-y-4">
@@ -622,9 +649,29 @@ export function AdminPromotionClient({
               </div>
 
               <div>
-                <label className="mb-1 block text-[10.5px] font-extrabold tracking-wide text-emerald-700 uppercase">
-                  2. Promote Selected To
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="block text-[10.5px] font-extrabold tracking-wide text-emerald-700 uppercase">
+                    2. Promote Selected To
+                  </label>
+                  {fromClass !== ALL_12TH_CLASS &&
+                    !fromClass.startsWith("10th") &&
+                    !fromClass.startsWith("11th") &&
+                    !fromClass.startsWith("12th") && (
+                      <button
+                        type="button"
+                        onClick={() => setAllowSectionSplit((p) => !p)}
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-extrabold transition ${
+                          allowSectionSplit
+                            ? "border-amber-400 bg-amber-100 text-amber-950"
+                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-[#0F2942]/40 hover:text-[#0F2942]"
+                        }`}
+                      >
+                        {allowSectionSplit
+                          ? "✓ Sec A / B Unlocked"
+                          : "+ Split / Merge Sec A & B"}
+                      </button>
+                    )}
+                </div>
                 <CustomSelect
                   ariaLabel="Promote To Class"
                   value={targetClass}
