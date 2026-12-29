@@ -24,12 +24,13 @@ export async function GET(request:Request) {
   }
 
   const requestMode = new URL(request.url).searchParams.get("mode");
-  const {currentSession, feeCardOpen} = isLocalFeeSandboxEnabled() ? {currentSession:"2026-27", feeCardOpen:false} :
-    await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true,feeCardOpen:true}});
+  const {currentSession, feeCardOpen, feeAlertsOpen} = isLocalFeeSandboxEnabled() ? {currentSession:"2026-27", feeCardOpen:false, feeAlertsOpen:false} :
+    await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true,feeCardOpen:true,feeAlertsOpen:true}});
   const feeSession = operationalSession(currentSession);
   if (!access.actor.canManageGrants || requestMode === "self") {
     return privateJson({
       self: access.actor, feeSession, feeCardOpen: feeCardOpen && currentSession === feeSession,
+      feeAlertsOpen: feeAlertsOpen && currentSession === feeSession,
       permissions: FEE_REGISTER_PERMISSIONS,
     });
   }
@@ -39,6 +40,7 @@ export async function GET(request:Request) {
     const grantByTeacherId = new Map(sb.grants.map((g) => [g.teacherId, g]));
     return privateJson({
       self: access.actor, feeSession, feeCardOpen: feeCardOpen && currentSession === feeSession,
+      feeAlertsOpen: feeAlertsOpen && currentSession === feeSession,
       permissions: FEE_REGISTER_PERMISSIONS,
       staff: sb.teachers
         .filter((t) => t.isActive)
@@ -78,6 +80,7 @@ export async function GET(request:Request) {
 
   return privateJson({
     self: access.actor, feeSession, feeCardOpen: feeCardOpen && currentSession === feeSession,
+    feeAlertsOpen: feeAlertsOpen && currentSession === feeSession,
     permissions: FEE_REGISTER_PERMISSIONS,
     staff: activeStaff.map((s) => {
       const g = grantByTeacherId.get(s.id) || null;

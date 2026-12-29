@@ -5,6 +5,8 @@ import { getCurrentAcademicSession } from "@/lib/constants";
 export interface PublicSchoolSettings {
   currentSession: string;
   feeCardOpen: boolean;
+  feeAlertsOpen: boolean;
+  teacherProfileSubjectsOpen: boolean;
   admissionsOpen: boolean;
   teacherRegistrationOpen: boolean;
   correctionsOpen: boolean;
@@ -18,6 +20,8 @@ function getDefaultSettings(): PublicSchoolSettings {
   return {
     currentSession: getCurrentAcademicSession(),
     feeCardOpen: false,
+    feeAlertsOpen: false,
+    teacherProfileSubjectsOpen: true,
     admissionsOpen: false,
     teacherRegistrationOpen: true,
     correctionsOpen: true,
@@ -37,6 +41,8 @@ export const getCachedPublicSettings = unstable_cache(
         select: {
           currentSession: true,
           feeCardOpen: true,
+          feeAlertsOpen: true,
+          teacherProfileSubjectsOpen: true,
           admissionsOpen: true,
           teacherRegistrationOpen: true,
           correctionsOpen: true,
@@ -55,6 +61,8 @@ export const getCachedPublicSettings = unstable_cache(
     return {
       currentSession: row.currentSession || fallback.currentSession,
       feeCardOpen: Boolean(row.feeCardOpen),
+      feeAlertsOpen: Boolean(row.feeAlertsOpen),
+      teacherProfileSubjectsOpen: row.teacherProfileSubjectsOpen !== false,
       admissionsOpen: Boolean(row.admissionsOpen),
       teacherRegistrationOpen: Boolean(row.teacherRegistrationOpen),
       correctionsOpen: row.correctionsOpen !== false,
@@ -64,6 +72,6 @@ export const getCachedPublicSettings = unstable_cache(
       attendanceAbsentAlertsOpen: row.attendanceAbsentAlertsOpen !== false,
     };
   },
-  ["public-school-settings-v6"],
+  ["public-school-settings-v7"],
   { revalidate: 120, tags: ["admin-overview"] }
 );

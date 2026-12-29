@@ -46,11 +46,12 @@ export async function POST(request: Request) {
   const date = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" }).format(now);
   try {
     const result = await prisma.$transaction(async tx => {
-      const { currentSession: sessionYear, feeCardOpen } = await tx.schoolSettings.findUniqueOrThrow({
-        where: { id: "main" }, select: { currentSession: true, feeCardOpen: true },
+      const { currentSession: sessionYear, feeAlertsOpen } = await tx.schoolSettings.findUniqueOrThrow({
+        where: { id: "main" }, select: { currentSession: true, feeAlertsOpen: true },
       });
       if (body.sessionYear !== sessionYear) return { error: "Select the active fee session." };
-      if (!feeCardOpen || sessionYear < firstFullSession) return { error: "The digital fee card is closed." };
+      if (!feeAlertsOpen) return { error: "Parent fee notifications are currently turned off in Portal Controls." };
+      if (sessionYear < firstFullSession) return { error: "Parent fee notifications open from Session 2027-28 onwards." };
       const months = getSessionMonths(sessionYear).map(m => m.ym);
       const students = await tx.student.findMany({
         where: { id: { in: studentIds }, status: "Active", portalAccessRevoked: false },

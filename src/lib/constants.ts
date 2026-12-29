@@ -30,11 +30,23 @@ export const CLASS_ORDER = [
   "4th (Section A)",
   "4th (Section B)",
   "5th",
+  "5th (Section A)",
+  "5th (Section B)",
   "6th",
+  "6th (Section A)",
+  "6th (Section B)",
   "7th",
+  "7th (Section A)",
+  "7th (Section B)",
   "8th",
+  "8th (Section A)",
+  "8th (Section B)",
   "9th",
+  "9th (Section A)",
+  "9th (Section B)",
   "10th",
+  "10th (Section A)",
+  "10th (Section B)",
   "11th (Arts)",
   "11th (Medical)",
   "11th (Non-Medical)",
@@ -92,10 +104,16 @@ export const TEACHER_SUBJECT_OPTIONS = [
 
 /**
  * Future/promoted-only sections that must NEVER clutter dropdowns until
- * students are actually promoted into them (e.g. 3rd Sec A/B -> 4th Sec A/B).
+ * students are actually promoted into them (e.g. 3rd Sec A/B -> 4th Sec A/B -> 5th Sec A/B ... -> 10th Sec A/B).
  */
 const CONDITIONAL_SECTION_SPLITS: Record<string, readonly [string, string]> = {
   "4th": ["4th (Section A)", "4th (Section B)"],
+  "5th": ["5th (Section A)", "5th (Section B)"],
+  "6th": ["6th (Section A)", "6th (Section B)"],
+  "7th": ["7th (Section A)", "7th (Section B)"],
+  "8th": ["8th (Section A)", "8th (Section B)"],
+  "9th": ["9th (Section A)", "9th (Section B)"],
+  "10th": ["10th (Section A)", "10th (Section B)"],
 };
 
 /**
@@ -185,7 +203,10 @@ export function formatFullClassName(
   subOption?: string
 ): string {
   if (!baseClass || baseClass === "None") return baseClass;
-  if (baseClass === "4th" && (subOption === "Section A" || subOption === "Section B")) {
+  if (
+    baseClass in CONDITIONAL_SECTION_SPLITS &&
+    (subOption === "Section A" || subOption === "Section B")
+  ) {
     return baseClass + " (" + subOption + ")";
   }
   if (baseClass === "UKG" || baseClass === "2nd" || baseClass === "3rd") {
@@ -334,7 +355,11 @@ export function isHigherSecondaryClass(className?: string | null): boolean {
 export function isBoardClass(className?: string | null): boolean {
   if (!className) return false;
   const trimmed = className.trim();
-  return trimmed === "10th" || isHigherSecondaryClass(trimmed);
+  return (
+    trimmed === "10th" ||
+    trimmed.startsWith("10th (") ||
+    isHigherSecondaryClass(trimmed)
+  );
 }
 
 /**
@@ -726,20 +751,44 @@ export function getNextClass(currentClass: string): string {
     case "3rd (Section B)":
       return "4th (Section B)";
     case "4th":
-    case "4th (Section A)":
-    case "4th (Section B)":
       return "5th";
+    case "4th (Section A)":
+      return "5th (Section A)";
+    case "4th (Section B)":
+      return "5th (Section B)";
     case "5th":
       return "6th";
+    case "5th (Section A)":
+      return "6th (Section A)";
+    case "5th (Section B)":
+      return "6th (Section B)";
     case "6th":
       return "7th";
+    case "6th (Section A)":
+      return "7th (Section A)";
+    case "6th (Section B)":
+      return "7th (Section B)";
     case "7th":
       return "8th";
+    case "7th (Section A)":
+      return "8th (Section A)";
+    case "7th (Section B)":
+      return "8th (Section B)";
     case "8th":
       return "9th";
+    case "8th (Section A)":
+      return "9th (Section A)";
+    case "8th (Section B)":
+      return "9th (Section B)";
     case "9th":
       return "10th";
+    case "9th (Section A)":
+      return "10th (Section A)";
+    case "9th (Section B)":
+      return "10th (Section B)";
     case "10th":
+    case "10th (Section A)":
+    case "10th (Section B)":
       return "11th (Medical)";
     case "11th":
     case "11th (Medical)":

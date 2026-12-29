@@ -216,6 +216,10 @@ export default async function AdminSettingsPage({
       initialTeacherRegistrationOpen={settings?.teacherRegistrationOpen ?? true}
       initialAdmissionsOpen={settings?.admissionsOpen ?? false}
       initialFeeCardOpen={settings?.feeCardOpen ?? false}
+      initialFeeAlertsOpen={settings?.feeAlertsOpen ?? false}
+      initialTeacherProfileSubjectsOpen={
+        settings?.teacherProfileSubjectsOpen ?? true
+      }
       initialCorrectionsOpen={settings?.correctionsOpen ?? true}
       initialCertificatesOpen={settings?.certificatesOpen ?? true}
       initialRollNumbersLocked={settings?.rollNumbersLocked ?? true}

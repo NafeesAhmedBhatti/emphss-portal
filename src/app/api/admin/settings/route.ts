@@ -55,6 +55,14 @@ export async function PATCH(request: Request) {
         data.feeCardOpen = body.feeCardOpen;
       }
 
+      if (typeof body.feeAlertsOpen === "boolean") {
+        data.feeAlertsOpen = body.feeAlertsOpen;
+      }
+
+      if (typeof body.teacherProfileSubjectsOpen === "boolean") {
+        data.teacherProfileSubjectsOpen = body.teacherProfileSubjectsOpen;
+      }
+
       if (typeof body.correctionsOpen === "boolean") {
         data.correctionsOpen = body.correctionsOpen;
       }
@@ -132,6 +140,8 @@ export async function PATCH(request: Request) {
               teacherRegistrationOpen: true,
               admissionsOpen: true,
               feeCardOpen: true,
+              feeAlertsOpen: true,
+              teacherProfileSubjectsOpen: true,
               correctionsOpen: true,
               certificatesOpen: true,
               rollNumbersLocked: true,
@@ -149,6 +159,8 @@ export async function PATCH(request: Request) {
               teacherRegistrationOpen: true,
               admissionsOpen: true,
               feeCardOpen: true,
+              feeAlertsOpen: true,
+              teacherProfileSubjectsOpen: true,
               correctionsOpen: true,
               certificatesOpen: true,
               rollNumbersLocked: true,
@@ -186,8 +198,10 @@ export async function PATCH(request: Request) {
     revalidatePath("/teacher/dashboard");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");
+    revalidatePath("/admin/finance");
     revalidatePath("/admin/teachers");
     revalidatePath("/admin/settings");
+    revalidatePath("/fees");
 
     return privateJson({ settings: updated });
   } catch (error) {

@@ -19,7 +19,10 @@ export default async function TeacherDashboardPage({
   const resolvedSearchParams = searchParams ? await searchParams : {};
   const now = new Date();
   const [school, authz] = await Promise.all([
-    prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true}}),
+    prisma.schoolSettings.findUniqueOrThrow({
+      where: { id: "main" },
+      select: { currentSession: true, teacherProfileSubjectsOpen: true },
+    }),
     getAuthorizedTeacher(session),
   ]);
   const isAdminSession = session.role === "admin";
@@ -160,6 +163,7 @@ export default async function TeacherDashboardPage({
       students={activeStudents}
       initialPendingStudents={pendingStudents}
       activeClasses={schoolActiveClasses}
+      teacherProfileSubjectsOpen={school.teacherProfileSubjectsOpen !== false}
       role={session.role}
       initialVerifiedTeacherId={
         adminRequestedTeacherId || verifiedTeacher?.id || ""

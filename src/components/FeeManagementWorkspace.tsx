@@ -255,6 +255,8 @@ export function FeeManagementWorkspace({
   >(forceReadOnly ? "summary" : "payments");
   const [showAdminControls, setShowAdminControls] = useState(false);
   const [feeCardOpen, setFeeCardOpen] = useState(false);
+  const [feeAlertsOpen, setFeeAlertsOpen] = useState(false);
+  void feeCardOpen;
   const [reminderBusy, setReminderBusy] = useState<string | null>(null);
   const [actor, setActor] = useState<ActorInfo | null>(null);
   const [accessError, setAccessError] = useState("");
@@ -345,6 +347,7 @@ export function FeeManagementWorkspace({
       }
       if (current !== refreshId.current) return;
       setFeeCardOpen(permData.feeCardOpen === true);
+      setFeeAlertsOpen(permData.feeAlertsOpen === true);
       setDefaultYear(permData.feeSession);
       const year = feeSession || permData.feeSession;
       if (!feeSession) {
@@ -2287,7 +2290,7 @@ export function FeeManagementWorkspace({
               sessionMonths={sessionMonths}
               canWrite={actor.canWrite}
               canUpdateParents={canSendFeeUpdates(actor.permission)}
-              messagingOpen={feeCardOpen && feeSession === defaultYear}
+              messagingOpen={feeAlertsOpen && feeSession === defaultYear}
               feedback={statusBanner}
               onSendReminder={sendReminder}
               reminderBusy={reminderBusy}

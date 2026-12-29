@@ -382,7 +382,9 @@ export function FeeReportsPanel({
                 </button>
               </div>
             ) : (
-              <p className="text-xs text-slate-600">Sending is available when the active session’s digital fee card is open.</p>
+              <p className="text-xs text-slate-600">
+                Parent fee notifications are currently OFF. Turn ON &ldquo;Parent Fee Notifications &amp; Reminders&rdquo; in Admin Portal Controls when ready to notify parents.
+              </p>
             ))}
             <p role="status" className="text-xs font-semibold leading-5 text-[#0F2942]">{feedback}</p>
           </section>

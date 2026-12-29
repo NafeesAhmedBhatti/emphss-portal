@@ -109,6 +109,8 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen = true,
   initialAdmissionsOpen = false,
   initialFeeCardOpen = false,
+  initialFeeAlertsOpen = false,
+  initialTeacherProfileSubjectsOpen = true,
   initialCorrectionsOpen = true,
   initialCertificatesOpen = true,
   initialRollNumbersLocked = true,
@@ -133,6 +135,8 @@ export function AdminSettingsClient({
   initialTeacherRegistrationOpen?: boolean;
   initialAdmissionsOpen?: boolean;
   initialFeeCardOpen?: boolean;
+  initialFeeAlertsOpen?: boolean;
+  initialTeacherProfileSubjectsOpen?: boolean;
   initialCorrectionsOpen?: boolean;
   initialCertificatesOpen?: boolean;
   initialRollNumbersLocked?: boolean;
@@ -328,10 +332,15 @@ export function AdminSettingsClient({
   const [feeCardOpen, setFeeCardOpen] = useState(initialFeeCardOpen);
   const [togglingFeeCard, setTogglingFeeCard] = useState(false);
 
-  const [rollNumbersLocked, setRollNumbersLocked] = useState(
-    initialRollNumbersLocked
+  const [feeAlertsOpen, setFeeAlertsOpen] = useState(initialFeeAlertsOpen);
+  const [togglingFeeAlerts, setTogglingFeeAlerts] = useState(false);
+
+  const [teacherProfileSubjectsOpen, setTeacherProfileSubjectsOpen] = useState(
+    initialTeacherProfileSubjectsOpen
   );
-  const [togglingRollLock, setTogglingRollLock] = useState(false);
+  const [togglingTeacherSubjects, setTogglingTeacherSubjects] = useState(false);
+
+  void initialRollNumbersLocked;
 
   const [correctionsOpen, setCorrectionsOpen] = useState(initialCorrectionsOpen);
   const [togglingCorrections, setTogglingCorrections] = useState(false);
@@ -363,18 +372,33 @@ export function AdminSettingsClient({
   const [aiEnabled, setAiEnabled] = useState(initialAiEnabled);
   const [togglingAi, setTogglingAi] = useState(false);
 
-  async function handleToggleRollLock() {
-    setTogglingRollLock(true);
+  async function handleToggleFeeAlerts() {
+    setTogglingFeeAlerts(true);
     try {
-      const next = !rollNumbersLocked;
+      const next = !feeAlertsOpen;
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rollNumbersLocked: next }),
+        body: JSON.stringify({ feeAlertsOpen: next }),
       });
-      if (res.ok) setRollNumbersLocked(next);
+      if (res.ok) setFeeAlertsOpen(next);
     } finally {
-      setTogglingRollLock(false);
+      setTogglingFeeAlerts(false);
+    }
+  }
+
+  async function handleToggleTeacherSubjects() {
+    setTogglingTeacherSubjects(true);
+    try {
+      const next = !teacherProfileSubjectsOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teacherProfileSubjectsOpen: next }),
+      });
+      if (res.ok) setTeacherProfileSubjectsOpen(next);
+    } finally {
+      setTogglingTeacherSubjects(false);
     }
   }
 
@@ -1109,6 +1133,45 @@ export function AdminSettingsClient({
                   </button>
                 </div>
 
+                {/* 5b. Parent Fee Notifications & Reminders Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {feeAlertsOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Parent Fee Notifications &amp; Reminders
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-500">
+                        Allow Fee Office &amp; Admin to send Fee Due / Cleared alerts to parents.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          feeAlertsOpen ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {feeAlertsOpen ? "ON (Enabled)" : "OFF (Paused)"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingFeeAlerts}
+                    onClick={handleToggleFeeAlerts}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      feeAlertsOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
+                    }`}
+                  >
+                    {togglingFeeAlerts && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {feeAlertsOpen ? "Turn Off" : "Turn On"}
+                  </button>
+                </div>
+
                 {/* 6. Student Profile Correction Requests Toggle */}
                 <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
                   <div className="flex min-w-0 items-start gap-2.5">
@@ -1187,42 +1250,42 @@ export function AdminSettingsClient({
                   </button>
                 </div>
 
-                {/* 8. Teacher Roll No. Editing Control (Closed by Default — Admin Only) */}
+                {/* 8. Teacher Subject & Class Profile Editing Control */}
                 <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
                   <div className="flex min-w-0 items-start gap-2.5">
-                    {!rollNumbersLocked ? (
+                    {teacherProfileSubjectsOpen ? (
                       <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                     ) : (
                       <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                     )}
                     <div className="min-w-0">
                       <p className="text-xs font-extrabold text-[#0F2942]">
-                        Teacher Roll No. Editing
+                        Teacher Subject &amp; Class Editing
                       </p>
                       <p className="text-[10.5px] leading-snug text-slate-500">
-                        Closed = Admin only; Teachers see Read-Only Roll List.
+                        Open = teachers can update Primary/Secondary Subject &amp; Classes. Close once done.
                       </p>
                       <p
                         className={`mt-0.5 text-[10.5px] font-extrabold ${
-                          !rollNumbersLocked ? "text-emerald-700" : "text-rose-700"
+                          teacherProfileSubjectsOpen ? "text-emerald-700" : "text-rose-700"
                         }`}
                       >
-                        {!rollNumbersLocked ? "OPEN (Form Teachers)" : "CLOSED (Admin Only)"}
+                        {teacherProfileSubjectsOpen ? "OPEN (Self-Update)" : "CLOSED (Admin Only)"}
                       </p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    disabled={togglingRollLock}
-                    onClick={handleToggleRollLock}
+                    disabled={togglingTeacherSubjects}
+                    onClick={handleToggleTeacherSubjects}
                     className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
-                      !rollNumbersLocked
+                      teacherProfileSubjectsOpen
                         ? "bg-rose-600 hover:bg-rose-700"
                         : "bg-emerald-700 hover:bg-emerald-800"
                     }`}
                   >
-                    {togglingRollLock && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    {!rollNumbersLocked ? "Close" : "Open"}
+                    {togglingTeacherSubjects && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {teacherProfileSubjectsOpen ? "Close" : "Open"}
                   </button>
                 </div>
 
@@ -1384,31 +1447,24 @@ export function AdminSettingsClient({
               </div>
             </div>
 
-            {/* GROUP C: Promotion, Streams, Roll Numbers & JKBOSE Board Results Shortcuts */}
+            {/* GROUP C: Promotion, Streams & JKBOSE Board Results Shortcuts */}
             <div className="space-y-2 border-t border-slate-100 pt-3">
               <p className="text-[10.5px] font-extrabold tracking-wider text-amber-800 uppercase">
-                Promotion, Roll Numbers &amp; Board Results Command
+                Promotion &amp; Board Results Command (Auto A→Z Roll Nos)
               </p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <Link
                   href="/admin/promotion"
                   className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-[#0F2942] px-2.5 text-[11px] font-extrabold text-amber-300 transition-colors hover:bg-[#163B5E]"
                 >
-                  <span>Promote IDs</span>
+                  <span>Promote Classes</span>
                   <ArrowRight className="h-3 w-3 shrink-0" />
                 </Link>
                 <Link
                   href="/admin/promotion?tab=streams"
                   className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-extrabold text-[#0F2942] transition-colors hover:bg-amber-100"
                 >
-                  <span>10th→11th</span>
-                  <ArrowRight className="h-3 w-3 shrink-0" />
-                </Link>
-                <Link
-                  href="/admin/promotion?tab=rolls"
-                  className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-[#0F2942]/25 bg-white px-2.5 text-[11px] font-extrabold text-[#0F2942] transition-colors hover:bg-slate-100"
-                >
-                  <span>Roll Nos</span>
+                  <span>10th→11th Streams</span>
                   <ArrowRight className="h-3 w-3 shrink-0" />
                 </Link>
                 <Link

@@ -352,6 +352,7 @@ export function TeacherPortalClient({
   students: initialActiveStudents = [],
   initialPendingStudents = [],
   activeClasses: initialSchoolActiveClasses = [],
+  teacherProfileSubjectsOpen = true,
   role,
   initialVerifiedTeacherId = "",
   initialTab = "",
@@ -363,6 +364,7 @@ export function TeacherPortalClient({
   students?: TeacherStudentLookupItem[];
   initialPendingStudents?: PendingStudentItem[];
   activeClasses?: string[];
+  teacherProfileSubjectsOpen?: boolean;
   role: "teacher" | "admin";
   initialVerifiedTeacherId?: string;
   initialTab?: string;
@@ -1074,11 +1076,17 @@ export function TeacherPortalClient({
         address: form.address.trim(),
         mobileNumber: form.mobileNumber.replace(/\D/g, ""),
         qualification: form.qualification.trim(),
-        classesTaught: effectiveClasses,
+        classesTaught:
+          role !== "admin" && editingId && !teacherProfileSubjectsOpen
+            ? undefined
+            : effectiveClasses,
         teaching: mapping?.rows.filter(r=>form.selectedClasses.some(c=>c===r.className || r.className.startsWith(c+" ("))),
         teachingSession: mapping?.session,
         formTeacherClass: role !== "admin" && editingId ? undefined : form.formTeacherClass,
-        subjects: effectiveSubjects,
+        subjects:
+          role !== "admin" && editingId && !teacherProfileSubjectsOpen
+            ? undefined
+            : effectiveSubjects,
         roleSummary:
           role !== "admin" && editingId && activeTeacher
             ? activeTeacher.roleSummary
@@ -4349,180 +4357,201 @@ export function TeacherPortalClient({
                     </div>
                   )}
 
-                  {/* Primary & Secondary Subjects (Clean 2-Dropdown Picker for ALL Teachers & Admin) */}
-                  {(() => {
-                    const list = form.subjects
-                      .split(",")
-                      .map((x) => x.trim().toUpperCase())
-                      .filter(Boolean);
-                    const primarySub = list[0] || "";
-                    const secondarySub = list[1] || "";
-                    const choices = Array.from(
-                      new Set([
-                        ...TEACHER_SUBJECT_OPTIONS.map((s) => s.toUpperCase()),
-                        ...list,
-                      ])
-                    );
-                    const updateSubjects = (p: string, s: string) => {
-                      const next = [p, p ? s : ""].filter(Boolean).join(", ");
-                      setForm((prev) => ({ ...prev, subjects: next }));
-                    };
-                    return (
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div>
-                            <div className="mb-1 flex items-center justify-between">
-                              <span className="text-xs font-bold text-[#0F2942]">
-                                Primary Subject *
-                              </span>
-                              <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-900">
-                                Shown on ID
-                              </span>
+                  {/* Primary & Secondary Subjects + Classes (Editable when Admin enables Teacher Subject & Class Editing) */}
+                  {role !== "admin" && editingId && !teacherProfileSubjectsOpen ? (
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600">
+                      <p className="flex items-center gap-1.5 font-extrabold text-[#0F2942]">
+                        <Lock className="h-3.5 w-3.5 text-amber-600" />
+                        <span>Subjects &amp; Classes Locked by School Admin</span>
+                      </p>
+                      <p className="mt-1">
+                        <strong>Subjects:</strong> {form.subjects || "—"}
+                      </p>
+                      <p className="mt-0.5">
+                        <strong>Classes:</strong>{" "}
+                        {form.selectedClasses.join(", ") || "Awaiting timetable"}
+                      </p>
+                      <p className="mt-1.5 text-[11px] text-slate-500">
+                        You can still update your Photo, Contact Details, Qualification, and PIN anytime. Ask School Admin if you need subject or class changes.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {(() => {
+                        const list = form.subjects
+                          .split(",")
+                          .map((x) => x.trim().toUpperCase())
+                          .filter(Boolean);
+                        const primarySub = list[0] || "";
+                        const secondarySub = list[1] || "";
+                        const choices = Array.from(
+                          new Set([
+                            ...TEACHER_SUBJECT_OPTIONS.map((s) => s.toUpperCase()),
+                            ...list,
+                          ])
+                        );
+                        const updateSubjects = (p: string, s: string) => {
+                          const next = [p, p ? s : ""].filter(Boolean).join(", ");
+                          setForm((prev) => ({ ...prev, subjects: next }));
+                        };
+                        return (
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                              <div>
+                                <div className="mb-1 flex items-center justify-between">
+                                  <span className="text-xs font-bold text-[#0F2942]">
+                                    Primary Subject *
+                                  </span>
+                                  <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-900">
+                                    Shown on ID
+                                  </span>
+                                </div>
+                                <CustomSelect
+                                  ariaLabel="Primary Subject"
+                                  value={primarySub}
+                                  options={[
+                                    { value: "", label: "Select Primary Subject" },
+                                    ...choices.map((value) => ({
+                                      value,
+                                      label: value,
+                                    })),
+                                  ]}
+                                  onChange={(v) =>
+                                    updateSubjects(
+                                      v,
+                                      v === secondarySub ? "" : secondarySub
+                                    )
+                                  }
+                                />
+                              </div>
+                              <div>
+                                <div className="mb-1 flex items-center justify-between">
+                                  <span className="text-xs font-bold text-slate-700">
+                                    Secondary Subject
+                                  </span>
+                                  <span className="text-[10px] font-semibold text-slate-400">
+                                    Optional
+                                  </span>
+                                </div>
+                                <CustomSelect
+                                  ariaLabel="Secondary Subject"
+                                  disabled={!primarySub}
+                                  align="right"
+                                  value={primarySub ? secondarySub : ""}
+                                  options={[
+                                    { value: "", label: "None (Only 1 Subject)" },
+                                    ...choices
+                                      .filter((s) => s !== primarySub)
+                                      .map((value) => ({
+                                        value,
+                                        label: value,
+                                      })),
+                                  ]}
+                                  onChange={(v) => updateSubjects(primarySub, v)}
+                                />
+                              </div>
                             </div>
-                            <CustomSelect
-                              ariaLabel="Primary Subject"
-                              value={primarySub}
-                              options={[
-                                { value: "", label: "Select Primary Subject" },
-                                ...choices.map((value) => ({
-                                  value,
-                                  label: value,
-                                })),
-                              ]}
-                              onChange={(v) =>
-                                updateSubjects(
-                                  v,
-                                  v === secondarySub ? "" : secondarySub
-                                )
-                              }
-                            />
+                            <p className="text-[11px] leading-snug text-slate-500">
+                              Your <strong>Primary Subject</strong> appears on your official ID Card, and both subjects help plan next session&apos;s Smart Timetable.
+                            </p>
                           </div>
-                          <div>
-                            <div className="mb-1 flex items-center justify-between">
-                              <span className="text-xs font-bold text-slate-700">
-                                Secondary Subject
-                              </span>
-                              <span className="text-[10px] font-semibold text-slate-400">
-                                Optional
-                              </span>
-                            </div>
-                            <CustomSelect
-                              ariaLabel="Secondary Subject"
-                              disabled={!primarySub}
-                              align="right"
-                              value={primarySub ? secondarySub : ""}
-                              options={[
-                                { value: "", label: "None (Only 1 Subject)" },
-                                ...choices
-                                  .filter((s) => s !== primarySub)
-                                  .map((value) => ({
-                                    value,
-                                    label: value,
-                                  })),
-                              ]}
-                              onChange={(v) => updateSubjects(primarySub, v)}
-                            />
-                          </div>
-                        </div>
-                        <p className="text-[11px] leading-snug text-slate-500">
-                          Your <strong>Primary Subject</strong> appears on your official ID Card, and both subjects help plan next session&apos;s Smart Timetable.
-                        </p>
-                      </div>
-                    );
-                  })()}
+                        );
+                      })()}
 
-                  {/* Classes You Can Teach — Clean Multi-Select Dropdown (Dynamic Active Classes Only!) */}
-                  <div>
-                    <label className="mb-1 block text-xs font-bold text-[#0F2942]">
-                      Classes You Teach
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setClassesDropdownOpen((p) => !p)}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white py-2.5 pr-2.5 pl-3.5 text-left text-sm transition-all ${
-                        classesDropdownOpen
-                          ? "border-[#0F2942] shadow-sm ring-2 ring-[#0F2942]/15"
-                          : "border-slate-300 shadow-2xs hover:border-[#0F2942]/50"
-                      }`}
-                    >
-                      <div className="flex min-w-0 flex-1 items-center gap-2">
-                        <span
-                          className={`block truncate ${
-                            form.selectedClasses.length === 0
-                              ? "text-xs font-normal text-slate-400"
-                              : "text-xs font-bold text-[#0F2942] sm:text-sm"
+                      {/* Classes You Can Teach — Clean Multi-Select Dropdown (Dynamic Active Classes Only!) */}
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-[#0F2942]">
+                          Classes You Teach
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setClassesDropdownOpen((p) => !p)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white py-2.5 pr-2.5 pl-3.5 text-left text-sm transition-all ${
+                            classesDropdownOpen
+                              ? "border-[#0F2942] shadow-sm ring-2 ring-[#0F2942]/15"
+                              : "border-slate-300 shadow-2xs hover:border-[#0F2942]/50"
                           }`}
                         >
-                          {form.selectedClasses.length > 0
-                            ? form.selectedClasses.join(", ")
-                            : /principal|accountant|fee|record|office|admin/i.test(
-                                  form.roleSummary
-                                )
-                              ? "Optional — Tap if you also teach classes"
-                              : "Tap to select the classes you teach"}
-                        </span>
-                        {form.selectedClasses.length > 0 && (
-                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
-                            {form.selectedClasses.length} Selected
+                          <div className="flex min-w-0 flex-1 items-center gap-2">
+                            <span
+                              className={`block truncate ${
+                                form.selectedClasses.length === 0
+                                  ? "text-xs font-normal text-slate-400"
+                                  : "text-xs font-bold text-[#0F2942] sm:text-sm"
+                              }`}
+                            >
+                              {form.selectedClasses.length > 0
+                                ? form.selectedClasses.join(", ")
+                                : /principal|accountant|fee|record|office|admin/i.test(
+                                      form.roleSummary
+                                    )
+                                  ? "Optional — Tap if you also teach classes"
+                                  : "Tap to select the classes you teach"}
+                            </span>
+                            {form.selectedClasses.length > 0 && (
+                              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                                {form.selectedClasses.length} Selected
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all ${
+                              classesDropdownOpen
+                                ? "rotate-180 bg-[#0F2942] text-amber-400"
+                                : "bg-slate-100 text-slate-500"
+                            }`}
+                          >
+                            <ChevronDown className="h-3.5 w-3.5 stroke-[2.5]" />
                           </span>
+                        </button>
+
+                        {classesDropdownOpen && (
+                          <div className="mt-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                              {visibleClasses.map((cls) => {
+                                const selected = form.selectedClasses.includes(cls);
+                                return (
+                                  <button
+                                    key={cls}
+                                    type="button"
+                                    onClick={() => toggleClass(cls)}
+                                    className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition-all ${
+                                      selected
+                                        ? "border-[#0F2942] bg-[#0F2942] text-white shadow-2xs"
+                                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0F2942]/40"
+                                    }`}
+                                  >
+                                    <span className="truncate">{cls}</span>
+                                    {selected && (
+                                      <Check className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setForm((p) => ({ ...p, selectedClasses: [] }))
+                                }
+                                className="text-[11px] font-semibold text-slate-500 hover:text-rose-600"
+                              >
+                                Clear All
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setClassesDropdownOpen(false)}
+                                className="rounded-lg bg-[#0F2942] px-3 py-1 text-xs font-bold text-amber-300"
+                              >
+                                Done
+                              </button>
+                            </div>
+                          </div>
                         )}
                       </div>
-                      <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all ${
-                          classesDropdownOpen
-                            ? "rotate-180 bg-[#0F2942] text-amber-400"
-                            : "bg-slate-100 text-slate-500"
-                        }`}
-                      >
-                        <ChevronDown className="h-3.5 w-3.5 stroke-[2.5]" />
-                      </span>
-                    </button>
-
-                    {classesDropdownOpen && (
-                      <div className="mt-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-                        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                          {visibleClasses.map((cls) => {
-                            const selected = form.selectedClasses.includes(cls);
-                            return (
-                              <button
-                                key={cls}
-                                type="button"
-                                onClick={() => toggleClass(cls)}
-                                className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition-all ${
-                                  selected
-                                    ? "border-[#0F2942] bg-[#0F2942] text-white shadow-2xs"
-                                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0F2942]/40"
-                                }`}
-                              >
-                                <span className="truncate">{cls}</span>
-                                {selected && (
-                                  <Check className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setForm((p) => ({ ...p, selectedClasses: [] }))
-                            }
-                            className="text-[11px] font-semibold text-slate-500 hover:text-rose-600"
-                          >
-                            Clear All
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setClassesDropdownOpen(false)}
-                            className="rounded-lg bg-[#0F2942] px-3 py-1 text-xs font-bold text-amber-300"
-                          >
-                            Done
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                    </>
+                  )}
                 </div>
 
                 <TeachingFields key={editingId || "new"} id={editingId} classes={form.selectedClasses} onChange={setMapping}/>

@@ -121,6 +121,8 @@ model SchoolSettings {
   teacherRegistrationOpen Boolean  @default(true)
   admissionsOpen          Boolean  @default(false)
   feeCardOpen             Boolean  @default(false)
+  feeAlertsOpen           Boolean  @default(false)
+  teacherProfileSubjectsOpen Boolean @default(true)
   correctionsOpen         Boolean  @default(true)
   certificatesOpen        Boolean  @default(true)
   rollNumbersLocked       Boolean  @default(true)

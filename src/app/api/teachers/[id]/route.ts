@@ -75,6 +75,7 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await request.json();
+    let teacherSubjectsOpen = true;
     if (session.role === "teacher") {
       const authz = await getAuthorizedTeacher(session);
       if (!authz || authz.teacher?.id !== id) {
@@ -97,8 +98,42 @@ export async function PATCH(
           { status: 403 }
         );
       }
+      const portalSettings = await prisma.schoolSettings.findUnique({
+        where: { id: "main" },
+        select: { teacherProfileSubjectsOpen: true },
+      });
+      teacherSubjectsOpen = portalSettings?.teacherProfileSubjectsOpen !== false;
+      const sameList = (a: unknown, b: string) => {
+        const normalize = (v: string) =>
+          v
+            .split(",")
+            .map((x) => x.trim().toUpperCase())
+            .filter(Boolean)
+            .sort()
+            .join(",");
+        return normalize(cleanText(a)) === normalize(b);
+      };
+      if (
+        !teacherSubjectsOpen &&
+        ((body.classesTaught !== undefined &&
+          !sameList(body.classesTaught, assigned.classesTaught)) ||
+          (body.subjects !== undefined &&
+            !sameList(body.subjects, assigned.subjects)))
+      ) {
+        return privateJson(
+          {
+            error:
+              "Subject & class editing is currently closed by the School Admin. Contact Admin to request changes.",
+          },
+          { status: 403 }
+        );
+      }
       body.roleSummary = assigned.roleSummary;
       body.formTeacherClass = assigned.formTeacherClass;
+      if (!teacherSubjectsOpen) {
+        body.classesTaught = assigned.classesTaught;
+        body.subjects = assigned.subjects;
+      }
     }
 
     // Admin-only action: 1-tap quick update of a teacher's profile photo
@@ -267,9 +302,14 @@ export async function PATCH(
     };
 
     // Staff Role & Form Teacher assignment remain strictly Admin-only.
+    // Subjects & Classes also stay locked when Admin closes Teacher Subject & Class Editing.
     if (session.role !== "admin") {
       delete data.formTeacherClass;
       delete data.roleSummary;
+      if (!teacherSubjectsOpen) {
+        delete data.classesTaught;
+        delete data.subjects;
+      }
     }
     if (session.role === "admin" && typeof body.isActive === "boolean") {
       data.isActive = body.isActive;
