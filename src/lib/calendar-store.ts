@@ -2,9 +2,9 @@ import { planningCalendar, storedCalendarError, type Schedule } from "./academic
 import { initialCalendar } from "./calendar-defaults";
 import { fetchR2Object, putPrivateJson } from "./r2-storage";
 
-// Versioned CCE schema key ("cce-") so the new F1–F6 + Pre-Board + SA + Picnic
-// academic calendar loads cleanly without conflicting with legacy U1–T2 objects.
-const keyFor = (year: number) => "private/academic-calendar-cce2-" + year + ".json";
+// Versioned CCE schema key ("cce3-") with 10-day alternating Pre-Board (1-day prep gap),
+// Sports Day, Summer/Winter reopenings, Admit Card & Annual Report Card milestones.
+const keyFor = (year: number) => "private/academic-calendar-cce3-" + year + ".json";
 
 export async function readCalendar(year = 2027) {
   const key = keyFor(year);

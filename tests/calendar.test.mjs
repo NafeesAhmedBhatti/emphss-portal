@@ -12,6 +12,7 @@ import {
   clearDaysBetween,
   expectedPaperCount,
   isBoardOnlyExam,
+  preBoardDayInfo,
 } from "../src/lib/academic-calendar.ts";
 import { initialCalendar } from "../src/lib/calendar-defaults.ts";
 
@@ -53,10 +54,15 @@ test("CCE 2027-28 schedule: F1-F6 (30m) + SA (70m) = 100m, Dec Pre-Board, Jan Pr
   assert.equal(picnic.to, "2027-09-18");
   assert.equal(picnic.kind, "Event");
 
-  // Teachers' Day, Annual & Parents' Day, Children's Day
+  // Teachers' Day, Annual & Parents' Day, Sports Day, Children's Day, Reopenings & Report Card Day
+  assert.ok(initialCalendar.activities?.some((a) => /reopens.*summer/i.test(a.title) && a.from === "2027-07-23"));
   assert.ok(initialCalendar.activities?.some((a) => /teacher/i.test(a.title) && a.from === "2027-09-04"));
   assert.ok(initialCalendar.activities?.some((a) => /annual day/i.test(a.title) && a.from === "2027-10-23"));
+  assert.ok(initialCalendar.activities?.some((a) => /sports/i.test(a.title) && a.from === "2027-11-06"));
   assert.ok(initialCalendar.activities?.some((a) => /children/i.test(a.title) && a.from === "2027-11-13"));
+  assert.ok(initialCalendar.activities?.some((a) => /reopens.*winter/i.test(a.title) && a.from === "2028-01-10"));
+  assert.ok(initialCalendar.activities?.some((a) => /admit card/i.test(a.title) && a.from === "2028-01-29"));
+  assert.ok(initialCalendar.activities?.some((a) => /report card/i.test(a.title) && a.from === "2028-02-19"));
 
   // Class-wise staggered PTMs (2 rounds × 2 staggered wing days = 4 PTM entries)
   const ptms = initialCalendar.activities?.filter((a) => a.kind === "PTM") ?? [];
@@ -147,13 +153,28 @@ test("exact inter-exam gaps, Dec Pre-Board before Winter Break, Jan Practicals, 
   const gaps = nonBoard
     .slice(1)
     .map((e, i) => clearDaysBetween(nonBoard[i].days.at(-1), e.days[0]));
-  // Exact verified gaps: F1->F2 (26), F2->F3 (66 incl. summer), F3->F4 (29), F4->F5 (29), F5->F6 (43), F6->SA (58)
-  assert.deepEqual(gaps, [26, 66, 29, 29, 43, 58]);
+  // Exact verified gaps: F1->F2 (26), F2->F3 (66 incl. summer), F3->F4 (29), F4->F5 (29), F5->F6 (38), F6->SA (62)
+  assert.deepEqual(gaps, [26, 66, 29, 29, 38, 62]);
 
-  // Pre-Board (10th-12th) completes cleanly in December BEFORE Winter Break (21 Dec)
+  // Alternating 10-day Pre-Board (10th & 12th ↔ 11th) finishes cleanly in December BEFORE Winter Break (21 Dec)
+  // AND guarantees at least 1 full preparation holiday between EVERY pair of papers for EVERY board class!
   const preBoard = initialCalendar.exams.find((e) => e.name === "Pre-Board");
+  assert.equal(preBoard.days.length, 10);
   assert.ok(preBoard.days.every((d) => d.startsWith("2027-12-") && d < "2027-12-21"));
-  assert.equal(preBoard.result, "2027-12-20");
+  assert.equal(preBoard.result, "2027-12-18");
+
+  const groupADays = preBoard.days.filter((_, idx) => preBoardDayInfo(idx).group === "A");
+  const groupBDays = preBoard.days.filter((_, idx) => preBoardDayInfo(idx).group === "B");
+  assert.equal(groupADays.length, 5);
+  assert.equal(groupBDays.length, 5);
+  for (const group of [groupADays, groupBDays]) {
+    for (let i = 1; i < group.length; i++) {
+      assert.ok(
+        clearDaysBetween(group[i - 1], group[i]) >= 1,
+        `Board students must have at least 1 prep day between ${group[i - 1]} and ${group[i]}`
+      );
+    }
+  }
 
   // Moving SA off 1 Feb is rejected
   const movedSa = structuredClone(initialCalendar);
@@ -201,7 +222,7 @@ test("later planning drafts (2028-2050) generate valid CCE + Dec Pre-Board + Jan
     assert.equal(calendarError(draft, year), null, `Year ${year} failed`);
     assert.ok(calendarError(draft, year - 1));
     assert.equal(draft.holidays.some((h) => h.confirmed), false);
-    assert.equal(draft.activities?.length, 9);
+    assert.equal(draft.activities?.length, 14);
     assert.ok(draft.activities?.some((a) => a.kind === "Practical"));
     assert.equal(draft.activities?.filter((a) => a.kind === "PTM").length, 4);
   }

@@ -5,158 +5,140 @@ import { CustomSelect } from "@/components/CustomSelect";
 import { RoyalDatePicker } from "@/components/RoyalDatePicker";
 import Image from "next/image";
 import {
+  BookOpenCheck,
+  CalendarClock,
   CalendarDays,
+  CalendarOff,
   Check,
   ChevronLeft,
   ChevronRight,
   Compass,
+  Flag,
   FlaskConical,
+  GraduationCap,
+  Medal,
   Pencil,
   Plus,
   Printer,
   ShieldCheck,
+  Sparkles,
+  Sun,
   Trash2,
+  Trophy,
   Users,
   X,
 } from "lucide-react";
 import {
   calendarBounds,
-  clearDaysBetween,
   dateLabel,
   todayIST,
   offset,
   calendarError,
   proposeSchedule,
   isBoardOnlyExam,
+  preBoardDayInfo,
   type ActivityKind,
   type Schedule,
   type Holiday,
   type SchoolActivity,
 } from "@/lib/academic-calendar";
+import {
+  buildCalendarPrintHtml,
+  CALENDAR_CATEGORIES as categories,
+  CALENDAR_LABELS as labels,
+  CALENDAR_WEEKDAYS as week,
+  buildCalendarEntries as entries,
+  computeExamGapMap,
+  formatDateRange as range,
+  isoDate as iso,
+  monthDays,
+  monthName,
+  monthsFor,
+  resolveDayInfo as dayInfo,
+  shortActivityTag,
+} from "@/lib/calendar-print";
 import "./AcademicCalendar.css";
 
-const monthsFor = (year: number) =>
-  Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(year, i + 2, 1)));
-const monthName = (date: Date) =>
-  date.toLocaleString("en-GB", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-const iso = (date: Date) => date.toISOString().slice(0, 10);
+const CALENDAR_CREST = "/emphss-crest-v3.png?v=5";
+let cachedCalendarCrestUri: string | null = null;
+
+async function resolveCalendarCrestDataUri(
+  imgEl?: HTMLImageElement | null
+): Promise<string> {
+  if (cachedCalendarCrestUri) return cachedCalendarCrestUri;
+  if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+    try {
+      const canvas = document.createElement("canvas");
+      const size = Math.min(512, imgEl.naturalWidth);
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(imgEl, 0, 0, size, size);
+        const uri = canvas.toDataURL("image/png");
+        if (uri.startsWith("data:image/png;base64,")) {
+          cachedCalendarCrestUri = uri;
+          return uri;
+        }
+      }
+    } catch {
+      // Fallback to fetch
+    }
+  }
+  try {
+    const res = await fetch(CALENDAR_CREST, { cache: "force-cache" });
+    if (res.ok) {
+      const blob = await res.blob();
+      const uri = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () =>
+          resolve(typeof reader.result === "string" ? reader.result : "");
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(blob);
+      });
+      if (uri.startsWith("data:image/")) {
+        cachedCalendarCrestUri = uri;
+        return uri;
+      }
+    }
+  } catch {
+    // Fallback to absolute URL
+  }
+  return new URL(CALENDAR_CREST, window.location.origin).href;
+}
+
+function CategoryIcon({
+  kind,
+  size = 12,
+  title,
+}: {
+  kind: string;
+  size?: number;
+  title?: string;
+}) {
+  if (kind === "Exam") return <BookOpenCheck size={size} className="shrink-0" />;
+  if (kind === "PreBoard") return <GraduationCap size={size} className="shrink-0" />;
+  if (kind === "Practical") return <FlaskConical size={size} className="shrink-0" />;
+  if (kind === "Result") return <Trophy size={size} className="shrink-0" />;
+  if (kind === "PTM") return <Users size={size} className="shrink-0" />;
+  if (kind === "Holiday") return <Sun size={size} className="shrink-0" />;
+  if (kind === "Tentative") return <CalendarClock size={size} className="shrink-0" />;
+  if (kind === "Sunday") return <CalendarOff size={size} className="shrink-0" />;
+  if (kind === "Session") return <Flag size={size} className="shrink-0" />;
+  if (title && /sports/i.test(title)) return <Medal size={size} className="shrink-0" />;
+  if (title && /picnic/i.test(title)) return <Compass size={size} className="shrink-0" />;
+  if (title && /reopens/i.test(title)) return <Flag size={size} className="shrink-0" />;
+  return <Sparkles size={size} className="shrink-0" />;
+}
+
 const tabs = ["Month", "Full year", "Exams", "Holidays"] as const;
 type Tab = (typeof tabs)[number];
 const url = "/api/academic-calendar";
-const range = (from: string, to: string) =>
-  dateLabel(from) + (from === to ? "" : " – " + dateLabel(to));
-
-type CalendarEntry = {
-  from: string;
-  to: string;
-  title: string;
-  type: string;
-  exam?: string;
-  shortTag?: string;
-  audience?: string;
-  note?: string;
-};
-
-function escapePrintHtml(v: string | number | null | undefined): string {
-  return String(v ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function shortActivityTag(title: string, kind: ActivityKind): string {
-  if (kind === "PTM") return "PTM";
-  if (kind === "Practical") return "Prac";
-  if (/picnic/i.test(title)) return "Picnic";
-  if (/teacher/i.test(title)) return "T-Day";
-  if (/children|bal diwas/i.test(title)) return "C-Day";
-  if (/annual|parent/i.test(title)) return "Annual";
-  return "Event";
-}
-
-function entries(data: Schedule, year: number): CalendarEntry[] {
-  const { start } = calendarBounds(year);
-  return [
-    { from: start, to: start, title: "Classes begin", type: "Session" },
-    ...data.exams.flatMap((e) => {
-      const entryType = isBoardOnlyExam(e.name) ? "PreBoard" : "Exam";
-      return [
-        ...e.days.map((day, i) => ({
-          from: day,
-          to: day,
-          exam: isBoardOnlyExam(e.name) ? "Pre-B" : e.name,
-          title: isBoardOnlyExam(e.name)
-            ? `Pre-Board (10th, 11th & 12th) · Paper ${i + 1}`
-            : `${e.name} · Paper ${i + 1}`,
-          type: entryType,
-          note: e.subtitle,
-        })),
-        {
-          from: e.result,
-          to: e.result,
-          exam: isBoardOnlyExam(e.name) ? "Pre-B" : e.name,
-          title: isBoardOnlyExam(e.name)
-            ? "Pre-Board Result (10th–12th)"
-            : `${e.name} result`,
-          type: "Result",
-        },
-      ];
-    }),
-    ...(data.activities ?? []).map((act) => ({
-      from: act.from,
-      to: act.to,
-      title: act.title,
-      type: act.kind,
-      shortTag: shortActivityTag(act.title, act.kind),
-      audience: act.audience,
-      note: act.note,
-    })),
-    ...data.holidays.map((h) => ({
-      ...h,
-      type: h.confirmed ? "Holiday" : "Tentative",
-    })),
-  ].sort((a, b) => a.from.localeCompare(b.from));
-}
-
-const week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const optionsFor = (months: Date[]) =>
   months.map((m, i) => ({
     value: String(i),
     label: monthName(m),
   }));
-
-const categories = [
-  "Exam",
-  "PreBoard",
-  "Practical",
-  "Result",
-  "Event",
-  "PTM",
-  "Holiday",
-  "Tentative",
-  "Sunday",
-  "Session",
-];
-
-const labels: Record<string, string> = {
-  Exam: "CCE Exam",
-  PreBoard: "Pre-Board (10–12)",
-  Practical: "Practicals (10–12)",
-  Result: "Result",
-  Event: "School Event",
-  PTM: "PTM (Class-wise)",
-  Holiday: "Holiday",
-  Tentative: "Tentative",
-  Sunday: "Sunday",
-  Session: "Classes begin",
-};
-
 const shortLabels: Record<string, string> = {
   Result: "RES",
   Holiday: "HOL",
@@ -168,68 +150,13 @@ const shortLabels: Record<string, string> = {
   PTM: "PTM",
 };
 
-function monthDays(first: Date) {
-  const count = new Date(
-    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)
-  ).getUTCDate();
-  return Array.from({ length: count }, (_, i) => offset(iso(first), i));
-}
-
-function dayInfo(events: ReturnType<typeof entries>, d: string) {
-  const sunday = new Date(d).getUTCDay() === 0;
-  // Keep Sundays visibly closed even when inside a multi-day vacation or practical window.
-  const main =
-    events.find((e) => e.type !== "Tentative" && !(sunday && e.from !== e.to)) ??
-    events.find((e) => e.from === e.to) ??
-    (sunday ? undefined : events[0]);
-  const kind = main?.type ?? (sunday ? "Sunday" : "");
-  const badge =
-    main?.type === "Exam" || main?.type === "PreBoard"
-      ? main.exam ?? kind
-      : main?.shortTag
-        ? main.shortTag
-        : kind === "Session"
-          ? "Start"
-          : kind;
-  return {
-    sunday,
-    kind,
-    pending:
-      kind !== "Tentative" && events.some((e) => e.type === "Tentative"),
-    exam: main?.exam,
-    shortTag: main?.shortTag,
-    label: badge,
-  };
-}
-
-function computeExamGapMap(data: Schedule) {
-  const nonBoard = data.exams.filter((e) => !isBoardOnlyExam(e.name));
-  const map = new Map<
-    string,
-    { prevName: string; days: number; includesSummer: boolean }
-  >();
-  const summer = data.holidays.find((h) => /summer/i.test(h.title));
-  for (let i = 1; i < nonBoard.length; i++) {
-    const prev = nonBoard[i - 1];
-    const curr = nonBoard[i];
-    const prevEnd = prev.days[prev.days.length - 1];
-    const currStart = curr.days[0];
-    const days = clearDaysBetween(prevEnd, currStart);
-    const includesSummer = Boolean(
-      summer && summer.from >= prevEnd && summer.to <= currStart
-    );
-    map.set(curr.name, { prevName: prev.name, days, includesSummer });
-  }
-  return map;
-}
-
 function Legend() {
   return (
     <div className="academic-legend">
       {categories.map((t) => (
-        <span key={t}>
-          <i data-kind={t} aria-hidden="true" />
-          {labels[t] ?? t}
+        <span key={t} className="academic-legend-pill" data-kind={t}>
+          <CategoryIcon kind={t} size={11} />
+          <span>{labels[t] ?? t}</span>
         </span>
       ))}
     </div>
@@ -284,336 +211,6 @@ function PaperDates({ days }: { days: string[] }) {
       ))}
     </>
   );
-}
-
-function formatPaperDatesHtml(days: string[]): string {
-  const groups = new Map<string, number[]>();
-  for (const day of days) {
-    const month = day.slice(0, 7);
-    if (!groups.has(month)) groups.set(month, []);
-    groups.get(month)!.push(Number(day.slice(-2)));
-  }
-  return Array.from(groups, ([month, values]) => {
-    const mon = new Date(month + "-01").toLocaleString("en-GB", {
-      month: "short",
-      timeZone: "UTC",
-    });
-    return `<div><b>${escapePrintHtml(mon)}</b> ${escapePrintHtml(values.join(", "))}</div>`;
-  }).join("");
-}
-
-function buildCalendarPrintHtml(
-  data: Schedule,
-  year: number,
-  origin: string
-): string {
-  const months = monthsFor(year);
-  const { end } = calendarBounds(year);
-  const events = entries(data, year);
-  const gapMap = computeExamGapMap(data);
-  const holidays = [...data.holidays].sort((a, b) =>
-    a.from.localeCompare(b.from)
-  );
-  const activities = [...(data.activities ?? [])].sort((a, b) =>
-    a.from.localeCompare(b.from)
-  );
-  const practicalActs = activities.filter((a) => a.kind === "Practical");
-  const ptmActs = activities.filter((a) => a.kind === "PTM");
-  const celebrationActs = activities.filter((a) => a.kind === "Event");
-  const sessionLabel = `${year}–${String(year + 1).slice(-2)}`;
-  const logoUrl = `${origin}/emphss-crest-v3.png?v=5`;
-
-  const legendHtml = categories
-    .map(
-      (t) =>
-        `<span><i class="sw sw-${t}"></i>${escapePrintHtml(labels[t] ?? t)}</span>`
-    )
-    .join("");
-
-  const atlasHtml = months
-    .map((m) => {
-      const cells = monthDays(m)
-        .map((d, i) => {
-          const { kind, pending, exam, shortTag } = dayInfo(
-            events.filter((e) => e.from <= d && e.to >= d),
-            d
-          );
-          const styleAttr =
-            i === 0
-              ? ` style="grid-column-start:${((m.getUTCDay() + 6) % 7) + 1}"`
-              : "";
-          const badgeText = exam || shortTag || "";
-          const badge = badgeText ? `<b>${escapePrintHtml(badgeText)}</b>` : "";
-          return `<span class="cell ${kind ? "k-" + kind : ""}${pending ? " pending" : ""}"${styleAttr}>${i + 1}${badge}</span>`;
-        })
-        .join("");
-
-      return `<div class="mini">
-        <h2>${escapePrintHtml(monthName(m).split(" ")[0])}<span>${m.getUTCFullYear()}</span></h2>
-        <div class="mini-grid">
-          ${week.map((w) => `<small>${w.slice(0, 2)}</small>`).join("")}
-          ${cells}
-        </div>
-      </div>`;
-    })
-    .join("");
-
-  const stripHtml = data.exams
-    .map((e) => {
-      const boardOnly = isBoardOnlyExam(e.name);
-      const gap = gapMap.get(e.name);
-      return `<div class="strip-cell${boardOnly ? " strip-board" : ""}">
-        <div class="strip-top"><strong>${escapePrintHtml(e.name)}</strong><b>${boardOnly ? "10th–12th" : `${e.marks} marks`}</b></div>
-        <div class="strip-dates">${escapePrintHtml(range(e.days[0], e.days[e.days.length - 1]))}</div>
-        <div class="strip-res">Result · ${escapePrintHtml(dateLabel(e.result))}${gap ? ` <span class="strip-gap">(${gap.days}d gap)</span>` : ""}</div>
-      </div>`;
-    })
-    .join("");
-
-  const examRowsHtml = data.exams
-    .map((e) => {
-      const boardOnly = isBoardOnlyExam(e.name);
-      const gap = gapMap.get(e.name);
-      const gapText = boardOnly
-        ? "Before Break"
-        : gap
-          ? `${gap.days}d${gap.includesSummer ? "*" : ""}`
-          : "Opening";
-      return `<tr class="${boardOnly ? "row-board" : ""}">
-        <th>${escapePrintHtml(e.name)}<div class="sub-note">${escapePrintHtml(e.subtitle || (boardOnly ? "Classes 10th, 11th & 12th" : ""))}</div></th>
-        <td>${formatPaperDatesHtml(e.days)}</td>
-        <td class="gap-col">${escapePrintHtml(gapText)}</td>
-        <td class="res-col">${escapePrintHtml(dateLabel(e.result))}</td>
-        <td class="num-col">${boardOnly ? "Board Prep" : `${e.marks}`}</td>
-      </tr>`;
-    })
-    .join("");
-
-  const faTotal = data.exams
-    .filter((e) => !isBoardOnlyExam(e.name) && e.name !== "SA")
-    .reduce((sum, e) => sum + e.marks, 0);
-  const saMarks = data.exams.find((e) => e.name === "SA")?.marks ?? 70;
-
-  const practicalHtml =
-    practicalActs.length > 0
-      ? `<div class="vip-box vip-prac">
-          <div class="vip-box-title">Board Practical Examinations (Classes 10th, 11th &amp; 12th)</div>
-          ${practicalActs
-            .map(
-              (a) =>
-                `<div class="vip-row"><span class="pill pill-prac">${escapePrintHtml(range(a.from, a.to))}</span><div><strong>${escapePrintHtml(a.title)}</strong>${a.note ? ` — <span>${escapePrintHtml(a.note)}</span>` : ""}</div></div>`
-            )
-            .join("")}
-        </div>`
-      : "";
-
-  const ptmAndEventsHtml = `<div class="vip-two-col">
-    ${
-      celebrationActs.length > 0
-        ? `<div class="vip-box vip-event">
-            <div class="vip-box-title">School Celebrations &amp; Picnic Day</div>
-            ${celebrationActs
-              .map(
-                (a) =>
-                  `<div class="vip-row"><span class="pill pill-event">${escapePrintHtml(range(a.from, a.to))}</span><div><strong>${escapePrintHtml(a.title)}</strong></div></div>`
-              )
-              .join("")}
-          </div>`
-        : ""
-    }
-    ${
-      ptmActs.length > 0
-        ? `<div class="vip-box vip-ptm">
-            <div class="vip-box-title">Class-Wise Parent–Teacher Meetings (Internal Staff Schedule)</div>
-            ${ptmActs
-              .map(
-                (a) =>
-                  `<div class="vip-row"><span class="pill pill-ptm">${escapePrintHtml(range(a.from, a.to))}</span><div><strong>${escapePrintHtml(a.audience || a.title)}</strong> <span>(${escapePrintHtml(a.title.includes("PTM 1") ? "PTM 1" : a.title.includes("PTM 2") ? "PTM 2" : "PTM")})</span></div></div>`
-              )
-              .join("")}
-          </div>`
-        : ""
-    }
-  </div>`;
-
-  const holidayRowsHtml = holidays
-    .map(
-      (h) =>
-        `<div class="hol-row${!h.confirmed ? " tbc" : ""}">
-          <b>${h.confirmed ? "H" : "?"}</b>
-          <div><strong>${escapePrintHtml(range(h.from, h.to))}</strong> ${escapePrintHtml(h.title)}</div>
-        </div>`
-    )
-    .join("");
-
-  const mast = (subtitle: string) => `<header class="mast">
-    <img src="${escapePrintHtml(logoUrl)}" alt="EMPHSS Crest" />
-    <div>
-      <h1>English Medium Public Higher Secondary School</h1>
-      <p>Bawli &bull; Official Academic Session Calendar</p>
-      <div class="pub"><strong>${escapePrintHtml(subtitle)}</strong><span>Session ${escapePrintHtml(sessionLabel)}</span></div>
-    </div>
-  </header>`;
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>EMPHSS Academic Calendar ${escapePrintHtml(sessionLabel)}</title>
-  <style>
-    @page { size: A4 portrait; margin: 8.5mm 9.5mm; }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    html, body { background: #ffffff; color: #0f2942; font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 9pt; line-height: 1.3; }
-    .sheet { width: 100%; }
-    .sheet + .sheet { page-break-before: always; break-before: page; }
-    .mast { display: flex; align-items: center; gap: 4mm; padding-bottom: 2mm; border-bottom: 2pt solid #0f2942; box-shadow: 0 1.2pt 0 #d97706; }
-    .mast img { width: 16.5mm; height: 16.5mm; object-fit: contain; flex: none; }
-    .mast > div { flex: 1; text-align: center; }
-    .mast h1 { font-size: 14pt; font-weight: 800; color: #0f2942; text-transform: uppercase; letter-spacing: -0.2pt; }
-    .mast p { font-size: 8.2pt; color: #475569; margin: 0.5mm 0 1mm; }
-    .pub { display: inline-flex; align-items: center; gap: 2.5mm; padding: 0.6mm 3.8mm; border-radius: 1.2mm; background: #fef7e6; border: 0.8pt solid #d97706; }
-    .pub strong { font-size: 9pt; letter-spacing: 0.45pt; text-transform: uppercase; color: #0f2942; }
-    .pub span { padding-left: 2.5mm; border-left: 1.2pt solid #b45309; font-size: 8.8pt; font-weight: 700; color: #92400e; }
-    .legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.2mm 2.6mm; padding: 2mm 0 1.8mm; font-size: 7.4pt; font-weight: 600; color: #334155; }
-    .legend span { display: inline-flex; align-items: center; gap: 1mm; }
-    .sw { display: inline-block; width: 2.4mm; height: 2.4mm; border-radius: 0.6mm; }
-    .sw-Exam { background: #0f766e; }
-    .sw-PreBoard { background: #be123c; }
-    .sw-Practical { background: #c2410c; }
-    .sw-Result { background: #15803d; }
-    .sw-Event { background: #0284c7; }
-    .sw-PTM { background: #7c3aed; }
-    .sw-Holiday { background: #d97706; }
-    .sw-Tentative { background: #ffffff; border: 1pt dashed #a8a29e; }
-    .sw-Sunday { background: #94a3b8; }
-    .sw-Session { background: #0f2942; }
-    .atlas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.1mm; }
-    .mini { padding: 1.2mm 1.7mm; border: 0.7pt solid #cbd5e1; border-radius: 1.8mm; break-inside: avoid; }
-    .mini h2 { display: flex; justify-content: space-between; align-items: center; margin: 0 0.8mm 0.7mm; font-size: 9.4pt; font-weight: 700; color: #0f2942; }
-    .mini h2 span { font-size: 7.4pt; font-weight: 600; color: #64748b; }
-    .mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 3.5mm; grid-auto-rows: 5.15mm; gap: 0.28mm; text-align: center; font-size: 8pt; font-variant-numeric: tabular-nums; }
-    .mini-grid small { font-size: 6.6pt; font-weight: 700; line-height: 3.5mm; background: #eef2f6; color: #475569; }
-    .cell { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; border-radius: 0.8mm; position: relative; font-weight: 500; }
-    .cell b { font-size: 5.1pt; font-weight: 800; line-height: 1; margin-top: 0.15mm; }
-    .k-Exam { background: #e8f5f1; color: #0e5a50; font-weight: 700; border-bottom: 0.7pt solid #0f766e; }
-    .k-PreBoard { background: #faf0f4; color: #881337; font-weight: 700; border-bottom: 0.7pt solid #be123c; }
-    .k-Practical { background: #fdf3ec; color: #9a3412; font-weight: 700; border-bottom: 0.7pt solid #c2410c; }
-    .k-Result { background: #15803d; color: #ffffff; font-weight: 700; border-radius: 40%; }
-    .k-Event { background: #edf6fd; color: #0c4a6e; font-weight: 700; border-bottom: 0.7pt solid #0284c7; }
-    .k-PTM { background: #f4f0fa; color: #5b21b6; font-weight: 700; border-bottom: 0.7pt solid #7c3aed; }
-    .k-Holiday { background: #fef7e6; color: #92400e; font-weight: 700; border-bottom: 0.7pt solid #d97706; }
-    .k-Tentative { background: #faf8f5; color: #78716c; border-bottom: 0.7pt dashed #a8a29e; }
-    .k-Sunday { background: #f1f5f9; color: #64748b; }
-    .k-Session { background: #0f2942; color: #ffffff; font-weight: 700; }
-    .strip { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 2.3mm; border: 0.7pt solid #cbd5e1; border-radius: 1.8mm; background: #f8fafc; overflow: hidden; }
-    .strip-cell { padding: 1.6mm 2mm; border-right: 0.6pt solid #cbd5e1; border-bottom: 0.6pt solid #cbd5e1; font-size: 7.5pt; line-height: 1.35; }
-    .strip-cell:nth-child(4n) { border-right: 0; }
-    .strip-cell:nth-child(n+5) { border-bottom: 0; }
-    .strip-board { background: #faf0f4; }
-    .strip-top { display: flex; justify-content: space-between; align-items: baseline; }
-    .strip-top strong { font-size: 8.8pt; color: #0f2942; }
-    .strip-board .strip-top strong { color: #881337; }
-    .strip-top b { font-size: 7pt; color: #475569; }
-    .strip-dates { color: #334155; font-weight: 600; }
-    .strip-res { color: #166534; font-weight: 700; }
-    .strip-gap { color: #64748b; font-weight: 600; }
-    footer { display: flex; justify-content: space-between; font-size: 7.8pt; border-top: 1.1pt solid #d97706; margin-top: 2.2mm; padding-top: 1.4mm; color: #334155; }
-    h3 { display: flex; justify-content: space-between; align-items: baseline; font-size: 10.6pt; font-weight: 800; margin: 2.8mm 0 1.4mm; color: #0f2942; }
-    h3 small { font-size: 7.8pt; font-weight: 600; color: #64748b; }
-    table { width: 100%; border-collapse: collapse; font-size: 8.1pt; }
-    thead { background: #0f2942; color: #ffffff; }
-    th, td { padding: 1.15mm 2.2mm; border-bottom: 0.6pt solid #cbd5e1; text-align: left; vertical-align: top; }
-    tbody tr:nth-child(even) { background: #f8fafc; }
-    tbody tr.row-board { background: #faf0f4; }
-    tbody th { font-size: 8.8pt; color: #0e5a50; font-weight: 800; }
-    tbody tr.row-board th { color: #881337; }
-    .sub-note { font-size: 6.8pt; font-weight: 500; color: #64748b; margin-top: 0.2mm; }
-    td b { display: inline-block; width: 8mm; color: #0f2942; }
-    .gap-col { color: #475569; font-weight: 700; white-space: nowrap; }
-    .res-col { color: #166534; font-weight: 700; white-space: nowrap; }
-    .num-col { text-align: right; font-weight: 700; white-space: nowrap; }
-    .sum-row { background: #fef7e6 !important; font-weight: 800; }
-    .vip-box { border-radius: 1.6mm; padding: 1.6mm 2.4mm; margin-top: 2mm; }
-    .vip-box-title { font-size: 8pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3pt; margin-bottom: 1mm; }
-    .vip-prac { border: 0.7pt solid #fdba74; background: #fdf3ec; }
-    .vip-prac .vip-box-title { color: #9a3412; }
-    .vip-event { border: 0.7pt solid #bae6fd; background: #edf6fd; }
-    .vip-event .vip-box-title { color: #0c4a6e; }
-    .vip-ptm { border: 0.7pt solid #ddd6fe; background: #f4f0fa; }
-    .vip-ptm .vip-box-title { color: #5b21b6; }
-    .vip-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 2.4mm; }
-    .vip-row { display: flex; align-items: baseline; gap: 1.8mm; font-size: 7.7pt; padding: 0.45mm 0; }
-    .pill { display: inline-block; font-weight: 700; padding: 0.35mm 1.6mm; border-radius: 0.9mm; font-size: 7.2pt; white-space: nowrap; color: #ffffff; }
-    .pill-prac { background: #c2410c; }
-    .pill-event { background: #0284c7; }
-    .pill-ptm { background: #7c3aed; }
-    .hol-key { display: flex; gap: 5mm; margin-bottom: 1.4mm; padding: 1.1mm 2mm; background: #f8fafc; border: 0.6pt solid #e2e8f0; border-radius: 1.4mm; font-size: 7.7pt; }
-    .hol-key b, .hol-row > b { display: inline-block; width: 4mm; text-align: center; border-radius: 0.7mm; background: #fef7e6; color: #92400e; font-size: 7pt; line-height: 4mm; }
-    .hol-key span + span b, .hol-row.tbc > b { background: #faf8f5; color: #78716c; }
-    .cols { columns: 2; column-gap: 5.5mm; column-rule: 0.6pt solid #cbd5e1; }
-    .hol-row { display: grid; grid-template-columns: 4mm 1fr; gap: 1.6mm; padding: 0.85mm 0; font-size: 7.7pt; border-bottom: 0.5pt solid #e2e8f0; break-inside: avoid; }
-    .hol-row strong { margin-right: 1mm; }
-  </style>
-</head>
-<body>
-  <section class="sheet">
-    ${mast("Official Academic Calendar")}
-    <div class="legend">${legendHtml}</div>
-    <div class="atlas">${atlasHtml}</div>
-    <div class="strip">${stripHtml}</div>
-    <footer>
-      <b>EMPHSS Bawli &bull; F1–F6 (${faTotal}m) + SA (${saMarks}m) = 100m &bull; Pre-Board &amp; Practicals (10th–12th)</b>
-      <span>1 March ${year} – ${end.slice(8)} February ${year + 1}</span>
-    </footer>
-  </section>
-  <section class="sheet">
-    ${mast("Examinations, Practicals, Events, PTM & Holidays")}
-    <h3>Examination Schedule <small>CCE Pattern: F1–F6 (${faTotal}m) + SA (${saMarks}m) = ${faTotal + saMarks} Marks &bull; *Includes Summer Break</small></h3>
-    <table>
-      <thead>
-        <tr>
-          <th>Assessment</th>
-          <th>Paper Dates</th>
-          <th>Gap</th>
-          <th>Result</th>
-          <th class="num-col">Marks</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${examRowsHtml}
-        <tr class="sum-row">
-          <td colspan="4">Annual CCE Total per Subject (F1–F6 Formative ${faTotal} + SA Summative ${saMarks})</td>
-          <td class="num-col">${faTotal + saMarks}</td>
-        </tr>
-      </tbody>
-    </table>
-    ${practicalHtml}
-    ${ptmAndEventsHtml}
-    <h3>School Holidays <small>March ${year} – February ${year + 1} &bull; Zero confirmed holidays inside exam dates</small></h3>
-    <div class="hol-key">
-      <span><b>H</b> Confirmed holiday</span>
-      <span><b>?</b> Tentative date &bull; subject to confirmation</span>
-    </div>
-    <div class="cols">${holidayRowsHtml}</div>
-    <footer>
-      <b>EMPHSS &bull; Bawli</b>
-      <span>Saturday is a working day. School remains closed on Sundays.</span>
-    </footer>
-  </section>
-  <script>
-    (function(){
-      var done = false;
-      function go(){ if(done) return; done = true; setTimeout(function(){ window.focus(); window.print(); }, 200); }
-      var imgs = Array.prototype.slice.call(document.querySelectorAll('img'));
-      if(!imgs.length){ window.onload = go; return; }
-      var left = imgs.length;
-      function tick(){ left--; if(left <= 0) go(); }
-      imgs.forEach(function(im){ if(im.complete && im.naturalWidth > 0) tick(); else { im.addEventListener('load', tick); im.addEventListener('error', tick); } });
-      setTimeout(go, 2200);
-    })();
-  </script>
-</body>
-</html>`;
 }
 
 function PrintCalendar({ data, year }: { data: Schedule; year: number }) {
@@ -841,6 +438,7 @@ export default function AcademicCalendar({
   const [day, setDay] = useState(start);
   const [editing, setEditing] = useState(false);
   const review = useRef<HTMLDialogElement>(null);
+  const heroCrestRef = useRef<HTMLImageElement | null>(null);
   const proposal = useMemo(
     () =>
       editable && saved && draft
@@ -963,25 +561,81 @@ export default function AcademicCalendar({
     setTab("Month");
   }
 
-  function handlePrintPdf() {
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const html = buildCalendarPrintHtml(saved!.data, year, origin);
-    const win = window.open("", "_blank");
-    if (win) {
-      win.document.open();
-      win.document.write(html);
-      win.document.close();
+  async function handlePrintPdf() {
+    if (typeof window === "undefined" || !saved) return;
+    const crestSrc = await resolveCalendarCrestDataUri(heroCrestRef.current);
+    const html = buildCalendarPrintHtml(saved.data, year, crestSrc);
+
+    // Offscreen full-dimension print iframe (popup-blocker proof, full Base64 crest, exact A4 color rendering)
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.position = "fixed";
+    iframe.style.left = "-12000px";
+    iframe.style.top = "0";
+    iframe.style.width = "794px";
+    iframe.style.height = "1123px";
+    iframe.style.border = "0";
+    iframe.style.pointerEvents = "none";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    const win = iframe.contentWindow;
+    if (!doc || !win) {
+      document.body.removeChild(iframe);
+      window.print();
       return;
     }
-    const prevTitle = document.title;
-    document.title = `EMPHSS-Academic-Calendar-${year}-${String(year + 1).slice(-2)}`;
-    const restore = () => {
-      document.title = prevTitle;
-      window.removeEventListener("afterprint", restore);
+
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
     };
-    window.addEventListener("afterprint", restore);
-    window.print();
-    window.setTimeout(restore, 1500);
+    win.onafterprint = cleanup;
+    setTimeout(cleanup, 60_000);
+
+    const imgs = Array.from(doc.querySelectorAll("img"));
+    if (imgs.length > 0) {
+      await Promise.race([
+        Promise.all(
+          imgs.map(
+            (img) =>
+              new Promise<void>((resolve) => {
+                const finish = () => {
+                  if (typeof img.decode === "function") {
+                    img.decode().catch(() => {}).finally(resolve);
+                  } else {
+                    resolve();
+                  }
+                };
+                if (img.complete) finish();
+                else {
+                  img.onload = finish;
+                  img.onerror = () => resolve();
+                }
+              })
+          )
+        ),
+        new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+      ]);
+    }
+
+    win.requestAnimationFrame(() => {
+      win.requestAnimationFrame(() => {
+        try {
+          win.focus();
+          win.print();
+        } catch {
+          cleanup();
+          window.print();
+        }
+      });
+    });
   }
 
   async function save(chosen: Schedule) {
@@ -1018,30 +672,42 @@ export default function AcademicCalendar({
 
   return (
     <section className="academic-calendar" aria-label="Academic Calendar">
-      {/* Executive Royal Navy & Gold Hero */}
+      {/* Executive Royal Navy & Gold Hero with Full-Color School Crest */}
       <header className="academic-head">
-        <div className="academic-head-info">
-          <div className="academic-head-eyebrow">
-            <CalendarDays size={12} />
-            <span>
-              EMPHSS Bawli • Session {year}–{String(year + 1).slice(-2)}
-            </span>
+        <div className="academic-head-brand">
+          <div className="academic-head-crest">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              ref={heroCrestRef}
+              src={CALENDAR_CREST}
+              alt="EMPHSS Bawli Crest"
+              width={56}
+              height={56}
+            />
           </div>
-          <h1>Academic Calendar</h1>
-          <p>
-            1 Mar {year} – {end.slice(8)} Feb {year + 1} ·{" "}
-            <span className="whitespace-nowrap">
-              F1–F6 ({faMarksSum}m) + SA ({saMarks}m)
-            </span>{" "}
-            ·{" "}
-            <span className="whitespace-nowrap">
-              Pre-Board &amp; Practicals (10th–12th)
-            </span>{" "}
-            ·{" "}
-            <span className="whitespace-nowrap">
-              {confirmedHolidayCount} Confirmed Holidays
-            </span>
-          </p>
+          <div className="academic-head-info">
+            <div className="academic-head-eyebrow">
+              <CalendarDays size={12} />
+              <span>
+                EMPHSS Bawli • Session {year}–{String(year + 1).slice(-2)}
+              </span>
+            </div>
+            <h1>Official Academic Calendar</h1>
+            <p>
+              1 Mar {year} – {end.slice(8)} Feb {year + 1} ·{" "}
+              <span className="whitespace-nowrap">
+                F1–F6 ({faMarksSum}m) + SA ({saMarks}m)
+              </span>{" "}
+              ·{" "}
+              <span className="whitespace-nowrap">
+                Alternating Pre-Board (1-Day Gap)
+              </span>{" "}
+              ·{" "}
+              <span className="whitespace-nowrap">
+                {confirmedHolidayCount} Confirmed Holidays
+              </span>
+            </p>
+          </div>
         </div>
 
         <div className="academic-actions">
@@ -1053,7 +719,7 @@ export default function AcademicCalendar({
               onClick={handlePrintPdf}
             >
               <Printer size={14} />
-              <span>Print / PDF</span>
+              <span>Print / PDF Almanac</span>
             </button>
           )}
           {editable && !editing && (
@@ -1356,8 +1022,9 @@ export default function AcademicCalendar({
                         </p>
                       )}
                     </div>
-                    <span data-kind={e.type}>
-                      {labels[e.type] ?? e.type}
+                    <span data-kind={e.type} className="inline-flex items-center gap-1">
+                      <CategoryIcon kind={e.type} size={11} title={e.title} />
+                      <span>{labels[e.type] ?? e.type}</span>
                     </span>
                   </div>
                 ))}
@@ -1469,8 +1136,9 @@ export default function AcademicCalendar({
                 <div className="academic-board-grid">
                   {preBoardExam && (
                     <div className="academic-board-tile" data-kind="PreBoard">
-                      <span className="academic-board-kicker">
-                        Pre-Board Written Exams
+                      <span className="academic-board-kicker inline-flex items-center gap-1.5">
+                        <GraduationCap size={13} />
+                        <span>Alternating Pre-Board Exams (1-Day Prep Gap)</span>
                       </span>
                       <strong>
                         {range(
@@ -1478,9 +1146,34 @@ export default function AcademicCalendar({
                           preBoardExam.days[preBoardExam.days.length - 1]
                         )}
                       </strong>
+                      <div className="academic-pb-groups">
+                        <div className="academic-pb-group-row">
+                          <span className="academic-pb-badge academic-pb-badge-a">
+                            10th &amp; 12th
+                          </span>
+                          <span>
+                            {preBoardExam.days
+                              .filter((_, idx) => preBoardDayInfo(idx).group === "A")
+                              .map((d) => dateLabel(d))
+                              .join(" · ")}
+                          </span>
+                        </div>
+                        <div className="academic-pb-group-row">
+                          <span className="academic-pb-badge academic-pb-badge-b">
+                            Class 11th
+                          </span>
+                          <span>
+                            {preBoardExam.days
+                              .filter((_, idx) => preBoardDayInfo(idx).group === "B")
+                              .map((d) => dateLabel(d))
+                              .join(" · ")}
+                          </span>
+                        </div>
+                      </div>
                       <p>
-                        Result: <b>{dateLabel(preBoardExam.result)}</b> ·
-                        Completes cleanly before Winter Break
+                        Every class gets <b>1+ full study holiday</b> between
+                        papers · Result: <b>{dateLabel(preBoardExam.result)}</b>{" "}
+                        (Before Winter Break)
                       </p>
                     </div>
                   )}
@@ -1490,8 +1183,9 @@ export default function AcademicCalendar({
                       className="academic-board-tile"
                       data-kind="Practical"
                     >
-                      <span className="academic-board-kicker">
-                        Board Practicals Window
+                      <span className="academic-board-kicker inline-flex items-center gap-1.5">
+                        <FlaskConical size={13} />
+                        <span>Board Practicals Window</span>
                       </span>
                       <strong>{range(a.from, a.to)}</strong>
                       <p>
@@ -1561,19 +1255,25 @@ export default function AcademicCalendar({
                     </summary>
                     {showEditor ? (
                       <div className="academic-fields">
-                        {e.days.map((d, j) => (
-                          <DateField
-                            year={year}
-                            key={j}
-                            label={`${e.name} Paper ${j + 1}`}
-                            value={d}
-                            change={(v) =>
-                              update((s) => {
-                                s.exams[i].days[j] = v;
-                              })
-                            }
-                          />
-                        ))}
+                        {e.days.map((d, j) => {
+                          const pb = boardOnly ? preBoardDayInfo(j) : null;
+                          const fieldLabel = pb
+                            ? `Day ${j + 1} · ${pb.shortBadge} (P${pb.paperNumber})`
+                            : `${e.name} Paper ${j + 1}`;
+                          return (
+                            <DateField
+                              year={year}
+                              key={j}
+                              label={fieldLabel}
+                              value={d}
+                              change={(v) =>
+                                update((s) => {
+                                  s.exams[i].days[j] = v;
+                                })
+                              }
+                            />
+                          );
+                        })}
                         <DateField
                           year={year}
                           label={`${e.name} Result`}
@@ -1603,18 +1303,26 @@ export default function AcademicCalendar({
                       </div>
                     ) : (
                       <div className="academic-papers">
-                        {e.days.map((d) => (
-                          <button
-                            type="button"
-                            key={d}
-                            onClick={() => {
-                              setDay(d);
-                              setTab("Month");
-                            }}
-                          >
-                            {dateLabel(d)}
-                          </button>
-                        ))}
+                        {e.days.map((d, j) => {
+                          const pb = boardOnly ? preBoardDayInfo(j) : null;
+                          return (
+                            <button
+                              type="button"
+                              key={d}
+                              onClick={() => {
+                                setDay(d);
+                                setTab("Month");
+                              }}
+                            >
+                              {dateLabel(d)}
+                              {pb && (
+                                <em className="ml-1 not-italic font-bold text-rose-800">
+                                  ({pb.shortBadge})
+                                </em>
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </details>

@@ -68,12 +68,31 @@ function valid(day: string, year: number) {
 
 export function expectedPaperCount(name: string): number {
   if (name === "SA") return 10;
-  if (name === "Pre-Board") return 8;
+  if (name === "Pre-Board") return 10; // 5 papers × 2 alternating groups (10th & 12th on Day 1/3/5/7/9; 11th on Day 2/4/6/8/10)
   return 6;
 }
 
 export function isBoardOnlyExam(name: string): boolean {
   return name === "Pre-Board";
+}
+
+/**
+ * Alternating Pre-Board Day assignment (0-indexed across the 10 exam days):
+ * - Even index (Day 1, 3, 5, 7, 9): Group A = Classes 10th & 12th (Class 11th gets a full 1-day prep holiday!)
+ * - Odd  index (Day 2, 4, 6, 8, 10): Group B = Class 11th (Classes 10th & 12th get a full 1-day prep holiday!)
+ */
+export function preBoardDayInfo(dayIndex: number) {
+  const isGroupA = dayIndex % 2 === 0;
+  const paperNumber = Math.floor(dayIndex / 2) + 1;
+  return {
+    group: (isGroupA ? "A" : "B") as "A" | "B",
+    paperNumber,
+    classesLabel: isGroupA ? "Classes 10th & 12th" : "Class 11th",
+    shortBadge: isGroupA ? "10/12" : "11th",
+    prepGapNote: isGroupA
+      ? "Class 11th: Preparation Holiday (1-day study gap)"
+      : "Classes 10th & 12th: Preparation Holiday (1-day study gap)",
+  };
 }
 
 /** Returns exact number of full clear calendar days between two dates (excluding both endpoints). */
@@ -353,6 +372,34 @@ export function proposeSchedule(
       if (!boardOnly) lastNonBoardEnd = lastPaper;
     }
 
+    // Keep single-day "School Reopens After Summer/Winter Vacation" milestones cleanly aligned to the first working day after any edited vacation
+    if (feasible && Array.isArray(proposed.activities)) {
+      const summerHol = proposed.holidays.find((h) => /summer/i.test(h.title));
+      const winterHol = proposed.holidays.find((h) => /winter/i.test(h.title));
+      for (const act of proposed.activities) {
+        if (act.from !== act.to) continue;
+        if (summerHol && /reopens.*summer/i.test(act.title)) {
+          let nextDay = offset(summerHol.to, 1);
+          while (nextDay <= eEnd && closure(proposed.holidays, nextDay)) {
+            nextDay = offset(nextDay, 1);
+          }
+          if (nextDay <= eEnd) {
+            act.from = nextDay;
+            act.to = nextDay;
+          }
+        } else if (winterHol && /reopens.*winter/i.test(act.title)) {
+          let nextDay = offset(winterHol.to, 1);
+          while (nextDay <= eEnd && closure(proposed.holidays, nextDay)) {
+            nextDay = offset(nextDay, 1);
+          }
+          if (nextDay <= eEnd) {
+            act.from = nextDay;
+            act.to = nextDay;
+          }
+        }
+      }
+    }
+
     if (!feasible || calendarError(proposed, year)) continue;
     if (JSON.stringify(proposed.exams) === JSON.stringify(draft.exams)) return null;
     return { data: proposed, shortened: trim > 0 };
@@ -409,8 +456,8 @@ export function planningCalendar(year: number): Schedule {
     year + "-08-02",
     year + "-09-06",
     year + "-10-11",
-    year + "-11-29",
-    year + "-12-10",
+    year + "-11-24",
+    year + "-12-06",
     firstFebruaryPaper(year),
   ];
 
@@ -422,22 +469,64 @@ export function planningCalendar(year: number): Schedule {
     "Formative Assessment 4 • Nursery to Class 10th",
     "Formative Assessment 5 • Nursery to Class 10th",
     "Formative Assessment 6 • Nursery to Class 10th",
-    "Classes 10th, 11th & 12th • Before Winter Break & JKBOSE Boards",
+    "Alternating 10-Day Schedule (10th & 12th ↔ 11th) • 1-Day Prep Gap Every Paper",
     "Summative Assessment (Final) • Nursery to Class 9th",
   ];
 
+  const summerReopen = available(year + "-07-23");
   const teachersDay = prevWorking(year + "-09-05");
   const picnicDate = available(year + "-09-18");
   const ptm1Day1 = prevWorking(year + "-08-27");
   const ptm1Day2 = available(offset(ptm1Day1, 1));
   const annualDay = available(year + "-10-23");
+  const sportsDay = available(year + "-11-06");
   const childrensDay = prevWorking(year + "-11-14");
   const ptm2Day1 = prevWorking(year + "-11-19");
   const ptm2Day2 = available(offset(ptm2Day1, 1));
+  const winterReopen = available((year + 1) + "-01-10");
+  const admitCardDay = prevWorking((year + 1) + "-01-29");
+
+  const builtExams = (() => {
+    let prevResult = "";
+    return exams.map((name, i) => {
+      const days: string[] = [];
+      let cursor =
+        prevResult && starts[i] <= prevResult
+          ? offset(prevResult, 1)
+          : starts[i];
+      const count = expectedPaperCount(name);
+      for (let j = 0; j < count; j++) {
+        cursor = available(cursor);
+        days.push(cursor);
+        cursor = offset(cursor, 1);
+      }
+      const result = available(offset(days[days.length - 1], resultDelay(name)));
+      prevResult = result;
+      return {
+        name,
+        days,
+        marks: marksMap[i],
+        boardOnly: isBoardOnlyExam(name) || undefined,
+        subtitle: subtitles[i],
+        result,
+      };
+    });
+  })();
+
+  const saResult = builtExams[builtExams.length - 1].result;
+  const reportCardDay = available(offset(saResult, 1));
 
   return {
     holidays,
     activities: [
+      {
+        title: "School Reopens After Summer Vacation",
+        from: summerReopen,
+        to: summerReopen,
+        kind: "Event",
+        audience: "All Classes & Faculty",
+        note: "Regular classes resume with summer holiday homework verification",
+      },
       {
         title: "Parent–Teacher Meet (PTM 1) — Pre-Primary & Primary",
         from: ptm1Day1,
@@ -477,7 +566,15 @@ export function planningCalendar(year: number): Schedule {
         audience: "Students, Parents & Faculty",
       },
       {
-        title: "Children's Day (Bal Diwas)",
+        title: "Annual Sports & Athletics Day",
+        from: sportsDay,
+        to: sportsDay,
+        kind: "Event",
+        audience: "All Classes (Inter-House)",
+        note: "Track & field events, team games & medals ceremony in crisp autumn weather",
+      },
+      {
+        title: "Children's Day (Bal Diwas) & Science / Art Exhibition",
         from: childrensDay,
         to: childrensDay,
         kind: "Event",
@@ -500,6 +597,14 @@ export function planningCalendar(year: number): Schedule {
         note: "Pre-final progress review • Staggered Day 2",
       },
       {
+        title: "School Reopens After Winter Vacation",
+        from: winterReopen,
+        to: winterReopen,
+        kind: "Event",
+        audience: "All Classes & Faculty",
+        note: "Classes resume ahead of Board Practicals & Final SA revision",
+      },
+      {
         title: "Board Practical Examinations (10th, 11th & 12th)",
         from: (year + 1) + "-01-11",
         to: (year + 1) + "-01-19",
@@ -507,32 +612,23 @@ export function planningCalendar(year: number): Schedule {
         audience: "Classes 10th, 11th & 12th",
         note: "Starts 11 Jan · Must complete before 20 Jan (ahead of JKBOSE Board Exams)",
       },
+      {
+        title: "SA Admit Card & Roll No. Slip Distribution",
+        from: admitCardDay,
+        to: admitCardDay,
+        kind: "Event",
+        audience: "Nursery – Class 9th",
+        note: "Final exam seating plan & admit card issue before 1 Feb SA",
+      },
+      {
+        title: "Annual Report Card, Prize Day & New Admissions",
+        from: reportCardDay,
+        to: reportCardDay,
+        kind: "Event",
+        audience: "Students & Parents",
+        note: "Topper felicitation, marks card collection & next-session promotion",
+      },
     ],
-    exams: (() => {
-      let prevResult = "";
-      return exams.map((name, i) => {
-        const days: string[] = [];
-        let cursor =
-          prevResult && starts[i] <= prevResult
-            ? offset(prevResult, 1)
-            : starts[i];
-        const count = expectedPaperCount(name);
-        for (let j = 0; j < count; j++) {
-          cursor = available(cursor);
-          days.push(cursor);
-          cursor = offset(cursor, 1);
-        }
-        const result = available(offset(days[days.length - 1], resultDelay(name)));
-        prevResult = result;
-        return {
-          name,
-          days,
-          marks: marksMap[i],
-          boardOnly: isBoardOnlyExam(name) || undefined,
-          subtitle: subtitles[i],
-          result,
-        };
-      });
-    })(),
+    exams: builtExams,
   };
 }
