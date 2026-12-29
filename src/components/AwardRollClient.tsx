@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Award,
   CheckCircle2,
   EyeOff,
+  Keyboard,
   Loader2,
+  Medal,
   Pencil,
   Printer,
   Save,
+  Search,
   Trash2,
+  Trophy,
   UserPlus,
   X,
 } from "lucide-react";
@@ -21,6 +25,14 @@ import {
   isCceSession,
   parseClassSelection,
 } from "@/lib/constants";
+import {
+  computeAwardRollToppers,
+  formatDisplayMark,
+  formatRankOrdinal,
+  getNextGridCell,
+  isAbsentMark,
+  normalizeAwardMarkInput,
+} from "@/lib/award-roll-utils";
 import { CustomSelect } from "@/components/CustomSelect";
 
 const SCHOOL_NAME = "English Medium Public Higher Secondary School, Bawli";
@@ -84,6 +96,13 @@ export function AwardRollClient({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [savedMsg, setSavedMsg] = useState("");
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [studentSearch, setStudentSearch] = useState("");
+  const [activeCell, setActiveCell] = useState<{
+    row: number;
+    col: number;
+  } | null>(null);
+  const cellInputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
 
   // Manual Unregistered Student Entry State (for students without an online ID Card)
   const [showManualForm, setShowManualForm] = useState(false);
@@ -240,6 +259,8 @@ export function AwardRollClient({
         setStudents(data.students || []);
         setMarks(data.marks || {});
         setIsPublished(Boolean(data.isPublished));
+        setHasUnsavedChanges(false);
+        setActiveCell(null);
       } catch {
         if (active) setError("Network error while loading Award Roll.");
       } finally {
@@ -254,6 +275,7 @@ export function AwardRollClient({
 
   function toggleSubject(sub: string) {
     setSavedMsg("");
+    setHasUnsavedChanges(true);
     setSubjects((prev) => {
       if (prev.includes(sub)) {
         if (prev.length <= 1) return prev; // keep at least 1 subject active
@@ -265,27 +287,22 @@ export function AwardRollClient({
   }
 
   function handleMarkChange(studentId: string, subject: string, raw: string) {
-    const val = raw.toUpperCase().trim();
-    if (val !== "" && val !== "A" && val !== "AB") {
-      if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{0,2})$/.test(val)) {
-        return;
-      }
-      const num = Number(val);
-      if (val !== "." && (Number.isNaN(num) || num < 0 || num > maxMarks)) {
-        return;
-      }
-    }
+    const prevVal = marks[studentId]?.[subject] ?? "";
+    const parsed = normalizeAwardMarkInput(raw, prevVal, maxMarks);
+    if (!parsed.ok) return;
+
     setSavedMsg("");
+    setHasUnsavedChanges(true);
     setMarks((prev) => ({
       ...prev,
       [studentId]: {
         ...(prev[studentId] || {}),
-        [subject]: val,
+        [subject]: parsed.value,
       },
     }));
   }
 
-  async function handleSaveDraft(publishAction?: "publish" | "unpublish") {
+  const handleSaveDraft = useCallback(async (publishAction?: "publish" | "unpublish") => {
     if (publishAction) {
       const confirmText =
         publishAction === "publish"
@@ -319,6 +336,7 @@ export function AwardRollClient({
         setError(data.error || "Unable to save Award Roll.");
         return;
       }
+      setHasUnsavedChanges(false);
       if (data.awardRoll) {
         const nextPub = Boolean(data.awardRoll.isPublished);
         setIsPublished(nextPub);
@@ -350,7 +368,41 @@ export function AwardRollClient({
       setSaving(false);
       setPublishing(false);
     }
-  }
+  }, [
+    formTeacherClass,
+    examName,
+    sessionName,
+    section,
+    maxMarks,
+    passMarks,
+    subjects,
+    marks,
+    isPublished,
+  ]);
+
+  // Warn before accidentally closing/reloading tab with unsaved marks + support Ctrl+S / Cmd+S quick save
+  useEffect(() => {
+    if (readOnly) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!hasUnsavedChanges) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!saving && !publishing && students.length > 0) {
+          void handleSaveDraft();
+        }
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("keydown", handleGlobalKeyDown);
+    };
+  }, [readOnly, hasUnsavedChanges, saving, publishing, students.length, handleSaveDraft]);
 
   // In Principal / Read-Only view, show ONLY subjects that actually have marks entered
   // (so unchecked/empty subjects like Computer never inflate Total Marks or show blank columns).
@@ -364,20 +416,71 @@ export function AwardRollClient({
 
   const totalMaxPerStudent = displaySubjects.length * maxMarks;
 
-  // Calculations for each student and class summary
+  // Quick screen-only student filter (never affects saves, totals, toppers, or Print/PDF)
+  const visibleStudents = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    if (!q) return students;
+    return students.filter(
+      (stu) =>
+        stu.studentName.toLowerCase().includes(q) ||
+        stu.fatherName.toLowerCase().includes(q) ||
+        String(stu.rollNumber).includes(q)
+    );
+  }, [students, studentSearch]);
+
+  function handleGridKeyDown(
+    e: React.KeyboardEvent<HTMLInputElement>,
+    rowIdx: number,
+    colIdx: number
+  ) {
+    const key = e.key;
+    if (
+      key !== "ArrowUp" &&
+      key !== "ArrowDown" &&
+      key !== "ArrowLeft" &&
+      key !== "ArrowRight" &&
+      key !== "Enter"
+    ) {
+      return;
+    }
+
+    e.preventDefault();
+    const next = getNextGridCell(
+      rowIdx,
+      colIdx,
+      visibleStudents.length,
+      displaySubjects.length,
+      key,
+      e.shiftKey
+    );
+    if (!next) return;
+
+    const target = cellInputRefs.current.get(`${next.row}:${next.col}`);
+    if (target) {
+      target.focus();
+      target.select();
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }
+
+  // Calculations for each student, class summary, progress metrics, and Top 3 Class Toppers
   const summary = useMemo(() => {
     const passThreshold = passMarks;
+    let totalAbsentEntries = 0;
+    let studentsWithAnyEntry = 0;
+
     const subjectStats = displaySubjects.map((sub) => {
       let sum = 0;
       let passed = 0;
       let entered = 0;
 
       for (const stu of students) {
-        const raw = (marks[stu.id]?.[sub] || "").trim().toUpperCase();
-        if (raw === "AB") {
+        const displayVal = formatDisplayMark(marks[stu.id]?.[sub]);
+        if (displayVal === "AB") {
           entered += 1;
-        } else if (raw !== "") {
-          const n = Number(raw);
+          totalAbsentEntries += 1;
+        } else if (displayVal !== "") {
+          const n = Number(displayVal);
           if (!Number.isNaN(n)) {
             entered += 1;
             sum += n;
@@ -405,18 +508,22 @@ export function AwardRollClient({
     let totalMaxAll = 0;
 
     for (const stu of students) {
+      let stuHasEntry = false;
       for (const sub of displaySubjects) {
-        const raw = (marks[stu.id]?.[sub] || "").trim().toUpperCase();
-        if (raw !== "" && raw !== "AB") {
-          const n = Number(raw);
+        const displayVal = formatDisplayMark(marks[stu.id]?.[sub]);
+        if (displayVal !== "" && displayVal !== "AB") {
+          const n = Number(displayVal);
           if (!Number.isNaN(n)) {
+            stuHasEntry = true;
             totalObtainedAll += n;
             totalMaxAll += maxMarks;
           }
-        } else if (raw === "AB") {
+        } else if (displayVal === "AB") {
+          stuHasEntry = true;
           totalMaxAll += maxMarks;
         }
       }
+      if (stuHasEntry) studentsWithAnyEntry += 1;
     }
 
     const overallPct =
@@ -432,13 +539,30 @@ export function AwardRollClient({
         ? enteredSubjects.reduce((a, b) => (b.avgPct < a.avgPct ? b : a)).subject
         : "-";
 
+    const toppers = computeAwardRollToppers(
+      students,
+      displaySubjects,
+      marks,
+      maxMarks,
+      passMarks
+    );
+
+    const topperRankByStudentId = new Map<string, 1 | 2 | 3>();
+    for (const t of toppers) {
+      topperRankByStudentId.set(t.studentId, t.rank);
+    }
+
     return {
       subjectStats,
-      totalObtainedAll,
+      totalObtainedAll: Number(totalObtainedAll.toFixed(2)),
       totalMaxAll,
       overallPct,
       bestSubject,
       lowestSubject,
+      totalAbsentEntries,
+      studentsWithAnyEntry,
+      toppers,
+      topperRankByStudentId,
     };
   }, [students, displaySubjects, marks, maxMarks, passMarks]);
 
@@ -457,24 +581,28 @@ export function AwardRollClient({
         let rowSum = 0;
         let hasAnyMark = false;
         for (const sub of displaySubjects) {
-          const raw = (marks[stu.id]?.[sub] || "").trim();
-          if (raw !== "" && raw !== "AB") {
-            const n = Number(raw);
+          const displayVal = formatDisplayMark(marks[stu.id]?.[sub]);
+          if (displayVal !== "" && displayVal !== "AB") {
+            const n = Number(displayVal);
             if (!Number.isNaN(n)) {
               rowSum += n;
               hasAnyMark = true;
             }
           }
         }
+        const cleanRowSum = Number(rowSum.toFixed(2));
         const rowPct =
           hasAnyMark && totalMaxPerStudent > 0
-            ? `${((rowSum / totalMaxPerStudent) * 100).toFixed(2)}%`
+            ? `${((cleanRowSum / totalMaxPerStudent) * 100).toFixed(2)}%`
             : "";
 
         const marksCells = displaySubjects
           .map((sub) => {
-            const val = blankPrintMode ? "" : (marks[stu.id]?.[sub] ?? "").trim();
-            return `<td class="num-col mark-cell">${escapeHtml(val)}</td>`;
+            const displayVal = blankPrintMode
+              ? ""
+              : formatDisplayMark(marks[stu.id]?.[sub]);
+            const absentCls = displayVal === "AB" ? " mark-absent" : "";
+            return `<td class="num-col mark-cell${absentCls}">${escapeHtml(displayVal)}</td>`;
           })
           .join("");
 
@@ -483,7 +611,7 @@ export function AwardRollClient({
           <td class="name-col">${escapeHtml(stu.studentName)}</td>
           <td class="parent-col">${escapeHtml(stu.fatherName)}</td>
           ${marksCells}
-          <td class="num-col bold">${blankPrintMode ? "" : hasAnyMark ? `${rowSum} / ${totalMaxPerStudent}` : ""}</td>
+          <td class="num-col bold">${blankPrintMode ? "" : hasAnyMark ? `${cleanRowSum} / ${totalMaxPerStudent}` : ""}</td>
           <td class="num-col bold">${blankPrintMode ? "" : escapeHtml(rowPct)}</td>
         </tr>`;
       })
@@ -522,6 +650,39 @@ export function AwardRollClient({
           <div><span class="s-lbl">Lowest Subject</span><span class="s-val">${escapeHtml(summary.lowestSubject)}</span></div>
         </div>`;
 
+    const toppersBoxHtml =
+      blankPrintMode || summary.toppers.length === 0
+        ? ""
+        : `<div class="toppers-section">
+            <div class="toppers-title">CLASS TOPPERS — TOP 3 MERIT LIST (${escapeHtml(examName)} • CLASS ${escapeHtml(classLabel)})</div>
+            <table class="toppers-table">
+              <thead>
+                <tr>
+                  <th style="width: 82px;">Position</th>
+                  <th style="width: 66px;">Roll No.</th>
+                  <th class="left">Student Name</th>
+                  <th class="left">Parentage</th>
+                  <th style="width: 120px;">Total Marks</th>
+                  <th style="width: 105px;">Percentage</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${summary.toppers
+                  .map(
+                    (t) => `<tr>
+                      <td class="pos-col">${escapeHtml(formatRankOrdinal(t.rank))} Position</td>
+                      <td class="roll-col">${escapeHtml(t.rollNumber)}</td>
+                      <td class="name-col">${escapeHtml(t.studentName)}</td>
+                      <td class="parent-col">${escapeHtml(t.fatherName)}</td>
+                      <td class="num-col bold">${escapeHtml(t.totalObtained)} / ${escapeHtml(t.totalMax)}</td>
+                      <td class="num-col bold">${escapeHtml(t.percentage.toFixed(2))}%</td>
+                    </tr>`
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>`;
+
     const title = `EMPHSS Award Roll — Class ${formTeacherClass} (${examName} • ${sessionName})`;
     const html = `<!DOCTYPE html>
 <html>
@@ -529,8 +690,8 @@ export function AwardRollClient({
   <meta charset="utf-8" />
   <title>${escapeHtml(title)}</title>
   <style>
-    @page { size: A4 landscape; margin: 8mm; }
-    * { box-sizing: border-box; margin: 0; padding: 0; color: #000000 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    @page { size: A4 landscape; margin: 7.5mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     body {
       font-family: "Segoe UI", Arial, Helvetica, sans-serif;
       background: #ffffff;
@@ -544,41 +705,46 @@ export function AwardRollClient({
     .header-top {
       display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 12px;
-      padding-bottom: 7px;
-      border-bottom: 2.5px double #000000;
+      gap: 14px;
+      padding: 2px 4px 8px 4px;
+      border-bottom: 3px double #000000;
     }
     .header-crest {
-      width: 56px;
-      height: 56px;
+      width: 74px;
+      height: 74px;
       object-fit: contain;
       filter: none !important;
       flex-shrink: 0;
       display: block;
     }
     .header-title-stack {
+      flex: 1;
+      min-width: 0;
       text-align: center;
     }
     .header-title-stack h1 {
-      font: 700 21px/1.15 "Times New Roman", Georgia, serif;
-      letter-spacing: 0.4px;
+      font-family: "Segoe UI", "Helvetica Neue", Arial, Helvetica, sans-serif;
+      font-weight: 800;
+      font-size: 22.5px;
+      line-height: 1.12;
+      letter-spacing: 0.45px;
       white-space: nowrap;
       text-transform: uppercase;
       color: #000000;
     }
     .award-badge-wrap {
-      margin-top: 5px;
+      margin-top: 6px;
       text-align: center;
     }
     .award-badge {
       display: inline-block;
-      border: 1.5px solid #000000;
-      padding: 2px 16px;
-      font: 800 10.5px/1.25 "Segoe UI", Arial, Helvetica, sans-serif;
-      letter-spacing: 1.6px;
+      border: 1.6px solid #000000;
+      padding: 2.5px 22px;
+      font: 800 11px/1.25 "Segoe UI", Arial, Helvetica, sans-serif;
+      letter-spacing: 2px;
       text-transform: uppercase;
       background: #ffffff;
+      color: #000000;
     }
     .meta-bar {
       margin-top: 7px;
@@ -588,7 +754,7 @@ export function AwardRollClient({
       background: #ffffff;
     }
     .meta-cell {
-      padding: 4px 6px;
+      padding: 4.5px 6px;
       border-right: 1px solid #000000;
       text-align: center;
     }
@@ -599,21 +765,24 @@ export function AwardRollClient({
       display: block;
       font-size: 8.5px;
       font-weight: 700;
-      letter-spacing: 0.6px;
+      letter-spacing: 0.7px;
       text-transform: uppercase;
+      color: #222222;
     }
     .meta-val {
       display: block;
-      margin-top: 1px;
-      font-size: 11px;
+      margin-top: 1.5px;
+      font-size: 11.5px;
       font-weight: 800;
       text-transform: uppercase;
+      color: #000000;
     }
     table {
       width: 100%;
       border-collapse: collapse;
       border: 1.5px solid #000000;
       table-layout: auto;
+      color: #000000;
     }
     thead {
       display: table-header-group;
@@ -624,42 +793,67 @@ export function AwardRollClient({
     }
     th, td {
       border: 1px solid #000000;
-      padding: 4px 6px;
+      padding: 4.5px 6px;
       background: #ffffff;
       vertical-align: middle;
+      color: #000000;
     }
     th {
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
       font-weight: 800;
-      font-size: 10px;
+      font-size: 10.2px;
       text-align: center;
+      background: #f5f7fa;
+    }
+    th.left {
+      text-align: left;
     }
     .sub-mm {
       font-size: 9px;
       font-weight: 700;
       margin-top: 1px;
+      color: #222222;
     }
     .roll-col {
       width: 44px;
       text-align: center;
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
       font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
     .name-col {
       text-align: left;
+      font-family: Georgia, "Times New Roman", Times, serif;
+      font-size: 11.2px;
       font-weight: 700;
-      min-width: 125px;
+      letter-spacing: 0.25px;
+      min-width: 145px;
+      color: #000000;
     }
     .parent-col {
       text-align: left;
+      font-family: Georgia, "Times New Roman", Times, serif;
+      font-size: 10.8px;
       font-weight: 500;
-      min-width: 120px;
+      letter-spacing: 0.2px;
+      min-width: 138px;
+      color: #111111;
     }
     .num-col {
       text-align: center;
-      min-width: 46px;
+      min-width: 48px;
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      font-variant-numeric: tabular-nums;
     }
     .mark-cell {
+      font-size: 11.5px;
       font-weight: 700;
       height: 22px;
+    }
+    .mark-absent {
+      color: #dc2626 !important;
+      font-weight: 900 !important;
+      letter-spacing: 0.6px;
     }
     .bold {
       font-weight: 800;
@@ -667,12 +861,16 @@ export function AwardRollClient({
     .stat-row td {
       font-weight: 800;
       padding: 5px 6px;
+      background: #fafafa;
     }
     .stat-label {
       text-align: right;
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.4px;
     }
     .summary-grid {
-      margin-top: 12px;
+      margin-top: 11px;
       border: 1.5px solid #000000;
       padding: 8px 12px;
       display: grid;
@@ -683,17 +881,51 @@ export function AwardRollClient({
     }
     .s-lbl {
       display: block;
-      font-size: 9.5px;
-      font-weight: 600;
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #333333;
     }
     .s-val {
       display: block;
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 800;
       margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .toppers-section {
+      margin-top: 10px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .toppers-title {
+      border: 1.5px solid #000000;
+      border-bottom: none;
+      background: #f5f7fa;
+      padding: 5px 10px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      text-align: center;
+      color: #000000;
+    }
+    .toppers-table th {
+      padding: 4px 8px;
+      font-size: 9.8px;
+    }
+    .toppers-table td {
+      padding: 4.5px 8px;
+    }
+    .pos-col {
+      text-align: center;
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 10px;
     }
     .signatures {
-      margin-top: 28px;
+      margin-top: 26px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -742,6 +974,7 @@ export function AwardRollClient({
     </tbody>
   </table>
   ${summaryBoxHtml}
+  ${toppersBoxHtml}
   <div class="signatures">
     <span>PREPARED BY ____________________</span>
     <span>CHECKED BY ____________________</span>
@@ -855,6 +1088,15 @@ export function AwardRollClient({
                   type="button"
                   onClick={() => {
                     if (ex !== examName) {
+                      if (
+                        !readOnly &&
+                        hasUnsavedChanges &&
+                        !window.confirm(
+                          `You have unsaved marks in ${examName}. Switch to ${ex} without saving?`
+                        )
+                      ) {
+                        return;
+                      }
                       setLoading(true);
                       setExamName(ex);
                     }
@@ -911,6 +1153,15 @@ export function AwardRollClient({
                   value={selectedSession || sessionName}
                   onChange={(nextSess) => {
                     if (nextSess !== (selectedSession || sessionName)) {
+                      if (
+                        !readOnly &&
+                        hasUnsavedChanges &&
+                        !window.confirm(
+                          `You have unsaved marks in ${examName} (${sessionName}). Switch session without saving?`
+                        )
+                      ) {
+                        return;
+                      }
                       setLoading(true);
                       setSelectedSession(nextSess);
                       const nextExams = getExamOptionsForSession(
@@ -939,7 +1190,10 @@ export function AwardRollClient({
                 type="text"
                 readOnly={readOnly || fixedSection}
                 value={section}
-                onChange={(e) => setSection(e.target.value.toUpperCase())}
+                onChange={(e) => {
+                  setSection(e.target.value.toUpperCase());
+                  setHasUnsavedChanges(true);
+                }}
                 className="h-10 w-full rounded-xl border border-slate-300 bg-white px-2.5 text-center text-xs font-bold text-[#0F2942] shadow-2xs outline-none focus:border-[#0F2942]"
               />
             </div>
@@ -957,6 +1211,7 @@ export function AwardRollClient({
                   const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
                   setMaxMarksInput(digits);
                   setSavedMsg("");
+                  setHasUnsavedChanges(true);
                   const parsed = Number.parseInt(digits, 10);
                   if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 1000) {
                     setMaxMarks(parsed);
@@ -994,6 +1249,7 @@ export function AwardRollClient({
                   const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
                   setPassMarksInput(digits);
                   setSavedMsg("");
+                  setHasUnsavedChanges(true);
                   const parsed = Number.parseInt(digits, 10);
                   if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= maxMarks) {
                     setPassMarks(parsed);
@@ -1153,6 +1409,7 @@ export function AwardRollClient({
                   type="button"
                   onClick={() => {
                     setSavedMsg("");
+                    setHasUnsavedChanges(true);
                     setSubjects([...availableSubjects]);
                   }}
                   className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#0F2942] hover:bg-slate-100"
@@ -1321,41 +1578,108 @@ export function AwardRollClient({
           )}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border-2 border-black bg-white p-4 text-black shadow-xs sm:p-6">
-          {/* Official Executive Monochrome Sheet Header (Full-Color School Crest hugging right beside Single-Line Title) */}
+        <div className="space-y-3">
+          {/* Smart Digital Workspace Strip (Progress, Unsaved Indicator, Quick Search & Keyboard Tip — Hidden on Print) */}
+          <div className="no-print flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1">
+                <span className="font-bold text-[#0F2942] tabular-nums">
+                  {summary.studentsWithAnyEntry} / {students.length}
+                </span>
+                <span className="text-[11px] font-medium text-slate-600">
+                  Students Marked
+                </span>
+                <span className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200">
+                  <span
+                    className="block h-full rounded-full bg-emerald-500 transition-all"
+                    style={{
+                      width: `${students.length > 0 ? Math.round((summary.studentsWithAnyEntry / students.length) * 100) : 0}%`,
+                    }}
+                  />
+                </span>
+              </div>
+
+              {summary.totalAbsentEntries > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-extrabold text-red-600 tabular-nums">
+                  AB Absent: {summary.totalAbsentEntries}
+                </span>
+              )}
+
+              {!readOnly && hasUnsavedChanges && (
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-900">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />
+                  Unsaved Changes (Ctrl+S)
+                </span>
+              )}
+
+              {!readOnly && (
+                <span className="hidden xl:inline-flex items-center gap-1.5 rounded-xl bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                  <Keyboard className="h-3.5 w-3.5 text-[#0F2942]" />
+                  <span>
+                    <strong className="text-[#0F2942]">↑ ↓ ← →</strong> / <strong className="text-[#0F2942]">Enter</strong> move cell • Type <strong className="text-red-600">A / AB</strong> for Red Absent
+                  </span>
+                </span>
+              )}
+            </div>
+
+            <div className="relative w-full sm:w-64 lg:w-60">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={studentSearch}
+                onChange={(e) => setStudentSearch(e.target.value)}
+                placeholder="Jump to student or roll no..."
+                className="h-8.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-7 pl-8 text-xs font-medium text-[#0F2942] outline-none transition-colors focus:border-[#0F2942] focus:bg-white"
+              />
+              {studentSearch && (
+                <button
+                  type="button"
+                  aria-label="Clear student filter"
+                  onClick={() => setStudentSearch("")}
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border-2 border-black bg-white p-4 text-black shadow-xs sm:p-6">
+          {/* Official Executive Sheet Header — Prominent Left Crest + Commanding Full-Width Bold School Name */}
           <div className="text-black">
-            <div className="@container border-b-[3px] border-double border-black pb-3 text-center">
-              <div className="inline-flex max-w-full items-center justify-center gap-2.5 sm:gap-3.5">
-                {/* Full-color official EMPHSS Crest directly beside school name */}
+            <div className="@container border-b-[3px] border-double border-black pb-3">
+              <div className="flex items-center gap-3 sm:gap-4">
+                {/* Large prominent full-color EMPHSS Crest anchored cleanly on the left */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={SCHOOL_CREST}
                   alt="EMPHSS Crest"
-                  width={54}
-                  height={54}
-                  className="h-10 w-10 sm:h-13 sm:w-13 shrink-0 object-contain"
+                  width={76}
+                  height={76}
+                  className="h-13 w-13 sm:h-[74px] sm:w-[74px] shrink-0 object-contain"
                 />
-                <h2
-                  className="font-bold uppercase leading-tight tracking-[0.02em] text-black sm:whitespace-nowrap"
-                  style={{
-                    fontFamily: '"Times New Roman", Georgia, Times, serif',
-                    fontSize: "clamp(11px, 2.55cqw, 23px)",
-                  }}
-                >
-                  {SCHOOL_NAME}
-                </h2>
-              </div>
-              <div className="mt-1.5">
-                <span className="inline-block border-[1.5px] border-black bg-white px-4 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.16em] text-black">
-                  Official Award Roll
-                </span>
+                <div className="min-w-0 flex-1 text-center">
+                  <h2
+                    className="font-heading font-black uppercase leading-[1.12] tracking-[0.025em] text-black sm:whitespace-nowrap"
+                    style={{
+                      fontSize: "clamp(12px, 2.38cqw, 26px)",
+                    }}
+                  >
+                    {SCHOOL_NAME}
+                  </h2>
+                  <div className="mt-1.5 sm:mt-2">
+                    <span className="inline-block border-[1.6px] border-black bg-white px-5 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.2em] text-black">
+                      Official Award Roll
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Structured Pure B&W Examination Metadata Bar */}
+            {/* Structured Examination Metadata Bar */}
             <div className="mt-2.5 grid grid-cols-3 sm:grid-cols-6 border-[1.5px] border-black bg-white text-center text-black">
               <div className="border-b sm:border-b-0 border-r border-black px-2 py-1.5">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-neutral-700">
                   Class
                 </span>
                 <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
@@ -1363,7 +1687,7 @@ export function AwardRollClient({
                 </span>
               </div>
               <div className="border-b sm:border-b-0 border-r border-black px-2 py-1.5">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-neutral-700">
                   Section
                 </span>
                 <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
@@ -1371,7 +1695,7 @@ export function AwardRollClient({
                 </span>
               </div>
               <div className="border-b sm:border-b-0 sm:border-r border-black px-2 py-1.5">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-neutral-700">
                   Examination
                 </span>
                 <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
@@ -1379,7 +1703,7 @@ export function AwardRollClient({
                 </span>
               </div>
               <div className="border-r border-black px-2 py-1.5">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-neutral-700">
                   Session
                 </span>
                 <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
@@ -1387,93 +1711,151 @@ export function AwardRollClient({
                 </span>
               </div>
               <div className="border-r border-black px-2 py-1.5">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-neutral-700">
                   Max Marks
                 </span>
-                <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
+                <span className="mt-0.5 block text-xs font-extrabold uppercase text-black tabular-nums">
                   {maxMarks}
                 </span>
               </div>
               <div className="px-2 py-1.5">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-black">
+                <span className="block text-[9px] font-bold uppercase tracking-wider text-neutral-700">
                   Pass Marks
                 </span>
-                <span className="mt-0.5 block text-xs font-extrabold uppercase text-black">
+                <span className="mt-0.5 block text-xs font-extrabold uppercase text-black tabular-nums">
                   {passMarks}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Pure Black & White Award Roll Table */}
+          {studentSearch.trim() !== "" && (
+            <div className="no-print mt-3 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-[11.5px] font-semibold text-amber-950">
+              <span>
+                Showing <strong>{visibleStudents.length}</strong> of{" "}
+                <strong>{students.length}</strong> students matching &ldquo;{studentSearch}&rdquo; (Class Summary, Top 3 &amp; Print always include all students)
+              </span>
+              <button
+                type="button"
+                onClick={() => setStudentSearch("")}
+                className="font-extrabold text-[#0F2942] underline"
+              >
+                Show All
+              </button>
+            </div>
+          )}
+
+          {/* Executive Award Roll Table — Refined Typography, Red Auto-AB & Excel Keyboard Navigation */}
           <div className="mt-4 overflow-x-auto print:overflow-visible">
             <table className="w-full border-collapse border border-black text-xs text-black">
               <thead>
-                <tr className="bg-white text-black">
-                  <th className="border border-black px-2 py-2 text-center font-extrabold text-black">
+                <tr className="bg-slate-100/80 text-black">
+                  <th className="w-12 border border-black px-2 py-2.5 text-center font-heading text-[11px] font-extrabold text-black">
                     Roll No.
                   </th>
-                  <th className="sticky left-0 z-10 border border-black bg-white px-2.5 py-2 text-left font-extrabold text-black print:static">
+                  <th className="sticky left-0 z-10 min-w-[165px] border border-black bg-slate-100 px-3 py-2.5 text-left font-heading text-[11px] font-extrabold text-black print:static">
                     Student Name
                   </th>
-                  <th className="border border-black px-2.5 py-2 text-left font-extrabold text-black">
+                  <th className="min-w-[155px] border border-black px-3 py-2.5 text-left font-heading text-[11px] font-extrabold text-black">
                     Parentage
                   </th>
-                  {displaySubjects.map((sub) => (
-                    <th
-                      key={sub}
-                      className="min-w-[68px] border border-black px-2 py-2 text-center font-extrabold text-black"
-                    >
-                      <div>{sub}</div>
-                      <div className="text-[10px] font-bold text-black">
-                        MM {maxMarks}
-                      </div>
-                    </th>
-                  ))}
-                  <th className="min-w-[74px] border border-black bg-white px-2 py-2 text-center font-extrabold text-black">
+                  {displaySubjects.map((sub, colIdx) => {
+                    const isColActive = activeCell?.col === colIdx;
+                    return (
+                      <th
+                        key={sub}
+                        className={`min-w-[72px] border border-black px-2 py-2 text-center font-heading text-[11px] font-extrabold transition-colors ${
+                          isColActive
+                            ? "bg-amber-100/90 text-[#0F2942]"
+                            : "text-black"
+                        }`}
+                      >
+                        <div>{sub}</div>
+                        <div className="mt-0.5 text-[9.5px] font-bold text-neutral-700 tabular-nums">
+                          MM {maxMarks}
+                        </div>
+                      </th>
+                    );
+                  })}
+                  <th className="min-w-[82px] border border-black bg-slate-100/80 px-2 py-2 text-center font-heading text-[11px] font-extrabold text-black">
                     <div>Total Marks</div>
-                    <div className="text-[10px] font-bold text-black">
+                    <div className="mt-0.5 text-[9.5px] font-bold text-neutral-700 tabular-nums">
                       MM {totalMaxPerStudent}
                     </div>
                   </th>
-                  <th className="min-w-[74px] border border-black bg-white px-2 py-2 text-center font-extrabold text-black">
+                  <th className="min-w-[78px] border border-black bg-slate-100/80 px-2 py-2 text-center font-heading text-[11px] font-extrabold text-black">
                     <div>Percentage</div>
-                    <div className="text-[10px] font-bold text-black">
+                    <div className="mt-0.5 text-[9.5px] font-bold text-neutral-700">
                       (%)
                     </div>
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {students.map((stu, idx) => {
+                {visibleStudents.map((stu, rowIdx) => {
                   let rowSum = 0;
                   let hasAnyMark = false;
                   for (const sub of displaySubjects) {
-                    const raw = (marks[stu.id]?.[sub] || "").trim();
-                    if (raw !== "" && raw !== "AB") {
-                      const n = Number(raw);
+                    const displayVal = formatDisplayMark(marks[stu.id]?.[sub]);
+                    if (displayVal !== "" && displayVal !== "AB") {
+                      const n = Number(displayVal);
                       if (!Number.isNaN(n)) {
                         rowSum += n;
                         hasAnyMark = true;
                       }
                     }
                   }
+                  const cleanRowSum = Number(rowSum.toFixed(2));
                   const rowPct =
                     hasAnyMark && totalMaxPerStudent > 0
-                      ? ((rowSum / totalMaxPerStudent) * 100).toFixed(2)
+                      ? ((cleanRowSum / totalMaxPerStudent) * 100).toFixed(2)
                       : "";
+                  const isRowActive = activeCell?.row === rowIdx;
+                  const topperRank = summary.topperRankByStudentId.get(stu.id);
 
                   return (
-                    <tr key={stu.id} className="bg-white hover:bg-neutral-50">
-                      <td className="border border-black px-2 py-1.5 text-center font-bold text-black">
-                        {stu.rollNumber || idx + 1}
+                    <tr
+                      key={stu.id}
+                      className={`transition-colors ${
+                        isRowActive
+                          ? "bg-amber-50/75"
+                          : "bg-white hover:bg-slate-50/80"
+                      }`}
+                    >
+                      <td className="border border-black px-2 py-1.5 text-center font-heading text-[12px] font-bold text-black tabular-nums">
+                        {stu.rollNumber || rowIdx + 1}
                       </td>
-                      <td className="sticky left-0 z-10 border border-black bg-white px-2.5 py-1.5 font-bold text-black print:static">
+                      <td
+                        className={`sticky left-0 z-10 border border-black px-3 py-1.5 print:static ${
+                          isRowActive ? "bg-amber-50" : "bg-white"
+                        }`}
+                      >
                         <div className="flex items-center justify-between gap-1.5">
-                          <div className="min-w-0">
-                            <span>{stu.studentName}</span>
+                          <div className="min-w-0 flex items-center gap-1.5">
+                            <span
+                              className="text-[12.5px] font-bold tracking-[0.02em] text-black"
+                              style={{
+                                fontFamily: 'Georgia, "Times New Roman", Times, serif',
+                              }}
+                            >
+                              {stu.studentName}
+                            </span>
+                            {topperRank && !blankPrintMode && (
+                              <span
+                                title={`${formatRankOrdinal(topperRank)} Position in Class`}
+                                className={`no-print inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[9.5px] font-extrabold ${
+                                  topperRank === 1
+                                    ? "bg-amber-100 text-amber-900 border border-amber-300"
+                                    : topperRank === 2
+                                      ? "bg-slate-100 text-slate-800 border border-slate-300"
+                                      : "bg-orange-100 text-orange-900 border border-orange-300"
+                                }`}
+                              >
+                                #{topperRank}
+                              </span>
+                            )}
                             {stu.isManual && (
-                              <span className="no-print ml-1.5 inline-block rounded border border-black bg-white px-1.5 py-0.5 text-[9.5px] font-bold text-black">
+                              <span className="no-print inline-block rounded border border-black bg-white px-1.5 py-0.5 text-[9.5px] font-bold text-black">
                                 Manual
                               </span>
                             )}
@@ -1506,39 +1888,93 @@ export function AwardRollClient({
                           )}
                         </div>
                       </td>
-                      <td className="border border-black px-2.5 py-1.5 font-medium text-black">
+                      <td
+                        className="border border-black px-3 py-1.5 text-[12px] font-medium tracking-[0.015em] text-neutral-900"
+                        style={{
+                          fontFamily: 'Georgia, "Times New Roman", Times, serif',
+                        }}
+                      >
                         {stu.fatherName}
                       </td>
-                      {displaySubjects.map((sub) => (
-                        <td
-                          key={sub}
-                          className="border border-black p-1 text-center"
-                        >
-                          {blankPrintMode ? (
-                            <div className="h-6 w-full" />
-                          ) : readOnly ? (
-                            <span className="font-bold">{marks[stu.id]?.[sub] || "—"}</span>
-                          ) : (
-                            <input
-                              type="text"
-                              value={marks[stu.id]?.[sub] ?? ""}
-                              onChange={(e) =>
-                                handleMarkChange(stu.id, sub, e.target.value)
-                              }
-                              placeholder="-"
-                              className="w-full rounded bg-transparent py-1 text-center font-bold text-black outline-none focus:bg-neutral-100"
-                            />
-                          )}
-                        </td>
-                      ))}
-                      <td className="border border-black bg-white px-2 py-1.5 text-center font-extrabold text-black">
+                      {displaySubjects.map((sub, colIdx) => {
+                        const displayVal = formatDisplayMark(marks[stu.id]?.[sub]);
+                        const absent = isAbsentMark(displayVal);
+                        const isFocusedCell =
+                          activeCell?.row === rowIdx && activeCell?.col === colIdx;
+                        const cellKey = `${rowIdx}:${colIdx}`;
+
+                        return (
+                          <td
+                            key={sub}
+                            className={`border border-black p-1 text-center transition-colors ${
+                              !blankPrintMode && absent
+                                ? "bg-red-50/75"
+                                : isFocusedCell
+                                  ? "bg-amber-100/60"
+                                  : ""
+                            }`}
+                          >
+                            {blankPrintMode ? (
+                              <div className="h-6 w-full" />
+                            ) : readOnly ? (
+                              <span
+                                className={`font-heading text-[13px] tabular-nums ${
+                                  absent
+                                    ? "font-black tracking-wider text-red-600"
+                                    : "font-bold text-black"
+                                }`}
+                              >
+                                {displayVal || "—"}
+                              </span>
+                            ) : (
+                              <input
+                                ref={(el) => {
+                                  if (el) {
+                                    cellInputRefs.current.set(cellKey, el);
+                                  } else {
+                                    cellInputRefs.current.delete(cellKey);
+                                  }
+                                }}
+                                type="text"
+                                inputMode="text"
+                                autoComplete="off"
+                                spellCheck={false}
+                                aria-label={`${stu.studentName} ${sub} marks`}
+                                value={displayVal}
+                                onFocus={(e) => {
+                                  setActiveCell({ row: rowIdx, col: colIdx });
+                                  e.currentTarget.select();
+                                }}
+                                onBlur={() => {
+                                  setActiveCell((curr) =>
+                                    curr && curr.row === rowIdx && curr.col === colIdx
+                                      ? null
+                                      : curr
+                                  );
+                                }}
+                                onKeyDown={(e) => handleGridKeyDown(e, rowIdx, colIdx)}
+                                onChange={(e) =>
+                                  handleMarkChange(stu.id, sub, e.target.value)
+                                }
+                                placeholder="-"
+                                className={`w-full rounded-md py-1 text-center font-heading text-[13px] tabular-nums outline-none transition-all ${
+                                  absent
+                                    ? "bg-red-50 font-black tracking-wider text-red-600 focus:bg-white focus:ring-2 focus:ring-red-500"
+                                    : "bg-transparent font-bold text-black focus:bg-white focus:ring-2 focus:ring-[#0F2942]"
+                                }`}
+                              />
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="border border-black bg-white/80 px-2 py-1.5 text-center font-heading text-[12.5px] font-extrabold text-black tabular-nums">
                         {blankPrintMode
                           ? ""
                           : hasAnyMark
-                          ? `${rowSum} / ${totalMaxPerStudent}`
+                          ? `${cleanRowSum} / ${totalMaxPerStudent}`
                           : ""}
                       </td>
-                      <td className="border border-black bg-white px-2 py-1.5 text-center font-extrabold text-black">
+                      <td className="border border-black bg-white/80 px-2 py-1.5 text-center font-heading text-[12.5px] font-extrabold text-black tabular-nums">
                         {blankPrintMode ? "" : rowPct ? `${rowPct}%` : ""}
                       </td>
                     </tr>
@@ -1547,17 +1983,17 @@ export function AwardRollClient({
 
                 {!blankPrintMode && (
                   <>
-                    <tr className="bg-white font-bold text-black">
+                    <tr className="bg-slate-50 font-heading font-bold text-black">
                       <td
                         colSpan={3}
-                        className="border border-black px-2.5 py-2 text-right"
+                        className="border border-black px-3 py-2 text-right text-[11px] font-extrabold uppercase tracking-wide"
                       >
                         Pass Percentage (%)
                       </td>
                       {summary.subjectStats.map((st) => (
                         <td
                           key={st.subject}
-                          className="border border-black px-2 py-2 text-center"
+                          className="border border-black px-2 py-2 text-center text-[12px] font-extrabold tabular-nums"
                         >
                           {st.entered > 0 ? `${st.passPct.toFixed(2)}%` : "-"}
                         </td>
@@ -1567,17 +2003,17 @@ export function AwardRollClient({
                         className="border border-black px-2 py-2"
                       />
                     </tr>
-                    <tr className="bg-white font-bold text-black">
+                    <tr className="bg-slate-50 font-heading font-bold text-black">
                       <td
                         colSpan={3}
-                        className="border border-black px-2.5 py-2 text-right"
+                        className="border border-black px-3 py-2 text-right text-[11px] font-extrabold uppercase tracking-wide"
                       >
                         Subject Average (%)
                       </td>
                       {summary.subjectStats.map((st) => (
                         <td
                           key={st.subject}
-                          className="border border-black px-2 py-2 text-center"
+                          className="border border-black px-2 py-2 text-center text-[12px] font-extrabold tabular-nums"
                         >
                           {st.entered > 0 ? `${st.avgPct.toFixed(2)}%` : "-"}
                         </td>
@@ -1593,35 +2029,135 @@ export function AwardRollClient({
             </table>
           </div>
 
-          {/* Pure Black & White Class Summary */}
+          {/* Executive Class Summary */}
           {!blankPrintMode && (
-            <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-black bg-white p-4 text-xs text-black sm:grid-cols-5">
+            <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border-[1.5px] border-black bg-white p-4 text-xs text-black sm:grid-cols-5">
               <div>
-                <p className="font-semibold text-neutral-700">Total Students</p>
-                <p className="font-extrabold text-black">{students.length}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-600">
+                  Total Students
+                </p>
+                <p className="mt-0.5 font-heading text-sm font-extrabold text-black tabular-nums">
+                  {students.length}
+                </p>
               </div>
               <div>
-                <p className="font-semibold text-neutral-700">Marks Obtained / Max</p>
-                <p className="font-extrabold text-black">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-600">
+                  Marks Obtained / Max
+                </p>
+                <p className="mt-0.5 font-heading text-sm font-extrabold text-black tabular-nums">
                   {summary.totalObtainedAll} / {summary.totalMaxAll}
                 </p>
               </div>
               <div>
-                <p className="font-semibold text-neutral-700">Overall Class %</p>
-                <p className="font-extrabold text-black">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-600">
+                  Overall Class %
+                </p>
+                <p className="mt-0.5 font-heading text-sm font-extrabold text-black tabular-nums">
                   {summary.overallPct}%
                 </p>
               </div>
               <div>
-                <p className="font-semibold text-neutral-700">Best Subject</p>
-                <p className="font-extrabold text-black">{summary.bestSubject}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-600">
+                  Best Subject
+                </p>
+                <p className="mt-0.5 font-heading text-sm font-extrabold text-black">
+                  {summary.bestSubject}
+                </p>
               </div>
               <div>
-                <p className="font-semibold text-neutral-700">Lowest Subject</p>
-                <p className="font-extrabold text-black">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-600">
+                  Lowest Subject
+                </p>
+                <p className="mt-0.5 font-heading text-sm font-extrabold text-black">
                   {summary.lowestSubject}
                 </p>
               </div>
+            </div>
+          )}
+
+          {/* Top 3 Class Toppers Merit Summary (Shown at end of Award Roll on Screen & Print/PDF) */}
+          {!blankPrintMode && (
+            <div className="mt-4 overflow-hidden rounded-xl border-[1.5px] border-black bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black bg-slate-100/90 px-4 py-2">
+                <div className="flex items-center gap-2">
+                  <Trophy className="h-4 w-4 text-amber-600" />
+                  <h3 className="font-heading text-xs font-extrabold uppercase tracking-wider text-black">
+                    Class Toppers — Top 3 Merit List
+                  </h3>
+                </div>
+                <span className="text-[10.5px] font-bold text-neutral-700">
+                  Class {classLabel} • {examName} ({sessionName})
+                </span>
+              </div>
+
+              {summary.toppers.length === 0 ? (
+                <p className="px-4 py-3 text-xs font-medium text-neutral-600">
+                  Top 3 Class Toppers will appear here automatically once passing marks (without absents) are entered.
+                </p>
+              ) : (
+                <div
+                  className={`grid grid-cols-1 gap-3 p-3.5 ${
+                    summary.toppers.length === 1
+                      ? "sm:grid-cols-1"
+                      : summary.toppers.length === 2
+                        ? "sm:grid-cols-2"
+                        : "sm:grid-cols-3"
+                  }`}
+                >
+                  {summary.toppers.map((topper) => (
+                    <div
+                      key={topper.studentId}
+                      className="flex flex-col justify-between gap-2 rounded-xl border border-black/80 bg-white p-3.5 shadow-2xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-heading text-[10.5px] font-extrabold uppercase tracking-wide ${
+                            topper.rank === 1
+                              ? "border-amber-400 bg-amber-50 text-amber-900"
+                              : topper.rank === 2
+                                ? "border-slate-400 bg-slate-100 text-slate-900"
+                                : "border-orange-300 bg-orange-50 text-orange-900"
+                          }`}
+                        >
+                          <Medal className="h-3 w-3 shrink-0" />
+                          <span>{formatRankOrdinal(topper.rank)} Position</span>
+                        </span>
+                        <span className="font-heading text-[11px] font-bold text-neutral-700 tabular-nums">
+                          Roll #{topper.rollNumber}
+                        </span>
+                      </div>
+
+                      <div>
+                        <p
+                          className="text-sm font-bold tracking-[0.02em] text-black"
+                          style={{
+                            fontFamily: 'Georgia, "Times New Roman", Times, serif',
+                          }}
+                        >
+                          {topper.studentName}
+                        </p>
+                        <p
+                          className="text-[11.5px] font-medium text-neutral-700"
+                          style={{
+                            fontFamily: 'Georgia, "Times New Roman", Times, serif',
+                          }}
+                        >
+                          S/D of {topper.fatherName}
+                        </p>
+                      </div>
+
+                      <div className="flex items-baseline justify-between border-t border-neutral-200 pt-2 font-heading tabular-nums">
+                        <span className="text-xs font-extrabold text-black">
+                          {topper.totalObtained} / {topper.totalMax}
+                        </span>
+                        <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-xs font-extrabold text-amber-300">
+                          {topper.percentage.toFixed(2)}%
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -1630,6 +2166,7 @@ export function AwardRollClient({
             <span>PREPARED BY ____________________</span>
             <span>CHECKED BY ____________________</span>
             <span>PRINCIPAL ____________________</span>
+          </div>
           </div>
         </div>
       )}

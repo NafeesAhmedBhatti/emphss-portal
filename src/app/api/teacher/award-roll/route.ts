@@ -1,4 +1,5 @@
 import { isValidAwardMark } from "@/lib/weekly-tests";
+import { isAbsentMark } from "@/lib/award-roll-utils";
 import { readSeason, writeSeason } from "@/lib/teacher-award-store";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -411,10 +412,13 @@ export async function POST(request: Request) {
             return privateJson({ error: "Invalid mark for " + cleanSubj }, { status: 400 });
           }
 
+          const normalizedMark = isAbsentMark(val) ? "AB" : val.trim();
+
           if (!isFormTeacherOrAdmin && !canEditSubject(authz, className, cleanSubj)) {
             // Preserve existing mark if unchanged; reject if subject teacher tried to alter another subject
             const prevVal = existingMarks[stuId]?.[cleanSubj] ?? "";
-            if (val.trim() !== prevVal) {
+            const normalizedPrev = isAbsentMark(prevVal) ? "AB" : prevVal.trim();
+            if (normalizedMark !== normalizedPrev) {
               return privateJson(
                 {
                   error: `You are not assigned to edit marks for subject "${cleanSubj}".`,
@@ -425,7 +429,7 @@ export async function POST(request: Request) {
             continue;
           }
 
-          stuMarks[cleanSubj] = val.trim();
+          stuMarks[cleanSubj] = normalizedMark;
         }
         sanitizedMarks[stuId] = stuMarks;
       }
