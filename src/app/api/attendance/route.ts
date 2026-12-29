@@ -166,10 +166,12 @@ export async function GET(request: Request) {
       const holidayTitle = holidayMap.get(dt) || null;
       const isSun = isSundayIso(dt);
       const isFuture = dt > todayIst;
-      let cellStatus: "P" | "A" | "L" | "H" | "SUN" | "UNMARKED" = "UNMARKED";
+      let cellStatus: "P" | "A" | "H" | "SUN" | "UNMARKED" = "UNMARKED";
       if (holidayTitle) cellStatus = "H";
-      else if (rec && (rec.status === "P" || rec.status === "A" || rec.status === "L")) {
-        cellStatus = rec.status;
+      else if (rec && rec.status === "P") {
+        cellStatus = "P";
+      } else if (rec && (rec.status === "A" || rec.status === "L")) {
+        cellStatus = "A";
       } else if (isSun) {
         cellStatus = "SUN";
       }
@@ -317,9 +319,7 @@ export async function GET(request: Request) {
     const rows = students.map((s) => {
       const rec = existingMap.get(s.id);
       const status: AttendanceStatus =
-        rec && (rec.status === "A" || rec.status === "L" || rec.status === "P")
-          ? rec.status
-          : "P";
+        rec && (rec.status === "A" || rec.status === "L") ? "A" : "P";
       const monthSum = computeStudentAttendanceSummary(monthByStu.get(s.id) || [], {
         admittedDateIso: toIsoDateOnly(s.createdAt),
       });
@@ -443,7 +443,7 @@ export async function GET(request: Request) {
       const cells: Record<string, string> = {};
       for (const dt of dates) {
         if (holidaysMap.has(dt)) cells[dt] = "H";
-        else if (dm?.has(dt)) cells[dt] = dm.get(dt)!;
+        else if (dm?.has(dt)) cells[dt] = dm.get(dt) === "P" ? "P" : "A";
         else if (isSundayIso(dt)) cells[dt] = "SUN";
         else cells[dt] = "";
       }
@@ -871,13 +871,14 @@ export async function POST(request: Request) {
       const prevStatusMap = new Map(prevDayRecords.map((r) => [r.studentId, r.status]));
 
       // This endpoint replaces the full class register. Missing is never present.
+      // Student attendance supports strictly Present (P) and Absent (A).
       const submittedMap = new Map<string, { status: AttendanceStatus; remark: string }>();
       for (const item of rawEntries) {
         const sid = typeof item?.studentId === "string" ? item.studentId.trim() : "";
         const status = typeof item?.status === "string" ? item.status.trim().toUpperCase() : "";
         if (!validStuMap.has(sid) || submittedMap.has(sid) ||
-            (status !== "A" && status !== "L" && status !== "P")) {
-          return privateJson({ error: "Invalid or repeated attendance entry. Refresh the class register." }, { status: 400 });
+            (status !== "A" && status !== "P")) {
+          return privateJson({ error: "Invalid or repeated attendance entry. Only Present (P) and Absent (A) are allowed." }, { status: 400 });
         }
         const remark =
           typeof item.remark === "string" ? item.remark.trim().slice(0, 120) : "";
@@ -890,7 +891,7 @@ export async function POST(request: Request) {
 
       let presentCount = 0;
       let absentCount = 0;
-      let leaveCount = 0;
+      const leaveCount = 0;
       const notifyStatusChanges: Array<{
         studentId: string;
         referenceId: string;
@@ -903,8 +904,7 @@ export async function POST(request: Request) {
         const chosen = submittedMap.get(stu.id)!;
         const prevStatus = prevStatusMap.get(stu.id);
         if (chosen.status === "P") presentCount += 1;
-        else if (chosen.status === "A") absentCount += 1;
-        else leaveCount += 1;
+        else absentCount += 1;
 
         if (prevStatus !== chosen.status) {
           notifyStatusChanges.push({
@@ -1089,18 +1089,6 @@ export async function POST(request: Request) {
               targetValue: item.referenceId,
               title: `Attendance Notice: Absent (${dmy})`,
               message: `Respected Parent, ${item.studentName} (Class ${targetClass}) was marked absent today (${dmy}). We hope all is well at home — kindly inform the school office if this was unexpected.`,
-              category: "Personal" as const,
-              senderName: `Class ${targetClass} Attendance`,
-              linkUrl: "/student?tab=attendance",
-            };
-          }
-
-          if (item.status === "L") {
-            return {
-              targetType: "STUDENT" as const,
-              targetValue: item.referenceId,
-              title: `Attendance Update: On Leave (${dmy})`,
-              message: `Respected Parent, ${item.studentName} (Class ${targetClass}) has been marked On Leave for ${dmy}. Wishing them well.`,
               category: "Personal" as const,
               senderName: `Class ${targetClass} Attendance`,
               linkUrl: "/student?tab=attendance",

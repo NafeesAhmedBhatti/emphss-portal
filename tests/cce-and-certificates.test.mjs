@@ -12,11 +12,12 @@ import {
   encodeCertificateRemarks,
 } from "../src/lib/certificate-meta.ts";
 
-test("Session 2026-27 keeps U3/T2 while Session 2027-28+ switches to F1-F6 + SA (and Pre-Board for 10th-12th)", () => {
+test("Session 2026-27 keeps U3/T2 (11th-12th Pre-Board only) while Session 2027-28+ switches to F1-F6 + SA / Pre-Board", () => {
   assert.equal(isCceSession("2026-27"), false);
   assert.equal(isCceSession("2027-28"), true);
   assert.deepEqual(getExamOptionsForSession("2026-27", "8th"), ["U3", "T2"]);
   assert.deepEqual(getExamOptionsForSession("2026-27", "10th"), ["U3"]);
+  assert.deepEqual(getExamOptionsForSession("2026-27", "12th (Arts)"), ["Pre-Board"]);
   assert.deepEqual(getExamOptionsForSession("2027-28", "8th"), [
     "F1",
     "F2",
@@ -35,13 +36,7 @@ test("Session 2026-27 keeps U3/T2 while Session 2027-28+ switches to F1-F6 + SA 
     "F6",
     "Pre-Board",
   ]);
-  assert.deepEqual(getExamOptionsForSession("2027-28", "12th (Science)"), [
-    "F1",
-    "F2",
-    "F3",
-    "F4",
-    "F5",
-    "F6",
+  assert.deepEqual(getExamOptionsForSession("2027-28", "12th (Medical)"), [
     "Pre-Board",
   ]);
   assert.deepEqual(getDefaultMarksForExam("F1"), { maxMarks: 5, passMarks: 2 });

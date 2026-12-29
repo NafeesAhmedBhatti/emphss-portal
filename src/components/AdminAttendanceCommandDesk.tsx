@@ -381,15 +381,12 @@ export function AdminAttendanceCommandDesk() {
               <div className="rounded-2xl border border-rose-200/80 bg-white p-3.5 shadow-2xs">
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[10px] font-extrabold tracking-wide text-slate-500 uppercase">
-                    Absent / Leave
+                    Absent Today
                   </span>
                   <UserX className="h-4 w-4 shrink-0 text-rose-600" />
                 </div>
                 <p className="mt-1 font-heading text-xl font-black text-rose-700 sm:text-2xl">
                   {data.summary.absentToday}
-                  <span className="ml-1.5 text-xs font-bold text-amber-700 sm:text-sm">
-                    • {data.summary.leaveToday}L
-                  </span>
                 </p>
                 <p className="mt-0.5 truncate text-[10.5px] font-semibold text-slate-500">
                   {formatDateDMY(data.date)}
@@ -539,7 +536,6 @@ export function AdminAttendanceCommandDesk() {
                         {c.marked ? (
                           <span className="truncate font-extrabold text-emerald-800">
                             {c.presentCount}P · {c.absentCount}A
-                            {c.leaveCount > 0 ? ` · ${c.leaveCount}L` : ""}
                           </span>
                         ) : (
                           <span className="font-bold text-amber-700">

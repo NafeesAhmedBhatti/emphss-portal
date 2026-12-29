@@ -1,8 +1,8 @@
-export type AttendanceStatus = "P" | "A" | "L";
+export type AttendanceStatus = "P" | "A";
 
 export interface AttendanceRecordLike {
   date: string; // "YYYY-MM-DD"
-  status: string; // "P" | "A" | "L"
+  status: string; // "P" | "A" (legacy "L" gracefully folded into absent)
   remark?: string;
 }
 
@@ -150,12 +150,9 @@ export function computeStudentAttendanceSummary(
     if (st === "P") {
       present += 1;
       validRecords.push({ ...r, status: "P" });
-    } else if (st === "A") {
+    } else if (st === "A" || st === "L") {
       absent += 1;
       validRecords.push({ ...r, status: "A" });
-    } else if (st === "L") {
-      leave += 1;
-      validRecords.push({ ...r, status: "L" });
     }
   }
 

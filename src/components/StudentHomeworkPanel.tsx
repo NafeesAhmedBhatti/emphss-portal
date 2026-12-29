@@ -173,18 +173,13 @@ export default function StudentHomeworkPanel() {
       {/* Compact Header Summary */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400">
-              <BookOpen className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                Class Homework Diary
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                Complete in your notebook &amp; tick Done so your teacher knows
-              </p>
-            </div>
+          <div>
+            <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+              Class Homework Diary
+            </h2>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Complete in your notebook &amp; tick Done so your teacher knows
+            </p>
           </div>
           {items.length > 0 && (
             <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-extrabold text-emerald-700">

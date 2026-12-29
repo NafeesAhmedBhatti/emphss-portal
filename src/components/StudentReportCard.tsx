@@ -20,6 +20,7 @@ import {
   getCurrentAcademicSession,
   getExamTabsForSession,
   isCceSession,
+  isHigherSecondaryClass,
 } from "@/lib/constants";
 import { buildUnifiedCceMarksCard } from "@/lib/cce-marks-card";
 import { UnifiedCceMarksCard } from "@/components/UnifiedCceMarksCard";
@@ -761,7 +762,6 @@ function buildReportCardPrintHtml(
           <div class="hdr-left">
             <img src="${logoUrl}" alt="EMPHSS Crest" class="crest" />
             <div class="hdr-text">
-              <div class="jkbose">RECOGNISED &amp; AFFILIATED WITH J&amp;K BOARD OF SCHOOL EDUCATION (JKBOSE)</div>
               <div class="school-name">English Medium Public Higher Secondary School</div>
               <div class="school-sub">Bawli (Saai) &nbsp;&bull;&nbsp; Academic Session ${escapePrintHtml(exam.session)}</div>
               <div class="exam-pill">&#9733; OFFICIAL STATEMENT OF MARKS &mdash; ${escapePrintHtml(exam.examFullLabel.toUpperCase())}</div>
@@ -1003,20 +1003,12 @@ async function renderReportCardCanvasDataUrl(
     ctx.drawImage(logoImg, 54, 54, 108, 108);
   }
 
-  ctx.fillStyle = "#FBBF24";
-  ctx.font = "bold 14px sans-serif";
-  ctx.fillText(
-    "RECOGNISED & AFFILIATED WITH J&K BOARD OF SCHOOL EDUCATION (JKBOSE)",
-    182,
-    66
-  );
-
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 24px sans-serif";
+  ctx.font = "bold 25px sans-serif";
   ctx.fillText(
     "English Medium Public Higher Secondary School",
     182,
-    100,
+    84,
     625
   );
 
@@ -1025,11 +1017,11 @@ async function renderReportCardCanvasDataUrl(
   ctx.fillText(
     `Bawli (Saai)  •  Academic Session ${exam.session}`,
     182,
-    129
+    115
   );
 
   // Gold Pill inside Header for Examination Title
-  roundRectPath(ctx, 182, 141, 410, 30, 8);
+  roundRectPath(ctx, 182, 130, 430, 32, 8);
   ctx.fillStyle = "#F59E0B";
   ctx.fill();
   ctx.fillStyle = "#0F2942";
@@ -1037,7 +1029,7 @@ async function renderReportCardCanvasDataUrl(
   ctx.fillText(
     `★ OFFICIAL STATEMENT OF MARKS — ${exam.examFullLabel.toUpperCase()}`,
     196,
-    161
+    151
   );
 
   // Top-Right Official Certificate ID / Roll Number Badge in Header
@@ -1705,7 +1697,8 @@ export function StudentReportCard({
     }
   }
 
-  const cceMode = isCceSession(session);
+  const cceMode =
+    isCceSession(session) && !isHigherSecondaryClass(student?.currentClass);
   const unifiedCceCard = useMemo(
     () =>
       cceMode && student
@@ -1910,7 +1903,7 @@ export function StudentReportCard({
               <div className="min-w-0">
                 <p className="flex items-center gap-1 text-[9.5px] font-extrabold tracking-wider text-amber-300 uppercase sm:text-[11px]">
                   <Award className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                  <span>Recognised &amp; Affiliated with JKBOSE • {session}</span>
+                  <span>EMPHSS Bawli • Academic Session {session}</span>
                 </p>
                 <h2 className="font-heading mt-0.5 text-sm leading-snug font-extrabold text-white sm:text-lg">
                   English Medium Public Higher Secondary School, Bawli
@@ -2091,7 +2084,9 @@ export function StudentReportCard({
               <h4 className="font-heading mt-2 text-base font-extrabold text-[#0F2942] sm:text-lg">
                 {activeExam.examName === "T2"
                   ? "Final / Term 2 Examination (T2) Will Be Conducted After Unit Test 3 (U3)"
-                  : "Unit Test 3 (U3) Examination & Result Pending"}
+                  : activeExam.examName === "Pre-Board"
+                    ? "Pre-Board Examination & Result Pending"
+                    : "Unit Test 3 (U3) Examination & Result Pending"}
               </h4>
               <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-600 sm:text-sm">
                 {activeExam.examName === "T2" ? (
@@ -2102,6 +2097,14 @@ export function StudentReportCard({
                     examination. Once T2 is conducted and published by your
                     Class Form Teacher, your official T2 Marks Card will appear
                     here!
+                  </>
+                ) : activeExam.examName === "Pre-Board" ? (
+                  <>
+                    The <strong>Pre-Board Examination</strong> for Class{" "}
+                    {student.currentClass} is upcoming / awaiting result
+                    publication ahead of JKBOSE Annual Board Exams. Once
+                    published by your teachers, your Pre-Board Marks Card and
+                    Official Board Result will appear right here!
                   </>
                 ) : (
                   <>

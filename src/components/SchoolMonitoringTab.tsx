@@ -703,7 +703,7 @@ export function SchoolMonitoringTab({
                   )}
                 </div>
 
-                <div className="mt-2 grid grid-cols-3 gap-2">
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/45 px-3 py-2">
                     <span className="block text-[10px] font-bold text-emerald-800">
                       Present
@@ -737,34 +737,6 @@ export function SchoolMonitoringTab({
                     <ChevronDown
                       className={`h-3.5 w-3.5 text-rose-500 transition-transform ${
                         studentTodayDrawer === "absent" ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setStudentTodayDrawer((prev) =>
-                        prev === "leave" ? null : "leave"
-                      )
-                    }
-                    className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-left transition ${
-                      studentTodayDrawer === "leave"
-                        ? "border-amber-400 bg-amber-100/80 ring-2 ring-amber-300/60"
-                        : "border-amber-200/80 bg-amber-50/45 hover:bg-amber-50"
-                    }`}
-                  >
-                    <div>
-                      <span className="block text-[10px] font-bold text-amber-900">
-                        Leave
-                      </span>
-                      <p className="font-heading text-base font-extrabold text-amber-800">
-                        {today.studentAttendance.leaveToday}
-                      </p>
-                    </div>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 text-amber-600 transition-transform ${
-                        studentTodayDrawer === "leave" ? "rotate-180" : ""
                       }`}
                     />
                   </button>

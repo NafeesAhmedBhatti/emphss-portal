@@ -442,19 +442,14 @@ export default function TeacherHomeworkPanel({
           onSubmit={handleSubmit}
           className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs space-y-4"
         >
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0F2942] text-amber-400">
-              <BookOpen className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
-                Assign Class Homework
-              </h2>
-              <p className="text-xs text-slate-500">
-                Sends directly to all ID-registered students of the selected
-                class with Full-HD readable photo support
-              </p>
-            </div>
+          <div className="border-b border-slate-100 pb-3">
+            <h2 className="font-heading text-base font-extrabold text-[#0F2942]">
+              Assign Class Homework
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Sends directly to all ID-registered students of the selected class
+              with original Full-HD photo support
+            </p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">

@@ -149,8 +149,8 @@ export function StudentAttendancePanel({
           </div>
         </div>
 
-        {/* Monthly vs Overall Session Metrics */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {/* Monthly vs Overall Session Metrics (Present & Absent Only) */}
+        <div className="mt-4 grid grid-cols-3 gap-2.5">
           <div className="rounded-2xl border border-white/12 bg-white/8 p-3">
             <p className="text-[10px] font-bold tracking-wider text-slate-300 uppercase">
               This Month
@@ -179,25 +179,13 @@ export function StudentAttendancePanel({
 
           <div className="rounded-2xl border border-white/12 bg-white/8 p-3">
             <p className="text-[10px] font-bold tracking-wider text-slate-300 uppercase">
-              Absent (Month)
+              Absent
             </p>
             <p className="mt-1 font-heading text-xl font-black text-rose-300">
               {data.monthSummary.absent}
             </p>
             <p className="mt-0.5 text-[10.5px] text-slate-300">
-              Session total: {data.sessionSummary.absent}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-white/12 bg-white/8 p-3">
-            <p className="text-[10px] font-bold tracking-wider text-slate-300 uppercase">
-              Leave (Month)
-            </p>
-            <p className="mt-1 font-heading text-xl font-black text-sky-300">
-              {data.monthSummary.leave}
-            </p>
-            <p className="mt-0.5 text-[10.5px] text-slate-300">
-              Session total: {data.sessionSummary.leave}
+              Session: {data.sessionSummary.absent}
             </p>
           </div>
         </div>
@@ -215,9 +203,6 @@ export function StudentAttendancePanel({
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Absent
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> Leave
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2.5 w-2.5 rounded-full bg-slate-300" /> Sun / Holiday
@@ -249,14 +234,10 @@ export function StudentAttendancePanel({
               boxStyle =
                 "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100";
               badgeText = "P";
-            } else if (d.status === "A") {
+            } else if (d.status === "A" || d.status === "L") {
               boxStyle =
                 "border-rose-200 bg-rose-50 text-rose-900 hover:bg-rose-100";
               badgeText = "A";
-            } else if (d.status === "L") {
-              boxStyle =
-                "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100";
-              badgeText = "L";
             } else if (d.status === "H") {
               boxStyle =
                 "border-sky-200 bg-sky-50 text-sky-900 hover:bg-sky-100";
@@ -306,15 +287,13 @@ export function StudentAttendancePanel({
               <span>
                 {selectedDay.status === "P"
                   ? "Present"
-                  : selectedDay.status === "A"
+                  : selectedDay.status === "A" || selectedDay.status === "L"
                     ? "Absent"
-                    : selectedDay.status === "L"
-                      ? "Leave"
-                      : selectedDay.status === "H"
-                        ? `Holiday: ${selectedDay.holidayTitle}`
-                        : selectedDay.status === "SUN"
-                          ? "Sunday (Weekly Off)"
-                          : "Not Marked"}
+                    : selectedDay.status === "H"
+                      ? `Holiday: ${selectedDay.holidayTitle}`
+                      : selectedDay.status === "SUN"
+                        ? "Sunday (Weekly Off)"
+                        : "Not Marked"}
               </span>
             </div>
             {selectedDay.remark && (

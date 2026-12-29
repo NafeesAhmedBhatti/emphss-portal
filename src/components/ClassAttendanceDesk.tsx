@@ -242,14 +242,12 @@ export function ClassAttendanceDesk({
   const liveCounts = useMemo(() => {
     let p = 0;
     let a = 0;
-    let l = 0;
     for (const s of students) {
       const st = statuses[s.id] || "P";
       if (st === "P") p += 1;
-      else if (st === "A") a += 1;
-      else l += 1;
+      else a += 1;
     }
-    return { p, a, l, total: students.length };
+    return { p, a, total: students.length };
   }, [students, statuses]);
 
   function markAllPresent() {
@@ -291,7 +289,7 @@ export function ClassAttendanceDesk({
       onSaved?.();
       setFeedback({
         type: "ok",
-        text: `Attendance saved for Class ${selectedClass} (${formatDateDMY(date)}): ${json.presentCount} Present, ${json.absentCount} Absent, ${json.leaveCount} Leave.${
+        text: `Attendance saved for Class ${selectedClass} (${formatDateDMY(date)}): ${json.presentCount} Present, ${json.absentCount} Absent.${
           json.seriousAlertsSent > 0
             ? ` ${json.seriousAlertsSent} Serious 3+ day warning(s) sent!`
             : json.alertsSent > 0
@@ -343,17 +341,15 @@ export function ClassAttendanceDesk({
           s.isShortage ?? (s.workingDays > 0 && s.pct !== null && s.pct < 75);
         const dayTds = registerData.dates
           .map((d) => {
-            const val = s.cells[d.date] || "";
+            const val = s.cells[d.date] === "L" ? "A" : s.cells[d.date] || "";
             const color =
               val === "P"
                 ? "#047857"
                 : val === "A"
                   ? "#be123c"
-                  : val === "L"
-                    ? "#b45309"
-                    : val === "H"
-                      ? "#0369a1"
-                      : "#94a3b8";
+                  : val === "H"
+                    ? "#0369a1"
+                    : "#94a3b8";
             const bg =
               val === "A"
                 ? "#fff1f2"
@@ -381,7 +377,6 @@ export function ClassAttendanceDesk({
           ${dayTds}
           <td style="border:1px solid #cbd5e1;padding:4px 3px;font-size:9.5px;text-align:center;font-weight:800;color:#047857;">${s.present}</td>
           <td style="border:1px solid #cbd5e1;padding:4px 3px;font-size:9.5px;text-align:center;font-weight:800;color:#be123c;">${s.absent}</td>
-          <td style="border:1px solid #cbd5e1;padding:4px 3px;font-size:9.5px;text-align:center;font-weight:800;color:#b45309;">${s.leave}</td>
           <td style="border:1px solid #cbd5e1;padding:4px 3px;font-size:9.5px;text-align:center;font-weight:900;color:${
             isShortage ? "#b91c1c" : "#0f2942"
           };">${s.pct !== null ? `${s.pct}%` : "—"}</td>
@@ -458,7 +453,6 @@ export function ClassAttendanceDesk({
               ${headerCells}
               <th style="border:1px solid #0f2942;padding:4px 3px;font-size:9px;background:#0f2942;color:#6ee7b7;width:24px;">P</th>
               <th style="border:1px solid #0f2942;padding:4px 3px;font-size:9px;background:#0f2942;color:#fda4af;width:24px;">A</th>
-              <th style="border:1px solid #0f2942;padding:4px 3px;font-size:9px;background:#0f2942;color:#fcd34d;width:24px;">L</th>
               <th style="border:1px solid #0f2942;padding:4px 3px;font-size:9px;background:#0f2942;color:#fff;width:38px;">%</th>
               <th style="border:1px solid #0f2942;padding:4px 4px;font-size:9px;background:#0f2942;color:#fcd34d;width:58px;">Status</th>
             </tr>
@@ -470,7 +464,7 @@ export function ClassAttendanceDesk({
 
         <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px;padding-top:6px;font-size:10px;font-weight:700;color:#334155;">
           <div style="font-size:9px;color:#64748b;">
-            Legend: <strong>P</strong> = Present &nbsp;•&nbsp; <strong>A</strong> = Absent &nbsp;•&nbsp; <strong>L</strong> = Leave &nbsp;•&nbsp; <strong>H</strong> = School Holiday &nbsp;•&nbsp; <strong>S</strong> = Sunday &nbsp;•&nbsp; <strong>SHORTAGE</strong> = Below 75%
+            Legend: <strong>P</strong> = Present &nbsp;•&nbsp; <strong>A</strong> = Absent &nbsp;•&nbsp; <strong>H</strong> = School Holiday &nbsp;•&nbsp; <strong>S</strong> = Sunday &nbsp;•&nbsp; <strong>SHORTAGE</strong> = Below 75%
           </div>
           <div style="display:flex;gap:34px;">
             <div style="text-align:center;"><div style="border-top:1px solid #0f2942;width:130px;padding-top:3px;">Form Teacher</div></div>
@@ -708,15 +702,12 @@ export function ClassAttendanceDesk({
 
             {/* Clean Live Counter Strip + Tactile Save Actions */}
             <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs sm:flex sm:items-center sm:justify-between sm:space-y-0">
-              <div className="grid grid-cols-3 gap-1.5 text-center text-[11px] font-extrabold sm:flex sm:items-center sm:gap-2">
-                <span className="rounded-xl bg-emerald-50 px-2.5 py-1.5 text-emerald-700">
+              <div className="grid grid-cols-2 gap-1.5 text-center text-[11px] font-extrabold sm:flex sm:items-center sm:gap-2">
+                <span className="rounded-xl bg-emerald-50 px-3 py-1.5 text-emerald-700">
                   Present: {liveCounts.p}
                 </span>
-                <span className="rounded-xl bg-rose-50 px-2.5 py-1.5 text-rose-700">
+                <span className="rounded-xl bg-rose-50 px-3 py-1.5 text-rose-700">
                   Absent: {liveCounts.a}
-                </span>
-                <span className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-amber-800">
-                  Leave: {liveCounts.l}
                 </span>
               </div>
 
@@ -791,11 +782,7 @@ export function ClassAttendanceDesk({
                       <div
                         key={s.id}
                         className={`flex flex-col gap-2 px-3.5 py-3 transition sm:flex-row sm:items-center sm:justify-between ${
-                          st === "A"
-                            ? "bg-rose-50/45"
-                            : st === "L"
-                              ? "bg-amber-50/45"
-                              : "bg-white"
+                          st === "A" ? "bg-rose-50/45" : "bg-white"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 sm:min-w-0 sm:flex-1">
@@ -833,27 +820,21 @@ export function ClassAttendanceDesk({
                             </div>
                           </div>
 
-                          {/* 3 Tactile 1-Tap P / A / L Buttons */}
-                          <div className="grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-0.5">
+                          {/* 2 Clean 1-Tap Present (P) / Absent (A) Buttons */}
+                          <div className="grid shrink-0 grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-0.5">
                             {(
                               [
                                 {
                                   id: "P" as const,
-                                  label: "P",
-                                  title: "Present",
+                                  label: "Present",
+                                  short: "P",
                                   active: "bg-emerald-600 text-white shadow-2xs",
                                 },
                                 {
                                   id: "A" as const,
-                                  label: "A",
-                                  title: "Absent",
+                                  label: "Absent",
+                                  short: "A",
                                   active: "bg-rose-600 text-white shadow-2xs",
-                                },
-                                {
-                                  id: "L" as const,
-                                  label: "L",
-                                  title: "Leave",
-                                  active: "bg-amber-500 text-white shadow-2xs",
                                 },
                               ]
                             ).map((btn) => (
@@ -861,26 +842,27 @@ export function ClassAttendanceDesk({
                                 key={btn.id}
                                 type="button"
                                 disabled={!rollData.canEdit}
-                                title={btn.title}
+                                title={btn.label}
                                 onClick={() =>
                                   setStatuses((prev) => ({
                                     ...prev,
                                     [s.id]: btn.id,
                                   }))
                                 }
-                                className={`h-8 w-9 rounded-lg text-xs font-black transition disabled:opacity-60 sm:w-10 ${
+                                className={`h-8 rounded-lg px-2.5 text-xs font-black transition disabled:opacity-60 sm:px-3 ${
                                   st === btn.id
                                     ? btn.active
                                     : "text-slate-600 hover:bg-white hover:text-[#0F2942]"
                                 }`}
                               >
-                                {btn.label}
+                                <span className="sm:hidden">{btn.short}</span>
+                                <span className="hidden sm:inline">{btn.label}</span>
                               </button>
                             ))}
                           </div>
                         </div>
 
-                        {(st === "A" || st === "L") && rollData.canEdit && (
+                        {st === "A" && rollData.canEdit && (
                           <input
                             type="text"
                             value={remarks[s.id] || ""}
@@ -890,7 +872,7 @@ export function ClassAttendanceDesk({
                                 [s.id]: e.target.value,
                               }))
                             }
-                            placeholder="Optional reason (e.g. Sick Leave)..."
+                            placeholder="Optional note (e.g. Unwell, Family work)..."
                             className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-[#0F2942] outline-none focus:border-[#0F2942] sm:w-44"
                           />
                         )}
@@ -915,8 +897,8 @@ export function ClassAttendanceDesk({
                   ) : (
                     <Save className="h-4 w-4" />
                   )}
-                  Save Class {selectedClass} Attendance ({liveCounts.p}P /{" "}
-                  {liveCounts.a}A / {liveCounts.l}L)
+                  Save Class {selectedClass} Attendance ({liveCounts.p} Present /{" "}
+                  {liveCounts.a} Absent)
                 </button>
               </div>
             )}
@@ -962,7 +944,7 @@ export function ClassAttendanceDesk({
                     Class {registerData.className} • {registerData.monthLabel}
                   </h3>
                   <p className="text-[10.5px] text-slate-500">
-                    P = Present • A = Absent • L = Leave • H = Holiday • S = Sunday •{" "}
+                    P = Present • A = Absent • H = Holiday • S = Sunday •{" "}
                     <strong className="text-rose-700">&lt;75% = Shortage</strong>
                   </p>
                 </div>
@@ -1002,7 +984,6 @@ export function ClassAttendanceDesk({
                       ))}
                       <th className="px-2 py-2 text-center text-emerald-300">P</th>
                       <th className="px-2 py-2 text-center text-rose-300">A</th>
-                      <th className="px-2 py-2 text-center text-amber-300">L</th>
                       <th className="px-2.5 py-2 text-center">%</th>
                       <th className="px-2.5 py-2 text-center text-amber-300">
                         Status
@@ -1030,19 +1011,17 @@ export function ClassAttendanceDesk({
                             {s.studentName}
                           </td>
                           {registerData.dates.map((d) => {
-                            const val = s.cells[d.date] || "";
+                            const val = s.cells[d.date] === "L" ? "A" : s.cells[d.date] || "";
                             const cls =
                               val === "P"
                                 ? "text-emerald-700 bg-emerald-50/40"
                                 : val === "A"
                                   ? "text-rose-700 bg-rose-50/60"
-                                  : val === "L"
-                                    ? "text-amber-700 bg-amber-50/60"
-                                    : val === "H"
-                                      ? "text-sky-700 bg-sky-50"
-                                      : val === "SUN"
-                                        ? "text-slate-400 bg-slate-50"
-                                        : "text-slate-300";
+                                  : val === "H"
+                                    ? "text-sky-700 bg-sky-50"
+                                    : val === "SUN"
+                                      ? "text-slate-400 bg-slate-50"
+                                      : "text-slate-300";
                             return (
                               <td
                                 key={d.date}
@@ -1057,9 +1036,6 @@ export function ClassAttendanceDesk({
                           </td>
                           <td className="px-2 py-2 text-center font-black text-rose-700">
                             {s.absent}
-                          </td>
-                          <td className="px-2 py-2 text-center font-black text-amber-700">
-                            {s.leave}
                           </td>
                           <td
                             className={`px-2.5 py-2 text-center font-black ${

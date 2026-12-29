@@ -2,6 +2,7 @@ import { isValidAwardMark } from "@/lib/weekly-tests";
 import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
 import {
+  getExamOptionsForSession,
   getSubjectsForClass,
   sortSubjectsCanonically,
 } from "@/lib/constants";
@@ -346,11 +347,16 @@ export async function GET(request: Request) {
   const defaultSubjects = getSubjectsForClass(student.currentClass);
   const exams: ExamReportCard[] = [];
 
-  const sortedRolls = [...awardRolls].sort((a, b) => {
-    const ia = EXAM_SORT_ORDER.indexOf(a.examName);
-    const ib = EXAM_SORT_ORDER.indexOf(b.examName);
-    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-  });
+  const allowedExamCodes = new Set(
+    getExamOptionsForSession(currentSession, student.currentClass)
+  );
+  const sortedRolls = [...awardRolls]
+    .filter((r) => allowedExamCodes.has(r.examName))
+    .sort((a, b) => {
+      const ia = EXAM_SORT_ORDER.indexOf(a.examName);
+      const ib = EXAM_SORT_ORDER.indexOf(b.examName);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
 
   for (const roll of sortedRolls) {
     let rollSubjects = defaultSubjects;

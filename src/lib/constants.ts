@@ -210,14 +210,14 @@ export function roundGrandTotal(rawTotal: number): number {
 }
 
 /**
- * JKBOSE Board Classes (10th, 11th, 12th) — their Final Exam is conducted by JKBOSE Board,
- * NOT school T2/SA. In 2027-28+, board classes take F1–F6 + Pre-Board before JKBOSE boards.
+ * Higher Secondary JKBOSE Classes (11th & 12th across all streams).
+ * These classes do NOT have school U3 / T2 / F1–F6 exams — they appear in
+ * school Pre-Board (plus Weekly Class Tests) and Official JKBOSE Board Exams.
  */
-export function isBoardClass(className?: string | null): boolean {
+export function isHigherSecondaryClass(className?: string | null): boolean {
   if (!className) return false;
   const trimmed = className.trim();
   return (
-    trimmed === "10th" ||
     trimmed === "11th" ||
     trimmed === "12th" ||
     trimmed.startsWith("11th (") ||
@@ -226,14 +226,32 @@ export function isBoardClass(className?: string | null): boolean {
 }
 
 /**
- * Session 2026-27 keeps U3 & T2 (Board classes: U3).
- * Session 2027-28 onwards automatically switches to F1, F2, F3, F4, F5, F6 + SA
- * (Board classes 10th, 11th & 12th: F1–F6 + Pre-Board).
+ * JKBOSE Board Classes (10th, 11th, 12th) — their Final Exam is conducted by JKBOSE Board,
+ * NOT school T2/SA.
+ */
+export function isBoardClass(className?: string | null): boolean {
+  if (!className) return false;
+  const trimmed = className.trim();
+  return trimmed === "10th" || isHigherSecondaryClass(trimmed);
+}
+
+/**
+ * Session 2026-27:
+ *  - Nursery – 9th: U3 & T2
+ *  - Class 10th: U3 (plus Pre-Board / JKBOSE Board Result)
+ *  - Classes 11th & 12th (Higher Secondary): Pre-Board ONLY (NO U3 / NO T2!)
+ * Session 2027-28 onwards (CCE):
+ *  - Nursery – 9th: F1–F6 (5m each = 30m) + SA (70m) = 100m
+ *  - Class 10th: F1–F6 + Pre-Board
+ *  - Classes 11th & 12th (Higher Secondary): Pre-Board ONLY (NO F1–F6 / NO SA!)
  */
 export function getExamOptionsForSession(
   session: string,
   className?: string | null
 ): string[] {
+  if (isHigherSecondaryClass(className)) {
+    return ["Pre-Board"];
+  }
   if (isCceSession(session)) {
     return isBoardClass(className)
       ? ["F1", "F2", "F3", "F4", "F5", "F6", "Pre-Board"]

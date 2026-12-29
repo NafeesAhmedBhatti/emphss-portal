@@ -657,7 +657,7 @@ export function AdminSchoolPulseHub({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
               <span className="flex items-center justify-between gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-extrabold text-emerald-800">
                 <span>Present</span>
                 <span>{todayStudentAttendance.presentToday}</span>
@@ -670,10 +670,6 @@ export function AdminSchoolPulseHub({
                 <span>Absent</span>
                 <span>{todayStudentAttendance.absentToday} ▾</span>
               </button>
-              <span className="flex items-center justify-between gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-extrabold text-amber-800">
-                <span>Leave</span>
-                <span>{todayStudentAttendance.leaveToday}</span>
-              </span>
               <Link
                 href="/admin/attendance"
                 className="flex items-center justify-center gap-1 rounded-xl bg-[#0F2942] px-3 py-1.5 text-[11px] font-extrabold text-amber-300 transition hover:bg-[#163B5E]"

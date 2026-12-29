@@ -58,7 +58,7 @@ test("Medical excludes Math by default; Non-Medical & Combined include exact EMP
   assert.ok(STREAM_SUBJECT_CATALOG.Combined.electives.includes("Physical Education"));
 });
 
-test("Board classes (10th, 11th, 12th) omit T2 while Nursery-9th keep T2", () => {
+test("Board classes (10th, 11th, 12th) omit T2; Higher Secondary (11th-12th) uses Pre-Board only (never U3)", () => {
   assert.equal(isBoardClass("9th"), false);
   assert.equal(isBoardClass("10th"), true);
   assert.equal(isBoardClass("11th (Combined)"), true);
@@ -66,6 +66,8 @@ test("Board classes (10th, 11th, 12th) omit T2 while Nursery-9th keep T2", () =>
 
   assert.deepEqual(getExamOptionsForSession("2026-27", "9th"), ["U3", "T2"]);
   assert.deepEqual(getExamOptionsForSession("2026-27", "10th"), ["U3"]);
+  assert.deepEqual(getExamOptionsForSession("2026-27", "11th (Arts)"), ["Pre-Board"]);
+  assert.deepEqual(getExamOptionsForSession("2026-27", "12th (Arts)"), ["Pre-Board"]);
   assert.deepEqual(getExamOptionsForSession("2027-28", "9th"), [
     "F1",
     "F2",
@@ -75,13 +77,16 @@ test("Board classes (10th, 11th, 12th) omit T2 while Nursery-9th keep T2", () =>
     "F6",
     "SA",
   ]);
-  assert.deepEqual(getExamOptionsForSession("2027-28", "12th (Medical)"), [
+  assert.deepEqual(getExamOptionsForSession("2027-28", "10th"), [
     "F1",
     "F2",
     "F3",
     "F4",
     "F5",
     "F6",
+    "Pre-Board",
+  ]);
+  assert.deepEqual(getExamOptionsForSession("2027-28", "12th (Medical)"), [
     "Pre-Board",
   ]);
 });
