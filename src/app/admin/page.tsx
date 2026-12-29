@@ -8,7 +8,12 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { CLASS_ORDER, getCurrentAcademicSession, TRANSPORT_ROUTES } from "@/lib/constants";
+import {
+  CLASS_ORDER,
+  getCurrentAcademicSession,
+  getVisibleClassOptions,
+  TRANSPORT_ROUTES,
+} from "@/lib/constants";
 import { getCachedPublicSettings } from "@/lib/public-settings";
 import { AdminRatingsDrawer } from "@/components/AdminRatingsDrawer";
 import {
@@ -477,7 +482,10 @@ const getAdminOverviewData = unstable_cache(
       transportCount += row._count._all;
   }
 
-  const classCounts = CLASS_ORDER.map((cls) => ({
+  const visibleClassList = getVisibleClassOptions(
+    Array.from(classCountMap.keys())
+  );
+  const classCounts = visibleClassList.map((cls) => ({
     cls,
     count: classCountMap.get(cls) ?? 0,
   }));

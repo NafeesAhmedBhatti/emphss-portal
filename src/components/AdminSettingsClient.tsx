@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { CLASS_ORDER, NOTICE_CATEGORIES } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 import { parseDateSheetContent } from "@/lib/datesheet-parser";
 
 interface NoticeRecord {
@@ -157,6 +158,7 @@ export function AdminSettingsClient({
   initialSentAlerts?: SentAlertRecord[];
 }) {
   const searchParams = useSearchParams();
+  const visibleClasses = useVisibleClassOptions();
   const urlTab = parseTabParam(searchParams.get("tab"));
   const activeTab=urlTab ?? initialTab;
   const [corrFilter, setCorrFilter] = useState<
@@ -2084,7 +2086,7 @@ export function AdminSettingsClient({
                       onChange={setAlertTargetValue}
                       size="sm"
                       align="right"
-                      options={CLASS_ORDER.map((c) => ({
+                      options={visibleClasses.map((c) => ({
                         value: c,
                         label:
                           c === "Nursery" || c === "LKG" || c.startsWith("UKG")

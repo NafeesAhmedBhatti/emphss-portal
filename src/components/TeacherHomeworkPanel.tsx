@@ -18,7 +18,8 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { CLASS_ORDER, formatDateDMY, getSubjectsForClass } from "@/lib/constants";
+import { formatDateDMY, getSubjectsForClass } from "@/lib/constants";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 import {
   prepareHdHomeworkPhotoBlob,
   type PreparedHdHomeworkPhoto,
@@ -79,7 +80,8 @@ export default function TeacherHomeworkPanel({
   canMonitorAll = false,
 }: TeacherHomeworkPanelProps) {
   // Respect the active teacher's assigned classes even when Admin previews their profile!
-  const classOptions = CLASS_ORDER.filter((cls) =>
+  const visibleClasses = useVisibleClassOptions(allowedClasses);
+  const classOptions = visibleClasses.filter((cls) =>
     teacherId && allowedClasses.length > 0
       ? allowedClasses.includes(cls)
       : isAdmin || allowedClasses.includes(cls)

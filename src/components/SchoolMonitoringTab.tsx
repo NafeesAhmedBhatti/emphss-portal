@@ -25,7 +25,8 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { CLASS_ORDER, formatDateDMY, formatDobDisplay, TRANSPORT_ROUTES } from "@/lib/constants";
+import { formatDateDMY, formatDobDisplay, TRANSPORT_ROUTES } from "@/lib/constants";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import { CustomSelect } from "@/components/CustomSelect";
 import { StudentReportCard } from "@/components/StudentReportCard";
@@ -187,6 +188,11 @@ export function SchoolMonitoringTab({
   const [searchLimit, setSearchLimit] = useState(8);
   const [dirLimit, setDirLimit] = useState(20);
   const [selectedClass, setSelectedClass] = useState("All");
+  const monitorRosterClasses = useMemo(
+    () => students.map((s) => s.currentClass),
+    [students]
+  );
+  const visibleClasses = useVisibleClassOptions(monitorRosterClasses);
   const [selectedTransport, setSelectedTransport] = useState("All");
   const [selectedRoute, setSelectedRoute] = useState("All");
 
@@ -1377,7 +1383,7 @@ export function SchoolMonitoringTab({
                 size="sm"
                 options={[
                   { value: "All", label: "All Classes" },
-                  ...CLASS_ORDER.map((cls) => ({
+                  ...visibleClasses.map((cls) => ({
                     value: cls,
                     label:
                       cls === "Nursery" ||

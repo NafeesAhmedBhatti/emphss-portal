@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { CLASS_ORDER, sessionRange } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 import { RoyalDatePicker } from "@/components/RoyalDatePicker";
 import { SchoolFinanceVisuals } from "@/components/SchoolFinanceVisuals";
 
@@ -137,6 +138,7 @@ export function SchoolFinancePanel({
   const today = getTodayISO();
   const currentMonth = today.slice(0, 7);
   const monthOptions = useMemo(() => buildMonthOptions(), []);
+  const visibleClasses = useVisibleClassOptions();
 
   const [loading, setLoading] = useState(true);
   const [canManage, setCanManage] = useState(false);
@@ -662,7 +664,7 @@ export function SchoolFinancePanel({
                       setSelectedClass(val);
                       setSelectedStudentId("");
                     }}
-                    options={CLASS_ORDER.map((c) => ({ value: c, label: c }))}
+                    options={visibleClasses.map((c) => ({ value: c, label: c }))}
                   />
                 </div>
                 <div>
@@ -907,7 +909,7 @@ export function SchoolFinancePanel({
             size="sm"
             options={[
               { value: "ALL", label: "All Classes" },
-              ...CLASS_ORDER.map((c) => ({ value: c, label: `Class ${c}` })),
+              ...visibleClasses.map((c) => ({ value: c, label: `Class ${c}` })),
             ]}
           />
           <CustomSelect

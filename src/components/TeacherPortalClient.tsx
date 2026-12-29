@@ -36,6 +36,7 @@ import {
   Layers,
   LayoutDashboard,
   Loader2,
+  Lock,
   LogOut,
   Menu,
   Pencil,
@@ -60,12 +61,16 @@ import {
   CLASS_ORDER,
   CLASS_SECTIONS,
   HIGHER_SECONDARY_STREAMS,
+  TEACHER_SUBJECT_OPTIONS,
   formatDobDisplay,
   formatFullClassName,
+  getVisibleClassOptions,
+  hasSectionSplitForClass,
   parseClassSelection,
 } from "@/lib/constants";
 import dynamic from "next/dynamic";
-import { compressStudentPhoto } from "@/lib/image-utils";
+import { compressStudentPhotoFile } from "@/lib/compress-photo";
+import { ActiveClassesProvider } from "@/components/ActiveClassesContext";
 import type { CertificateStudent } from "@/components/StudentCertificateModal";
 import { TeacherStaffNoticesBoard } from "@/components/TeacherStaffNoticesBoard";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -226,27 +231,6 @@ const AdminFeesBudgetHub = dynamic(
   { ssr: false, loading: PanelLoader }
 );
 
-const TEACHER_SUBJECT_SUGGESTIONS = [
-  "English",
-  "Math",
-  "Science",
-  "SST",
-  "Urdu",
-  "Hindi",
-  "Arabic",
-  "Computer Science",
-  "Computer",
-  "Physical Education",
-  "Physics",
-  "Chemistry",
-  "Botany",
-  "Zoology",
-  "Political Science",
-  "Geography",
-  "History",
-  "IP (Information Practice)",
-] as const;
-
 export interface TeacherRecord {
   id: string;
   teacherCode: string;
@@ -367,6 +351,7 @@ export function TeacherPortalClient({
   initialTeachers,
   students: initialActiveStudents = [],
   initialPendingStudents = [],
+  activeClasses: initialSchoolActiveClasses = [],
   role,
   initialVerifiedTeacherId = "",
   initialTab = "",
@@ -377,12 +362,22 @@ export function TeacherPortalClient({
   initialTeachers: TeacherRecord[];
   students?: TeacherStudentLookupItem[];
   initialPendingStudents?: PendingStudentItem[];
+  activeClasses?: string[];
   role: "teacher" | "admin";
   initialVerifiedTeacherId?: string;
   initialTab?: string;
   pendingMobile?: string;
   hasPendingPin?: boolean;
 }) {
+  const visibleClasses = useMemo(
+    () =>
+      getVisibleClassOptions(
+        initialSchoolActiveClasses.length > 0
+          ? initialSchoolActiveClasses
+          : initialActiveStudents.map((s) => s.currentClass)
+      ),
+    [initialSchoolActiveClasses, initialActiveStudents]
+  );
   const router = useRouter();
   useEffect(() => {
     if (role !== "teacher" || !initialVerifiedTeacherId) return;
@@ -958,11 +953,12 @@ export function TeacherPortalClient({
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     setPhotoLoading(true);
     setError("");
     try {
-      const compressed = await compressStudentPhoto(file, 360, 0.8);
+      const compressed = await compressStudentPhotoFile(file);
       setForm((prev) => ({ ...prev, photoData: compressed }));
     } catch (err) {
       setError(
@@ -1078,12 +1074,15 @@ export function TeacherPortalClient({
         address: form.address.trim(),
         mobileNumber: form.mobileNumber.replace(/\D/g, ""),
         qualification: form.qualification.trim(),
-        classesTaught: role !== "admin" && editingId ? undefined : effectiveClasses,
+        classesTaught: effectiveClasses,
         teaching: mapping?.rows.filter(r=>form.selectedClasses.some(c=>c===r.className || r.className.startsWith(c+" ("))),
         teachingSession: mapping?.session,
         formTeacherClass: role !== "admin" && editingId ? undefined : form.formTeacherClass,
-        subjects: role !== "admin" && editingId ? undefined : effectiveSubjects,
-        roleSummary: effectiveRole,
+        subjects: effectiveSubjects,
+        roleSummary:
+          role !== "admin" && editingId && activeTeacher
+            ? activeTeacher.roleSummary
+            : effectiveRole,
         photoData: form.photoData,
         ...(form.pin.trim() ? { pin: form.pin.trim() } : {}),
       };
@@ -1268,6 +1267,7 @@ export function TeacherPortalClient({
   }
 
   return (
+    <ActiveClassesProvider activeClasses={initialSchoolActiveClasses}>
     <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
       {/* Outside-tap overlay to close mobile menu when tapping anywhere below */}
       {mobileMenuOpen && (
@@ -1681,21 +1681,24 @@ export function TeacherPortalClient({
                       <Users className="h-3.5 w-3.5" />
                       Students ({students.length})
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab("approvals");
-                        setOfficeMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
-                        activeTab === "approvals"
-                          ? "bg-[#0F2942] text-amber-300"
-                          : "hover:bg-slate-100"
-                      }`}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      ID Approvals ({pendingForMyClass.length})
-                    </button>
+                    {activeTeacher?.formTeacherClass &&
+                      activeTeacher.formTeacherClass !== "None" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("approvals");
+                            setOfficeMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                            activeTab === "approvals"
+                              ? "bg-[#0F2942] text-amber-300"
+                              : "hover:bg-slate-100"
+                          }`}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          ID Approvals ({pendingForMyClass.length})
+                        </button>
+                      )}
                     <button
                       type="button"
                       onClick={() => {
@@ -1801,34 +1804,6 @@ export function TeacherPortalClient({
                   Attendance
                 </button>
               )}
-            {showResults && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("award-roll")}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                    activeTab === "award-roll"
-                      ? "bg-amber-500 text-[#0F2942]"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <ClipboardList className="h-3.5 w-3.5" />
-                  Award Roll
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("marks-cards")}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                    activeTab === "marks-cards"
-                      ? "bg-amber-500 text-[#0F2942]"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <Award className="h-3.5 w-3.5" />
-                  Marks Cards
-                </button>
-              </>
-            )}
             <button
               type="button"
               onClick={() => setActiveTab("homework")}
@@ -1841,30 +1816,18 @@ export function TeacherPortalClient({
               <BookOpen className="h-3.5 w-3.5" />
               Homework
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("weekly-tests")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                activeTab === "weekly-tests"
-                  ? "bg-amber-500 text-[#0F2942]"
-                  : "text-slate-300 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <ClipboardList className="h-3.5 w-3.5" />
-              Weekly Tests
-            </button>
-            {canAccessCertificates && (
+            {showResults && (
               <button
                 type="button"
-                onClick={() => setActiveTab("certificates")}
+                onClick={() => setActiveTab("award-roll")}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                  activeTab === "certificates"
+                  activeTab === "award-roll"
                     ? "bg-amber-500 text-[#0F2942]"
                     : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <FileCheck2 className="h-3.5 w-3.5" />
-                Certificates
+                <ClipboardList className="h-3.5 w-3.5" />
+                Award Roll
               </button>
             )}
             <div ref={officeMenuRef} className="relative">
@@ -1872,7 +1835,9 @@ export function TeacherPortalClient({
                 type="button"
                 onClick={() => setOfficeMenuOpen((prev) => !prev)}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                  activeTab === "approvals" ||
+                  activeTab === "marks-cards" ||
+                  activeTab === "weekly-tests" ||
+                  activeTab === "certificates" ||
                   activeTab === "discipline" ||
                   activeTab === "leave" ||
                   activeTab === "salary" ||
@@ -1891,9 +1856,9 @@ export function TeacherPortalClient({
               >
                 <Layers className="h-3.5 w-3.5" />
                 {canAccessSchoolMonitor || canMonitorFinance ? "Office & More ▾" : "More ▾"}
-                {pendingForMyClass.length + pendingLeavesCount > 0 && (
+                {pendingLeavesCount > 0 && (
                   <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
-                    {pendingForMyClass.length + pendingLeavesCount}
+                    {pendingLeavesCount}
                   </span>
                 )}
               </button>
@@ -1905,25 +1870,52 @@ export function TeacherPortalClient({
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTab("approvals");
+                      setActiveTab("weekly-tests");
                       setOfficeMenuOpen(false);
                     }}
-                    className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
-                      activeTab === "approvals"
+                    className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                      activeTab === "weekly-tests"
                         ? "bg-[#0F2942] text-amber-300"
                         : "hover:bg-slate-100"
                     }`}
                   >
-                    <span className="flex items-center gap-2">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      ID Approvals
-                    </span>
-                    {pendingForMyClass.length > 0 && (
-                      <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900">
-                        {pendingForMyClass.length}
-                      </span>
-                    )}
+                    <BarChart3 className="h-3.5 w-3.5 text-amber-600" />
+                    Weekly Tests
                   </button>
+                  {showResults && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("marks-cards");
+                        setOfficeMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                        activeTab === "marks-cards"
+                          ? "bg-[#0F2942] text-amber-300"
+                          : "hover:bg-slate-100"
+                      }`}
+                    >
+                      <Award className="h-3.5 w-3.5 text-amber-600" />
+                      Marks Cards
+                    </button>
+                  )}
+                  {canAccessCertificates && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("certificates");
+                        setOfficeMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                        activeTab === "certificates"
+                          ? "bg-[#0F2942] text-amber-300"
+                          : "hover:bg-slate-100"
+                      }`}
+                    >
+                      <FileCheck2 className="h-3.5 w-3.5 text-indigo-600" />
+                      Certificates
+                    </button>
+                  )}
                   {activeTeacher?.formTeacherClass &&
                     activeTeacher.formTeacherClass !== "None" && (
                       <button
@@ -2409,47 +2401,32 @@ export function TeacherPortalClient({
                 </div>
               )}
 
-              {/* Group 2: My Personal Desk */}
+              {/* Group 2: More Tools (Zero duplicates of Bottom Bar tabs or Home-only ID Approvals!) */}
               <div>
                 <p className="px-2.5 pb-1 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">
-                  My Personal Desk
+                  {canAccessSchoolMonitor || canMonitorFinance
+                    ? "My Personal Desk"
+                    : "More Tools & HR"}
                 </p>
                 <div className="grid grid-cols-1 gap-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab("profile");
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                      activeTab === "profile"
-                        ? "bg-amber-500 text-[#0F2942]"
-                        : "text-slate-200 hover:bg-white/10"
-                    }`}
-                  >
-                    <LayoutDashboard className="h-4 w-4 shrink-0" />
-                    <span>Home (My Profile)</span>
-                  </button>
                   {activeTeacher?.formTeacherClass &&
                     activeTeacher.formTeacherClass !== "None" && (
                       <>
-                        {!isPrincipalProfile && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveTab("attendance");
-                              setMobileMenuOpen(false);
-                            }}
-                            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                              activeTab === "attendance"
-                                ? "bg-amber-500 text-[#0F2942]"
-                                : "text-emerald-200 hover:bg-white/10"
-                            }`}
-                          >
-                            <CalendarCheck2 className="h-4 w-4 shrink-0" />
-                            <span>Attendance ({activeTeacher.formTeacherClass})</span>
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("homework");
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                            activeTab === "homework"
+                              ? "bg-amber-500 text-[#0F2942]"
+                              : "text-slate-200 hover:bg-white/10"
+                          }`}
+                        >
+                          <BookOpen className="h-4 w-4 shrink-0" />
+                          <span>Homework</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -2467,89 +2444,40 @@ export function TeacherPortalClient({
                         </button>
                       </>
                     )}
-                  {!canAccessSchoolMonitor && !canMonitorFinance && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab("students");
-                          setMobileMenuOpen(false);
-                        }}
-                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                          activeTab === "students"
-                            ? "bg-amber-500 text-[#0F2942]"
-                            : "text-slate-200 hover:bg-white/10"
-                        }`}
-                      >
-                        <Search className="h-4 w-4 shrink-0" />
-                        <span>My Class Students ({assignedStudentsCount})</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab("approvals");
-                          setMobileMenuOpen(false);
-                        }}
-                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                          activeTab === "approvals"
-                            ? "bg-amber-500 text-[#0F2942]"
-                            : "text-slate-200 hover:bg-white/10"
-                        }`}
-                      >
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        <span>ID Approvals ({pendingForMyClass.length})</span>
-                      </button>
-                      {showResults && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveTab("award-roll");
-                              setMobileMenuOpen(false);
-                            }}
-                            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                              activeTab === "award-roll"
-                                ? "bg-amber-500 text-[#0F2942]"
-                                : "text-slate-200 hover:bg-white/10"
-                            }`}
-                          >
-                            <ClipboardList className="h-4 w-4 shrink-0" />
-                            <span>Award Roll</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveTab("marks-cards");
-                              setMobileMenuOpen(false);
-                            }}
-                            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                              activeTab === "marks-cards"
-                                ? "bg-amber-500 text-[#0F2942]"
-                                : "text-slate-200 hover:bg-white/10"
-                            }`}
-                          >
-                            <Award className="h-4 w-4 shrink-0" />
-                            <span>Marks Cards</span>
-                          </button>
-                        </>
-                      )}
-                    </>
+                  {!canAccessSchoolMonitor && !canMonitorFinance && showResults && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("marks-cards");
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                        activeTab === "marks-cards"
+                          ? "bg-amber-500 text-[#0F2942]"
+                          : "text-slate-200 hover:bg-white/10"
+                      }`}
+                    >
+                      <Award className="h-4 w-4 shrink-0" />
+                      <span>Marks Cards</span>
+                    </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab("homework");
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
-                      activeTab === "homework"
-                        ? "bg-amber-500 text-[#0F2942]"
-                        : "text-slate-200 hover:bg-white/10"
-                    }`}
-                  >
-                    <BookOpen className="h-4 w-4 shrink-0" />
-                    <span>Homework</span>
-                  </button>
+                  {(canAccessSchoolMonitor || canMonitorFinance) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("homework");
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${
+                        activeTab === "homework"
+                          ? "bg-amber-500 text-[#0F2942]"
+                          : "text-slate-200 hover:bg-white/10"
+                      }`}
+                    >
+                      <BookOpen className="h-4 w-4 shrink-0" />
+                      <span>Homework</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -4019,482 +3947,584 @@ export function TeacherPortalClient({
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Photo Upload (Heading at Top, Photo Frame Below) */}
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 text-center">
-                  <p className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
-                    Upload Teacher Photograph
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Clear portrait photo for your official Teacher ID Card
-                  </p>
-                  <div className="mt-3 flex flex-col items-center gap-2.5">
-                    <label
-                      htmlFor="teacher-photo"
-                      className="flex h-24 w-24 shrink-0 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-white hover:border-[#0F2942]"
-                    >
-                      {photoLoading ? (
-                        <Loader2 className="h-5 w-5 animate-spin text-[#0F2942]" />
-                      ) : form.photoData ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={form.photoData}
-                          alt="Teacher preview"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <>
-                          <Camera className="h-6 w-6 text-[#0F2942]" />
-                          <span className="mt-1 text-[10px] font-semibold text-slate-500">
-                            Tap to Upload
-                          </span>
-                        </>
-                      )}
-                      <input
-                        id="teacher-photo"
-                        type="file"
-                        accept="image/*"
-                        onChange={handlePhotoUpload}
-                        className="sr-only"
-                      />
-                    </label>
-                    <label
-                      htmlFor="teacher-photo"
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-[#0F2942] shadow-2xs hover:bg-slate-50"
-                    >
-                      <Camera className="h-3.5 w-3.5 text-amber-600" />
-                      {form.photoData ? "Change Photo" : "Choose Photo"}
-                    </label>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={form.fullName}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        fullName: e.target.value,
-                      }))
-                    }
-                    onBlur={() =>
-                      setForm((p) => ({
-                        ...p,
-                        fullName: p.fullName.toUpperCase(),
-                      }))
-                    }
-                    placeholder="Enter full name"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Father&apos;s Name *
-                    </label>
-                    <input
-                      type="text"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      value={form.fatherName}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          fatherName: e.target.value,
-                        }))
-                      }
-                      onBlur={() =>
-                        setForm((p) => ({
-                          ...p,
-                          fatherName: p.fatherName.toUpperCase(),
-                        }))
-                      }
-                      placeholder="Enter father's name"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Mother&apos;s Name *
-                    </label>
-                    <input
-                      type="text"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      value={form.motherName}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          motherName: e.target.value,
-                        }))
-                      }
-                      onBlur={() =>
-                        setForm((p) => ({
-                          ...p,
-                          motherName: p.motherName.toUpperCase(),
-                        }))
-                      }
-                      placeholder="Enter mother's name"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Address / Village *
-                  </label>
-                  <input
-                    type="text"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={form.address}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        address: e.target.value,
-                      }))
-                    }
-                    onBlur={() =>
-                      setForm((p) => ({
-                        ...p,
-                        address: p.address.toUpperCase(),
-                      }))
-                    }
-                    placeholder="e.g. Bawli / village name"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Mobile Number *
-                    </label>
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={form.mobileNumber}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          mobileNumber: e.target.value
-                            .replace(/\D/g, "")
-                            .slice(0, 10),
-                        }))
-                      }
-                      placeholder="10-digit mobile number"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      Qualification *
-                    </label>
-                    <input
-                      type="text"
-                      value={form.qualification}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          qualification: e.target.value,
-                        }))
-                      }
-                      placeholder="e.g. M.Sc., B.Ed."
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
-                    />
-                  </div>
-                </div>
-
-                {/* 1. Designation / Role Dropdown */}
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Designation / Staff Role *
-                  </label>
-                  <CustomSelect
-                    ariaLabel="Designation / Staff Role"
-                    disabled={role !== "admin"}
-                    value={
-                      STAFF_ROLE_OPTIONS.some(
-                        (r) => r.value === form.roleSummary
-                      )
-                        ? form.roleSummary
-                        : "Teaching Faculty"
-                    }
-                    onChange={(val) =>
-                      setForm((p) => ({ ...p, roleSummary: val }))
-                    }
-                    options={STAFF_ROLE_OPTIONS}
-                  />
-                  {role !== "admin" && (
-                    <p className="mt-1 text-xs text-slate-500">Staff roles are assigned by the school admin.</p>
-                  )}
-                </div>
-
-                {role !== "admin" && (
-                  <div className="rounded-xl border border-slate-200 p-4 text-sm sm:col-span-2">
-                    <p className="font-bold">School assignments</p>
-                    <p>Form class: {form.formTeacherClass || "None"}</p>
-                    <p>Classes: {form.selectedClasses.join(", ") || "Awaiting timetable"}</p>
-                    {editingId && <p>Subjects: {form.subjects}</p>}
-                    <p className="mt-2 text-xs text-slate-600">Ask admin to change assignments. Update scheduling preferences in My teaching subjects.</p>
-                  </div>
-                )}
-                {role === "admin" && <>
-                {/* Form class and school-assigned classes */}
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Form Teacher Of (Optional)
-                  </label>
-                  <CustomSelect
-                    ariaLabel="Form Teacher Of (Optional)"
-                    value={
-                      form.formTeacherClass === "None"
-                        ? "None"
-                        : parseClassSelection(form.formTeacherClass).baseClass
-                    }
-                    options={[
-                      {
-                        value: "None",
-                        label: "None (Not a Form Teacher)",
-                      },
-                      ...BASE_CLASS_ORDER.map((cls) => ({
-                        value: cls,
-                        label: `Form Teacher — Class ${cls}`,
-                        badge:
-                          ["UKG", "2nd", "3rd", "4th"].includes(cls)
-                            ? "Sec A / B"
-                            : cls === "11th" || cls === "12th"
-                            ? "Arts / Medical"
-                            : undefined,
-                      })),
-                    ]}
-                    onChange={(base) => {
-                      let nextFull = "None";
-                      if (["UKG", "2nd", "3rd"].includes(base)) {
-                        nextFull = formatFullClassName(base, "Section A");
-                      } else if (base === "11th" || base === "12th") {
-                        nextFull = formatFullClassName(base, "Medical");
-                      } else if (base !== "None") {
-                        nextFull = base;
-                      }
-                      setForm((p) => ({
-                        ...p,
-                        formTeacherClass: nextFull,
-                        selectedClasses:
-                          nextFull !== "None" &&
-                          !p.selectedClasses.includes(nextFull)
-                            ? [...p.selectedClasses, nextFull]
-                            : p.selectedClasses,
-                      }));
-                    }}
-                  />
-
-                  {["UKG", "2nd", "3rd", "4th"].includes(parseClassSelection(form.formTeacherClass).baseClass) && (
-                    <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
-                      <span className="pl-2 text-xs font-bold text-slate-500">
-                        Section:
-                      </span>
-                      <div className="grid flex-1 grid-cols-2 gap-1.5">
-                        {CLASS_SECTIONS.map((sec) => {
-                          const base = parseClassSelection(
-                            form.formTeacherClass
-                          ).baseClass;
-                          const full = formatFullClassName(base, sec);
-                          const active = form.formTeacherClass === full;
-                          return (
-                            <button
-                              key={sec}
-                              type="button"
-                              onClick={() =>
-                                setForm((p) => ({
-                                  ...p,
-                                  formTeacherClass: full,
-                                  selectedClasses: p.selectedClasses.includes(
-                                    full
-                                  )
-                                    ? p.selectedClasses
-                                    : [...p.selectedClasses, full],
-                                }))
-                              }
-                              className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
-                                active
-                                  ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                                  : "bg-white text-slate-700 hover:bg-slate-100"
-                              }`}
-                            >
-                              {sec}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Compact Inline Stream (Arts / Medical) selector when Teacher selects Class 11th or 12th */}
-                  {(parseClassSelection(form.formTeacherClass).baseClass ===
-                    "11th" ||
-                    parseClassSelection(form.formTeacherClass).baseClass ===
-                      "12th") && (
-                    <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
-                      <span className="pl-2 text-xs font-bold text-slate-500">
-                        Stream:
-                      </span>
-                      <div className="grid flex-1 grid-cols-2 gap-1.5">
-                        {HIGHER_SECONDARY_STREAMS.map((stream) => {
-                          const base = parseClassSelection(
-                            form.formTeacherClass
-                          ).baseClass;
-                          const full = formatFullClassName(base, stream);
-                          const active = form.formTeacherClass === full;
-                          return (
-                            <button
-                              key={stream}
-                              type="button"
-                              onClick={() =>
-                                setForm((p) => ({
-                                  ...p,
-                                  formTeacherClass: full,
-                                  selectedClasses: p.selectedClasses.includes(
-                                    full
-                                  )
-                                    ? p.selectedClasses
-                                    : [...p.selectedClasses, full],
-                                }))
-                              }
-                              className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
-                                active
-                                  ? "bg-[#0F2942] text-amber-300 shadow-2xs"
-                                  : "bg-white text-slate-700 hover:bg-slate-100"
-                              }`}
-                            >
-                              {stream}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* 3. Clean Collapsible Multi-Select Dropdown for Classes Taught */}
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Assigned classes (optional · update after timetable)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setClassesDropdownOpen((p) => !p);
-
-                    }}
-                    className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white py-2.5 pr-2.5 pl-3.5 text-left text-sm transition-all ${
-                      classesDropdownOpen
-                        ? "border-[#0F2942] shadow-sm ring-2 ring-[#0F2942]/15"
-                        : "border-slate-300 shadow-2xs hover:border-[#0F2942]/50"
-                    }`}
+                {/* Section 1: Teacher Photograph (Sleek Horizontal Passport Card) */}
+                <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-slate-50/75 p-3.5 sm:gap-4 sm:p-4">
+                  <label
+                    htmlFor="teacher-photo"
+                    className="flex h-20 w-16 shrink-0 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-white shadow-2xs transition hover:border-[#0F2942]"
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-2">
-                      <span
-                        className={`block truncate ${
-                          form.selectedClasses.length === 0
-                            ? "text-xs font-normal text-slate-400"
-                            : "font-semibold text-slate-900"
-                        }`}
-                      >
-                        {form.selectedClasses.length > 0
-                          ? form.selectedClasses.join(", ")
-                          : /principal|accountant|fee|record|office|admin/i.test(
-                              form.roleSummary
-                            )
-                          ? "Optional — Tap if you also teach classes"
-                          : "Tap to Select Classes You Teach"}
+                    {photoLoading ? (
+                      <Loader2 className="h-5 w-5 animate-spin text-[#0F2942]" />
+                    ) : form.photoData ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={form.photoData}
+                        alt="Teacher preview"
+                        className="h-full w-full object-cover object-top"
+                      />
+                    ) : (
+                      <Camera className="h-6 w-6 text-slate-400" />
+                    )}
+                    <input
+                      id="teacher-photo"
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      className="sr-only"
+                    />
+                  </label>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-heading text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                      Teacher Photograph
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+                      Clear passport photo for your official EMPHSS Faculty ID Card.
+                    </p>
+                    <label
+                      htmlFor="teacher-photo"
+                      className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-1.5 text-[11.5px] font-extrabold text-amber-300 shadow-2xs transition hover:bg-[#163B5E]"
+                    >
+                      <Camera className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        {photoLoading
+                          ? "Processing..."
+                          : form.photoData
+                            ? "Change Photo"
+                            : "Upload Photo"}
                       </span>
-                      {form.selectedClasses.length > 0 && (
-                        <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
-                          {form.selectedClasses.length} Selected
-                        </span>
-                      )}
+                    </label>
+                  </div>
+                </div>
+
+                {/* Section 2: Personal & Contact Details */}
+                <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4">
+                  <p className="text-[10.5px] font-extrabold tracking-wider text-slate-400 uppercase">
+                    Personal &amp; Contact Details
+                  </p>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      value={form.fullName}
+                      onChange={(e) =>
+                        setForm((p) => ({
+                          ...p,
+                          fullName: e.target.value,
+                        }))
+                      }
+                      onBlur={() =>
+                        setForm((p) => ({
+                          ...p,
+                          fullName: p.fullName.toUpperCase(),
+                        }))
+                      }
+                      placeholder="Enter full name"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Father&apos;s Name *
+                      </label>
+                      <input
+                        type="text"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={form.fatherName}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            fatherName: e.target.value,
+                          }))
+                        }
+                        onBlur={() =>
+                          setForm((p) => ({
+                            ...p,
+                            fatherName: p.fatherName.toUpperCase(),
+                          }))
+                        }
+                        placeholder="Enter father's name"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                      />
                     </div>
-                    <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all ${
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Mother&apos;s Name *
+                      </label>
+                      <input
+                        type="text"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={form.motherName}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            motherName: e.target.value,
+                          }))
+                        }
+                        onBlur={() =>
+                          setForm((p) => ({
+                            ...p,
+                            motherName: p.motherName.toUpperCase(),
+                          }))
+                        }
+                        placeholder="Enter mother's name"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Address / Village *
+                    </label>
+                    <input
+                      type="text"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      value={form.address}
+                      onChange={(e) =>
+                        setForm((p) => ({
+                          ...p,
+                          address: e.target.value,
+                        }))
+                      }
+                      onBlur={() =>
+                        setForm((p) => ({
+                          ...p,
+                          address: p.address.toUpperCase(),
+                        }))
+                      }
+                      placeholder="e.g. Bawli / village name"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase outline-none placeholder:text-xs placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Mobile Number *
+                      </label>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={form.mobileNumber}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            mobileNumber: e.target.value
+                              .replace(/\D/g, "")
+                              .slice(0, 10),
+                          }))
+                        }
+                        placeholder="10-digit mobile number"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Qualification *
+                      </label>
+                      <input
+                        type="text"
+                        value={form.qualification}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            qualification: e.target.value,
+                          }))
+                        }
+                        placeholder="e.g. M.Sc., B.Ed."
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/15"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 3: Subjects, Classes & Staff Assignment */}
+                <div className="space-y-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/60 p-3.5 sm:p-4">
+                  <p className="text-[10.5px] font-extrabold tracking-wider text-slate-500 uppercase">
+                    Teaching Subjects &amp; Classes
+                  </p>
+
+                  {/* Locked Staff Role & Form Teacher Strip for Non-Admin Teachers */}
+                  {role !== "admin" ? (
+                    <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0F2942]/8 text-[#0F2942]">
+                          <Lock className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold tracking-wide text-slate-400 uppercase">
+                            Staff Role (Admin Only)
+                          </p>
+                          <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                            {form.roleSummary || "Teaching Faculty"}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold tracking-wide text-slate-400 uppercase">
+                            Form Teacher Class
+                          </p>
+                          <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                            {form.formTeacherClass &&
+                            form.formTeacherClass !== "None"
+                              ? `Class ${form.formTeacherClass}`
+                              : "Not Assigned"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          Designation / Staff Role *
+                        </label>
+                        <CustomSelect
+                          ariaLabel="Designation / Staff Role"
+                          value={
+                            STAFF_ROLE_OPTIONS.some(
+                              (r) => r.value === form.roleSummary
+                            )
+                              ? form.roleSummary
+                              : "Teaching Faculty"
+                          }
+                          onChange={(val) =>
+                            setForm((p) => ({ ...p, roleSummary: val }))
+                          }
+                          options={STAFF_ROLE_OPTIONS}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          Form Teacher Of (Optional)
+                        </label>
+                        <CustomSelect
+                          ariaLabel="Form Teacher Of (Optional)"
+                          align="right"
+                          value={
+                            form.formTeacherClass === "None"
+                              ? "None"
+                              : parseClassSelection(form.formTeacherClass)
+                                  .baseClass
+                          }
+                          options={[
+                            {
+                              value: "None",
+                              label: "None (Not a Form Teacher)",
+                            },
+                            ...BASE_CLASS_ORDER.map((cls) => ({
+                              value: cls,
+                              label: `Form Teacher — Class ${cls}`,
+                              badge: hasSectionSplitForClass(
+                                cls,
+                                visibleClasses
+                              )
+                                ? "Sec A / B"
+                                : cls === "11th" || cls === "12th"
+                                  ? "Arts / Medical"
+                                  : undefined,
+                            })),
+                          ]}
+                          onChange={(base) => {
+                            let nextFull = "None";
+                            if (hasSectionSplitForClass(base, visibleClasses)) {
+                              nextFull = formatFullClassName(base, "Section A");
+                            } else if (base === "11th" || base === "12th") {
+                              nextFull = formatFullClassName(base, "Medical");
+                            } else if (base !== "None") {
+                              nextFull = base;
+                            }
+                            setForm((p) => ({
+                              ...p,
+                              formTeacherClass: nextFull,
+                              selectedClasses:
+                                nextFull !== "None" &&
+                                !p.selectedClasses.includes(nextFull)
+                                  ? [...p.selectedClasses, nextFull]
+                                  : p.selectedClasses,
+                            }));
+                          }}
+                        />
+
+                        {hasSectionSplitForClass(
+                          parseClassSelection(form.formTeacherClass).baseClass,
+                          visibleClasses
+                        ) && (
+                          <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5">
+                            <span className="pl-2 text-xs font-bold text-slate-500">
+                              Section:
+                            </span>
+                            <div className="grid flex-1 grid-cols-2 gap-1.5">
+                              {CLASS_SECTIONS.map((sec) => {
+                                const base = parseClassSelection(
+                                  form.formTeacherClass
+                                ).baseClass;
+                                const full = formatFullClassName(base, sec);
+                                const active = form.formTeacherClass === full;
+                                return (
+                                  <button
+                                    key={sec}
+                                    type="button"
+                                    onClick={() =>
+                                      setForm((p) => ({
+                                        ...p,
+                                        formTeacherClass: full,
+                                        selectedClasses:
+                                          p.selectedClasses.includes(full)
+                                            ? p.selectedClasses
+                                            : [...p.selectedClasses, full],
+                                      }))
+                                    }
+                                    className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+                                      active
+                                        ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                                        : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+                                    }`}
+                                  >
+                                    {sec}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {(parseClassSelection(form.formTeacherClass)
+                          .baseClass === "11th" ||
+                          parseClassSelection(form.formTeacherClass)
+                            .baseClass === "12th") && (
+                          <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5">
+                            <span className="pl-2 text-xs font-bold text-slate-500">
+                              Stream:
+                            </span>
+                            <div className="grid flex-1 grid-cols-2 gap-1.5">
+                              {HIGHER_SECONDARY_STREAMS.map((stream) => {
+                                const base = parseClassSelection(
+                                  form.formTeacherClass
+                                ).baseClass;
+                                const full = formatFullClassName(base, stream);
+                                const active = form.formTeacherClass === full;
+                                return (
+                                  <button
+                                    key={stream}
+                                    type="button"
+                                    onClick={() =>
+                                      setForm((p) => ({
+                                        ...p,
+                                        formTeacherClass: full,
+                                        selectedClasses:
+                                          p.selectedClasses.includes(full)
+                                            ? p.selectedClasses
+                                            : [...p.selectedClasses, full],
+                                      }))
+                                    }
+                                    className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+                                      active
+                                        ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                                        : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+                                    }`}
+                                  >
+                                    {stream}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Primary & Secondary Subjects (Clean 2-Dropdown Picker for ALL Teachers & Admin) */}
+                  {(() => {
+                    const list = form.subjects
+                      .split(",")
+                      .map((x) => x.trim().toUpperCase())
+                      .filter(Boolean);
+                    const primarySub = list[0] || "";
+                    const secondarySub = list[1] || "";
+                    const choices = Array.from(
+                      new Set([
+                        ...TEACHER_SUBJECT_OPTIONS.map((s) => s.toUpperCase()),
+                        ...list,
+                      ])
+                    );
+                    const updateSubjects = (p: string, s: string) => {
+                      const next = [p, p ? s : ""].filter(Boolean).join(", ");
+                      setForm((prev) => ({ ...prev, subjects: next }));
+                    };
+                    return (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
+                            <div className="mb-1 flex items-center justify-between">
+                              <span className="text-xs font-bold text-[#0F2942]">
+                                Primary Subject *
+                              </span>
+                              <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-extrabold text-amber-900">
+                                Shown on ID
+                              </span>
+                            </div>
+                            <CustomSelect
+                              ariaLabel="Primary Subject"
+                              value={primarySub}
+                              options={[
+                                { value: "", label: "Select Primary Subject" },
+                                ...choices.map((value) => ({
+                                  value,
+                                  label: value,
+                                })),
+                              ]}
+                              onChange={(v) =>
+                                updateSubjects(
+                                  v,
+                                  v === secondarySub ? "" : secondarySub
+                                )
+                              }
+                            />
+                          </div>
+                          <div>
+                            <div className="mb-1 flex items-center justify-between">
+                              <span className="text-xs font-bold text-slate-700">
+                                Secondary Subject
+                              </span>
+                              <span className="text-[10px] font-semibold text-slate-400">
+                                Optional
+                              </span>
+                            </div>
+                            <CustomSelect
+                              ariaLabel="Secondary Subject"
+                              disabled={!primarySub}
+                              align="right"
+                              value={primarySub ? secondarySub : ""}
+                              options={[
+                                { value: "", label: "None (Only 1 Subject)" },
+                                ...choices
+                                  .filter((s) => s !== primarySub)
+                                  .map((value) => ({
+                                    value,
+                                    label: value,
+                                  })),
+                              ]}
+                              onChange={(v) => updateSubjects(primarySub, v)}
+                            />
+                          </div>
+                        </div>
+                        <p className="text-[11px] leading-snug text-slate-500">
+                          Your <strong>Primary Subject</strong> appears on your official ID Card, and both subjects help plan next session&apos;s Smart Timetable.
+                        </p>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Classes You Can Teach — Clean Multi-Select Dropdown (Dynamic Active Classes Only!) */}
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-[#0F2942]">
+                      Classes You Teach
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setClassesDropdownOpen((p) => !p)}
+                      className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white py-2.5 pr-2.5 pl-3.5 text-left text-sm transition-all ${
                         classesDropdownOpen
-                          ? "rotate-180 bg-[#0F2942] text-amber-400"
-                          : "bg-slate-100 text-slate-500"
+                          ? "border-[#0F2942] shadow-sm ring-2 ring-[#0F2942]/15"
+                          : "border-slate-300 shadow-2xs hover:border-[#0F2942]/50"
                       }`}
                     >
-                      <ChevronDown className="h-3.5 w-3.5 stroke-[2.5]" />
-                    </span>
-                  </button>
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <span
+                          className={`block truncate ${
+                            form.selectedClasses.length === 0
+                              ? "text-xs font-normal text-slate-400"
+                              : "text-xs font-bold text-[#0F2942] sm:text-sm"
+                          }`}
+                        >
+                          {form.selectedClasses.length > 0
+                            ? form.selectedClasses.join(", ")
+                            : /principal|accountant|fee|record|office|admin/i.test(
+                                  form.roleSummary
+                                )
+                              ? "Optional — Tap if you also teach classes"
+                              : "Tap to select the classes you teach"}
+                        </span>
+                        {form.selectedClasses.length > 0 && (
+                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                            {form.selectedClasses.length} Selected
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all ${
+                          classesDropdownOpen
+                            ? "rotate-180 bg-[#0F2942] text-amber-400"
+                            : "bg-slate-100 text-slate-500"
+                        }`}
+                      >
+                        <ChevronDown className="h-3.5 w-3.5 stroke-[2.5]" />
+                      </span>
+                    </button>
 
-                  {classesDropdownOpen && (
-                    <div className="mt-2 rounded-2xl border border-slate-200 bg-slate-50/90 p-3 shadow-sm">
-                      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                        {CLASS_ORDER.map((cls) => {
-                          const selected = form.selectedClasses.includes(cls);
-                          return (
-                            <button
-                              key={cls}
-                              type="button"
-                              onClick={() => toggleClass(cls)}
-                              className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition-all ${
-                                selected
-                                  ? "border-[#0F2942] bg-[#0F2942] text-white shadow-2xs"
-                                  : "border-slate-200 bg-white text-slate-700 hover:border-[#0F2942]/40"
-                              }`}
-                            >
-                              <span className="truncate">{cls}</span>
-                              {selected && (
-                                <Check className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                              )}
-                            </button>
-                          );
-                        })}
+                    {classesDropdownOpen && (
+                      <div className="mt-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                          {visibleClasses.map((cls) => {
+                            const selected = form.selectedClasses.includes(cls);
+                            return (
+                              <button
+                                key={cls}
+                                type="button"
+                                onClick={() => toggleClass(cls)}
+                                className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition-all ${
+                                  selected
+                                    ? "border-[#0F2942] bg-[#0F2942] text-white shadow-2xs"
+                                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0F2942]/40"
+                                }`}
+                              >
+                                <span className="truncate">{cls}</span>
+                                {selected && (
+                                  <Check className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((p) => ({ ...p, selectedClasses: [] }))
+                            }
+                            className="text-[11px] font-semibold text-slate-500 hover:text-rose-600"
+                          >
+                            Clear All
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setClassesDropdownOpen(false)}
+                            className="rounded-lg bg-[#0F2942] px-3 py-1 text-xs font-bold text-amber-300"
+                          >
+                            Done
+                          </button>
+                        </div>
                       </div>
-                      <div className="mt-2.5 flex items-center justify-between border-t border-slate-200/80 pt-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setForm((p) => ({ ...p, selectedClasses: [] }))
-                          }
-                          className="text-[11px] font-semibold text-slate-500 hover:text-rose-600"
-                        >
-                          Clear All
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setClassesDropdownOpen(false)}
-                          className="rounded-lg bg-[#0F2942] px-3 py-1 text-xs font-bold text-amber-300"
-                        >
-                          Done
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
 
-                </>}
-                {(role === "admin" || !editingId) && <div className="grid gap-3 sm:grid-cols-2">
-                  {["Primary subject","Secondary subject"].map((label,i)=>{
-                    const list=form.subjects.split(",").map(x=>x.trim().toUpperCase());
-                    const choices=[...new Set([...TEACHER_SUBJECT_SUGGESTIONS.map(s=>s.toUpperCase()),...list.filter(Boolean)])];
-                    return <div key={label}><div className="mb-1 text-xs font-bold">{label}</div>
-                    <CustomSelect ariaLabel={label} value={list[i]||""}
-                      options={[{value:"",label:i?"No secondary subject":"Select primary subject"},...choices.filter(s=>s!==list[1-i]).map(value=>({value,label:value}))]}
-                      onChange={v=>{if(i&&!list[0])return; list[i]=v;setForm(prev=>({...prev,subjects:list.slice(0,2).filter(Boolean).join(", ")}))}}/>
-                    </div>
-                  })}
-                  <p className="text-xs text-slate-600 sm:col-span-2">
-                    Your <strong>Primary Subject</strong> appears officially on your VIP Faculty ID Card (e.g., <em>Computer Science Teacher</em>). {enabled(schoolSession)?"Confirm your classes in My teaching subjects on Home.":"The secondary subject helps with timetable planning."}
-                  </p>
-                </div>}
                 <TeachingFields key={editingId || "new"} id={editingId} classes={form.selectedClasses} onChange={setMapping}/>
                 {!editingId && hasPendingPin ? (
                   <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
@@ -5342,7 +5372,7 @@ export function TeacherPortalClient({
                   value={awardClass ?? ""}
                   onChange={setSelectedAwardClass}
                   size="sm"
-                  options={CLASS_ORDER.map((cls) => ({ value: cls, label: cls }))}
+                  options={visibleClasses.map((cls) => ({ value: cls, label: cls }))}
                 />
                 <span className="ml-auto shrink-0 text-xs font-semibold text-slate-600">View only</span>
               </div>
@@ -6108,12 +6138,9 @@ export function TeacherPortalClient({
                   }`}
                 />
                 <span className="truncate">More</span>
-                {((isPrincipalProfile && pendingLeavesCount > 0) ||
-                  (!isPrincipalProfile && pendingForMyClass.length > 0)) && (
+                {isPrincipalProfile && pendingLeavesCount > 0 && (
                   <span className="absolute top-0.5 right-2 rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
-                    {isPrincipalProfile
-                      ? pendingLeavesCount
-                      : pendingForMyClass.length}
+                    {pendingLeavesCount}
                   </span>
                 )}
               </button>
@@ -6134,5 +6161,6 @@ export function TeacherPortalClient({
         />
       )}
     </div>
+    </ActiveClassesProvider>
   );
 }

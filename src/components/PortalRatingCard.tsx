@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Sparkles, Star } from "lucide-react";
-import { CLASS_ORDER } from "@/lib/constants";
+import { getVisibleClassOptions } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 
 const STAR_LABELS: Record<number, string> = {
@@ -33,7 +33,7 @@ const TEACHER_ROLE_OPTIONS = [
 
 const STUDENT_CLASS_OPTIONS = [
   { value: "", label: "Select Your Class (optional)" },
-  ...CLASS_ORDER.map((c) => ({
+  ...getVisibleClassOptions().map((c) => ({
     value: c,
     label:
       c === "Nursery" || c === "LKG" || c.startsWith("UKG")

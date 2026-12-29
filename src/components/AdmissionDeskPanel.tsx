@@ -32,6 +32,7 @@ import {
   GENDER_OPTIONS,
   TRANSPORT_ROUTES,
 } from "@/lib/constants";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 
 export interface AdmissionDeskStudentOption {
   id: string;
@@ -127,6 +128,9 @@ export function AdmissionDeskPanel({
   onAdmissionCompleted: () => Promise<void> | void;
 }) {
   const [mode, setMode] = useState<"new" | "readmission">("new");
+  const visibleClasses = useVisibleClassOptions(
+    students.map((s) => s.currentClass)
+  );
   const attempt=useRef({signature:"",key:""});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -606,7 +610,7 @@ export function AdmissionDeskPanel({
                     onChange={setCurrentClass}
                     options={[
                       { value: "", label: "Select Class" },
-                      ...CLASS_ORDER.map((c) => ({
+                      ...visibleClasses.map((c) => ({
                         value: c,
                         label:
                           c === "Nursery" || c === "LKG" || c.startsWith("UKG")

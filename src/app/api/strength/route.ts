@@ -5,6 +5,7 @@ import {
   CLASS_ORDER,
   PASSED_OUT_STATUS,
   getAdmissionSessionForDate,
+  getVisibleClassOptions,
 } from "@/lib/constants";
 import { getCachedPublicSettings } from "@/lib/public-settings";
 import {
@@ -333,7 +334,10 @@ export async function GET(request: Request) {
       pendingReAdmission: number;
     }
   >();
-  for (const cls of CLASS_ORDER) {
+  const visibleClassList = getVisibleClassOptions(
+    activeStudents.map((s) => s.currentClass)
+  );
+  for (const cls of visibleClassList) {
     classMap.set(cls, {
       active: 0,
       van: 0,
@@ -483,7 +487,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const classBreakdown = CLASS_ORDER.map((cls) => {
+  const classBreakdown = visibleClassList.map((cls) => {
     const stats = classMap.get(cls) || {
       active: 0,
       van: 0,

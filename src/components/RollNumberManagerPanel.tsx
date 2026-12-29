@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { CLASS_ORDER } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 
 interface RollStudent {
   id: string;
@@ -66,6 +67,7 @@ export function RollNumberManagerPanel({
     CLASS_ORDER[0];
 
   const [selectedClass, setSelectedClass] = useState<string>(initialCls);
+  const visibleClasses = useVisibleClassOptions();
   const [hasPickedInitialClass, setHasPickedInitialClass] = useState(
     Boolean(fixedClass || initialClass)
   );
@@ -173,13 +175,13 @@ export function RollNumberManagerPanel({
   }, [fixedClass, selectedClass, hasPickedInitialClass, fetchClassData]);
 
   const classOptionsList = useMemo(() => {
-    if (!isTeacherMode) return [...CLASS_ORDER];
+    if (!isTeacherMode) return visibleClasses;
     const source =
       propAllowedClasses && propAllowedClasses.length > 0
         ? propAllowedClasses
         : serverAllowedClasses;
     return source.length > 0 ? source : [selectedClass];
-  }, [isTeacherMode, propAllowedClasses, serverAllowedClasses, selectedClass]);
+  }, [isTeacherMode, visibleClasses, propAllowedClasses, serverAllowedClasses, selectedClass]);
 
   const showClassDropdown = !fixedClass && classOptionsList.length > 1;
 

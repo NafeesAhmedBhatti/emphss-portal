@@ -12,9 +12,32 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
 import { isMediaReference, storeImageInR2 } from "@/lib/r2-storage";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
+import { BASE_CLASS_ORDER, CLASS_ORDER } from "@/lib/constants";
 
 function cleanText(val: unknown): string {
   return typeof val === "string" ? val.trim().replace(/\s+/g, " ") : "";
+}
+
+const VALID_CLASS_SET = new Set<string>([...CLASS_ORDER, ...BASE_CLASS_ORDER]);
+
+function sanitizeTeacherClasses(raw: string, isNonTeaching: boolean): string {
+  const parts = raw
+    .split(",")
+    .map((c) => c.trim())
+    .filter((c) => VALID_CLASS_SET.has(c));
+  const unique = Array.from(new Set(parts));
+  if (unique.length > 0) return unique.join(", ");
+  if (isNonTeaching) return raw.trim() || "School Office & Administration";
+  return "Awaiting timetable";
+}
+
+function sanitizeTeacherSubjects(raw: string, maxCount: number): string {
+  const parts = raw
+    .split(",")
+    .map((s) => s.trim().replace(/\s+/g, " ").toUpperCase())
+    .filter((s) => s.length >= 2 && s.length <= 60);
+  const unique = Array.from(new Set(parts)).slice(0, maxCount);
+  return unique.join(", ");
 }
 
 const SAFE_TEACHER_SELECT = {
@@ -64,19 +87,18 @@ export async function PATCH(
         return privateJson({ error: "Only the school admin can change staff roles." }, { status: 403 });
       }
       const assigned = authz.teacher;
-      const sameList = (a: unknown, b: string) => {
-        const normalize = (v: string) => v.split(",").map(x => x.trim().toUpperCase()).filter(Boolean).sort().join(",");
-        return normalize(cleanText(a)) === normalize(b);
-      };
-      if ((body.classesTaught !== undefined && !sameList(body.classesTaught, assigned.classesTaught)) ||
-          (body.formTeacherClass !== undefined && (cleanText(body.formTeacherClass) || "None") !== (assigned.formTeacherClass || "None")) ||
-          (body.subjects !== undefined && !sameList(body.subjects, assigned.subjects))) {
-        return privateJson({ error: "Ask admin to change assigned classes and subjects. Timetable preferences are separate." }, { status: 403 });
+      if (
+        body.formTeacherClass !== undefined &&
+        (cleanText(body.formTeacherClass) || "None") !==
+          (assigned.formTeacherClass || "None")
+      ) {
+        return privateJson(
+          { error: "Only the school admin can assign Form Teacher classes." },
+          { status: 403 }
+        );
       }
       body.roleSummary = assigned.roleSummary;
-      body.classesTaught = assigned.classesTaught;
       body.formTeacherClass = assigned.formTeacherClass;
-      body.subjects = assigned.subjects;
     }
 
     // Admin-only action: 1-tap quick update of a teacher's profile photo
@@ -175,17 +197,31 @@ export async function PATCH(
 
     const rawClassesTaught = cleanText(body.classesTaught);
     const classesTaught =
-      rawClassesTaught ||
-      (isNonTeachingOrAdminRole
-        ? /principal/i.test(roleSummary)
-          ? "All Wings (Nursery – 12th)"
-          : "School Office & Administration"
-        : "");
+      session.role === "admin"
+        ? rawClassesTaught ||
+          (isNonTeachingOrAdminRole
+            ? /principal/i.test(roleSummary)
+              ? "All Wings (Nursery – 12th)"
+              : "School Office & Administration"
+            : "Awaiting timetable")
+        : sanitizeTeacherClasses(
+            rawClassesTaught ||
+              (isNonTeachingOrAdminRole
+                ? /principal/i.test(roleSummary)
+                  ? "All Wings (Nursery – 12th)"
+                  : "School Office & Administration"
+                : ""),
+            isNonTeachingOrAdminRole
+          );
 
     const rawSubjects = cleanText(body.subjects).toUpperCase();
     const subjects =
-      rawSubjects ||
-      (isNonTeachingOrAdminRole ? roleSummary.toUpperCase() : "");
+      session.role === "admin"
+        ? rawSubjects || (isNonTeachingOrAdminRole ? roleSummary.toUpperCase() : "")
+        : sanitizeTeacherSubjects(
+            rawSubjects || (isNonTeachingOrAdminRole ? roleSummary.toUpperCase() : ""),
+            2
+          );
 
     if (
       !fullName ||
@@ -230,11 +266,10 @@ export async function PATCH(
       ...(session.role === "admin" ? { roleSummary } : {}),
     };
 
-    // Never overwrite a concurrent admin assignment with stale profile data.
+    // Staff Role & Form Teacher assignment remain strictly Admin-only.
     if (session.role !== "admin") {
-      delete data.classesTaught;
       delete data.formTeacherClass;
-      delete data.subjects;
+      delete data.roleSummary;
     }
     if (session.role === "admin" && typeof body.isActive === "boolean") {
       data.isActive = body.isActive;

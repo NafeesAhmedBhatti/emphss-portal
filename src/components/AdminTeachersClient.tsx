@@ -28,7 +28,8 @@ import {
 import type { TeacherRecord } from "@/components/TeacherPortalClient";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { CustomSelect } from "@/components/CustomSelect";
-import { CLASS_ORDER } from "@/lib/constants";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
+import { TEACHER_SUBJECT_OPTIONS } from "@/lib/constants";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
 
 const TeacherPerformanceDashboard = dynamic(
@@ -104,9 +105,11 @@ export function AdminTeachersClient({
   );
   const [savingEdit, setSavingEdit] = useState(false);
   const [editPhotoBusy, setEditPhotoBusy] = useState(false);
+  const [editClassesOpen, setEditClassesOpen] = useState(false);
   const [photoUploadingId, setPhotoUploadingId] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [editError, setEditError] = useState("");
+  const visibleClasses = useVisibleClassOptions();
 
   async function handleQuickTeacherPhoto(teacher: TeacherRecord, file: File) {
     setPhotoUploadingId(teacher.id);
@@ -594,6 +597,7 @@ export function AdminTeachersClient({
                       type="button"
                       onClick={() => {
                         setEditingTeacher({ ...t });
+                        setEditClassesOpen(false);
                         setEditError("");
                       }}
                       className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 text-xs font-bold whitespace-nowrap text-[#0F2942] hover:bg-slate-100"
@@ -852,7 +856,17 @@ export function AdminTeachersClient({
                     align="right"
                     options={[
                       { value: "None", label: "Not a Form Teacher" },
-                      ...CLASS_ORDER.map((c) => ({
+                      ...(editingTeacher.formTeacherClass &&
+                      editingTeacher.formTeacherClass !== "None" &&
+                      !visibleClasses.includes(editingTeacher.formTeacherClass)
+                        ? [
+                            {
+                              value: editingTeacher.formTeacherClass,
+                              label: `Class ${editingTeacher.formTeacherClass}`,
+                            },
+                          ]
+                        : []),
+                      ...visibleClasses.map((c) => ({
                         value: c,
                         label:
                           c === "Nursery" || c === "LKG" || c.startsWith("UKG")
@@ -986,49 +1000,205 @@ export function AdminTeachersClient({
                 />
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Subjects / Department *
-                </label>
-                <input
-                  type="text"
-                  required
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={editingTeacher.subjects}
-                  onChange={(e) =>
-                    setEditingTeacher({
-                      ...editingTeacher,
-                      subjects: e.target.value,
-                    })
-                  }
-                  onBlur={() =>
-                    setEditingTeacher({
-                      ...editingTeacher,
-                      subjects: editingTeacher.subjects.toUpperCase(),
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 uppercase outline-none focus:border-[#0F2942]"
-                />
-              </div>
+              {/* Primary & Secondary Subject Selectors */}
+              {(() => {
+                const isOfficeRole = /principal|accountant|fee|record|office|admin/i.test(
+                  editingTeacher.roleSummary || ""
+                );
+                const parsedSubjects = (editingTeacher.subjects || "")
+                  .split(",")
+                  .map((s) => s.trim().toUpperCase())
+                  .filter(Boolean);
+                const primarySub = parsedSubjects[0] || "";
+                const secondarySub = parsedSubjects[1] || "";
+                const subjectChoices = Array.from(
+                  new Set([
+                    ...TEACHER_SUBJECT_OPTIONS.map((s) => s.toUpperCase()),
+                    ...parsedSubjects,
+                  ])
+                );
+                const updateSubjects = (nextPrimary: string, nextSecondary: string) => {
+                  const list = [nextPrimary, nextPrimary ? nextSecondary : ""]
+                    .map((s) => s.trim().toUpperCase())
+                    .filter(Boolean);
+                  setEditingTeacher({
+                    ...editingTeacher,
+                    subjects: list.join(", "),
+                  });
+                };
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Classes Taught / Wing *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editingTeacher.classesTaught}
-                  onChange={(e) =>
-                    setEditingTeacher({
-                      ...editingTeacher,
-                      classesTaught: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-[#0F2942]"
-                />
-              </div>
+                const selectedClassList = (editingTeacher.classesTaught || "")
+                  .replace(/Awaiting timetable/gi, "")
+                  .split(",")
+                  .map((c) => c.trim())
+                  .filter((c) => visibleClasses.includes(c));
+
+                const toggleAdminClass = (cls: string) => {
+                  const next = selectedClassList.includes(cls)
+                    ? selectedClassList.filter((c) => c !== cls)
+                    : [...selectedClassList, cls];
+                  setEditingTeacher({
+                    ...editingTeacher,
+                    classesTaught:
+                      next.length > 0
+                        ? next.join(", ")
+                        : isOfficeRole
+                          ? /principal/i.test(editingTeacher.roleSummary || "")
+                            ? "All Wings (Nursery – 12th)"
+                            : "School Office & Administration"
+                          : "Awaiting timetable",
+                  });
+                };
+
+                return (
+                  <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-[#0F2942]">
+                          Primary Subject {!isOfficeRole && "*"}
+                        </label>
+                        <CustomSelect
+                          ariaLabel="Primary Subject"
+                          value={primarySub}
+                          onChange={(val) =>
+                            updateSubjects(
+                              val,
+                              val === secondarySub ? "" : secondarySub
+                            )
+                          }
+                          options={[
+                            {
+                              value: "",
+                              label: isOfficeRole
+                                ? "Optional (Office / Leadership)"
+                                : "Select Primary Subject",
+                            },
+                            ...subjectChoices.map((s) => ({
+                              value: s,
+                              label: s,
+                            })),
+                          ]}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-slate-700">
+                          Secondary Subject (Optional)
+                        </label>
+                        <CustomSelect
+                          ariaLabel="Secondary Subject"
+                          disabled={!primarySub}
+                          value={primarySub ? secondarySub : ""}
+                          align="right"
+                          onChange={(val) => updateSubjects(primarySub, val)}
+                          options={[
+                            { value: "", label: "None (Only 1 Subject)" },
+                            ...subjectChoices
+                              .filter((s) => s !== primarySub)
+                              .map((s) => ({
+                                value: s,
+                                label: s,
+                              })),
+                          ]}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-bold text-[#0F2942]">
+                        Classes Taught
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setEditClassesOpen((p) => !p)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white px-3.5 py-2.5 text-left text-xs transition-all ${
+                          editClassesOpen
+                            ? "border-[#0F2942] ring-2 ring-[#0F2942]/15"
+                            : "border-slate-300 hover:border-[#0F2942]/50"
+                        }`}
+                      >
+                        <span
+                          className={`truncate ${
+                            selectedClassList.length > 0
+                              ? "font-bold text-[#0F2942]"
+                              : "font-medium text-slate-400"
+                          }`}
+                        >
+                          {selectedClassList.length > 0
+                            ? selectedClassList.join(", ")
+                            : editingTeacher.classesTaught ||
+                              "Tap to select classes taught"}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          {selectedClassList.length > 0 && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                              {selectedClassList.length}
+                            </span>
+                          )}
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 text-slate-500 transition-transform ${
+                              editClassesOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </span>
+                      </button>
+
+                      {editClassesOpen && (
+                        <div className="mt-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm">
+                          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                            {visibleClasses.map((cls) => {
+                              const picked = selectedClassList.includes(cls);
+                              return (
+                                <button
+                                  key={cls}
+                                  type="button"
+                                  onClick={() => toggleAdminClass(cls)}
+                                  className={`flex items-center justify-between rounded-xl border px-2.5 py-1.5 text-left text-[11.5px] font-bold transition ${
+                                    picked
+                                      ? "border-[#0F2942] bg-[#0F2942] text-white"
+                                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0F2942]/40"
+                                  }`}
+                                >
+                                  <span className="truncate">{cls}</span>
+                                  {picked && (
+                                    <Check className="h-3 w-3 shrink-0 text-amber-300" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingTeacher({
+                                  ...editingTeacher,
+                                  classesTaught: isOfficeRole
+                                    ? /principal/i.test(
+                                        editingTeacher.roleSummary || ""
+                                      )
+                                      ? "All Wings (Nursery – 12th)"
+                                      : "School Office & Administration"
+                                    : "Awaiting timetable",
+                                })
+                              }
+                              className="text-[11px] font-bold text-slate-500 hover:text-rose-600"
+                            >
+                              Clear All
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditClassesOpen(false)}
+                              className="rounded-lg bg-[#0F2942] px-3 py-1 text-[11px] font-bold text-amber-300"
+                            >
+                              Done
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
                 <span className="font-bold text-slate-700">

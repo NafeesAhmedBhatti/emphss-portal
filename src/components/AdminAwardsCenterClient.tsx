@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 import { TeacherDisciplineDesk } from "@/components/TeacherDisciplineDesk";
 import { CLASS_ORDER } from "@/lib/constants";
 import type {
@@ -242,6 +243,7 @@ export function AdminAwardsCenterClient({
 }: {
   readOnly?: boolean; teacherFirst?: boolean;
 }) {
+  const visibleClasses = useVisibleClassOptions();
   const [teachers, setTeachers] = useState(teacherFirst);
   const [activeTab, setActiveTab] = useState<
     "voting" | "leaderboard" | "rate" | "quiz"
@@ -1667,7 +1669,7 @@ export function AdminAwardsCenterClient({
                 onChange={setAdminRateClass}
                 size="sm"
                 align="right"
-                options={CLASS_ORDER.map((c) => ({
+                options={visibleClasses.map((c) => ({
                   value: c,
                   label:
                     c === "Nursery" || c === "LKG" || c.startsWith("UKG")

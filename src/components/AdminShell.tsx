@@ -33,6 +33,7 @@ import {
 import { DeveloperProfileContent } from "@/components/DeveloperProfileContent";
 import { NotificationBellButton } from "@/components/NotificationCenter";
 import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
+import { ActiveClassesProvider } from "@/components/ActiveClassesContext";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", shortLabel: "Home", icon: LayoutDashboard },
@@ -108,9 +109,11 @@ const MOBILE_BOTTOM_TABS = [
 export function AdminShell({
   children,
   currentSession,
+  activeClasses = [],
 }: {
   children: React.ReactNode;
   currentSession?: string;
+  activeClasses?: string[];
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -252,6 +255,7 @@ export function AdminShell({
   }
 
   return (
+    <ActiveClassesProvider activeClasses={activeClasses}>
     <div className="min-h-screen bg-[#F8FAFC]">
       {/* Outside-tap overlay to close mobile menu when tapping anywhere below */}
       {mobileMenuOpen && (
@@ -729,5 +733,6 @@ export function AdminShell({
         </div>
       </nav>
     </div>
+    </ActiveClassesProvider>
   );
 }

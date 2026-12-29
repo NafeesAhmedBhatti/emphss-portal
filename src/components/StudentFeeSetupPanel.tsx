@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { CLASS_ORDER } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 import type { EffectiveFeeSummary } from "@/lib/fee-setup";
 
 interface FeeHistoryItem {
@@ -47,6 +48,7 @@ function formatRupees(amount: number): string {
 
 export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:{initialSession:string;selectedYear?:string;onYearChange?:(year:string)=>void}) {
   const FEE_SESSION_OPTIONS=feeChoices(initialSession);
+  const visibleClasses = useVisibleClassOptions();
   const [selectedClass, setSelectedClass] = useState<string>(CLASS_ORDER[0]);
   const [selectedSession, setSelectedSession] = useState(selectedYear||initialSession);
   const [chosenMonth,chooseMonth]=useState("");
@@ -295,7 +297,7 @@ export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:
                   setSelectedStudentId("");
                 }}
                 size="sm"
-                options={CLASS_ORDER.map((c) => ({
+                options={visibleClasses.map((c) => ({
                   value: c,
                   label: `Class ${c}`,
                 }))}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Award, BarChart3, ClipboardList, Crown, Trophy } from "lucide-react";
 import { CLASS_ORDER } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 import { AwardRollClient } from "@/components/AwardRollClient";
 import { ClassMarksCardsPanel } from "@/components/ClassMarksCardsPanel";
 import { HallOfFameClient } from "@/components/HallOfFameClient";
@@ -35,6 +36,11 @@ export function AdminAwardRollsClient({
     | "hall-of-fame";
 }) {
   const [selectedClass, setSelectedClass] = useState(initialClass);
+  const visibleClasses = useVisibleClassOptions(
+    Object.entries(classStudentCounts)
+      .filter(([, count]) => count > 0)
+      .map(([cls]) => cls)
+  );
   const [viewMode, setViewMode] = useState<
     "award-roll" | "weekly-tests" | "marks-cards" | "board-results" | "hall-of-fame"
   >(initialView);
@@ -133,7 +139,7 @@ export function AdminAwardRollsClient({
                   onChange={setSelectedClass}
                   size="sm"
                   align="right"
-                  options={CLASS_ORDER.map((cls) => {
+                  options={visibleClasses.map((cls) => {
                     const count = classStudentCounts[cls] ?? 0;
                     return {
                       value: cls,

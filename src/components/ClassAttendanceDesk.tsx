@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import { EmphssDatePicker } from "@/components/EmphssDatePicker";
-import { CLASS_ORDER, formatDateDMY } from "@/lib/constants";
+import { formatDateDMY } from "@/lib/constants";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 import type { AttendanceStatus } from "@/lib/attendance";
 
 interface RollCallStudent {
@@ -128,6 +129,7 @@ export function ClassAttendanceDesk({
 }) {
   const todayIst = useMemo(() => getTodayIstLocal(), []);
   const yesterdayIst = useMemo(() => getYesterdayIstLocal(), []);
+  const visibleClasses = useVisibleClassOptions();
 
   const [subTab, setSubTab] = useState<"roll-call" | "register">("roll-call");
   const [selectedClass, setSelectedClass] = useState<string>(
@@ -529,7 +531,7 @@ export function ClassAttendanceDesk({
                 size="sm"
                 align="right"
                 ariaLabel="Select Class"
-                options={CLASS_ORDER.map((c) => ({
+                options={visibleClasses.map((c) => ({
                   value: c,
                   label: `Class ${c}`,
                 }))}

@@ -29,7 +29,7 @@ export default async function TeacherDashboardPage({
   const formClass = verifiedTeacher?.formTeacherClass;
   const canApprove = isAdminSession || (formClass && formClass !== "None");
 
-  const [teachers, rawActiveStudents, pendingStudents] = await Promise.all([
+  const [teachers, rawActiveStudents, pendingStudents, activeClassRows] = await Promise.all([
     prisma.teacher.findMany({
       where: { isActive: true },
       orderBy: { createdAt: "desc" },
@@ -94,7 +94,15 @@ export default async function TeacherDashboardPage({
           },
         })
       : Promise.resolve([]),
+    prisma.student.findMany({
+      where: { status: "Active" },
+      distinct: ["currentClass"],
+      select: { currentClass: true },
+    }),
   ]);
+  const schoolActiveClasses = activeClassRows
+    .map((r) => r.currentClass)
+    .filter(Boolean);
 
   // Photos now live in Cloudflare R2: keep the small media URL so search and
   // directory cards can show the student's photo. Legacy base64 values are
@@ -151,6 +159,7 @@ export default async function TeacherDashboardPage({
       initialTeachers={serializedTeachers}
       students={activeStudents}
       initialPendingStudents={pendingStudents}
+      activeClasses={schoolActiveClasses}
       role={session.role}
       initialVerifiedTeacherId={
         adminRequestedTeacherId || verifiedTeacher?.id || ""

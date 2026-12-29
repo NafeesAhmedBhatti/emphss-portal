@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   CLASS_ORDER,
+  getVisibleClassOptions,
   getNextClass,
   nextAcademicSession,
   PASSED_OUT_STATUS,
@@ -100,8 +101,13 @@ export function AdminPromotionClient({
     return map;
   }, [students]);
 
+  const visibleClasses = useMemo(
+    () => getVisibleClassOptions(students.map((s) => s.currentClass)),
+    [students]
+  );
+
   const fromClassOptions = useMemo(() => {
-    const nonTwelfth = CLASS_ORDER.filter((c) => !c.startsWith("12th")).map((c) => ({
+    const nonTwelfth = visibleClasses.filter((c) => !c.startsWith("12th")).map((c) => ({
       value: c,
       label:
         c === "Nursery" || c === "LKG" || c.startsWith("UKG")
@@ -118,7 +124,7 @@ export function AdminPromotionClient({
         badge: `${total12th} Stu`,
       },
     ];
-  }, [classCounts]);
+  }, [classCounts, visibleClasses]);
 
   const initialPopulatedClass = useMemo(() => {
     const nonTwelfth = CLASS_ORDER.filter((c) => !c.startsWith("12th")).find(
@@ -395,8 +401,12 @@ export function AdminPromotionClient({
       fromClass === ALL_12TH_CLASS
         ? PASSED_OUT_STATUS
         : getNextClass(fromClass);
+    const targetList = getVisibleClassOptions([
+      ...students.map((s) => s.currentClass),
+      ...(suggested && suggested !== PASSED_OUT_STATUS ? [suggested] : []),
+    ]);
     return [
-      ...CLASS_ORDER.map((c) => ({
+      ...targetList.map((c) => ({
         value: c,
         label:
           c === "Nursery" || c === "LKG" || c.startsWith("UKG")
@@ -410,7 +420,7 @@ export function AdminPromotionClient({
         badge: suggested === PASSED_OUT_STATUS ? "Next" : "12th Exit",
       },
     ];
-  }, [fromClass]);
+  }, [fromClass, students]);
 
   return (
     <div className="space-y-4">

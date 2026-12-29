@@ -14,6 +14,9 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
 import { storeImageInR2 } from "@/lib/r2-storage";
 import { getAuthorizedTeacher } from "@/lib/teacher-authz";
+import { BASE_CLASS_ORDER, CLASS_ORDER } from "@/lib/constants";
+
+const VALID_CLASS_SET = new Set<string>([...CLASS_ORDER, ...BASE_CLASS_ORDER]);
 
 function cleanText(val: unknown): string {
   return typeof val === "string" ? val.trim().replace(/\s+/g, " ") : "";
@@ -317,7 +320,20 @@ export async function POST(request: Request) {
               address,
               mobileNumber,
               qualification,
-              classesTaught: session.role === "admin" ? classesTaught : "Awaiting timetable",
+              classesTaught:
+                session.role === "admin"
+                  ? classesTaught
+                  : (() => {
+                      const valid = Array.from(
+                        new Set(
+                          classesTaught
+                            .split(",")
+                            .map((c) => c.trim())
+                            .filter((c) => VALID_CLASS_SET.has(c))
+                        )
+                      );
+                      return valid.length > 0 ? valid.join(", ") : "Awaiting timetable";
+                    })(),
               formTeacherClass:
                 session.role === "admin" && formTeacherClass && formTeacherClass !== "None"
                   ? formTeacherClass

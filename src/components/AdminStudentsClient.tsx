@@ -33,6 +33,7 @@ import { StudentProgressModal } from "@/components/StudentProgressGraph";
 import { StudentCertificateModal } from "@/components/StudentCertificateModal";
 import { AdminStudent360Drawer } from "@/components/AdminStudent360Drawer";
 import { CustomSelect } from "@/components/CustomSelect";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 import { compressStudentPhotoFile } from "@/lib/compress-photo";
 import { DobPicker } from "@/components/DobPicker";
 
@@ -72,6 +73,14 @@ export function AdminStudentsClient({
 }) {
   const router = useRouter();
   const [students, setStudents] = useState<StudentRecord[]>(initialStudents);
+  const rosterClasses = useMemo(
+    () =>
+      students
+        .filter((s) => s.status === "Active")
+        .map((s) => s.currentClass),
+    [students]
+  );
+  const visibleClasses = useVisibleClassOptions(rosterClasses);
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState(initialClassFilter);
   const [transportFilter, setTransportFilter] = useState(initialTransportFilter);
@@ -460,7 +469,7 @@ export function AdminStudentsClient({
             size="sm"
             options={[
               { value: "All", label: "All Classes" },
-              ...CLASS_ORDER.map((cls) => ({
+              ...visibleClasses.map((cls) => ({
                 value: cls,
                 label:
                   cls === "Nursery" || cls === "LKG" || cls.startsWith("UKG")
@@ -1158,7 +1167,17 @@ export function AdminStudentsClient({
                       setEditing({ ...editing, currentClass: val })
                     }
                     options={[
-                      ...CLASS_ORDER.map((c) => ({ value: c, label: c })),
+                      ...(editing.currentClass &&
+                      editing.currentClass !== PASSED_OUT_STATUS &&
+                      !visibleClasses.includes(editing.currentClass)
+                        ? [
+                            {
+                              value: editing.currentClass,
+                              label: editing.currentClass,
+                            },
+                          ]
+                        : []),
+                      ...visibleClasses.map((c) => ({ value: c, label: c })),
                       { value: PASSED_OUT_STATUS, label: "Passed Out" },
                     ]}
                   />

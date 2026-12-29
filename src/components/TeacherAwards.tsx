@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import { CLASS_ORDER, getSubjectsForClass } from "@/lib/constants";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 import {
   wings,
   fieldKey,
@@ -816,7 +817,8 @@ export function TeachingFields({
       active = false;
     };
   }, [id, onChange]);
-  const list = CLASS_ORDER.filter(
+  const visibleClasses = useVisibleClassOptions(classes);
+  const list = visibleClasses.filter(
     (c) => classes.includes(c) || classes.includes(c.split(" (")[0]),
   );
   if (!list.length) return null;

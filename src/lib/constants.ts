@@ -58,6 +58,108 @@ export const HIGHER_SECONDARY_STREAMS = [
 ] as const;
 export type HigherSecondaryStream = (typeof HIGHER_SECONDARY_STREAMS)[number];
 
+/**
+ * Shared canonical subject options for Primary & Secondary Teacher Subject pickers
+ * across both Teacher Edit Profile and Admin Edit Teacher Profile.
+ */
+export const TEACHER_SUBJECT_OPTIONS = [
+  "English",
+  "Math",
+  "Science",
+  "SST",
+  "Urdu",
+  "Hindi",
+  "Arabic",
+  "Computer Science",
+  "Computer",
+  "Physical Education",
+  "Physics",
+  "Chemistry",
+  "Biology",
+  "Botany",
+  "Zoology",
+  "Political Science",
+  "Geography",
+  "History",
+  "Economics",
+  "Education",
+  "EVS",
+  "GK",
+  "Kashmiri",
+  "Islamic Studies",
+  "IP (Information Practice)",
+] as const;
+
+/**
+ * Future/promoted-only sections that must NEVER clutter dropdowns until
+ * students are actually promoted into them (e.g. 3rd Sec A/B -> 4th Sec A/B).
+ */
+const CONDITIONAL_SECTION_SPLITS: Record<string, readonly [string, string]> = {
+  "4th": ["4th (Section A)", "4th (Section B)"],
+};
+
+/**
+ * Returns the canonical list of classes to show in dropdowns & summaries.
+ * - While Class 4th has NO students in 4th (Section A/B), only "4th" appears.
+ * - The moment 3rd (Section A) or 3rd (Section B) is promoted into 4th (Section A/B),
+ *   4th (Section A) & 4th (Section B) automatically appear in every dropdown!
+ * - Once bare "4th" has 0 students left after promotion, bare "4th" automatically hides.
+ */
+export function getVisibleClassOptions(
+  activeClasses?: readonly string[]
+): string[] {
+  const activeSet = new Set(
+    (activeClasses ?? []).map((c) => c.trim()).filter(Boolean)
+  );
+  const splitActiveBases = new Set<string>();
+  for (const [base, [secA, secB]] of Object.entries(CONDITIONAL_SECTION_SPLITS)) {
+    if (activeSet.has(secA) || activeSet.has(secB)) {
+      splitActiveBases.add(base);
+    }
+  }
+
+  const conditionalSet = new Set<string>(
+    Object.values(CONDITIONAL_SECTION_SPLITS).flat()
+  );
+
+  const result: string[] = [];
+  for (const cls of CLASS_ORDER) {
+    if (conditionalSet.has(cls)) {
+      const base = cls.split(" (")[0];
+      if (splitActiveBases.has(base)) {
+        result.push(cls);
+      }
+      continue;
+    }
+    if (
+      cls in CONDITIONAL_SECTION_SPLITS &&
+      splitActiveBases.has(cls) &&
+      !activeSet.has(cls)
+    ) {
+      continue;
+    }
+    result.push(cls);
+  }
+  return result;
+}
+
+/**
+ * True when a base class currently uses Section A / Section B splits.
+ * UKG, 2nd, 3rd always have sections; 4th splits automatically once promoted.
+ */
+export function hasSectionSplitForClass(
+  baseClass: string,
+  activeClasses?: readonly string[]
+): boolean {
+  if (baseClass === "UKG" || baseClass === "2nd" || baseClass === "3rd") {
+    return true;
+  }
+  const split = CONDITIONAL_SECTION_SPLITS[baseClass];
+  if (!split) return false;
+  const activeSet = new Set((activeClasses ?? []).map((c) => c.trim()));
+  return activeSet.has(split[0]) || activeSet.has(split[1]);
+}
+
 export function parseClassSelection(fullClass: string): {
   baseClass: string;
   subOption: string;

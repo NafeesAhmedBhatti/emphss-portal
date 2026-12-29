@@ -16,7 +16,8 @@ import {
   HomeworkPhotoLightbox,
   type HomeworkLightboxState,
 } from "@/components/HomeworkPhotoLightbox";
-import { CLASS_ORDER, formatDateDMY } from "@/lib/constants";
+import { formatDateDMY } from "@/lib/constants";
+import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 
 interface HomeworkItem {
   id: string;
@@ -39,6 +40,7 @@ function getHomeworkPhotos(hw: HomeworkItem): string[] {
 }
 
 export function AdminHomeworkMonitorClient() {
+  const visibleClasses = useVisibleClassOptions();
   const [items, setItems] = useState<HomeworkItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [classFilter, setClassFilter] = useState("All");
@@ -124,7 +126,7 @@ export function AdminHomeworkMonitorClient() {
             align="right"
             options={[
               { value: "All", label: "All Classes" },
-              ...CLASS_ORDER.map((c) => ({
+              ...visibleClasses.map((c) => ({
                 value: c,
                 label:
                   c === "Nursery" || c === "LKG" || c.startsWith("UKG")
