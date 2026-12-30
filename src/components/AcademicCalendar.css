@@ -804,22 +804,32 @@
 .academic-row,
 .academic-holiday,
 .academic-calendar details {
-  padding: 11px 0;
+  padding: 10px 0;
   border-bottom: 1px solid #eef2f6;
   overflow-wrap: anywhere;
 }
-.academic-row-head {
-  padding-top: 0;
+.academic-row:not(.academic-row-head):last-child {
   border-bottom: none;
+  padding-bottom: 2px;
+}
+.academic-row-head {
+  padding: 0 0 10px;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 2px;
 }
 .academic-holiday-line {
+  flex: 1;
+  min-width: 0;
   font-size: 13px;
+  line-height: 1.4;
   font-weight: 400;
   color: #334155;
 }
 .academic-holiday-line b {
-  font-weight: 600;
+  font-weight: 700;
   color: #0f2942;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .academic-summary {
@@ -1128,8 +1138,26 @@
     gap: 6px;
   }
   .academic-row {
-    flex-wrap: wrap;
-    gap: 6px;
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 9px 0;
+  }
+  .academic-row-head {
+    padding: 0 0 9px;
+    gap: 8px;
+  }
+  .academic-row-head h2 {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  .academic-holiday-line {
+    font-size: 12.5px;
+    line-height: 1.38;
+  }
+  .academic-row span[data-kind] {
+    font-size: 10.5px;
+    padding: 3px 7px;
+    white-space: nowrap;
   }
 }
 

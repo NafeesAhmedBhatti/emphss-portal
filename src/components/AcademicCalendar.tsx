@@ -150,6 +150,15 @@ const shortLabels: Record<string, string> = {
   PTM: "PTM",
 };
 
+function compactPtmTitle(title: string): string {
+  const match = title.match(/^Parent[–-]Teacher Meet\s*\((PTM\s*\d+)\)/i);
+  return match ? match[1] : title;
+}
+
+function compactPracticalTitle(title: string): string {
+  return title.replace(/\s*\(10th,\s*11th\s*&\s*12th\)/i, "").trim() || title;
+}
+
 function Legend() {
   return (
     <div className="academic-legend">
@@ -1186,20 +1195,18 @@ export default function AcademicCalendar({
             {(preBoardExam || practicalList.length > 0) && (
               <div className="academic-board-card">
                 <div className="academic-board-card-head">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <FlaskConical size={16} className="text-rose-800 shrink-0" />
-                    <h2>
-                      JKBOSE Board Prep Window — Classes 10th, 11th &amp; 12th
-                    </h2>
+                    <h2>Board Prep — 10th, 11th &amp; 12th</h2>
                   </div>
-                  <span className="academic-board-pill">Board Classes Only</span>
+                  <span className="academic-board-pill">Board Only</span>
                 </div>
                 <div className="academic-board-grid">
                   {preBoardExam && (
                     <div className="academic-board-tile" data-kind="PreBoard">
                       <span className="academic-board-kicker inline-flex items-center gap-1.5">
                         <GraduationCap size={13} />
-                        <span>Alternating Pre-Board Exams (1-Day Prep Gap)</span>
+                        <span>Alternating Pre-Board</span>
                       </span>
                       <strong>
                         {range(
@@ -1232,9 +1239,8 @@ export default function AcademicCalendar({
                         </div>
                       </div>
                       <p>
-                        Every class gets <b>1+ full study holiday</b> between
-                        papers · Result: <b>{dateLabel(preBoardExam.result)}</b>{" "}
-                        (Before Winter Break)
+                        1+ prep day between papers · Result:{" "}
+                        <b>{dateLabel(preBoardExam.result)}</b>
                       </p>
                     </div>
                   )}
@@ -1246,13 +1252,10 @@ export default function AcademicCalendar({
                     >
                       <span className="academic-board-kicker inline-flex items-center gap-1.5">
                         <FlaskConical size={13} />
-                        <span>Board Practicals Window</span>
+                        <span>Board Practicals</span>
                       </span>
                       <strong>{range(a.from, a.to)}</strong>
-                      <p>
-                        Starts immediately after <b>Pre-Board Result</b> ·
-                        Completes cleanly before <b>Christmas &amp; Winter Break</b>
-                      </p>
+                      <p>Mon–Fri · Before Winter Break</p>
                     </div>
                   ))}
                 </div>
@@ -1263,17 +1266,15 @@ export default function AcademicCalendar({
             <div className="academic-panel">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h2>CCE Examination &amp; Pre-Board Schedule</h2>
+                  <h2>CCE Exam &amp; Pre-Board Schedule</h2>
                   <p className="academic-subnote">
-                    F1–F6 ({faMarksSum} marks total, 5 marks each) + Summative
-                    Assessment SA ({saMarks} marks) ={" "}
-                    <strong>{faMarksSum + saMarks} marks per subject</strong> ·
-                    Zero confirmed holidays inside any exam window.
+                    F1–F6 ({faMarksSum}m) + SA ({saMarks}m) ={" "}
+                    <strong>{faMarksSum + saMarks} marks/subject</strong>
                   </p>
                 </div>
                 <span className="academic-verified-badge">
                   <ShieldCheck size={13} />
-                  <span>Clash-Free Dates</span>
+                  <span>Clash-Free</span>
                 </span>
               </div>
 
@@ -1291,8 +1292,7 @@ export default function AcademicCalendar({
                 ))}
               </div>
               <p className="text-[11px] text-slate-500 mt-1">
-                *F2 → F3 gap includes Summer Vacation; F6 → SA provides nearly 2
-                months for full revision.
+                * Includes Summer Vacation
               </p>
 
               <ExamList data={data} />
@@ -1398,13 +1398,13 @@ export default function AcademicCalendar({
             {showEditor ? (
               <div className="academic-panel">
                 <div className="academic-row academic-row-head">
-                  <div className="flex items-center gap-2">
-                    <Compass size={16} className="text-sky-700" />
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Compass size={16} className="text-sky-700 shrink-0" />
                     <h2>School Events, PTM &amp; Board Practicals</h2>
                   </div>
                   <button
                     type="button"
-                    className="academic-add-btn"
+                    className="academic-add-btn shrink-0 whitespace-nowrap"
                     onClick={() =>
                       update((s) => {
                         if (!s.activities) s.activities = [];
@@ -1515,33 +1515,21 @@ export default function AcademicCalendar({
               </div>
             ) : (
               <>
-                {/* 1. School Celebrations & Annual Picnic Day */}
+                {/* 1. School Celebrations & Events */}
                 <div className="academic-panel">
                   <div className="academic-row academic-row-head">
-                    <div className="flex items-center gap-2">
-                      <Compass size={16} className="text-sky-700" />
-                      <h2>School Celebrations &amp; Annual Picnic Day</h2>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Compass size={16} className="text-sky-700 shrink-0" />
+                      <h2>School Celebrations &amp; Events</h2>
                     </div>
                     <span data-kind="Event" className="academic-inline-tag">
                       {eventList.length} Days
                     </span>
                   </div>
-                  <p className="academic-subnote">
-                    Picnic scheduled in golden September weather right after
-                    August exams; Teachers&apos; Day, Annual &amp; Parents&apos;
-                    Day, and Children&apos;s Day clearly marked (Independence
-                    Day &amp; Republic Day flag hoisting listed in Holidays
-                    below).
-                  </p>
                   {eventList.map(({ a, i }) => (
                     <div className="academic-row" key={i}>
                       <span className="academic-holiday-line">
                         <b>{range(a.from, a.to)}</b> · {a.title}
-                        {a.note && (
-                          <small className="block text-[11px] text-slate-500">
-                            {a.note}
-                          </small>
-                        )}
                       </span>
                       <span data-kind="Event">
                         {shortActivityTag(a.title, a.kind)}
@@ -1550,39 +1538,27 @@ export default function AcademicCalendar({
                   ))}
                 </div>
 
-                {/* 2. Class-Wise Staggered Parent-Teacher Meetings (Internal Staff Draft) */}
+                {/* 2. Class-Wise Parent-Teacher Meetings (PTM) */}
                 <div className="academic-panel">
                   <div className="academic-row academic-row-head">
-                    <div className="flex items-center gap-2">
-                      <Users size={16} className="text-violet-700" />
-                      <h2>Class-Wise Parent–Teacher Meetings (PTM)</h2>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Users size={16} className="text-violet-700 shrink-0" />
+                      <h2>Parent–Teacher Meetings</h2>
                     </div>
-                    <span data-kind="PTM" className="academic-inline-tag">
-                      Internal Staff Only
+                    <span
+                      data-kind={parentDatesOpen ? "Result" : "PTM"}
+                      className="academic-inline-tag"
+                    >
+                      {parentDatesOpen ? "Live on IDs" : "Staff Only"}
                     </span>
                   </div>
-                  <p className="academic-subnote">
-                    Staggered across two consecutive days (Pre-Primary/Primary
-                    on Day 1, Middle/Senior Wing on Day 2) so parents face zero
-                    rush. Visible to Admin, Principal &amp; Teachers only (not
-                    exposed on Parent Portal).
-                  </p>
                   {ptmList.map(({ a, i }) => (
                     <div className="academic-row" key={i}>
                       <span className="academic-holiday-line">
-                        <b>{range(a.from, a.to)}</b> · {a.title}
-                        {a.audience && (
-                          <em className="academic-audience-chip">
-                            {a.audience}
-                          </em>
-                        )}
-                        {a.note && (
-                          <small className="block text-[11px] text-slate-500">
-                            {a.note}
-                          </small>
-                        )}
+                        <b>{range(a.from, a.to)}</b> ·{" "}
+                        {a.audience ? compactPtmTitle(a.title) : a.title}
                       </span>
-                      <span data-kind="PTM">PTM</span>
+                      <span data-kind="PTM">{a.audience || "PTM"}</span>
                     </div>
                   ))}
                 </div>
@@ -1591,23 +1567,25 @@ export default function AcademicCalendar({
                 {practicalList.length > 0 && (
                   <div className="academic-panel">
                     <div className="academic-row academic-row-head">
-                      <div className="flex items-center gap-2">
-                        <FlaskConical size={16} className="text-orange-700" />
-                        <h2>Board Practical Examinations Window</h2>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FlaskConical
+                          size={16}
+                          className="text-orange-700 shrink-0"
+                        />
+                        <h2>Board Practicals</h2>
                       </div>
-                      <span data-kind="Practical" className="academic-inline-tag">
-                        10th, 11th &amp; 12th
+                      <span
+                        data-kind="Practical"
+                        className="academic-inline-tag"
+                      >
+                        10th – 12th
                       </span>
                     </div>
                     {practicalList.map(({ a, i }) => (
                       <div className="academic-row" key={i}>
                         <span className="academic-holiday-line">
-                          <b>{range(a.from, a.to)}</b> · {a.title}
-                          {a.note && (
-                            <small className="block text-[11px] text-slate-500">
-                              {a.note}
-                            </small>
-                          )}
+                          <b>{range(a.from, a.to)}</b> ·{" "}
+                          {compactPracticalTitle(a.title)}
                         </span>
                         <span data-kind="Practical">Practicals</span>
                       </div>
@@ -1620,8 +1598,11 @@ export default function AcademicCalendar({
             {/* 4. School Holidays List */}
             <div className="academic-panel">
               <div className="academic-row academic-row-head">
-                <h2>School Holidays</h2>
-                {showEditor && (
+                <div className="flex items-center gap-2 min-w-0">
+                  <Sun size={16} className="text-amber-600 shrink-0" />
+                  <h2>School Holidays</h2>
+                </div>
+                {showEditor ? (
                   <button
                     type="button"
                     className="academic-add-btn"
@@ -1639,14 +1620,18 @@ export default function AcademicCalendar({
                     <Plus size={14} />
                     <span>Add holiday</span>
                   </button>
+                ) : (
+                  <span data-kind="Holiday" className="academic-inline-tag">
+                    {confirmedHolidayCount} Confirmed
+                  </span>
                 )}
               </div>
-              <p className="academic-subnote">
-                Confirmed holidays appear on the public Notice Board two days in
-                advance. Tentative dates stay private.
-                {showEditor &&
-                  " Moving a vacation recalculates upcoming exams. Review any proposed dates before saving."}
-              </p>
+              {showEditor && (
+                <p className="academic-subnote">
+                  Confirmed holidays show on Notice Board 2 days prior. Moving a
+                  vacation proposes updated FA dates.
+                </p>
+              )}
               {showEditor
                 ? data.holidays.map((h, i) => (
                     <div key={i} className="academic-holiday">
