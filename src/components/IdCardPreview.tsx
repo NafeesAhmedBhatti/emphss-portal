@@ -15,6 +15,16 @@ import {
 } from "lucide-react";
 
 const PRINCIPAL_GOLD_SIGNATURE_SRC = "/principal-signature-gold.png?v=1";
+const PRINCIPAL_NAVY_SIGNATURE_SRC = "/principal-signature-navy.png?v=1";
+// Pilot test strictly on Nusrat Kouser (EMPHSS-007, Class 12th Arts) Back Side only until Admin approves all students
+const STUDENT_SIGNATURE_PILOT_IDS = new Set(["EMPHSS-007"]);
+
+function showStudentPrincipalSignature(card: IdCardData): boolean {
+  return (
+    card.type === "student" &&
+    STUDENT_SIGNATURE_PILOT_IDS.has((card.idNumber || "").trim().toUpperCase())
+  );
+}
 
 export interface IdCardData {
   type: "student" | "teacher";
@@ -1308,13 +1318,14 @@ function drawBackSide(
     ctx.fillRect(306, 94, 1.5, 418);
 
     // Right Open Column: Cardholder Summary + Guidelines
+    const hasStudentSig = showStudentPrincipalSignature(card);
     const rx = 338;
     const rMaxW = 924 - rx;
 
     ctx.fillStyle = "#B45309";
     ctx.font =
       '800 11.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    ctx.fillText("CARDHOLDER SUMMARY", rx, 112);
+    ctx.fillText("CARDHOLDER SUMMARY", rx, hasStudentSig ? 104 : 112);
 
     ctx.fillStyle = "#0F2942";
     ctx.font = fitFontSize(
@@ -1328,7 +1339,7 @@ function drawBackSide(
     ctx.fillText(
       `${card.name.toUpperCase()}  •  ${card.primaryBadge}`,
       rx,
-      142,
+      hasStudentSig ? 132 : 142,
       rMaxW
     );
 
@@ -1344,53 +1355,105 @@ function drawBackSide(
     ctx.fillText(
       `Father: ${sd.fatherName}   •   Mother: ${sd.motherName}`,
       rx,
-      171,
+      hasStudentSig ? 158 : 171,
       rMaxW
     );
 
     ctx.fillStyle = "#F59E0B";
-    ctx.fillRect(rx, 190, 72, 2.5);
+    ctx.fillRect(rx, hasStudentSig ? 176 : 190, 72, 2.5);
     ctx.fillStyle = "#E2E8F0";
-    ctx.fillRect(rx + 72, 191, rMaxW - 72, 1.2);
+    ctx.fillRect(rx + 72, hasStudentSig ? 177 : 191, rMaxW - 72, 1.2);
 
     ctx.fillStyle = "#0F2942";
     ctx.font =
-      '900 17px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    ctx.fillText("CAMPUS RULES & GUIDELINES", rx, 226);
+      '900 16.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillText("CAMPUS RULES & GUIDELINES", rx, hasStudentSig ? 208 : 226);
 
     const rules = getBackRules(card);
-    let ry = 264;
+    let ry = hasStudentSig ? 240 : 264;
     rules.forEach((rule, idx) => {
       ctx.fillStyle = "#D97706";
       ctx.font =
-        '900 17.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+        '900 17px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
       ctx.fillText(`${idx + 1}.`, rx, ry);
 
       ctx.fillStyle = "#1E293B";
-      ctx.font = fitFontSize(ctx, rule, rMaxW - 30, 17, 14, "600");
+      ctx.font = fitFontSize(ctx, rule, rMaxW - 30, hasStudentSig ? 16.5 : 17, 13.5, "600");
       ctx.fillText(rule, rx + 28, ry);
-      ry += 48;
+      ry += hasStudentSig ? 38 : 48;
     });
 
-    ctx.fillStyle = "#E2E8F0";
-    ctx.fillRect(rx, 462, rMaxW, 1.2);
+    if (hasStudentSig) {
+      ctx.fillStyle = "#E2E8F0";
+      ctx.fillRect(rx, 384, rMaxW, 1.2);
 
-    ctx.fillStyle = "#475569";
-    ctx.font =
-      '600 14.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    ctx.fillText(
-      `Emergency Contact: ${sd.mobile}  •  EMPHSS Bawli`,
-      rx,
-      494
-    );
+      // Left emergency contact & school property label
+      ctx.fillStyle = "#475569";
+      ctx.font =
+        '600 13.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText(`Emergency Contact: ${sd.mobile}`, rx, 492);
+      ctx.fillStyle = "#0F2942";
+      ctx.font =
+        '700 13.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText("EMPHSS Bawli • Verified Student ID", rx, 513);
 
-    ctx.save();
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#0F2942";
-    ctx.font =
-      '800 15px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-    ctx.fillText("Principal, EMPHSS Bawli", 924, 494);
-    ctx.restore();
+      // Right Royal Ink Navy Principal Signature Block (Pilot: EMPHSS-007 only)
+      const sigCenterX = 824;
+      if (
+        principalSigImg &&
+        principalSigImg.naturalWidth > 0 &&
+        principalSigImg.naturalHeight > 0
+      ) {
+        const aspect =
+          principalSigImg.naturalWidth / principalSigImg.naturalHeight;
+        const maxW = 166;
+        const maxH = 82;
+        let drawW = maxW;
+        let drawH = drawW / aspect;
+        if (drawH > maxH) {
+          drawH = maxH;
+          drawW = drawH * aspect;
+        }
+        ctx.drawImage(
+          principalSigImg,
+          sigCenterX - drawW / 2,
+          482 - drawH,
+          drawW,
+          drawH
+        );
+      }
+
+      ctx.fillStyle = "rgba(15, 41, 66, 0.36)";
+      ctx.fillRect(sigCenterX - 98, 487, 196, 1.4);
+
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#0F2942";
+      ctx.font =
+        '800 14.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText("Principal, EMPHSS Bawli", sigCenterX, 511);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "#E2E8F0";
+      ctx.fillRect(rx, 462, rMaxW, 1.2);
+
+      ctx.fillStyle = "#475569";
+      ctx.font =
+        '600 14.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText(
+        `Emergency Contact: ${sd.mobile}  •  EMPHSS Bawli`,
+        rx,
+        494
+      );
+
+      ctx.save();
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#0F2942";
+      ctx.font =
+        '800 15px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText("Principal, EMPHSS Bawli", 924, 494);
+      ctx.restore();
+    }
 
     // Slim Navy Bottom Edge
     ctx.fillStyle = "#0F2942";
@@ -1447,13 +1510,18 @@ async function renderCombinedCardDataUrl(
   ctx.fillStyle = card.type === "student" ? "#F8FAFC" : "#F1F5F9";
   ctx.fillRect(0, 0, logicalW, logicalH);
 
+  const sigSrc =
+    card.type === "teacher"
+      ? PRINCIPAL_GOLD_SIGNATURE_SRC
+      : showStudentPrincipalSignature(card)
+        ? PRINCIPAL_NAVY_SIGNATURE_SRC
+        : null;
+
   const [photoImg, qrImg, logoImg, principalSigImg] = await Promise.all([
     card.photoData ? loadImage(card.photoData) : Promise.resolve(null),
     qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
     loadImage("/emphss-crest-v3.png?v=5"),
-    card.type === "teacher"
-      ? loadImage(PRINCIPAL_GOLD_SIGNATURE_SRC)
-      : Promise.resolve(null),
+    sigSrc ? loadImage(sigSrc) : Promise.resolve(null),
   ]);
 
   if (!qrImg) {
@@ -2232,6 +2300,31 @@ export function IdCardPreview({
                       />
                       <div className="mt-0.5 h-px w-36 bg-amber-400/55 sm:w-40" />
                       <span className="mt-1 whitespace-nowrap font-black text-amber-300">
+                        Principal, EMPHSS Bawli
+                      </span>
+                    </div>
+                  </div>
+                ) : showStudentPrincipalSignature(card) ? (
+                  <div className="mt-3 flex items-end justify-between gap-3 border-t border-slate-200 pt-2.5 text-[10.5px] text-slate-600 sm:text-xs">
+                    <div className="min-w-0 pb-0.5">
+                      <p className="font-semibold text-slate-700">
+                        {studentDetails
+                          ? `Emergency Tel: ${studentDetails.mobile}`
+                          : "Official Institutional Property"}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        EMPHSS Bawli • Verified Student ID
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-center text-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={PRINCIPAL_NAVY_SIGNATURE_SRC}
+                        alt="Principal Signature"
+                        className="h-12 w-auto object-contain sm:h-14"
+                      />
+                      <div className="mt-0.5 h-px w-36 bg-[#0F2942]/35 sm:w-40" />
+                      <span className="mt-1 whitespace-nowrap font-black text-[#081C30]">
                         Principal, EMPHSS Bawli
                       </span>
                     </div>
