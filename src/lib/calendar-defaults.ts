@@ -11,7 +11,8 @@ function holiday(title: string, day: string, confirmed = true, until = day): Hol
 // • Alternating Pre-Board (10th, 11th & 12th): 10 working days (6–16 Dec, Result 18 Dec before Winter Break)
 //     – Group A (Classes 10th & 12th): 6, 8, 10, 13, 15 Dec (guaranteed 1+ day prep holiday between every paper!)
 //     – Group B (Class 11th):          7, 9, 11, 14, 16 Dec (guaranteed 1+ day prep holiday between every paper!)
-// • Board Practicals (10th–12th): 11–19 Jan (strictly finished before 20 Jan ahead of JKBOSE Board Exams)
+// • Board Practicals (10th–12th): 20–24 Dec (right after Pre-Board Result 18 Dec — zero wasted gap, finishes before Christmas & Winter Break!)
+// • Winter Vacation: 26 Dec – 9 Jan (15 days) • Reopens Mon 10 Jan 2028
 // • Complete Annual Milestones: Summer/Winter Reopening, Annual Picnic (Sep), Annual & Parents' Day (Oct),
 //   Annual Sports & Athletics Day (Nov), Children's Day & Science/Art Exhibition (Nov), Staggered PTMs,
 //   SA Admit Cards (Jan), Annual Report Card & Prize Day (Feb)
@@ -179,20 +180,20 @@ export const initialCalendar: Schedule = {
       note: "Pre-final review before F6 & Alternating Board Pre-Board • Staggered Day 2 (internal schedule)",
     },
     {
+      title: "Board Practical Examinations (10th, 11th & 12th)",
+      from: "2027-12-20",
+      to: "2027-12-24",
+      kind: "Practical",
+      audience: "Classes 10th, 11th & 12th",
+      note: "Starts immediately after 18 Dec Pre-Board Result (Mon–Fri, 5 days) · Finishes cleanly before Christmas & Winter Break",
+    },
+    {
       title: "School Reopens After Winter Vacation",
       from: "2028-01-10",
       to: "2028-01-10",
       kind: "Event",
       audience: "All Classes & Faculty",
-      note: "Classes resume ahead of Board Practicals & Final SA revision",
-    },
-    {
-      title: "Board Practical Examinations (10th, 11th & 12th)",
-      from: "2028-01-11",
-      to: "2028-01-19",
-      kind: "Practical",
-      audience: "Classes 10th, 11th & 12th",
-      note: "Practical window opens 11 Jan · Must complete before 20 Jan 2028 (ahead of JKBOSE Annual Board Exams)",
+      note: "Regular classes resume for Final SA revision & JKBOSE Board preparation",
     },
     {
       title: "SA Admit Card & Roll No. Slip Distribution",
@@ -238,7 +239,7 @@ export const initialCalendar: Schedule = {
     holiday("Diwali", "10-29"),
     holiday("Guru Nanak Jayanti", "11-14"),
     holiday("Christmas Day", "12-25"),
-    holiday("Winter vacation", "12-21", false, "2028-01-09"),
+    holiday("Winter vacation", "12-26", false, "2028-01-09"),
     holiday("Lohri", "2028-01-13", false),
     holiday("Republic Day (Flag Hoisting & Celebration)", "2028-01-26"),
     holiday("Guru Ravidas Jayanti", "2028-02-10", false),

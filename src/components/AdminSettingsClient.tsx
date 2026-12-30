@@ -118,6 +118,7 @@ export function AdminSettingsClient({
   initialAttendanceOpen = true,
   initialAttendanceAbsentAlertsOpen = true,
   initialHallOfFameToppersOpen = false,
+  initialCalendarParentDatesOpen = false,
   initialAiEnabled = true,
   initialJuniorVotingStatus = "DRAFT",
   initialMiddleVotingStatus = "DRAFT",
@@ -144,6 +145,7 @@ export function AdminSettingsClient({
   initialAttendanceOpen?: boolean;
   initialAttendanceAbsentAlertsOpen?: boolean;
   initialHallOfFameToppersOpen?: boolean;
+  initialCalendarParentDatesOpen?: boolean;
   initialAiEnabled?: boolean;
   initialJuniorVotingStatus?: string;
   initialMiddleVotingStatus?: string;
@@ -368,6 +370,27 @@ export function AdminSettingsClient({
   );
   const [togglingHallOfFameToppers, setTogglingHallOfFameToppers] =
     useState(false);
+
+  const [calendarParentDatesOpen, setCalendarParentDatesOpen] = useState(
+    initialCalendarParentDatesOpen
+  );
+  const [togglingCalendarParentDates, setTogglingCalendarParentDates] =
+    useState(false);
+
+  async function handleToggleCalendarParentDates() {
+    setTogglingCalendarParentDates(true);
+    try {
+      const next = !calendarParentDatesOpen;
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ calendarParentDatesOpen: next }),
+      });
+      if (res.ok) setCalendarParentDatesOpen(next);
+    } finally {
+      setTogglingCalendarParentDates(false);
+    }
+  }
 
   const [aiEnabled, setAiEnabled] = useState(initialAiEnabled);
   const [togglingAi, setTogglingAi] = useState(false);
@@ -1169,6 +1192,47 @@ export function AdminSettingsClient({
                   >
                     {togglingFeeAlerts && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {feeAlertsOpen ? "Turn Off" : "Turn On"}
+                  </button>
+                </div>
+
+                {/* 5c. Parent Important Calendar Dates & PTM Visibility Toggle */}
+                <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {calendarParentDatesOpen ? (
+                      <Unlock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[#0F2942]">
+                        Parent Important Dates &amp; PTM Schedule
+                      </p>
+                      <p className="text-[10.5px] leading-snug text-slate-500">
+                        Show class-specific PTM (Nursery–5th vs 6th–12th), exams &amp; celebrations on Student IDs.
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[10.5px] font-extrabold ${
+                          calendarParentDatesOpen ? "text-emerald-700" : "text-rose-700"
+                        }`}
+                      >
+                        {calendarParentDatesOpen ? "ON (Visible to Parents)" : "OFF (Hidden — Staff Only)"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingCalendarParentDates}
+                    onClick={handleToggleCalendarParentDates}
+                    className={`inline-flex h-8.5 shrink-0 items-center gap-1 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors ${
+                      calendarParentDatesOpen
+                        ? "bg-rose-600 hover:bg-rose-700"
+                        : "bg-emerald-700 hover:bg-emerald-800"
+                    }`}
+                  >
+                    {togglingCalendarParentDates && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    {calendarParentDatesOpen ? "Turn Off" : "Turn On"}
                   </button>
                 </div>
 

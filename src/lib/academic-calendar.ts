@@ -307,9 +307,15 @@ export function proposeSchedule(
     if (matches.length !== 1) continue;
     const old = matches[0];
     if (old.to === h.to || (old.to < today && h.to < today)) continue;
-    const i = saved.exams.findIndex((e) => e.days[0] > old.to);
-    if (i < 0 || saved.exams[i].name === "SA" || saved.exams[i].days[0] <= today) continue;
-    shifts.set(i, (Date.parse(h.to) - Date.parse(old.to)) / 86400000);
+    const i = saved.exams.findIndex(
+      (e) => !isBoardOnlyExam(e.name) && e.name !== "SA" && e.days[0] > old.to
+    );
+    if (i < 0 || saved.exams[i].days[0] <= today) continue;
+    const deltaDays = (Date.parse(h.to) - Date.parse(old.to)) / 86400000;
+    // Only push an FA exam forward when a vacation extends; never needlessly disturb exams when vacation shrinks!
+    if (deltaDays > 0) {
+      shifts.set(i, deltaDays);
+    }
   }
 
   const unavailable = (day: string) =>
@@ -324,9 +330,11 @@ export function proposeSchedule(
     let feasible = true;
 
     for (const [i, e] of proposed.exams.entries()) {
-      const fixed = e.name === "SA";
+      // STRICT LOCK: Final SA and Board Pre-Board NEVER move when a tentative vacation (e.g. Summer Break) changes!
+      // Only internal school Formative Assessments (F1–F6) gently shift if actually blocked or violating minimum gap.
       const boardOnly = isBoardOnlyExam(e.name);
-      const delta = shifts.get(i) ?? 0;
+      const fixed = e.name === "SA" || boardOnly;
+      const delta = fixed ? 0 : (shifts.get(i) ?? 0);
       const shift = Math.sign(delta) * Math.max(0, Math.abs(delta) - trim);
       const first = e.days[0];
       let reqEarliest = earliest;
@@ -335,20 +343,21 @@ export function proposeSchedule(
         reqEarliest = later(reqEarliest, offset(lastNonBoardEnd, reqGap + 1));
       }
       const minStart = later(reqEarliest, offset(today, 1));
-      const target = later(offset(first, shift), minStart);
+      const target = fixed ? first : later(offset(first, shift), minStart);
       const blocked = e.days.some(unavailable);
-      const move = first > today && (blocked || target !== first);
+      const move = !fixed && first > today && (blocked || target > first);
+
+      if (fixed && (blocked || unavailable(e.result) || first < reqEarliest)) {
+        feasible = false;
+        break;
+      }
 
       if (move) {
-        if (fixed && (target !== first || unavailable(first))) {
-          feasible = false;
-          break;
-        }
         let cursor = target;
         for (let j = 0; j < e.days.length; j++) {
           if (!shift && target === first) cursor = later(cursor, e.days[j]);
           while (cursor <= eEnd && unavailable(cursor)) cursor = offset(cursor, 1);
-          if (cursor > eEnd || (!fixed && !boardOnly && cursor >= (year + 1) + "-01-01")) {
+          if (cursor > eEnd || cursor >= (year + 1) + "-01-01") {
             feasible = false;
             break;
           }
@@ -359,10 +368,10 @@ export function proposeSchedule(
       }
 
       const lastPaper = e.days[e.days.length - 1];
-      if (move || (e.result > today && unavailable(e.result))) {
+      if (!fixed && (move || (e.result > today && unavailable(e.result)))) {
         let result = move ? offset(lastPaper, resultDelay(e.name)) : e.result;
         while (result <= eEnd && unavailable(result)) result = offset(result, 1);
-        if (result > eEnd || (!fixed && !boardOnly && result >= (year + 1) + "-01-01")) {
+        if (result > eEnd || result >= (year + 1) + "-01-01") {
           feasible = false;
           break;
         }
@@ -401,7 +410,10 @@ export function proposeSchedule(
     }
 
     if (!feasible || calendarError(proposed, year)) continue;
-    if (JSON.stringify(proposed.exams) === JSON.stringify(draft.exams)) return null;
+    const examsChanged = JSON.stringify(proposed.exams) !== JSON.stringify(draft.exams);
+    const activitiesChanged =
+      JSON.stringify(proposed.activities ?? []) !== JSON.stringify(draft.activities ?? []);
+    if (!examsChanged && !activitiesChanged) return null;
     return { data: proposed, shortened: trim > 0 };
   }
   return null;
@@ -515,6 +527,16 @@ export function planningCalendar(year: number): Schedule {
 
   const saResult = builtExams[builtExams.length - 1].result;
   const reportCardDay = available(offset(saResult, 1));
+  const preBoardBuilt = builtExams.find((e) => e.name === "Pre-Board");
+  const pracStart = available(
+    preBoardBuilt ? offset(preBoardBuilt.result, 1) : year + "-12-20"
+  );
+  let pracEnd = pracStart;
+  for (let k = 1; k < 5; k++) {
+    pracEnd = available(offset(pracEnd, 1));
+  }
+  // Never run past 24 Dec (Christmas Eve)
+  if (pracEnd > year + "-12-24") pracEnd = year + "-12-24";
 
   return {
     holidays,
@@ -606,11 +628,11 @@ export function planningCalendar(year: number): Schedule {
       },
       {
         title: "Board Practical Examinations (10th, 11th & 12th)",
-        from: (year + 1) + "-01-11",
-        to: (year + 1) + "-01-19",
+        from: pracStart,
+        to: pracEnd,
         kind: "Practical",
         audience: "Classes 10th, 11th & 12th",
-        note: "Starts 11 Jan · Must complete before 20 Jan (ahead of JKBOSE Board Exams)",
+        note: "Starts right after Pre-Board Result · Completes cleanly before Christmas & Winter Break",
       },
       {
         title: "SA Admit Card & Roll No. Slip Distribution",
@@ -631,4 +653,266 @@ export function planningCalendar(year: number): Schedule {
     ],
     exams: builtExams,
   };
+}
+
+export type StudentCalendarWing = "PRIMARY" | "SENIOR";
+
+export interface StudentImportantDateItem {
+  id: string;
+  from: string;
+  to: string;
+  title: string;
+  category: "PTM" | "Event" | "Exam" | "PreBoard" | "Practical" | "Holiday" | "Session";
+  badge: string;
+  parentNote: string;
+  highlight?: boolean;
+}
+
+const PRIMARY_BASE_CLASSES = new Set([
+  "nursery",
+  "lkg",
+  "ukg",
+  "1st",
+  "2nd",
+  "3rd",
+  "4th",
+  "5th",
+]);
+
+function normalizeBaseClass(rawClass: string): string {
+  return String(rawClass || "")
+    .replace(/\s*\([^)]*\)/g, "")
+    .replace(/^class\s+/i, "")
+    .trim()
+    .toLowerCase();
+}
+
+export function getStudentCalendarWing(studentClass: string): {
+  wing: StudentCalendarWing;
+  baseClass: string;
+  wingLabel: string;
+  isBoard: boolean;
+  isSeniorSecondary: boolean;
+  preBoardGroup: "A" | "B" | null;
+} {
+  const baseClass = normalizeBaseClass(studentClass);
+  const isPrimary = PRIMARY_BASE_CLASSES.has(baseClass);
+  const is10th = baseClass === "10th";
+  const is11th = baseClass === "11th";
+  const is12th = baseClass === "12th";
+  const isBoard = is10th || is11th || is12th;
+  return {
+    wing: isPrimary ? "PRIMARY" : "SENIOR",
+    baseClass,
+    wingLabel: isPrimary
+      ? "Pre-Primary & Primary Wing (Nursery – Class 5th)"
+      : "Middle, High & Senior Wing (Class 6th – 12th)",
+    isBoard,
+    isSeniorSecondary: is11th || is12th,
+    preBoardGroup: is10th || is12th ? "A" : is11th ? "B" : null,
+  };
+}
+
+/**
+ * Builds a respectful, class-exact list of Important School Dates for a student/parent ID:
+ * - Pre-Primary & Primary (Nursery–5th) see ONLY their wing's PTM dates (never 6th–12th PTM dates).
+ * - Middle, High & Senior (6th–12th) see ONLY their wing's PTM dates (never Nursery–5th PTM dates).
+ * - Board classes (10th, 11th & 12th) see their exact alternating Pre-Board group dates & Board Practicals.
+ * - Nursery–9th see CCE F1–F6, SA Final, SA Admit Card & Annual Report Card dates.
+ * - All students see school celebrations (Teachers' Day, Picnic, Annual Day, Sports Day, Children's Day),
+ *   session/reopening dates, and ONLY confirmed holidays (never tentative internal drafts).
+ */
+export function buildStudentImportantDates(
+  data: Schedule,
+  studentClass: string,
+  year = 2027
+): {
+  wingLabel: string;
+  items: StudentImportantDateItem[];
+} {
+  const info = getStudentCalendarWing(studentClass);
+  const { start: sessionStart } = calendarBounds(year);
+  const items: StudentImportantDateItem[] = [
+    {
+      id: `session-${sessionStart}`,
+      from: sessionStart,
+      to: sessionStart,
+      title: `New Academic Session (${year}–${String(year + 1).slice(-2)}) Begins`,
+      category: "Session",
+      badge: "Session Start",
+      parentNote: "Respected Parents, regular classes for the new academic session commence from this date.",
+    },
+  ];
+
+  // 1. Class-specific Exams
+  for (const exam of data.exams) {
+    const boardOnly = isBoardOnlyExam(exam.name);
+    if (boardOnly) {
+      if (!info.preBoardGroup) continue;
+      const myDays = exam.days.filter(
+        (_, idx) => preBoardDayInfo(idx).group === info.preBoardGroup
+      );
+      if (myDays.length === 0) continue;
+      const datesText = myDays.map((d) => dateLabel(d)).join(", ");
+      items.push({
+        id: `exam-preboard-${myDays[0]}`,
+        from: myDays[0],
+        to: myDays[myDays.length - 1],
+        title: `Pre-Board Examinations (${info.baseClass.toUpperCase()} — 5 Papers with 1-Day Prep Gap)`,
+        category: "PreBoard",
+        badge: "Pre-Board",
+        highlight: true,
+        parentNote: `Respected Parents, your ward's Pre-Board papers are on ${datesText} (with a full 1-day preparation holiday between every paper). Result: ${dateLabel(exam.result)}.`,
+      });
+      continue;
+    }
+
+    if (exam.name === "SA") {
+      if (info.isBoard) continue;
+      items.push({
+        id: `exam-sa-${exam.days[0]}`,
+        from: exam.days[0],
+        to: exam.days[exam.days.length - 1],
+        title: `Final Annual Examination (SA — ${exam.marks} Marks)`,
+        category: "Exam",
+        badge: "Final Exam",
+        highlight: true,
+        parentNote: `Respected Parents, Final Summative Assessment papers run ${dateLabel(exam.days[0])} – ${dateLabel(exam.days[exam.days.length - 1])}. Annual Result: ${dateLabel(exam.result)}.`,
+      });
+      continue;
+    }
+
+    // F1–F6 apply to Nursery through Class 10th (not 11th/12th JKBOSE streams)
+    if (info.isSeniorSecondary) continue;
+    items.push({
+      id: `exam-${exam.name}-${exam.days[0]}`,
+      from: exam.days[0],
+      to: exam.days[exam.days.length - 1],
+      title: `Formative Assessment ${exam.name} (${exam.marks} Marks)`,
+      category: "Exam",
+      badge: exam.name,
+      parentNote: `Class assessment papers: ${dateLabel(exam.days[0])} – ${dateLabel(exam.days[exam.days.length - 1])} · Result: ${dateLabel(exam.result)}.`,
+    });
+  }
+
+  // 2. Class-Specific PTMs, Board Practicals & All-School Celebrations
+  for (const [idx, act] of (data.activities ?? []).entries()) {
+    const aud = `${act.audience || ""} ${act.title}`.toLowerCase();
+
+    if (act.kind === "PTM") {
+      const isPrimaryPtm =
+        /nursery|primary|class\s*5/i.test(aud) && !/6th|middle|senior|12th/i.test(aud);
+      const isSeniorPtm =
+        /6th|middle|senior|12th/i.test(aud) && !/nursery|primary|class\s*5/i.test(aud);
+
+      if (isPrimaryPtm && info.wing !== "PRIMARY") continue;
+      if (isSeniorPtm && info.wing !== "SENIOR") continue;
+
+      const roundLabel = /ptm\s*1/i.test(act.title)
+        ? "Parent–Teacher Meet (PTM 1)"
+        : /ptm\s*2/i.test(act.title)
+          ? "Parent–Teacher Meet (PTM 2)"
+          : act.title;
+
+      items.push({
+        id: `ptm-${idx}-${act.from}`,
+        from: act.from,
+        to: act.to,
+        title: `${roundLabel} — ${info.wingLabel}`,
+        category: "PTM",
+        badge: "Your Wing PTM",
+        highlight: true,
+        parentNote: `Respected Parents, kindly visit EMPHSS Bawli on ${dateLabel(act.from)} to review your ward's academic progress & attendance with the class teacher.`,
+      });
+      continue;
+    }
+
+    if (act.kind === "Practical") {
+      if (!info.isBoard) continue;
+      items.push({
+        id: `prac-${idx}-${act.from}`,
+        from: act.from,
+        to: act.to,
+        title: act.title,
+        category: "Practical",
+        badge: "Board Practicals",
+        highlight: true,
+        parentNote: `Respected Parents, Board Practical examinations for Class ${info.baseClass.toUpperCase()} are scheduled from ${dateLabel(act.from)} to ${dateLabel(act.to)}. Full attendance in uniform with practical files is essential.`,
+      });
+      continue;
+    }
+
+    // Events: hide Nursery–9th-only Admit Card / Report Card items from 10th–12th board classes
+    const isNonBoardOnlyEvent = /nursery\s*[–-]\s*class\s*9th/i.test(act.audience || "");
+    if (isNonBoardOnlyEvent && info.isBoard) continue;
+
+    let cleanParentNote =
+      "Respected Parents, we look forward to your ward's enthusiastic participation.";
+    if (/picnic/i.test(act.title)) {
+      cleanParentNote =
+        "Respected Parents, Annual School Picnic Day is scheduled in pleasant September weather. Detailed timings & consent circular will follow.";
+    } else if (/teacher/i.test(act.title)) {
+      cleanParentNote =
+        "Celebrating our respected teachers with student-led cultural tributes at campus.";
+    } else if (/children|bal diwas/i.test(act.title)) {
+      cleanParentNote =
+        "A joyful day dedicated to our students featuring Science & Art Exhibition and fun activities.";
+    } else if (/sports/i.test(act.title)) {
+      cleanParentNote =
+        "Inter-House Annual Sports & Athletics Day — track events, games & medal ceremony for all students.";
+    } else if (/annual day/i.test(act.title)) {
+      cleanParentNote =
+        "Respected Parents are cordially invited to join our Annual Day, Prize Distribution & Parents' Day celebration.";
+    } else if (/reopens/i.test(act.title)) {
+      cleanParentNote =
+        "Respected Parents, regular school classes reopen on this date. Kindly ensure punctual attendance.";
+    } else if (/admit card/i.test(act.title)) {
+      cleanParentNote =
+        "Final Examination Roll No. Slips & Admit Cards will be distributed to students ahead of SA exams.";
+    } else if (/report card/i.test(act.title)) {
+      cleanParentNote =
+        "Respected Parents, official Annual Report Cards, Topper Prizes & Next-Session Admissions will be held on this day.";
+    }
+
+    items.push({
+      id: `event-${idx}-${act.from}`,
+      from: act.from,
+      to: act.to,
+      title: act.title,
+      category: "Event",
+      badge: /picnic/i.test(act.title)
+        ? "Picnic Day"
+        : /sports/i.test(act.title)
+          ? "Sports Day"
+          : /reopens/i.test(act.title)
+            ? "School Reopens"
+            : "Celebration",
+      highlight: /picnic|annual day|sports|children|teacher/i.test(act.title),
+      parentNote: cleanParentNote,
+    });
+  }
+
+  // 3. Confirmed Holidays ONLY (never expose tentative/unconfirmed internal drafts to parents)
+  for (const [idx, h] of data.holidays.entries()) {
+    if (!h.confirmed) continue;
+    items.push({
+      id: `hol-${idx}-${h.from}`,
+      from: h.from,
+      to: h.to,
+      title: h.title,
+      category: "Holiday",
+      badge: "School Holiday",
+      parentNote:
+        h.from === h.to
+          ? `Confirmed holiday on ${dateLabel(h.from)}.`
+          : `Confirmed holiday from ${dateLabel(h.from)} to ${dateLabel(h.to)}.`,
+    });
+  }
+
+  items.sort((a, b) => {
+    if (a.from !== b.from) return a.from.localeCompare(b.from);
+    return a.title.localeCompare(b.title);
+  });
+
+  return { wingLabel: info.wingLabel, items };
 }

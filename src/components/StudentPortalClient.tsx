@@ -45,6 +45,7 @@ import StudentCertificatesSection from "@/components/StudentCertificatesSection"
 import { StudentAttendancePanel } from "@/components/StudentAttendancePanel";
 import { StudentLiveVotingBanner } from "@/components/HallOfFameVotingArena";
 import { StudentStreamUpgradeCard } from "@/components/StudentStreamUpgradeCard";
+import { StudentImportantDatesCard } from "@/components/StudentImportantDatesCard";
 
 const DailyLearningCorner = dynamic(
   () =>
@@ -133,6 +134,7 @@ export function StudentPortalClient({
   certificatesOpen = true,
   streamUpgradeOpen = false,
   attendanceOpen = true,
+  calendarParentDatesOpen = false,
 }: {
   fixedMode?: "idcard" | "result" | "fees";
   feeCardOpen?: boolean;
@@ -140,6 +142,7 @@ export function StudentPortalClient({
   certificatesOpen?: boolean;
   streamUpgradeOpen?: boolean;
   attendanceOpen?: boolean;
+  calendarParentDatesOpen?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -189,7 +192,11 @@ export function StudentPortalClient({
   const [student, setStudent] = useState<StudentProfile | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
   const [iosInAppTip, setIosInAppTip] = useState(false);
-  const [sessionSettings, setSessionSettings] = useState<{currentSession:string; feeCardOpen:boolean} | null>(null);
+  const [sessionSettings, setSessionSettings] = useState<{
+    currentSession: string;
+    feeCardOpen: boolean;
+    calendarParentDatesOpen?: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setIosInAppTip(isIosInAppBrowser()));
@@ -821,6 +828,14 @@ export function StudentPortalClient({
 
         {/* Live Student of the Year Voting Banner (0px when closed) */}
         <StudentLiveVotingBanner />
+
+        {/* Admin-Controlled Class-Specific Important School Dates & PTM Card (0px when Admin has switch OFF) */}
+        <StudentImportantDatesCard
+          enabled={
+            sessionSettings?.calendarParentDatesOpen ?? calendarParentDatesOpen
+          }
+          studentAuthHeaders={getStudentAuthHeaders()}
+        />
 
         {/* Sleek, Compact, Uniform Student Navigation Pills */}
         {!fixedMode && (

@@ -426,7 +426,10 @@ export default function AcademicCalendar({
     data: Schedule;
     version: string;
     year: number;
+    parentDatesOpen?: boolean;
   }>();
+  const [parentDatesOpen, setParentDatesOpen] = useState(false);
+  const [togglingParentDates, setTogglingParentDates] = useState(false);
   const year = saved?.year ?? 2027;
   const months = monthsFor(year);
   const { start, end } = calendarBounds(year);
@@ -457,6 +460,7 @@ export default function AcademicCalendar({
         const r = calendarBounds(json.year);
         setDay(now >= r.start && now <= r.end ? now : r.start);
         setSaved(json);
+        setParentDatesOpen(Boolean(json.parentDatesOpen));
       })
       .catch((error) => {
         if (!controller.signal.aborted)
@@ -638,6 +642,40 @@ export default function AcademicCalendar({
     });
   }
 
+  async function handleToggleParentDates() {
+    if (!editable || togglingParentDates) return;
+    const next = !parentDatesOpen;
+    const promptMsg = next
+      ? "Turn ON Parent Important Dates? Students & parents will see ONLY their own wing's PTM dates (Nursery–5th vs 6th–12th), their class exams, school celebrations (Picnic, Teachers' Day, Sports Day, Children's Day) and confirmed holidays on their Student ID."
+      : "Turn OFF Parent Important Dates? Important calendar dates & PTM schedules will be hidden from all Student IDs immediately.";
+    if (!window.confirm(promptMsg)) return;
+    setTogglingParentDates(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ calendarParentDatesOpen: next }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.error || "Could not update Parent Dates visibility.");
+      }
+      setParentDatesOpen(next);
+      setMessage(
+        next
+          ? "Important Dates & Class-wise PTM are now LIVE on Student/Parent IDs (Nursery–5th and 6th–12th see their own wing's PTM dates)."
+          : "Important Dates & PTM are now HIDDEN from Student/Parent IDs (Staff Only)."
+      );
+    } catch (err) {
+      setMessage(
+        err instanceof Error ? err.message : "Could not update visibility."
+      );
+    } finally {
+      setTogglingParentDates(false);
+    }
+  }
+
   async function save(chosen: Schedule) {
     if (!draft || !saved || calendarError(chosen, year) || busy) return;
     setBusy(true);
@@ -711,6 +749,26 @@ export default function AcademicCalendar({
         </div>
 
         <div className="academic-actions">
+          {editable && !editing && (
+            <button
+              type="button"
+              disabled={togglingParentDates}
+              onClick={handleToggleParentDates}
+              className={
+                parentDatesOpen ? "academic-parent-on" : "academic-btn-light"
+              }
+              title="Show or hide class-specific PTM, Exams & Important School Dates on Student/Parent IDs"
+            >
+              <Users size={14} />
+              <span>
+                {togglingParentDates
+                  ? "Updating…"
+                  : parentDatesOpen
+                    ? "Parent Dates: LIVE"
+                    : "Parent Dates: OFF"}
+              </span>
+            </button>
+          )}
           {!editing && (
             <button
               type="button"
@@ -821,8 +879,10 @@ export default function AcademicCalendar({
           <div className="academic-review-body">
             <h2 id="review-title">Review exam changes</h2>
             <p>
-              Nothing has been saved yet. Formative Assessments (F1–F6) keep
-              compact gaps while leaving a full 1.5+ month gap before SA.
+              Nothing has been saved yet. <strong>Pre-Board (10th–12th)</strong>{" "}
+              and <strong>Final SA (1 Feb)</strong> stay strictly locked; only
+              affected Formative Assessments (F1–F6) and reopening dates shift
+              gently.
             </p>
             {proposal.shortened && (
               <p className="academic-review-note">
@@ -1189,9 +1249,8 @@ export default function AcademicCalendar({
                       </span>
                       <strong>{range(a.from, a.to)}</strong>
                       <p>
-                        Starts <b>{dateLabel(a.from)}</b> · Must finish before{" "}
-                        <b>{dateLabel(offset(a.to, 1))}</b> (ahead of JKBOSE
-                        Board Exams)
+                        Starts immediately after <b>Pre-Board Result</b> ·
+                        Completes cleanly before <b>Christmas &amp; Winter Break</b>
                       </p>
                     </div>
                   ))}

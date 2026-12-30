@@ -25,20 +25,28 @@ const denied = () => privateJson({ error: "Calendar access denied." }, { status:
 const unavailable = () =>
   privateJson({ error: "Calendar storage unavailable. Please retry." }, { status: 503 });
 
-async function calendarYear() {
-  const { currentSession } = await prisma.schoolSettings.findUniqueOrThrow({
+async function calendarContext() {
+  const settings = await prisma.schoolSettings.findUniqueOrThrow({
     where: { id: "main" },
-    select: { currentSession: true },
+    select: { currentSession: true, calendarParentDatesOpen: true },
   });
-  return Number(operationalSession(currentSession).slice(0, 4));
+  return {
+    year: Number(operationalSession(settings.currentSession).slice(0, 4)),
+    parentDatesOpen: Boolean(settings.calendarParentDatesOpen),
+  };
 }
 
 export async function GET() {
   const role = await access();
   if (!role) return denied();
   try {
-    const year = await calendarYear();
-    return privateJson({ ...(await readCalendar(year)), year, accessRole: role });
+    const { year, parentDatesOpen } = await calendarContext();
+    return privateJson({
+      ...(await readCalendar(year)),
+      year,
+      accessRole: role,
+      parentDatesOpen,
+    });
   } catch {
     return unavailable();
   }
@@ -47,7 +55,7 @@ export async function GET() {
 export async function PUT(request: Request) {
   if (!verifySameOrigin(request) || (await access()) !== "admin") return denied();
   const body = await request.json().catch(() => null);
-  const year = await calendarYear();
+  const { year } = await calendarContext();
   if (body?.year !== year) {
     return privateJson(
       { error: "School session changed. Reload the calendar." },

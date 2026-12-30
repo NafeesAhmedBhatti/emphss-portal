@@ -91,6 +91,10 @@ export async function PATCH(request: Request) {
         data.hallOfFameToppersOpen = body.hallOfFameToppersOpen;
       }
 
+      if (typeof body.calendarParentDatesOpen === "boolean") {
+        data.calendarParentDatesOpen = body.calendarParentDatesOpen;
+      }
+
       if (typeof body.aiEnabled === "boolean") {
         await prisma.aiSettings.upsert({
           where: { id: "main" },
@@ -149,6 +153,7 @@ export async function PATCH(request: Request) {
               attendanceOpen: true,
               attendanceAbsentAlertsOpen: true,
               hallOfFameToppersOpen: true,
+              calendarParentDatesOpen: true,
             },
           })
         : await prisma.schoolSettings.findUnique({
@@ -168,6 +173,7 @@ export async function PATCH(request: Request) {
               attendanceOpen: true,
               attendanceAbsentAlertsOpen: true,
               hallOfFameToppersOpen: true,
+              calendarParentDatesOpen: true,
             },
           });
 
@@ -200,6 +206,7 @@ export async function PATCH(request: Request) {
     revalidatePath("/admin");
     revalidatePath("/admin/finance");
     revalidatePath("/admin/teachers");
+    revalidatePath("/admin/calendar");
     revalidatePath("/admin/settings");
     revalidatePath("/fees");
 

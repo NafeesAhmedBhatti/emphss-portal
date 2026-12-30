@@ -132,6 +132,16 @@
   background: rgba(255, 255, 255, 0.24);
   border-color: rgba(255, 255, 255, 0.42);
 }
+.academic-calendar .academic-head button.academic-parent-on {
+  background: #10b981;
+  border-color: #34d399;
+  color: #052e16;
+  font-weight: 800;
+}
+.academic-calendar .academic-head button.academic-parent-on:hover:not(:disabled) {
+  background: #34d399;
+  border-color: #6ee7b7;
+}
 .academic-calendar .academic-head button.academic-gold,
 .academic-calendar button.academic-gold {
   background: #f59e0b;
@@ -974,9 +984,12 @@
   }
   .academic-head .academic-actions {
     width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
+  }
+  .academic-head .academic-actions > button {
+    flex: 1 1 140px;
   }
   .academic-calendar button:where(:not([aria-haspopup])) {
     min-height: 34px;

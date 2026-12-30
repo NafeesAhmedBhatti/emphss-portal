@@ -227,6 +227,7 @@ export default async function AdminSettingsPage({
       initialAttendanceOpen={settings?.attendanceOpen ?? true}
       initialAttendanceAbsentAlertsOpen={settings?.attendanceAbsentAlertsOpen ?? true}
       initialHallOfFameToppersOpen={settings?.hallOfFameToppersOpen ?? false}
+      initialCalendarParentDatesOpen={settings?.calendarParentDatesOpen ?? false}
       initialAiEnabled={aiSettings?.enabled ?? true}
       initialJuniorVotingStatus={juniorCamp?.status ?? "DRAFT"}
       initialMiddleVotingStatus={middleCamp?.status ?? "DRAFT"}

@@ -13,6 +13,7 @@ import {
   expectedPaperCount,
   isBoardOnlyExam,
   preBoardDayInfo,
+  buildStudentImportantDates,
 } from "../src/lib/academic-calendar.ts";
 import { initialCalendar } from "../src/lib/calendar-defaults.ts";
 
@@ -72,11 +73,11 @@ test("CCE 2027-28 schedule: F1-F6 (30m) + SA (70m) = 100m, Dec Pre-Board, Jan Pr
     ["2027-08-27", "2027-08-28", "2027-11-19", "2027-11-20"]
   );
 
-  // Board Practicals Window (11 Jan – 19 Jan, must finish before 20 Jan)
+  // Board Practicals Window (20 Dec – 24 Dec, immediately after 18 Dec Pre-Board Result, before Christmas & Winter Break)
   const practical = initialCalendar.activities?.find((a) => a.kind === "Practical");
   assert.ok(practical, "Board Practicals window must exist");
-  assert.equal(practical.from, "2028-01-11");
-  assert.equal(practical.to, "2028-01-19");
+  assert.equal(practical.from, "2027-12-20");
+  assert.equal(practical.to, "2027-12-24");
 });
 
 test("closure checks work in both directions for every paper, result, and single-day event/PTM", () => {
@@ -201,19 +202,64 @@ test("exact inter-exam gaps, Dec Pre-Board before Winter Break, Jan Practicals, 
   assert.match(calendarError(tightFa), /14 full days/);
 });
 
-test("extending summer vacation proposes valid shifted F3+ dates without moving F1/F2 or SA", () => {
+test("shifting Summer Vacation (e.g. 10 Jun) NEVER moves Pre-Board or Final SA; only gently shifts affected FA", () => {
+  // Case A: Only changing start date 1 Jun -> 10 Jun (end stays 22 Jul) causes ZERO exam changes
+  const startOnly = structuredClone(initialCalendar);
+  startOnly.holidays.find((h) => h.title === "Summer vacation").from = "2027-06-10";
+  assert.equal(calendarError(startOnly, 2027), null);
+  assert.equal(proposeSchedule(initialCalendar, startOnly, "2027-03-01", 2027), null);
+
+  // Case B: Shifting Summer Vacation to 10 Jun – 31 Jul gently shifts F3 + Summer Reopen ONLY;
+  // F1, F2, F4, F5, F6, Pre-Board AND Final SA stay 100% LOCKED!
   const draft = structuredClone(initialCalendar);
   const summer = draft.holidays.find((h) => h.title === "Summer vacation");
-  summer.to = "2027-07-30";
+  summer.from = "2027-06-10";
+  summer.to = "2027-07-31";
   const proposal = proposeSchedule(initialCalendar, draft, "2027-03-01", 2027);
   assert.ok(proposal);
-  assert.deepEqual(proposal.data.exams[0], initialCalendar.exams[0]);
-  assert.deepEqual(proposal.data.exams[1], initialCalendar.exams[1]);
+  assert.deepEqual(proposal.data.exams[0], initialCalendar.exams[0]); // F1 unchanged
+  assert.deepEqual(proposal.data.exams[1], initialCalendar.exams[1]); // F2 unchanged
+  assert.deepEqual(proposal.data.exams[3], initialCalendar.exams[3]); // F4 unchanged
+  assert.deepEqual(proposal.data.exams[4], initialCalendar.exams[4]); // F5 unchanged
+  assert.deepEqual(proposal.data.exams[5], initialCalendar.exams[5]); // F6 unchanged
+  assert.deepEqual(
+    proposal.data.exams.find((e) => e.name === "Pre-Board"),
+    initialCalendar.exams.find((e) => e.name === "Pre-Board")
+  ); // Pre-Board 100% LOCKED
   assert.deepEqual(
     proposal.data.exams.find((e) => e.name === "SA"),
     initialCalendar.exams.find((e) => e.name === "SA")
-  );
+  ); // Final SA 100% LOCKED
   assert.equal(calendarError(proposal.data, 2027), null);
+});
+
+test("class-specific Parent Important Dates cleanly separates Nursery-5th PTM, 6th-12th PTM, and Board Pre-Board groups", () => {
+  const primary = buildStudentImportantDates(initialCalendar, "3rd (Section A)", 2027);
+  const primaryPtms = primary.items.filter((i) => i.category === "PTM").map((i) => i.from);
+  assert.deepEqual(primaryPtms, ["2027-08-27", "2027-11-19"]);
+  assert.equal(primary.items.some((i) => i.category === "PreBoard" || i.category === "Practical"), false);
+  // Zero tentative holidays exposed to parents
+  assert.equal(
+    primary.items.some(
+      (i) => i.category === "Holiday" && /summer vacation|winter vacation|eid-ul-fitr|lohri/i.test(i.title)
+    ),
+    false
+  );
+
+  const class8 = buildStudentImportantDates(initialCalendar, "8th", 2027);
+  const class8Ptms = class8.items.filter((i) => i.category === "PTM").map((i) => i.from);
+  assert.deepEqual(class8Ptms, ["2027-08-28", "2027-11-20"]);
+  assert.equal(class8.items.some((i) => i.category === "PreBoard"), false);
+
+  const class10 = buildStudentImportantDates(initialCalendar, "10th", 2027);
+  const c10Pb = class10.items.find((i) => i.category === "PreBoard");
+  assert.ok(c10Pb && /\b6 Dec\b/.test(c10Pb.parentNote) && !/\b7 Dec\b/.test(c10Pb.parentNote));
+  assert.ok(class10.items.some((i) => i.category === "Practical" && i.from === "2027-12-20"));
+
+  const class11 = buildStudentImportantDates(initialCalendar, "11th (Medical)", 2027);
+  const c11Pb = class11.items.find((i) => i.category === "PreBoard");
+  assert.ok(c11Pb && /\b7 Dec\b/.test(c11Pb.parentNote) && !/\b6 Dec\b/.test(c11Pb.parentNote));
+  assert.equal(class11.items.some((i) => i.category === "Exam"), false);
 });
 
 test("later planning drafts (2028-2050) generate valid CCE + Dec Pre-Board + Jan Practicals + Sep Picnic + PTMs", () => {

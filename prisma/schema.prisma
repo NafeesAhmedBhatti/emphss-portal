@@ -130,6 +130,7 @@ model SchoolSettings {
   attendanceOpen          Boolean  @default(true)
   attendanceAbsentAlertsOpen Boolean @default(true)
   hallOfFameToppersOpen   Boolean  @default(false)
+  calendarParentDatesOpen Boolean  @default(false)
   quizWeekKey             String   @default("")
   lastWeekQuizWinners     String   @default("[]")
   updatedAt               DateTime @updatedAt

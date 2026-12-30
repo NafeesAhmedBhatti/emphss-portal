@@ -46,7 +46,10 @@ export async function GET() {
       where: { studentId: stuSession.studentId },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.schoolSettings.findUnique({where:{id:"main"},select:{currentSession:true, feeCardOpen:true}}),
+    prisma.schoolSettings.findUnique({
+      where: { id: "main" },
+      select: { currentSession: true, feeCardOpen: true, calendarParentDatesOpen: true },
+    }),
   ]);
 
   if (!student) {
