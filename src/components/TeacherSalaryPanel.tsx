@@ -21,11 +21,13 @@ import { getCurrentIstMonthKey, getTodayIstIso } from "@/lib/attendance";
 import { CustomSelect } from "@/components/CustomSelect";
 import { formatDateDMY } from "@/lib/constants";
 import {
+  buildTeacherSalaryLedger,
   calculateHalfDayMetrics,
   punctualityInSaveOrder,
   calculateLateEntryMetrics,
   formatTime12h,
   getDaysInMonth,
+  type ApprovedLeaveDateEntry,
   type SalaryBreakdownResult,
 } from "@/lib/salary";
 
@@ -90,8 +92,23 @@ interface InvoiceRow {
 interface StaffRow {
   teacher: TeacherBasic;
   breakdown: SalaryBreakdownResult;
+  approvedLeaveEntries?: ApprovedLeaveDateEntry[];
   adjustments: AdjustmentRow[];
   invoice: InvoiceRow | null;
+}
+
+const SHORT_MONTHS = [
+  "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+  "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+];
+
+function splitDateBadge(iso: string): { mon: string; day: string } {
+  const m = (iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return { mon: "", day: iso };
+  return {
+    mon: SHORT_MONTHS[Number(m[2]) - 1] || m[2],
+    day: m[3],
+  };
 }
 
 function fmt(n: number | null | undefined): string {
@@ -908,7 +925,7 @@ export default function TeacherSalaryPanel({
                       My Monthly Salary
                     </h2>
                     <p className="text-[10.5px] text-blue-100/75">
-                      1 Free Leave &amp; 1 Free Punctuality Warning / Month
+                      {formatMonthTitle(billingMonth)}
                     </p>
                   </div>
                 </div>
@@ -925,10 +942,23 @@ export default function TeacherSalaryPanel({
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-bold tracking-wider text-amber-300 uppercase">
-                    {formatMonthTitle(billingMonth)} • Net Payable Salary
-                  </p>
-                  <p className="mt-0.5 text-3xl font-black tracking-tight">
+                  <div className="flex items-center gap-2">
+                    <p className="text-[11px] font-bold tracking-wider text-amber-300 uppercase">
+                      Net Payable Salary
+                    </p>
+                    {myRow.invoice && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide ${
+                          myRow.invoice.status === "PAID"
+                            ? "bg-emerald-400/20 text-emerald-200 border border-emerald-300/30"
+                            : "bg-amber-400/20 text-amber-200 border border-amber-300/30"
+                        }`}
+                      >
+                        {myRow.invoice.status === "PAID" ? "Paid ✓" : "Pending"}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-3xl font-black tracking-tight tabular-nums">
                     {myRow.teacher.monthlySalary > 0
                       ? fmt(myRow.breakdown.netPayable)
                       : "Not Set Yet"}
@@ -941,209 +971,255 @@ export default function TeacherSalaryPanel({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] shadow-xs hover:bg-amber-300"
                   >
                     <FileText className="h-4 w-4" />
-                    <span>View Invoice</span>
+                    <span>View Slip</span>
                   </button>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
                 <div className="rounded-2xl bg-white/10 p-2.5">
                   <p className="text-[10px] text-blue-100/80">Base Salary</p>
-                  <p className="mt-0.5 font-extrabold">{fmt(myRow.breakdown.baseSalary)}</p>
-                </div>
-                <div className="rounded-2xl bg-white/10 p-2.5">
-                  <p className="text-[10px] text-blue-100/80">Per-Day Rate</p>
-                  <p className="mt-0.5 font-extrabold">₹{myRow.breakdown.perDayRate}</p>
-                </div>
-                <div className="rounded-2xl bg-white/10 p-2.5">
-                  <p className="text-[10px] text-blue-100/80">Leaves (1 Free)</p>
-                  <p className="mt-0.5 font-extrabold">
-                    {myRow.breakdown.totalFullDays}d ({myRow.breakdown.chargeableFullDays} cut)
+                  <p className="mt-0.5 font-extrabold tabular-nums">
+                    {fmt(myRow.breakdown.baseSalary)}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-white/10 p-2.5">
-                  <p className="text-[10px] text-blue-100/80">Total Deduction</p>
-                  <p className="mt-0.5 font-extrabold text-rose-300">
-                    - {fmt(myRow.breakdown.totalDeduction)}
+                  <p className="text-[10px] text-blue-100/80">Per-Day Rate</p>
+                  <p className="mt-0.5 font-extrabold tabular-nums">
+                    ₹{Math.round(myRow.breakdown.perDayRate)}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <p className="text-[10px] text-blue-100/80">Leaves</p>
+                  <p className="mt-0.5 font-extrabold tabular-nums">
+                    {myRow.breakdown.totalFullDays === 0
+                      ? "0 Days"
+                      : `${myRow.breakdown.totalFullDays}d (${myRow.breakdown.freeLeaveDays} free)`}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <p className="text-[10px] text-blue-100/80">Total Cut</p>
+                  <p
+                    className={`mt-0.5 font-extrabold tabular-nums ${
+                      myRow.breakdown.totalDeduction > 0
+                        ? "text-rose-300"
+                        : "text-emerald-300"
+                    }`}
+                  >
+                    {myRow.breakdown.totalDeduction > 0
+                      ? `- ${fmt(myRow.breakdown.totalDeduction)}`
+                      : "₹0"}
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Attendance, Punctuality & Deduction Summary */}
+            {/* Clean Bank-Passbook Date-Wise Salary Breakdown */}
             {(() => {
-              const lateCount = myRow.adjustments.filter(
-                (a) => a.kind === "LATE_ENTRY"
-              ).length;
-              const earlyCount = myRow.adjustments.filter(
-                (a) => a.kind === "HALF_DAY"
-              ).length;
+              const ledger = buildTeacherSalaryLedger({
+                billingMonth,
+                baseSalary: myRow.breakdown.baseSalary,
+                approvedLeaveEntries: myRow.approvedLeaveEntries,
+                adjustments: myRow.adjustments,
+              });
+              const ledgerCut = Math.min(
+                myRow.breakdown.baseSalary,
+                myRow.breakdown.fullDayDeduction +
+                  myRow.breakdown.halfDayDeduction +
+                  myRow.breakdown.advanceDeduction
+              );
+              const overrideDiff = ledgerCut - myRow.breakdown.totalDeduction;
+
               return (
                 <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                      Attendance &amp; Deduction Details ({formatMonthTitle(billingMonth)})
-                    </h3>
-                    <div className="flex flex-wrap gap-1.5">
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-600">
-                        Free Leave: {myRow.breakdown.freeLeaveDays}/1
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
-                          lateCount + earlyCount > 0
-                            ? "bg-amber-100 text-amber-900"
-                            : "bg-emerald-50 text-emerald-700"
-                        }`}
-                      >
-                        Warning: {Math.min(1, lateCount + earlyCount)}/1
-                      </span>
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div className="min-w-0">
+                      <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                        Salary Breakdown
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        {formatMonthTitle(billingMonth)}
+                        {ledger.length > 0
+                          ? ` · ${ledger.length} ${ledger.length === 1 ? "entry" : "entries"}`
+                          : ""}
+                      </p>
                     </div>
+                    <span
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold whitespace-nowrap ${
+                        ledger.length === 0
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-slate-200 bg-slate-50 text-slate-600"
+                      }`}
+                    >
+                      {ledger.length === 0 ? "₹0 Deduction" : "1 Leave · 1 Late Free"}
+                    </span>
                   </div>
 
-                  {lateCount + earlyCount === 1 && (
-                    <div className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-950 leading-relaxed">
-                      <span className="font-extrabold">Official Punctuality Notice (1st Free — ₹0 Cut):</span> Your first late arrival or early departure this month has been excused without deduction. Kindly maintain school timings to avoid deductions on future occurrences.
+                  {ledger.length === 0 ? (
+                    <div className="flex items-center gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-3">
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-emerald-900">
+                          Full Attendance — ₹0 Deduction
+                        </p>
+                        <p className="text-[11px] text-emerald-700/90">
+                          No leaves, late arrivals, early leaves, or cash advances this month.
+                        </p>
+                      </div>
                     </div>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 text-center">
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2.5">
-                      <p className="text-[10px] font-bold text-slate-500 uppercase">Approved Leaves</p>
-                      <p className="mt-0.5 text-sm font-extrabold text-[#0F2942]">
-                        {myRow.breakdown.totalFullDays}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2.5">
-                      <p className="text-[10px] font-bold text-emerald-700 uppercase">Free Leave Used</p>
-                      <p className="mt-0.5 text-sm font-extrabold text-emerald-800">
-                        {myRow.breakdown.freeLeaveDays} / 1
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-2.5">
-                      <p className="text-[10px] font-bold text-amber-800 uppercase">Late Arrivals</p>
-                      <p className="mt-0.5 text-sm font-extrabold text-amber-900">
-                        {lateCount} {lateCount === 1 ? "Time" : "Times"}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-2.5">
-                      <p className="text-[10px] font-bold text-orange-800 uppercase">Early Leaves</p>
-                      <p className="mt-0.5 text-sm font-extrabold text-orange-900">
-                        {earlyCount} {earlyCount === 1 ? "Time" : "Times"}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2.5">
-                      <p className="text-[10px] font-bold text-slate-500 uppercase">By-Hand Cash</p>
-                      <p className="mt-0.5 text-sm font-extrabold text-amber-700">
-                        {myRow.breakdown.advanceDeduction > 0
-                          ? `-${fmt(myRow.breakdown.advanceDeduction)}`
-                          : "₹0"}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-2.5">
-                      <p className="text-[10px] font-bold text-emerald-700 uppercase">Bonus / Extra</p>
-                      <p className="mt-0.5 text-sm font-extrabold text-emerald-700">
-                        {(myRow.breakdown.bonusAmount || 0) > 0
-                          ? `+${fmt(myRow.breakdown.bonusAmount)}`
-                          : "₹0"}
-                      </p>
-                    </div>
-                  </div>
-
-                  {myRow.adjustments.length === 0 && myRow.breakdown.totalFullDays === 0 ? (
-                    <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-                      No late arrivals, early leaves, extra leaves, or by-hand cash deductions recorded this month.
-                    </p>
                   ) : (
-                    <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-slate-50/70">
-                      {/* Point 1: Full-Day Leaves Summary (Approved + Extra Full-Day) */}
-                      {myRow.breakdown.totalFullDays > 0 && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
-                          <div className="min-w-0">
-                            <p className="font-bold text-[#0F2942]">
-                              Full-Day Leaves ({myRow.breakdown.totalFullDays} {myRow.breakdown.totalFullDays === 1 ? "Day" : "Days"} Total)
-                            </p>
-                            <p className="text-[11px] text-slate-600">
-                              Approved: {myRow.breakdown.approvedLeaveDays} • Extra Full-Day: {myRow.breakdown.manualFullDays} • 1st Leave Free (₹0)
-                              {myRow.breakdown.chargeableFullDays > 0
-                                ? ` • ${myRow.breakdown.chargeableFullDays} Chargeable Day(s)`
-                                : ""}
-                            </p>
-                          </div>
-                          <span
-                            className={`shrink-0 font-extrabold ${
-                              myRow.breakdown.fullDayDeduction > 0
-                                ? "text-rose-600"
-                                : "text-emerald-700"
-                            }`}
-                          >
-                            {myRow.breakdown.fullDayDeduction > 0
-                              ? `- ${fmt(myRow.breakdown.fullDayDeduction)}`
-                              : "₹0 (Free)"}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Point-Wise Adjustments Ledger */}
-                      {(() => {
-                        const warning = punctualityInSaveOrder(myRow.adjustments)[0];
-                        const sortedAdj = [...myRow.adjustments].sort((a, b) =>
-                          a.entryDate.localeCompare(b.entryDate)
-                        );
-                        return sortedAdj.map((a) => {
-                          const isFirstWarning = a.id === warning?.id;
+                    <>
+                      <div className="divide-y divide-slate-100">
+                        {ledger.map((item) => {
+                          const { mon, day } = splitDateBadge(item.date);
+                          const isFreeLeave =
+                            item.impact === "free" &&
+                            (item.kind === "APPROVED_LEAVE" ||
+                              item.kind === "FULL_DAY");
+                          const dateBoxCls =
+                            item.impact === "bonus" || isFreeLeave
+                              ? "border-emerald-200 bg-emerald-50/80 text-emerald-800"
+                              : item.impact === "free" || item.impact === "advance"
+                                ? "border-amber-200 bg-amber-50/80 text-amber-800"
+                                : "border-rose-200 bg-rose-50/80 text-rose-800";
 
                           return (
                             <div
-                              key={a.id}
-                              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                              key={item.id}
+                              className="flex items-center justify-between gap-3 py-2.5 first:pt-0.5 last:pb-1"
                             >
-                              <div className="min-w-0">
-                                <p className="font-bold text-[#0F2942]">
-                                  {formatDateDMY(a.entryDate)}{" "}
-                                  <span className="font-semibold text-slate-600">
-                                    {a.kind === "BONUS"
-                                      ? `• Extra Duty / Bonus (${a.recordedBy || "Aaqib Sir"})`
-                                      : a.kind === "ADVANCE"
-                                        ? `• By-Hand Cash Taken (${a.recordedBy || "Aaqib Sir"})`
-                                        : a.kind === "LATE_ENTRY"
-                                          ? `• Late Arrival at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
-                                          : a.kind === "HALF_DAY"
-                                            ? `• Early Leave at ${formatTime12h(a.departureTime)} (${a.missedMinutes} mins missed)`
-                                            : "• Extra Full-Day Leave"}
+                              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                                <div
+                                  className={`w-11 shrink-0 rounded-xl border py-1 text-center ${dateBoxCls}`}
+                                >
+                                  <span className="block text-[9px] font-extrabold uppercase tracking-wider leading-none opacity-80">
+                                    {mon}
                                   </span>
-                                </p>
-                                {a.note && (
-                                  <p className="text-[11px] text-slate-500">{a.note}</p>
-                                )}
+                                  <span className="mt-0.5 block text-[15px] font-black leading-none tabular-nums">
+                                    {day}
+                                  </span>
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-[13px] font-bold text-[#0F2942] leading-snug">
+                                    {item.title}
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] font-medium text-slate-500 leading-snug">
+                                    {item.detail}
+                                  </p>
+                                </div>
                               </div>
-                              <div className="shrink-0">
-                                {a.kind === "FULL_DAY" ? (
-                                  <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">
-                                    Counted in Leave Total ↑
-                                  </span>
-                                ) : isFirstWarning ? (
-                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-900">
-                                    1st Warning • ₹0 Cut
-                                  </span>
-                                ) : (
+
+                              <div className="shrink-0 text-right">
+                                {item.impact === "free" ? (
                                   <span
-                                    className={`font-extrabold ${
-                                      a.kind === "BONUS"
-                                        ? "text-emerald-700"
-                                        : a.kind === "ADVANCE"
-                                          ? "text-amber-700"
-                                          : "text-rose-600"
+                                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10.5px] font-extrabold whitespace-nowrap ${
+                                      isFreeLeave
+                                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                        : "border-amber-200 bg-amber-50 text-amber-800"
                                     }`}
                                   >
-                                    {a.kind === "BONUS" ? "+" : "-"} {fmt(a.deductionAmount)}
+                                    {isFreeLeave ? "Free · ₹0" : "1st Free · ₹0"}
+                                  </span>
+                                ) : item.impact === "bonus" ? (
+                                  <span className="text-[13.5px] font-black text-emerald-700 tabular-nums whitespace-nowrap">
+                                    + {fmt(item.amount)}
+                                  </span>
+                                ) : item.impact === "advance" ? (
+                                  <span className="text-[13.5px] font-black text-amber-700 tabular-nums whitespace-nowrap">
+                                    - {fmt(item.amount)}
+                                  </span>
+                                ) : item.amount > 0 ? (
+                                  <span className="text-[13.5px] font-black text-rose-600 tabular-nums whitespace-nowrap">
+                                    - {fmt(item.amount)}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10.5px] font-bold text-rose-700 whitespace-nowrap">
+                                    {item.badgeLabel || "Recorded"}
                                   </span>
                                 )}
                               </div>
                             </div>
                           );
-                        });
-                      })()}
-                    </div>
+                        })}
+                      </div>
+
+                      {/* Rupee-for-Rupee Final Calculation Footer */}
+                      {myRow.teacher.monthlySalary > 0 && (
+                        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/90 px-3.5 py-3 text-xs space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-slate-600">
+                              Base Monthly Salary
+                            </span>
+                            <span className="font-bold text-[#0F2942] tabular-nums">
+                              {fmt(myRow.breakdown.baseSalary)}
+                            </span>
+                          </div>
+                          {overrideDiff === 0 ? (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium text-slate-600">
+                                Total Deductions
+                              </span>
+                              <span
+                                className={`font-bold tabular-nums ${
+                                  myRow.breakdown.totalDeduction > 0
+                                    ? "text-rose-600"
+                                    : "text-emerald-700"
+                                }`}
+                              >
+                                {myRow.breakdown.totalDeduction > 0
+                                  ? `- ${fmt(myRow.breakdown.totalDeduction)}`
+                                  : "₹0"}
+                              </span>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-medium text-slate-600">
+                                  Attendance &amp; Advance Total
+                                </span>
+                                <span className="font-bold text-rose-600 tabular-nums">
+                                  - {fmt(ledgerCut)}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-medium text-slate-600">
+                                  Fee Office Adjustment
+                                </span>
+                                <span
+                                  className={`font-bold tabular-nums ${
+                                    overrideDiff > 0
+                                      ? "text-emerald-700"
+                                      : "text-rose-600"
+                                  }`}
+                                >
+                                  {overrideDiff > 0
+                                    ? `+ ${fmt(overrideDiff)}`
+                                    : `- ${fmt(Math.abs(overrideDiff))}`}
+                                </span>
+                              </div>
+                            </>
+                          )}
+                          {(myRow.breakdown.bonusAmount || 0) > 0 && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium text-slate-600">
+                                Extra Duty / Bonus
+                              </span>
+                              <span className="font-bold text-emerald-700 tabular-nums">
+                                + {fmt(myRow.breakdown.bonusAmount)}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2 text-sm">
+                            <span className="font-extrabold text-[#0F2942]">
+                              Net Payable Salary
+                            </span>
+                            <span className="font-black text-emerald-700 tabular-nums">
+                              {fmt(myRow.breakdown.netPayable)}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               );

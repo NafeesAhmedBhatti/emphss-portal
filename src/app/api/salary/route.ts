@@ -10,6 +10,7 @@ import {
   countUniqueManualFullDaysInMonth,
   formatTime12h,
   getApprovedLeaveDatesInMonth,
+  getApprovedLeaveEntriesInMonth,
   getDaysInMonth,
   getSalaryCapabilities,
   punctualityInSaveOrder,
@@ -90,6 +91,8 @@ export async function GET(request: Request) {
           fromDate: true,
           toDate: true,
           status: true,
+          leaveType: true,
+          reason: true,
         },
       }),
       prisma.teacherSalaryAdjustment.findMany({
@@ -140,7 +143,11 @@ export async function GET(request: Request) {
         ? leaves.filter((l) => l.teacherId === person.id)
         : [];
     const tAdj = adjustments.filter((a) => a.teacherId === person.id);
-    const approvedDates = getApprovedLeaveDatesInMonth(tLeaves, billingMonth);
+    const approvedLeaveEntries = getApprovedLeaveEntriesInMonth(
+      tLeaves,
+      billingMonth
+    );
+    const approvedDates = new Set(approvedLeaveEntries.map((e) => e.date));
     const approvedLeaveDays = approvedDates.size;
     const manualFullDays = countUniqueManualFullDaysInMonth(
       tAdj,
@@ -173,6 +180,7 @@ export async function GET(request: Request) {
     return {
       teacher: person,
       breakdown: effectiveBreakdown,
+      approvedLeaveEntries,
       adjustments: tAdj.map((a) => ({
         ...a,
         createdAt: a.createdAt.toISOString(),

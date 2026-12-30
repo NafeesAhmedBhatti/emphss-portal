@@ -150,13 +150,25 @@ export function calculateLateEntryMetrics(params: {
   return { missedMinutes, totalMinutes, deductionAmount };
 }
 
-export function getApprovedLeaveDatesInMonth(
-  leaves: Array<{ fromDate: string; toDate: string; status: string }>,
+export interface ApprovedLeaveDateEntry {
+  date: string; // "YYYY-MM-DD"
+  leaveType: string;
+  reason: string;
+}
+
+export function getApprovedLeaveEntriesInMonth(
+  leaves: Array<{
+    fromDate: string;
+    toDate: string;
+    status: string;
+    leaveType?: string | null;
+    reason?: string | null;
+  }>,
   billingMonth: string
-): Set<string> {
-  const uniqueDates = new Set<string>();
+): ApprovedLeaveDateEntry[] {
+  const byDate = new Map<string, ApprovedLeaveDateEntry>();
   const m = billingMonth.match(/^(\d{4})-(\d{2})$/);
-  if (!m) return uniqueDates;
+  if (!m) return [];
   const year = Number(m[1]);
   const month = Number(m[2]);
   const monthStart = `${year}-${String(month).padStart(2, "0")}-01`;
@@ -178,12 +190,28 @@ export function getApprovedLeaveDatesInMonth(
     const endDt = new Date(`${endCur}T00:00:00Z`);
     let guard = 0;
     while (cur <= endDt && guard < 35) {
-      uniqueDates.add(cur.toISOString().slice(0, 10));
+      const iso = cur.toISOString().slice(0, 10);
+      if (!byDate.has(iso)) {
+        byDate.set(iso, {
+          date: iso,
+          leaveType: (lv.leaveType || "Approved Leave").trim(),
+          reason: (lv.reason || "").trim(),
+        });
+      }
       cur.setUTCDate(cur.getUTCDate() + 1);
       guard += 1;
     }
   }
-  return uniqueDates;
+  return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function getApprovedLeaveDatesInMonth(
+  leaves: Array<{ fromDate: string; toDate: string; status: string }>,
+  billingMonth: string
+): Set<string> {
+  return new Set(
+    getApprovedLeaveEntriesInMonth(leaves, billingMonth).map((e) => e.date)
+  );
 }
 
 export function countApprovedLeaveDaysInMonth(
@@ -302,4 +330,204 @@ export function computeMonthlySalaryBreakdown(params: {
     totalDeduction,
     netPayable,
   };
+}
+
+export type SalaryLedgerKind =
+  | "APPROVED_LEAVE"
+  | "FULL_DAY"
+  | "LATE_ENTRY"
+  | "HALF_DAY"
+  | "ADVANCE"
+  | "BONUS";
+
+export interface SalaryLedgerItem {
+  id: string;
+  date: string; // "YYYY-MM-DD"
+  kind: SalaryLedgerKind;
+  title: string;
+  detail: string;
+  amount: number; // Always non-negative integer rupees
+  impact: "free" | "deduction" | "advance" | "bonus";
+  badgeLabel: string; // e.g. "Free Leave" | "1st Free" | ""
+}
+
+export interface SalaryLedgerAdjustmentInput {
+  id: string;
+  entryDate: string;
+  kind: string;
+  departureTime: string;
+  missedMinutes: number;
+  deductionAmount: number;
+  note: string;
+  recordedBy: string;
+  createdAt: string | Date;
+}
+
+const LEDGER_KIND_ORDER: Record<SalaryLedgerKind, number> = {
+  APPROVED_LEAVE: 0,
+  FULL_DAY: 1,
+  LATE_ENTRY: 2,
+  HALF_DAY: 3,
+  ADVANCE: 4,
+  BONUS: 5,
+};
+
+/**
+ * Builds a chronological, rupee-exact date-wise salary ledger for a single teacher
+ * in `billingMonth`. Full-day leaves use cumulative rounding so individual row
+ * amounts ALWAYS sum to `breakdown.fullDayDeduction` with zero ₹1 drift.
+ */
+export function buildTeacherSalaryLedger(params: {
+  billingMonth: string;
+  baseSalary: number;
+  approvedLeaveEntries?: ApprovedLeaveDateEntry[];
+  adjustments: SalaryLedgerAdjustmentInput[];
+}): SalaryLedgerItem[] {
+  const daysInMonth = getDaysInMonth(params.billingMonth);
+  const baseSalary = Math.max(0, Math.round(params.baseSalary || 0));
+  const exactPerDay = baseSalary > 0 ? baseSalary / daysInMonth : 0;
+
+  // 1. Merge unique full-day absences (approved leaves take precedence on duplicate dates)
+  const approvedEntries = (params.approvedLeaveEntries || []).filter((e) =>
+    (e.date || "").startsWith(params.billingMonth)
+  );
+  const approvedDateSet = new Set(approvedEntries.map((e) => e.date));
+
+  const manualFullByDate = new Map<string, SalaryLedgerAdjustmentInput>();
+  for (const adj of params.adjustments) {
+    if (adj.kind !== "FULL_DAY") continue;
+    const d = (adj.entryDate || "").slice(0, 10);
+    if (!d.startsWith(params.billingMonth)) continue;
+    if (approvedDateSet.has(d) || manualFullByDate.has(d)) continue;
+    manualFullByDate.set(d, adj);
+  }
+
+  type FullDayEntry =
+    | { date: string; source: "APPROVED_LEAVE"; leaveType: string; reason: string }
+    | { date: string; source: "FULL_DAY"; adj: SalaryLedgerAdjustmentInput };
+
+  const allFullDays: FullDayEntry[] = [
+    ...approvedEntries.map((e) => ({
+      date: e.date,
+      source: "APPROVED_LEAVE" as const,
+      leaveType: e.leaveType,
+      reason: e.reason,
+    })),
+    ...Array.from(manualFullByDate.entries()).map(([date, adj]) => ({
+      date,
+      source: "FULL_DAY" as const,
+      adj,
+    })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+
+  const items: SalaryLedgerItem[] = [];
+
+  allFullDays.forEach((entry, idx) => {
+    const isFree = idx === 0;
+    const chargeableIdx = idx; // 1st chargeable is idx=1
+    const rowCut = isFree
+      ? 0
+      : Math.round(chargeableIdx * exactPerDay) -
+        Math.round((chargeableIdx - 1) * exactPerDay);
+
+    if (entry.source === "APPROVED_LEAVE") {
+      const detailParts = [entry.leaveType, entry.reason].filter(
+        (p) => p && p.toLowerCase() !== "approved leave"
+      );
+      items.push({
+        id: `approved-${entry.date}`,
+        date: entry.date,
+        kind: "APPROVED_LEAVE",
+        title: "Approved Leave",
+        detail: detailParts.join(" · ") || "Approved leave",
+        amount: rowCut,
+        impact: isFree ? "free" : "deduction",
+        badgeLabel: isFree ? "1st Free" : baseSalary <= 0 ? "1 Day Cut" : "",
+      });
+    } else {
+      items.push({
+        id: entry.adj.id,
+        date: entry.date,
+        kind: "FULL_DAY",
+        title: "Full-Day Absent",
+        detail: entry.adj.note.trim() || "Marked absent",
+        amount: rowCut,
+        impact: isFree ? "free" : "deduction",
+        badgeLabel: isFree ? "1st Free" : baseSalary <= 0 ? "1 Day Cut" : "",
+      });
+    }
+  });
+
+  // 2. Punctuality (Late Arrival & Early Leave) — 1st saved in month is free warning
+  const warningId = punctualityInSaveOrder(params.adjustments)[0]?.id;
+  for (const adj of params.adjustments) {
+    if (adj.kind !== "LATE_ENTRY" && adj.kind !== "HALF_DAY") continue;
+    const isFree = adj.id === warningId;
+    const amount = isFree ? 0 : Math.max(0, Math.round(adj.deductionAmount || 0));
+    const timeStr = adj.departureTime ? formatTime12h(adj.departureTime) : "";
+    const minsPart = adj.missedMinutes > 0 ? `${adj.missedMinutes}m` : "";
+    const detailCore =
+      adj.kind === "LATE_ENTRY"
+        ? [timeStr ? `Arrived ${timeStr}` : "", minsPart ? `${minsPart} late` : ""]
+            .filter(Boolean)
+            .join(" · ")
+        : [timeStr ? `Left ${timeStr}` : "", minsPart ? `${minsPart} early` : ""]
+            .filter(Boolean)
+            .join(" · ");
+    const detail = [detailCore, adj.note.trim()].filter(Boolean).join(" · ");
+
+    items.push({
+      id: adj.id,
+      date: (adj.entryDate || "").slice(0, 10),
+      kind: adj.kind,
+      title: adj.kind === "LATE_ENTRY" ? "Late Arrival" : "Early Leave",
+      detail: detail || (adj.kind === "LATE_ENTRY" ? "Late arrival" : "Early departure"),
+      amount,
+      impact: isFree ? "free" : "deduction",
+      badgeLabel: isFree ? "1st Warning" : amount === 0 ? "Recorded" : "",
+    });
+  }
+
+  // 3. By-Hand Cash Advances
+  for (const adj of params.adjustments) {
+    if (adj.kind !== "ADVANCE") continue;
+    const amount = Math.max(0, Math.round(adj.deductionAmount || 0));
+    const byStr = adj.recordedBy ? `By ${adj.recordedBy}` : "";
+    const detail = [byStr, adj.note.trim()].filter(Boolean).join(" · ");
+    items.push({
+      id: adj.id,
+      date: (adj.entryDate || "").slice(0, 10),
+      kind: "ADVANCE",
+      title: "Cash Advance",
+      detail: detail || "Taken by hand",
+      amount,
+      impact: "advance",
+      badgeLabel: "",
+    });
+  }
+
+  // 4. Bonus / Extra Duty
+  for (const adj of params.adjustments) {
+    if (adj.kind !== "BONUS") continue;
+    const amount = Math.max(0, Math.round(adj.deductionAmount || 0));
+    const byStr = adj.recordedBy ? `By ${adj.recordedBy}` : "";
+    const detail = [byStr, adj.note.trim()].filter(Boolean).join(" · ");
+    items.push({
+      id: adj.id,
+      date: (adj.entryDate || "").slice(0, 10),
+      kind: "BONUS",
+      title: "Extra Duty / Bonus",
+      detail: detail || "Added to salary",
+      amount,
+      impact: "bonus",
+      badgeLabel: "",
+    });
+  }
+
+  return items.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      LEDGER_KIND_ORDER[a.kind] - LEDGER_KIND_ORDER[b.kind] ||
+      a.id.localeCompare(b.id)
+  );
 }
