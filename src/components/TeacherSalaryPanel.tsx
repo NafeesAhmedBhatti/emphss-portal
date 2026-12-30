@@ -1103,7 +1103,7 @@ export default function TeacherSalaryPanel({
                                   <p className="text-[13px] font-bold text-[#0F2942] leading-snug">
                                     {item.title}
                                   </p>
-                                  <p className="mt-0.5 text-[11px] font-medium text-slate-500 leading-snug">
+                                  <p className="mt-0.5 text-[11px] font-medium text-slate-500 leading-snug line-clamp-2">
                                     {item.detail}
                                   </p>
                                 </div>

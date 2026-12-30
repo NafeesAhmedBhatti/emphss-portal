@@ -431,15 +431,17 @@ export function buildTeacherSalaryLedger(params: {
         Math.round((chargeableIdx - 1) * exactPerDay);
 
     if (entry.source === "APPROVED_LEAVE") {
-      const detailParts = [entry.leaveType, entry.reason].filter(
-        (p) => p && p.toLowerCase() !== "approved leave"
-      );
+      const cleanType =
+        entry.leaveType &&
+        entry.leaveType.toLowerCase() !== "approved leave"
+          ? entry.leaveType
+          : "Approved leave";
       items.push({
         id: `approved-${entry.date}`,
         date: entry.date,
         kind: "APPROVED_LEAVE",
         title: "Approved Leave",
-        detail: detailParts.join(" · ") || "Approved leave",
+        detail: cleanType,
         amount: rowCut,
         impact: isFree ? "free" : "deduction",
         badgeLabel: isFree ? "1st Free" : baseSalary <= 0 ? "1 Day Cut" : "",
