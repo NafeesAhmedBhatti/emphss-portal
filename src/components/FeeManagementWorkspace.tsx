@@ -974,9 +974,13 @@ export function FeeManagementWorkspace({
     await refreshStaffData();
   }
 
-  async function sendReminder(studentIds: string[], single = false, mode: "status" | "pending" = "pending") {
+  async function sendReminder(
+    studentIds: string[],
+    single = false,
+    mode: "status" | "pending" | "cleared" = "pending"
+  ) {
     if (!studentIds.length || reminderBusy !== null) return;
-    setReminderBusy(single ? studentIds[0] : "ALL");
+    setReminderBusy(single ? studentIds[0] : mode === "cleared" ? "CLEARED" : "ALL");
     setStatusBanner("");
     setAccessError("");
     try {
@@ -990,7 +994,7 @@ export function FeeManagementWorkspace({
         setAccessError(data.error || "Could not send fee reminder.");
       } else {
         setStatusBanner(
-          `Posted to student portals · ${data.clearCount} clear · ${data.pendingCount} pending · ${data.repeated} already notified today · ${data.skipped} skipped. Phone delivery is not confirmed.`
+          `Posted to student portals · ${data.pendingCount} pending · ${data.clearCount} cleared thank-you · ${data.repeated} already notified today · ${data.skipped} skipped.`
         );
       }
     } catch {

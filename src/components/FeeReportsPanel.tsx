@@ -63,7 +63,11 @@ export function FeeReportsPanel({
   canUpdateParents: boolean;
   messagingOpen: boolean;
   feedback: string;
-  onSendReminder: (studentIds: string[], single?: boolean, mode?: "status" | "pending") => Promise<void>;
+  onSendReminder: (
+    studentIds: string[],
+    single?: boolean,
+    mode?: "status" | "pending" | "cleared"
+  ) => Promise<void>;
   reminderBusy: string | null;
 }) {
   const [subTab, setSubTab] = useState<"class_list" | "concessions">(
@@ -85,9 +89,6 @@ export function FeeReportsPanel({
     return sortClassNames(Array.from(set));
   }, [students, bills]);
 
-  const recipients = students.filter(student =>
-    summaryClassFilter === "ALL" || student.currentClass === summaryClassFilter
-  ).map(student => student.id);
   const [photoClass, setPhotoClass] = useState<string>("");
   const [photoMonth, setPhotoMonth] = useState<string>("");
   const [downloadingPhoto, setDownloadingPhoto] = useState(false);
@@ -106,8 +107,8 @@ export function FeeReportsPanel({
   const [concClassFilter, setConcClassFilter] = useState("ALL");
   const [concSearch, setConcSearch] = useState("");
 
-  // School-wide & Class-wise statistics
-  const { grandTotals, classRows, pendingList } = useMemo(() => {
+  // School-wide & Class-wise statistics + exact pending & cleared recipients (matching server currentFeeBalance!)
+  const { grandTotals, classRows, pendingList, clearedIds } = useMemo(() => {
     const classStats = new Map<
       string,
       {
@@ -144,6 +145,7 @@ export function FeeReportsPanel({
         dueCount: number;
       }
     >();
+    const studentsWithCurrentCharges = new Set<string>();
 
     let expected = 0;
     let collected = 0;
@@ -177,8 +179,14 @@ export function FeeReportsPanel({
       pending += b.dueAmount || 0;
 
       const pupil = roster.get(b.studentId);
-      if (pupil && b.dueAmount > 0 && (b.billingMonth === "ADMISSION-FEE" ||
-          b.billingMonth === "PREVIOUS-BALANCE" || b.billingMonth <= current)) {
+      const isCurrentBill =
+        b.billingMonth === "ADMISSION-FEE" ||
+        b.billingMonth === "PREVIOUS-BALANCE" ||
+        b.billingMonth <= current;
+      if (pupil && isCurrentBill && (b.totalAmount || 0) > 0) {
+        studentsWithCurrentCharges.add(b.studentId);
+      }
+      if (pupil && b.dueAmount > 0 && isCurrentBill) {
         const cur = studentPending.get(b.studentId) || {
           studentId: b.studentId,
           name: b.studentNameSnapshot,
@@ -203,10 +211,21 @@ export function FeeReportsPanel({
       )
       .sort((a, b) => b.dueAmount - a.dueAmount);
 
+    const filteredCleared = students
+      .filter(
+        (s) =>
+          (summaryClassFilter === "ALL" ||
+            s.currentClass === summaryClassFilter) &&
+          studentsWithCurrentCharges.has(s.id) &&
+          !studentPending.has(s.id)
+      )
+      .map((s) => s.id);
+
     return {
       grandTotals: { expected, collected, concession, pending },
       classRows: sortedClasses,
       pendingList: filteredPending,
+      clearedIds: filteredCleared,
     };
   }, [students, bills, summaryClassFilter]);
 
@@ -359,27 +378,69 @@ export function FeeReportsPanel({
               </div>
             </div>
             {(canUpdateParents || canWrite) && (messagingOpen ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-                <p className="max-w-lg text-xs leading-5 text-slate-600">
-                  {canUpdateParents
-                    ? "Send a thank-you for cleared fees or a gentle reminder for the amount due today. Students without a current bill are skipped."
-                    : "Send a reminder only to students with fees due today."}
-                  {" "}Unchanged balances are notified once a day.
+              <div className="space-y-3 border-t border-slate-100 pt-3">
+                <p className="text-xs leading-5 text-slate-600">
+                  Server verifies every balance live — paid parents never receive pending reminders, and unchanged balances are notified at most once a day.
                 </p>
-                <button
-                  type="button"
-                  disabled={reminderBusy !== null || !(canUpdateParents ? recipients.length : pendingList.length)}
-                  onClick={() => void onSendReminder(
-                    canUpdateParents ? recipients : pendingList.map(p => p.studentId),
-                    false, canUpdateParents ? "status" : "pending"
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={reminderBusy !== null || !pendingList.length}
+                    onClick={() => {
+                      const scope =
+                        summaryClassFilter === "ALL"
+                          ? "All Classes"
+                          : `Class ${summaryClassFilter}`;
+                      if (
+                        window.confirm(
+                          `Send pending fee reminder ONLY to ${pendingList.length} student(s) with dues in ${scope}? Cleared/paid parents will NOT receive any alert.`
+                        )
+                      ) {
+                        void onSendReminder(
+                          pendingList.map((p) => p.studentId),
+                          false,
+                          "pending"
+                        );
+                      }
+                    }}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-bold text-amber-300 hover:bg-[#163B5E] disabled:opacity-50 sm:flex-initial"
+                  >
+                    <Bell aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    <span>
+                      {reminderBusy === "ALL"
+                        ? "Sending..."
+                        : `Notify Pending Only (${pendingList.length})`}
+                    </span>
+                  </button>
+
+                  {canUpdateParents && (
+                    <button
+                      type="button"
+                      disabled={reminderBusy !== null || !clearedIds.length}
+                      onClick={() => {
+                        const scope =
+                          summaryClassFilter === "ALL"
+                            ? "All Classes"
+                            : `Class ${summaryClassFilter}`;
+                        if (
+                          window.confirm(
+                            `Send "Fees Cleared — Thank You" confirmation ONLY to ${clearedIds.length} paid/cleared student(s) in ${scope}? Pending students will NOT be included.`
+                          )
+                        ) {
+                          void onSendReminder(clearedIds, false, "cleared");
+                        }
+                      }}
+                      className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50 sm:flex-initial"
+                    >
+                      <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-700" />
+                      <span>
+                        {reminderBusy === "CLEARED"
+                          ? "Sending..."
+                          : `Thank Cleared Parents (${clearedIds.length})`}
+                      </span>
+                    </button>
                   )}
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-4 py-3 text-xs font-bold text-amber-300 hover:bg-[#163B5E] disabled:opacity-60 sm:w-auto"
-                >
-                  <Bell aria-hidden="true" className="h-4 w-4 shrink-0" />
-                  {reminderBusy === "ALL" ? "Sending..." : canUpdateParents
-                    ? `Send Fee Updates · ${summaryClassFilter === "ALL" ? "All Classes" : summaryClassFilter}`
-                    : `Notify Pending (${pendingList.length})`}
-                </button>
+                </div>
               </div>
             ) : (
               <p className="text-xs text-slate-600">

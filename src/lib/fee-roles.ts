@@ -4,5 +4,9 @@ export function managesFeeGrants(id:string,permission:string,managerId:string){
 }
 
 export function canSendFeeUpdates(permission: string) {
-  return permission === "ADMIN" || permission === "RECORD_SECTION_READ";
+  return (
+    permission === "ADMIN" ||
+    permission === "FEE_RECORD" ||
+    permission === "RECORD_SECTION_READ"
+  );
 }

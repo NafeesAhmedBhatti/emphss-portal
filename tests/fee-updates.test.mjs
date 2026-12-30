@@ -9,9 +9,9 @@ const bill = (billingMonth, totalAmount, concessionAmount=0) => ({ id:billingMon
 const pay = (billId, amount, status="CONFIRMED") => ({billId, amount, status});
 const balance = (bills,payments=[])=>currentFeeBalance(bills, payments, months, "2028-03");
 
-test("Only admin and record-section grants can post clear and pending updates",()=>{
-  for(const role of ["ADMIN","RECORD_SECTION_READ"]) assert.equal(canSendFeeUpdates(role),true);
-  for(const role of ["FEE_RECORD","FEE_READ","PRINCIPAL_READ","teacher",""]) assert.equal(canSendFeeUpdates(role),false);
+test("Admin, Fee Section (Aaqib Sir), and Record Section can post both pending and cleared updates",()=>{
+  for(const role of ["ADMIN","FEE_RECORD","RECORD_SECTION_READ"]) assert.equal(canSendFeeUpdates(role),true);
+  for(const role of ["FEE_READ","PRINCIPAL_READ","teacher",""]) assert.equal(canSendFeeUpdates(role),false);
 });
 test("Unbilled, zero and future-only accounts are never treated as clear",()=>{
   for (const rows of [[],[bill("2028-03",0)],[bill("2028-04",500)],[bill("2027-03",1000)]])

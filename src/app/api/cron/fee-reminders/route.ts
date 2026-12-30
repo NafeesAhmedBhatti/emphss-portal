@@ -28,12 +28,27 @@ export async function POST(request: Request) {
   const access = await getFeeRegisterAccess(await getSession());
   if (!access.ok) return privateJson({ error: access.error }, { status: access.status });
   const body = await request.json().catch(() => null);
-  const updates = body?.mode === "status";
-  if (!(updates ? canSendFeeUpdates(access.actor.permission) : access.actor.canWrite)) {
+  const mode: "pending" | "cleared" | "status" =
+    body?.mode === "status"
+      ? "status"
+      : body?.mode === "cleared"
+        ? "cleared"
+        : "pending";
+  const validMode =
+    body?.mode === undefined ||
+    body?.mode === "pending" ||
+    body?.mode === "cleared" ||
+    body?.mode === "status";
+  const isClearOrStatus = mode === "status" || mode === "cleared";
+  if (
+    !(isClearOrStatus
+      ? canSendFeeUpdates(access.actor.permission)
+      : access.actor.canWrite || canSendFeeUpdates(access.actor.permission))
+  ) {
     return privateJson({ error: "You do not have permission to send these updates." }, { status: 403 });
   }
   const ids: unknown = body?.studentIds;
-  if ((!updates && body?.mode !== undefined && body.mode !== "pending") ||
+  if (!validMode ||
       !Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== "string" || !id.trim()) ||
       typeof body?.sessionYear !== "string" || !body.sessionYear) {
     return privateJson({ error: "Refresh the fee report and select the recipients again." }, { status: 400 });
@@ -70,7 +85,9 @@ export async function POST(request: Request) {
         const { dueNow, hasCharges } = currentFeeBalance(
           bills.get(student.id) ?? [], payments.get(student.id) ?? [], months, asOfMonth
         );
-        if (!hasCharges || (!updates && !dueNow)) return [];
+        if (!hasCharges) return [];
+        if (mode === "pending" && !dueNow) return [];
+        if (mode === "cleared" && dueNow > 0) return [];
         // Same-day retries, double taps and overlapping class selections share a single alert.
         const id = "fee-" + createHash("sha256").update(JSON.stringify([sessionYear, day, student.id, dueNow])).digest("hex");
         if (!dueNow) clearIds.add(id);
@@ -91,10 +108,14 @@ export async function POST(request: Request) {
     if (!result.created) return privateJson({error: result.error}, {status: 409});
     const {created, clearCount, repeated, skipped} = result;
     if (created.length) after(async () => {
-      // Do not put financial details on a shared phone's lock screen.
+      // Never put rupee amounts on a shared phone's lock screen — and reassure cleared parents so they never panic!
       for (let i = 0; i < created.length; i += 16) {
         await Promise.all(created.slice(i, i + 16).map(item => pushStoredNotification({
-          ...item, title: "EMPHSS Fee Office", message: "Dear Parent or Guardian, please open the student portal to view your fee update.",
+          ...item,
+          title: "EMPHSS Fee Office",
+          message: item.category === "FEE_CLEARED"
+            ? "Dear Parent or Guardian, thank you! Your fee status has been updated in the student portal."
+            : "Dear Parent or Guardian, please open the student portal to view your fee reminder.",
         })));
       }
     });
