@@ -731,7 +731,7 @@ export default function AcademicCalendar({
               </span>
             </div>
             <h1>Official Academic Calendar</h1>
-            <p>
+            <p className="hidden sm:block">
               1 Mar {year} – {end.slice(8)} Feb {year + 1} ·{" "}
               <span className="whitespace-nowrap">
                 F1–F6 ({faMarksSum}m) + SA ({saMarks}m)
@@ -777,7 +777,8 @@ export default function AcademicCalendar({
               onClick={handlePrintPdf}
             >
               <Printer size={14} />
-              <span>Print / PDF Almanac</span>
+              <span className="sm:hidden">Print PDF</span>
+              <span className="hidden sm:inline">Print / PDF Almanac</span>
             </button>
           )}
           {editable && !editing && (
