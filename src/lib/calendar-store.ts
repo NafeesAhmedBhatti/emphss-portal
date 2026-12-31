@@ -2,9 +2,9 @@ import { planningCalendar, storedCalendarError, type Schedule } from "./academic
 import { initialCalendar } from "./calendar-defaults";
 import { fetchR2Object, putPrivateJson } from "./r2-storage";
 
-// Versioned CCE schema key ("cce4-") with 10-day alternating Pre-Board (1-day prep gap),
-// 20–24 Dec Board Practicals right after Pre-Board, 26 Dec–9 Jan Winter Break & complete milestones.
-const keyFor = (year: number) => "private/academic-calendar-cce4-" + year + ".json";
+// Versioned CCE schema key ("cce5-") for April–March academic session with March Final SA (1–13 Mar),
+// locked Board Pre-Board (6–16 Dec) & Practicals (20–24 Dec), balanced F1–F6, & complete milestones.
+const keyFor = (year: number) => "private/academic-calendar-cce5-" + year + ".json";
 
 export async function readCalendar(year = 2027) {
   const key = keyFor(year);

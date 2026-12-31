@@ -1,5 +1,5 @@
-export const start = "2027-03-01";
-export const end = "2028-02-29";
+export const start = "2027-04-01";
+export const end = "2028-03-31";
 
 export const exams = ["F1", "F2", "F3", "F4", "F5", "F6", "Pre-Board", "SA"] as const;
 export type ExamCode = (typeof exams)[number];
@@ -52,7 +52,7 @@ export function covers(h: { from: string; to: string }, day: string) {
   return day >= h.from && day <= h.to;
 }
 export function calendarBounds(year = 2027) {
-  return { start: year + "-03-01", end: offset((year + 1) + "-03-01", -1) };
+  return { start: year + "-04-01", end: (year + 1) + "-03-31" };
 }
 function valid(day: string, year: number) {
   const { start: s, end: e } = calendarBounds(year);
@@ -137,7 +137,7 @@ export function storedCalendarError(data: Schedule, year = 2027): string | null 
       return "Check the dates for " + h.title + ".";
     }
     if (covers(h, s)) {
-      return "Classes start on 1 March. Choose a different holiday date.";
+      return "Classes start on 1 April. Choose a different holiday date.";
     }
     const key = h.from + h.title.trim().toLowerCase();
     if (seen.has(key)) return "Duplicate holiday on " + dateLabel(h.from) + ".";
@@ -242,13 +242,13 @@ export function calendarError(data: Schedule, year = 2027): string | null {
       if (reason) return `${exam.name} · ${dateLabel(day)} is reserved for ${reason}.`;
     }
     if (!isBoardOnlyExam(exam.name) && exam.days.some((day) => day.startsWith((year + 1) + "-01-"))) {
-      return "January is reserved for Board Practicals & SA revision. Choose a different paper date.";
+      return "January is reserved for Winter Break & SA revision. Choose a different paper date.";
     }
-    if (exam.name === "SA" && exam.days[0] !== firstFebruaryPaper(year)) {
+    if (exam.name === "SA" && exam.days[0] !== firstMarchPaper(year)) {
       return (
         "SA must start on " +
-        parseInt(firstFebruaryPaper(year).slice(8), 10) +
-        " February " +
+        parseInt(firstMarchPaper(year).slice(8), 10) +
+        " March " +
         (year + 1) +
         "."
       );
@@ -440,8 +440,8 @@ export function holidayNotices(holidays: Holiday[], today = todayIST()) {
     }));
 }
 
-function firstFebruaryPaper(year: number) {
-  const date = (year + 1) + "-02-01";
+function firstMarchPaper(year: number) {
+  const date = (year + 1) + "-03-01";
   return new Date(date).getUTCDay() === 0 ? offset(date, 1) : date;
 }
 
@@ -463,14 +463,14 @@ export function planningCalendar(year: number): Schedule {
   };
 
   const starts = [
-    year + "-04-19",
+    year + "-04-26",
     year + "-05-21",
-    year + "-08-02",
-    year + "-09-06",
-    year + "-10-11",
+    year + "-08-06",
+    year + "-09-10",
+    year + "-10-14",
     year + "-11-24",
     year + "-12-06",
-    firstFebruaryPaper(year),
+    firstMarchPaper(year),
   ];
 
   const marksMap = [5, 5, 5, 5, 5, 5, 0, 70];
@@ -496,7 +496,7 @@ export function planningCalendar(year: number): Schedule {
   const ptm2Day1 = prevWorking(year + "-11-19");
   const ptm2Day2 = available(offset(ptm2Day1, 1));
   const winterReopen = available((year + 1) + "-01-10");
-  const admitCardDay = prevWorking((year + 1) + "-01-29");
+  const admitCardDay = prevWorking((year + 1) + "-02-24");
 
   const builtExams = (() => {
     let prevResult = "";
@@ -640,7 +640,7 @@ export function planningCalendar(year: number): Schedule {
         to: admitCardDay,
         kind: "Event",
         audience: "Nursery – Class 9th",
-        note: "Final exam seating plan & admit card issue before 1 Feb SA",
+        note: "Final exam seating plan & admit card issue before March SA",
       },
       {
         title: "Annual Report Card, Prize Day & New Admissions",

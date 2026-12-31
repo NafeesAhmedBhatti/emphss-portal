@@ -5,25 +5,25 @@ function holiday(title: string, day: string, confirmed = true, until = day): Hol
   return { title, from: date(day), to: date(until), confirmed };
 }
 
-// EMPHSS Bawli — Session 2027-28 Official Academic Calendar
-// • CCE Pattern: F1–F6 (5 marks each = 30m FA Total) + Summative Assessment SA (70m) = 100 marks/subject
+// EMPHSS Bawli — Session 2027-28 Official Academic Calendar (1 April 2027 – 31 March 2028)
+// • CCE Pattern: F1–F6 (5 marks each = 30m FA Total) + Summative Assessment SA in March (70m) = 100 marks/subject
 // • Zero confirmed holidays inside ANY exam window
-// • Alternating Pre-Board (10th, 11th & 12th): 10 working days (6–16 Dec, Result 18 Dec before Winter Break)
-//     – Group A (Classes 10th & 12th): 6, 8, 10, 13, 15 Dec (guaranteed 1+ day prep holiday between every paper!)
-//     – Group B (Class 11th):          7, 9, 11, 14, 16 Dec (guaranteed 1+ day prep holiday between every paper!)
-// • Board Practicals (10th–12th): 20–24 Dec (right after Pre-Board Result 18 Dec — zero wasted gap, finishes before Christmas & Winter Break!)
-// • Winter Vacation: 26 Dec – 9 Jan (15 days) • Reopens Mon 10 Jan 2028
-// • Complete Annual Milestones: Summer/Winter Reopening, Annual Picnic (Sep), Annual & Parents' Day (Oct),
-//   Annual Sports & Athletics Day (Nov), Children's Day & Science/Art Exhibition (Nov), Staggered PTMs,
-//   SA Admit Cards (Jan), Annual Report Card & Prize Day (Feb)
+// • Board Classes (10th, 11th & 12th) LOCKED ON EXACT DATES:
+//     – Alternating Pre-Board: 6–16 Dec 2027, Result 18 Dec (before Winter Break)
+//       * Group A (Classes 10th & 12th): 6, 8, 10, 13, 15 Dec (1+ day prep holiday between every paper)
+//       * Group B (Class 11th):          7, 9, 11, 14, 16 Dec (1+ day prep holiday between every paper)
+//     – Board Practicals (10th–12th): 20–24 Dec 2027 (Mon–Fri, right after Pre-Board Result, before Christmas)
+// • Winter Vacation: 26 Dec 2027 – 9 Jan 2028 (15 days) • Reopens Mon 10 Jan 2028
+// • Final Annual Summative Assessment (SA, Nursery–9th): 1 Mar – 13 Mar 2028 (skips Sun 5 Mar, Holi 11 Mar, Sun 12 Mar)
+//   Result: Tue 21 Mar 2028 • Annual Report Card & Prize Day: Sat 25 Mar 2028
 export const initialCalendar: Schedule = {
   exams: [
     {
       name: "F1",
       marks: 5,
       subtitle: "Formative Assessment 1 • Nursery to Class 10th",
-      days: ["2027-04-19", "2027-04-20", "2027-04-21", "2027-04-22", "2027-04-23", "2027-04-24"],
-      result: "2027-04-28",
+      days: ["2027-04-26", "2027-04-27", "2027-04-28", "2027-04-29", "2027-04-30", "2027-05-01"],
+      result: "2027-05-06",
     },
     {
       name: "F2",
@@ -36,22 +36,22 @@ export const initialCalendar: Schedule = {
       name: "F3",
       marks: 5,
       subtitle: "Formative Assessment 3 • Nursery to Class 10th",
-      days: ["2027-08-02", "2027-08-03", "2027-08-04", "2027-08-05", "2027-08-06", "2027-08-07"],
-      result: "2027-08-11",
+      days: ["2027-08-06", "2027-08-07", "2027-08-09", "2027-08-10", "2027-08-11", "2027-08-12"],
+      result: "2027-08-18",
     },
     {
       name: "F4",
       marks: 5,
       subtitle: "Formative Assessment 4 • Nursery to Class 10th",
-      days: ["2027-09-06", "2027-09-07", "2027-09-08", "2027-09-09", "2027-09-10", "2027-09-11"],
-      result: "2027-09-15",
+      days: ["2027-09-10", "2027-09-11", "2027-09-13", "2027-09-14", "2027-09-15", "2027-09-16"],
+      result: "2027-09-21",
     },
     {
       name: "F5",
       marks: 5,
       subtitle: "Formative Assessment 5 • Nursery to Class 10th",
-      days: ["2027-10-11", "2027-10-12", "2027-10-13", "2027-10-14", "2027-10-15", "2027-10-16"],
-      result: "2027-10-20",
+      days: ["2027-10-14", "2027-10-15", "2027-10-16", "2027-10-18", "2027-10-19", "2027-10-20"],
+      result: "2027-10-25",
     },
     {
       name: "F6",
@@ -84,18 +84,18 @@ export const initialCalendar: Schedule = {
       marks: 70,
       subtitle: "Summative Assessment (Final) • Nursery to Class 9th",
       days: [
-        "2028-02-01",
-        "2028-02-02",
-        "2028-02-03",
-        "2028-02-04",
-        "2028-02-05",
-        "2028-02-07",
-        "2028-02-08",
-        "2028-02-09",
-        "2028-02-11",
-        "2028-02-12",
+        "2028-03-01", // Wed — Paper 1
+        "2028-03-02", // Thu — Paper 2
+        "2028-03-03", // Fri — Paper 3
+        "2028-03-04", // Sat — Paper 4 (Sun 5 Mar closed)
+        "2028-03-06", // Mon — Paper 5
+        "2028-03-07", // Tue — Paper 6
+        "2028-03-08", // Wed — Paper 7
+        "2028-03-09", // Thu — Paper 8
+        "2028-03-10", // Fri — Paper 9 (Sat 11 Mar Holi + Sun 12 Mar closed)
+        "2028-03-13", // Mon — Paper 10
       ],
-      result: "2028-02-18",
+      result: "2028-03-21", // Tue (skips Sun 19 Mar & Mon 20 Mar Nauroz)
     },
   ],
   activities: [
@@ -113,7 +113,7 @@ export const initialCalendar: Schedule = {
       to: "2027-08-27",
       kind: "PTM",
       audience: "Nursery – Class 5th",
-      note: "Mid-year progress review • Staggered Day 1 (avoids campus rush; internal schedule)",
+      note: "Mid-year progress review • Staggered Day 1",
     },
     {
       title: "Parent–Teacher Meet (PTM 1) — Middle, High & Senior Wing",
@@ -121,7 +121,7 @@ export const initialCalendar: Schedule = {
       to: "2027-08-28",
       kind: "PTM",
       audience: "Class 6th – 12th",
-      note: "Mid-year progress review • Staggered Day 2 (avoids campus rush; internal schedule)",
+      note: "Mid-year progress review • Staggered Day 2",
     },
     {
       title: "Teachers' Day Celebration",
@@ -137,7 +137,7 @@ export const initialCalendar: Schedule = {
       to: "2027-09-18",
       kind: "Event",
       audience: "All Classes",
-      note: "Pleasant J&K September weather (summer fading, long comfortable daylight) after August/F4 exams",
+      note: "Pleasant J&K September weather right after F4 exams",
     },
     {
       title: "Annual Day & Parents' Day Celebration",
@@ -153,7 +153,7 @@ export const initialCalendar: Schedule = {
       to: "2027-11-06",
       kind: "Event",
       audience: "All Classes (Inter-House)",
-      note: "Track & field races, team sports & medal ceremony in pleasant crisp autumn weather",
+      note: "Track & field races, team sports & medal ceremony",
     },
     {
       title: "Children's Day (Bal Diwas) & Science / Art Exhibition",
@@ -161,7 +161,7 @@ export const initialCalendar: Schedule = {
       to: "2027-11-13",
       kind: "Event",
       audience: "All Classes",
-      note: "Observed on Sat 13 Nov (14 Nov falls on Sunday & Guru Nanak Jayanti) • Science models & art showcase",
+      note: "Observed on Sat 13 Nov (14 Nov falls on Sunday & Guru Nanak Jayanti)",
     },
     {
       title: "Parent–Teacher Meet (PTM 2) — Pre-Primary & Primary Wing",
@@ -169,7 +169,7 @@ export const initialCalendar: Schedule = {
       to: "2027-11-19",
       kind: "PTM",
       audience: "Nursery – Class 5th",
-      note: "Pre-final review before F6 & SA • Staggered Day 1 (internal schedule)",
+      note: "Pre-final review before F6 & Final SA • Staggered Day 1",
     },
     {
       title: "Parent–Teacher Meet (PTM 2) — Middle, High & Senior Wing",
@@ -177,7 +177,7 @@ export const initialCalendar: Schedule = {
       to: "2027-11-20",
       kind: "PTM",
       audience: "Class 6th – 12th",
-      note: "Pre-final review before F6 & Alternating Board Pre-Board • Staggered Day 2 (internal schedule)",
+      note: "Pre-final review before F6 & Alternating Board Pre-Board • Staggered Day 2",
     },
     {
       title: "Board Practical Examinations (10th, 11th & 12th)",
@@ -193,32 +193,26 @@ export const initialCalendar: Schedule = {
       to: "2028-01-10",
       kind: "Event",
       audience: "All Classes & Faculty",
-      note: "Regular classes resume for Final SA revision & JKBOSE Board preparation",
+      note: "Regular classes resume for Final March SA revision & JKBOSE Board preparation",
     },
     {
       title: "SA Admit Card & Roll No. Slip Distribution",
-      from: "2028-01-29",
-      to: "2028-01-29",
+      from: "2028-02-24",
+      to: "2028-02-24",
       kind: "Event",
       audience: "Nursery – Class 9th",
-      note: "Final exam seating plan & admit card distribution ahead of 1 Feb Summative Assessment",
+      note: "Final exam seating plan & admit card distribution ahead of 1 March Summative Assessment",
     },
     {
       title: "Annual Report Card, Prize Day & New Admissions",
-      from: "2028-02-19",
-      to: "2028-02-19",
+      from: "2028-03-25",
+      to: "2028-03-25",
       kind: "Event",
       audience: "Students & Parents",
       note: "Class topper felicitation, official marks cards & next-session admission / promotion desk",
     },
   ],
   holidays: [
-    holiday("Jumat-ul-Vida", "03-05", false),
-    holiday("Maha Shivratri", "03-06"),
-    holiday("Shab-i-Qadr", "03-06", false),
-    holiday("Eid-ul-Fitr", "03-10", false),
-    holiday("Nauroz", "03-21", false),
-    holiday("Holi", "03-23"),
     holiday("First Navratra", "04-07"),
     holiday("Baisakhi & Dr B. R. Ambedkar Jayanti", "04-14"),
     holiday("Ram Navami", "04-15"),
@@ -246,6 +240,8 @@ export const initialCalendar: Schedule = {
     holiday("Maha Shivratri", "2028-02-23", false),
     holiday("Jumat-ul-Vida", "2028-02-25", false),
     holiday("Eid-ul-Fitr", "2028-02-27", false),
+    holiday("Holi", "2028-03-11"),
+    holiday("Nauroz", "2028-03-20", false),
   ],
 };
 
@@ -255,4 +251,6 @@ export const beforeSession = [
   holiday("Guru Gobind Singh Jayanti", "01-15"),
   holiday("Republic Day", "01-26"),
   holiday("Guru Ravidas Jayanti", "02-20"),
+  holiday("Maha Shivratri", "03-06"),
+  holiday("Holi", "03-23"),
 ];

@@ -290,7 +290,7 @@ function PrintCalendar({ data, year }: { data: Schedule; year: number }) {
             (10th–12th)
           </b>
           <span>
-            1 March {year} – {end.slice(8)} February {year + 1}
+            1 April {year} – {end.slice(8)} March {year + 1}
           </span>
         </footer>
       </section>
@@ -335,7 +335,7 @@ function PrintCalendar({ data, year }: { data: Schedule; year: number }) {
         <h3>
           School holidays{" "}
           <small>
-            March {year} – February {year + 1}
+            April {year} – March {year + 1}
           </small>
         </h3>
         <div className="academic-holiday-key">
@@ -741,7 +741,7 @@ export default function AcademicCalendar({
             </div>
             <h1>Official Academic Calendar</h1>
             <p className="hidden sm:block">
-              1 Mar {year} – {end.slice(8)} Feb {year + 1} ·{" "}
+              1 Apr {year} – {end.slice(8)} Mar {year + 1} ·{" "}
               <span className="whitespace-nowrap">
                 F1–F6 ({faMarksSum}m) + SA ({saMarks}m)
               </span>{" "}
@@ -890,14 +890,14 @@ export default function AcademicCalendar({
             <h2 id="review-title">Review exam changes</h2>
             <p>
               Nothing has been saved yet. <strong>Pre-Board (10th–12th)</strong>{" "}
-              and <strong>Final SA (1 Feb)</strong> stay strictly locked; only
+              and <strong>Final SA (1 Mar)</strong> stay strictly locked; only
               affected Formative Assessments (F1–F6) and reopening dates shift
               gently.
             </p>
             {proposal.shortened && (
               <p className="academic-review-note">
                 The full vacation shift would conflict with later dates. This
-                plan uses a smaller shift to keep SA fixed on 1 February.
+                plan uses a smaller shift to keep SA fixed on 1 March.
               </p>
             )}
             {proposal.data.exams.map((exam, i) => {

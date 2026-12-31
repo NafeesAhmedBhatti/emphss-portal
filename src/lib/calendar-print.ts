@@ -49,7 +49,7 @@ export type CalendarEntry = {
 };
 
 export const monthsFor = (year: number) =>
-  Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(year, i + 2, 1)));
+  Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(year, i + 3, 1)));
 
 export const monthName = (date: Date) =>
   date.toLocaleString("en-GB", {
@@ -631,7 +631,7 @@ export function buildCalendarPrintHtml(
     <div class="strip">${stripHtml}</div>
     <footer>
       <b>EMPHSS BAWLI &bull; CCE: F1–F6 (${faTotal}m) + SA (${saMarks}m) = 100 Marks &bull; Alternating Pre-Board (10th–12th)</b>
-      <span>Page 1 of 2 &bull; 1 Mar ${year} – ${end.slice(8)} Feb ${year + 1}</span>
+      <span>Page 1 of 2 &bull; 1 Apr ${year} – ${end.slice(8)} Mar ${year + 1}</span>
     </footer>
   </section>
   <section class="sheet">
@@ -662,7 +662,7 @@ export function buildCalendarPrintHtml(
     ${ptmAndEventsHtml}
     <div class="sec-head">
       <span class="sec-head-title">${printIconSvg("Holiday")}<span>School Holidays Directory</span></span>
-      <small>March ${year} – February ${year + 1} &bull; Zero confirmed holidays inside exam dates</small>
+      <small>April ${year} – March ${year + 1} &bull; Zero confirmed holidays inside exam dates</small>
     </div>
     <div class="hol-key">
       <span><b>H</b> Confirmed school holiday</span>
