@@ -27,8 +27,8 @@ test("CCE 2027-28 schedule (Apr 2027 – Mar 2028): F1-F6 (30m) + March SA (70m)
       ["F3", 5],
       ["F4", 5],
       ["F5", 5],
-      ["F6", 5],
       ["Pre-Board", 0],
+      ["F6", 5],
       ["SA", 70],
     ]
   );
@@ -123,16 +123,16 @@ test("closure checks work in both directions for every paper, result, and single
 
 test("Saturday is open, Sunday closed, invalid dates, repeats and annual marks total enforced", () => {
   const data = structuredClone(initialCalendar);
-  const first = data.exams[0];
-  first.days[0] = "2027-04-24"; // Saturday
+  const first = data.exams[0]; // F1 (21-27 May)
+  first.days[0] = "2027-05-15"; // Saturday (before Eid-ul-Azha buffer 16-19 May)
   assert.equal(calendarError(data), null);
-  first.days[0] = "2027-04-25"; // Sunday
+  first.days[0] = "2027-05-09"; // Sunday
   assert.match(calendarError(data), /Sunday/);
   first.days[0] = first.days[1];
   assert.match(calendarError(data), /sequence/);
   first.days[0] = "2027-04-32";
   assert.ok(calendarError(data));
-  first.days[0] = "2027-04-26";
+  first.days[0] = "2027-05-21";
   first.marks = 6;
   assert.match(calendarError(data), /total 100/);
 });
@@ -161,8 +161,8 @@ test("exact inter-exam gaps, unchanged Dec Pre-Board & Practicals, Final SA fixe
   const gaps = nonBoard
     .slice(1)
     .map((e, i) => clearDaysBetween(nonBoard[i].days.at(-1), e.days[0]));
-  // Exact verified gaps: F1->F2 (19), F2->F3 (70 incl. summer), F3->F4 (28), F4->F5 (27), F5->F6 (34), F6->SA (91 incl. winter)
-  assert.deepEqual(gaps, [19, 70, 28, 27, 34, 91]);
+  // Exact verified gaps: F1->F2 (70 incl. summer), F2->F3 (28), F3->F4 (27), F4->F5 (32), F5->F6 (50 incl. winter), F6->SA (38 full Feb revision)
+  assert.deepEqual(gaps, [70, 28, 27, 32, 50, 38]);
 
   // Board Pre-Board 100% UNCHANGED (6–16 Dec 2027, Result 18 Dec)
   const preBoard = initialCalendar.exams.find((e) => e.name === "Pre-Board");
@@ -212,9 +212,9 @@ test("exact inter-exam gaps, unchanged Dec Pre-Board & Practicals, Final SA fixe
   sa.result = "2028-03-21";
   assert.match(calendarError(movedSa), /1 March/);
 
-  // Compact 13-day FA gap rejected on edit, 14-day accepted
+  // Compact 13-day FA gap rejected on edit, 14-day accepted (F3 -> F4)
   const tightFa = structuredClone(initialCalendar);
-  tightFa.exams[4].days[0] = offset(tightFa.exams[3].days.at(-1), 14); // 13 clear days
+  tightFa.exams[3].days[0] = offset(tightFa.exams[2].days.at(-1), 14); // 13 clear days
   assert.equal(storedCalendarError(tightFa), null);
   assert.match(calendarError(tightFa), /14 full days/);
 });
@@ -226,8 +226,8 @@ test("shifting Summer Vacation (e.g. 10 Jun) NEVER moves Pre-Board or March Fina
   assert.equal(calendarError(startOnly, 2027), null);
   assert.equal(proposeSchedule(initialCalendar, startOnly, "2027-04-01", 2027), null);
 
-  // Case B: Shifting Summer Vacation to 10 Jun – 31 Jul gently shifts F3 + Summer Reopen ONLY;
-  // F1, F2, F4, F5, F6, Pre-Board AND Final March SA stay 100% LOCKED!
+  // Case B: Shifting Summer Vacation to 10 Jun – 31 Jul gently shifts F2 + Summer Reopen ONLY;
+  // F1, F3, F4, F5, F6, Pre-Board AND Final March SA stay 100% LOCKED!
   const draft = structuredClone(initialCalendar);
   const summer = draft.holidays.find((h) => h.title === "Summer vacation");
   summer.from = "2027-06-10";
@@ -235,14 +235,17 @@ test("shifting Summer Vacation (e.g. 10 Jun) NEVER moves Pre-Board or March Fina
   const proposal = proposeSchedule(initialCalendar, draft, "2027-04-01", 2027);
   assert.ok(proposal);
   assert.deepEqual(proposal.data.exams[0], initialCalendar.exams[0]); // F1 unchanged
-  assert.deepEqual(proposal.data.exams[1], initialCalendar.exams[1]); // F2 unchanged
+  assert.deepEqual(proposal.data.exams[2], initialCalendar.exams[2]); // F3 unchanged
   assert.deepEqual(proposal.data.exams[3], initialCalendar.exams[3]); // F4 unchanged
   assert.deepEqual(proposal.data.exams[4], initialCalendar.exams[4]); // F5 unchanged
-  assert.deepEqual(proposal.data.exams[5], initialCalendar.exams[5]); // F6 unchanged
   assert.deepEqual(
     proposal.data.exams.find((e) => e.name === "Pre-Board"),
     initialCalendar.exams.find((e) => e.name === "Pre-Board")
   ); // Pre-Board 100% LOCKED
+  assert.deepEqual(
+    proposal.data.exams.find((e) => e.name === "F6"),
+    initialCalendar.exams.find((e) => e.name === "F6")
+  ); // F6 unchanged
   assert.deepEqual(
     proposal.data.exams.find((e) => e.name === "SA"),
     initialCalendar.exams.find((e) => e.name === "SA")

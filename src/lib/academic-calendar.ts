@@ -1,7 +1,7 @@
 export const start = "2027-04-01";
 export const end = "2028-03-31";
 
-export const exams = ["F1", "F2", "F3", "F4", "F5", "F6", "Pre-Board", "SA"] as const;
+export const exams = ["F1", "F2", "F3", "F4", "F5", "Pre-Board", "F6", "SA"] as const;
 export type ExamCode = (typeof exams)[number];
 
 export type Holiday = { title: string; from: string; to: string; confirmed: boolean };
@@ -241,8 +241,8 @@ export function calendarError(data: Schedule, year = 2027): string | null {
       const reason = reservation(data.holidays, day);
       if (reason) return `${exam.name} · ${dateLabel(day)} is reserved for ${reason}.`;
     }
-    if (!isBoardOnlyExam(exam.name) && exam.days.some((day) => day.startsWith((year + 1) + "-01-"))) {
-      return "January is reserved for Winter Break & SA revision. Choose a different paper date.";
+    if (!isBoardOnlyExam(exam.name) && exam.days.some((day) => day.startsWith((year + 1) + "-02-"))) {
+      return "February is reserved for Final SA revision. Choose a different paper date.";
     }
     if (exam.name === "SA" && exam.days[0] !== firstMarchPaper(year)) {
       return (
@@ -357,7 +357,7 @@ export function proposeSchedule(
         for (let j = 0; j < e.days.length; j++) {
           if (!shift && target === first) cursor = later(cursor, e.days[j]);
           while (cursor <= eEnd && unavailable(cursor)) cursor = offset(cursor, 1);
-          if (cursor > eEnd || cursor >= (year + 1) + "-01-01") {
+          if (cursor > eEnd || cursor >= (year + 1) + "-02-01") {
             feasible = false;
             break;
           }
@@ -371,7 +371,7 @@ export function proposeSchedule(
       if (!fixed && (move || (e.result > today && unavailable(e.result)))) {
         let result = move ? offset(lastPaper, resultDelay(e.name)) : e.result;
         while (result <= eEnd && unavailable(result)) result = offset(result, 1);
-        if (result > eEnd || result >= (year + 1) + "-01-01") {
+        if (result > eEnd || result >= (year + 1) + "-02-01") {
           feasible = false;
           break;
         }
@@ -463,25 +463,25 @@ export function planningCalendar(year: number): Schedule {
   };
 
   const starts = [
-    year + "-04-26",
     year + "-05-21",
     year + "-08-06",
     year + "-09-10",
     year + "-10-14",
-    year + "-11-24",
+    year + "-11-22",
     year + "-12-06",
+    (year + 1) + "-01-17",
     firstMarchPaper(year),
   ];
 
-  const marksMap = [5, 5, 5, 5, 5, 5, 0, 70];
+  const marksMap = [5, 5, 5, 5, 5, 0, 5, 70];
   const subtitles = [
     "Formative Assessment 1 • Nursery to Class 10th",
     "Formative Assessment 2 • Nursery to Class 10th",
     "Formative Assessment 3 • Nursery to Class 10th",
     "Formative Assessment 4 • Nursery to Class 10th",
     "Formative Assessment 5 • Nursery to Class 10th",
-    "Formative Assessment 6 • Nursery to Class 10th",
     "Alternating 10-Day Schedule (10th & 12th ↔ 11th) • 1-Day Prep Gap Every Paper",
+    "Formative Assessment 6 • Nursery to Class 9th",
     "Summative Assessment (Final) • Nursery to Class 9th",
   ];
 
@@ -782,8 +782,9 @@ export function buildStudentImportantDates(
       continue;
     }
 
-    // F1–F6 apply to Nursery through Class 10th (not 11th/12th JKBOSE streams)
+    // F1–F5 apply to Nursery–Class 10th; F6 (January) applies to Nursery–Class 9th (Class 10th prepares for JKBOSE Boards)
     if (info.isSeniorSecondary) continue;
+    if (exam.name === "F6" && info.isBoard) continue;
     items.push({
       id: `exam-${exam.name}-${exam.days[0]}`,
       from: exam.days[0],
