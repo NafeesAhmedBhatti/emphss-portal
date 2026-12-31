@@ -1,6 +1,8 @@
-import {billKey} from "@/lib/fee-setup";
-import {sessionOfMonth} from "@/lib/constants";
-import {defaultFeeSession,feeSessionForWrite} from "@/lib/fee-session";
+import { revalidatePath } from "next/cache";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
+import { billKey, buildLinkedBudgetPaymentKeys } from "@/lib/fee-setup";
+import { getSessionMonths, sessionOfMonth } from "@/lib/constants";
+import { defaultFeeSession, feeSessionForWrite } from "@/lib/fee-session";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -36,6 +38,8 @@ export async function GET(request: Request) {
 
   if (isLocalFeeSandboxEnabled()) {
     const sb = readSandbox();
+    const feeYear = sessionOfMonth(targetMonth);
+    const sessionMonthSet = new Set(getSessionMonths(feeYear).map((m) => m.ym));
     const students = sb.students.filter((s) => {
       if (s.status !== "Active") return false;
       if (classFilter && classFilter !== "ALL" && s.currentClass !== classFilter) {
@@ -50,8 +54,24 @@ export async function GET(request: Request) {
         const history = sb.rates
           .filter((r) => r.studentId === s.id)
           .sort((a, b) => b.effectiveMonth.localeCompare(a.effectiveMonth));
+        const sessionRateCount = history.filter((r) =>
+          sessionMonthSet.has(r.effectiveMonth)
+        ).length;
+        const sessionBillCount = sb.bills.filter(
+          (b) => b.studentId === s.id && b.sessionYear === feeYear
+        ).length;
+        const sessionPaymentCount = sb.payments.filter(
+          (p) => p.studentId === s.id && p.sessionYear === feeYear
+        ).length;
         return {
           ...s,
+          sessionRateCount,
+          sessionBillCount,
+          sessionPaymentCount,
+          hasSessionFeeData:
+            sessionRateCount > 0 ||
+            sessionBillCount > 0 ||
+            sessionPaymentCount > 0,
           effectiveRate: resolveEffectiveFeeRate(history, targetMonth),
           history: history.map((h) => ({
             ...h,
@@ -89,8 +109,9 @@ export async function GET(request: Request) {
   });
 
   const studentIds = students.map((s) => s.id);
-  const feeYear=sessionOfMonth(targetMonth);
-  const [rates, prevBills, prevPayments] =
+  const feeYear = sessionOfMonth(targetMonth);
+  const sessionMonthSet = new Set(getSessionMonths(feeYear).map((m) => m.ym));
+  const [rates, sessionBills, sessionPayments] =
     studentIds.length > 0
       ? await Promise.all([
           prisma.studentFeeRate.findMany({
@@ -100,34 +121,60 @@ export async function GET(request: Request) {
           prisma.feeBill.findMany({
             where: {
               studentId: { in: studentIds },
-              sessionYear:feeYear,billingMonth: {in:["PREVIOUS-BALANCE",billKey("PREVIOUS-BALANCE",feeYear)]},
+              sessionYear: feeYear,
             },
-            select: { studentId: true, concessionAmount: true },
+            select: {
+              studentId: true,
+              billingMonth: true,
+              totalAmount: true,
+              concessionAmount: true,
+            },
           }),
           prisma.feePayment.findMany({
             where: {
               studentId: { in: studentIds },
-              sessionYear:feeYear,billingMonth: "PREVIOUS-BALANCE",
-              status: "CONFIRMED",
+              sessionYear: feeYear,
             },
-            select: { studentId: true, amount: true },
+            select: {
+              studentId: true,
+              billingMonth: true,
+              amount: true,
+              status: true,
+            },
           }),
         ])
       : [[], [], []];
 
   const prevConcByStu = new Map<string, number>();
-  for (const pb of prevBills) {
-    prevConcByStu.set(
-      pb.studentId,
-      (prevConcByStu.get(pb.studentId) || 0) + (pb.concessionAmount || 0)
-    );
+  const amounts = new Map<string, number>();
+  const billCountByStu = new Map<string, number>();
+  for (const b of sessionBills) {
+    billCountByStu.set(b.studentId, (billCountByStu.get(b.studentId) || 0) + 1);
+    const kind = b.billingMonth.split("@")[0];
+    if (kind === "PREVIOUS-BALANCE") {
+      prevConcByStu.set(
+        b.studentId,
+        (prevConcByStu.get(b.studentId) || 0) + (b.concessionAmount || 0)
+      );
+      amounts.set(b.studentId + "PREVIOUS-BALANCE", b.totalAmount);
+    } else if (kind === "ADMISSION-FEE") {
+      amounts.set(b.studentId + "ADMISSION-FEE", b.totalAmount);
+    }
   }
+
   const prevPaidByStu = new Map<string, number>();
-  for (const pp of prevPayments) {
-    prevPaidByStu.set(
-      pp.studentId,
-      (prevPaidByStu.get(pp.studentId) || 0) + (pp.amount || 0)
+  const paymentCountByStu = new Map<string, number>();
+  for (const p of sessionPayments) {
+    paymentCountByStu.set(
+      p.studentId,
+      (paymentCountByStu.get(p.studentId) || 0) + 1
     );
+    if (p.billingMonth === "PREVIOUS-BALANCE" && p.status === "CONFIRMED") {
+      prevPaidByStu.set(
+        p.studentId,
+        (prevPaidByStu.get(p.studentId) || 0) + (p.amount || 0)
+      );
+    }
   }
 
   const ratesByStudent = new Map<string, typeof rates>();
@@ -137,11 +184,6 @@ export async function GET(request: Request) {
     ratesByStudent.set(r.studentId, list);
   }
 
-
-  const openings=await prisma.feeBill.findMany({where:{sessionYear:feeYear,studentId:{in:studentIds},
-    billingMonth:{in:["ADMISSION-FEE","PREVIOUS-BALANCE"].flatMap(kind=>[kind,billKey(kind,feeYear)])}},
-    select:{studentId:true,billingMonth:true,totalAmount:true}});
-  const amounts=new Map(openings.map(b=>[b.studentId+b.billingMonth.split("@")[0],b.totalAmount]));
   const classes = Array.from(
     new Set(students.map((s) => s.currentClass).filter(Boolean))
   );
@@ -152,16 +194,28 @@ export async function GET(request: Request) {
     classes,
     students: students.map((s) => {
       const history = ratesByStudent.get(s.id) || [];
-      const openingPrev = amounts.get(s.id+"PREVIOUS-BALANCE")??0;
+      const openingPrev = amounts.get(s.id + "PREVIOUS-BALANCE") ?? 0;
       const remainingPrev = Math.max(
         0,
         openingPrev - (prevConcByStu.get(s.id) || 0) - (prevPaidByStu.get(s.id) || 0)
       );
+      const sessionRateCount = history.filter((h) =>
+        sessionMonthSet.has(h.effectiveMonth)
+      ).length;
+      const sessionBillCount = billCountByStu.get(s.id) || 0;
+      const sessionPaymentCount = paymentCountByStu.get(s.id) || 0;
       return {
         ...s,
         openingPreviousBalance: openingPrev,
-        admissionFee:amounts.get(s.id+"ADMISSION-FEE")??0,
+        admissionFee: amounts.get(s.id + "ADMISSION-FEE") ?? 0,
         previousBalance: remainingPrev,
+        sessionRateCount,
+        sessionBillCount,
+        sessionPaymentCount,
+        hasSessionFeeData:
+          sessionRateCount > 0 ||
+          sessionBillCount > 0 ||
+          sessionPaymentCount > 0,
         effectiveRate: resolveEffectiveFeeRate(history, targetMonth),
         history: history.map((h) => ({
           id: h.id,
@@ -396,22 +450,186 @@ export async function DELETE(request: Request) {
     return privateJson({ error: "studentId is required." }, { status: 400 });
   }
 
+  const requestedSession = String(searchParams.get("session") || "").trim();
+  const effectiveMonth = String(searchParams.get("month") || "").trim();
+  const derivedSession = requestedSession
+    ? requestedSession
+    : isValidEffectiveMonth(effectiveMonth)
+      ? sessionOfMonth(effectiveMonth)
+      : "";
+
   if (isLocalFeeSandboxEnabled()) {
     const sb = readSandbox();
-    const before = sb.rates.length;
-    sb.rates = sb.rates.filter((r) => r.studentId !== studentId);
+    const sessionYear = derivedSession || "2026-27";
+    const sessionMonthSet = new Set(getSessionMonths(sessionYear).map((m) => m.ym));
+    const removedRates = sb.rates.filter(
+      (r) => r.studentId === studentId && sessionMonthSet.has(r.effectiveMonth)
+    );
+    const removedBills = sb.bills.filter(
+      (b) => b.studentId === studentId && b.sessionYear === sessionYear
+    );
+    const removedBillIds = new Set(removedBills.map((b) => b.id));
+    const removedPayments = sb.payments.filter(
+      (p) =>
+        (p.studentId === studentId && p.sessionYear === sessionYear) ||
+        removedBillIds.has(p.billId)
+    );
+    const budgetKeySet = new Set(
+      buildLinkedBudgetPaymentKeys(removedPayments.map((p) => p.id))
+    );
+    const beforeBudget = sb.budgetEntries.length;
+
+    sb.rates = sb.rates.filter(
+      (r) => !(r.studentId === studentId && sessionMonthSet.has(r.effectiveMonth))
+    );
+    sb.bills = sb.bills.filter(
+      (b) => !(b.studentId === studentId && b.sessionYear === sessionYear)
+    );
+    sb.payments = sb.payments.filter(
+      (p) =>
+        !(
+          (p.studentId === studentId && p.sessionYear === sessionYear) ||
+          removedBillIds.has(p.billId)
+        )
+    );
+    sb.budgetEntries = sb.budgetEntries.filter(
+      (e) => !(e.feePaymentId && budgetKeySet.has(e.feePaymentId))
+    );
     writeSandbox(sb);
-    return privateJson({ ok: true, deletedCount: before - sb.rates.length });
+    return privateJson({
+      ok: true,
+      sessionYear,
+      deletedCount: removedRates.length,
+      deletedRates: removedRates.length,
+      deletedBills: removedBills.length,
+      deletedPayments: removedPayments.length,
+      deletedBudgetEntries: beforeBudget - sb.budgetEntries.length,
+    });
   }
 
-  const effectiveMonth=searchParams.get("month")||"";
-  const sessionYear=isValidEffectiveMonth(effectiveMonth) && await feeSessionForWrite(sessionOfMonth(effectiveMonth));
-  if(!sessionYear) return privateJson({error:"Select a valid fee month."},{status:400});
-  if(await prisma.feeBill.count({where:{studentId,sessionYear}}))
-    return privateJson({error:"Charges exist for this session. Existing fee history is protected."},{status:409});
-  const deleted = await prisma.studentFeeRate.deleteMany({
-    where: { studentId,effectiveMonth },
-  });
+  const sessionYear = derivedSession
+    ? await feeSessionForWrite(derivedSession)
+    : null;
+  if (!sessionYear) {
+    return privateJson(
+      { error: "Select a valid fee session or month to clear." },
+      { status: 400 }
+    );
+  }
 
-  return privateJson({ ok: true, deletedCount: deleted.count });
+  const sessionMonthKeys = getSessionMonths(sessionYear).map((m) => m.ym);
+
+  try {
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const student = await tx.student.findUnique({
+          where: { id: studentId },
+          select: { id: true, referenceId: true, studentName: true },
+        });
+        if (!student) {
+          return { notFound: true as const };
+        }
+
+        const bills = await tx.feeBill.findMany({
+          where: { studentId, sessionYear },
+          select: { id: true },
+        });
+        const billIds = bills.map((b) => b.id);
+
+        const payments = await tx.feePayment.findMany({
+          where: {
+            OR: [
+              { studentId, sessionYear },
+              ...(billIds.length > 0 ? [{ billId: { in: billIds } }] : []),
+            ],
+          },
+          select: { id: true },
+        });
+        const paymentIds = payments.map((p) => p.id);
+        const linkedBudgetKeys = buildLinkedBudgetPaymentKeys(paymentIds);
+
+        const deletedBudget =
+          linkedBudgetKeys.length > 0
+            ? await tx.financeEntry.deleteMany({
+                where: { feePaymentId: { in: linkedBudgetKeys } },
+              })
+            : { count: 0 };
+
+        const deletedPayments =
+          paymentIds.length > 0
+            ? await tx.feePayment.deleteMany({
+                where: { id: { in: paymentIds } },
+              })
+            : { count: 0 };
+
+        const deletedBills = await tx.feeBill.deleteMany({
+          where: { studentId, sessionYear },
+        });
+
+        const deletedRates = await tx.studentFeeRate.deleteMany({
+          where: {
+            studentId,
+            effectiveMonth: { in: sessionMonthKeys },
+          },
+        });
+
+        // Clear any stale fee reminder / fee cleared bell alerts for this student
+        if (student.referenceId) {
+          await tx.portalNotification.deleteMany({
+            where: {
+              targetType: "STUDENT",
+              targetValue: student.referenceId,
+              category: { in: ["FEE_REMINDER", "FEE_CLEARED"] },
+            },
+          });
+        }
+
+        return {
+          notFound: false as const,
+          studentName: student.studentName,
+          referenceId: student.referenceId,
+          deletedRates: deletedRates.count,
+          deletedBills: deletedBills.count,
+          deletedPayments: deletedPayments.count,
+          deletedBudgetEntries: deletedBudget.count,
+        };
+      },
+      { isolationLevel: "Serializable" }
+    );
+
+    if (result.notFound) {
+      return privateJson({ error: "Student not found." }, { status: 404 });
+    }
+
+    invalidateAdminOverview();
+    revalidatePath("/admin");
+    revalidatePath("/admin/finance");
+    revalidatePath("/admin/fees/setup");
+    revalidatePath("/student");
+
+    return privateJson({
+      ok: true,
+      sessionYear,
+      deletedCount: result.deletedRates,
+      deletedRates: result.deletedRates,
+      deletedBills: result.deletedBills,
+      deletedPayments: result.deletedPayments,
+      deletedBudgetEntries: result.deletedBudgetEntries,
+    });
+  } catch (error) {
+    if (
+      ["P2034", "P2002", "P2025"].includes(
+        (error as { code?: string })?.code || ""
+      )
+    ) {
+      return privateJson(
+        {
+          error:
+            "Fee records changed while clearing. Please refresh and try again.",
+        },
+        { status: 409 }
+      );
+    }
+    throw error;
+  }
 }

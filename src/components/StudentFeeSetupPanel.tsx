@@ -38,6 +38,13 @@ interface StudentFeeRow {
   rollNumber: number;
   transportMode: string;
   vehicleRoute: string | null;
+  openingPreviousBalance?: number;
+  admissionFee?: number;
+  previousBalance?: number;
+  sessionRateCount?: number;
+  sessionBillCount?: number;
+  sessionPaymentCount?: number;
+  hasSessionFeeData?: boolean;
   effectiveRate: EffectiveFeeSummary;
   history: FeeHistoryItem[];
 }
@@ -46,13 +53,25 @@ function formatRupees(amount: number): string {
   return `₹${amount.toLocaleString("en-IN")}`;
 }
 
-export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:{initialSession:string;selectedYear?:string;onYearChange?:(year:string)=>void}) {
-  const FEE_SESSION_OPTIONS=feeChoices(initialSession);
+export function StudentFeeSetupPanel({
+  initialSession,
+  selectedYear,
+  onYearChange,
+  onFeeDataChanged,
+}: {
+  initialSession: string;
+  selectedYear?: string;
+  onYearChange?: (year: string) => void;
+  onFeeDataChanged?: () => void | Promise<void>;
+}) {
+  const FEE_SESSION_OPTIONS = feeChoices(initialSession);
   const visibleClasses = useVisibleClassOptions();
   const [selectedClass, setSelectedClass] = useState<string>(CLASS_ORDER[0]);
-  const [selectedSession, setSelectedSession] = useState(selectedYear||initialSession);
-  const [chosenMonth,chooseMonth]=useState("");
-  const targetMonth=chosenMonth || feeMonths(selectedSession)[0].value;
+  const [selectedSession, setSelectedSession] = useState(
+    selectedYear || initialSession
+  );
+  const [chosenMonth, chooseMonth] = useState("");
+  const targetMonth = chosenMonth || feeMonths(selectedSession)[0].value;
   const effectiveMonth = targetMonth;
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -69,35 +88,74 @@ export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:
   const [admFeeInput, setAdmFeeInput] = useState<string>("0");
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [pendingDeleteStudent, setPendingDeleteStudent] =
+    useState<StudentFeeRow | null>(null);
   const [listTab, setListTab] = useState<"pending" | "completed">("pending");
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  async function handleDeleteRate(stu: StudentFeeRow) {
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Delete the rate starting ${targetMonth} for ${stu.studentName}?`)
-    ) {
-      return;
+  useEffect(() => {
+    if (selectedYear && selectedYear !== selectedSession) {
+      setSelectedSession(selectedYear);
+      chooseMonth("");
+      setSelectedStudentId("");
     }
+  }, [selectedYear, selectedSession]);
+
+  function requestDeleteFee(stu: StudentFeeRow) {
+    if (!canWrite || deletingId) return;
+    setError("");
+    setSuccessMsg("");
+    setPendingDeleteStudent(stu);
+  }
+
+  async function confirmDeleteSessionFees() {
+    const stu = pendingDeleteStudent;
+    if (!stu || !canWrite) return;
     setDeletingId(stu.id);
     setError("");
     setSuccessMsg("");
     try {
-      const res = await fetch(
-        `/api/fees/setup?studentId=${encodeURIComponent(stu.id)}&month=${targetMonth}`,
-        { method: "DELETE" }
-      );
+      const params = new URLSearchParams({
+        studentId: stu.id,
+        session: selectedSession,
+        month: targetMonth,
+      });
+      const res = await fetch(`/api/fees/setup?${params.toString()}`, {
+        method: "DELETE",
+      });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Unable to delete fee setup.");
         return;
       }
+      setPendingDeleteStudent(null);
       if (selectedStudentId === stu.id) setSelectedStudentId("");
-      setSuccessMsg(`Deleted fee setup for ${stu.studentName}.`);
+      const clearedParts: string[] = [];
+      if (data.deletedRates > 0) {
+        clearedParts.push(
+          `${data.deletedRates} fee rate${data.deletedRates === 1 ? "" : "s"}`
+        );
+      }
+      if (data.deletedBills > 0) {
+        clearedParts.push(
+          `${data.deletedBills} bill${data.deletedBills === 1 ? "" : "s"}`
+        );
+      }
+      if (data.deletedPayments > 0) {
+        clearedParts.push(
+          `${data.deletedPayments} receipt${data.deletedPayments === 1 ? "" : "s"}`
+        );
+      }
+      const summary =
+        clearedParts.length > 0 ? ` (${clearedParts.join(", ")} removed)` : "";
+      setSuccessMsg(
+        `Cleared all Session ${selectedSession} fee records for ${stu.studentName}${summary}. Student's ID fee card is now completely reset.`
+      );
       await loadSetup();
+      void onFeeDataChanged?.();
     } catch {
-      setError("Network error while deleting fee setup.");
+      setError("Network error while clearing student fee records.");
     } finally {
       setDeletingId(null);
     }
@@ -236,6 +294,7 @@ export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:
         `Saved ${formatRupees(data.rate.totalFee)}/month for ${selectedStudent.studentName} (${selectedStudent.referenceId}) effective ${effectiveMonth}.`
       );
       await loadSetup();
+      void onFeeDataChanged?.();
     } catch {
       setError("Network error while saving fee rate.");
     } finally {
@@ -483,7 +542,7 @@ export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:
             </div>
           </div>
 
-          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <input
               type="text"
               value={noteInput}
@@ -491,17 +550,35 @@ export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:
               placeholder="Optional note (e.g. Sibling concession)"
               className="h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 placeholder:text-xs placeholder:font-normal placeholder:text-slate-400"
             />
-            <button
-              type="submit"
-              disabled={saving || previewTotal === null}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-50 sm:w-auto"
-            >
-              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>
-                Save Fee Rate
-                {previewTotal !== null ? ` (${formatRupees(previewTotal)})` : ""}
-              </span>
-            </button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {(selectedStudent.effectiveRate.status === "SET" ||
+                selectedStudent.hasSessionFeeData) && (
+                <button
+                  type="button"
+                  disabled={saving || deletingId === selectedStudent.id}
+                  onClick={() => requestDeleteFee(selectedStudent)}
+                  className="inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50 sm:w-auto"
+                >
+                  {deletingId === selectedStudent.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>Delete &amp; Clear All</span>
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={saving || previewTotal === null}
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-50 sm:w-auto"
+              >
+                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>
+                  Save Fee Rate
+                  {previewTotal !== null ? ` (${formatRupees(previewTotal)})` : ""}
+                </span>
+              </button>
+            </div>
           </div>
         </form>
       )}
@@ -583,21 +660,46 @@ export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:
                           >
                             <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
                               <div className="min-w-0">
-                                <p className="font-heading text-sm font-extrabold text-[#0F2942]">
-                                  {stu.studentName}
-                                </p>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <p className="font-heading text-sm font-extrabold text-[#0F2942]">
+                                    {stu.studentName}
+                                  </p>
+                                  {stu.hasSessionFeeData && (
+                                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                                      Session fee data
+                                    </span>
+                                  )}
+                                </div>
                                 <p className="text-xs font-medium text-slate-500">
                                   {stu.referenceId} • Roll #{stu.rollNumber}
                                 </p>
                               </div>
                               {canWrite && (
-                                <button
-                                  type="button"
-                                  onClick={() => selectStudent(stu)}
-                                  className="h-11 w-full rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] active:scale-[0.98] sm:h-9 sm:w-auto"
-                                >
-                                  Not set · Set Fee
-                                </button>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => selectStudent(stu)}
+                                    className="h-11 flex-1 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] active:scale-[0.98] sm:h-9 sm:flex-none"
+                                  >
+                                    Not set · Set Fee
+                                  </button>
+                                  {stu.hasSessionFeeData && (
+                                    <button
+                                      type="button"
+                                      disabled={deletingId === stu.id}
+                                      onClick={() => requestDeleteFee(stu)}
+                                      title="Clear all session fee records"
+                                      className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50 sm:h-9"
+                                    >
+                                      {deletingId === stu.id ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : (
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      )}
+                                      <span>Clear</span>
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </div>
                           </div>
@@ -671,8 +773,8 @@ export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:
                                     <button
                                       type="button"
                                       disabled={deletingId === stu.id}
-                                      onClick={() => handleDeleteRate(stu)}
-                                      title="Delete fee setup"
+                                      onClick={() => requestDeleteFee(stu)}
+                                      title="Delete fee setup & clear all session records"
                                       className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50 sm:h-9"
                                     >
                                       {deletingId === stu.id ? (
@@ -696,6 +798,98 @@ export function StudentFeeSetupPanel({initialSession,selectedYear,onYearChange}:
               </>
             );
           })()}
+        </div>
+      )}
+
+      {/* Confirmation Modal for Full Session Student Fee Clear */}
+      {pendingDeleteStudent && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="clear-fee-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1F33]/60 p-4 backdrop-blur-[2px]"
+        >
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+            <div className="bg-rose-600 px-5 py-4 text-white">
+              <div className="flex items-center gap-2 text-[11px] font-extrabold tracking-wide text-rose-100 uppercase">
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Clear Student Fee Records</span>
+              </div>
+              <h3
+                id="clear-fee-modal-title"
+                className="font-heading mt-1 text-base font-extrabold"
+              >
+                {pendingDeleteStudent.studentName}
+              </h3>
+              <p className="text-xs text-rose-100">
+                {pendingDeleteStudent.referenceId} • Class{" "}
+                {pendingDeleteStudent.currentClass} • Session {selectedSession}
+              </p>
+            </div>
+
+            <div className="space-y-3 p-5 text-xs text-slate-700">
+              <p className="font-semibold text-slate-800">
+                This will completely delete all Session{" "}
+                <strong>{selectedSession}</strong> fee records for this student
+                and clear their Student ID Fee Card:
+              </p>
+              <ul className="space-y-1.5 rounded-2xl border border-rose-100 bg-rose-50/70 p-3 text-[11.5px] font-semibold text-rose-900">
+                <li>
+                  • Monthly fee setup (
+                  {pendingDeleteStudent.sessionRateCount ??
+                    (pendingDeleteStudent.effectiveRate.status === "SET" ? 1 : 0)}{" "}
+                  rate entry)
+                </li>
+                <li>
+                  • Admission fee, previous balance &amp; monthly bills (
+                  {pendingDeleteStudent.sessionBillCount ?? 0} bill
+                  {(pendingDeleteStudent.sessionBillCount ?? 0) === 1 ? "" : "s"})
+                </li>
+                <li>
+                  • Collected fee receipts (
+                  {pendingDeleteStudent.sessionPaymentCount ?? 0}) &amp; synced
+                  Daily Budget entries
+                </li>
+                <li>
+                  • Fee alerts on the student&apos;s portal (Digital Fee Card
+                  resets to <strong>Not set / ₹0</strong>)
+                </li>
+              </ul>
+              <p className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] font-semibold text-emerald-900">
+                Student&apos;s profile, attendance, and exam records stay 100%
+                safe.
+              </p>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={deletingId === pendingDeleteStudent.id}
+                  onClick={() => setPendingDeleteStudent(null)}
+                  className="h-11 rounded-xl border border-slate-300 bg-white px-4 text-xs font-extrabold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingId === pendingDeleteStudent.id}
+                  onClick={() => void confirmDeleteSessionFees()}
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 text-xs font-extrabold text-white hover:bg-rose-700 disabled:opacity-50"
+                >
+                  {deletingId === pendingDeleteStudent.id ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Clearing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Yes, Delete All</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -160,3 +160,19 @@ export function checkConcession(expected: unknown, month: string, current: numbe
     throw new ConcessionConflict("Concession changed or already saved. Refresh and review the bill before trying again.");
   }
 }
+
+/**
+ * Builds the exact list of FinanceEntry.feePaymentId keys linked to a set of
+ * FeePayment IDs, covering both normal collection entries (`id`) and reversal
+ * adjustment entries (`rev:${id}`) so clearing a student's session fees leaves
+ * zero orphaned rows in the school's Daily Budget.
+ */
+export function buildLinkedBudgetPaymentKeys(paymentIds: readonly string[]): string[] {
+  const keys: string[] = [];
+  for (const id of paymentIds) {
+    const clean = id.trim();
+    if (!clean) continue;
+    keys.push(clean, `rev:${clean}`);
+  }
+  return keys;
+}

@@ -102,6 +102,7 @@ test("Source verification: /api/fees/setup enforces permissions, same-origin, pr
   const root = process.cwd();
   const routeSrc = fs.readFileSync(path.join(root, "src/app/api/fees/setup/route.ts"), "utf8");
   const uiSrc = fs.readFileSync(path.join(root, "src/components/StudentFeeSetupPanel.tsx"), "utf8");
+  const wsSrc = fs.readFileSync(path.join(root, "src/components/FeeManagementWorkspace.tsx"), "utf8");
 
   assert.match(routeSrc, /getFeeRegisterAccess/);
   assert.match(routeSrc, /access\.actor\.canWrite/);
@@ -110,4 +111,36 @@ test("Source verification: /api/fees/setup enforces permissions, same-origin, pr
   assert.match(routeSrc, /status:\s*409/);
   assert.match(uiSrc, /Not set/);
   assert.match(uiSrc, /Monthly Total/);
+
+  // Full session reset guards in DELETE /api/fees/setup
+  assert.match(routeSrc, /isolationLevel:\s*"Serializable"/);
+  assert.match(routeSrc, /buildLinkedBudgetPaymentKeys/);
+  assert.match(routeSrc, /tx\.financeEntry\.deleteMany/);
+  assert.match(routeSrc, /tx\.feePayment\.deleteMany/);
+  assert.match(routeSrc, /tx\.feeBill\.deleteMany/);
+  assert.match(routeSrc, /tx\.studentFeeRate\.deleteMany/);
+  assert.match(routeSrc, /tx\.portalNotification\.deleteMany/);
+  assert.match(routeSrc, /FEE_REMINDER/);
+  assert.match(routeSrc, /FEE_CLEARED/);
+  assert.match(routeSrc, /invalidateAdminOverview\(\)/);
+  assert.match(routeSrc, /revalidatePath\("\/student"\)/);
+
+  // UI confirms and syncs workspace after reset
+  assert.match(uiSrc, /onFeeDataChanged/);
+  assert.match(uiSrc, /role="dialog"/);
+  assert.match(uiSrc, /Yes, Delete All/);
+  assert.match(wsSrc, /onFeeDataChanged=/);
+  assert.match(wsSrc, /Delete &amp; Clear Student Fee/);
+});
+
+test("buildLinkedBudgetPaymentKeys covers both normal payments and reversal adjustments without blanks", async () => {
+  const { buildLinkedBudgetPaymentKeys } = await import("../src/lib/fee-setup.ts");
+
+  assert.deepEqual(buildLinkedBudgetPaymentKeys([]), []);
+  assert.deepEqual(buildLinkedBudgetPaymentKeys(["pay_1", "  ", "pay_2"]), [
+    "pay_1",
+    "rev:pay_1",
+    "pay_2",
+    "rev:pay_2",
+  ]);
 });

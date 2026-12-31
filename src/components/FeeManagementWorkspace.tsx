@@ -137,6 +137,10 @@ interface SetupStudentItem {
   transportMode?: string;
   previousBalance?: number;
   admissionFee?: number;
+  sessionRateCount?: number;
+  sessionBillCount?: number;
+  sessionPaymentCount?: number;
+  hasSessionFeeData?: boolean;
   history?: StudentFeeRateRecord[];
   effectiveRate?: {
     status: string;
@@ -263,6 +267,9 @@ export function FeeManagementWorkspace({
   const [accessError, setAccessError] = useState("");
   const [feeSuccessModal, setFeeSuccessModal] =
     useState<FeeSuccessModalData | null>(null);
+  const [resetTargetStudent, setResetTargetStudent] =
+    useState<SetupStudentItem | null>(null);
+  const [resettingStudentFee, setResettingStudentFee] = useState(false);
   const errorBannerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -1462,6 +1469,9 @@ export function FeeManagementWorkspace({
                 initialSession={defaultYear}
                 selectedYear={feeSession}
                 onYearChange={selectSession}
+                onFeeDataChanged={async () => {
+                  await refreshStaffData();
+                }}
               />
             ) : (
               <ReadOnlyFeeOverview bills={bills} />
@@ -2234,6 +2244,33 @@ export function FeeManagementWorkspace({
                           </button>
                           </>
                           )}
+                          {(selectedSetupStudent.hasSessionFeeData ||
+                            selectedSetupStudent.effectiveRate?.status ===
+                              "SET" ||
+                            admissionInfo.state !== "NOT_RECORDED" ||
+                            bills.some(
+                              (b) => b.studentId === selectedSetupStudent.id
+                            ) ||
+                            payments.some(
+                              (p) => p.studentId === selectedSetupStudent.id
+                            )) && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                              <span className="text-[11px] font-medium text-slate-500">
+                                Wrong or test entry for Session {feeSession}?
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFormError("");
+                                  setResetTargetStudent(selectedSetupStudent);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-extrabold text-rose-700 hover:bg-rose-100"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                <span>Delete &amp; Clear Student Fee</span>
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </form>
                     )
@@ -2498,6 +2535,110 @@ export function FeeManagementWorkspace({
         data={feeSuccessModal}
         onClose={() => setFeeSuccessModal(null)}
       />
+      {resetTargetStudent && actor?.canWrite && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="workspace-clear-fee-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1F33]/60 p-4 backdrop-blur-[2px]"
+        >
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+            <div className="bg-rose-600 px-5 py-4 text-white">
+              <div className="flex items-center gap-2 text-[11px] font-extrabold tracking-wide text-rose-100 uppercase">
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Clear Student Fee Records</span>
+              </div>
+              <h3
+                id="workspace-clear-fee-title"
+                className="font-heading mt-1 text-base font-extrabold"
+              >
+                {resetTargetStudent.studentName}
+              </h3>
+              <p className="text-xs text-rose-100">
+                {resetTargetStudent.referenceId} • Class{" "}
+                {resetTargetStudent.currentClass} • Session {feeSession}
+              </p>
+            </div>
+            <div className="space-y-3 p-5 text-xs text-slate-700">
+              <p className="font-semibold text-slate-800">
+                This will completely clear all Session{" "}
+                <strong>{feeSession}</strong> fee setup, admission fee, bills,
+                receipts, and synced Daily Budget entries for this student.
+                Their Student ID Fee Card will reset to{" "}
+                <strong>Not set / ₹0</strong>.
+              </p>
+              <p className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] font-semibold text-emerald-900">
+                Student&apos;s profile, attendance, and exam records stay 100%
+                safe.
+              </p>
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={resettingStudentFee}
+                  onClick={() => setResetTargetStudent(null)}
+                  className="h-11 rounded-xl border border-slate-300 bg-white px-4 text-xs font-extrabold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={resettingStudentFee}
+                  onClick={async () => {
+                    const target = resetTargetStudent;
+                    if (!target) return;
+                    setResettingStudentFee(true);
+                    setFormError("");
+                    setAccessError("");
+                    try {
+                      const params = new URLSearchParams({
+                        studentId: target.id,
+                        session: feeSession,
+                      });
+                      const res = await fetch(
+                        `/api/fees/setup?${params.toString()}`,
+                        { method: "DELETE" }
+                      );
+                      const data = await res.json();
+                      if (!res.ok) {
+                        setFormError(
+                          data.error || "Unable to clear student fee records."
+                        );
+                        setResetTargetStudent(null);
+                        return;
+                      }
+                      setResetTargetStudent(null);
+                      setStatusBanner(
+                        `Cleared all Session ${feeSession} fee records for ${target.studentName} (${target.referenceId}). Student ID fee card is now completely reset.`
+                      );
+                      await refreshStaffData();
+                    } catch {
+                      setFormError(
+                        "Network error while clearing student fee records."
+                      );
+                      setResetTargetStudent(null);
+                    } finally {
+                      setResettingStudentFee(false);
+                    }
+                  }}
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 text-xs font-extrabold text-white hover:bg-rose-700 disabled:opacity-50"
+                >
+                  {resettingStudentFee ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Clearing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Yes, Delete All</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
