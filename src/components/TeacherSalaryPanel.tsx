@@ -188,18 +188,24 @@ function SalaryInvoiceModal({
       }
 
       ctx.fillStyle = "#FCD34D";
-      ctx.font = "bold 34px Georgia, serif";
+      ctx.font = 'bold 30px Georgia, "Times New Roman", serif';
       ctx.textAlign = "center";
-      ctx.fillText("ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL", 680, 118);
+      ctx.fillText(
+        "ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL",
+        696,
+        118,
+        900
+      );
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "600 21px Arial, sans-serif";
-      ctx.fillText("Bawli • Official Staff Salary Invoice", 680, 162);
+      ctx.fillText("Bawli • Official Staff Salary Invoice", 696, 162, 880);
       ctx.fillStyle = "#CBD5E1";
       ctx.font = "500 18px Arial, sans-serif";
       ctx.fillText(
         `Invoice No: ${invoice.invoiceNo}  |  Month: ${formatMonthTitle(invoice.billingMonth)}`,
-        680,
-        200
+        696,
+        200,
+        880
       );
 
       // Employee Info Box
@@ -1676,25 +1682,25 @@ export default function TeacherSalaryPanel({
         ctx.lineWidth = 4;
         ctx.strokeRect(42, 42, pageWidth - 84, pageHeight - 84);
 
-        // Full-color EMPHSS Crest on left + centered B&W formal header
+        // Full-color EMPHSS Crest on left (x=72..186) + centered B&W formal header in safe right box (x=224..1156, center=690)
         if (loadedLogo) {
-          ctx.drawImage(loadedLogo, 76, 66, 122, 122);
+          ctx.drawImage(loadedLogo, 72, 68, 114, 114);
         }
         ctx.fillStyle = "#000000";
         ctx.textAlign = "center";
-        ctx.font = 'bold 26px Georgia, "Times New Roman", serif';
+        ctx.font = 'bold 25px Georgia, "Times New Roman", serif';
         ctx.fillText(
           "ENGLISH MEDIUM PUBLIC HIGHER SECONDARY SCHOOL, BAWLI",
-          650,
-          120,
-          930
+          690,
+          118,
+          910
         );
         ctx.font = "bold 20px Arial, sans-serif";
         ctx.fillText(
           `STAFF PUNCTUALITY & LEAVE REGISTER — ${formatMonthTitle(billingMonth).toUpperCase()}`,
-          650,
-          164,
-          900
+          690,
+          162,
+          880
         );
 
         // Double horizontal divider
