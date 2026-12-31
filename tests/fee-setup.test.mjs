@@ -134,7 +134,8 @@ test("Source verification: /api/fees/setup enforces permissions, same-origin, pr
 });
 
 test("buildLinkedBudgetPaymentKeys covers both normal payments and reversal adjustments without blanks", async () => {
-  const { buildLinkedBudgetPaymentKeys } = await import("../src/lib/fee-setup.ts");
+  const { buildLinkedBudgetPaymentKeys, shouldRemoveBillAfterPaymentDelete } =
+    await import("../src/lib/fee-setup.ts");
 
   assert.deepEqual(buildLinkedBudgetPaymentKeys([]), []);
   assert.deepEqual(buildLinkedBudgetPaymentKeys(["pay_1", "  ", "pay_2"]), [
@@ -143,4 +144,47 @@ test("buildLinkedBudgetPaymentKeys covers both normal payments and reversal adju
     "pay_2",
     "rev:pay_2",
   ]);
+
+  // Deleting last payment on a monthly bill removes the empty monthly bill
+  assert.equal(shouldRemoveBillAfterPaymentDelete("2027-03", 0), true);
+  assert.equal(shouldRemoveBillAfterPaymentDelete("2027-04", 1), false);
+  // Opening charges stay UNPAID until explicitly cleared
+  assert.equal(shouldRemoveBillAfterPaymentDelete("ADMISSION-FEE", 0), false);
+  assert.equal(
+    shouldRemoveBillAfterPaymentDelete("ADMISSION-FEE@2027-28", 0),
+    false
+  );
+  assert.equal(shouldRemoveBillAfterPaymentDelete("PREVIOUS-BALANCE", 0), false);
+  assert.equal(
+    shouldRemoveBillAfterPaymentDelete("PREVIOUS-BALANCE@2027-28", 0),
+    false
+  );
+});
+
+test("Source verification: previous-balance PATCH, receipt-delete bill cleanup, and global wheel scroll guard", () => {
+  const root = process.cwd();
+  const setupRoute = fs.readFileSync(
+    path.join(root, "src/app/api/fees/setup/route.ts"),
+    "utf8"
+  );
+  const payRoute = fs.readFileSync(
+    path.join(root, "src/app/api/fees/payments/route.ts"),
+    "utf8"
+  );
+  const guardSrc = fs.readFileSync(
+    path.join(root, "src/components/NumberInputScrollGuard.tsx"),
+    "utf8"
+  );
+  const layoutSrc = fs.readFileSync(
+    path.join(root, "src/app/layout.tsx"),
+    "utf8"
+  );
+
+  assert.match(setupRoute, /export async function PATCH/);
+  assert.match(setupRoute, /previousBalance === 0/);
+  assert.match(payRoute, /shouldRemoveBillAfterPaymentDelete/);
+  assert.match(payRoute, /tx\.feeBill\.delete/);
+  assert.match(guardSrc, /addEventListener\("wheel"/);
+  assert.match(guardSrc, /active\.blur\(\)/);
+  assert.match(layoutSrc, /<NumberInputScrollGuard \/>/);
 });

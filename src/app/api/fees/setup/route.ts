@@ -427,6 +427,323 @@ export async function POST(request: Request) {
   );
 }
 
+export async function PATCH(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
+
+  const session = await getSession();
+  const access = await getFeeRegisterAccess(session);
+  if (!access.ok) {
+    return privateJson({ error: access.error }, { status: access.status });
+  }
+  if (!access.actor.canWrite) {
+    return privateJson(
+      {
+        error:
+          "Read-only access. Only Admin or Fee Record staff can update previous balance.",
+      },
+      { status: 403 }
+    );
+  }
+
+  const body = await request.json().catch(() => null);
+  const studentId =
+    typeof body?.studentId === "string" ? body.studentId.trim() : "";
+  const requestedSession =
+    typeof body?.sessionYear === "string" ? body.sessionYear.trim() : "";
+  const effectiveMonth =
+    typeof body?.effectiveMonth === "string" ? body.effectiveMonth.trim() : "";
+  const previousBalance = parseNonNegativeRupees(body?.previousBalance);
+
+  if (!studentId) {
+    return privateJson({ error: "studentId is required." }, { status: 400 });
+  }
+  if (previousBalance === null) {
+    return privateJson(
+      { error: "Previous balance must be a whole number >= 0." },
+      { status: 400 }
+    );
+  }
+
+  const derivedSession = requestedSession
+    ? requestedSession
+    : isValidEffectiveMonth(effectiveMonth)
+      ? sessionOfMonth(effectiveMonth)
+      : "";
+
+  if (isLocalFeeSandboxEnabled()) {
+    const sb = readSandbox();
+    const student = sb.students.find((s) => s.id === studentId);
+    if (!student) {
+      return privateJson({ error: "Student record not found." }, { status: 404 });
+    }
+    const sessionYear = derivedSession || "2026-27";
+    const matchPrev = (b: { studentId: string; sessionYear: string; billingMonth: string }) =>
+      b.studentId === studentId &&
+      b.sessionYear === sessionYear &&
+      b.billingMonth.split("@")[0] === "PREVIOUS-BALANCE";
+    const existingBills = sb.bills.filter(matchPrev);
+    const existingBillIds = new Set(existingBills.map((b) => b.id));
+
+    if (previousBalance === 0) {
+      const removedPayIds = sb.payments
+        .filter((p) => existingBillIds.has(p.billId))
+        .map((p) => p.id);
+      const budgetKeys = new Set(buildLinkedBudgetPaymentKeys(removedPayIds));
+      sb.bills = sb.bills.filter((b) => !existingBillIds.has(b.id));
+      sb.payments = sb.payments.filter((p) => !existingBillIds.has(p.billId));
+      sb.budgetEntries = sb.budgetEntries.filter(
+        (e) => !(e.feePaymentId && budgetKeys.has(e.feePaymentId))
+      );
+      writeSandbox(sb);
+      return privateJson({
+        ok: true,
+        action: "cleared",
+        sessionYear,
+        previousBalance: 0,
+        remainingPreviousBalance: 0,
+      });
+    }
+
+    if (existingBills.length > 0) {
+      const target = existingBills[0];
+      const confirmedPaid = sb.payments
+        .filter((p) => p.billId === target.id && p.status === "CONFIRMED")
+        .reduce((s, p) => s + p.amount, 0);
+      if (previousBalance < confirmedPaid) {
+        return privateJson(
+          {
+            error: `₹${confirmedPaid.toLocaleString("en-IN")} is already paid on Previous Balance. Enter ₹${confirmedPaid} or higher, or clear Previous Balance to ₹0.`,
+          },
+          { status: 409 }
+        );
+      }
+      target.tuitionAmount = previousBalance;
+      target.totalAmount = previousBalance;
+      target.status =
+        confirmedPaid >= previousBalance
+          ? "PAID"
+          : confirmedPaid > 0
+            ? "PARTIAL"
+            : "UNPAID";
+      writeSandbox(sb);
+      return privateJson({
+        ok: true,
+        action: "updated",
+        sessionYear,
+        previousBalance,
+        remainingPreviousBalance: Math.max(0, previousBalance - confirmedPaid),
+      });
+    }
+
+    sb.bills.push({
+      id: `bill_prev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      studentId: student.id,
+      billingMonth: billKey("PREVIOUS-BALANCE", sessionYear),
+      sessionYear,
+      tuitionAmount: previousBalance,
+      transportAmount: null,
+      totalAmount: previousBalance,
+      status: "UNPAID",
+      studentNameSnapshot: student.studentName,
+      referenceIdSnapshot: student.referenceId,
+      classSnapshot: student.currentClass,
+      createdBy: access.actor.actorName,
+      createdAt: new Date().toISOString(),
+    });
+    writeSandbox(sb);
+    return privateJson({
+      ok: true,
+      action: "created",
+      sessionYear,
+      previousBalance,
+      remainingPreviousBalance: previousBalance,
+    });
+  }
+
+  const sessionYear = derivedSession
+    ? await feeSessionForWrite(derivedSession)
+    : null;
+  if (!sessionYear) {
+    return privateJson(
+      { error: "Select a valid fee session." },
+      { status: 400 }
+    );
+  }
+
+  const prevKeys = ["PREVIOUS-BALANCE", billKey("PREVIOUS-BALANCE", sessionYear)];
+
+  try {
+    const outcome = await prisma.$transaction(
+      async (tx) => {
+        const student = await tx.student.findUnique({
+          where: { id: studentId },
+          select: {
+            id: true,
+            referenceId: true,
+            studentName: true,
+            fatherName: true,
+            currentClass: true,
+          },
+        });
+        if (!student) {
+          return { status: 404 as const, error: "Student record not found." };
+        }
+
+        const existingBills = await tx.feeBill.findMany({
+          where: {
+            studentId,
+            sessionYear,
+            billingMonth: { in: prevKeys },
+          },
+          orderBy: { createdAt: "asc" },
+        });
+        const existingBillIds = existingBills.map((b) => b.id);
+
+        if (previousBalance === 0) {
+          const prevPayments =
+            existingBillIds.length > 0
+              ? await tx.feePayment.findMany({
+                  where: { billId: { in: existingBillIds } },
+                  select: { id: true },
+                })
+              : [];
+          const payIds = prevPayments.map((p) => p.id);
+          const budgetKeys = buildLinkedBudgetPaymentKeys(payIds);
+
+          if (budgetKeys.length > 0) {
+            await tx.financeEntry.deleteMany({
+              where: { feePaymentId: { in: budgetKeys } },
+            });
+          }
+          if (payIds.length > 0) {
+            await tx.feePayment.deleteMany({
+              where: { id: { in: payIds } },
+            });
+          }
+          if (existingBillIds.length > 0) {
+            await tx.feeBill.deleteMany({
+              where: { id: { in: existingBillIds } },
+            });
+          }
+          return {
+            status: 200 as const,
+            action: "cleared" as const,
+            previousBalance: 0,
+            remainingPreviousBalance: 0,
+            clearedPayments: payIds.length,
+          };
+        }
+
+        if (existingBills.length > 0) {
+          const primary = existingBills[0];
+          const confirmedPaid =
+            (
+              await tx.feePayment.aggregate({
+                where: { billId: primary.id, status: "CONFIRMED" },
+                _sum: { amount: true },
+              })
+            )._sum.amount || 0;
+          const concession = primary.concessionAmount || 0;
+          const alreadySettled = confirmedPaid + concession;
+
+          if (previousBalance < alreadySettled) {
+            return {
+              status: 409 as const,
+              error: `₹${alreadySettled.toLocaleString("en-IN")} is already paid/waived on Previous Balance. Enter ₹${alreadySettled} or higher, or click "Clear Old Balance (₹0)" to reset it completely.`,
+            };
+          }
+
+          const netTotal = Math.max(0, previousBalance - concession);
+          const nextStatus =
+            confirmedPaid >= netTotal && (netTotal > 0 || concession > 0)
+              ? "PAID"
+              : confirmedPaid > 0
+                ? "PARTIAL"
+                : "UNPAID";
+
+          await tx.feeBill.update({
+            where: { id: primary.id },
+            data: {
+              tuitionAmount: previousBalance,
+              totalAmount: previousBalance,
+              status: nextStatus,
+            },
+          });
+
+          return {
+            status: 200 as const,
+            action: "updated" as const,
+            previousBalance,
+            remainingPreviousBalance: Math.max(0, netTotal - confirmedPaid),
+          };
+        }
+
+        await tx.feeBill.create({
+          data: {
+            studentId: student.id,
+            sessionYear,
+            billingMonth: billKey("PREVIOUS-BALANCE", sessionYear),
+            tuitionAmount: previousBalance,
+            totalAmount: previousBalance,
+            status: "UNPAID",
+            studentNameSnapshot: student.studentName,
+            fatherNameSnapshot: student.fatherName || "",
+            classSnapshot: student.currentClass,
+            referenceIdSnapshot: student.referenceId,
+            createdBy: access.actor.actorName,
+          },
+        });
+
+        return {
+          status: 201 as const,
+          action: "created" as const,
+          previousBalance,
+          remainingPreviousBalance: previousBalance,
+        };
+      },
+      { isolationLevel: "Serializable" }
+    );
+
+    if ("error" in outcome) {
+      return privateJson({ error: outcome.error }, { status: outcome.status });
+    }
+
+    invalidateAdminOverview();
+    revalidatePath("/admin");
+    revalidatePath("/admin/finance");
+    revalidatePath("/admin/fees/setup");
+    revalidatePath("/student");
+
+    return privateJson(
+      {
+        ok: true,
+        sessionYear,
+        action: outcome.action,
+        previousBalance: outcome.previousBalance,
+        remainingPreviousBalance: outcome.remainingPreviousBalance,
+      },
+      { status: outcome.status }
+    );
+  } catch (error) {
+    if (
+      ["P2034", "P2002", "P2025"].includes(
+        (error as { code?: string })?.code || ""
+      )
+    ) {
+      return privateJson(
+        {
+          error:
+            "Previous balance changed while saving. Please refresh and try again.",
+        },
+        { status: 409 }
+      );
+    }
+    throw error;
+  }
+}
+
 export async function DELETE(request: Request) {
   if (!verifySameOrigin(request)) {
     return privateJson({ error: "Invalid request origin." }, { status: 403 });

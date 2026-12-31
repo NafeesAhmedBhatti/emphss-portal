@@ -1,7 +1,12 @@
 import { checkConcession, ConcessionConflict } from "@/lib/fee-setup";
 import {feeSessionForWrite,defaultFeeSession} from "@/lib/fee-session";
 import {allocateNextReceiptSeq,formatMasterReceiptNo,formatReceiptPartNo} from "@/lib/fee-receipt-seq";
-import {billKey,billKind} from "@/lib/fee-setup";
+import {
+  billKey,
+  billKind,
+  buildLinkedBudgetPaymentKeys,
+  shouldRemoveBillAfterPaymentDelete,
+} from "@/lib/fee-setup";
 import {getSessionMonths} from "@/lib/constants";
 import { revalidatePath } from "next/cache";
 import {invalidateAdminOverview} from "@/lib/admin-cache";
@@ -450,8 +455,25 @@ export async function DELETE(request: Request) {
 
   if (isLocalFeeSandboxEnabled()) {
     const sb = readSandbox();
+    const removed = sb.payments.find((p) => p.id === id);
+    const budgetKeys = new Set(buildLinkedBudgetPaymentKeys([id]));
     sb.payments = sb.payments.filter((p) => p.id !== id);
-    sb.budgetEntries = sb.budgetEntries.filter((e) => e.feePaymentId !== id);
+    sb.budgetEntries = sb.budgetEntries.filter(
+      (e) => !(e.feePaymentId && budgetKeys.has(e.feePaymentId))
+    );
+    if (removed) {
+      const remainingCount = sb.payments.filter(
+        (p) => p.billId === removed.billId
+      ).length;
+      const bill = sb.bills.find((b) => b.id === removed.billId);
+      if (bill) {
+        if (shouldRemoveBillAfterPaymentDelete(bill.billingMonth, remainingCount)) {
+          sb.bills = sb.bills.filter((b) => b.id !== bill.id);
+        } else {
+          bill.status = recomputeBillStatus(bill, sb.payments).status;
+        }
+      }
+    }
     writeSandbox(sb);
     return privateJson({ ok: true });
   }
@@ -464,23 +486,28 @@ export async function DELETE(request: Request) {
       }
 
       if(existing.status!=="CONFIRMED")return privateJson({error:"Reversed receipts cannot be deleted."},{status:409});
-      // Delete synced FinanceEntry + FeePayment
-      await tx.financeEntry.deleteMany({ where: { feePaymentId: id } });
+      // Delete synced FinanceEntry (normal + any reversal) & FeePayment
+      await tx.financeEntry.deleteMany({
+        where: { feePaymentId: { in: buildLinkedBudgetPaymentKeys([id]) } },
+      });
       await tx.feePayment.delete({ where: { id } });
 
-      // Recompute remaining confirmed payments for that bill
-      const remainingSum =
-        (
-          await tx.feePayment.aggregate({
-            where: { billId: existing.billId, status: "CONFIRMED" },
-            _sum: { amount: true },
-          })
-        )._sum.amount || 0;
+      // Count remaining payments for that bill
+      const [remainingCount, remainingAgg, bill] = await Promise.all([
+        tx.feePayment.count({ where: { billId: existing.billId } }),
+        tx.feePayment.aggregate({
+          where: { billId: existing.billId, status: "CONFIRMED" },
+          _sum: { amount: true },
+        }),
+        tx.feeBill.findUnique({ where: { id: existing.billId } }),
+      ]);
+      const remainingSum = remainingAgg._sum.amount || 0;
 
-      const bill = await tx.feeBill.findUnique({ where: { id: existing.billId } });
       if (bill) {
-        const conc = bill.concessionAmount || 0;
-        {
+        if (shouldRemoveBillAfterPaymentDelete(bill.billingMonth, remainingCount)) {
+          await tx.feeBill.delete({ where: { id: bill.id } });
+        } else {
+          const conc = bill.concessionAmount || 0;
           const netTotal = Math.max(0, bill.totalAmount - conc);
           const nextStatus =
             remainingSum >= netTotal && (netTotal > 0 || conc > 0)
@@ -497,7 +524,12 @@ export async function DELETE(request: Request) {
 
       return privateJson({ ok: true });
     },{isolationLevel:"Serializable"});
-    if(response.ok)invalidateAdminOverview();
+    if (response.ok) {
+      invalidateAdminOverview();
+      revalidatePath("/admin");
+      revalidatePath("/admin/finance");
+      revalidatePath("/student");
+    }
     return response;
   } catch(error) {
     if(["P2034","P2002","P2025"].includes((error as {code?:string}).code||""))

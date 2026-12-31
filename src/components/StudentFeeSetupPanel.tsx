@@ -87,6 +87,7 @@ export function StudentFeeSetupPanel({
   const [prevBalanceInput, setPrevBalanceInput] = useState<string>("0");
   const [admFeeInput, setAdmFeeInput] = useState<string>("0");
   const [saving, setSaving] = useState(false);
+  const [savingPrevOnly, setSavingPrevOnly] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pendingDeleteStudent, setPendingDeleteStudent] =
     useState<StudentFeeRow | null>(null);
@@ -251,6 +252,62 @@ export function StudentFeeSetupPanel({
     parsedTuition !== null && parsedTransport !== null
       ? parsedTuition + parsedTransport
       : null;
+
+  const parsedPrevBalance = /^\d+$/.test(prevBalanceInput.trim())
+    ? Number.parseInt(prevBalanceInput.trim(), 10)
+    : null;
+
+  async function handleSavePreviousBalance(overrideAmount?: number) {
+    if (!selectedStudent || !canWrite) return;
+    const nextAmount =
+      overrideAmount !== undefined ? overrideAmount : parsedPrevBalance;
+    if (nextAmount === null || nextAmount < 0) {
+      setError("Enter a valid Previous Balance amount (0 or more).");
+      return;
+    }
+    if (
+      nextAmount === 0 &&
+      (selectedStudent.openingPreviousBalance ?? 0) > 0 &&
+      typeof window !== "undefined" &&
+      !window.confirm(
+        `Clear Previous Balance for ${selectedStudent.studentName} (${selectedStudent.referenceId}) to ₹0 for Session ${selectedSession}?\n\nTheir Monthly Fee & Admission Fee (if set) will stay untouched.`
+      )
+    ) {
+      return;
+    }
+
+    setSavingPrevOnly(true);
+    setError("");
+    setSuccessMsg("");
+    try {
+      const res = await fetch("/api/fees/setup", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: selectedStudent.id,
+          sessionYear: selectedSession,
+          previousBalance: nextAmount,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to update previous balance.");
+        return;
+      }
+      setPrevBalanceInput(String(nextAmount));
+      setSuccessMsg(
+        nextAmount === 0
+          ? `Cleared Previous Balance to ₹0 for ${selectedStudent.studentName} (Session ${selectedSession}). Student ID will show ₹0 previous balance.`
+          : `Saved Previous Balance ${formatRupees(nextAmount)} for ${selectedStudent.studentName} (Session ${selectedSession}).`
+      );
+      await loadSetup();
+      void onFeeDataChanged?.();
+    } catch {
+      setError("Network error while updating previous balance.");
+    } finally {
+      setSavingPrevOnly(false);
+    }
+  }
 
   async function handleSaveRate(e: React.FormEvent) {
     e.preventDefault();
@@ -521,6 +578,34 @@ export function StudentFeeSetupPanel({
                 placeholder="e.g. 0"
                 className="w-full rounded-xl border border-slate-300 h-11 px-3 text-sm font-bold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400"
               />
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={savingPrevOnly || saving || parsedPrevBalance === null}
+                  onClick={() => void handleSavePreviousBalance()}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-extrabold text-amber-950 hover:bg-amber-100 disabled:opacity-50"
+                >
+                  {savingPrevOnly && (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  )}
+                  <span>
+                    {(selectedStudent.openingPreviousBalance ?? 0) > 0
+                      ? "Update Old Balance Only"
+                      : "Save Old Balance Only"}
+                  </span>
+                </button>
+                {(selectedStudent.openingPreviousBalance ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    disabled={savingPrevOnly || saving}
+                    onClick={() => void handleSavePreviousBalance(0)}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="h-3 w-3" />
+                    <span>Clear to ₹0</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div>
@@ -664,11 +749,19 @@ export function StudentFeeSetupPanel({
                                   <p className="font-heading text-sm font-extrabold text-[#0F2942]">
                                     {stu.studentName}
                                   </p>
-                                  {stu.hasSessionFeeData && (
+                                  {(stu.previousBalance ?? 0) > 0 ? (
+                                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                                      Old Bal: {formatRupees(stu.previousBalance ?? 0)}
+                                    </span>
+                                  ) : (stu.openingPreviousBalance ?? 0) > 0 ? (
+                                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                                      Old Bal Cleared ✓
+                                    </span>
+                                  ) : stu.hasSessionFeeData ? (
                                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
                                       Session fee data
                                     </span>
-                                  )}
+                                  ) : null}
                                 </div>
                                 <p className="text-xs font-medium text-slate-500">
                                   {stu.referenceId} • Roll #{stu.rollNumber}
@@ -760,6 +853,11 @@ export function StudentFeeSetupPanel({
                                   <span className="rounded-lg bg-emerald-700 px-2.5 py-1 font-extrabold text-white">
                                     Total: {formatRupees(eff.totalFee ?? 0)}/mo
                                   </span>
+                                  {(stu.previousBalance ?? 0) > 0 && (
+                                    <span className="rounded-lg bg-amber-100 px-2 py-1 font-extrabold text-amber-900">
+                                      Old Bal: {formatRupees(stu.previousBalance ?? 0)}
+                                    </span>
+                                  )}
                                 </div>
                                 {canWrite && (
                                   <div className="flex items-center gap-2">

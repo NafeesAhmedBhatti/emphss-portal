@@ -630,7 +630,13 @@ export function FeeManagementWorkspace({
       (bills.find(
         (b) => b.studentId === stuId && b.billingMonth === "PREVIOUS-BALANCE"
       )?.dueAmount ?? 0) > 0;
-    const nextKind = hasPrev ? feeKind : "current";
+    const hasMonthlyRate = chosen?.effectiveRate?.status === "SET";
+    const nextKind =
+      hasPrev && !hasMonthlyRate
+        ? "previous"
+        : hasPrev
+          ? feeKind
+          : "current";
     if (nextKind !== feeKind) setFeeKind(nextKind);
 
     const firstUnpaid = sessionMonths.find((sm) => {

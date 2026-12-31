@@ -5,6 +5,7 @@ import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import "./globals.css";
 import { TopProgressBar } from "@/components/TopProgressBar";
 import { GlobalNotificationWatcher } from "@/components/NotificationCenter";
+import { NumberInputScrollGuard } from "@/components/NumberInputScrollGuard";
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -143,6 +144,7 @@ export default function RootLayout({
           <TopProgressBar />
         </Suspense>
         <GlobalNotificationWatcher />
+        <NumberInputScrollGuard />
         {children}
         {/* EMPHSS AI Assistant temporarily hidden from portal (files preserved) */}
       </body>

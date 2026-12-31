@@ -176,3 +176,19 @@ export function buildLinkedBudgetPaymentKeys(paymentIds: readonly string[]): str
   }
   return keys;
 }
+
+/**
+ * Determines whether a FeeBill should be removed after a receipt is deleted.
+ * Monthly bills (YYYY-MM) are created on collection while the monthly rate lives
+ * in StudentFeeRate; if zero payments remain on that monthly bill, deleting it
+ * ensures School Fee Summary (Billed/Pending) and the Student Fee Card return
+ * cleanly to unbilled. Opening charges (ADMISSION-FEE, PREVIOUS-BALANCE) stay
+ * UNPAID so their due balance is preserved until explicitly cleared.
+ */
+export function shouldRemoveBillAfterPaymentDelete(
+  billingMonth: string,
+  remainingPaymentCount: number
+): boolean {
+  if (remainingPaymentCount > 0) return false;
+  return isValidEffectiveMonth(billKind(billingMonth));
+}
