@@ -7,6 +7,7 @@ import {
   computeAutoAdjustedPayAmount,
   findFamilySiblings,
   normalizeMobile10,
+  resolveAdmissionFeeStatus,
 } from "../src/lib/fee-helpers.ts";
 
 test("auto-deduct concession adjusts net payable cleanly without double subtraction", () => {
@@ -211,4 +212,58 @@ test("Concessions Register aggregates session total, monthly total, class totals
   assert.equal(decOnly.filteredTotal, 200);
   assert.equal(decOnly.entries.length, 1);
   assert.equal(decOnly.entries[0].note, "Sibling Discount");
+});
+
+test("resolveAdmissionFeeStatus accurately detects CLEARED (paid/waived/zero), PENDING, and NOT_RECORDED states", () => {
+  const bills = [
+    {
+      id: "adm-paid",
+      studentId: "s-paid",
+      billingMonth: "ADMISSION-FEE",
+      totalAmount: 2000,
+      concessionAmount: 200,
+      paidAmount: 1800,
+      dueAmount: 0,
+      status: "PAID",
+    },
+    {
+      id: "adm-waived",
+      studentId: "s-waived",
+      billingMonth: "ADMISSION-FEE@2027-28",
+      totalAmount: 1500,
+      concessionAmount: 1500,
+      paidAmount: 0,
+      dueAmount: 0,
+      status: "PAID",
+    },
+    {
+      id: "adm-zero",
+      studentId: "s-zero",
+      billingMonth: "ADMISSION-FEE",
+      totalAmount: 0,
+      concessionAmount: 0,
+      paidAmount: 0,
+      dueAmount: 0,
+      status: "UNPAID",
+    },
+    {
+      id: "adm-part",
+      studentId: "s-part",
+      billingMonth: "ADMISSION-FEE",
+      totalAmount: 2000,
+      concessionAmount: 0,
+      paidAmount: 800,
+      dueAmount: 1200,
+      status: "PARTIAL",
+    },
+  ];
+
+  assert.equal(resolveAdmissionFeeStatus(bills, "s-paid").state, "CLEARED");
+  assert.equal(resolveAdmissionFeeStatus(bills, "s-paid").paidAmount, 1800);
+  assert.equal(resolveAdmissionFeeStatus(bills, "s-waived").state, "CLEARED");
+  assert.equal(resolveAdmissionFeeStatus(bills, "s-zero").state, "CLEARED");
+  const pending = resolveAdmissionFeeStatus(bills, "s-part");
+  assert.equal(pending.state, "PENDING");
+  assert.equal(pending.dueAmount, 1200);
+  assert.equal(resolveAdmissionFeeStatus(bills, "s-none").state, "NOT_RECORDED");
 });

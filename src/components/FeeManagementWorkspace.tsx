@@ -19,6 +19,7 @@ import {
   findFamilySiblings,
   getRelationLabel,
   normalizeMobile10,
+  resolveAdmissionFeeStatus,
 } from "@/lib/fee-helpers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -476,6 +477,22 @@ export function FeeManagementWorkspace({
   }, 0);
   const specialMonth =
     feeKind === "admission" ? "ADMISSION-FEE" : "PREVIOUS-BALANCE";
+  const admissionInfo = useMemo(
+    () => resolveAdmissionFeeStatus(bills, selectedStudentId),
+    [bills, selectedStudentId]
+  );
+  const admissionPayment = useMemo(
+    () =>
+      selectedStudentId
+        ? payments.find(
+            (p) =>
+              p.studentId === selectedStudentId &&
+              p.billingMonth === "ADMISSION-FEE" &&
+              p.status === "CONFIRMED"
+          )
+        : undefined,
+    [payments, selectedStudentId]
+  );
   const specialDue =
     bills.find(
       (b) => b.studentId === selectedStudentId && b.billingMonth === specialMonth
@@ -1652,9 +1669,21 @@ export function FeeManagementWorkspace({
                         {/* Focused Selected Student Strip */}
                         <div className="flex items-center justify-between gap-3 bg-[#0F2942] px-4 py-3 text-white sm:px-5">
                           <div className="min-w-0">
-                            <p className="truncate font-heading text-sm font-extrabold sm:text-base">
-                              {selectedSetupStudent.studentName}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="truncate font-heading text-sm font-extrabold sm:text-base">
+                                {selectedSetupStudent.studentName}
+                              </p>
+                              {admissionInfo.state === "CLEARED" ? (
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-200 ring-1 ring-emerald-400/40">
+                                  <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                  Admission Cleared
+                                </span>
+                              ) : admissionInfo.state === "PENDING" ? (
+                                <span className="inline-flex shrink-0 items-center rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-200 ring-1 ring-amber-300/40">
+                                  Adm. Due {fmt(admissionInfo.dueAmount)}
+                                </span>
+                              ) : null}
+                            </div>
                             <p className="truncate text-[11px] text-slate-300">
                               Class {selectedSetupStudent.currentClass}
                               {selectedSetupStudent.rollNumber
@@ -1733,14 +1762,166 @@ export function FeeManagementWorkspace({
                                       : "text-slate-600 hover:bg-white"
                                   }`}
                                 >
-                                  {kind === "current"
-                                    ? "Monthly Fee"
-                                    : kind === "admission"
-                                      ? "Admission Fee"
-                                      : `Old Balance (${fmt(previousDue)})`}
+                                  {kind === "current" ? (
+                                    "Monthly Fee"
+                                  ) : kind === "admission" ? (
+                                    <span className="inline-flex items-center justify-center gap-1">
+                                      <span>
+                                        {admissionInfo.state === "CLEARED"
+                                          ? "Admission Cleared"
+                                          : admissionInfo.state === "PENDING"
+                                            ? `Admission (${fmt(admissionInfo.dueAmount)})`
+                                            : "Admission Fee"}
+                                      </span>
+                                      {admissionInfo.state === "CLEARED" && (
+                                        <Check
+                                          className={`h-3.5 w-3.5 shrink-0 stroke-[3] ${
+                                            feeKind === "admission"
+                                              ? "text-emerald-300"
+                                              : "text-emerald-600"
+                                          }`}
+                                        />
+                                      )}
+                                    </span>
+                                  ) : (
+                                    `Old Balance (${fmt(previousDue)})`
+                                  )}
                                 </button>
                               ))}
                           </div>
+
+                          {/* Admission Fee Status Card (Cleared ✓ / Pending Balance / Not Recorded Yet) */}
+                          {feeKind === "admission" && (
+                            admissionInfo.state === "CLEARED" ? (
+                              <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4">
+                                <div className="flex items-start justify-between gap-2.5">
+                                  <div className="flex items-start gap-2.5 min-w-0">
+                                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
+                                      <CheckCircle2 className="h-5 w-5" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="font-heading text-sm font-extrabold text-emerald-950">
+                                        Admission Fee Cleared
+                                      </p>
+                                      <p className="mt-0.5 text-xs font-medium text-emerald-800">
+                                        Session {feeSession} admission is complete — ₹0 balance remaining.
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <span className="shrink-0 rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-700">
+                                    PAID ✓
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-2 rounded-xl border border-emerald-200/80 bg-white px-3 py-2.5 text-center text-xs">
+                                  <div>
+                                    <p className="text-[10px] font-bold text-slate-500 uppercase">
+                                      Admission Fee
+                                    </p>
+                                    <p className="mt-0.5 font-extrabold text-[#0F2942] tabular-nums">
+                                      {fmt(admissionInfo.totalAmount)}
+                                    </p>
+                                  </div>
+                                  <div>
+                                    <p className="text-[10px] font-bold text-slate-500 uppercase">
+                                      {admissionInfo.concessionAmount > 0 &&
+                                      admissionInfo.paidAmount === 0
+                                        ? "Concession"
+                                        : "Paid"}
+                                    </p>
+                                    <p className="mt-0.5 font-extrabold text-emerald-700 tabular-nums">
+                                      {admissionInfo.concessionAmount > 0 &&
+                                      admissionInfo.paidAmount === 0
+                                        ? fmt(admissionInfo.concessionAmount)
+                                        : fmt(admissionInfo.paidAmount)}
+                                    </p>
+                                  </div>
+                                  <div>
+                                    <p className="text-[10px] font-bold text-slate-500 uppercase">
+                                      Balance Due
+                                    </p>
+                                    <p className="mt-0.5 font-extrabold text-emerald-700 tabular-nums">
+                                      ₹0
+                                    </p>
+                                  </div>
+                                </div>
+
+                                {(admissionInfo.concessionAmount > 0 &&
+                                  admissionInfo.paidAmount > 0) ||
+                                admissionPayment ? (
+                                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-emerald-900">
+                                    {admissionPayment && (
+                                      <span>
+                                        Receipt: <strong>{admissionPayment.receiptNo}</strong> •{" "}
+                                        {formatDateDMY(admissionPayment.paymentDate)} •{" "}
+                                        {admissionPayment.paymentMode}
+                                      </span>
+                                    )}
+                                    {admissionInfo.concessionAmount > 0 &&
+                                      admissionInfo.paidAmount > 0 && (
+                                        <span>
+                                          Concession: {fmt(admissionInfo.concessionAmount)}
+                                        </span>
+                                      )}
+                                  </div>
+                                ) : null}
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFormError("");
+                                    setFeeKind("current");
+                                    suggestAmount(
+                                      selectedStudentId,
+                                      "current",
+                                      selectedMonths,
+                                      0
+                                    );
+                                  }}
+                                  className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E]"
+                                >
+                                  <span>Collect Monthly Fee →</span>
+                                </button>
+                              </div>
+                            ) : admissionInfo.state === "PENDING" ? (
+                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs">
+                                <div>
+                                  <p className="font-extrabold text-[#0F2942]">
+                                    Admission Balance Pending: {fmt(admissionInfo.dueAmount)}
+                                  </p>
+                                  <p className="text-[11px] font-semibold text-amber-900">
+                                    Total {fmt(admissionInfo.totalAmount)} • Paid{" "}
+                                    {fmt(admissionInfo.paidAmount)}
+                                    {admissionInfo.concessionAmount > 0
+                                      ? ` • Concession ${fmt(admissionInfo.concessionAmount)}`
+                                      : ""}
+                                  </p>
+                                </div>
+                                <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-950">
+                                  Due {fmt(admissionInfo.dueAmount)}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/90 p-4">
+                                <p className="font-heading text-sm font-extrabold text-[#0F2942]">
+                                  Admission Not Recorded Yet ({feeSession})
+                                </p>
+                                <p className="text-xs text-slate-600">
+                                  Record this student&apos;s New Admission or Re-Admission from the Admission tab first to create their Admission Fee &amp; Monthly Fee setup.
+                                </p>
+                                {actor.canWrite && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveTab("admission")}
+                                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E]"
+                                  >
+                                    <UserPlus className="h-3.5 w-3.5" />
+                                    <span>Open Admission Tab →</span>
+                                  </button>
+                                )}
+                              </div>
+                            )
+                          )}
 
                           {/* Clean Interactive Month Chips (Zero Hidden Dropdown Friction!) */}
                           {feeKind === "current" && (
@@ -1846,7 +2027,9 @@ export function FeeManagementWorkspace({
                             </div>
                           )}
 
-                          {/* Amount to Collect + Collapsible Auto-Deduct Concession */}
+                          {/* Amount to Collect + Collapsible Auto-Deduct Concession (Hidden when Admission is already Cleared or Not Recorded!) */}
+                          {!(feeKind === "admission" && admissionInfo.state !== "PENDING") && (
+                          <>
                           <div className="space-y-2.5 border-t border-slate-100 pt-3.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <label className="text-xs font-extrabold text-[#0F2942]">
@@ -2049,6 +2232,8 @@ export function FeeManagementWorkspace({
                               </>
                             )}
                           </button>
+                          </>
+                          )}
                         </div>
                       </form>
                     )

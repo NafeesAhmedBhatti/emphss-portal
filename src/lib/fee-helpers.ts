@@ -336,3 +336,80 @@ export function buildConcessionsSummary(
     entries,
   };
 }
+
+export type AdmissionFeeState = "CLEARED" | "PENDING" | "NOT_RECORDED";
+
+export interface AdmissionFeeStatusSummary {
+  state: AdmissionFeeState;
+  totalAmount: number;
+  paidAmount: number;
+  concessionAmount: number;
+  dueAmount: number;
+  billId: string | null;
+}
+
+/**
+ * Resolves a student's Admission Fee status for the active session inside Collect Fee:
+ * - CLEARED: an ADMISSION-FEE bill exists with ₹0 remaining due (paid in full, 100% waived, or ₹0 admission fee).
+ * - PENDING: an ADMISSION-FEE bill exists with remaining dueAmount > 0.
+ * - NOT_RECORDED: no ADMISSION-FEE bill has been created for this student in the active session yet.
+ */
+export function resolveAdmissionFeeStatus(
+  bills: ReadonlyArray<
+    Pick<
+      FeeBillLite,
+      | "id"
+      | "studentId"
+      | "billingMonth"
+      | "totalAmount"
+      | "concessionAmount"
+      | "paidAmount"
+      | "dueAmount"
+      | "status"
+    >
+  >,
+  studentId: string
+): AdmissionFeeStatusSummary {
+  if (!studentId) {
+    return {
+      state: "NOT_RECORDED",
+      totalAmount: 0,
+      paidAmount: 0,
+      concessionAmount: 0,
+      dueAmount: 0,
+      billId: null,
+    };
+  }
+  const admBill = bills.find(
+    (b) =>
+      b.studentId === studentId &&
+      (b.billingMonth === "ADMISSION-FEE" ||
+        b.billingMonth.startsWith("ADMISSION-FEE@"))
+  );
+  if (!admBill) {
+    return {
+      state: "NOT_RECORDED",
+      totalAmount: 0,
+      paidAmount: 0,
+      concessionAmount: 0,
+      dueAmount: 0,
+      billId: null,
+    };
+  }
+  const totalAmount = Math.max(0, Math.round(admBill.totalAmount || 0));
+  const paidAmount = Math.max(0, Math.round(admBill.paidAmount || 0));
+  const concessionAmount = Math.max(
+    0,
+    Math.round(admBill.concessionAmount || 0)
+  );
+  const dueAmount = Math.max(0, Math.round(admBill.dueAmount || 0));
+
+  return {
+    state: dueAmount <= 0 ? "CLEARED" : "PENDING",
+    totalAmount,
+    paidAmount,
+    concessionAmount,
+    dueAmount,
+    billId: admBill.id,
+  };
+}
