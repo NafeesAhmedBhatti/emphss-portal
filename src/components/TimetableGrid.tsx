@@ -576,12 +576,12 @@ export default function TimetableGrid({
             >
               <header>
                 <Image
-                  src="/emphss-logo.png"
+                  src="/emphss-crest-v3.png?v=5"
                   width={60}
                   height={60}
                   loading="eager"
                   unoptimized
-                  alt=""
+                  alt="EMPHSS Crest"
                 />
                 <div>
                   <strong>English Medium Public Higher Secondary School</strong>

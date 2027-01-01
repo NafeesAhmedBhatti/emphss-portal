@@ -46,6 +46,7 @@ function formatRelativeTime(iso: string): string {
   return new Date(iso).toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
+    timeZone: "Asia/Kolkata",
   });
 }
 
@@ -252,7 +253,10 @@ export function AdminOverviewLivePanel({
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 text-[10.5px] font-bold text-slate-600">
+                  <span
+                    suppressHydrationWarning
+                    className="shrink-0 text-[10.5px] font-bold text-slate-600"
+                  >
                     {formatRelativeTime(act.timeIso)}
                   </span>
                 </div>

@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { CLASS_ORDER, getSubjectsForClass } from "@/lib/constants";
+import { CLASS_ORDER, getSubjectsForClass, isCceSession } from "@/lib/constants";
 import { computeTeachersPerformance } from "@/lib/teacher-performance";
 import {
   AwardError,
@@ -161,11 +161,14 @@ export async function roster(db: DB, session: string, state: Season) {
     const months = Array.from({ length: 12 }, (_, i) =>
       new Date(Date.UTC(year, 2 + i, 1)).toISOString().slice(0, 7),
     ).filter((m) => m <= today);
+    const validExamNames = isCceSession(session)
+      ? ["F1", "F2", "F3", "F4", "F5", "F6", "SA", "Pre-Board"]
+      : ["U1", "U2", "T1", "U3", "T2"];
     const rolls = await db.awardRoll.findMany({
       where: {
         session,
         isPublished: true,
-        examName: { in: ["U1", "U2", "T1", "U3", "T2"] },
+        examName: { in: validExamNames },
       },
     });
     const adjustments = await db.teacherSalaryAdjustment.findMany({

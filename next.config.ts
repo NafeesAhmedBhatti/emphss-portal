@@ -19,13 +19,13 @@ const cspHeader = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  // Redirect legacy emphss.vercel.app traffic and accidental /index requests
-  // permanently to the canonical root URL https://emphss.in/
+  // Redirect ALL legacy *.vercel.app hosts (emphss.vercel.app, emphss-portal.vercel.app,
+  // preview aliases) and accidental /index requests permanently to https://emphss.in/
   async redirects() {
     return [
       {
         source: "/:path*",
-        has: [{ type: "host", value: "emphss.vercel.app" }],
+        has: [{ type: "host", value: "(?<subdomain>.+)\\.vercel\\.app" }],
         destination: "https://emphss.in/:path*",
         permanent: true,
       },
@@ -62,7 +62,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/:area(admin|teacher|student|login|fees|results|hall-of-fame|quiz-leaderboard|verify|admin-demo|salary-demo|concession-demo)/:path*",
+        source: "/:area(admin|teacher|student|login|fees|results|hall-of-fame|quiz-leaderboard|verify|admin-demo|salary-demo|concession-demo|preview-flows)/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
       {

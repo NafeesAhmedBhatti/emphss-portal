@@ -79,7 +79,7 @@ const PARENT_FAQS: FaqItem[] = [
   {
     question: "How can parents check their child's Digital ID Card, Homework, and Results?",
     answer:
-      "Open Student Corner on this website and verify using your child's Class & Roll Number (or Student ID), Date of Birth, and Mother's Name. No password or mobile OTP is needed. Inside, you can view the Digital ID Card, Class Homework Diary, Marks Cards, Academic Progress Graph (U1–T2), and Fee Card.",
+      "Open Student Corner on this website and verify using your child's Class & Roll Number (or Student ID), Date of Birth, and Mother's Name. No password or mobile OTP is needed. Inside, you can view the Digital ID Card, Class Homework Diary, Marks Cards, Academic Progress Graph, and Fee Card.",
   },
   {
     question: "How does the Class Homework Diary work for students?",
@@ -89,7 +89,7 @@ const PARENT_FAQS: FaqItem[] = [
   {
     question: "How are exams conducted and where can we see subject-wise progress?",
     answer:
-      "The school conducts structured assessments across U1, U2, T1, U3, and T2. Once published, parents can view both the printable Marks Card and the Subject-Wise Academic Progress Graph right inside the Results tab of Student Corner.",
+      "The school conducts structured continuous assessments (Formative Assessments F1–F6 and Summative / Board Pre-Board evaluations, alongside Unit & Term exams). Once published, parents can view both the printable Marks Card and the Subject-Wise Academic Progress Graph right inside the Results tab of Student Corner.",
   },
   {
     question: "What if there is a spelling mistake or we want to update our child's photo?",
