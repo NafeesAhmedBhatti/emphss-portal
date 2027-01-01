@@ -1,6 +1,6 @@
 import { activeClassMarks } from "@/lib/active-attendance";
 import { redirect } from "next/navigation";
-import { unstable_cache } from "next/cache";
+import { unstable_noStore as noStore } from "next/cache";
 import Link from "@/components/IntentLink";
 import {
   ArrowRight,
@@ -71,9 +71,9 @@ function getLastSixMonths(currentMonth: string) {
   return result;
 }
 
-const getAdminOverviewData = unstable_cache(
-  async () => {
-    const { todayIso, currentMonth, todayLabel, monthLabel } = getIstDates();
+async function getAdminOverviewData() {
+  noStore();
+  const { todayIso, currentMonth, todayLabel, monthLabel } = getIstDates();
     const publicSettings = await getCachedPublicSettings();
     const activeSession = publicSettings.currentSession || getCurrentAcademicSession();
     const lastSixMonths = getLastSixMonths(currentMonth);
@@ -615,10 +615,7 @@ const getAdminOverviewData = unstable_cache(
   };
 
   return data;
-  },
-  ["admin-overview-v5"],
-  { revalidate: 8, tags: ["admin-overview"] }
-);
+}
 
 export default async function AdminOverviewPage() {
   const session = await getSession();

@@ -1,4 +1,5 @@
 import { isValidIsoDate } from "@/lib/attendance";
+import { invalidateAdminOverview } from "@/lib/admin-cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -270,6 +271,7 @@ export async function POST(request: Request) {
           data: { monthlySalary },
           select: { id: true, fullName: true, monthlySalary: true },
         });
+        invalidateAdminOverview();
         return privateJson({ teacher: updated });
       }
       const updated = await prisma.teacher.update({
@@ -277,6 +279,7 @@ export async function POST(request: Request) {
         data: { monthlySalary },
         select: { id: true, fullName: true, monthlySalary: true },
       });
+      invalidateAdminOverview();
       return privateJson({ teacher: updated });
     }
 
@@ -309,6 +312,7 @@ export async function POST(request: Request) {
       const created = await prisma.supportStaff.create({
         data: { staffCode, fullName, staffType, monthlySalary },
       });
+      invalidateAdminOverview();
       return privateJson({ staff: created }, { status: 201 });
     }
 
@@ -334,6 +338,7 @@ export async function POST(request: Request) {
         where: { id: "main" },
         data: { salarySchoolStart: schoolStart, salarySchoolEnd: schoolEnd },
       });
+      invalidateAdminOverview();
       return privateJson({ schoolStart, schoolEnd });
     }
 
@@ -354,6 +359,7 @@ export async function POST(request: Request) {
         where: { id: teacherId },
         data: { salaryExcluded: excluded },
       });
+      invalidateAdminOverview();
       return privateJson({ ok: true, excluded });
     }
 
@@ -616,6 +622,7 @@ export async function POST(request: Request) {
         }
       }
 
+      invalidateAdminOverview();
       return privateJson(
         { adjustment: { ...created, createdAt: created.createdAt.toISOString() } },
         { status: 201 }
@@ -668,6 +675,9 @@ export async function POST(request: Request) {
         }
         await tx.teacherSalaryAdjustment.delete({ where: { id } });
         return privateJson({ deleted: true });
+      }).then((res) => {
+        if (res.ok) invalidateAdminOverview();
+        return res;
       });
     }
 
@@ -821,6 +831,9 @@ export async function POST(request: Request) {
         });
 
         return privateJson({ ok: true, totalDeduction: customDeduction, netPayable: newNet });
+      }).then((res) => {
+        if (res.ok) invalidateAdminOverview();
+        return res;
       });
     }
 
@@ -1092,6 +1105,7 @@ export async function POST(request: Request) {
         }
       }
 
+      invalidateAdminOverview();
       return privateJson({
         paidCount: toPay.length,
         totalPaid,

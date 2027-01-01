@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
 import { formatDateDMY } from "@/lib/constants";
@@ -17,6 +17,7 @@ import {
   Loader2,
   MapPin,
   Phone,
+  RefreshCw,
   Truck,
   User,
   UserCheck,
@@ -256,6 +257,77 @@ export function AdminSchoolPulseHub({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<ModalFocus>(null);
+  const [isRefreshing, startRefresh] = useTransition();
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>("");
+  const lastRefreshRef = useRef<number>(0);
+
+  // Always stay synced with fresh server props on every auto-refresh / router.refresh()
+  useEffect(() => {
+    setPendingStudents(initialPendingStudents);
+  }, [initialPendingStudents]);
+
+  useEffect(() => {
+    setPendingLeaves(initialPendingLeaves);
+  }, [initialPendingLeaves]);
+
+  const formatIstTime = useCallback(() => {
+    return new Intl.DateTimeFormat("en-IN", {
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+      timeZone: "Asia/Kolkata",
+    }).format(new Date());
+  }, []);
+
+  const triggerLiveRefresh = useCallback(
+    (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastRefreshRef.current < 3000) return;
+      lastRefreshRef.current = now;
+      startRefresh(() => {
+        router.refresh();
+      });
+      setLastSyncedAt(formatIstTime());
+    },
+    [formatIstTime, router]
+  );
+
+  // Stamp initial sync time on mount + silent 15s auto-refresh while tab is visible + instant focus sync
+  useEffect(() => {
+    lastRefreshRef.current = Date.now();
+    queueMicrotask(() => {
+      setLastSyncedAt(formatIstTime());
+    });
+
+    const poll = window.setInterval(() => {
+      if (
+        document.visibilityState === "visible" &&
+        !activeModal &&
+        !busyId
+      ) {
+        triggerLiveRefresh(false);
+      }
+    }, 15_000);
+
+    const onReturn = () => {
+      if (
+        document.visibilityState === "visible" &&
+        !activeModal &&
+        !busyId
+      ) {
+        triggerLiveRefresh(false);
+      }
+    };
+
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
+  }, [activeModal, busyId, formatIstTime, triggerLiveRefresh]);
 
   const totalPendingCount =
     pendingStudents.length +
@@ -356,6 +428,35 @@ export function AdminSchoolPulseHub({
 
   return (
     <div className="space-y-3">
+      {/* Live Auto-Sync Status Bar (Zero Stale Cache • Auto-Refreshes every 15s) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2 shadow-2xs">
+        <div className="flex items-center gap-2 text-[11px] font-bold text-slate-600">
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </span>
+          <span className="text-[#0F2942] font-extrabold">Live Data</span>
+          <span className="text-slate-400">•</span>
+          <span>Auto-refreshes every 15s</span>
+          {lastSyncedAt && (
+            <span className="hidden text-slate-400 sm:inline">
+              • Synced {lastSyncedAt}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => triggerLiveRefresh(true)}
+          disabled={isRefreshing}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-extrabold text-[#0F2942] transition hover:bg-slate-100 active:scale-95 disabled:opacity-60"
+        >
+          <RefreshCw
+            className={`h-3 w-3 text-[#0F2942] ${isRefreshing ? "animate-spin" : ""}`}
+          />
+          <span>{isRefreshing ? "Syncing..." : "Refresh"}</span>
+        </button>
+      </div>
+
       {/* 3-Card Live School Pulse Grid */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {/* CARD 1: Live Approvals & Requests Queue */}

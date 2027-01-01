@@ -15,9 +15,7 @@ function todayIst(): string {
   return ist.toISOString().slice(0, 10);
 }
 
-let todayCache: { ts: number; date: string; payload: unknown } | null = null;
-
-export async function GET(request: Request) {
+export async function GET() {
   const session = await getSession();
   if (!session) {
     return privateJson({ error: "Unauthorized." }, { status: 401 });
@@ -27,18 +25,7 @@ export async function GET(request: Request) {
     return privateJson({ error: "Monitor access required." }, { status: 403 });
   }
 
-  const { searchParams } = new URL(request.url);
-  const bypassCache = searchParams.get("fresh") === "1";
-
   const date = todayIst();
-  if (
-    !bypassCache &&
-    todayCache &&
-    todayCache.date === date &&
-    Date.now() - todayCache.ts < 30_000
-  ) {
-    return privateJson(todayCache.payload);
-  }
 
   const { currentSession: activeSession } = await getCachedPublicSettings();
   const [
@@ -221,6 +208,5 @@ export async function GET(request: Request) {
       leaveStudents: leaveStudentsToday,
     },
   };
-  todayCache = { ts: Date.now(), date, payload };
   return privateJson(payload);
 }

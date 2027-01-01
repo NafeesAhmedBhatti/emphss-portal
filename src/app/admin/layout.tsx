@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { getCachedPublicSettings } from "@/lib/public-settings";
 import { AdminShell } from "@/components/AdminShell";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminLayout({
   children,
 }: {

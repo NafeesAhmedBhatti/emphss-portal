@@ -323,23 +323,32 @@ export function SchoolMonitoringTab({
 
   useEffect(() => {
     let cancelled = false;
+    let lastLoadedAt = 0;
+    const triggerToday = () => {
+      const now = Date.now();
+      if (now - lastLoadedAt < 3000) return;
+      lastLoadedAt = now;
+      if (!cancelled) loadToday(true);
+    };
+
     const initTimer = window.setTimeout(() => {
-      if (!cancelled) loadToday(false);
+      triggerToday();
     }, 0);
 
-    // Smart auto-refresh every 60 seconds while tab is visible + instant refresh on tab return
+    // Smart auto-refresh every 15 seconds while tab is visible + instant refresh on tab return
     const poll = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        loadToday(true);
+        triggerToday();
       }
-    }, 60_000);
+    }, 15_000);
 
     const onVis = () => {
       if (document.visibilityState === "visible") {
-        loadToday(true);
+        triggerToday();
       }
     };
     document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", onVis);
 
     // STRICT: Only Principal & Admin load school-wide teacher performance
     if (canViewAllStaffPerf) {
@@ -359,6 +368,7 @@ export function SchoolMonitoringTab({
       window.clearTimeout(initTimer);
       window.clearInterval(poll);
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onVis);
     };
   }, [canViewAllStaffPerf, loadToday]);
 

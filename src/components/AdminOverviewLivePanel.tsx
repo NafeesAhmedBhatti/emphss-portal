@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDateDMY } from "@/lib/constants";
@@ -62,6 +62,10 @@ export function AdminOverviewLivePanel({
   const [pendingLeaves, setPendingLeaves] = useState(initialPendingLeaves);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPendingLeaves(initialPendingLeaves);
+  }, [initialPendingLeaves]);
 
   async function handleLeaveDecision(
     id: string,
