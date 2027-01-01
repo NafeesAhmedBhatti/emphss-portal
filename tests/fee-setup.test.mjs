@@ -255,3 +255,32 @@ test("Session-wise previous balance: 3 past sessions, combined totals, oldest-fi
     "PREVIOUS-BALANCE": 300,
   });
 });
+
+test("Source verification: dedicated /api/fees/unregistered ledger enforces security, isolation, and separate reporting", () => {
+  const root = process.cwd();
+  const unregRoute = fs.readFileSync(
+    path.join(root, "src/app/api/fees/unregistered/route.ts"),
+    "utf8"
+  );
+  const setupUi = fs.readFileSync(
+    path.join(root, "src/components/StudentFeeSetupPanel.tsx"),
+    "utf8"
+  );
+  const reportsUi = fs.readFileSync(
+    path.join(root, "src/components/FeeReportsPanel.tsx"),
+    "utf8"
+  );
+
+  assert.match(unregRoute, /verifySameOrigin/);
+  assert.match(unregRoute, /getFeeRegisterAccess/);
+  assert.match(unregRoute, /access\.actor\.canWrite/);
+  assert.match(unregRoute, /startsWith\("manual_"\)/);
+  assert.match(unregRoute, /isolationLevel:\s*"Serializable"/);
+  assert.match(unregRoute, /invalidateAdminOverview\(\)/);
+  assert.match(unregRoute, /buildLinkedBudgetPaymentKeys/);
+  assert.match(setupUi, /\/api\/fees\/unregistered/);
+  assert.match(setupUi, /Add Unregistered Student \(Manual\)/);
+  assert.match(setupUi, /Parentage \(Father&apos;s Name\) \*/);
+  assert.match(reportsUi, /b\.studentId\.startsWith\("manual_"\)/);
+  assert.match(reportsUi, /Unregistered \/ Manual Old Dues/);
+});

@@ -8,8 +8,10 @@ import {
   Clock,
   IndianRupee,
   Loader2,
+  Plus,
   Search,
   Trash2,
+  UserPlus,
 } from "lucide-react";
 import { CLASS_ORDER } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -52,6 +54,18 @@ interface StudentFeeRow {
   hasSessionFeeData?: boolean;
   effectiveRate: EffectiveFeeSummary;
   history: FeeHistoryItem[];
+}
+
+interface ManualStudentRow {
+  studentId: string;
+  studentName: string;
+  fatherName: string;
+  openingTotal: number;
+  paidTotal: number;
+  concessionTotal: number;
+  remainingTotal: number;
+  breakdown: PreviousBalanceBreakdownItem[];
+  createdAt: string;
 }
 
 function formatRupees(amount: number): string {
@@ -110,9 +124,29 @@ export function StudentFeeSetupPanel({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pendingDeleteStudent, setPendingDeleteStudent] =
     useState<StudentFeeRow | null>(null);
-  const [listTab, setListTab] = useState<"pending" | "completed">("pending");
+  const [listTab, setListTab] = useState<"pending" | "completed" | "unregistered">(
+    "pending"
+  );
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+
+  // Separate Unregistered / Manual Students state
+  const [manualStudents, setManualStudents] = useState<ManualStudentRow[]>([]);
+  const [manualLoading, setManualLoading] = useState(false);
+  const [manualTargetId, setManualTargetId] = useState<string>("");
+  const [manualName, setManualName] = useState<string>("");
+  const [manualFather, setManualFather] = useState<string>("");
+  const [manualSourceSession, setManualSourceSession] =
+    useState<string>(defaultPastSession);
+  const [manualAmount, setManualAmount] = useState<string>("");
+  const [manualSaving, setManualSaving] = useState(false);
+  const [manualDeletingId, setManualDeletingId] = useState<string | null>(null);
+  const [collectManualId, setCollectManualId] = useState<string>("");
+  const [collectManualAmount, setCollectManualAmount] = useState<string>("");
+  const [collectManualMode, setCollectManualMode] = useState<string>(
+    "Offline (Cash)"
+  );
+  const [collectManualBusy, setCollectManualBusy] = useState(false);
 
   useEffect(() => {
     if (selectedYear && selectedYear !== selectedSession) {
@@ -124,7 +158,191 @@ export function StudentFeeSetupPanel({
 
   useEffect(() => {
     setPrevSourceSession(defaultPastSession);
+    setManualSourceSession(defaultPastSession);
   }, [defaultPastSession]);
+
+  const loadManualStudents = useCallback(async () => {
+    setManualLoading(true);
+    try {
+      const res = await fetch(
+        `/api/fees/unregistered?session=${encodeURIComponent(selectedSession)}`,
+        { cache: "no-store" }
+      );
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.records)) {
+        setManualStudents(data.records);
+      }
+    } catch {
+      // Non-blocking
+    } finally {
+      setManualLoading(false);
+    }
+  }, [selectedSession]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void loadManualStudents();
+    });
+  }, [loadManualStudents]);
+
+  async function handleSaveManualStudent(e: React.FormEvent) {
+    e.preventDefault();
+    if (!canWrite || manualSaving) return;
+    const cleanAmt = /^\d+$/.test(manualAmount.trim())
+      ? Number.parseInt(manualAmount.trim(), 10)
+      : null;
+    if (!manualTargetId && manualName.trim().length < 2) {
+      setError("Please enter Student Name.");
+      return;
+    }
+    if (!manualTargetId && manualFather.trim().length < 2) {
+      setError("Please enter Parentage (Father's Name).");
+      return;
+    }
+    if (cleanAmt === null || (!manualTargetId && cleanAmt <= 0)) {
+      setError("Please enter a valid Previous Balance amount.");
+      return;
+    }
+    setManualSaving(true);
+    setError("");
+    setSuccessMsg("");
+    try {
+      const res = await fetch("/api/fees/unregistered", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: manualTargetId || undefined,
+          studentName: manualName.trim(),
+          fatherName: manualFather.trim(),
+          sessionYear: selectedSession,
+          sourceSession: manualSourceSession,
+          amount: cleanAmt,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to save unregistered student balance.");
+        return;
+      }
+      const optLabel =
+        pastSessionOptions.find((o) => o.key === manualSourceSession)?.label ||
+        manualSourceSession;
+      setSuccessMsg(
+        `Saved ${formatRupees(cleanAmt)} (${optLabel}) for ${manualName.trim().toUpperCase()}.`
+      );
+      setManualTargetId("");
+      setManualName("");
+      setManualFather("");
+      setManualAmount("");
+      setManualSourceSession(defaultPastSession);
+      await loadManualStudents();
+      void onFeeDataChanged?.();
+    } catch {
+      setError("Network error while saving unregistered student.");
+    } finally {
+      setManualSaving(false);
+    }
+  }
+
+  async function handleClearOrDeleteManual(
+    rec: ManualStudentRow,
+    sourceSession?: string
+  ) {
+    if (!canWrite) return;
+    const msg = sourceSession
+      ? `Clear ${sourceSession} balance to ₹0 for ${rec.studentName}?`
+      : `Delete unregistered student "${rec.studentName}" (S/o ${rec.fatherName}) and all their Session ${selectedSession} manual dues & receipts?`;
+    if (typeof window !== "undefined" && !window.confirm(msg)) return;
+    setManualDeletingId(rec.studentId);
+    setError("");
+    setSuccessMsg("");
+    try {
+      const params = new URLSearchParams({
+        studentId: rec.studentId,
+        session: selectedSession,
+      });
+      if (sourceSession) params.set("sourceSession", sourceSession);
+      const res = await fetch(`/api/fees/unregistered?${params.toString()}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to remove manual balance.");
+        return;
+      }
+      if (manualTargetId === rec.studentId) {
+        setManualTargetId("");
+        setManualName("");
+        setManualFather("");
+        setManualAmount("");
+      }
+      if (collectManualId === rec.studentId) {
+        setCollectManualId("");
+        setCollectManualAmount("");
+      }
+      setSuccessMsg(
+        sourceSession
+          ? `Cleared ${sourceSession} balance for ${rec.studentName}.`
+          : `Deleted unregistered student record for ${rec.studentName}.`
+      );
+      await loadManualStudents();
+      void onFeeDataChanged?.();
+    } catch {
+      setError("Network error while removing manual student.");
+    } finally {
+      setManualDeletingId(null);
+    }
+  }
+
+  async function handleCollectManualPayment(rec: ManualStudentRow) {
+    if (!canWrite || collectManualBusy) return;
+    const amt = /^\d+$/.test(collectManualAmount.trim())
+      ? Number.parseInt(collectManualAmount.trim(), 10)
+      : 0;
+    if (amt <= 0 || amt > rec.remainingTotal) {
+      setError(
+        `Enter a valid amount between ₹1 and ${formatRupees(rec.remainingTotal)}.`
+      );
+      return;
+    }
+    setCollectManualBusy(true);
+    setError("");
+    setSuccessMsg("");
+    try {
+      const todayIso = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+      }).format(new Date());
+      const res = await fetch("/api/fees/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: rec.studentId,
+          sessionYear: selectedSession,
+          billingMonths: ["PREVIOUS-BALANCE"],
+          amount: amt,
+          paymentMode: collectManualMode,
+          paymentDate: todayIso,
+          idempotencyKey: `man_${rec.studentId}_${Date.now()}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to record payment.");
+        return;
+      }
+      setCollectManualId("");
+      setCollectManualAmount("");
+      setSuccessMsg(
+        `Collected ${formatRupees(amt)} from ${rec.studentName} (${data.payment?.receiptNo || "Receipt saved"} & synced to Daily Budget).`
+      );
+      await loadManualStudents();
+      void onFeeDataChanged?.();
+    } catch {
+      setError("Network error while collecting payment.");
+    } finally {
+      setCollectManualBusy(false);
+    }
+  }
 
   function requestDeleteFee(stu: StudentFeeRow) {
     if (!canWrite || deletingId) return;
@@ -860,15 +1078,11 @@ export function StudentFeeSetupPanel({
         </form>
       )}
 
-      {/* Student List Split into Pending vs Completed Sections */}
-      {loading ? (
+      {/* Student List Split into Pending vs Completed vs Separate Unregistered Manual Tab */}
+      {loading && listTab !== "unregistered" ? (
         <div className="flex items-center justify-center rounded-3xl border border-slate-200 bg-white p-10 text-xs font-semibold text-slate-500 shadow-xs">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
           Loading Class {selectedClass} students...
-        </div>
-      ) : filteredStudents.length === 0 ? (
-        <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 shadow-xs">
-          No active students found in Class {selectedClass}.
         </div>
       ) : (
         <div className="space-y-4">
@@ -879,24 +1093,36 @@ export function StudentFeeSetupPanel({
             const completedList = filteredStudents.filter(
               (s) => s.effectiveRate.status !== "NOT_SET"
             );
+            const qLower = search.trim().toLowerCase();
+            const filteredManual = qLower
+              ? manualStudents.filter(
+                  (m) =>
+                    m.studentName.toLowerCase().includes(qLower) ||
+                    m.fatherName.toLowerCase().includes(qLower)
+                )
+              : manualStudents;
+            const totalManualDue = manualStudents.reduce(
+              (s, m) => s + m.remainingTotal,
+              0
+            );
             return (
               <>
-                <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
+                <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
                   <button
                     type="button"
                     onClick={() => setListTab("pending")}
-                    className={`rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${
+                    className={`rounded-xl px-2 py-2.5 text-[11px] font-extrabold transition sm:px-3 sm:text-xs ${
                       listTab === "pending"
                         ? "bg-[#0F2942] text-amber-300 shadow-xs"
                         : "text-slate-600 hover:bg-slate-50"
                     }`}
                   >
-                    Pending Setup ({pendingList.length})
+                    Pending ({pendingList.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setListTab("completed")}
-                    className={`rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${
+                    className={`rounded-xl px-2 py-2.5 text-[11px] font-extrabold transition sm:px-3 sm:text-xs ${
                       listTab === "completed"
                         ? "bg-[#0F2942] text-amber-300 shadow-xs"
                         : "text-slate-600 hover:bg-slate-50"
@@ -904,9 +1130,428 @@ export function StudentFeeSetupPanel({
                   >
                     Fee Set ({completedList.length})
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setListTab("unregistered");
+                      setSelectedStudentId("");
+                    }}
+                    className={`rounded-xl px-2 py-2.5 text-[11px] font-extrabold transition sm:px-3 sm:text-xs ${
+                      listTab === "unregistered"
+                        ? "bg-[#0F2942] text-amber-300 shadow-xs"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    <span className="sm:hidden">
+                      Manual ({manualStudents.length})
+                    </span>
+                    <span className="hidden sm:inline">
+                      Unregistered ({manualStudents.length})
+                    </span>
+                  </button>
                 </div>
 
-                {listTab === "pending" ? (
+                {listTab === "unregistered" ? (
+                  <div className="space-y-4">
+                    {/* Dedicated Add / Update Manual Unregistered Student Form */}
+                    {canWrite && (
+                      <form
+                        onSubmit={handleSaveManualStudent}
+                        className="rounded-3xl border border-amber-200 bg-white p-4 shadow-xs sm:p-5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 pb-3">
+                          <div className="flex items-center gap-2">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-900">
+                              <UserPlus className="h-4 w-4" />
+                            </span>
+                            <div>
+                              <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                                {manualTargetId
+                                  ? `Add / Edit Session — ${manualName}`
+                                  : "Add Unregistered Student (Manual)"}
+                              </h2>
+                              <p className="text-[11px] text-slate-500">
+                                Only Student Name &amp; Parentage needed — stored separately from active classes.
+                              </p>
+                            </div>
+                          </div>
+                          {manualTargetId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setManualTargetId("");
+                                setManualName("");
+                                setManualFather("");
+                                setManualAmount("");
+                              }}
+                              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
+                            >
+                              Cancel Edit
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block text-xs font-bold text-slate-700">
+                              Student Name *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              disabled={Boolean(manualTargetId)}
+                              value={manualName}
+                              onChange={(e) => setManualName(e.target.value)}
+                              placeholder="e.g. Irfan Ahmed"
+                              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 disabled:bg-slate-100"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-bold text-slate-700">
+                              Parentage (Father&apos;s Name) *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              disabled={Boolean(manualTargetId)}
+                              value={manualFather}
+                              onChange={(e) => setManualFather(e.target.value)}
+                              placeholder="e.g. Mohd Rashid"
+                              className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 disabled:bg-slate-100"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="mt-3">
+                          <label className="mb-1 block text-xs font-bold text-slate-700">
+                            Previous Fee Session
+                          </label>
+                          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-amber-200/90 bg-amber-50/50 p-1">
+                            {pastSessionOptions.map((opt) => {
+                              const active = manualSourceSession === opt.key;
+                              return (
+                                <button
+                                  key={opt.key}
+                                  type="button"
+                                  onClick={() => setManualSourceSession(opt.key)}
+                                  className={`h-10 rounded-lg px-1.5 text-[11px] font-extrabold transition sm:text-xs ${
+                                    active
+                                      ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                                      : "text-slate-700 hover:bg-white"
+                                  }`}
+                                >
+                                  {opt.shortLabel}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                          <div className="relative flex-1">
+                            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-extrabold text-slate-400">
+                              ₹
+                            </span>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              required
+                              value={manualAmount}
+                              onChange={(e) =>
+                                setManualAmount(
+                                  e.target.value.replace(/\D/g, "").slice(0, 7)
+                                )
+                              }
+                              placeholder={`Enter ${pastSessionOptions.find((o) => o.key === manualSourceSession)?.label || "Previous"} amount (e.g. 2500)`}
+                              className="h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-7 text-sm font-bold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400"
+                            />
+                          </div>
+                          <button
+                            type="submit"
+                            disabled={manualSaving}
+                            className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-5 text-xs font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E] disabled:opacity-50 sm:w-auto"
+                          >
+                            {manualSaving ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Plus className="h-3.5 w-3.5" />
+                            )}
+                            <span>
+                              {manualTargetId
+                                ? "Save Session Balance"
+                                : "Add Manual Student"}
+                            </span>
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {/* Separate Maintained Unregistered / Manual Students Ledger */}
+                    <div className="overflow-hidden rounded-3xl border border-amber-200 bg-white shadow-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 bg-amber-50/70 px-4 py-3">
+                        <div>
+                          <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                            Unregistered / Manual Students ({filteredManual.length})
+                          </h2>
+                          <p className="text-[11px] text-slate-600">
+                            Separate ledger for non-registered students • Session {selectedSession}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-amber-200/90 px-2.5 py-1 text-[11px] font-extrabold text-amber-950">
+                          Total Due: {formatRupees(totalManualDue)}
+                        </span>
+                      </div>
+
+                      {manualLoading ? (
+                        <div className="flex items-center justify-center p-8 text-xs font-semibold text-slate-500">
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#0F2942]" />
+                          Loading unregistered students...
+                        </div>
+                      ) : filteredManual.length === 0 ? (
+                        <div className="p-6 text-center text-xs text-slate-500">
+                          {manualStudents.length === 0
+                            ? `No unregistered / manual students added yet for Session ${selectedSession}.`
+                            : "No unregistered students match your search."}
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-slate-100">
+                          {filteredManual.map((rec) => {
+                            const isCollecting = collectManualId === rec.studentId;
+                            return (
+                              <div key={rec.studentId} className="space-y-2.5 p-4">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <p className="font-heading text-sm font-extrabold text-[#0F2942]">
+                                        {rec.studentName}
+                                      </p>
+                                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                                        Unregistered
+                                      </span>
+                                    </div>
+                                    <p className="mt-0.5 text-xs font-medium text-slate-600">
+                                      Parentage: <strong>{rec.fatherName || "—"}</strong>
+                                    </p>
+                                  </div>
+                                  <span
+                                    className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-extrabold ${
+                                      rec.remainingTotal === 0
+                                        ? "bg-emerald-100 text-emerald-800"
+                                        : "bg-rose-50 text-rose-800 border border-rose-200"
+                                    }`}
+                                  >
+                                    {rec.remainingTotal === 0
+                                      ? "Cleared ✓"
+                                      : `Due ${formatRupees(rec.remainingTotal)}`}
+                                  </span>
+                                </div>
+
+                                {/* Session-wise rows */}
+                                <div className="space-y-1.5">
+                                  {rec.breakdown.map((item) => (
+                                    <div
+                                      key={item.billId}
+                                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2"
+                                    >
+                                      <div className="min-w-0">
+                                        <span className="text-xs font-extrabold text-[#0F2942]">
+                                          {item.label}
+                                        </span>
+                                        <span className="ml-2 text-xs font-black text-amber-800">
+                                          {formatRupees(item.opening)}
+                                        </span>
+                                        {item.paid > 0 && (
+                                          <p className="text-[10.5px] font-semibold text-slate-500">
+                                            Paid {formatRupees(item.paid)} • Left{" "}
+                                            {formatRupees(item.remaining)}
+                                          </p>
+                                        )}
+                                      </div>
+                                      {canWrite && (
+                                        <div className="flex shrink-0 items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setManualTargetId(rec.studentId);
+                                              setManualName(rec.studentName);
+                                              setManualFather(rec.fatherName);
+                                              setManualSourceSession(
+                                                item.sourceSession ||
+                                                  defaultPastSession
+                                              );
+                                              setManualAmount(String(item.opening));
+                                              if (typeof window !== "undefined") {
+                                                window.scrollTo({
+                                                  top: 0,
+                                                  behavior: "smooth",
+                                                });
+                                              }
+                                            }}
+                                            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-extrabold text-[#0F2942] hover:bg-slate-100"
+                                          >
+                                            Edit
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={
+                                              manualDeletingId === rec.studentId
+                                            }
+                                            onClick={() =>
+                                              void handleClearOrDeleteManual(
+                                                rec,
+                                                item.sourceSession
+                                              )
+                                            }
+                                            className="h-8 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                                          >
+                                            Clear ₹0
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+
+                                {/* Inline Collect Box */}
+                                {isCollecting && canWrite && (
+                                  <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
+                                    <p className="text-[11px] font-extrabold text-emerald-950">
+                                      Collect Old Balance ({rec.studentName}) — Due{" "}
+                                      {formatRupees(rec.remainingTotal)}
+                                    </p>
+                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                      <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        value={collectManualAmount}
+                                        onChange={(e) =>
+                                          setCollectManualAmount(
+                                            e.target.value
+                                              .replace(/\D/g, "")
+                                              .slice(0, 7)
+                                          )
+                                        }
+                                        placeholder="Enter amount ₹"
+                                        className="h-10 w-full rounded-xl border border-emerald-300 bg-white px-3 text-sm font-bold text-[#0F2942]"
+                                      />
+                                      <div className="grid grid-cols-2 gap-1 rounded-xl border border-emerald-200 bg-white p-1">
+                                        {[
+                                          { val: "Offline (Cash)", lbl: "Cash" },
+                                          { val: "Online (UPI / Bank)", lbl: "UPI" },
+                                        ].map((m) => (
+                                          <button
+                                            key={m.val}
+                                            type="button"
+                                            onClick={() =>
+                                              setCollectManualMode(m.val)
+                                            }
+                                            className={`h-8 rounded-lg text-[11px] font-extrabold ${
+                                              collectManualMode === m.val
+                                                ? "bg-[#0F2942] text-amber-300"
+                                                : "text-slate-600"
+                                            }`}
+                                          >
+                                            {m.lbl}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setCollectManualId("");
+                                          setCollectManualAmount("");
+                                        }}
+                                        className="h-9 rounded-xl border border-slate-300 bg-white text-xs font-extrabold text-slate-700"
+                                      >
+                                        Cancel
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={collectManualBusy}
+                                        onClick={() =>
+                                          void handleCollectManualPayment(rec)
+                                        }
+                                        className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-emerald-700 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
+                                      >
+                                        {collectManualBusy && (
+                                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                        )}
+                                        <span>Confirm Collect</span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Uniform Symmetrical Action Buttons */}
+                                {canWrite && (
+                                  <div
+                                    className={`grid gap-2 ${
+                                      rec.remainingTotal > 0
+                                        ? "grid-cols-3"
+                                        : "grid-cols-2"
+                                    } sm:flex sm:items-center`}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setManualTargetId(rec.studentId);
+                                        setManualName(rec.studentName);
+                                        setManualFather(rec.fatherName);
+                                        setManualAmount("");
+                                        if (typeof window !== "undefined") {
+                                          window.scrollTo({
+                                            top: 0,
+                                            behavior: "smooth",
+                                          });
+                                        }
+                                      }}
+                                      className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-[11px] font-extrabold text-[#0F2942] hover:bg-slate-50"
+                                    >
+                                      <Plus className="h-3.5 w-3.5" />
+                                      <span>Session</span>
+                                    </button>
+                                    {rec.remainingTotal > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setCollectManualId(rec.studentId);
+                                          setCollectManualAmount(
+                                            String(rec.remainingTotal)
+                                          );
+                                        }}
+                                        className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-[#0F2942] px-3 text-[11px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                                      >
+                                        <IndianRupee className="h-3 w-3" />
+                                        <span>Collect</span>
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={manualDeletingId === rec.studentId}
+                                      onClick={() =>
+                                        void handleClearOrDeleteManual(rec)
+                                      }
+                                      className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-[11px] font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                                    >
+                                      {manualDeletingId === rec.studentId ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : (
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      )}
+                                      <span>Delete</span>
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : listTab === "pending" ? (
                 <div className="overflow-hidden rounded-3xl border border-amber-200 bg-white shadow-xs">
                   <div className="flex items-center justify-between border-b border-amber-100 bg-amber-50/70 px-4 py-3">
                     <div className="flex items-center gap-2">

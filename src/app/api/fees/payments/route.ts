@@ -341,9 +341,10 @@ export async function POST(request: Request) {
       if(billId && (!explicit || explicit.sessionYear!==sessionYear || (studentId && explicit.studentId!==studentId)))
         throw new RangeError("Bill does not match this student and session.");
       const manual=!explicit && !studentId ? manualStudent : null;
-      const student=studentId ? await tx.student.findFirst({where:{id:studentId,status:"Active"},
+      const isManualExisting = studentId.startsWith("manual_");
+      const student=studentId && !isManualExisting ? await tx.student.findFirst({where:{id:studentId,status:"Active"},
         select:{id:true,studentName:true,fatherName:true,referenceId:true,currentClass:true}}) : null;
-      if(studentId && !student) throw new RangeError("Select an active student.");
+      if(studentId && !isManualExisting && !student) throw new RangeError("Select an active student.");
       const months:string[]=explicit ? [billKind(explicit.billingMonth)] : manual ?
         [manual.billingMonth || paymentDate.slice(0,7)] : Array.isArray(body.billingMonths) ?
         [...body.billingMonths] : [body.billingMonth];
@@ -364,7 +365,7 @@ export async function POST(request: Request) {
         let targetBills:import("@prisma/client").FeeBill[]=[];
         if (explicit) {
           targetBills = [explicit];
-        } else if (student && month === "PREVIOUS-BALANCE") {
+        } else if ((student || isManualExisting) && month === "PREVIOUS-BALANCE") {
           targetBills = await tx.feeBill.findMany({
             where: {
               studentId,

@@ -85,7 +85,12 @@ export function FeeReportsPanel({
   const allClasses = useMemo(() => {
     const set = new Set<string>();
     for (const s of students) if (s.currentClass) set.add(s.currentClass);
-    for (const b of bills) if (b.classSnapshot) set.add(b.classSnapshot);
+    for (const b of bills) {
+      if (b.studentId.startsWith("manual_")) continue;
+      if (b.classSnapshot && b.classSnapshot !== "Unregistered") {
+        set.add(b.classSnapshot);
+      }
+    }
     return sortClassNames(Array.from(set));
   }, [students, bills]);
 
@@ -107,13 +112,25 @@ export function FeeReportsPanel({
   const [concClassFilter, setConcClassFilter] = useState("ALL");
   const [concSearch, setConcSearch] = useState("");
 
-  // School-wide & Class-wise statistics + exact pending & cleared recipients (matching server currentFeeBalance!)
-  const { grandTotals, classRows, pendingList, clearedIds } = useMemo(() => {
+  // School-wide & Class-wise statistics + separate Unregistered/Manual dues + exact pending & cleared recipients
+  const { grandTotals, classRows, pendingList, clearedIds, manualDues } = useMemo(() => {
     const classStats = new Map<
       string,
       {
         className: string;
         students: Set<string>;
+        expected: number;
+        collected: number;
+        concession: number;
+        pending: number;
+      }
+    >();
+    const manualByStudent = new Map<
+      string,
+      {
+        studentId: string;
+        name: string;
+        fatherName: string;
         expected: number;
         collected: number;
         concession: number;
@@ -155,6 +172,30 @@ export function FeeReportsPanel({
     const current = getCurrentIstMonth();
     const roster = new Map(students.map(s => [s.id, s]));
     for (const b of bills) {
+      expected += b.totalAmount || 0;
+      collected += b.paidAmount || 0;
+      concession += b.concessionAmount || 0;
+      pending += b.dueAmount || 0;
+
+      if (b.studentId.startsWith("manual_")) {
+        const curM = manualByStudent.get(b.studentId) || {
+          studentId: b.studentId,
+          name: b.studentNameSnapshot || "Unregistered Student",
+          fatherName:
+            (b as { fatherNameSnapshot?: string }).fatherNameSnapshot || "",
+          expected: 0,
+          collected: 0,
+          concession: 0,
+          pending: 0,
+        };
+        curM.expected += b.totalAmount || 0;
+        curM.collected += b.paidAmount || 0;
+        curM.concession += b.concessionAmount || 0;
+        curM.pending += b.dueAmount || 0;
+        manualByStudent.set(b.studentId, curM);
+        continue;
+      }
+
       const cls = b.classSnapshot || "Other";
       if (!classStats.has(cls)) {
         classStats.set(cls, {
@@ -172,11 +213,6 @@ export function FeeReportsPanel({
       cs.collected += b.paidAmount || 0;
       cs.concession += b.concessionAmount || 0;
       cs.pending += b.dueAmount || 0;
-
-      expected += b.totalAmount || 0;
-      collected += b.paidAmount || 0;
-      concession += b.concessionAmount || 0;
-      pending += b.dueAmount || 0;
 
       const pupil = roster.get(b.studentId);
       const isCurrentBill =
@@ -221,11 +257,25 @@ export function FeeReportsPanel({
       )
       .map((s) => s.id);
 
+    const manualRows = Array.from(manualByStudent.values()).sort(
+      (a, b) => b.pending - a.pending || a.name.localeCompare(b.name)
+    );
+    const manualTotals = manualRows.reduce(
+      (acc, r) => ({
+        expected: acc.expected + r.expected,
+        collected: acc.collected + r.collected,
+        concession: acc.concession + r.concession,
+        pending: acc.pending + r.pending,
+      }),
+      { expected: 0, collected: 0, concession: 0, pending: 0 }
+    );
+
     return {
       grandTotals: { expected, collected, concession, pending },
       classRows: sortedClasses,
       pendingList: filteredPending,
       clearedIds: filteredCleared,
+      manualDues: { rows: manualRows, totals: manualTotals },
     };
   }, [students, bills, summaryClassFilter]);
 
@@ -525,6 +575,59 @@ export function FeeReportsPanel({
               })}
             </div>
           </div>
+
+          {/* Separate Unregistered / Manual Old Dues Card (Never mixed into Active Classes!) */}
+          {manualDues.rows.length > 0 && (
+            <div className="space-y-3 rounded-3xl border border-amber-200 bg-white p-4 shadow-xs sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-heading text-sm font-extrabold text-[#0F2942]">
+                    Unregistered / Manual Old Dues ({manualDues.rows.length})
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Maintained separately from registered class summaries
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold">
+                  <span className="rounded-lg bg-slate-100 px-2 py-1 text-[#0F2942]">
+                    Total: {fmt(manualDues.totals.expected)}
+                  </span>
+                  <span className="rounded-lg bg-emerald-50 px-2 py-1 text-emerald-700">
+                    Paid: {fmt(manualDues.totals.collected)}
+                  </span>
+                  <span className="rounded-lg bg-rose-50 px-2 py-1 text-rose-700">
+                    Due: {fmt(manualDues.totals.pending)}
+                  </span>
+                </div>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {manualDues.rows.map((m) => (
+                  <div
+                    key={m.studentId}
+                    className="flex items-center justify-between gap-2 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-extrabold text-[#0F2942]">
+                        {m.name}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-500">
+                        Parentage: {m.fatherName || "—"} • Unregistered
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                        m.pending === 0
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-rose-50 text-rose-700"
+                      }`}
+                    >
+                      {m.pending === 0 ? "Cleared ✓" : `Due ${fmt(m.pending)}`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Pending Students List */}
           <div className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
