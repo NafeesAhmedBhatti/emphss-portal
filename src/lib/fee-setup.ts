@@ -98,12 +98,167 @@ export function cardRate(rates: Parameters<typeof resolveEffectiveFeeRate>[0], m
 }
 
 // FeeBill has a unique student/month key. Non-monthly items need a year as well.
-// FeePayment keeps the readable kind, plus its existing sessionYear and billId.
+// Session-wise previous balances use `PREVIOUS-BALANCE@2027-28#2025-26`.
+// FeePayment keeps the readable kind ("PREVIOUS-BALANCE"), plus sessionYear and billId.
 export function billKey(month:string, session:string) {
   return month==="ADMISSION-FEE" || month==="PREVIOUS-BALANCE" ? month+"@"+session : month;
 }
 export function billKind(key:string) {
   return key.split("@")[0];
+}
+
+export interface PastBalanceSessionOption {
+  key: string;
+  shortLabel: string;
+  label: string;
+  isDefault?: boolean;
+}
+
+/**
+ * Returns 3 clean past-session buckets for Previous Balance relative to `feeSession`.
+ * For Session 2027-28:
+ *   1. `2024-25` -> "≤ 2024-25" ("2024-25 & Earlier")
+ *   2. `2025-26` -> "2025-26"   ("Session 2025-26") [default]
+ *   3. `2026-27` -> "2026-27"   ("Session 2026-27")
+ */
+export function getPastBalanceSessions(feeSession: string): PastBalanceSessionOption[] {
+  const match = String(feeSession || "").match(/^(\d{4})-/);
+  const startYear = match ? Number.parseInt(match[1], 10) : 2027;
+  const fmtSession = (y: number) => `${y}-${String(y + 1).slice(-2)}`;
+  const y3 = fmtSession(startYear - 3);
+  const y2 = fmtSession(startYear - 2);
+  const y1 = fmtSession(startYear - 1);
+  return [
+    { key: y3, shortLabel: `≤ ${y3}`, label: `${y3} & Earlier` },
+    { key: y2, shortLabel: y2, label: `Session ${y2}`, isDefault: true },
+    { key: y1, shortLabel: y1, label: `Session ${y1}` },
+  ];
+}
+
+export function isValidPastBalanceSession(
+  feeSession: string,
+  sourceSession: string
+): boolean {
+  const clean = sourceSession.trim();
+  return getPastBalanceSessions(feeSession).some((o) => o.key === clean);
+}
+
+export function previousBalanceBillKey(
+  feeSession: string,
+  sourceSession?: string | null
+): string {
+  const clean = (sourceSession || "").trim();
+  if (!clean) return billKey("PREVIOUS-BALANCE", feeSession);
+  return `PREVIOUS-BALANCE@${feeSession}#${clean}`;
+}
+
+export function previousBalanceSourceSession(billingMonthKey: string): string {
+  if (billKind(billingMonthKey) !== "PREVIOUS-BALANCE") return "";
+  const hashIdx = billingMonthKey.indexOf("#");
+  return hashIdx >= 0 ? billingMonthKey.slice(hashIdx + 1).trim() : "";
+}
+
+export function formatPreviousBalanceSessionLabel(
+  feeSession: string,
+  sourceSession: string
+): { label: string; shortLabel: string } {
+  const clean = sourceSession.trim();
+  if (!clean) return { label: "Previous Balance", shortLabel: "Old Balance" };
+  const found = getPastBalanceSessions(feeSession).find((o) => o.key === clean);
+  if (found) return { label: found.label, shortLabel: found.shortLabel };
+  return { label: `Session ${clean}`, shortLabel: clean };
+}
+
+export interface PreviousBalanceBreakdownItem {
+  billId: string;
+  sourceSession: string;
+  label: string;
+  shortLabel: string;
+  opening: number;
+  paid: number;
+  concession: number;
+  remaining: number;
+  status: "PAID" | "PARTIAL" | "UNPAID";
+}
+
+export function buildPreviousBalanceBreakdown(
+  feeSession: string,
+  bills: ReadonlyArray<{
+    id: string;
+    billingMonth: string;
+    totalAmount: number;
+    concessionAmount?: number | null;
+  }>,
+  payments: ReadonlyArray<{
+    billId: string;
+    amount: number;
+    status: string;
+  }>
+): {
+  openingTotal: number;
+  paidTotal: number;
+  concessionTotal: number;
+  remainingTotal: number;
+  items: PreviousBalanceBreakdownItem[];
+} {
+  const paidByBill = new Map<string, number>();
+  for (const p of payments) {
+    if (p.status === "CONFIRMED") {
+      paidByBill.set(p.billId, (paidByBill.get(p.billId) ?? 0) + (p.amount || 0));
+    }
+  }
+
+  const prevBills = bills
+    .filter((b) => billKind(b.billingMonth) === "PREVIOUS-BALANCE")
+    .sort((a, b) => {
+      const sa = previousBalanceSourceSession(a.billingMonth);
+      const sb = previousBalanceSourceSession(b.billingMonth);
+      if (sa && sb) return sa.localeCompare(sb);
+      if (!sa && sb) return -1;
+      if (sa && !sb) return 1;
+      return a.billingMonth.localeCompare(b.billingMonth);
+    });
+
+  let openingTotal = 0;
+  let paidTotal = 0;
+  let concessionTotal = 0;
+  let remainingTotal = 0;
+
+  const items: PreviousBalanceBreakdownItem[] = prevBills.map((b) => {
+    const sourceSession = previousBalanceSourceSession(b.billingMonth);
+    const { label, shortLabel } = formatPreviousBalanceSessionLabel(
+      feeSession,
+      sourceSession
+    );
+    const opening = b.totalAmount || 0;
+    const paid = paidByBill.get(b.id) ?? 0;
+    const concession = b.concessionAmount ?? 0;
+    const net = Math.max(0, opening - concession);
+    const remaining = Math.max(0, net - paid);
+    const status: "PAID" | "PARTIAL" | "UNPAID" =
+      remaining === 0 && (net > 0 || concession > 0)
+        ? "PAID"
+        : paid > 0
+          ? "PARTIAL"
+          : "UNPAID";
+    openingTotal += opening;
+    paidTotal += paid;
+    concessionTotal += concession;
+    remainingTotal += remaining;
+    return {
+      billId: b.id,
+      sourceSession,
+      label,
+      shortLabel,
+      opening,
+      paid,
+      concession,
+      remaining,
+      status,
+    };
+  });
+
+  return { openingTotal, paidTotal, concessionTotal, remainingTotal, items };
 }
 
 // Use the same due-now calculation for the student card and parent updates.
@@ -148,7 +303,9 @@ export function currentFeeBalance<T extends Charge>(
 type ConcessionBill = { studentId: string; billingMonth: string; concessionAmount?: number | null };
 export function concessionSnapshot(bills: ConcessionBill[], studentId: string, months: string[]) {
   return Object.fromEntries(months.map(month => [
-    month, bills.find(b => b.studentId === studentId && b.billingMonth === month)?.concessionAmount ?? 0,
+    month, bills
+      .filter(b => b.studentId === studentId && b.billingMonth === month)
+      .reduce((sum, b) => sum + (b.concessionAmount ?? 0), 0),
   ]));
 }
 

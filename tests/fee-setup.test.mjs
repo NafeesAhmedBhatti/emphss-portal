@@ -188,3 +188,70 @@ test("Source verification: previous-balance PATCH, receipt-delete bill cleanup, 
   assert.match(guardSrc, /active\.blur\(\)/);
   assert.match(layoutSrc, /<NumberInputScrollGuard \/>/);
 });
+
+test("Session-wise previous balance: 3 past sessions, combined totals, oldest-first ordering, and concessionSnapshot sum", async () => {
+  const {
+    getPastBalanceSessions,
+    isValidPastBalanceSession,
+    previousBalanceBillKey,
+    previousBalanceSourceSession,
+    buildPreviousBalanceBreakdown,
+    currentFeeBalance,
+    concessionSnapshot,
+  } = await import("../src/lib/fee-setup.ts");
+
+  const opts = getPastBalanceSessions("2027-28");
+  assert.equal(opts.length, 3);
+  assert.deepEqual(
+    opts.map((o) => o.key),
+    ["2024-25", "2025-26", "2026-27"]
+  );
+  assert.equal(opts[1].isDefault, true);
+  assert.equal(isValidPastBalanceSession("2027-28", "2025-26"), true);
+  assert.equal(isValidPastBalanceSession("2027-28", "2020-21"), false);
+
+  const k25 = previousBalanceBillKey("2027-28", "2025-26");
+  const k26 = previousBalanceBillKey("2027-28", "2026-27");
+  assert.equal(k25, "PREVIOUS-BALANCE@2027-28#2025-26");
+  assert.equal(previousBalanceSourceSession(k25), "2025-26");
+  assert.equal(previousBalanceSourceSession("PREVIOUS-BALANCE@2027-28"), "");
+
+  // Multiple old sessions combine into ONE total + preserve exact per-session breakdown
+  const bills = [
+    { id: "b_26", studentId: "s1", billingMonth: k26, totalAmount: 1500, concessionAmount: 100 },
+    { id: "b_25", studentId: "s1", billingMonth: k25, totalAmount: 3500, concessionAmount: 200 },
+  ];
+  const payments = [
+    { billId: "b_25", amount: 1300, status: "CONFIRMED" },
+  ];
+
+  const breakdown = buildPreviousBalanceBreakdown("2027-28", bills, payments);
+  assert.equal(breakdown.openingTotal, 5000);
+  assert.equal(breakdown.paidTotal, 1300);
+  assert.equal(breakdown.concessionTotal, 300);
+  assert.equal(breakdown.remainingTotal, 3400);
+  // Sorted oldest first (2025-26 before 2026-27)
+  assert.equal(breakdown.items[0].sourceSession, "2025-26");
+  assert.equal(breakdown.items[0].remaining, 2000);
+  assert.equal(breakdown.items[0].status, "PARTIAL");
+  assert.equal(breakdown.items[1].sourceSession, "2026-27");
+  assert.equal(breakdown.items[1].remaining, 1400);
+
+  // currentFeeBalance also combines all PREVIOUS-BALANCE* rows into ONE previous total
+  const bal = currentFeeBalance(bills, payments, ["2027-03"], "2027-03");
+  assert.equal(bal.previous.amount, 5000);
+  assert.equal(bal.previous.paidAmount, 1300);
+  assert.equal(bal.previous.concession, 300);
+  assert.equal(bal.previous.remaining, 3400);
+  assert.equal(bal.dueNow, 3400);
+
+  // concessionSnapshot sums concessions across normalized PREVIOUS-BALANCE rows
+  const normBills = bills.map((b) => ({
+    studentId: b.studentId,
+    billingMonth: "PREVIOUS-BALANCE",
+    concessionAmount: b.concessionAmount,
+  }));
+  assert.deepEqual(concessionSnapshot(normBills, "s1", ["PREVIOUS-BALANCE"]), {
+    "PREVIOUS-BALANCE": 300,
+  });
+});

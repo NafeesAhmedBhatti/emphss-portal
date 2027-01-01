@@ -69,6 +69,17 @@ export interface ParentCardData {
     opening: number;
     paid: number;
     remaining: number;
+    breakdown?: Array<{
+      billId: string;
+      sourceSession: string;
+      label: string;
+      shortLabel: string;
+      opening: number;
+      paid: number;
+      concession: number;
+      remaining: number;
+      status: "PAID" | "PARTIAL" | "UNPAID";
+    }>;
   };
   summary: {
     paidTotal: number;
@@ -314,6 +325,32 @@ export function StudentDigitalFeeCard({
               </p>
             </div>
           </div>
+          {prev.breakdown && prev.breakdown.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-amber-200/70 pt-2.5">
+              {prev.breakdown.map((item) => (
+                <span
+                  key={item.billId}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                    item.remaining === 0
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-amber-200 bg-white text-[#0F2942]"
+                  }`}
+                >
+                  <span>{item.label}:</span>
+                  <strong>{fmt(item.opening)}</strong>
+                  {item.remaining === 0 ? (
+                    <span className="text-[10px] font-extrabold text-emerald-700">
+                      Paid ✓
+                    </span>
+                  ) : item.paid > 0 ? (
+                    <span className="text-[10px] font-bold text-rose-700">
+                      (Left {fmt(item.remaining)})
+                    </span>
+                  ) : null}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

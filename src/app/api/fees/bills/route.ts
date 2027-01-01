@@ -1,5 +1,9 @@
 import {feeSessionForWrite,defaultFeeSession} from "@/lib/fee-session";
-import {billKind,billKey} from "@/lib/fee-setup";
+import {
+  billKind,
+  billKey,
+  previousBalanceSourceSession,
+} from "@/lib/fee-setup";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
@@ -57,7 +61,12 @@ export async function GET(request: Request) {
   // Production PostgreSQL path
   const sessionYear=searchParams.get("session") || await defaultFeeSession();
   const where: Record<string, unknown> = {sessionYear};
-  if (billingMonth && billingMonth !== "ALL") where.billingMonth = {in:[billingMonth,billKey(billingMonth,sessionYear)]};
+  if (billingMonth && billingMonth !== "ALL") {
+    where.billingMonth =
+      billingMonth === "PREVIOUS-BALANCE"
+        ? { startsWith: "PREVIOUS-BALANCE" }
+        : { in: [billingMonth, billKey(billingMonth, sessionYear)] };
+  }
   if (classFilter && classFilter !== "ALL") where.classSnapshot = classFilter;
 
   const [rows, payments] = await Promise.all([
@@ -88,7 +97,14 @@ export async function GET(request: Request) {
         : paidAmount > 0
         ? "PARTIAL"
         : "UNPAID";
-    return { ...b,billingMonth:billKind(b.billingMonth), paidAmount, dueAmount, status };
+    return {
+      ...b,
+      billingMonth: billKind(b.billingMonth),
+      sourceSession: previousBalanceSourceSession(b.billingMonth),
+      paidAmount,
+      dueAmount,
+      status,
+    };
   });
 
   return privateJson({ self: access.actor, bills });

@@ -1,6 +1,13 @@
 import { revalidatePath } from "next/cache";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
-import { billKey, buildLinkedBudgetPaymentKeys } from "@/lib/fee-setup";
+import {
+  billKey,
+  billKind,
+  buildLinkedBudgetPaymentKeys,
+  buildPreviousBalanceBreakdown,
+  isValidPastBalanceSession,
+  previousBalanceBillKey,
+} from "@/lib/fee-setup";
 import { getSessionMonths, sessionOfMonth } from "@/lib/constants";
 import { defaultFeeSession, feeSessionForWrite } from "@/lib/fee-session";
 import { prisma } from "@/lib/prisma";
@@ -57,14 +64,24 @@ export async function GET(request: Request) {
         const sessionRateCount = history.filter((r) =>
           sessionMonthSet.has(r.effectiveMonth)
         ).length;
-        const sessionBillCount = sb.bills.filter(
+        const stuBills = sb.bills.filter(
           (b) => b.studentId === s.id && b.sessionYear === feeYear
-        ).length;
-        const sessionPaymentCount = sb.payments.filter(
+        );
+        const stuPayments = sb.payments.filter(
           (p) => p.studentId === s.id && p.sessionYear === feeYear
-        ).length;
+        );
+        const prevSummary = buildPreviousBalanceBreakdown(
+          feeYear,
+          stuBills,
+          stuPayments
+        );
+        const sessionBillCount = stuBills.length;
+        const sessionPaymentCount = stuPayments.length;
         return {
           ...s,
+          openingPreviousBalance: prevSummary.openingTotal,
+          previousBalance: prevSummary.remainingTotal,
+          previousBalanceBreakdown: prevSummary.items,
           sessionRateCount,
           sessionBillCount,
           sessionPaymentCount,
@@ -124,6 +141,7 @@ export async function GET(request: Request) {
               sessionYear: feeYear,
             },
             select: {
+              id: true,
               studentId: true,
               billingMonth: true,
               totalAmount: true,
@@ -136,6 +154,7 @@ export async function GET(request: Request) {
               sessionYear: feeYear,
             },
             select: {
+              billId: true,
               studentId: true,
               billingMonth: true,
               amount: true,
@@ -145,35 +164,32 @@ export async function GET(request: Request) {
         ])
       : [[], [], []];
 
-  const prevConcByStu = new Map<string, number>();
-  const amounts = new Map<string, number>();
+  const admAmountByStu = new Map<string, number>();
   const billCountByStu = new Map<string, number>();
+  const prevBillsByStu = new Map<string, typeof sessionBills>();
   for (const b of sessionBills) {
     billCountByStu.set(b.studentId, (billCountByStu.get(b.studentId) || 0) + 1);
-    const kind = b.billingMonth.split("@")[0];
+    const kind = billKind(b.billingMonth);
     if (kind === "PREVIOUS-BALANCE") {
-      prevConcByStu.set(
-        b.studentId,
-        (prevConcByStu.get(b.studentId) || 0) + (b.concessionAmount || 0)
-      );
-      amounts.set(b.studentId + "PREVIOUS-BALANCE", b.totalAmount);
+      const list = prevBillsByStu.get(b.studentId) || [];
+      list.push(b);
+      prevBillsByStu.set(b.studentId, list);
     } else if (kind === "ADMISSION-FEE") {
-      amounts.set(b.studentId + "ADMISSION-FEE", b.totalAmount);
+      admAmountByStu.set(b.studentId, b.totalAmount);
     }
   }
 
-  const prevPaidByStu = new Map<string, number>();
   const paymentCountByStu = new Map<string, number>();
+  const prevPaymentsByStu = new Map<string, typeof sessionPayments>();
   for (const p of sessionPayments) {
     paymentCountByStu.set(
       p.studentId,
       (paymentCountByStu.get(p.studentId) || 0) + 1
     );
-    if (p.billingMonth === "PREVIOUS-BALANCE" && p.status === "CONFIRMED") {
-      prevPaidByStu.set(
-        p.studentId,
-        (prevPaidByStu.get(p.studentId) || 0) + (p.amount || 0)
-      );
+    if (p.billingMonth === "PREVIOUS-BALANCE") {
+      const list = prevPaymentsByStu.get(p.studentId) || [];
+      list.push(p);
+      prevPaymentsByStu.set(p.studentId, list);
     }
   }
 
@@ -194,10 +210,10 @@ export async function GET(request: Request) {
     classes,
     students: students.map((s) => {
       const history = ratesByStudent.get(s.id) || [];
-      const openingPrev = amounts.get(s.id + "PREVIOUS-BALANCE") ?? 0;
-      const remainingPrev = Math.max(
-        0,
-        openingPrev - (prevConcByStu.get(s.id) || 0) - (prevPaidByStu.get(s.id) || 0)
+      const prevSummary = buildPreviousBalanceBreakdown(
+        feeYear,
+        prevBillsByStu.get(s.id) || [],
+        prevPaymentsByStu.get(s.id) || []
       );
       const sessionRateCount = history.filter((h) =>
         sessionMonthSet.has(h.effectiveMonth)
@@ -206,9 +222,10 @@ export async function GET(request: Request) {
       const sessionPaymentCount = paymentCountByStu.get(s.id) || 0;
       return {
         ...s,
-        openingPreviousBalance: openingPrev,
-        admissionFee: amounts.get(s.id + "ADMISSION-FEE") ?? 0,
-        previousBalance: remainingPrev,
+        openingPreviousBalance: prevSummary.openingTotal,
+        admissionFee: admAmountByStu.get(s.id) ?? 0,
+        previousBalance: prevSummary.remainingTotal,
+        previousBalanceBreakdown: prevSummary.items,
         sessionRateCount,
         sessionBillCount,
         sessionPaymentCount,
@@ -454,7 +471,12 @@ export async function PATCH(request: Request) {
     typeof body?.sessionYear === "string" ? body.sessionYear.trim() : "";
   const effectiveMonth =
     typeof body?.effectiveMonth === "string" ? body.effectiveMonth.trim() : "";
-  const previousBalance = parseNonNegativeRupees(body?.previousBalance);
+  const sourceSession =
+    typeof body?.sourceSession === "string" ? body.sourceSession.trim() : "";
+  const clearAllPrevious = body?.clearAllPrevious === true;
+  const previousBalance = clearAllPrevious
+    ? 0
+    : parseNonNegativeRupees(body?.previousBalance);
 
   if (!studentId) {
     return privateJson({ error: "studentId is required." }, { status: 400 });
@@ -479,11 +501,35 @@ export async function PATCH(request: Request) {
       return privateJson({ error: "Student record not found." }, { status: 404 });
     }
     const sessionYear = derivedSession || "2026-27";
-    const matchPrev = (b: { studentId: string; sessionYear: string; billingMonth: string }) =>
-      b.studentId === studentId &&
-      b.sessionYear === sessionYear &&
-      b.billingMonth.split("@")[0] === "PREVIOUS-BALANCE";
-    const existingBills = sb.bills.filter(matchPrev);
+    if (
+      !clearAllPrevious &&
+      sourceSession &&
+      !isValidPastBalanceSession(sessionYear, sourceSession)
+    ) {
+      return privateJson(
+        { error: "Choose one of the 3 past sessions for Previous Balance." },
+        { status: 400 }
+      );
+    }
+    const targetKey = previousBalanceBillKey(sessionYear, sourceSession);
+    const matchTarget = (b: {
+      studentId: string;
+      sessionYear: string;
+      billingMonth: string;
+    }) => {
+      if (b.studentId !== studentId || b.sessionYear !== sessionYear) return false;
+      if (clearAllPrevious || (!sourceSession && previousBalance === 0)) {
+        return billKind(b.billingMonth) === "PREVIOUS-BALANCE";
+      }
+      if (!sourceSession) {
+        return (
+          b.billingMonth === "PREVIOUS-BALANCE" ||
+          b.billingMonth === billKey("PREVIOUS-BALANCE", sessionYear)
+        );
+      }
+      return b.billingMonth === targetKey;
+    };
+    const existingBills = sb.bills.filter(matchTarget);
     const existingBillIds = new Set(existingBills.map((b) => b.id));
 
     if (previousBalance === 0) {
@@ -501,6 +547,7 @@ export async function PATCH(request: Request) {
         ok: true,
         action: "cleared",
         sessionYear,
+        sourceSession,
         previousBalance: 0,
         remainingPreviousBalance: 0,
       });
@@ -514,7 +561,7 @@ export async function PATCH(request: Request) {
       if (previousBalance < confirmedPaid) {
         return privateJson(
           {
-            error: `₹${confirmedPaid.toLocaleString("en-IN")} is already paid on Previous Balance. Enter ₹${confirmedPaid} or higher, or clear Previous Balance to ₹0.`,
+            error: `₹${confirmedPaid.toLocaleString("en-IN")} is already paid on this session's Previous Balance. Enter ₹${confirmedPaid} or higher, or click Clear ₹0.`,
           },
           { status: 409 }
         );
@@ -532,6 +579,7 @@ export async function PATCH(request: Request) {
         ok: true,
         action: "updated",
         sessionYear,
+        sourceSession,
         previousBalance,
         remainingPreviousBalance: Math.max(0, previousBalance - confirmedPaid),
       });
@@ -540,7 +588,7 @@ export async function PATCH(request: Request) {
     sb.bills.push({
       id: `bill_prev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       studentId: student.id,
-      billingMonth: billKey("PREVIOUS-BALANCE", sessionYear),
+      billingMonth: targetKey,
       sessionYear,
       tuitionAmount: previousBalance,
       transportAmount: null,
@@ -557,6 +605,7 @@ export async function PATCH(request: Request) {
       ok: true,
       action: "created",
       sessionYear,
+      sourceSession,
       previousBalance,
       remainingPreviousBalance: previousBalance,
     });
@@ -571,8 +620,19 @@ export async function PATCH(request: Request) {
       { status: 400 }
     );
   }
+  if (
+    !clearAllPrevious &&
+    sourceSession &&
+    !isValidPastBalanceSession(sessionYear, sourceSession)
+  ) {
+    return privateJson(
+      { error: "Choose one of the 3 past sessions for Previous Balance." },
+      { status: 400 }
+    );
+  }
 
-  const prevKeys = ["PREVIOUS-BALANCE", billKey("PREVIOUS-BALANCE", sessionYear)];
+  const targetKey = previousBalanceBillKey(sessionYear, sourceSession);
+  const legacyKeys = ["PREVIOUS-BALANCE", billKey("PREVIOUS-BALANCE", sessionYear)];
 
   try {
     const outcome = await prisma.$transaction(
@@ -592,11 +652,24 @@ export async function PATCH(request: Request) {
         }
 
         const existingBills = await tx.feeBill.findMany({
-          where: {
-            studentId,
-            sessionYear,
-            billingMonth: { in: prevKeys },
-          },
+          where:
+            clearAllPrevious || (!sourceSession && previousBalance === 0)
+              ? {
+                  studentId,
+                  sessionYear,
+                  billingMonth: { startsWith: "PREVIOUS-BALANCE" },
+                }
+              : sourceSession
+                ? {
+                    studentId,
+                    sessionYear,
+                    billingMonth: targetKey,
+                  }
+                : {
+                    studentId,
+                    sessionYear,
+                    billingMonth: { in: legacyKeys },
+                  },
           orderBy: { createdAt: "asc" },
         });
         const existingBillIds = existingBills.map((b) => b.id);
@@ -651,7 +724,7 @@ export async function PATCH(request: Request) {
           if (previousBalance < alreadySettled) {
             return {
               status: 409 as const,
-              error: `₹${alreadySettled.toLocaleString("en-IN")} is already paid/waived on Previous Balance. Enter ₹${alreadySettled} or higher, or click "Clear Old Balance (₹0)" to reset it completely.`,
+              error: `₹${alreadySettled.toLocaleString("en-IN")} is already paid/waived on this session's Previous Balance. Enter ₹${alreadySettled} or higher, or click Clear ₹0 to reset it.`,
             };
           }
 
@@ -684,7 +757,7 @@ export async function PATCH(request: Request) {
           data: {
             studentId: student.id,
             sessionYear,
-            billingMonth: billKey("PREVIOUS-BALANCE", sessionYear),
+            billingMonth: targetKey,
             tuitionAmount: previousBalance,
             totalAmount: previousBalance,
             status: "UNPAID",
@@ -720,6 +793,7 @@ export async function PATCH(request: Request) {
       {
         ok: true,
         sessionYear,
+        sourceSession,
         action: outcome.action,
         previousBalance: outcome.previousBalance,
         remainingPreviousBalance: outcome.remainingPreviousBalance,

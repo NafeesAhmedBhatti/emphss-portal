@@ -11,6 +11,7 @@ import {
 } from "@/lib/constants";
 import {
   resolveEffectiveFeeRate,
+  type PreviousBalanceBreakdownItem,
   type StudentFeeRateRecord,
   concessionSnapshot,
 } from "@/lib/fee-setup";
@@ -136,6 +137,7 @@ interface SetupStudentItem {
   rollNumber?: number;
   transportMode?: string;
   previousBalance?: number;
+  previousBalanceBreakdown?: PreviousBalanceBreakdownItem[];
   admissionFee?: number;
   sessionRateCount?: number;
   sessionBillCount?: number;
@@ -500,16 +502,18 @@ export function FeeManagementWorkspace({
         : undefined,
     [payments, selectedStudentId]
   );
-  const specialDue =
-    bills.find(
+  const specialDue = bills
+    .filter(
       (b) => b.studentId === selectedStudentId && b.billingMonth === specialMonth
-    )?.dueAmount ?? 0;
-  const previousDue =
-    bills.find(
+    )
+    .reduce((sum, b) => sum + (b.dueAmount || 0), 0);
+  const previousDue = bills
+    .filter(
       (b) =>
         b.studentId === selectedStudentId &&
         b.billingMonth === "PREVIOUS-BALANCE"
-    )?.dueAmount ?? 0;
+    )
+    .reduce((sum, b) => sum + (b.dueAmount || 0), 0);
   const activeBaseDue =
     feeKind === "current" ? dueForSelectedMonths : specialDue;
 
@@ -593,13 +597,11 @@ export function FeeManagementWorkspace({
 
     let baseDue = 0;
     if (kind !== "current") {
-      baseDue =
-        bills.find(
-          (b) =>
-            b.studentId === studentId &&
-            b.billingMonth ===
-              (kind === "admission" ? "ADMISSION-FEE" : "PREVIOUS-BALANCE")
-        )?.dueAmount ?? 0;
+      const targetKind =
+        kind === "admission" ? "ADMISSION-FEE" : "PREVIOUS-BALANCE";
+      baseDue = bills
+        .filter((b) => b.studentId === studentId && b.billingMonth === targetKind)
+        .reduce((sum, b) => sum + (b.dueAmount || 0), 0);
     } else {
       baseDue = months.reduce((sum, m) => {
         const bill = bills.find(
@@ -627,9 +629,11 @@ export function FeeManagementWorkspace({
 
     const chosen = setupStudents.find((s) => s.id === stuId);
     const hasPrev =
-      (bills.find(
-        (b) => b.studentId === stuId && b.billingMonth === "PREVIOUS-BALANCE"
-      )?.dueAmount ?? 0) > 0;
+      bills
+        .filter(
+          (b) => b.studentId === stuId && b.billingMonth === "PREVIOUS-BALANCE"
+        )
+        .reduce((sum, b) => sum + (b.dueAmount || 0), 0) > 0;
     const hasMonthlyRate = chosen?.effectiveRate?.status === "SET";
     const nextKind =
       hasPrev && !hasMonthlyRate
@@ -1772,7 +1776,7 @@ export function FeeManagementWorkspace({
                                       0
                                     );
                                   }}
-                                  className={`min-h-9.5 rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors ${
+                                  className={`min-h-10 rounded-lg px-2 py-1.5 text-[11px] leading-tight font-extrabold transition-colors sm:text-xs ${
                                     feeKind === kind
                                       ? "bg-[#0F2942] text-amber-300 shadow-2xs"
                                       : "text-slate-600 hover:bg-white"
@@ -1805,6 +1809,41 @@ export function FeeManagementWorkspace({
                                 </button>
                               ))}
                           </div>
+
+                          {/* Previous Balance Session-Wise Summary Strip */}
+                          {feeKind === "previous" && previousDue > 0 && (
+                            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                <span className="font-extrabold text-[#0F2942]">
+                                  Combined Previous Balance Due
+                                </span>
+                                <span className="rounded-full bg-amber-200/90 px-2.5 py-0.5 text-xs font-black text-amber-950">
+                                  {fmt(previousDue)}
+                                </span>
+                              </div>
+                              {(selectedSetupStudent.previousBalanceBreakdown
+                                ?.length ?? 0) > 0 && (
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                  {selectedSetupStudent.previousBalanceBreakdown!
+                                    .filter((item) => item.remaining > 0)
+                                    .map((item) => (
+                                      <span
+                                        key={item.billId}
+                                        className="rounded-lg border border-amber-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0F2942]"
+                                      >
+                                        {item.label}:{" "}
+                                        <strong className="text-amber-800">
+                                          {fmt(item.remaining)}
+                                        </strong>
+                                      </span>
+                                    ))}
+                                </div>
+                              )}
+                              <p className="mt-1.5 text-[11px] text-amber-900/80">
+                                Partial or full payment clears the oldest session first automatically.
+                              </p>
+                            </div>
+                          )}
 
                           {/* Admission Fee Status Card (Cleared ✓ / Pending Balance / Not Recorded Yet) */}
                           {feeKind === "admission" && (

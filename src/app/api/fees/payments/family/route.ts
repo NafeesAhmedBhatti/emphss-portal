@@ -384,18 +384,33 @@ export async function POST(request: Request) {
           for (const month of item.billingMonths) {
             if (!remaining && !waiver) break;
             const key = billKey(month, sessionYear);
-            let bill = await tx.feeBill.findFirst({
-              where: {
-                studentId: student.id,
-                sessionYear,
-                billingMonth: { in: [month, key] },
-              },
-            });
+            let targetBills =
+              month === "PREVIOUS-BALANCE"
+                ? await tx.feeBill.findMany({
+                    where: {
+                      studentId: student.id,
+                      sessionYear,
+                      billingMonth: { startsWith: "PREVIOUS-BALANCE" },
+                    },
+                    orderBy: { billingMonth: "asc" },
+                  })
+                : await tx.feeBill.findMany({
+                    where: {
+                      studentId: student.id,
+                      sessionYear,
+                      billingMonth: { in: [month, key] },
+                    },
+                    take: 1,
+                  });
 
             if (sumAmount === 0) {
-              checkConcession(item.expectedConcessions, month, bill?.concessionAmount ?? 0);
+              const currentConc = targetBills.reduce(
+                (s, b) => s + (b.concessionAmount ?? 0),
+                0
+              );
+              checkConcession(item.expectedConcessions, month, currentConc);
             }
-            if (!bill) {
+            if (!targetBills.length) {
               const rate = resolveEffectiveFeeRate(rates, month);
               if (!validMonths.includes(month) || rate.status !== "SET") {
                 throw new RangeError(
@@ -404,7 +419,7 @@ export async function POST(request: Request) {
               }
               const total = rate.totalFee!;
               if (!total) continue;
-              bill = await tx.feeBill.create({
+              const createdBill = await tx.feeBill.create({
                 data: {
                   studentId: student.id,
                   sessionYear,
@@ -419,94 +434,98 @@ export async function POST(request: Request) {
                   createdBy: actor.actorName,
                 },
               });
+              targetBills = [createdBill];
             }
 
-            const alreadyPaid =
-              (
-                await tx.feePayment.aggregate({
-                  where: { billId: bill.id, status: "CONFIRMED" },
-                  _sum: { amount: true },
-                })
-              )._sum.amount || 0;
-            const due = Math.max(
-              0,
-              bill.totalAmount - (bill.concessionAmount || 0) - alreadyPaid
-            );
-            const collected = Math.min(remaining, due);
-            const discount = Math.min(waiver, Math.max(0, due - collected));
-            if (!collected && !discount) continue;
+            for (const bill of targetBills) {
+              if (!remaining && !waiver) break;
+              const alreadyPaid =
+                (
+                  await tx.feePayment.aggregate({
+                    where: { billId: bill.id, status: "CONFIRMED" },
+                    _sum: { amount: true },
+                  })
+                )._sum.amount || 0;
+              const due = Math.max(
+                0,
+                bill.totalAmount - (bill.concessionAmount || 0) - alreadyPaid
+              );
+              const collected = Math.min(remaining, due);
+              const discount = Math.min(waiver, Math.max(0, due - collected));
+              if (!collected && !discount) continue;
 
-            remaining -= collected;
-            waiver -= discount;
+              remaining -= collected;
+              waiver -= discount;
 
-            await tx.feeBill.update({
-              where: { id: bill.id },
-              data: {
-                status:
-                  due === collected + discount
-                    ? "PAID"
-                    : alreadyPaid + collected > 0
-                      ? "PARTIAL"
-                      : "UNPAID",
-                ...(discount
-                  ? {
-                      concessionAmount: { increment: discount },
-                      concessionNote:
-                        item.concessionNote || "Sibling / Family Concession",
-                    }
-                  : {}),
-              },
-            });
+              await tx.feeBill.update({
+                where: { id: bill.id },
+                data: {
+                  status:
+                    due === collected + discount
+                      ? "PAID"
+                      : alreadyPaid + collected > 0
+                        ? "PARTIAL"
+                        : "UNPAID",
+                  ...(discount
+                    ? {
+                        concessionAmount: { increment: discount },
+                        concessionNote:
+                          item.concessionNote || "Sibling / Family Concession",
+                      }
+                    : {}),
+                },
+              });
 
-            if (!collected) continue;
+              if (!collected) continue;
 
-            paymentPartIndex += 1;
-            const receiptNo = formatReceiptPartNo(master, paymentPartIndex);
-            const rowIdemKey =
-              paymentPartIndex === 1
-                ? idempotencyKey
-                : `${idempotencyKey}_${student.id}_${month}`;
+              paymentPartIndex += 1;
+              const receiptNo = formatReceiptPartNo(master, paymentPartIndex);
+              const rowIdemKey =
+                paymentPartIndex === 1
+                  ? idempotencyKey
+                  : `${idempotencyKey}_${student.id}_${month}_${paymentPartIndex}`;
 
-            const payment = await tx.feePayment.create({
-              data: {
-                billId: bill.id,
-                studentId: student.id,
-                billingMonth: month,
-                sessionYear,
-                amount: collected,
-                paymentMode,
-                paymentDate,
-                receiptNo,
-                idempotencyKey: rowIdemKey,
-                status: "CONFIRMED",
-                recordedBy: actor.actorName,
-                recordedByRole: actor.actorRole,
-              },
-            });
+              const payment = await tx.feePayment.create({
+                data: {
+                  billId: bill.id,
+                  studentId: student.id,
+                  billingMonth: month,
+                  sessionYear,
+                  amount: collected,
+                  paymentMode,
+                  paymentDate,
+                  receiptNo,
+                  idempotencyKey: rowIdemKey,
+                  status: "CONFIRMED",
+                  recordedBy: actor.actorName,
+                  recordedByRole: actor.actorRole,
+                },
+              });
 
-            await tx.financeEntry.create({
-              data: {
-                entryType: "INCOME",
-                category: "Student Fee",
-                billingMonth: paymentDate.slice(0, 7),
-                sessionYear,
-                amount: collected,
-                entryDate: paymentDate,
-                paymentMode,
-                description: `Family Fee Receipt ${receiptNo} — ${student.studentName} (${student.currentClass}, ${month}, ${sessionYear}) [${student.referenceId}]`,
-                recordedBy: actor.actorName,
-                recordedByRole: actor.actorRole,
-                source: "FEE_REGISTER",
-                feePaymentId: payment.id,
-                studentId: student.id,
-                studentRefId: student.referenceId,
-                studentName: student.studentName,
-                studentClass: student.currentClass,
-              },
-            });
+              await tx.financeEntry.create({
+                data: {
+                  entryType: "INCOME",
+                  category: "Student Fee",
+                  billingMonth: paymentDate.slice(0, 7),
+                  sessionYear,
+                  amount: collected,
+                  entryDate: paymentDate,
+                  paymentMode,
+                  description: `Family Fee Receipt ${receiptNo} — ${student.studentName} (${student.currentClass}, ${month}, ${sessionYear}) [${student.referenceId}]`,
+                  recordedBy: actor.actorName,
+                  recordedByRole: actor.actorRole,
+                  source: "FEE_REGISTER",
+                  feePaymentId: payment.id,
+                  studentId: student.id,
+                  studentRefId: student.referenceId,
+                  studentName: student.studentName,
+                  studentClass: student.currentClass,
+                },
+              });
 
-            createdPayments.push(payment);
-            childMonths.push({ billingMonth: month, amount: collected });
+              createdPayments.push(payment);
+              childMonths.push({ billingMonth: month, amount: collected });
+            }
           }
 
           if (remaining > 0 || waiver > 0) {

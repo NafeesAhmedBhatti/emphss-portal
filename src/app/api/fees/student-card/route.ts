@@ -2,7 +2,11 @@ import {sessionRange,firstFullSession,operationalSession} from "@/lib/constants"
 import { prisma } from "@/lib/prisma";
 import { getStudentSession } from "@/lib/auth";
 import { privateJson } from "@/lib/http";
-import { cardRate, currentFeeBalance } from "@/lib/fee-setup";
+import {
+  buildPreviousBalanceBreakdown,
+  cardRate,
+  currentFeeBalance,
+} from "@/lib/fee-setup";
 import { getSessionMonths, getCurrentIstMonth } from "@/lib/constants";
 import {
   isLocalFeeSandboxEnabled,
@@ -167,6 +171,11 @@ export async function GET(request: Request) {
       .reduce((s, b) => s + b.dueAmount, 0);
     const sessionBalance = dueNow + futureCharges;
 
+    const prevBreakdown = buildPreviousBalanceBreakdown(
+      sessionYear,
+      bills,
+      payments
+    );
     return privateJson({
       student: { ...student, academicYear: sessionYear, currentClass:bills[0]?.classSnapshot || student.currentClass },
       availableSessions,
@@ -183,6 +192,7 @@ export async function GET(request: Request) {
         opening: prevOpening,
         paid: prevPaid,
         remaining: prevRemaining,
+        breakdown: prevBreakdown.items,
       },
       summary: {
         paidTotal,

@@ -14,7 +14,11 @@ import {
 import { CLASS_ORDER } from "@/lib/constants";
 import { CustomSelect } from "@/components/CustomSelect";
 import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
-import type { EffectiveFeeSummary } from "@/lib/fee-setup";
+import {
+  getPastBalanceSessions,
+  type EffectiveFeeSummary,
+  type PreviousBalanceBreakdownItem,
+} from "@/lib/fee-setup";
 
 interface FeeHistoryItem {
   id: string;
@@ -41,6 +45,7 @@ interface StudentFeeRow {
   openingPreviousBalance?: number;
   admissionFee?: number;
   previousBalance?: number;
+  previousBalanceBreakdown?: PreviousBalanceBreakdownItem[];
   sessionRateCount?: number;
   sessionBillCount?: number;
   sessionPaymentCount?: number;
@@ -84,7 +89,21 @@ export function StudentFeeSetupPanel({
   const [hasTransport, setHasTransport] = useState<boolean>(false);
   const [transportInput, setTransportInput] = useState<string>("");
   const [noteInput, setNoteInput] = useState<string>("");
-  const [prevBalanceInput, setPrevBalanceInput] = useState<string>("0");
+  const pastSessionOptions = useMemo(
+    () => getPastBalanceSessions(selectedSession),
+    [selectedSession]
+  );
+  const defaultPastSession = useMemo(
+    () =>
+      pastSessionOptions.find((o) => o.isDefault)?.key ||
+      pastSessionOptions[1]?.key ||
+      pastSessionOptions[0]?.key ||
+      "",
+    [pastSessionOptions]
+  );
+  const [prevSourceSession, setPrevSourceSession] =
+    useState<string>(defaultPastSession);
+  const [prevBalanceInput, setPrevBalanceInput] = useState<string>("");
   const [admFeeInput, setAdmFeeInput] = useState<string>("0");
   const [saving, setSaving] = useState(false);
   const [savingPrevOnly, setSavingPrevOnly] = useState(false);
@@ -102,6 +121,10 @@ export function StudentFeeSetupPanel({
       setSelectedStudentId("");
     }
   }, [selectedYear, selectedSession]);
+
+  useEffect(() => {
+    setPrevSourceSession(defaultPastSession);
+  }, [defaultPastSession]);
 
   function requestDeleteFee(stu: StudentFeeRow) {
     if (!canWrite || deletingId) return;
@@ -228,15 +251,27 @@ export function StudentFeeSetupPanel({
       setTransportInput("");
     }
     setNoteInput("");
-    setPrevBalanceInput(
-      String((stu as { openingPreviousBalance?: number }).openingPreviousBalance ?? 0)
+    const activePrevKey = defaultPastSession;
+    setPrevSourceSession(activePrevKey);
+    const matchedPrev = (stu.previousBalanceBreakdown || []).find(
+      (item) => item.sourceSession === activePrevKey
     );
+    setPrevBalanceInput(matchedPrev ? String(matchedPrev.opening) : "");
     setAdmFeeInput(
       String((stu as { admissionFee?: number }).admissionFee ?? 0)
     );
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
+  }
+
+  function handleSelectPastSession(sessionKey: string) {
+    setPrevSourceSession(sessionKey);
+    const existing = (selectedStudent?.previousBalanceBreakdown || []).find(
+      (item) => item.sourceSession === sessionKey
+    );
+    setPrevBalanceInput(existing ? String(existing.opening) : "");
+    setError("");
   }
 
   const parsedTuition =
@@ -257,20 +292,38 @@ export function StudentFeeSetupPanel({
     ? Number.parseInt(prevBalanceInput.trim(), 10)
     : null;
 
-  async function handleSavePreviousBalance(overrideAmount?: number) {
+  async function handleSavePreviousBalance(options?: {
+    sourceSession?: string;
+    amount?: number;
+    clearAll?: boolean;
+  }) {
     if (!selectedStudent || !canWrite) return;
-    const nextAmount =
-      overrideAmount !== undefined ? overrideAmount : parsedPrevBalance;
+    const isClearAll = options?.clearAll === true;
+    const targetSource =
+      options?.sourceSession !== undefined
+        ? options.sourceSession
+        : prevSourceSession;
+    const nextAmount = isClearAll
+      ? 0
+      : options?.amount !== undefined
+        ? options.amount
+        : parsedPrevBalance;
+
     if (nextAmount === null || nextAmount < 0) {
       setError("Enter a valid Previous Balance amount (0 or more).");
       return;
     }
+
+    const sourceLabel = isClearAll
+      ? "ALL past sessions"
+      : pastSessionOptions.find((o) => o.key === targetSource)?.label ||
+        (targetSource ? `Session ${targetSource}` : "Previous Balance");
+
     if (
       nextAmount === 0 &&
-      (selectedStudent.openingPreviousBalance ?? 0) > 0 &&
       typeof window !== "undefined" &&
       !window.confirm(
-        `Clear Previous Balance for ${selectedStudent.studentName} (${selectedStudent.referenceId}) to ₹0 for Session ${selectedSession}?\n\nTheir Monthly Fee & Admission Fee (if set) will stay untouched.`
+        `Clear ${sourceLabel} Previous Balance for ${selectedStudent.studentName} (${selectedStudent.referenceId}) to ₹0?\n\nMonthly Fee & Admission Fee (if set) stay 100% safe.`
       )
     ) {
       return;
@@ -286,6 +339,8 @@ export function StudentFeeSetupPanel({
         body: JSON.stringify({
           studentId: selectedStudent.id,
           sessionYear: selectedSession,
+          sourceSession: isClearAll ? "" : targetSource,
+          clearAllPrevious: isClearAll,
           previousBalance: nextAmount,
         }),
       });
@@ -294,11 +349,13 @@ export function StudentFeeSetupPanel({
         setError(data.error || "Unable to update previous balance.");
         return;
       }
-      setPrevBalanceInput(String(nextAmount));
+      if (isClearAll || targetSource === prevSourceSession) {
+        setPrevBalanceInput(nextAmount === 0 ? "" : String(nextAmount));
+      }
       setSuccessMsg(
         nextAmount === 0
-          ? `Cleared Previous Balance to ₹0 for ${selectedStudent.studentName} (Session ${selectedSession}). Student ID will show ₹0 previous balance.`
-          : `Saved Previous Balance ${formatRupees(nextAmount)} for ${selectedStudent.studentName} (Session ${selectedSession}).`
+          ? `Cleared ${sourceLabel} to ₹0 for ${selectedStudent.studentName}.`
+          : `Saved ${formatRupees(nextAmount)} (${sourceLabel}) for ${selectedStudent.studentName}.`
       );
       await loadSetup();
       void onFeeDataChanged?.();
@@ -333,9 +390,6 @@ export function StudentFeeSetupPanel({
           effectiveMonth,
           tuitionFee: parsedTuition,
           transportFee: hasTransport ? parsedTransport : null,
-          previousBalance: /^\d+$/.test(prevBalanceInput.trim())
-            ? Number.parseInt(prevBalanceInput.trim(), 10)
-            : 0,
           admissionFee: /^\d+$/.test(admFeeInput.trim())
             ? Number.parseInt(admFeeInput.trim(), 10)
             : 0,
@@ -564,52 +618,6 @@ export function StudentFeeSetupPanel({
 
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700">
-                Previous / Old Balance (Arrears ₹)
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={prevBalanceInput}
-                onChange={(e) =>
-                  setPrevBalanceInput(
-                    e.target.value.replace(/\D/g, "").slice(0, 7)
-                  )
-                }
-                placeholder="e.g. 0"
-                className="w-full rounded-xl border border-slate-300 h-11 px-3 text-sm font-bold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400"
-              />
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={savingPrevOnly || saving || parsedPrevBalance === null}
-                  onClick={() => void handleSavePreviousBalance()}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-extrabold text-amber-950 hover:bg-amber-100 disabled:opacity-50"
-                >
-                  {savingPrevOnly && (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  )}
-                  <span>
-                    {(selectedStudent.openingPreviousBalance ?? 0) > 0
-                      ? "Update Old Balance Only"
-                      : "Save Old Balance Only"}
-                  </span>
-                </button>
-                {(selectedStudent.openingPreviousBalance ?? 0) > 0 && (
-                  <button
-                    type="button"
-                    disabled={savingPrevOnly || saving}
-                    onClick={() => void handleSavePreviousBalance(0)}
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="h-3 w-3" />
-                    <span>Clear to ₹0</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">
                 Admission Fee (₹)
               </label>
               <input
@@ -633,16 +641,27 @@ export function StudentFeeSetupPanel({
               value={noteInput}
               onChange={(e) => setNoteInput(e.target.value)}
               placeholder="Optional note (e.g. Sibling concession)"
-              className="h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-700 placeholder:text-xs placeholder:font-normal placeholder:text-slate-400"
+              className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-700 placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 sm:flex-1"
             />
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button
+                type="submit"
+                disabled={saving || previewTotal === null}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-50 sm:w-auto"
+              >
+                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>
+                  Save Fee Rate
+                  {previewTotal !== null ? ` (${formatRupees(previewTotal)})` : ""}
+                </span>
+              </button>
               {(selectedStudent.effectiveRate.status === "SET" ||
                 selectedStudent.hasSessionFeeData) && (
                 <button
                   type="button"
                   disabled={saving || deletingId === selectedStudent.id}
                   onClick={() => requestDeleteFee(selectedStudent)}
-                  className="inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50 sm:w-auto"
+                  className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50 sm:w-auto"
                 >
                   {deletingId === selectedStudent.id ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -652,19 +671,192 @@ export function StudentFeeSetupPanel({
                   <span>Delete &amp; Clear All</span>
                 </button>
               )}
-              <button
-                type="submit"
-                disabled={saving || previewTotal === null}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-5 text-sm font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-50 sm:w-auto"
-              >
-                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>
-                  Save Fee Rate
-                  {previewTotal !== null ? ` (${formatRupees(previewTotal)})` : ""}
-                </span>
-              </button>
             </div>
           </div>
+
+          {/* Dedicated Session-Wise Previous Balance Box (3 Past Sessions • Works Without Monthly Fee!) */}
+          {(() => {
+            const breakdown = selectedStudent.previousBalanceBreakdown || [];
+            const activeItem = breakdown.find(
+              (b) => b.sourceSession === prevSourceSession
+            );
+            const activeOpt = pastSessionOptions.find(
+              (o) => o.key === prevSourceSession
+            );
+            const totalOldRemaining = selectedStudent.previousBalance ?? 0;
+            const totalOldOpening = selectedStudent.openingPreviousBalance ?? 0;
+            return (
+              <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/50 p-3.5 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-extrabold text-[#0F2942]">
+                      Previous / Old Balance (Optional)
+                    </p>
+                    <p className="text-[11px] text-slate-600">
+                      Add session-wise arrears — combined total shows automatically everywhere.
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold ${
+                      totalOldRemaining > 0
+                        ? "bg-amber-200/90 text-amber-950"
+                        : totalOldOpening > 0
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-white text-slate-600 border border-slate-200"
+                    }`}
+                  >
+                    {totalOldRemaining > 0
+                      ? `Total Due: ${formatRupees(totalOldRemaining)}`
+                      : totalOldOpening > 0
+                        ? "All Cleared ✓"
+                        : "Total: ₹0"}
+                  </span>
+                </div>
+
+                {/* 3 Symmetrical Past-Session Pills (Perfectly aligned on 360px+ Mobile!) */}
+                <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl border border-amber-200/80 bg-white p-1">
+                  {pastSessionOptions.map((opt) => {
+                    const saved = breakdown.find(
+                      (b) => b.sourceSession === opt.key
+                    );
+                    const isSelected = prevSourceSession === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => handleSelectPastSession(opt.key)}
+                        className={`flex min-h-10 flex-col items-center justify-center rounded-lg px-1.5 py-1 text-center transition ${
+                          isSelected
+                            ? "bg-[#0F2942] text-amber-300 shadow-2xs"
+                            : "text-slate-700 hover:bg-amber-50"
+                        }`}
+                      >
+                        <span className="text-[11px] leading-tight font-extrabold sm:text-xs">
+                          {opt.shortLabel}
+                        </span>
+                        {saved && (
+                          <span
+                            className={`text-[9.5px] leading-tight font-bold ${
+                              isSelected ? "text-amber-100" : "text-amber-700"
+                            }`}
+                          >
+                            {formatRupees(saved.remaining)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Clean Full-Width Mobile Input + Aligned Action Button */}
+                <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="relative flex-1">
+                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-extrabold text-slate-400">
+                      ₹
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={prevBalanceInput}
+                      onChange={(e) =>
+                        setPrevBalanceInput(
+                          e.target.value.replace(/\D/g, "").slice(0, 7)
+                        )
+                      }
+                      placeholder={`Enter ${activeOpt?.label || "Previous"} amount (e.g. 2500)`}
+                      className="h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-7 text-sm font-bold text-[#0F2942] placeholder:text-xs placeholder:font-normal placeholder:text-slate-400"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={
+                      savingPrevOnly || saving || parsedPrevBalance === null
+                    }
+                    onClick={() => void handleSavePreviousBalance()}
+                    className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-amber-400 disabled:opacity-50 sm:w-auto"
+                  >
+                    {savingPrevOnly && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    <span>
+                      {activeItem
+                        ? `Update ${activeOpt?.shortLabel || ""}`
+                        : `Save ${activeOpt?.shortLabel || ""} Balance`}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Saved Past-Session Entries List */}
+                {breakdown.length > 0 && (
+                  <div className="mt-3 space-y-1.5 border-t border-amber-200/70 pt-2.5">
+                    {breakdown.map((item) => (
+                      <div
+                        key={item.billId}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-white px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-extrabold text-[#0F2942]">
+                              {item.label}
+                            </span>
+                            <span className="text-xs font-black text-amber-800">
+                              {formatRupees(item.opening)}
+                            </span>
+                          </div>
+                          {(item.paid > 0 || item.concession > 0) && (
+                            <p className="text-[10.5px] font-semibold text-slate-500">
+                              {item.remaining === 0
+                                ? "Cleared ✓"
+                                : `Paid ${formatRupees(item.paid)} • Left ${formatRupees(item.remaining)}`}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {item.sourceSession && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleSelectPastSession(item.sourceSession)
+                              }
+                              className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-extrabold text-[#0F2942] hover:bg-slate-100"
+                            >
+                              Edit
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={savingPrevOnly || saving}
+                            onClick={() =>
+                              void handleSavePreviousBalance({
+                                sourceSession: item.sourceSession,
+                                amount: 0,
+                              })
+                            }
+                            className="h-8 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            Clear ₹0
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {breakdown.length >= 2 && (
+                      <button
+                        type="button"
+                        disabled={savingPrevOnly || saving}
+                        onClick={() =>
+                          void handleSavePreviousBalance({ clearAll: true })
+                        }
+                        className="mt-1 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50/90 text-[11px] font-extrabold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Clear All Previous Balance to ₹0</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </form>
       )}
 
@@ -768,13 +960,21 @@ export function StudentFeeSetupPanel({
                                 </p>
                               </div>
                               {canWrite && (
-                                <div className="flex items-center gap-2">
+                                <div
+                                  className={
+                                    stu.hasSessionFeeData
+                                      ? "grid w-full grid-cols-[1fr_auto] gap-2 sm:flex sm:w-auto sm:items-center"
+                                      : "w-full sm:w-auto"
+                                  }
+                                >
                                   <button
                                     type="button"
                                     onClick={() => selectStudent(stu)}
-                                    className="h-11 flex-1 rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] active:scale-[0.98] sm:h-9 sm:flex-none"
+                                    className="h-10 w-full rounded-xl bg-[#0F2942] px-4 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] active:scale-[0.98] sm:h-9 sm:w-auto"
                                   >
-                                    Not set · Set Fee
+                                    {(stu.previousBalance ?? 0) > 0
+                                      ? "Manage / Set Fee"
+                                      : "Not set · Set Fee"}
                                   </button>
                                   {stu.hasSessionFeeData && (
                                     <button
@@ -782,7 +982,7 @@ export function StudentFeeSetupPanel({
                                       disabled={deletingId === stu.id}
                                       onClick={() => requestDeleteFee(stu)}
                                       title="Clear all session fee records"
-                                      className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50 sm:h-9"
+                                      className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50 sm:h-9"
                                     >
                                       {deletingId === stu.id ? (
                                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -860,11 +1060,11 @@ export function StudentFeeSetupPanel({
                                   )}
                                 </div>
                                 {canWrite && (
-                                  <div className="flex items-center gap-2">
+                                  <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                                     <button
                                       type="button"
                                       onClick={() => selectStudent(stu)}
-                                      className="h-10 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50 sm:h-9 sm:flex-none"
+                                      className="h-10 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-extrabold text-[#0F2942] hover:bg-slate-50 sm:h-9"
                                     >
                                       Edit Fee
                                     </button>

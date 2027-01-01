@@ -361,54 +361,79 @@ export async function POST(request: Request) {
       for(const month of months.sort()){
         if(!remaining && !waiver) break;
         const key=billKey(month,sessionYear);
-        let bill=explicit || (student ? await tx.feeBill.findFirst({where:{studentId,sessionYear,billingMonth:{in:[month,key]}}}) : null);
+        let targetBills:import("@prisma/client").FeeBill[]=[];
+        if (explicit) {
+          targetBills = [explicit];
+        } else if (student && month === "PREVIOUS-BALANCE") {
+          targetBills = await tx.feeBill.findMany({
+            where: {
+              studentId,
+              sessionYear,
+              billingMonth: { startsWith: "PREVIOUS-BALANCE" },
+            },
+            orderBy: { billingMonth: "asc" },
+          });
+        } else if (student) {
+          const found = await tx.feeBill.findFirst({
+            where: { studentId, sessionYear, billingMonth: { in: [month, key] } },
+          });
+          if (found) targetBills = [found];
+        }
         if (amount === 0) {
           if (manual) throw new RangeError("Select an existing student or bill to save a concession without payment.");
-          checkConcession(body.expectedConcessions, month, bill?.concessionAmount ?? 0);
+          const currentConc = targetBills.reduce((s, b) => s + (b.concessionAmount ?? 0), 0);
+          checkConcession(body.expectedConcessions, month, currentConc);
         }
-        if(!bill){
+        if(!targetBills.length){
           const rate=resolveEffectiveFeeRate(rates,month);
           if(!manual && (!student || !validMonths.includes(month) || rate.status!=="SET"))
             throw new RangeError("Set the fee for "+month+" before collecting.");
           const total=manual?amount+concessionAmount:rate.totalFee!;
           if(!total) continue;
-          bill=await tx.feeBill.create({data:{
+          const createdBill=await tx.feeBill.create({data:{
             studentId:student?.id || "manual_"+crypto.randomUUID(),sessionYear,billingMonth:key,
             tuitionAmount:manual?total:rate.tuitionFee!,transportAmount:manual?null:rate.transportFee,totalAmount:total,
             studentNameSnapshot:student?.studentName||manual!.studentName,fatherNameSnapshot:student?.fatherName??manual?.fatherName??"",
             referenceIdSnapshot:student?.referenceId||"UNREGISTERED",classSnapshot:student?.currentClass||manual!.currentClass,
             isNewAdmission:month==="ADMISSION-FEE" && !!body.isNewAdmission,createdBy:actor.actorName,
           }});
+          targetBills = [createdBill];
         }
-        const paid=(await tx.feePayment.aggregate({where:{billId:bill.id,status:"CONFIRMED"},_sum:{amount:true}}))._sum.amount||0;
-        const due=Math.max(0,bill.totalAmount-bill.concessionAmount-paid);
-        const reserved=concessionMonth===month?Math.min(waiver,due):0;
-        const collected=Math.min(remaining,due-reserved);
-        const discount=concessionMonth?reserved:Math.min(waiver,due-collected);
-        if(!discount && !collected) continue;
-        remaining-=collected;
-        waiver-=discount;
-        await tx.feeBill.update({where:{id:bill.id},data:{
-          status:due===collected+discount?"PAID":paid+collected?"PARTIAL":"UNPAID",
-          ...(discount?{concessionAmount:{increment:discount},concessionNote:concessionNote||"School Concession"}:{}),
-          ...(month==="ADMISSION-FEE" && body.isNewAdmission ? {isNewAdmission:true}:{}),
-        }});
-        if(month==="ADMISSION-FEE" && body.isNewAdmission && student)
-          await tx.student.update({where:{id:student.id},data:{isNewAdmission:true}});
-        if(!collected) continue;
-        const receiptNo=formatReceiptPartNo(master,payments.length+1);
-        const payment=await tx.feePayment.create({data:{
-          billId:bill.id,studentId:bill.studentId,billingMonth:month,sessionYear,amount:collected,paymentMode,paymentDate,
-          receiptNo,idempotencyKey:payments.length?idempotencyKey+"_"+month:idempotencyKey,status:"CONFIRMED",
-          recordedBy:actor.actorName,recordedByRole:actor.actorRole,
-        }});
-        await tx.financeEntry.create({data:{
-          entryType:"INCOME",category:"Student Fee",billingMonth:paymentDate.slice(0,7),sessionYear,amount:collected,
-          entryDate:paymentDate,paymentMode,description:`Fee Receipt ${receiptNo} — ${bill.studentNameSnapshot} (${bill.classSnapshot}, ${month}, ${sessionYear}) [${bill.referenceIdSnapshot}]`,
-          recordedBy:actor.actorName,recordedByRole:actor.actorRole,source:"FEE_REGISTER",feePaymentId:payment.id,
-          studentId:bill.studentId,studentRefId:bill.referenceIdSnapshot,studentName:bill.studentNameSnapshot,studentClass:bill.classSnapshot,
-        }});
-        payments.push(payment);
+        for (const bill of targetBills) {
+          if(!remaining && !waiver) break;
+          const paid=(await tx.feePayment.aggregate({where:{billId:bill.id,status:"CONFIRMED"},_sum:{amount:true}}))._sum.amount||0;
+          const due=Math.max(0,bill.totalAmount-bill.concessionAmount-paid);
+          const reserved=concessionMonth===month?Math.min(waiver,due):0;
+          const collected=Math.min(remaining,due-reserved);
+          const discount=concessionMonth?reserved:Math.min(waiver,due-collected);
+          if(!discount && !collected) continue;
+          remaining-=collected;
+          waiver-=discount;
+          await tx.feeBill.update({where:{id:bill.id},data:{
+            status:due===collected+discount?"PAID":paid+collected?"PARTIAL":"UNPAID",
+            ...(discount?{concessionAmount:{increment:discount},concessionNote:concessionNote||"School Concession"}:{}),
+            ...(month==="ADMISSION-FEE" && body.isNewAdmission ? {isNewAdmission:true}:{}),
+          }});
+          if(month==="ADMISSION-FEE" && body.isNewAdmission && student)
+            await tx.student.update({where:{id:student.id},data:{isNewAdmission:true}});
+          if(!collected) continue;
+          const receiptNo=formatReceiptPartNo(master,payments.length+1);
+          const partKey = payments.length
+            ? `${idempotencyKey}_${month}_${payments.length}`
+            : idempotencyKey;
+          const payment=await tx.feePayment.create({data:{
+            billId:bill.id,studentId:bill.studentId,billingMonth:month,sessionYear,amount:collected,paymentMode,paymentDate,
+            receiptNo,idempotencyKey:partKey,status:"CONFIRMED",
+            recordedBy:actor.actorName,recordedByRole:actor.actorRole,
+          }});
+          await tx.financeEntry.create({data:{
+            entryType:"INCOME",category:"Student Fee",billingMonth:paymentDate.slice(0,7),sessionYear,amount:collected,
+            entryDate:paymentDate,paymentMode,description:`Fee Receipt ${receiptNo} — ${bill.studentNameSnapshot} (${bill.classSnapshot}, ${month}, ${sessionYear}) [${bill.referenceIdSnapshot}]`,
+            recordedBy:actor.actorName,recordedByRole:actor.actorRole,source:"FEE_REGISTER",feePaymentId:payment.id,
+            studentId:bill.studentId,studentRefId:bill.referenceIdSnapshot,studentName:bill.studentNameSnapshot,studentClass:bill.classSnapshot,
+          }});
+          payments.push(payment);
+        }
       }
       if(remaining||waiver) throw new RangeError("Payment or concession exceeds the remaining balance. Reload and check the selected months.");
       return {payment:payments[0]??null,payments,count:payments.length,concessionApplied:concessionAmount,deduplicated:false};
