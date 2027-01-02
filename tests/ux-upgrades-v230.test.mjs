@@ -110,6 +110,7 @@ test("7. Payroll Pay All excludes salaryExcluded staff, uses IST date, auto-gene
     salaryPanel,
     /\(s\.teacher\.monthlySalary \|\| 0\) > 0 && !s\.teacher\.salaryExcluded/
   );
-  assert.match(salaryPanel, /Pay All &amp; Send Slips/);
+  assert.match(salaryPanel, /<span>Pay All \(\{fmt\(unpaidTotal\)\}\)<\/span>/);
+  assert.doesNotMatch(salaryPanel, /Pay All &amp; Send Slips/);
   assert.match(salaryPanel, /View \/ Download Slip/);
 });

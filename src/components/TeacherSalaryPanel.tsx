@@ -2998,7 +2998,7 @@ export default function TeacherSalaryPanel({
                       ) : (
                         <CheckCircle2 className="h-4 w-4" />
                       )}
-                      <span>Pay All &amp; Send Slips ({fmt(unpaidTotal)})</span>
+                      <span>Pay All ({fmt(unpaidTotal)})</span>
                     </button>
                   </div>
                 )}
