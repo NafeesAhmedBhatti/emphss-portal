@@ -79,3 +79,26 @@ export const getCachedPublicSettings = unstable_cache(
   ["public-school-settings-v8"],
   { revalidate: 120, tags: ["admin-overview"] }
 );
+
+/**
+ * Returns the live distinct active student class names (e.g. "UKG (Section A)",
+ * "4th", "11th (Medical)") cached for 2 minutes so public Student Corner &
+ * Registration forms dynamically show Section A/B ONLY for classes that
+ * actually have sections — never hardcoded and never showing "Unsectioned".
+ */
+export const getCachedActiveClasses = unstable_cache(
+  async (): Promise<string[]> => {
+    const rows = await withFastFallback(
+      prisma.student.findMany({
+        where: { status: "Active" },
+        distinct: ["currentClass"],
+        select: { currentClass: true },
+      }),
+      2000,
+      []
+    );
+    return rows.map((r) => r.currentClass).filter(Boolean);
+  },
+  ["public-active-classes-v1"],
+  { revalidate: 120, tags: ["admin-overview"] }
+);

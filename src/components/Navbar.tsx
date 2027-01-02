@@ -105,6 +105,27 @@ export function Navbar() {
     }
 
     function loadStudentBadge() {
+      // Immediately reflect switched sibling profile from localStorage for instant 0ms UI feedback
+      if (typeof window !== "undefined") {
+        try {
+          const cachedRaw = window.localStorage.getItem("emphss_student_profile");
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (cached && cached.referenceId && cached.studentName) {
+              setActiveStudent({
+                referenceId: cached.referenceId,
+                studentName: cached.studentName,
+                photoData: cached.photoData || null,
+              });
+            }
+          } else if (!window.localStorage.getItem("emphss_student_token")) {
+            setActiveStudent(null);
+          }
+        } catch {
+          // Ignore parse errors
+        }
+      }
+
       void (async () => {
         const savedToken = await resolveStudentToken();
         // A persistent cookie may exist even when the browser has cleared local storage.
@@ -113,6 +134,7 @@ export function Navbar() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const data = await cachedFetchJson<any>("/api/students/me", {
           ttlMs: 0,
+          force: true,
           headers: savedToken
             ? { "x-emphss-student-token": savedToken }
             : undefined,

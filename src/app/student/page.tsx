@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createPageMetadata } from "@/lib/seo";
-import { getCachedPublicSettings } from "@/lib/public-settings";
+import {
+  getCachedActiveClasses,
+  getCachedPublicSettings,
+} from "@/lib/public-settings";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { StudentPortalClient } from "@/components/StudentPortalClient";
@@ -19,7 +22,10 @@ export const metadata: Metadata = createPageMetadata({
 });
 
 export default async function StudentPortalPage() {
-  const settings = await getCachedPublicSettings();
+  const [settings, activeClasses] = await Promise.all([
+    getCachedPublicSettings(),
+    getCachedActiveClasses(),
+  ]);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -33,6 +39,7 @@ export default async function StudentPortalPage() {
             streamUpgradeOpen={settings.streamUpgradeOpen}
             attendanceOpen={settings.attendanceOpen}
             calendarParentDatesOpen={settings.calendarParentDatesOpen}
+            activeClasses={activeClasses}
           />
         </Suspense>
       </main>

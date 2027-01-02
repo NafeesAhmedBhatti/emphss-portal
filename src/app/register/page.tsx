@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { prisma, withFastFallback } from "@/lib/prisma";
+import { getCachedActiveClasses } from "@/lib/public-settings";
 import { createPageMetadata } from "@/lib/seo";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -7,7 +8,7 @@ import { StudentRegistrationForm } from "@/components/StudentRegistrationForm";
 import { Lock } from "lucide-react";
 import Link from "next/link";
 
-export const revalidate = 3600;
+export const revalidate = 120;
 
 export const metadata: Metadata = createPageMetadata({
   path: "/register",
@@ -17,14 +18,17 @@ export const metadata: Metadata = createPageMetadata({
 });
 
 export default async function RegisterPage() {
-  const settings = await withFastFallback(
-    prisma.schoolSettings.findUnique({
-      where: { id: "main" },
-      select: { currentSession: true, registrationOpen: true },
-    }),
-    2500,
-    null
-  );
+  const [settings, activeClasses] = await Promise.all([
+    withFastFallback(
+      prisma.schoolSettings.findUnique({
+        where: { id: "main" },
+        select: { currentSession: true, registrationOpen: true },
+      }),
+      2500,
+      null
+    ),
+    getCachedActiveClasses(),
+  ]);
 
   const currentSession = settings?.currentSession ?? "2026-27";
   const registrationOpen = settings?.registrationOpen ?? true;
@@ -77,7 +81,10 @@ export default async function RegisterPage() {
             </div>
           </div>
         ) : (
-          <StudentRegistrationForm currentSession={currentSession} />
+          <StudentRegistrationForm
+            currentSession={currentSession}
+            activeClasses={activeClasses}
+          />
         )}
       </main>
 

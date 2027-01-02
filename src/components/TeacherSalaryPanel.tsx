@@ -977,10 +977,29 @@ export default function TeacherSalaryPanel({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-[#0F2942] shadow-xs hover:bg-amber-300"
                   >
                     <FileText className="h-4 w-4" />
-                    <span>View Slip</span>
+                    <span>
+                      {myRow.invoice.status === "PAID"
+                        ? "View / Download Slip"
+                        : "View Slip"}
+                    </span>
                   </button>
                 )}
               </div>
+
+              {myRow.invoice?.status === "PAID" && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-300/25 bg-emerald-400/15 px-3 py-2 text-[11px] font-bold text-emerald-100">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                    <span>
+                      Salary Paid ({myRow.invoice.paymentMode})
+                      {myRow.invoice.paidBy ? ` • By ${myRow.invoice.paidBy}` : ""}
+                    </span>
+                  </span>
+                  <span className="font-mono text-[10.5px] text-emerald-200">
+                    {myRow.invoice.invoiceNo}
+                  </span>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
                 <div className="rounded-2xl bg-white/10 p-2.5">
@@ -1246,7 +1265,9 @@ export default function TeacherSalaryPanel({
   // =========================================================================
   // VIEW 2: MANAGEMENT PAYROLL DESK (Admin + Principal + Aaqib + Khalid)
   // =========================================================================
-  const salariedStaff = staff.filter((s) => (s.teacher.monthlySalary || 0) > 0);
+  const salariedStaff = staff.filter(
+    (s) => (s.teacher.monthlySalary || 0) > 0 && !s.teacher.salaryExcluded
+  );
   const unpaidStaff = salariedStaff.filter((s) => s.invoice?.status !== "PAID");
   const unpaidTotal = unpaidStaff.reduce((acc, s) => acc + s.breakdown.netPayable, 0);
   const totalNetPayroll = salariedStaff.reduce((acc, s) => acc + s.breakdown.netPayable, 0);
@@ -2942,7 +2963,7 @@ export default function TeacherSalaryPanel({
                       onClick={async () => {
                         if (
                           !confirm(
-                            `Pay ${fmt(unpaidTotal)} to ${unpaidStaff.length} teacher(s) via ${payAllMode} for ${formatMonthTitle(billingMonth)}?\n\nThis will sync to School Daily Budget and send Salary Slips to all teachers.`
+                            `Pay ${fmt(unpaidTotal)} to ${unpaidStaff.length} staff member(s) via ${payAllMode} for ${formatMonthTitle(billingMonth)}?\n\nThis will immediately:\n• Generate official PAID Salary Slips for all ${unpaidStaff.length} staff\n• Deliver every teacher's Salary Slip directly to their Teacher ID (My Salary)\n• Sync the expense to School Daily Budget`
                           )
                         ) {
                           return;
@@ -2958,7 +2979,7 @@ export default function TeacherSalaryPanel({
                         if (res) {
                           setFeedback({
                             type: "ok",
-                            text: `Paid ${res.paidCount} teacher(s) (${fmt(res.totalPaid)}), synced Daily Budget, & sent personal Salary Slips to all teachers!`,
+                            text: `Paid ${res.paidCount} staff (${fmt(res.totalPaid)}), auto-generated all ${res.slipsGenerated ?? res.paidCount} official Salary Slips, synced Daily Budget & delivered slips to teachers' IDs!`,
                           });
                         }
                       }}
@@ -2969,7 +2990,7 @@ export default function TeacherSalaryPanel({
                       ) : (
                         <CheckCircle2 className="h-4 w-4" />
                       )}
-                      <span>Pay All ({fmt(unpaidTotal)})</span>
+                      <span>Pay All &amp; Send Slips ({fmt(unpaidTotal)})</span>
                     </button>
                   </div>
                 )}

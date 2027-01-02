@@ -1,4 +1,4 @@
-import { isValidIsoDate } from "@/lib/attendance";
+import { getTodayIstIso, isValidIsoDate } from "@/lib/attendance";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
@@ -615,7 +615,7 @@ export async function POST(request: Request) {
                         : `Full-day absence recorded for ${entryDate}. Updated in My Salary.`,
             category: "GENERAL",
             senderName: actorName,
-            linkUrl: "/teacher/dashboard",
+            linkUrl: "/teacher/dashboard?tab=salary",
           });
         } catch {
           // ignore push errors
@@ -856,7 +856,11 @@ export async function POST(request: Request) {
         const [teachers, supportStaffList, leaves, adjustments, settings] =
           await Promise.all([
             tx.teacher.findMany({
-              where: { isActive: true, monthlySalary: { gt: 0 } },
+              where: {
+                isActive: true,
+                salaryExcluded: false,
+                monthlySalary: { gt: 0 },
+              },
               select: {
                 id: true,
                 teacherCode: true,
@@ -895,7 +899,7 @@ export async function POST(request: Request) {
 
         const schoolStart = settings?.salarySchoolStart || "08:30";
         const schoolEnd = settings?.salarySchoolEnd || "14:00";
-        const today = new Date().toISOString().slice(0, 10);
+        const today = getTodayIstIso();
 
         const allPeople = [
           ...teachers.map((t) => ({
@@ -1088,26 +1092,28 @@ export async function POST(request: Request) {
       }
       const { toPay, totalPaid } = payment;
 
-      for (const item of toPay) {
-        if (!item.isTeaching || !item.teacherCode) continue;
-        try {
-          await createNotificationAndDispatchPush({
+      const teachingItems = toPay.filter(
+        (item) => item.isTeaching && Boolean(item.teacherCode)
+      );
+      await Promise.allSettled(
+        teachingItems.map((item) =>
+          createNotificationAndDispatchPush({
             targetType: "TEACHER",
             targetValue: item.teacherCode,
             title: `Salary Slip Ready (${billingMonth})`,
-            message: `Your remaining salary of ₹${item.netPayable.toLocaleString("en-IN")} has been paid (${paymentMode}). Open My Salary to download your Salary Slip.`,
+            message: `Your salary of ₹${item.netPayable.toLocaleString("en-IN")} has been paid (${paymentMode}). Open My Salary to view & download your official Salary Slip.`,
             category: "GENERAL",
             senderName: actorName,
-            linkUrl: "/teacher/dashboard",
-          });
-        } catch {
-          // ignore push errors
-        }
-      }
+            linkUrl: "/teacher/dashboard?tab=salary",
+          })
+        )
+      );
 
       invalidateAdminOverview();
       return privateJson({
         paidCount: toPay.length,
+        slipsGenerated: toPay.length,
+        teachingSlipsNotified: teachingItems.length,
         totalPaid,
         billingMonth,
       });

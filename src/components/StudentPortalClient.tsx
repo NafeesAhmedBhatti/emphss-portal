@@ -7,8 +7,12 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  type SavedDeviceStudent,
   clearDeviceStudent,
+  getSavedDeviceStudents,
   isIosInAppBrowser,
+  removeSavedDeviceStudent,
+  resolveSavedDeviceStudents,
   resolveStudentToken,
   savedStudentToken,
   saveDeviceStudent,
@@ -16,6 +20,8 @@ import {
 import { cachedFetchJson, invalidateClientFetchCache } from "@/lib/client-fetch";
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   Award,
   BarChart3,
@@ -29,11 +35,15 @@ import {
   GraduationCap,
   Loader2,
   LogOut,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
+  Trash2,
   Trophy,
+  Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { IdCardPreview } from "@/components/IdCardPreview";
 import { StudentReportCard } from "@/components/StudentReportCard";
@@ -71,6 +81,7 @@ import {
   formatDobDisplay,
   formatFullClassName,
   getSubjectsForClass,
+  hasSectionSplitForClass,
   parseClassSelection,
 } from "@/lib/constants";
 
@@ -135,6 +146,7 @@ export function StudentPortalClient({
   streamUpgradeOpen = false,
   attendanceOpen = true,
   calendarParentDatesOpen = false,
+  activeClasses = [],
 }: {
   fixedMode?: "idcard" | "result" | "fees";
   feeCardOpen?: boolean;
@@ -143,6 +155,7 @@ export function StudentPortalClient({
   streamUpgradeOpen?: boolean;
   attendanceOpen?: boolean;
   calendarParentDatesOpen?: boolean;
+  activeClasses?: string[];
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -197,14 +210,21 @@ export function StudentPortalClient({
     feeCardOpen: boolean;
     calendarParentDatesOpen?: boolean;
   } | null>(null);
+  const [savedSiblings, setSavedSiblings] = useState<SavedDeviceStudent[]>([]);
+  const [showSwitchModal, setShowSwitchModal] = useState(false);
+  const [addingSibling, setAddingSibling] = useState(false);
+  const [switchingRefId, setSwitchingRefId] = useState<string | null>(null);
+  const [switchError, setSwitchError] = useState("");
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setIosInAppTip(isIosInAppBrowser()));
+    void resolveSavedDeviceStudents().then((list) => setSavedSiblings(list));
     return () => cancelAnimationFrame(frame);
   }, []);
 
   function persistStudentLocally(profile: StudentProfile, token?: string | null) {
     saveDeviceStudent(profile, token);
+    setSavedSiblings(getSavedDeviceStudents());
     if (profile.status === "Active" && profile.referenceId) {
       try {
         window.localStorage.setItem(
@@ -470,8 +490,16 @@ export function StudentPortalClient({
       invalidateClientFetchCache();
       setSessionSettings(data.settings || null);
       setDeletedNotice(null);
+      setGraduatedNotice(null);
       persistStudentLocally(data.student, data.studentToken);
       setStudent(data.student);
+      setAddingSibling(false);
+      setShowSwitchModal(false);
+      setReferenceId("");
+      setCurrentClass("");
+      setRollNumber("");
+      setDateOfBirth("");
+      setMotherName("");
       router.refresh();
       const cRes = await fetch("/api/students/correction", {
         headers: getStudentAuthHeaders(),
@@ -487,16 +515,70 @@ export function StudentPortalClient({
     }
   }
 
-  async function handleLogoutStudent() {
+  async function handleSwitchToSibling(target: SavedDeviceStudent) {
+    if (switchingRefId) return;
+    setSwitchError("");
+    setError("");
+    setSwitchingRefId(target.referenceId);
+    try {
+      const res = await fetch("/api/students/switch", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentToken: target.token }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.expired) {
+          const remaining = removeSavedDeviceStudent(target.referenceId);
+          setSavedSiblings(remaining);
+        }
+        if (data.graduatedNotice) setGraduatedNotice(data.graduatedNotice);
+        if (data.deletedNotice) setDeletedNotice(data.deletedNotice);
+        const msg =
+          data.error || "Saved login expired. Please verify this student once again.";
+        setSwitchError(msg);
+        if (!student) setError(msg);
+        return;
+      }
+      invalidateClientFetchCache();
+      if (data.settings) setSessionSettings(data.settings);
+      setDeletedNotice(null);
+      setGraduatedNotice(null);
+      persistStudentLocally(data.student, data.studentToken);
+      setStudent(data.student);
+      setCorrections(Array.isArray(data.corrections) ? data.corrections : []);
+      setShowSwitchModal(false);
+      setAddingSibling(false);
+      setShowCorrection(false);
+      router.refresh();
+    } catch {
+      setSwitchError("Network error. Please check your connection and retry.");
+    } finally {
+      setSwitchingRefId(null);
+    }
+  }
+
+  function handleRemoveSavedSibling(referenceIdToRemove: string) {
+    const remaining = removeSavedDeviceStudent(referenceIdToRemove);
+    setSavedSiblings(remaining);
+  }
+
+  async function handleLogoutStudent(removeAll = false) {
     const response = await fetch("/api/students/lookup", {
       method: "DELETE",
       credentials: "include",
     }).catch(() => null);
     if (!response?.ok) { window.alert("Could not sign out. Please reconnect and retry."); return; }
-    clearDeviceStudent();
+    clearDeviceStudent({ removeAll });
+    setSavedSiblings(getSavedDeviceStudents());
     setStudent(null);
+    setAddingSibling(false);
+    setShowSwitchModal(false);
     setCorrections([]);
     setReferenceId("");
+    setCurrentClass("");
+    setRollNumber("");
     setDateOfBirth("");
     setMotherName("");
     router.refresh();
@@ -692,7 +774,7 @@ export function StudentPortalClient({
     );
   }
 
-  if (student) {
+  if (student && !addingSibling) {
     const visible = enabled(sessionSettings?.currentSession || "");
     const STUDENT_TABS = [
       {
@@ -816,21 +898,198 @@ export function StudentPortalClient({
               )}
               <button
                 type="button"
-                onClick={handleLogoutStudent}
+                onClick={() => {
+                  setSwitchError("");
+                  setSavedSiblings(getSavedDeviceStudents());
+                  setShowSwitchModal(true);
+                }}
                 className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20 active:scale-[0.98]"
               >
-                <LogOut className="h-3.5 w-3.5 shrink-0" />
-                <span>Sign out</span>
+                <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                <span>Switch ID</span>
+                {savedSiblings.length > 1 && (
+                  <span className="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-extrabold text-[#0F2942]">
+                    {savedSiblings.length}
+                  </span>
+                )}
               </button>
             </div>
           </div>
         </div>
 
+        {/* 1-Tap Sibling / Family Switch ID Modal */}
+        {showSwitchModal && (
+          <div
+            className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 backdrop-blur-[2px] sm:items-center sm:p-4"
+            onClick={() => {
+              if (!switchingRefId) setShowSwitchModal(false);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Switch Student ID"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between bg-gradient-to-r from-[#0B1E30] to-[#163B5E] px-5 py-4 text-white">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300">
+                    <Users className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <h2 className="font-heading text-sm font-extrabold text-white">
+                      Switch Student ID
+                    </h2>
+                    <p className="text-[11px] text-slate-300">
+                      1-tap switch between saved siblings — no re-login needed
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSwitchModal(false)}
+                  aria-label="Close Switch ID"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="max-h-[70vh] space-y-3 overflow-y-auto p-4 sm:p-5">
+                {switchError && (
+                  <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    <span>{switchError}</span>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {savedSiblings.map((sib) => {
+                    const isCurrent =
+                      sib.referenceId.toUpperCase() ===
+                      student.referenceId.toUpperCase();
+                    const isBusy = switchingRefId === sib.referenceId;
+                    return (
+                      <div
+                        key={sib.referenceId}
+                        className={`flex items-center gap-3 rounded-2xl border p-2.5 transition-all ${
+                          isCurrent
+                            ? "border-[#0F2942] bg-[#0F2942]/5"
+                            : "border-slate-200 bg-white hover:border-amber-400/80 hover:bg-amber-50/30"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          disabled={isCurrent || Boolean(switchingRefId)}
+                          onClick={() => void handleSwitchToSibling(sib)}
+                          className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
+                        >
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-400/70 bg-[#0F2942] text-amber-300">
+                            {sib.photoData ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={sib.photoData}
+                                alt={sib.studentName}
+                                className="h-full w-full object-cover object-top"
+                              />
+                            ) : (
+                              <span className="font-heading text-xs font-extrabold">
+                                {sib.studentName.slice(0, 2).toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-extrabold text-[#0F2942] sm:text-sm">
+                              {sib.studentName}
+                            </p>
+                            <p className="truncate text-[11px] font-medium text-slate-500">
+                              Class {sib.currentClass}
+                              {sib.rollNumber ? ` • Roll ${sib.rollNumber}` : ""} •{" "}
+                              {sib.referenceId}
+                            </p>
+                          </div>
+                          {isCurrent ? (
+                            <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800">
+                              Active
+                            </span>
+                          ) : isBusy ? (
+                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#0F2942]" />
+                          ) : (
+                            <span className="shrink-0 rounded-xl bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-bold text-amber-300">
+                              Open
+                            </span>
+                          )}
+                        </button>
+                        {!isCurrent && (
+                          <button
+                            type="button"
+                            disabled={Boolean(switchingRefId)}
+                            onClick={() => handleRemoveSavedSibling(sib.referenceId)}
+                            title={`Remove ${sib.studentName} from this phone`}
+                            aria-label={`Remove ${sib.studentName}`}
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={Boolean(switchingRefId)}
+                  onClick={() => {
+                    setShowSwitchModal(false);
+                    setError("");
+                    setReferenceId("");
+                    setCurrentClass("");
+                    setRollNumber("");
+                    setDateOfBirth("");
+                    setMotherName("");
+                    setAddingSibling(true);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#0F2942]/30 bg-slate-50 px-4 py-3 text-xs font-extrabold text-[#0F2942] transition-colors hover:border-[#0F2942] hover:bg-[#0F2942]/5"
+                >
+                  <Plus className="h-4 w-4 text-amber-600" />
+                  <span>Add Sibling / Another Child ID</span>
+                </button>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <button
+                    type="button"
+                    disabled={Boolean(switchingRefId)}
+                    onClick={() => void handleLogoutStudent(false)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    <LogOut className="h-3.5 w-3.5 text-slate-500" />
+                    <span>Sign Out Current ID</span>
+                  </button>
+                  {savedSiblings.length > 1 && (
+                    <button
+                      type="button"
+                      disabled={Boolean(switchingRefId)}
+                      onClick={() => void handleLogoutStudent(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Sign Out All ({savedSiblings.length})</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Live Student of the Year Voting Banner (0px when closed) */}
-        <StudentLiveVotingBanner />
+        <StudentLiveVotingBanner key={`vote-${student.referenceId}`} />
 
         {/* Admin-Controlled Class-Specific Important School Dates & PTM Card (0px when Admin has switch OFF) */}
         <StudentImportantDatesCard
+          key={`dates-${student.referenceId}`}
           enabled={
             sessionSettings?.calendarParentDatesOpen ?? calendarParentDatesOpen
           }
@@ -1166,9 +1425,9 @@ export function StudentPortalClient({
             {activeStudentTab === "timetable" && visible ? <SchoolTimetable key={student.referenceId+"-"+sessionSettings?.currentSession} student/> : activeStudentTab === "attendance" ? (
               <StudentAttendancePanel key={student.referenceId+"-"+sessionSettings?.currentSession} />
             ) : activeStudentTab === "homework" ? (
-              <StudentHomeworkPanel />
+              <StudentHomeworkPanel key={`hw-${student.referenceId}`} />
             ) : activeStudentTab === "quiz" ? (
-              <DailyLearningCorner embedded />
+              <DailyLearningCorner key={`quiz-${student.referenceId}`} embedded />
             ) : activeStudentTab === "result" ? (
               <div className="space-y-4">
                 {/* Clean 3-Option Toggle: Marks Card | Weekly Tests | Progress Graph */}
@@ -1258,9 +1517,12 @@ export function StudentPortalClient({
                 </div>
               )
             ) : activeStudentTab === "certificates" ? (
-              <StudentCertificatesSection showRequestForm={certificatesOpen} />
+              <StudentCertificatesSection
+                key={`cert-${student.referenceId}`}
+                showRequestForm={certificatesOpen}
+              />
             ) : (
-              <div className="space-y-5">
+              <div key={`card-${student.referenceId}`} className="space-y-5">
                 <IdCardPreview
                   showReadyStatusPanel={true}
                   card={{
@@ -1300,11 +1562,101 @@ export function StudentPortalClient({
   }
 
   return (
-    <div className="mx-auto max-w-md">
+    <div className="mx-auto max-w-md space-y-4">
+      {addingSibling && student && (
+        <button
+          type="button"
+          onClick={() => {
+            setAddingSibling(false);
+            setError("");
+          }}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-slate-50"
+        >
+          <ArrowLeft className="h-4 w-4 text-amber-600" />
+          <span>Back to {student.studentName}</span>
+        </button>
+      )}
+
+      {!addingSibling && savedSiblings.length > 0 && (
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-amber-600" />
+              <p className="text-xs font-extrabold text-[#0F2942]">
+                Saved on This Phone ({savedSiblings.length})
+              </p>
+            </div>
+            <span className="text-[10.5px] font-semibold text-slate-500">
+              Tap to open directly
+            </span>
+          </div>
+          <div className="space-y-2">
+            {savedSiblings.map((sib) => {
+              const isBusy = switchingRefId === sib.referenceId;
+              return (
+                <div
+                  key={sib.referenceId}
+                  className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-2"
+                >
+                  <button
+                    type="button"
+                    disabled={Boolean(switchingRefId)}
+                    onClick={() => void handleSwitchToSibling(sib)}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-400/70 bg-[#0F2942] text-amber-300">
+                      {sib.photoData ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={sib.photoData}
+                          alt={sib.studentName}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      ) : (
+                        <span className="font-heading text-xs font-extrabold">
+                          {sib.studentName.slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-extrabold text-[#0F2942]">
+                        {sib.studentName}
+                      </p>
+                      <p className="truncate text-[10.5px] font-medium text-slate-500">
+                        Class {sib.currentClass}
+                        {sib.rollNumber ? ` • Roll ${sib.rollNumber}` : ""} • {sib.referenceId}
+                      </p>
+                    </div>
+                    {isBusy ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#0F2942]" />
+                    ) : (
+                      <span className="shrink-0 rounded-xl bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-bold text-amber-300">
+                        Open
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(switchingRefId)}
+                    onClick={() => handleRemoveSavedSibling(sib.referenceId)}
+                    aria-label={`Remove ${sib.studentName}`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
         <div className="bg-gradient-to-r from-[#0F2942] to-[#173E63] px-6 py-6 text-center text-white">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400 text-[#0F2942] shadow-md">
-            {activeStudentTab === "homework" ? (
+            {addingSibling ? (
+              <Users className="h-7 w-7" />
+            ) : activeStudentTab === "homework" ? (
               <BookOpen className="h-7 w-7" />
             ) : activeStudentTab === "result" ? (
               <Award className="h-7 w-7" />
@@ -1315,14 +1667,18 @@ export function StudentPortalClient({
             )}
           </div>
           <h1 className="font-heading mt-3 text-xl font-bold">
-            {activeStudentTab === "result"
+            {addingSibling
+              ? "Add Sibling / Another Student ID"
+              : activeStudentTab === "result"
               ? "Student Exam Result & Marks Card"
               : activeStudentTab === "certificates"
               ? "Official School Certificates"
               : "Student Profile & ID Card"}
           </h1>
           <p className="mt-1 text-xs text-slate-300">
-            {activeStudentTab === "result"
+            {addingSibling
+              ? "Verify your other child once — after that, switch between siblings in 1 tap without re-entering details."
+              : activeStudentTab === "result"
               ? "Enter your Class & Roll No. (or Student ID) and verify your details to view & download your official EMPHSS Marks Card."
               : activeStudentTab === "certificates"
               ? "Verify your identity to apply for official school certificates for collection from the EMPHSS School Office."
@@ -1402,16 +1758,15 @@ export function StudentPortalClient({
                           cls === "Nursery" || cls === "LKG" || cls === "UKG"
                             ? cls
                             : `Class ${cls}`,
-                        badge:
-                          cls === "UKG" || cls === "2nd" || cls === "3rd"
-                            ? "Sec A/B"
-                            : cls === "11th" || cls === "12th"
-                            ? "Stream"
-                            : undefined,
+                        badge: hasSectionSplitForClass(cls, activeClasses)
+                          ? "Sec A/B"
+                          : cls === "11th" || cls === "12th"
+                          ? "Stream"
+                          : undefined,
                       })),
                     ]}
                     onChange={(base) => {
-                      if (base === "UKG" || base === "2nd" || base === "3rd") {
+                      if (hasSectionSplitForClass(base, activeClasses)) {
                         setCurrentClass(formatFullClassName(base, "Section A"));
                       } else if (base === "11th" || base === "12th") {
                         setCurrentClass(formatFullClassName(base, "Medical"));
@@ -1439,15 +1794,16 @@ export function StudentPortalClient({
                 </div>
               </div>
 
-              {(parseClassSelection(currentClass).baseClass === "UKG" ||
-                parseClassSelection(currentClass).baseClass === "2nd" ||
-                parseClassSelection(currentClass).baseClass === "3rd" || /^([4-9]|10)th/.test(currentClass)) && (
+              {hasSectionSplitForClass(
+                parseClassSelection(currentClass).baseClass,
+                activeClasses
+              ) && (
                 <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-1.5">
                   <span className="pl-2 text-xs font-extrabold text-amber-900">
                     Section:
                   </span>
                   <div className="grid flex-1 grid-cols-2 gap-1.5">
-                    {(/^([4-9]|10)th/.test(currentClass)?["Unsectioned",...CLASS_SECTIONS]:CLASS_SECTIONS).map((sec) => {
+                    {CLASS_SECTIONS.map((sec) => {
                       const base = parseClassSelection(currentClass).baseClass;
                       const full = formatFullClassName(base, sec);
                       const active = currentClass === full;
@@ -1534,13 +1890,13 @@ export function StudentPortalClient({
             <input
               type="text"
               required
+              autoCapitalize="characters"
               autoCorrect="off"
               spellCheck={false}
               value={motherName}
-              onChange={(e) => setMotherName(e.target.value)}
-              onBlur={() => setMotherName((m) => m.toUpperCase())}
+              onChange={(e) => setMotherName(e.target.value.toUpperCase())}
               placeholder="Enter mother's full name as registered"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase text-slate-900 outline-none placeholder:normal-case focus:border-[#0F2942]"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold uppercase text-slate-900 outline-none placeholder:font-normal placeholder:normal-case focus:border-[#0F2942]"
             />
           </div>
 

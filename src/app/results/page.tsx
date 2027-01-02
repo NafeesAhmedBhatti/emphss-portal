@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createPageMetadata } from "@/lib/seo";
+import { getCachedActiveClasses } from "@/lib/public-settings";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { StudentPortalClient } from "@/components/StudentPortalClient";
@@ -19,7 +20,10 @@ export default async function StudentResultsPage({
 }: {
   searchParams: Promise<{ demo?: string }>;
 }) {
-  const sp = await searchParams;
+  const [sp, activeClasses] = await Promise.all([
+    searchParams,
+    getCachedActiveClasses(),
+  ]);
   const isLocalManualDemo =
     process.env.NODE_ENV !== "production" && sp?.demo === "manual";
 
@@ -36,7 +40,7 @@ export default async function StudentResultsPage({
           </div>
         ) : (
           <Suspense fallback={null}>
-            <StudentPortalClient fixedMode="result" />
+            <StudentPortalClient fixedMode="result" activeClasses={activeClasses} />
           </Suspense>
         )}
       </main>
