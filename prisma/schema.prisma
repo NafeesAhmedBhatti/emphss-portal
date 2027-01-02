@@ -662,6 +662,20 @@ model DisciplineEligibilityException {
   @@index([session])
 }
 
+model DisciplineClassShortlist {
+  id                     String   @id @default(cuid())
+  session                String   @default("2026-27")
+  className              String
+  selectedStudentIdsJson String   @default("[]")
+  reason                 String   @default("")
+  approvedBy             String   @default("School Admin")
+  updatedAt              DateTime @updatedAt
+  createdAt              DateTime @default(now())
+
+  @@unique([session, className])
+  @@index([session])
+}
+
 model StudentOfYearCampaign {
   id                     String    @id @default(cuid())
   session                String    @default("2026-27")

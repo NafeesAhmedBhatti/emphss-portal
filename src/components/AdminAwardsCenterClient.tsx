@@ -108,6 +108,28 @@ interface CampaignTrackData {
     nomineeCount: number;
     excludedRedFlagCount?: number;
     excludedBelowFloorCount?: number;
+    needsTieShortlist?: boolean;
+    tieShortlist?: {
+      lockedIn: Array<{
+        studentId: string;
+        studentName: string;
+        fatherName: string;
+        rollNumber: number;
+        disciplinePct: number;
+      }>;
+      tiedCandidates: Array<{
+        studentId: string;
+        studentName: string;
+        fatherName: string;
+        rollNumber: number;
+        disciplinePct: number;
+      }>;
+      slotsNeeded: number;
+      shortlistApplied: boolean;
+      savedShortlistIds: string[];
+      tiedScorePct: number;
+      savedReason: string;
+    } | null;
     isLocked: boolean;
     lockedMonths: string[];
   }>;
@@ -311,6 +333,9 @@ export function AdminAwardsCenterClient({
   const [publishConsent, setPublishConsent] = useState(false);
   const [tieSelectedIds, setTieSelectedIds] = useState<string[]>([]);
   const [tieNote, setTieNote] = useState("");
+  const [shortlistEditClass, setShortlistEditClass] = useState<string | null>(null);
+  const [shortlistPickedIds, setShortlistPickedIds] = useState<string[]>([]);
+  const [shortlistReason, setShortlistReason] = useState("");
 
   // Leaderboard & Class Completion state
   const [lbTrack, setLbTrack] = useState<string>("ALL");
@@ -412,6 +437,9 @@ export function AdminAwardsCenterClient({
       }
 
       const labels: Record<string, string> = {
+        save_class_shortlist:
+          "Exact Top-3 class shortlist saved & logged in audit trail!",
+        clear_class_shortlist: "Class shortlist reset.",
         open_round1:
           "Round 1 is now LIVE in Hall of Fame! Nominees & scores are frozen.",
         extend_round: "Voting window extended safely without losing votes.",
@@ -434,6 +462,11 @@ export function AdminAwardsCenterClient({
       setPublishConsent(false);
       setTieSelectedIds([]);
       setTieNote("");
+      if (action === "save_class_shortlist" || action === "clear_class_shortlist") {
+        setShortlistEditClass(null);
+        setShortlistPickedIds([]);
+        setShortlistReason("");
+      }
       setFeedback({ type: "ok", text: labels[action] || "Updated!" });
       await loadCampaigns();
     } catch {
@@ -614,6 +647,9 @@ export function AdminAwardsCenterClient({
                       setShowHistoryBox(false);
                       setPublishConsent(false);
                       setTieSelectedIds([]);
+                      setShortlistEditClass(null);
+                      setShortlistPickedIds([]);
+                      setShortlistReason("");
                     }}
                     className={`flex flex-col items-start rounded-2xl border px-2.5 py-2 text-left transition sm:px-3.5 sm:py-2.5 ${
                       active
@@ -778,17 +814,23 @@ export function AdminAwardsCenterClient({
                   </div>
                 )}
 
-                {/* Pre-Flight Class Readiness Check + Class-Wise Eligible Nominees Preview (Before Opening Round 1) */}
+                {/* Pre-Flight Class Readiness Check + Tied Top-3 Shortlist + Class-Wise Preview */}
                 {activeWingData.status === "DRAFT" && (() => {
                   const readiness = activeWingData.classReadiness || [];
                   const unratedClasses = readiness.filter(
                     (c) => c.totalStudents > 0 && c.ratedStudents === 0
+                  );
+                  const tiedClasses = readiness.filter(
+                    (c) => c.needsTieShortlist && c.tieShortlist
                   );
                   const partialOrUnlocked = readiness.filter(
                     (c) =>
                       c.ratedStudents > 0 &&
                       (c.pendingStudents > 0 || !c.isLocked)
                   );
+                  const activeShortlistClassInfo = shortlistEditClass
+                    ? readiness.find((r) => r.className === shortlistEditClass) || null
+                    : null;
                   const byClass = new Map<
                     string,
                     typeof activeWingData.autoQualifiedPreview
@@ -802,6 +844,13 @@ export function AdminAwardsCenterClient({
                     readiness.length > 0
                       ? readiness.map((r) => r.className)
                       : Array.from(byClass.keys());
+
+                  const openShortlistEditor = (clsInfo: (typeof readiness)[number]) => {
+                    if (!clsInfo.tieShortlist) return;
+                    setShortlistEditClass(clsInfo.className);
+                    setShortlistPickedIds(clsInfo.tieShortlist.savedShortlistIds || []);
+                    setShortlistReason(clsInfo.tieShortlist.savedReason || "");
+                  };
 
                   return (
                     <div className="space-y-2">
@@ -837,6 +886,40 @@ export function AdminAwardsCenterClient({
                             ))}
                           </div>
                         </div>
+                      ) : tiedClasses.length > 0 ? (
+                        <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-3 text-[11px] text-amber-950 space-y-2">
+                          <div className="flex items-start gap-2">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                            <div className="min-w-0 flex-1">
+                              <p className="font-extrabold text-[#0F2942]">
+                                Strict Max-3 per Class Rule — {tiedClasses.length} class{tiedClasses.length > 1 ? "es have" : " has"} &gt;3 tied toppers
+                              </p>
+                              <p className="text-[10.5px] text-amber-900">
+                                Tap any class below to pick its exact Top-3 from the tied ≥85% toppers (or rate January under the 20/20 cap to break ties naturally):
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {tiedClasses.map((tc) => (
+                              <button
+                                key={tc.className}
+                                type="button"
+                                disabled={!canManage}
+                                onClick={() => openShortlistEditor(tc)}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10.5px] font-extrabold transition ${
+                                  shortlistEditClass === tc.className
+                                    ? "bg-[#0F2942] text-amber-300"
+                                    : "border border-amber-300 bg-white text-[#0F2942] hover:bg-amber-100"
+                                }`}
+                              >
+                                <span>
+                                  Class {tc.className}: {tc.nomineeCount} → 3
+                                </span>
+                                <ChevronRight className="h-3 w-3" />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       ) : partialOrUnlocked.length > 0 ? (
                         <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-[11px] text-amber-950 space-y-1.5">
                           <p className="font-extrabold">
@@ -865,10 +948,163 @@ export function AdminAwardsCenterClient({
                         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] font-extrabold text-emerald-900">
                           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                           <span>
-                            All {readiness.length}/{readiness.length} classes 100% rated &amp; locked — exact {activeWingData.autoQualifiedCount} eligible nominees ready.
+                            All {readiness.length}/{readiness.length} classes verified (≤3 per class, ≥85%, Zero Red-Flag) — exact {activeWingData.autoQualifiedCount} nominees ready.
                           </span>
                         </div>
                       ) : null}
+
+                      {/* Inline Exact Top-3 Shortlist Picker for Selected Tied Class */}
+                      {canManage &&
+                        activeShortlistClassInfo?.tieShortlist && (() => {
+                          const ts = activeShortlistClassInfo.tieShortlist;
+                          return (
+                            <div className="rounded-2xl border-2 border-[#0F2942]/20 bg-white p-3.5 shadow-sm space-y-2.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <p className="text-xs font-extrabold text-[#0F2942]">
+                                    Shortlist Exact Top-3 — Class {activeShortlistClassInfo.className}
+                                  </p>
+                                  <p className="text-[10.5px] text-slate-600">
+                                    Select exactly{" "}
+                                    <strong className="text-[#0F2942]">
+                                      {ts.slotsNeeded} of {ts.tiedCandidates.length}
+                                    </strong>{" "}
+                                    tied toppers at {ts.tiedScorePct}% ({shortlistPickedIds.length}/{ts.slotsNeeded} selected).
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShortlistEditClass(null);
+                                    setShortlistPickedIds([]);
+                                    setShortlistReason("");
+                                  }}
+                                  aria-label="Close shortlist picker"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+
+                              {ts.lockedIn.length > 0 && (
+                                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2 space-y-1">
+                                  <p className="text-[10px] font-extrabold text-emerald-800 uppercase">
+                                    Already Secured (Higher Conduct %)
+                                  </p>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {ts.lockedIn.map((st) => (
+                                      <span
+                                        key={st.studentId}
+                                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-[10.5px] font-extrabold text-white"
+                                      >
+                                        ✓ #{st.rollNumber} {st.studentName} ({st.disciplinePct}%)
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              <div className="grid max-h-56 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                                {ts.tiedCandidates.map((cand) => {
+                                  const checked = shortlistPickedIds.includes(cand.studentId);
+                                  return (
+                                    <button
+                                      key={cand.studentId}
+                                      type="button"
+                                      onClick={() => {
+                                        setShortlistPickedIds((prev) => {
+                                          if (prev.includes(cand.studentId)) {
+                                            return prev.filter((x) => x !== cand.studentId);
+                                          }
+                                          if (ts.slotsNeeded === 1) return [cand.studentId];
+                                          if (prev.length >= ts.slotsNeeded) {
+                                            return [...prev.slice(1), cand.studentId];
+                                          }
+                                          return [...prev, cand.studentId];
+                                        });
+                                      }}
+                                      className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] transition ${
+                                        checked
+                                          ? "border-[#0F2942] bg-[#0F2942] text-white"
+                                          : "border-slate-200 bg-slate-50 text-[#0F2942] hover:border-[#0F2942]/40 hover:bg-white"
+                                      }`}
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="truncate font-extrabold">
+                                          {checked ? "✓ " : ""}#{cand.rollNumber} {cand.studentName}
+                                        </p>
+                                        <p
+                                          className={`truncate text-[9.5px] ${
+                                            checked ? "text-slate-300" : "text-slate-500"
+                                          }`}
+                                        >
+                                          S/D of {cand.fatherName}
+                                        </p>
+                                      </div>
+                                      <span
+                                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                          checked
+                                            ? "bg-amber-400 text-[#0F2942]"
+                                            : "bg-emerald-100 text-emerald-800"
+                                        }`}
+                                      >
+                                        {cand.disciplinePct}%
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              <input
+                                type="text"
+                                value={shortlistReason}
+                                onChange={(e) => setShortlistReason(e.target.value)}
+                                placeholder="Optional review note (e.g. Confirmed with Form Teacher & Principal)..."
+                                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-[#0F2942] outline-none focus:border-[#0F2942]"
+                              />
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={
+                                    Boolean(busyAction) ||
+                                    shortlistPickedIds.length !== ts.slotsNeeded
+                                  }
+                                  onClick={() =>
+                                    void runAction(
+                                      activeWingData.track,
+                                      "save_class_shortlist",
+                                      {
+                                        className: activeShortlistClassInfo.className,
+                                        selectedStudentIds: shortlistPickedIds,
+                                        reason: shortlistReason.trim(),
+                                      }
+                                    )
+                                  }
+                                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-[#163B5E] disabled:opacity-50"
+                                >
+                                  Save Exact Top-3 ({shortlistPickedIds.length}/{ts.slotsNeeded})
+                                </button>
+                                {ts.shortlistApplied && (
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(busyAction)}
+                                    onClick={() =>
+                                      void runAction(
+                                        activeWingData.track,
+                                        "clear_class_shortlist",
+                                        { className: activeShortlistClassInfo.className }
+                                      )
+                                    }
+                                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-100"
+                                  >
+                                    Reset
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
 
                       {activeWingData.autoQualifiedCount > 0 && (
                         <div>
@@ -891,11 +1127,26 @@ export function AdminAwardsCenterClient({
                                     key={cls}
                                     className="overflow-hidden rounded-xl border border-slate-200/90 bg-white"
                                   >
-                                    <div className="flex items-center justify-between gap-2 bg-slate-100/80 px-2.5 py-1.5 text-[10.5px]">
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5 bg-slate-100/80 px-2.5 py-1.5 text-[10.5px]">
                                       <span className="font-extrabold text-[#0F2942]">
                                         Class {cls}
                                       </span>
-                                      <div className="flex items-center gap-1.5">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        {rInfo?.tieShortlist && canManage && (
+                                          <button
+                                            type="button"
+                                            onClick={() => openShortlistEditor(rInfo)}
+                                            className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
+                                              rInfo.tieShortlist.shortlistApplied
+                                                ? "bg-sky-100 text-sky-800 hover:bg-sky-200"
+                                                : "bg-amber-200 text-amber-950 hover:bg-amber-300"
+                                            }`}
+                                          >
+                                            {rInfo.tieShortlist.shortlistApplied
+                                              ? "Top-3 Shortlisted ✓ • Edit"
+                                              : `Shortlist ${list.length} → 3`}
+                                          </button>
+                                        )}
                                         {rInfo && (
                                           <span
                                             className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
@@ -1241,27 +1492,38 @@ export function AdminAwardsCenterClient({
 
                     {/* Primary + Secondary Compact Action Buttons */}
                     <div className="flex flex-wrap items-center gap-2">
-                      {activeWingData.status === "DRAFT" && (
-                        <button
-                          type="button"
-                          disabled={
-                            Boolean(busyAction) ||
-                            activeWingData.autoQualifiedCount === 0 ||
-                            Boolean(
-                              activeWingData.classReadiness?.some(
-                                (c) => c.totalStudents > 0 && c.ratedStudents === 0
-                              )
-                            )
-                          }
-                          onClick={() =>
-                            void runAction(activeWingData.track, "open_round1")
-                          }
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E] disabled:opacity-50"
-                        >
-                          <Unlock className="h-3.5 w-3.5" />
-                          Open Round 1 ({activeWingData.autoQualifiedCount})
-                        </button>
-                      )}
+                      {activeWingData.status === "DRAFT" && (() => {
+                        const tiedLeft =
+                          activeWingData.classReadiness?.filter(
+                            (c) => c.needsTieShortlist
+                          ).length || 0;
+                        const unratedLeft =
+                          activeWingData.classReadiness?.filter(
+                            (c) => c.totalStudents > 0 && c.ratedStudents === 0
+                          ).length || 0;
+                        return (
+                          <button
+                            type="button"
+                            disabled={
+                              Boolean(busyAction) ||
+                              activeWingData.autoQualifiedCount === 0 ||
+                              unratedLeft > 0 ||
+                              tiedLeft > 0
+                            }
+                            onClick={() =>
+                              void runAction(activeWingData.track, "open_round1")
+                            }
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 shadow-2xs hover:bg-[#163B5E] disabled:opacity-50"
+                          >
+                            <Unlock className="h-3.5 w-3.5" />
+                            {unratedLeft > 0
+                              ? `Rate ${unratedLeft} Missing Class${unratedLeft > 1 ? "es" : ""} First`
+                              : tiedLeft > 0
+                                ? `Shortlist ${tiedLeft} Tied Class${tiedLeft > 1 ? "es" : ""} to Exact Top-3 First`
+                                : `Open Round 1 (${activeWingData.autoQualifiedCount})`}
+                          </button>
+                        );
+                      })()}
 
                       {(activeWingData.status === "ROUND1_OPEN" ||
                         activeWingData.status === "ROUND1_INSUFFICIENT") && (

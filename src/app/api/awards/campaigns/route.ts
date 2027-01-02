@@ -15,8 +15,10 @@ import {
   computeDisciplineSummary,
   computeRound1TieSlotsNeeded,
   evaluateParticipation,
+  isClassInTrack,
   isJuniorClass,
   isValidAwardTrack,
+  MAX_NOMINEES_PER_CLASS,
   parseFrozenSnapshotJson,
   parseStringArrayJson,
   resolveRound1CutoffTie,
@@ -347,6 +349,7 @@ export async function GET(request: Request) {
     auditLogs,
     sessionAttendance,
     sessionHolidays,
+    classShortlists,
   ] = await Promise.all([
     prisma.studentOfYearCampaign.findMany({
       where: { session: activeSession },
@@ -406,6 +409,11 @@ export async function GET(request: Request) {
           select: { date: true },
         })
       : Promise.resolve([]),
+    manageMode
+      ? prisma.disciplineClassShortlist.findMany({
+          where: { session: activeSession },
+        })
+      : Promise.resolve([]),
   ]);
 
   const cleanStudents = allActiveStudents.map((s) => ({
@@ -449,6 +457,15 @@ export async function GET(request: Request) {
     cleanStudents,
     sessionAttendance,
     sessionHolidays
+  );
+  const classShortlistByClass = new Map<string, string[]>(
+    classShortlists.map((cs) => [
+      cs.className,
+      parseStringArrayJson(cs.selectedStudentIdsJson),
+    ])
+  );
+  const classShortlistMetaRowByClass = new Map(
+    classShortlists.map((cs) => [cs.className, cs])
   );
 
   const activeCampaignByTrack = new Map<
@@ -653,6 +670,8 @@ export async function GET(request: Request) {
         excusedMonthsByStudent,
         attendancePctByStudent:
           attendancePctByStudent.size > 0 ? attendancePctByStudent : undefined,
+        classShortlistByClass:
+          classShortlistByClass.size > 0 ? classShortlistByClass : undefined,
       }
     );
     const autoQualifiedNominees = classTop3Groups.flatMap((g) =>
@@ -734,6 +753,19 @@ export async function GET(request: Request) {
 
     const classReadiness = classTop3Groups.map((g) => {
       const lockedMonths = officialMonthsByClass.get(g.className) || [];
+      const meta = g.tieShortlistMeta || null;
+      const savedRow = classShortlistMetaRowByClass.get(g.className);
+      const mapStu = (id: string) => {
+        const s = studentById.get(id);
+        const sum = summaryByStudent.get(id);
+        return {
+          studentId: id,
+          studentName: s?.studentName || "Student",
+          fatherName: s?.fatherName || "",
+          rollNumber: s?.rollNumber ?? 0,
+          disciplinePct: Number((sum?.precisePct ?? 0).toFixed(1)),
+        };
+      };
       return {
         className: g.className,
         totalStudents: g.totalStudents,
@@ -742,6 +774,18 @@ export async function GET(request: Request) {
         nomineeCount: g.top3.length,
         excludedRedFlagCount: g.excludedRedFlagCount ?? 0,
         excludedBelowFloorCount: g.excludedBelowFloorCount ?? 0,
+        needsTieShortlist: Boolean(g.needsTieShortlist),
+        tieShortlist: meta
+          ? {
+              lockedIn: meta.lockedInIds.map(mapStu),
+              tiedCandidates: meta.tiedCutoffIds.map(mapStu),
+              slotsNeeded: meta.slotsNeeded,
+              shortlistApplied: meta.shortlistApplied,
+              savedShortlistIds: meta.savedShortlistIds,
+              tiedScorePct: meta.tiedScorePct,
+              savedReason: savedRow?.reason || "",
+            }
+          : null,
         isLocked: lockedMonths.length > 0,
         lockedMonths,
       };
@@ -869,6 +913,199 @@ export async function POST(request: Request) {
         ? body.title.trim().slice(0, 80)
         : meta.defaultTitle;
 
+    // 0. SAVE OR CLEAR TIED-CLASS EXACT TOP-3 SHORTLIST (Admin only, while wing is DRAFT!)
+    if (action === "save_class_shortlist" || action === "clear_class_shortlist") {
+      const existingActive = await prisma.studentOfYearCampaign.findFirst({
+        where: { session: activeSession, track, isArchived: false },
+      });
+      if (existingActive && existingActive.status !== "DRAFT") {
+        return privateJson(
+          { error: "Cannot change class shortlists once voting has already started." },
+          { status: 409 }
+        );
+      }
+
+      const targetClass =
+        typeof body.className === "string" ? body.className.trim() : "";
+      if (!targetClass || !isClassInTrack(targetClass, track)) {
+        return privateJson(
+          { error: "Selected class does not belong to this voting wing." },
+          { status: 400 }
+        );
+      }
+
+      if (action === "clear_class_shortlist") {
+        await prisma.$transaction([
+          prisma.disciplineClassShortlist.deleteMany({
+            where: { session: activeSession, className: targetClass },
+          }),
+          prisma.awardCampaignAuditLog.create({
+            data: {
+              session: activeSession,
+              track,
+              action: "CLEAR_CLASS_SHORTLIST",
+              actorName: "School Admin",
+              actorRole: "admin",
+              reason: `Cleared Top-3 tie shortlist for Class ${targetClass}.`,
+              detailsJson: JSON.stringify({ className: targetClass }),
+            },
+          }),
+        ]);
+        return privateJson({ success: true });
+      }
+
+      const chosenRaw: string[] = Array.isArray(body.selectedStudentIds)
+        ? body.selectedStudentIds.filter(
+            (x: unknown): x is string => typeof x === "string" && x.trim().length > 0
+          )
+        : [];
+      const reason =
+        typeof body.reason === "string" && body.reason.trim().length >= 5
+          ? body.reason.trim().slice(0, 240)
+          : `Principal / Form Teacher verified Top-${MAX_NOMINEES_PER_CLASS} conduct shortlist for Class ${targetClass}.`;
+
+      const [
+        students,
+        ratings,
+        monthLocks,
+        exceptions,
+        sessionAttendance,
+        sessionHolidays,
+      ] = await Promise.all([
+        prisma.student.findMany({
+          where: { status: "Active", currentClass: targetClass },
+          orderBy: [{ rollNumber: "asc" }],
+          select: {
+            id: true,
+            referenceId: true,
+            studentName: true,
+            fatherName: true,
+            currentClass: true,
+            rollNumber: true,
+            photoData: true,
+            createdAt: true,
+          },
+        }),
+        prisma.studentDisciplineRating.findMany({
+          where: {
+            session: activeSession,
+            className: targetClass,
+            monthKey: { in: awardMonths(activeSession) },
+          },
+        }),
+        prisma.disciplineMonthLock.findMany({
+          where: { session: activeSession, className: targetClass },
+        }),
+        prisma.disciplineEligibilityException.findMany({
+          where: { session: activeSession },
+        }),
+        prisma.studentAttendance.findMany({
+          where: { session: activeSession, className: targetClass },
+          select: { studentId: true, date: true, status: true },
+        }),
+        prisma.schoolHoliday.findMany({
+          where: { session: activeSession },
+          select: { date: true },
+        }),
+      ]);
+
+      const officialMonthsByClass = new Map<string, string[]>();
+      for (const ml of monthLocks) {
+        if (ml.isOfficialMonth && ml.isLocked) {
+          const arr = officialMonthsByClass.get(ml.className) || [];
+          arr.push(ml.monthKey);
+          officialMonthsByClass.set(ml.className, arr);
+        }
+      }
+      const excusedMonthsByStudent = new Map<string, number>(
+        exceptions.map((e) => [e.studentId, e.excusedMonths])
+      );
+      const cleanStudents = students.map((s) => ({
+        ...s,
+        photoData:
+          s.photoData && !s.photoData.startsWith("data:") ? s.photoData : null,
+        admittedAt: s.createdAt,
+      }));
+      const attendancePctByStudent = buildStudentAttendancePctMap(
+        cleanStudents,
+        sessionAttendance,
+        sessionHolidays
+      );
+
+      const grp = computeClassTop3ByTrack(cleanStudents, ratings, track, {
+        session: activeSession,
+        officialMonthsByClass:
+          officialMonthsByClass.size > 0 ? officialMonthsByClass : undefined,
+        excusedMonthsByStudent,
+        attendancePctByStudent:
+          attendancePctByStudent.size > 0 ? attendancePctByStudent : undefined,
+      }).find((g) => g.className === targetClass);
+
+      if (!grp?.tieShortlistMeta) {
+        return privateJson(
+          { error: `Class ${targetClass} does not have >3 tied toppers requiring a shortlist.` },
+          { status: 400 }
+        );
+      }
+
+      const { tiedCutoffIds, slotsNeeded } = grp.tieShortlistMeta;
+      const tiedSet = new Set(tiedCutoffIds);
+      const uniqueChosen = Array.from(new Set(chosenRaw.map((x) => x.trim())));
+      if (uniqueChosen.length !== slotsNeeded) {
+        return privateJson(
+          {
+            error: `Select exactly ${slotsNeeded} student${slotsNeeded > 1 ? "s" : ""} from the tied toppers of Class ${targetClass}.`,
+          },
+          { status: 400 }
+        );
+      }
+      if (uniqueChosen.some((id) => !tiedSet.has(id))) {
+        return privateJson(
+          {
+            error: "Every shortlisted student MUST be one of the officially tied top-rated students (≥85%, Zero Red-Flag).",
+          },
+          { status: 400 }
+        );
+      }
+
+      await prisma.$transaction([
+        prisma.disciplineClassShortlist.upsert({
+          where: {
+            session_className: { session: activeSession, className: targetClass },
+          },
+          create: {
+            session: activeSession,
+            className: targetClass,
+            selectedStudentIdsJson: JSON.stringify(uniqueChosen),
+            reason,
+            approvedBy: "School Admin",
+          },
+          update: {
+            selectedStudentIdsJson: JSON.stringify(uniqueChosen),
+            reason,
+            approvedBy: "School Admin",
+          },
+        }),
+        prisma.awardCampaignAuditLog.create({
+          data: {
+            session: activeSession,
+            track,
+            action: "CLASS_TIE_SHORTLIST",
+            actorName: "School Admin",
+            actorRole: "admin",
+            reason,
+            detailsJson: JSON.stringify({
+              className: targetClass,
+              lockedInIds: grp.tieShortlistMeta.lockedInIds,
+              selectedStudentIds: uniqueChosen,
+            }),
+          },
+        }),
+      ]);
+
+      return privateJson({ success: true });
+    }
+
     // 1. OPEN ROUND 1 (Freezes nominees, discipline %, eligible voter count & scoring weights!)
     if (action === "open_round1") {
       const existingActive = await prisma.studentOfYearCampaign.findFirst({
@@ -892,6 +1129,7 @@ export async function POST(request: Request) {
         exceptions,
         sessionAttendance,
         sessionHolidays,
+        classShortlists,
       ] = await Promise.all([
         prisma.student.findMany({
           where: { status: "Active" },
@@ -925,6 +1163,9 @@ export async function POST(request: Request) {
           where: { session: activeSession },
           select: { date: true },
         }),
+        prisma.disciplineClassShortlist.findMany({
+          where: { session: activeSession },
+        }),
       ]);
 
       const officialMonthsByClass = new Map<string, string[]>();
@@ -950,6 +1191,12 @@ export async function POST(request: Request) {
         sessionAttendance,
         sessionHolidays
       );
+      const classShortlistByClass = new Map<string, string[]>(
+        classShortlists.map((cs) => [
+          cs.className,
+          parseStringArrayJson(cs.selectedStudentIdsJson),
+        ])
+      );
 
       const classGroups = computeClassTop3ByTrack(cleanStudents, ratings, track, {
         session: activeSession,
@@ -958,6 +1205,8 @@ export async function POST(request: Request) {
         excusedMonthsByStudent,
         attendancePctByStudent:
           attendancePctByStudent.size > 0 ? attendancePctByStudent : undefined,
+        classShortlistByClass:
+          classShortlistByClass.size > 0 ? classShortlistByClass : undefined,
       });
 
       const unratedClasses = classGroups.filter(
@@ -970,6 +1219,19 @@ export async function POST(request: Request) {
         return privateJson(
           {
             error: `Cannot open ${meta.label} voting yet — ${missingList} has zero discipline ratings. Rate every active class in this wing first so no class is unfairly excluded.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const tiedClasses = classGroups.filter((g) => g.needsTieShortlist);
+      if (tiedClasses.length > 0) {
+        const tiedList = tiedClasses
+          .map((c) => `Class ${c.className} (${c.top3.length} tied)`)
+          .join(", ");
+        return privateJson(
+          {
+            error: `Strict Max-3 per Class Rule: ${tiedList} still exceed 3 nominees due to tied scores. Use "Shortlist Exact Top-3" (or complete January ratings under the 20/20 cap) before opening voting.`,
           },
           { status: 400 }
         );

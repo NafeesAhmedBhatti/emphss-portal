@@ -9,6 +9,8 @@ import {
   computeDisciplineSummary,
   hasDisciplineRedFlag,
   isValidAwardTrack,
+  parseStringArrayJson,
+  validateClassRatingCaps,
   validateDisciplineEntry,
   type AwardTrack,
 } from "@/lib/discipline-awards";
@@ -302,6 +304,7 @@ export async function GET(request: Request) {
       recentAudits,
       sessionAttendance,
       sessionHolidays,
+      classShortlists,
     ] = await Promise.all([
       prisma.student.findMany({
         where: { status: "Active" },
@@ -348,6 +351,9 @@ export async function GET(request: Request) {
         where: { session: activeSession },
         select: { date: true },
       }),
+      prisma.disciplineClassShortlist.findMany({
+        where: { session: activeSession },
+      }),
     ]);
 
     const officialMonthsByClass = new Map<string, string[]>();
@@ -389,6 +395,12 @@ export async function GET(request: Request) {
       sessionAttendance,
       sessionHolidays
     );
+    const classShortlistByClass = new Map<string, string[]>(
+      classShortlists.map((cs) => [
+        cs.className,
+        parseStringArrayJson(cs.selectedStudentIdsJson),
+      ])
+    );
 
     const classGroups = computeClassTop3ByTrack(cleanStudents, ratings, track, {
       session: monthFilter === "ALL" ? activeSession : undefined,
@@ -397,6 +409,10 @@ export async function GET(request: Request) {
       excusedMonthsByStudent,
       attendancePctByStudent:
         attendancePctByStudent.size > 0 ? attendancePctByStudent : undefined,
+      classShortlistByClass:
+        monthFilter === "ALL" && classShortlistByClass.size > 0
+          ? classShortlistByClass
+          : undefined,
     }).map((grp) => {
       const classLockedCount = ratings.filter(
         (r) => r.className === grp.className && r.isLocked
@@ -894,6 +910,22 @@ export async function POST(request: Request) {
         { error: "No matching active students found for this class." },
         { status: 400 }
       );
+    }
+
+    // Strict Fairness Cap: Max 3 perfect 20/20 (Role Models) and Max 5 at 19/20 per class per month.
+    const existingScoresMap = new Map<string, number>();
+    for (const r of existingRows) {
+      if (validMap.has(r.studentId)) {
+        existingScoresMap.set(r.studentId, r.totalScore);
+      }
+    }
+    const incomingScoresMap = new Map<string, number>();
+    for (const v of validatedEntries) {
+      incomingScoresMap.set(v.studentId, v.totalScore);
+    }
+    const capCheck = validateClassRatingCaps(existingScoresMap, incomingScoresMap);
+    if (!capCheck.valid) {
+      return privateJson({ error: capCheck.error }, { status: 400 });
     }
 
     const txOps = [];

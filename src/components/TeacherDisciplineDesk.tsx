@@ -15,7 +15,12 @@ import {
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
 import { getCurrentIstMonth, getSessionMonths } from "@/lib/constants";
-import { RATING_GUIDELINES } from "@/lib/discipline-awards";
+import {
+  MAX_PERFECT_20_PER_CLASS,
+  MAX_SCORE_19_PER_CLASS,
+  RATING_GUIDELINES,
+  validateClassRatingCaps,
+} from "@/lib/discipline-awards";
 
 interface ClassStudentRow {
   id: string;
@@ -246,6 +251,52 @@ export function TeacherDisciplineDesk({
         dirty: true,
       };
 
+      // Instant client-side guardrail for strict Role-Model caps (Max 3 at 20/20, Max 5 at 19/20)
+      if (isDraftComplete(updated)) {
+        const nextTotal =
+          (updated.uniform || 0) +
+          (updated.behavior || 0) +
+          (updated.discipline || 0) +
+          (updated.regularity || 0);
+        const savedPrevTotal = stu?.rating?.totalScore;
+        if (nextTotal === 20 && savedPrevTotal !== 20) {
+          let other20 = 0;
+          for (const s of students) {
+            if (s.id === studentId) continue;
+            const d = prev[s.id];
+            if (isDraftComplete(d)) {
+              const t = (d.uniform || 0) + (d.behavior || 0) + (d.discipline || 0) + (d.regularity || 0);
+              if (t === 20) other20 += 1;
+            }
+          }
+          if (other20 >= MAX_PERFECT_20_PER_CLASS) {
+            setFeedback({
+              type: "err",
+              text: `Strict Cap: Max ${MAX_PERFECT_20_PER_CLASS} students per class can receive 20/20 (Role Model). Rate other strong students 19/20 or 18/20.`,
+            });
+            return prev;
+          }
+        }
+        if (nextTotal === 19 && savedPrevTotal !== 19) {
+          let other19 = 0;
+          for (const s of students) {
+            if (s.id === studentId) continue;
+            const d = prev[s.id];
+            if (isDraftComplete(d)) {
+              const t = (d.uniform || 0) + (d.behavior || 0) + (d.discipline || 0) + (d.regularity || 0);
+              if (t === 19) other19 += 1;
+            }
+          }
+          if (other19 >= MAX_SCORE_19_PER_CLASS) {
+            setFeedback({
+              type: "err",
+              text: `Strict Cap: Max ${MAX_SCORE_19_PER_CLASS} students per class can receive 19/20. Rate other strong students 18/20 or below.`,
+            });
+            return prev;
+          }
+        }
+      }
+
       if (!isDraftStarted(updated, hasAutoReg) && !hasAutoReg) {
         const copy = { ...prev };
         delete copy[studentId];
@@ -294,6 +345,27 @@ export function TeacherDisciplineDesk({
     return needsLowRemark(d) && (d?.note || "").trim().length < 10;
   });
 
+  const perfect20Count = completeStudents.filter((s) => {
+    const d = drafts[s.id];
+    return (
+      (d.uniform || 0) +
+        (d.behavior || 0) +
+        (d.discipline || 0) +
+        (d.regularity || 0) ===
+      20
+    );
+  }).length;
+  const score19Count = completeStudents.filter((s) => {
+    const d = drafts[s.id];
+    return (
+      (d.uniform || 0) +
+        (d.behavior || 0) +
+        (d.discipline || 0) +
+        (d.regularity || 0) ===
+      19
+    );
+  }).length;
+
   async function handleSaveAll() {
     if (incompleteStarted.length > 0) {
       setFeedback({
@@ -321,6 +393,24 @@ export function TeacherDisciplineDesk({
         type: "err",
         text: "This month is finalized. Enter a documented correction reason (at least 8 characters) to audit this change.",
       });
+      return;
+    }
+
+    const existingScores = new Map<string, number>();
+    for (const s of students) {
+      if (s.rating) existingScores.set(s.id, s.rating.totalScore);
+    }
+    const incomingScores = new Map<string, number>();
+    for (const s of completeStudents) {
+      const d = drafts[s.id];
+      incomingScores.set(
+        s.id,
+        (d.uniform || 0) + (d.behavior || 0) + (d.discipline || 0) + (d.regularity || 0)
+      );
+    }
+    const capRes = validateClassRatingCaps(existingScores, incomingScores);
+    if (!capRes.valid) {
+      setFeedback({ type: "err", text: capRes.error });
       return;
     }
 
@@ -512,6 +602,30 @@ export function TeacherDisciplineDesk({
               style={{ width: `${pctDone}%` }}
               className="h-full rounded-full bg-amber-400 transition-all duration-300"
             />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
+            <span
+              className={`rounded-full px-2 py-0.5 ${
+                perfect20Count > MAX_PERFECT_20_PER_CLASS
+                  ? "bg-rose-500/25 text-rose-200 ring-1 ring-rose-300/40"
+                  : perfect20Count === MAX_PERFECT_20_PER_CLASS
+                    ? "bg-amber-400/25 text-amber-200"
+                    : "bg-white/12 text-slate-200"
+              }`}
+            >
+              20/20 Role Models: {perfect20Count}/{MAX_PERFECT_20_PER_CLASS}
+            </span>
+            <span
+              className={`rounded-full px-2 py-0.5 ${
+                score19Count > MAX_SCORE_19_PER_CLASS
+                  ? "bg-rose-500/25 text-rose-200 ring-1 ring-rose-300/40"
+                  : score19Count === MAX_SCORE_19_PER_CLASS
+                    ? "bg-amber-400/25 text-amber-200"
+                    : "bg-white/12 text-slate-200"
+              }`}
+            >
+              19/20 Top Conduct: {score19Count}/{MAX_SCORE_19_PER_CLASS}
+            </span>
           </div>
         </div>
       </div>

@@ -46,6 +46,13 @@ export const MIN_NOMINEE_DISCIPLINE_PCT = 85;
 /** Zero Red-Flag rule: any rating <= 2 (Poor or Below Average) on any pillar in any official month disqualifies nomination. */
 export const RED_FLAG_MAX_SCORE = 2;
 
+/** Strict monthly rating distribution caps per class so genuine Role Models stand out cleanly. */
+export const MAX_PERFECT_20_PER_CLASS = 3;
+export const MAX_SCORE_19_PER_CLASS = 5;
+
+/** Strict maximum nominees advancing from any single class to Round 1 voting. */
+export const MAX_NOMINEES_PER_CLASS = 3;
+
 export function hasDisciplineRedFlag(rows: DisciplineRatingRow[]): boolean {
   return rows.some(
     (r) =>
@@ -54,6 +61,60 @@ export function hasDisciplineRedFlag(rows: DisciplineRatingRow[]): boolean {
       r.discipline <= RED_FLAG_MAX_SCORE ||
       r.regularity <= RED_FLAG_MAX_SCORE
   );
+}
+
+/**
+ * Validates that a monthly class rating save respects the strict Role-Model caps:
+ * - Max 3 students at 20/20 (Perfect 5,5,5,5) per class per month
+ * - Max 5 students at 19/20 per class per month
+ * Backward-safe for already-saved historical months: never blocks editing/rating unrelated students
+ * unless the save introduces a NEW student above the cap.
+ */
+export function validateClassRatingCaps(
+  existingScoresByStudent: Map<string, number>,
+  incomingScoresByStudent: Map<string, number>
+):
+  | { valid: true; perfect20Count: number; score19Count: number }
+  | { valid: false; error: string; perfect20Count: number; score19Count: number } {
+  const merged = new Map<string, number>(existingScoresByStudent);
+  for (const [sid, score] of incomingScoresByStudent.entries()) {
+    merged.set(sid, score);
+  }
+
+  let perfect20Count = 0;
+  let score19Count = 0;
+  for (const score of merged.values()) {
+    if (score === 20) perfect20Count += 1;
+    else if (score === 19) score19Count += 1;
+  }
+
+  let addingNew20 = false;
+  let addingNew19 = false;
+  for (const [sid, score] of incomingScoresByStudent.entries()) {
+    const prev = existingScoresByStudent.get(sid);
+    if (score === 20 && prev !== 20) addingNew20 = true;
+    if (score === 19 && prev !== 19) addingNew19 = true;
+  }
+
+  if (perfect20Count > MAX_PERFECT_20_PER_CLASS && addingNew20) {
+    return {
+      valid: false,
+      perfect20Count,
+      score19Count,
+      error: `Strict Cap: Maximum ${MAX_PERFECT_20_PER_CLASS} students per class can receive a perfect 20/20 (Role Model) in a month (currently ${perfect20Count}/${MAX_PERFECT_20_PER_CLASS}). Rate other strong students 19/20 or 18/20.`,
+    };
+  }
+
+  if (score19Count > MAX_SCORE_19_PER_CLASS && addingNew19) {
+    return {
+      valid: false,
+      perfect20Count,
+      score19Count,
+      error: `Strict Cap: Maximum ${MAX_SCORE_19_PER_CLASS} students per class can receive 19/20 in a month (currently ${score19Count}/${MAX_SCORE_19_PER_CLASS}). Rate other strong students 18/20 or below.`,
+    };
+  }
+
+  return { valid: true, perfect20Count, score19Count };
 }
 
 export function awardMonths(session: string) {
@@ -443,6 +504,15 @@ function toMonthKey(d: Date | string | null | undefined): string | null {
 
 const EPS = 1e-9;
 
+export interface ClassTieShortlistMeta {
+  lockedInIds: string[];
+  tiedCutoffIds: string[];
+  slotsNeeded: number;
+  shortlistApplied: boolean;
+  savedShortlistIds: string[];
+  tiedScorePct: number;
+}
+
 export interface EligibilityOptions {
   /** Official completed assessment calendar months per class (YYYY-MM). */
   officialMonthsByClass?: Map<string, string[]>;
@@ -450,6 +520,8 @@ export interface EligibilityOptions {
   excusedMonthsByStudent?: Map<string, number>;
   /** Optional real attendance percentage (0..100) per studentId for automatic fair tie-breaking (2027-28+). */
   attendancePctByStudent?: Map<string, number>;
+  /** Optional audited Admin/Principal tie-break shortlist per class (strictly choosing from tied cutoff candidates only!). */
+  classShortlistByClass?: Map<string, string[]>;
   session?: string;
 }
 
@@ -476,6 +548,8 @@ export function computeClassTop3ByTrack(
   officialMonthsCount: number;
   excludedRedFlagCount?: number;
   excludedBelowFloorCount?: number;
+  needsTieShortlist?: boolean;
+  tieShortlistMeta?: ClassTieShortlistMeta | null;
   top3: RankedDisciplineStudent[];
 }> {
   const activeClassByStudentId = new Map<string, string>();
@@ -532,6 +606,8 @@ export function computeClassTop3ByTrack(
     officialMonthsCount: number;
     excludedRedFlagCount?: number;
     excludedBelowFloorCount?: number;
+    needsTieShortlist?: boolean;
+    tieShortlistMeta?: ClassTieShortlistMeta | null;
     top3: RankedDisciplineStudent[];
   }> = [];
 
@@ -656,10 +732,10 @@ export function computeClassTop3ByTrack(
     const selected: typeof qualified = [];
     for (let i = 0; i < qualified.length; i++) {
       const item = qualified[i];
-      if (selected.length < 3) {
+      if (selected.length < MAX_NOMINEES_PER_CLASS) {
         selected.push(item);
       } else {
-        const third = selected[2];
+        const third = selected[MAX_NOMINEES_PER_CLASS - 1];
         const sameDisc =
           Math.abs(item.summary.precisePct - third.summary.precisePct) <= EPS;
         const sameMonths =
@@ -676,7 +752,69 @@ export function computeClassTop3ByTrack(
       }
     }
 
-    const top3: RankedDisciplineStudent[] = selected.map((item, idx) => ({
+    // Strict Max-3 per Class Tie Shortlist support:
+    // If >3 students tie across the #3 boundary, separate strictly-higher lockedIn students
+    // from tiedAtCutoff students, and apply any valid audited shortlist strictly choosing
+    // `slotsNeeded` students ONLY from `tiedAtCutoff`!
+    let finalSelected = selected;
+    let needsTieShortlist = false;
+    let tieShortlistMeta: ClassTieShortlistMeta | null = null;
+
+    if (selected.length > MAX_NOMINEES_PER_CLASS) {
+      const third = selected[MAX_NOMINEES_PER_CLASS - 1];
+      const isTiedWithThird = (item: (typeof selected)[number]) => {
+        const sameDisc =
+          Math.abs(item.summary.precisePct - third.summary.precisePct) <= EPS;
+        const sameMonths =
+          item.summary.monthsRated === third.summary.monthsRated;
+        const sameAtt =
+          item.attendancePct !== null && third.attendancePct !== null
+            ? Math.abs(item.attendancePct - third.attendancePct) <= EPS
+            : true;
+        return sameDisc && sameMonths && sameAtt;
+      };
+      const lockedIn = selected.filter((item) => !isTiedWithThird(item));
+      const tiedAtCutoff = selected.filter((item) => isTiedWithThird(item));
+      const slotsNeeded = Math.max(1, MAX_NOMINEES_PER_CLASS - lockedIn.length);
+      const tiedIdSet = new Set(tiedAtCutoff.map((x) => x.stu.id));
+
+      const rawSaved = options?.classShortlistByClass?.get(cls) || [];
+      const validSaved = Array.from(new Set(rawSaved)).filter((id) =>
+        tiedIdSet.has(id)
+      );
+
+      if (validSaved.length === slotsNeeded) {
+        const chosenMap = new Map(tiedAtCutoff.map((x) => [x.stu.id, x]));
+        const chosenItems = validSaved
+          .map((id) => chosenMap.get(id))
+          .filter((x): x is (typeof selected)[number] => Boolean(x));
+        finalSelected = [...lockedIn, ...chosenItems].slice(
+          0,
+          MAX_NOMINEES_PER_CLASS
+        );
+        needsTieShortlist = false;
+        tieShortlistMeta = {
+          lockedInIds: lockedIn.map((x) => x.stu.id),
+          tiedCutoffIds: tiedAtCutoff.map((x) => x.stu.id),
+          slotsNeeded,
+          shortlistApplied: true,
+          savedShortlistIds: validSaved,
+          tiedScorePct: Number(third.summary.precisePct.toFixed(1)),
+        };
+      } else {
+        needsTieShortlist = true;
+        tieShortlistMeta = {
+          lockedInIds: lockedIn.map((x) => x.stu.id),
+          tiedCutoffIds: tiedAtCutoff.map((x) => x.stu.id),
+          slotsNeeded,
+          shortlistApplied: false,
+          savedShortlistIds: [],
+          tiedScorePct: Number(third.summary.precisePct.toFixed(1)),
+        };
+      }
+    }
+
+    const top3: RankedDisciplineStudent[] = finalSelected.map((item, idx) => ({
       studentId: item.stu.id,
       referenceId: item.stu.referenceId,
       studentName: item.stu.studentName,
@@ -709,6 +847,8 @@ export function computeClassTop3ByTrack(
       officialMonthsCount: officialMonths.length,
       excludedRedFlagCount,
       excludedBelowFloorCount,
+      needsTieShortlist,
+      tieShortlistMeta,
       top3,
     });
   }

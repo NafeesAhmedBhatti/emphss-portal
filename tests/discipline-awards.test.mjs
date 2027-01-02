@@ -12,9 +12,13 @@ import {
   getWingForClass,
   hasDisciplineRedFlag,
   isClassInTrack,
+  MAX_NOMINEES_PER_CLASS,
+  MAX_PERFECT_20_PER_CLASS,
+  MAX_SCORE_19_PER_CLASS,
   MIN_NOMINEE_DISCIPLINE_PCT,
   resolveRound1CutoffTie,
   scoreAndRankRound,
+  validateClassRatingCaps,
   validateDisciplineEntry,
 } from "../src/lib/discipline-awards.ts";
 import { buildStudentAttendancePctMap } from "../src/lib/attendance.ts";
@@ -579,4 +583,95 @@ test("automatic real Attendance % tie-breaker breaks exact conduct ties fairly (
  assert.ok(group);
  // Exact 3 nominees: s1 (100%), s3 (100%), s2 (75%) — s4 (50%) cleanly broken out!
  assert.deepEqual(group.top3.map((t) => t.studentId), ["s1", "s3", "s2"]);
+});
+
+test("enforces strict Role-Model caps (Max 3 at 20/20, Max 5 at 19/20) while remaining safe on legacy months", () => {
+ assert.equal(MAX_PERFECT_20_PER_CLASS, 3);
+ assert.equal(MAX_SCORE_19_PER_CLASS, 5);
+ assert.equal(MAX_NOMINEES_PER_CLASS, 3);
+
+ // Fresh month: 3 at 20/20 passes, 4th at 20/20 rejected
+ const ok3 = validateClassRatingCaps(
+  new Map(),
+  new Map([["s1", 20], ["s2", 20], ["s3", 20], ["s4", 19]])
+ );
+ assert.equal(ok3.valid, true);
+
+ const bad4 = validateClassRatingCaps(
+  new Map(),
+  new Map([["s1", 20], ["s2", 20], ["s3", 20], ["s4", 20]])
+ );
+ assert.equal(bad4.valid, false);
+
+ // Fresh month: 6th at 19/20 rejected
+ const bad6At19 = validateClassRatingCaps(
+  new Map(),
+  new Map([["s1", 19], ["s2", 19], ["s3", 19], ["s4", 19], ["s5", 19], ["s6", 19]])
+ );
+ assert.equal(bad6At19.valid, false);
+
+ // Legacy month with 5 existing 20/20s: adding a pending student at 18/20 is allowed, but adding a 6th 20/20 is blocked!
+ const legacyExisting = new Map([["a", 20], ["b", 20], ["c", 20], ["d", 20], ["e", 20]]);
+ assert.equal(validateClassRatingCaps(legacyExisting, new Map([["f", 18]])).valid, true);
+ assert.equal(validateClassRatingCaps(legacyExisting, new Map([["f", 20]])).valid, false);
+});
+
+test("strict Max-3 per class tie shortlist narrows >3 tied toppers to exact 3 and ignores invalid/non-tied IDs", () => {
+ const students = Array.from({ length: 6 }, (_, i) => ({
+  id: `s${i + 1}`,
+  studentName: `Student ${i + 1}`,
+  currentClass: "4th",
+  admittedAt: "2026-04-01T00:00:00Z",
+ }));
+ const ratings = [
+  // s1 = 100% (locked in), s2..s6 = 95% (5-way tie for 2 remaining spots!)
+  { studentId: "s1", className: "4th", monthKey: "2026-12", uniform: 5, behavior: 5, discipline: 5, regularity: 5, totalScore: 20 },
+  ...students.slice(1).map((s) => ({
+   studentId: s.id,
+   className: "4th",
+   monthKey: "2026-12",
+   uniform: 5,
+   behavior: 5,
+   discipline: 5,
+   regularity: 4,
+   totalScore: 19,
+  })),
+ ];
+
+ // Without shortlist -> flagged as needing tie shortlist (slotsNeeded = 2)
+ const rawGrp = computeClassTop3ByTrack(students, ratings, "MIDDLE_4_10", {
+  session: "2026-27",
+  officialMonthsByClass: new Map([["4th", ["2026-12"]]]),
+ }).find((g) => g.className === "4th");
+ assert.ok(rawGrp);
+ assert.equal(rawGrp.needsTieShortlist, true);
+ assert.equal(rawGrp.top3.length, 6);
+ assert.deepEqual(rawGrp.tieShortlistMeta?.lockedInIds, ["s1"]);
+ assert.equal(rawGrp.tieShortlistMeta?.slotsNeeded, 2);
+
+ // Invalid shortlist (includes non-tied s1 or wrong count) -> ignored safely
+ const invalidGrp = computeClassTop3ByTrack(students, ratings, "MIDDLE_4_10", {
+  session: "2026-27",
+  officialMonthsByClass: new Map([["4th", ["2026-12"]]]),
+  classShortlistByClass: new Map([["4th", ["s1", "s2"]]]),
+ }).find((g) => g.className === "4th");
+ assert.equal(invalidGrp?.needsTieShortlist, true);
+
+ // Valid shortlist [s3, s5] -> narrows cleanly to exact 3 [s1, s3, s5]!
+ const resolvedGrp = computeClassTop3ByTrack(students, ratings, "MIDDLE_4_10", {
+  session: "2026-27",
+  officialMonthsByClass: new Map([["4th", ["2026-12"]]]),
+  classShortlistByClass: new Map([["4th", ["s3", "s5"]]]),
+ }).find((g) => g.className === "4th");
+ assert.ok(resolvedGrp);
+ assert.equal(resolvedGrp.needsTieShortlist, false);
+ assert.equal(resolvedGrp.tieShortlistMeta?.shortlistApplied, true);
+ assert.deepEqual(resolvedGrp.top3.map((t) => t.studentId), ["s1", "s3", "s5"]);
+
+ // Server routes enforce both cap validation and max-3 tie-shortlist gate
+ const discRoute = fs.readFileSync(path.join(process.cwd(), "src/app/api/discipline/route.ts"), "utf8");
+ const campRoute = fs.readFileSync(path.join(process.cwd(), "src/app/api/awards/campaigns/route.ts"), "utf8");
+ assert.match(discRoute, /validateClassRatingCaps\(/);
+ assert.match(campRoute, /g\.needsTieShortlist/);
+ assert.match(campRoute, /save_class_shortlist/);
 });
