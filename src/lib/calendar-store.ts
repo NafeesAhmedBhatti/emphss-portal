@@ -2,9 +2,9 @@ import { planningCalendar, storedCalendarError, type Schedule } from "./academic
 import { initialCalendar } from "./calendar-defaults";
 import { fetchR2Object, putPrivateJson } from "./r2-storage";
 
-// Versioned CCE schema key ("cce6-") for April–March session with evenly spaced F1–F6 (May, Aug, Sep, Oct, Nov, Jan),
-// locked Board Pre-Board (6–16 Dec) & Practicals (20–24 Dec), full Feb revision, & March Final SA (1–13 Mar).
-const keyFor = (year: number) => "private/academic-calendar-cce6-" + year + ".json";
+// Versioned CCE schema key ("cce7-") for April–March session with clean Mon–Sat F1–F6 (May, Aug, Sep, Oct, Nov, Jan),
+// locked Board Pre-Board (6–16 Dec) & Practicals (20–24 Dec), full Feb revision, & March Final SA (1-click movable to Feb).
+const keyFor = (year: number) => "private/academic-calendar-cce7-" + year + ".json";
 
 export async function readCalendar(year = 2027) {
   const key = keyFor(year);

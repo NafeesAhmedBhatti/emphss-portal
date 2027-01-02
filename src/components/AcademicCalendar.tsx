@@ -31,10 +31,12 @@ import {
 import {
   calendarBounds,
   dateLabel,
+  dateWithDay,
   todayIST,
   offset,
   calendarError,
   proposeSchedule,
+  rescheduleExamFromStart,
   isBoardOnlyExam,
   preBoardDayInfo,
   type ActivityKind,
@@ -417,7 +419,7 @@ function ExamList({ data }: { data: Schedule }) {
               )}
             </div>
             <span>{range(e.days[0], e.days[e.days.length - 1])}</span>
-            <span>Result · {dateLabel(e.result)}</span>
+            <span>Result · {dateWithDay(e.result)}</span>
             <b>{boardOnly ? "Board Prep" : `${e.marks} marks`}</b>
           </div>
         );
@@ -890,14 +892,14 @@ export default function AcademicCalendar({
             <h2 id="review-title">Review exam changes</h2>
             <p>
               Nothing has been saved yet. <strong>Pre-Board (10th–12th)</strong>{" "}
-              and <strong>Final SA (1 Mar)</strong> stay strictly locked; only
-              affected Formative Assessments (F1–F6) and reopening dates shift
-              gently.
+              and <strong>Final SA</strong> stay locked to their scheduled dates;
+              only affected Formative Assessments (F1–F6) and reopening dates
+              shift gently.
             </p>
             {proposal.shortened && (
               <p className="academic-review-note">
                 The full vacation shift would conflict with later dates. This
-                plan uses a smaller shift to keep SA fixed on 1 March.
+                plan uses a smaller shift to protect later exams.
               </p>
             )}
             {proposal.data.exams.map((exam, i) => {
@@ -1009,7 +1011,7 @@ export default function AcademicCalendar({
               </div>
 
               <div className="academic-selection" aria-live="polite">
-                <b>{dateLabel(day)}</b>
+                <b>{dateWithDay(day)}</b>
                 <span>
                   {[
                     ...(closedSunday ? ["Sunday"] : []),
@@ -1314,7 +1316,97 @@ export default function AcademicCalendar({
                       </small>
                     </summary>
                     {showEditor ? (
-                      <div className="academic-fields">
+                      <div className="space-y-3">
+                        <div className="rounded-xl border border-amber-200 bg-amber-50/75 p-2.5 space-y-2">
+                          <div className="flex flex-wrap items-end justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[11px] font-extrabold text-[#0F2942]">
+                                Smart Auto-Reschedule (Zero Clashes)
+                              </p>
+                              <p className="text-[10px] text-slate-600">
+                                {e.name === "SA"
+                                  ? "Pick any February or March start date — auto-fills all 10 SA papers, Result, Admit Card & Report Card skipping Sundays/holidays."
+                                  : `Pick a new start date for ${e.name} — auto-fills all papers, Result & shifts colliding exams without clashes.`}
+                              </p>
+                            </div>
+                            <div className="w-full sm:w-44">
+                              <DateField
+                                year={year}
+                                label={`Move ${e.name} Start Date`}
+                                value={e.days[0]}
+                                change={(v) => {
+                                  const base = draft ?? saved.data;
+                                  const res = rescheduleExamFromStart(
+                                    base,
+                                    i,
+                                    v,
+                                    year
+                                  );
+                                  if (res.ok) {
+                                    setDraft(res.data);
+                                    setMessage(
+                                      `Auto-rescheduled cleanly: ${res.summary.join(" · ")}. Click Save to apply.`
+                                    );
+                                  } else {
+                                    setMessage(res.error);
+                                  }
+                                }}
+                              />
+                            </div>
+                          </div>
+                          {e.name === "SA" && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const base = draft ?? saved.data;
+                                  const res = rescheduleExamFromStart(
+                                    base,
+                                    i,
+                                    `${year + 1}-02-14`,
+                                    year
+                                  );
+                                  if (res.ok) {
+                                    setDraft(res.data);
+                                    setMessage(
+                                      `Moved SA to February (clash-free): ${res.summary.join(" · ")}. Click Save to apply.`
+                                    );
+                                  } else {
+                                    setMessage(res.error);
+                                  }
+                                }}
+                                className="rounded-lg bg-[#0F2942] px-2.5 py-1 text-[10.5px] font-extrabold text-amber-300 hover:bg-[#163B5E]"
+                              >
+                                Move SA to Feb ({year + 1})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const base = draft ?? saved.data;
+                                  const res = rescheduleExamFromStart(
+                                    base,
+                                    i,
+                                    `${year + 1}-03-01`,
+                                    year
+                                  );
+                                  if (res.ok) {
+                                    setDraft(res.data);
+                                    setMessage(
+                                      `Moved SA to March (clash-free): ${res.summary.join(" · ")}. Click Save to apply.`
+                                    );
+                                  } else {
+                                    setMessage(res.error);
+                                  }
+                                }}
+                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[10.5px] font-extrabold text-[#0F2942] hover:bg-slate-100"
+                              >
+                                Reset SA to 1 March
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="academic-fields">
                         {e.days.map((d, j) => {
                           const pb = boardOnly ? preBoardDayInfo(j) : null;
                           const fieldLabel = pb
@@ -1361,6 +1453,7 @@ export default function AcademicCalendar({
                           </label>
                         )}
                       </div>
+                      </div>
                     ) : (
                       <div className="academic-papers">
                         {e.days.map((d, j) => {
@@ -1374,7 +1467,7 @@ export default function AcademicCalendar({
                                 setTab("Month");
                               }}
                             >
-                              {dateLabel(d)}
+                              {dateWithDay(d)}
                               {pb && (
                                 <em className="ml-1 not-italic font-bold text-rose-800">
                                   ({pb.shortBadge})

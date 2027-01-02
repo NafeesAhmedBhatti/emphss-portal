@@ -2,6 +2,7 @@ import {
   calendarBounds,
   clearDaysBetween,
   dateLabel,
+  dateWithDay,
   isBoardOnlyExam,
   offset,
   preBoardDayInfo,
@@ -61,7 +62,7 @@ export const monthName = (date: Date) =>
 export const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
 export const formatDateRange = (from: string, to: string) =>
-  dateLabel(from) + (from === to ? "" : " – " + dateLabel(to));
+  dateWithDay(from) + (from === to ? "" : " – " + dateWithDay(to));
 
 export function monthDays(first: Date) {
   const count = new Date(

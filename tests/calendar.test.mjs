@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   planningCalendar,
   proposeSchedule,
+  rescheduleExamFromStart,
   calendarError,
   storedCalendarError,
   isCalendarPrincipal,
@@ -14,6 +15,7 @@ import {
   isBoardOnlyExam,
   preBoardDayInfo,
   buildStudentImportantDates,
+  dateWithDay,
 } from "../src/lib/academic-calendar.ts";
 import { initialCalendar } from "../src/lib/calendar-defaults.ts";
 
@@ -123,8 +125,8 @@ test("closure checks work in both directions for every paper, result, and single
 
 test("Saturday is open, Sunday closed, invalid dates, repeats and annual marks total enforced", () => {
   const data = structuredClone(initialCalendar);
-  const first = data.exams[0]; // F1 (21-27 May)
-  first.days[0] = "2027-05-15"; // Saturday (before Eid-ul-Azha buffer 16-19 May)
+  const first = data.exams[0]; // F1 (Mon 10 May – Sat 15 May)
+  first.days[0] = "2027-05-01"; // Saturday
   assert.equal(calendarError(data), null);
   first.days[0] = "2027-05-09"; // Sunday
   assert.match(calendarError(data), /Sunday/);
@@ -132,7 +134,7 @@ test("Saturday is open, Sunday closed, invalid dates, repeats and annual marks t
   assert.match(calendarError(data), /sequence/);
   first.days[0] = "2027-04-32";
   assert.ok(calendarError(data));
-  first.days[0] = "2027-05-21";
+  first.days[0] = "2027-05-10";
   first.marks = 6;
   assert.match(calendarError(data), /total 100/);
 });
@@ -156,13 +158,22 @@ test("principal helper matches exact Principal designation", () => {
   }
 });
 
-test("exact inter-exam gaps, unchanged Dec Pre-Board & Practicals, Final SA fixed on 1 March", () => {
+test("exact Mon-Sat FA schedules, inter-exam gaps, unchanged Dec Pre-Board & Practicals, and flexible Feb/Mar SA", () => {
+  // Every FA exam (F1–F6) runs cleanly Monday to Saturday with zero weekend split!
+  const faExams = initialCalendar.exams.filter((e) => /^F[1-6]$/.test(e.name));
+  assert.equal(faExams.length, 6);
+  for (const fa of faExams) {
+    assert.equal(new Date(fa.days[0]).getUTCDay(), 1, `${fa.name} must start on Monday`);
+    assert.equal(new Date(fa.days.at(-1)).getUTCDay(), 6, `${fa.name} must finish on Saturday`);
+  }
+  assert.equal(dateWithDay("2027-05-10"), "Mon 10 May");
+
   const nonBoard = initialCalendar.exams.filter((e) => !isBoardOnlyExam(e.name));
   const gaps = nonBoard
     .slice(1)
     .map((e, i) => clearDaysBetween(nonBoard[i].days.at(-1), e.days[0]));
-  // Exact verified gaps: F1->F2 (70 incl. summer), F2->F3 (28), F3->F4 (27), F4->F5 (32), F5->F6 (50 incl. winter), F6->SA (38 full Feb revision)
-  assert.deepEqual(gaps, [70, 28, 27, 32, 50, 38]);
+  // Exact verified gaps: F1->F2 (78 incl. summer), F2->F3 (29), F3->F4 (29), F4->F5 (36), F5->F6 (50 incl. winter), F6->SA (38 full Feb revision)
+  assert.deepEqual(gaps, [78, 29, 29, 36, 50, 38]);
 
   // Board Pre-Board 100% UNCHANGED (6–16 Dec 2027, Result 18 Dec)
   const preBoard = initialCalendar.exams.find((e) => e.name === "Pre-Board");
@@ -194,29 +205,50 @@ test("exact inter-exam gaps, unchanged Dec Pre-Board & Practicals, Final SA fixe
     }
   }
 
-  // Moving SA off 1 March is rejected
-  const movedSa = structuredClone(initialCalendar);
-  const sa = movedSa.exams.find((e) => e.name === "SA");
-  sa.days = [
-    "2028-03-02",
-    "2028-03-03",
-    "2028-03-04",
-    "2028-03-06",
-    "2028-03-07",
-    "2028-03-08",
-    "2028-03-09",
-    "2028-03-10",
-    "2028-03-13",
-    "2028-03-14",
-  ];
-  sa.result = "2028-03-21";
-  assert.match(calendarError(movedSa), /1 March/);
+  // Moving SA into January is rejected, while February & March are both supported!
+  const earlySa = structuredClone(initialCalendar);
+  const sa = earlySa.exams.find((e) => e.name === "SA");
+  sa.days[0] = "2028-01-31";
+  assert.match(calendarError(earlySa), /February or March/);
 
   // Compact 13-day FA gap rejected on edit, 14-day accepted (F3 -> F4)
   const tightFa = structuredClone(initialCalendar);
   tightFa.exams[3].days[0] = offset(tightFa.exams[2].days.at(-1), 14); // 13 clear days
   assert.equal(storedCalendarError(tightFa), null);
   assert.match(calendarError(tightFa), /14 full days/);
+});
+
+test("rescheduleExamFromStart moves SA to February clash-free and auto-syncs Admit Card, Report Card & F6", () => {
+  const saIdx = initialCalendar.exams.findIndex((e) => e.name === "SA");
+  const movedFeb = rescheduleExamFromStart(initialCalendar, saIdx, "2028-02-14", 2027);
+  assert.equal(movedFeb.ok, true);
+  if (!movedFeb.ok) return;
+
+  assert.equal(calendarError(movedFeb.data, 2027), null);
+  const newSa = movedFeb.data.exams[saIdx];
+  assert.equal(newSa.days[0], "2028-02-14");
+  assert.equal(newSa.days.length, 10);
+  // Automatically skips Sunday 20 Feb, Maha Shivratri 23 Feb, Jumat-ul-Vida 25 Feb, Eid-ul-Fitr & buffers 26–28 Feb!
+  for (const blocked of ["2028-02-20", "2028-02-23", "2028-02-25", "2028-02-26", "2028-02-27", "2028-02-28"]) {
+    assert.equal(newSa.days.includes(blocked), false, `SA must skip ${blocked}`);
+  }
+  const admit = movedFeb.data.activities?.find((a) => /admit card/i.test(a.title));
+  const report = movedFeb.data.activities?.find((a) => /report card/i.test(a.title));
+  assert.ok(admit && admit.from < newSa.days[0], "SA Admit Card must auto-shift before new SA start");
+  assert.ok(report && report.from > newSa.result, "Annual Report Card must auto-shift after new SA result");
+  // Pre-Board stays 100% untouched!
+  assert.deepEqual(
+    movedFeb.data.exams.find((e) => e.name === "Pre-Board"),
+    initialCalendar.exams.find((e) => e.name === "Pre-Board")
+  );
+
+  // Moving SA back to 1 March cleanly restores March schedule!
+  const backToMar = rescheduleExamFromStart(movedFeb.data, saIdx, "2028-03-01", 2027);
+  assert.equal(backToMar.ok, true);
+  if (backToMar.ok) {
+    assert.equal(backToMar.data.exams[saIdx].days[0], "2028-03-01");
+    assert.equal(calendarError(backToMar.data, 2027), null);
+  }
 });
 
 test("shifting Summer Vacation (e.g. 10 Jun) NEVER moves Pre-Board or March Final SA; only gently shifts affected FA", () => {
