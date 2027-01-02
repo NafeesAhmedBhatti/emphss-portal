@@ -16,6 +16,7 @@ import {
   Lock,
   Play,
   PlusCircle,
+  RefreshCw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -99,6 +100,15 @@ interface CampaignTrackData {
     monthsRated: number;
     requiredMonths: number;
   }>;
+  classReadiness?: Array<{
+    className: string;
+    totalStudents: number;
+    ratedStudents: number;
+    pendingStudents: number;
+    nomineeCount: number;
+    isLocked: boolean;
+    lockedMonths: string[];
+  }>;
   classesWithRatings: number;
   totalClassesInTrack: number;
   round1NomineeCount: number;
@@ -110,6 +120,7 @@ interface CampaignTrackData {
   round2Participation: ParticipationReport;
   round2Tally: ScoreTallyRow[];
   unresolvedTie: boolean;
+  tieSlotsNeeded?: number;
   tiedStudents: AdminStudentCard[];
   tieResolutionNote: string;
   winner: AdminStudentCard | null;
@@ -295,7 +306,7 @@ export function AdminAwardsCenterClient({
   const [archiveReason, setArchiveReason] = useState("");
   const [showHistoryBox, setShowHistoryBox] = useState(false);
   const [publishConsent, setPublishConsent] = useState(false);
-  const [tieSelectedId, setTieSelectedId] = useState("");
+  const [tieSelectedIds, setTieSelectedIds] = useState<string[]>([]);
   const [tieNote, setTieNote] = useState("");
 
   // Leaderboard & Class Completion state
@@ -346,12 +357,10 @@ export function AdminAwardsCenterClient({
   }, [lbMonth, lbTrack]);
 
   useEffect(() => {
-    const timer = setTimeout(loadCampaigns, 0);
-    return () => clearTimeout(timer);
-  }, [loadCampaigns]);
-
-  useEffect(() => {
-    if (activeTab === "leaderboard") {
+    if (activeTab === "voting") {
+      const timer = setTimeout(loadCampaigns, 0);
+      return () => clearTimeout(timer);
+    } else if (activeTab === "leaderboard") {
       const timer = setTimeout(loadLeaderboard, 0);
       return () => clearTimeout(timer);
     } else if (activeTab === "quiz" && quizLeaders.length === 0) {
@@ -367,7 +376,7 @@ export function AdminAwardsCenterClient({
         .finally(() => { clearTimeout(timer); setQuizLoading(false); });
       return () => clearTimeout(timer);
     }
-  }, [activeTab, loadLeaderboard, quizLeaders.length]);
+  }, [activeTab, loadCampaigns, loadLeaderboard, quizLeaders.length]);
 
   async function runAction(
     track: AwardTrack,
@@ -420,7 +429,7 @@ export function AdminAwardsCenterClient({
       setArchiveReason("");
       setShowArchiveBox(false);
       setPublishConsent(false);
-      setTieSelectedId("");
+      setTieSelectedIds([]);
       setTieNote("");
       setFeedback({ type: "ok", text: labels[action] || "Updated!" });
       await loadCampaigns();
@@ -601,6 +610,7 @@ export function AdminAwardsCenterClient({
                       setShowArchiveBox(false);
                       setShowHistoryBox(false);
                       setPublishConsent(false);
+                      setTieSelectedIds([]);
                     }}
                     className={`flex flex-col items-start rounded-2xl border px-2.5 py-2 text-left transition sm:px-3.5 sm:py-2.5 ${
                       active
@@ -657,17 +667,28 @@ export function AdminAwardsCenterClient({
                       {activeWingData.description}
                     </p>
                   </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                      (STATUS_META[activeWingData.status] || STATUS_META.DRAFT)
-                        .pill
-                    }`}
-                  >
-                    {
-                      (STATUS_META[activeWingData.status] || STATUS_META.DRAFT)
-                        .label
-                    }
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void loadCampaigns()}
+                      title="Refresh live nominee counts"
+                      aria-label="Refresh live nominee counts"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-[#0F2942]"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                    </button>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                        (STATUS_META[activeWingData.status] || STATUS_META.DRAFT)
+                          .pill
+                      }`}
+                    >
+                      {
+                        (STATUS_META[activeWingData.status] || STATUS_META.DRAFT)
+                          .label
+                      }
+                    </span>
+                  </div>
                 </div>
 
                 {/* Compact 4-Stat Strip */}
@@ -754,45 +775,179 @@ export function AdminAwardsCenterClient({
                   </div>
                 )}
 
-                {/* Preview Eligible Nominees Toggle (Before Opening Round 1) */}
-                {activeWingData.status === "DRAFT" &&
-                  activeWingData.autoQualifiedCount > 0 && (
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => setShowPreviewNominees((v) => !v)}
-                        className="text-[11px] font-extrabold text-[#0F2942] underline"
-                      >
-                        {showPreviewNominees
-                          ? "Hide eligible nominees preview"
-                          : `Preview ${activeWingData.autoQualifiedCount} eligible Class Top-3 nominees →`}
-                      </button>
-                      {showPreviewNominees && (
-                        <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
-                          {activeWingData.autoQualifiedPreview.map((n) => (
-                            <div
-                              key={n.studentId}
-                              className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 text-[11px]"
-                            >
-                              <div className="min-w-0">
-                                <p className="truncate font-extrabold text-[#0F2942]">
-                                  {n.studentName}
-                                </p>
-                                <p className="text-[10px] text-slate-500">
-                                  Class {n.currentClass} • {n.monthsRated}m rated
-                                </p>
-                              </div>
-                              <div className="shrink-0 text-right font-bold">
-                                <span className="text-emerald-700">
-                                  Disc {n.disciplinePct.toFixed(1)}%
-                                </span>
-                              </div>
+                {/* Pre-Flight Class Readiness Check + Class-Wise Eligible Nominees Preview (Before Opening Round 1) */}
+                {activeWingData.status === "DRAFT" && (() => {
+                  const readiness = activeWingData.classReadiness || [];
+                  const unratedClasses = readiness.filter(
+                    (c) => c.totalStudents > 0 && c.ratedStudents === 0
+                  );
+                  const partialOrUnlocked = readiness.filter(
+                    (c) =>
+                      c.ratedStudents > 0 &&
+                      (c.pendingStudents > 0 || !c.isLocked)
+                  );
+                  const byClass = new Map<
+                    string,
+                    typeof activeWingData.autoQualifiedPreview
+                  >();
+                  for (const n of activeWingData.autoQualifiedPreview) {
+                    const arr = byClass.get(n.currentClass) || [];
+                    arr.push(n);
+                    byClass.set(n.currentClass, arr);
+                  }
+                  const orderedClassKeys =
+                    readiness.length > 0
+                      ? readiness.map((r) => r.className)
+                      : Array.from(byClass.keys());
+
+                  return (
+                    <div className="space-y-2">
+                      {unratedClasses.length > 0 ? (
+                        <div className="rounded-xl border border-rose-200 bg-rose-50/90 p-2.5 text-[11px] text-rose-950 space-y-1.5">
+                          <div className="flex items-start gap-2">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                            <div className="min-w-0 flex-1">
+                              <p className="font-extrabold">
+                                Voting blocked — {unratedClasses.length} active class{unratedClasses.length > 1 ? "es have" : " has"} 0 ratings
+                              </p>
+                              <p className="text-[10.5px] text-rose-800">
+                                Rate every active class first so no student is unfairly excluded from voting:
+                              </p>
                             </div>
-                          ))}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 pl-6">
+                            {unratedClasses.map((uc) => (
+                              <button
+                                key={uc.className}
+                                type="button"
+                                onClick={() => {
+                                  setAdminRateClass(uc.className);
+                                  setActiveTab("rate");
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-[10.5px] font-extrabold text-white hover:bg-rose-700"
+                              >
+                                <span>
+                                  Rate Class {uc.className} (0/{uc.totalStudents})
+                                </span>
+                                <ChevronRight className="h-3 w-3" />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : partialOrUnlocked.length > 0 ? (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-[11px] text-amber-950 space-y-1.5">
+                          <p className="font-extrabold">
+                            Heads-up before opening: {partialOrUnlocked.length} class{partialOrUnlocked.length > 1 ? "es have" : " has"} pending students or unlocked drafts
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {partialOrUnlocked.map((pc) => (
+                              <button
+                                key={pc.className}
+                                type="button"
+                                onClick={() => {
+                                  setAdminRateClass(pc.className);
+                                  setActiveTab("rate");
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-extrabold text-amber-900 hover:bg-amber-100"
+                              >
+                                <span>
+                                  {pc.className}: {pc.ratedStudents}/{pc.totalStudents}
+                                  {!pc.isLocked ? " • Unlocked" : ""}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : readiness.length > 0 ? (
+                        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] font-extrabold text-emerald-900">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                          <span>
+                            All {readiness.length}/{readiness.length} classes 100% rated &amp; locked — exact {activeWingData.autoQualifiedCount} eligible nominees ready.
+                          </span>
+                        </div>
+                      ) : null}
+
+                      {activeWingData.autoQualifiedCount > 0 && (
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => setShowPreviewNominees((v) => !v)}
+                            className="text-[11px] font-extrabold text-[#0F2942] underline"
+                          >
+                            {showPreviewNominees
+                              ? `Hide eligible nominees (${activeWingData.autoQualifiedCount} across ${activeWingData.classesWithRatings}/${activeWingData.totalClassesInTrack} classes)`
+                              : `Preview all ${activeWingData.autoQualifiedCount} eligible Class Top-3 nominees (${activeWingData.classesWithRatings}/${activeWingData.totalClassesInTrack} classes) →`}
+                          </button>
+                          {showPreviewNominees && (
+                            <div className="mt-2 max-h-[420px] space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                              {orderedClassKeys.map((cls) => {
+                                const list = byClass.get(cls) || [];
+                                const rInfo = readiness.find((r) => r.className === cls);
+                                return (
+                                  <div
+                                    key={cls}
+                                    className="overflow-hidden rounded-xl border border-slate-200/90 bg-white"
+                                  >
+                                    <div className="flex items-center justify-between gap-2 bg-slate-100/80 px-2.5 py-1.5 text-[10.5px]">
+                                      <span className="font-extrabold text-[#0F2942]">
+                                        Class {cls}
+                                      </span>
+                                      <div className="flex items-center gap-1.5">
+                                        {rInfo && (
+                                          <span
+                                            className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
+                                              rInfo.ratedStudents === 0
+                                                ? "bg-rose-100 text-rose-700"
+                                                : rInfo.pendingStudents > 0 || !rInfo.isLocked
+                                                  ? "bg-amber-100 text-amber-900"
+                                                  : "bg-emerald-100 text-emerald-800"
+                                            }`}
+                                          >
+                                            {rInfo.ratedStudents}/{rInfo.totalStudents} rated
+                                            {rInfo.isLocked ? " • Locked" : ""}
+                                          </span>
+                                        )}
+                                        <span className="rounded-full bg-[#0F2942] px-2 py-0.5 text-[9.5px] font-extrabold text-amber-300">
+                                          {list.length} {list.length === 1 ? "nominee" : "nominees"}
+                                        </span>
+                                      </div>
+                                    </div>
+                                    {list.length === 0 ? (
+                                      <p className="px-2.5 py-2 text-[10.5px] font-semibold text-rose-600">
+                                        No eligible nominees yet — rate this class first.
+                                      </p>
+                                    ) : (
+                                      <div className="divide-y divide-slate-100">
+                                        {list.map((n) => (
+                                          <div
+                                            key={n.studentId}
+                                            className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]"
+                                          >
+                                            <div className="min-w-0">
+                                              <p className="truncate font-extrabold text-[#0F2942]">
+                                                {n.studentName}
+                                              </p>
+                                              <p className="text-[10px] text-slate-500">
+                                                {n.monthsRated}m rated (min {n.requiredMonths}m)
+                                              </p>
+                                            </div>
+                                            <span className="shrink-0 font-extrabold text-emerald-700">
+                                              {n.disciplinePct.toFixed(1)}%
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
-                  )}
+                  );
+                })()}
 
                 {/* Crowned Winner Banner */}
                 {activeWingData.status === "CROWNED" && activeWingData.winner && (
@@ -882,56 +1037,82 @@ export function AdminAwardsCenterClient({
                 {/* Documented Tie Review Panel (Only when exact merit tie remains unresolved!) */}
                 {canManage &&
                   activeWingData.unresolvedTie &&
-                  activeWingData.tiedStudents.length > 0 && (
-                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">
-                      <p className="text-xs font-extrabold text-amber-950">
-                        Unresolved Exact Merit Tie — Documented Review Required
-                      </p>
-                      <p className="text-[11px] text-amber-900">
-                        Candidates remain tied after conduct ratings and weighted votes. Select the verified candidate and document the review reason:
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {activeWingData.tiedStudents.map((ts) => (
-                          <button
-                            key={ts.id}
-                            type="button"
-                            onClick={() => setTieSelectedId(ts.id)}
-                            className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold ${
-                              tieSelectedId === ts.id
-                                ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
-                                : "border-amber-300 bg-white text-[#0F2942]"
-                            }`}
-                          >
-                            {ts.studentName} ({ts.currentClass})
-                          </button>
-                        ))}
+                  activeWingData.tiedStudents.length > 0 && (() => {
+                    const slotsNeeded = Math.max(
+                      1,
+                      activeWingData.tieSlotsNeeded ?? 1
+                    );
+                    return (
+                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">
+                        <p className="text-xs font-extrabold text-amber-950">
+                          Unresolved Exact Merit Tie — Select {slotsNeeded} Candidate{slotsNeeded > 1 ? "s" : ""}
+                        </p>
+                        <p className="text-[11px] text-amber-900">
+                          Candidates remain tied after conduct ratings and weighted votes. Select{" "}
+                          <strong>
+                            {slotsNeeded} of {activeWingData.tiedStudents.length}
+                          </strong>{" "}
+                          verified candidate{slotsNeeded > 1 ? "s" : ""} ({tieSelectedIds.length}/{slotsNeeded} selected) and document the review reason:
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {activeWingData.tiedStudents.map((ts) => {
+                            const selected = tieSelectedIds.includes(ts.id);
+                            return (
+                              <button
+                                key={ts.id}
+                                type="button"
+                                onClick={() => {
+                                  setTieSelectedIds((prev) => {
+                                    if (prev.includes(ts.id)) {
+                                      return prev.filter((x) => x !== ts.id);
+                                    }
+                                    if (slotsNeeded === 1) return [ts.id];
+                                    if (prev.length >= slotsNeeded) {
+                                      return [...prev.slice(1), ts.id];
+                                    }
+                                    return [...prev, ts.id];
+                                  });
+                                }}
+                                className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold ${
+                                  selected
+                                    ? "border-[#0F2942] bg-[#0F2942] text-amber-300"
+                                    : "border-amber-300 bg-white text-[#0F2942]"
+                                }`}
+                              >
+                                {selected ? "✓ " : ""}
+                                {ts.studentName} ({ts.currentClass})
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <input
+                          type="text"
+                          value={tieNote}
+                          onChange={(e) => setTieNote(e.target.value)}
+                          placeholder="Documented committee / Principal review reason (min 12 chars)..."
+                          className="w-full rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs text-[#0F2942] outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={
+                            Boolean(busyAction) ||
+                            tieSelectedIds.length !== slotsNeeded ||
+                            tieNote.trim().length < 12
+                          }
+                          onClick={() =>
+                            void runAction(activeWingData.track, "resolve_tie", {
+                              selectedStudentId: tieSelectedIds[0] || "",
+                              selectedStudentIds: tieSelectedIds,
+                              tieResolutionNote: tieNote.trim(),
+                            })
+                          }
+                          className="rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 disabled:opacity-50"
+                        >
+                          Record Tie Resolution
+                        </button>
                       </div>
-                      <input
-                        type="text"
-                        value={tieNote}
-                        onChange={(e) => setTieNote(e.target.value)}
-                        placeholder="Documented committee / Principal review reason (min 12 chars)..."
-                        className="w-full rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs text-[#0F2942] outline-none"
-                      />
-                      <button
-                        type="button"
-                        disabled={
-                          Boolean(busyAction) ||
-                          !tieSelectedId ||
-                          tieNote.trim().length < 12
-                        }
-                        onClick={() =>
-                          void runAction(activeWingData.track, "resolve_tie", {
-                            selectedStudentId: tieSelectedId,
-                            tieResolutionNote: tieNote.trim(),
-                          })
-                        }
-                        className="rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-extrabold text-amber-300 disabled:opacity-50"
-                      >
-                        Record Tie Resolution
-                      </button>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                 {/* Admin Action Controls */}
                 {canManage && (
@@ -1060,7 +1241,12 @@ export function AdminAwardsCenterClient({
                           type="button"
                           disabled={
                             Boolean(busyAction) ||
-                            activeWingData.autoQualifiedCount === 0
+                            activeWingData.autoQualifiedCount === 0 ||
+                            Boolean(
+                              activeWingData.classReadiness?.some(
+                                (c) => c.totalStudents > 0 && c.ratedStudents === 0
+                              )
+                            )
                           }
                           onClick={() =>
                             void runAction(activeWingData.track, "open_round1")

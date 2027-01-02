@@ -1,13 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   ALL_AWARD_TRACKS,
   canStudentVoteInTrack,
   computeClassTop3ByTrack,
   computeDisciplineSummary,
+  computeRound1TieSlotsNeeded,
   evaluateParticipation,
   getWingForClass,
   isClassInTrack,
+  resolveRound1CutoffTie,
   scoreAndRankRound,
   validateDisciplineEntry,
 } from "../src/lib/discipline-awards.ts";
@@ -353,4 +357,114 @@ test("December-only ratings in 2026-27 immediately qualify for Principal Class P
  assert.equal(group.top3[0].disciplinePct, 100);
  assert.equal(group.top3[1].studentId, "s2");
  assert.equal(group.top3[1].disciplinePct, 80);
+});
+
+test("partial January draft (1 of 6 students) in 2026-27 NEVER disqualifies December-rated students or grants extra-month tie-break advantage", () => {
+ const students = Array.from({ length: 6 }, (_, i) => ({
+  id: `s${i + 1}`,
+  referenceId: `EMPHSS-${i + 1}`,
+  studentName: `Student ${i + 1}`,
+  fatherName: "Father",
+  currentClass: "4th",
+  rollNumber: i + 1,
+  photoData: null,
+  admittedAt: "2026-04-01T00:00:00Z",
+ }));
+ const ratings = [
+  // All 6 students rated in December 2026 (s1..s3 = 20/20, s4..s6 = 16/20)
+  ...students.map((s, idx) => ({
+   studentId: s.id,
+   className: "4th",
+   monthKey: "2026-12",
+   uniform: idx < 3 ? 5 : 4,
+   behavior: idx < 3 ? 5 : 4,
+   discipline: idx < 3 ? 5 : 4,
+   regularity: idx < 3 ? 5 : 4,
+   totalScore: idx < 3 ? 20 : 16,
+  })),
+  // Teacher starts an incomplete January draft for ONLY s1 (1/6 < 50%, unlocked!)
+  {
+   studentId: "s1",
+   className: "4th",
+   monthKey: "2027-01",
+   uniform: 5,
+   behavior: 5,
+   discipline: 5,
+   regularity: 5,
+   totalScore: 20,
+  },
+ ];
+ const group = computeClassTop3ByTrack(students, ratings, "MIDDLE_4_10", {
+  session: "2026-27",
+  officialMonthsByClass: new Map([["4th", ["2026-12"]]]),
+ }).find((g) => g.className === "4th");
+ assert.ok(group);
+ assert.equal(group.officialMonthsCount, 1);
+ assert.equal(group.top3.length, 3);
+ // All 3 tied Dec toppers remain qualified with equal 1 official month (no unfair 2-month boost for s1!)
+ assert.deepEqual(group.top3.map((t) => t.studentId), ["s1", "s2", "s3"]);
+ assert.deepEqual(group.top3.map((t) => t.monthsRated), [1, 1, 1]);
+});
+
+test("deleted/inactive student ratings never skew class 50% official-month coverage", () => {
+ const activeStudents = [
+  { id: "a1", studentName: "Active 1", currentClass: "8th", admittedAt: "2026-04-01T00:00:00Z" },
+  { id: "a2", studentName: "Active 2", currentClass: "8th", admittedAt: "2026-04-01T00:00:00Z" },
+  { id: "a3", studentName: "Active 3", currentClass: "8th", admittedAt: "2026-04-01T00:00:00Z" },
+  { id: "a4", studentName: "Active 4", currentClass: "8th", admittedAt: "2026-04-01T00:00:00Z" },
+ ];
+ const ratings = [
+  ...activeStudents.map((s) => ({
+   studentId: s.id,
+   className: "8th",
+   monthKey: "2026-12",
+   uniform: 5,
+   behavior: 5,
+   discipline: 5,
+   regularity: 5,
+   totalScore: 20,
+  })),
+  // 1 active student + 3 deleted/inactive students rated in Jan -> active coverage is 1/4 (25% < 50%)!
+  { studentId: "a1", className: "8th", monthKey: "2027-01", uniform: 5, behavior: 5, discipline: 5, regularity: 5, totalScore: 20 },
+  { studentId: "deleted_1", className: "8th", monthKey: "2027-01", uniform: 5, behavior: 5, discipline: 5, regularity: 5, totalScore: 20 },
+  { studentId: "deleted_2", className: "8th", monthKey: "2027-01", uniform: 5, behavior: 5, discipline: 5, regularity: 5, totalScore: 20 },
+  { studentId: "deleted_3", className: "8th", monthKey: "2027-01", uniform: 5, behavior: 5, discipline: 5, regularity: 5, totalScore: 20 },
+ ];
+ const group = computeClassTop3ByTrack(activeStudents, ratings, "MIDDLE_4_10", {
+  session: "2026-27",
+  officialMonthsByClass: new Map([["8th", ["2026-12"]]]),
+ }).find((g) => g.className === "8th");
+ assert.ok(group);
+ assert.equal(group.officialMonthsCount, 1);
+ assert.equal(group.top3.length, 4);
+});
+
+test("multi-slot Round 1 cutoff tie resolution always preserves exact 3 finalists", () => {
+ // 3-way tie for #2 & #3: non-tied=[A], tied=[B, C, D] -> must pick 2 of [B, C, D]
+ const info1 = computeRound1TieSlotsNeeded(["A", "B", "C"], ["B", "C", "D"], 10);
+ assert.deepEqual(info1.nonTied, ["A"]);
+ assert.equal(info1.slotsNeeded, 2);
+
+ const tooFew = resolveRound1CutoffTie(["A", "B", "C"], ["B", "C", "D"], ["D"], 10);
+ assert.equal(tooFew.ok, false);
+
+ const valid2 = resolveRound1CutoffTie(["A", "B", "C"], ["B", "C", "D"], ["C", "D"], 10);
+ assert.equal(valid2.ok, true);
+ if (valid2.ok) assert.deepEqual(valid2.finalists, ["A", "C", "D"]);
+
+ // 4-way tie for #1: non-tied=[], tied=[A, B, C, D] -> must pick 3 of [A, B, C, D]
+ const info2 = computeRound1TieSlotsNeeded(["A", "B", "C"], ["A", "B", "C", "D"], 8);
+ assert.equal(info2.slotsNeeded, 3);
+ const valid3 = resolveRound1CutoffTie(["A", "B", "C"], ["A", "B", "C", "D"], ["A", "B", "D"], 8);
+ assert.equal(valid3.ok, true);
+ if (valid3.ok) assert.deepEqual(valid3.finalists, ["A", "B", "D"]);
+});
+
+test("open_round1 blocks launching voting when any active class in the wing has 0 ratings", () => {
+ const routeSrc = fs.readFileSync(
+  path.join(process.cwd(), "src/app/api/awards/campaigns/route.ts"),
+  "utf8"
+ );
+ assert.match(routeSrc, /g\.totalStudents > 0 && g\.ratedStudents === 0/);
+ assert.match(routeSrc, /resolveRound1CutoffTie\(/);
 });

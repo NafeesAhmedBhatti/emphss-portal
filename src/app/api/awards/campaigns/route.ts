@@ -12,11 +12,13 @@ import {
   canStudentVoteInTrack,
   computeClassTop3ByTrack,
   computeDisciplineSummary,
+  computeRound1TieSlotsNeeded,
   evaluateParticipation,
   isJuniorClass,
   isValidAwardTrack,
   parseFrozenSnapshotJson,
   parseStringArrayJson,
+  resolveRound1CutoffTie,
   scoreAndRankRound,
   type AwardTrack,
   type FrozenCampaignSnapshot,
@@ -708,6 +710,25 @@ export async function GET(request: Request) {
         createdAt: l.createdAt.toISOString(),
       }));
 
+    const classReadiness = classTop3Groups.map((g) => {
+      const lockedMonths = officialMonthsByClass.get(g.className) || [];
+      return {
+        className: g.className,
+        totalStudents: g.totalStudents,
+        ratedStudents: g.ratedStudents,
+        pendingStudents: g.pendingStudents,
+        nomineeCount: g.top3.length,
+        isLocked: lockedMonths.length > 0,
+        lockedMonths,
+      };
+    });
+
+    const tieSlotsNeeded =
+      status === "ROUND1_CLOSED" && Boolean(camp?.unresolvedTie)
+        ? computeRound1TieSlotsNeeded(r2Ids, tiedStudentIds, r1Ids.length)
+            .slotsNeeded
+        : 1;
+
     return {
       track,
       label: meta.label,
@@ -727,6 +748,7 @@ export async function GET(request: Request) {
       scoringWeights: snapshot?.weights || SCORING_WEIGHTS,
       autoQualifiedCount: autoQualifiedNominees.length,
       autoQualifiedPreview: autoQualifiedNominees,
+      classReadiness,
       classesWithRatings: classTop3Groups.filter((g) => g.top3.length > 0)
         .length,
       totalClassesInTrack: classTop3Groups.length,
@@ -745,6 +767,7 @@ export async function GET(request: Request) {
         student: buildAdminCard(r.studentId),
       })),
       unresolvedTie: Boolean(camp?.unresolvedTie),
+      tieSlotsNeeded,
       tiedStudents: tiedStudentIds.map(buildAdminCard).filter(Boolean),
       tieResolutionNote: camp?.tieResolutionNote || "",
       winner: camp?.winnerStudentId
@@ -895,6 +918,21 @@ export async function POST(request: Request) {
           officialMonthsByClass.size > 0 ? officialMonthsByClass : undefined,
         excusedMonthsByStudent,
       });
+
+      const unratedClasses = classGroups.filter(
+        (g) => g.totalStudents > 0 && g.ratedStudents === 0
+      );
+      if (unratedClasses.length > 0) {
+        const missingList = unratedClasses
+          .map((c) => `Class ${c.className} (0/${c.totalStudents})`)
+          .join(", ");
+        return privateJson(
+          {
+            error: `Cannot open ${meta.label} voting yet — ${missingList} has zero discipline ratings. Rate every active class in this wing first so no class is unfairly excluded.`,
+          },
+          { status: 400 }
+        );
+      }
 
       const qualifiedNominees = classGroups.flatMap((g) => g.top3);
       if (qualifiedNominees.length === 0) {
@@ -1422,17 +1460,18 @@ export async function POST(request: Request) {
         typeof body.selectedStudentId === "string"
           ? body.selectedStudentId.trim()
           : "";
+      const selectedStudentIds: string[] = Array.isArray(body.selectedStudentIds)
+        ? body.selectedStudentIds.filter(
+            (x: unknown): x is string => typeof x === "string" && x.trim().length > 0
+          )
+        : selectedStudentId
+          ? [selectedStudentId]
+          : [];
       const note =
         typeof body.tieResolutionNote === "string"
           ? body.tieResolutionNote.trim().slice(0, 300)
           : "";
 
-      if (!tiedIds.includes(selectedStudentId)) {
-        return privateJson(
-          { error: "Selected student must be one of the officially tied candidates." },
-          { status: 400 }
-        );
-      }
       if (note.length < 12) {
         return privateJson(
           {
@@ -1444,13 +1483,20 @@ export async function POST(request: Request) {
       }
 
       if (camp.status === "ROUND2_CLOSED") {
+        const winnerChoice = selectedStudentIds[0] || "";
+        if (selectedStudentIds.length !== 1 || !tiedIds.includes(winnerChoice)) {
+          return privateJson(
+            { error: "Select exactly one officially tied candidate as the winner." },
+            { status: 400 }
+          );
+        }
         const finalists = parseStringArrayJson(camp.round2FinalistsJson);
-        const runnerUps = finalists.filter((id) => id !== selectedStudentId).slice(0, 2);
+        const runnerUps = finalists.filter((id) => id !== winnerChoice).slice(0, 2);
         await prisma.$transaction([
           prisma.studentOfYearCampaign.update({
             where: { id: camp.id },
             data: {
-              winnerStudentId: selectedStudentId,
+              winnerStudentId: winnerChoice,
               runnerUpIdsJson: JSON.stringify(runnerUps),
               unresolvedTie: false,
               tiedStudentIdsJson: "[]",
@@ -1466,14 +1512,23 @@ export async function POST(request: Request) {
               actorName: "School Admin",
               actorRole: "admin",
               reason: note,
-              detailsJson: JSON.stringify({ tiedIds, selectedStudentId }),
+              detailsJson: JSON.stringify({ tiedIds, selectedStudentId: winnerChoice }),
             },
           }),
         ]);
       } else if (camp.status === "ROUND1_CLOSED") {
         const currentFinalists = parseStringArrayJson(camp.round2FinalistsJson);
-        const nonTied = currentFinalists.filter((id) => !tiedIds.includes(id));
-        const resolvedFinalists = [...nonTied, selectedStudentId].slice(0, 3);
+        const r1Nominees = parseStringArrayJson(camp.round1NomineesJson);
+        const resolved = resolveRound1CutoffTie(
+          currentFinalists,
+          tiedIds,
+          selectedStudentIds,
+          r1Nominees.length
+        );
+        if (!resolved.ok) {
+          return privateJson({ error: resolved.error }, { status: 400 });
+        }
+        const resolvedFinalists = resolved.finalists;
         await prisma.$transaction([
           prisma.studentOfYearCampaign.update({
             where: { id: camp.id },
@@ -1495,7 +1550,7 @@ export async function POST(request: Request) {
               reason: note,
               detailsJson: JSON.stringify({
                 tiedIds,
-                selectedStudentId,
+                selectedStudentIds,
                 resolvedFinalists,
               }),
             },

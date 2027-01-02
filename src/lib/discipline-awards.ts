@@ -407,6 +407,18 @@ function toMonthKey(d: Date | string | null | undefined): string | null {
   if (!d) return null;
   const dt = d instanceof Date ? d : new Date(d);
   if (Number.isNaN(dt.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(dt);
+    const y = parts.find((p) => p.type === "year")?.value;
+    const m = parts.find((p) => p.type === "month")?.value;
+    if (y && m) return `${y}-${m}`;
+  } catch {
+    // fallback to UTC below
+  }
   const y = dt.getUTCFullYear();
   const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
   return `${y}-${m}`;
@@ -446,27 +458,40 @@ export function computeClassTop3ByTrack(
   officialMonthsCount: number;
   top3: RankedDisciplineStudent[];
 }> {
+  const activeClassByStudentId = new Map<string, string>();
+  for (const s of students) {
+    if (s.id && s.currentClass) {
+      activeClassByStudentId.set(s.id, s.currentClass);
+    }
+  }
+
   const byStudent = new Map<string, DisciplineRatingRow[]>();
   const byClassMonth = new Map<string, Map<string, Set<string>>>();
 
   const windowMonths = awardMonths(options?.session ?? "");
   for (const r of ratings) {
     if (windowMonths && !windowMonths.includes(r.monthKey)) continue;
+    const activeCls = activeClassByStudentId.get(r.studentId);
+    if (!activeCls) continue; // Ignore ratings for inactive/deleted students
+
     const arr = byStudent.get(r.studentId) || [];
     arr.push(r);
     byStudent.set(r.studentId, arr);
 
-    let monthMap = byClassMonth.get(r.className);
-    if (!monthMap) {
-      monthMap = new Map();
-      byClassMonth.set(r.className, monthMap);
+    // Count coverage strictly against the student's current active class so deleted/moved records never skew 50% coverage
+    if (r.className === activeCls) {
+      let monthMap = byClassMonth.get(activeCls);
+      if (!monthMap) {
+        monthMap = new Map();
+        byClassMonth.set(activeCls, monthMap);
+      }
+      let stuSet = monthMap.get(r.monthKey);
+      if (!stuSet) {
+        stuSet = new Set();
+        monthMap.set(r.monthKey, stuSet);
+      }
+      stuSet.add(r.studentId);
     }
-    let stuSet = monthMap.get(r.monthKey);
-    if (!stuSet) {
-      stuSet = new Set();
-      monthMap.set(r.monthKey, stuSet);
-    }
-    stuSet.add(r.studentId);
   }
 
   // Include all canonical school classes plus any extra class present in active roster
@@ -493,27 +518,32 @@ export function computeClassTop3ByTrack(
     if (classStudents.length === 0) continue;
 
     // Determine official assessment calendar months for this class:
-    // Use provided officialMonthsByClass if present; otherwise count months where >= 50% of active students were rated
-    // (fallback to all rated months if a class only has partial ratings so teachers still see preview).
-    // IMPORTANT: When a session window like 2026-27 (Dec + Jan) is configured, never count future unrated
-    // months against students before that month has any ratings or locks (e.g. during December, only Dec counts!).
+    // A month is official when explicitly finalized/locked OR when >= 50% of active students in the class are rated.
+    // Partial drafts (e.g., 1 of 33 students started in Jan while Dec is complete) NEVER disqualify the rest of the class
+    // and NEVER give early-roll draft students an unfair extra-month tie-break advantage!
     let officialMonths: string[] = [];
     const mMap = byClassMonth.get(cls);
+    const minClassCoverage = Math.max(1, Math.ceil(classStudents.length * 0.5));
     const explicitOfficial = options?.officialMonthsByClass?.get(cls);
-    const provided = windowMonths
-      ? (() => {
-          const activeInWindow = windowMonths.filter(
-            (m) =>
-              Boolean(mMap?.has(m)) ||
-              Boolean(explicitOfficial?.includes(m))
-          );
-          return activeInWindow.length > 0 ? activeInWindow : windowMonths;
-        })()
-      : explicitOfficial;
-    if (provided && provided.length > 0) {
-      officialMonths = Array.from(new Set(provided)).sort();
+
+    if (windowMonths) {
+      const qualifiedInWindow = windowMonths.filter(
+        (m) =>
+          Boolean(explicitOfficial?.includes(m)) ||
+          (mMap?.get(m)?.size || 0) >= minClassCoverage
+      );
+      if (qualifiedInWindow.length > 0) {
+        officialMonths = Array.from(new Set(qualifiedInWindow)).sort();
+      } else {
+        const anyInWindow = windowMonths.filter((m) => Boolean(mMap?.has(m)));
+        officialMonths =
+          anyInWindow.length > 0
+            ? Array.from(new Set(anyInWindow)).sort()
+            : Array.from(new Set(windowMonths)).sort();
+      }
+    } else if (explicitOfficial && explicitOfficial.length > 0) {
+      officialMonths = Array.from(new Set(explicitOfficial)).sort();
     } else if (mMap) {
-      const minClassCoverage = Math.max(1, Math.ceil(classStudents.length * 0.5));
       const validMonths: string[] = [];
       const allClassMonths: string[] = [];
       for (const [mKey, set] of mMap.entries()) {
@@ -522,12 +552,20 @@ export function computeClassTop3ByTrack(
           validMonths.push(mKey);
         }
       }
-      officialMonths = (validMonths.length > 0 ? validMonths : allClassMonths).sort();
+      officialMonths = (
+        validMonths.length > 0 ? validMonths : allClassMonths
+      ).sort();
     }
+
+    const officialMonthSet = new Set(officialMonths);
 
     const scored = classStudents
       .map((stu) => {
-        const rows = byStudent.get(stu.id) || [];
+        const allStuRows = byStudent.get(stu.id) || [];
+        const rows =
+          officialMonthSet.size > 0
+            ? allStuRows.filter((r) => officialMonthSet.has(r.monthKey))
+            : allStuRows;
         const summary = computeDisciplineSummary(rows);
         const admittedMonth = toMonthKey(stu.admittedAt);
         const applicableMonths =
@@ -909,6 +947,51 @@ export function parseStringArrayJson(raw: string | null | undefined): string[] {
   } catch {
     return [];
   }
+}
+
+export function computeRound1TieSlotsNeeded(
+  currentFinalists: string[],
+  tiedIds: string[],
+  totalNomineesCount: number
+): { nonTied: string[]; slotsNeeded: number } {
+  const tiedSet = new Set(tiedIds);
+  const nonTied = currentFinalists.filter((id) => !tiedSet.has(id));
+  const targetFinalists = Math.min(3, Math.max(nonTied.length + 1, totalNomineesCount));
+  const slotsNeeded = Math.max(1, targetFinalists - nonTied.length);
+  return { nonTied, slotsNeeded };
+}
+
+export function resolveRound1CutoffTie(
+  currentFinalists: string[],
+  tiedIds: string[],
+  selectedIds: string[],
+  totalNomineesCount: number
+): { ok: true; finalists: string[] } | { ok: false; error: string } {
+  const { nonTied, slotsNeeded } = computeRound1TieSlotsNeeded(
+    currentFinalists,
+    tiedIds,
+    totalNomineesCount
+  );
+  const uniqueChosen = Array.from(
+    new Set(selectedIds.map((x) => x.trim()).filter(Boolean))
+  );
+  if (uniqueChosen.length !== slotsNeeded) {
+    return {
+      ok: false,
+      error: `Please select exactly ${slotsNeeded} tied candidate${slotsNeeded > 1 ? "s" : ""} to complete the Top-${nonTied.length + slotsNeeded} Finalists.`,
+    };
+  }
+  const tiedSet = new Set(tiedIds);
+  if (uniqueChosen.some((id) => !tiedSet.has(id))) {
+    return {
+      ok: false,
+      error: "Every selected student must be one of the officially tied candidates.",
+    };
+  }
+  return {
+    ok: true,
+    finalists: [...nonTied, ...uniqueChosen].slice(0, 3),
+  };
 }
 
 export function parseFrozenSnapshotJson(
