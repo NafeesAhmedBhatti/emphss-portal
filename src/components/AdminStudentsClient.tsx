@@ -646,32 +646,61 @@ export function AdminStudentsClient({
                   </div>
                 </div>
 
-                {/* Touch-Friendly Action Bar */}
-                <div
-                  className={`mt-3.5 grid items-center gap-2 border-y border-slate-100 py-2.5 ${
-                    s.status === "Pending"
-                      ? "grid-cols-2"
-                      : "grid-cols-[1fr_1fr_auto]"
-                  }`}
-                >
+                {/* Compact 1-Line Key Details (Full profile opens cleanly in Student 360°) */}
+                <p className="mt-2.5 truncate rounded-xl bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-600">
+                  <span className="font-bold text-slate-500">F:</span>{" "}
+                  <span className="font-semibold text-slate-800">
+                    {s.fatherName || "—"}
+                  </span>
+                  <span className="mx-1.5 text-slate-300">•</span>
+                  <span className="font-semibold text-[#0F2942]">
+                    {s.transportMode === "School Transport"
+                      ? `Bus: ${s.vehicleRoute || "Van"}`
+                      : "Local"}
+                  </span>
+                  {s.address ? (
+                    <>
+                      <span className="mx-1.5 text-slate-300">•</span>
+                      <span>{s.address}</span>
+                    </>
+                  ) : null}
+                </p>
+
+                {/* Sleek Single-Row Action Bar (Zero Mobile Bloat — All Tools Preserved) */}
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
                   {s.status === "Pending" && (
                     <button
                       type="button"
                       disabled={approvingId === s.id}
                       onClick={() => handleQuickApprove(s)}
-                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold whitespace-nowrap text-white shadow-2xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                      className="inline-flex h-8.5 items-center justify-center gap-1 rounded-xl bg-emerald-600 px-2.5 text-[11px] font-bold whitespace-nowrap text-white shadow-2xs transition-colors hover:bg-emerald-700 disabled:opacity-50"
                     >
-                      <Check className="h-4 w-4 shrink-0" />
+                      <Check className="h-3.5 w-3.5 shrink-0" />
                       <span>Approve</span>
                     </button>
                   )}
                   <button
                     type="button"
-                    onClick={() => handleOpenIdCard(s)}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 text-xs font-bold whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-100"
+                    onClick={() => setStudent360Id(s.id)}
+                    className="inline-flex h-8.5 flex-1 items-center justify-center gap-1 rounded-xl bg-[#0F2942] px-2.5 text-[11px] font-bold whitespace-nowrap text-amber-300 shadow-2xs transition-colors hover:bg-[#163B5E]"
                   >
-                    <CreditCard className="h-4 w-4 shrink-0 text-amber-700" />
-                    <span>ID Card</span>
+                    <span>360°</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenIdCard(s)}
+                    className="inline-flex h-8.5 flex-1 items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 text-[11px] font-bold whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-100"
+                  >
+                    <CreditCard className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                    <span>ID</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEdit(s)}
+                    className="inline-flex h-8.5 flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:bg-slate-100"
+                  >
+                    <Pencil className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                    <span>Edit</span>
                   </button>
                   <button
                     type="button"
@@ -683,87 +712,30 @@ export function AdminStudentsClient({
                         rollNumber: s.rollNumber,
                       })
                     }
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 text-xs font-bold whitespace-nowrap text-emerald-900 transition-colors hover:bg-emerald-100"
+                    title="Progress Graph"
+                    aria-label="Progress Graph"
+                    className="inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50/80 text-emerald-700 transition-colors hover:bg-emerald-100"
                   >
-                    <BarChart3 className="h-4 w-4 shrink-0 text-emerald-700" />
-                    <span>Progress</span>
+                    <BarChart3 className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setCertStudent(s)}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 text-xs font-bold whitespace-nowrap text-indigo-900 transition-colors hover:bg-indigo-100"
+                    title="Certificate"
+                    aria-label="Certificate"
+                    className="inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50/80 text-indigo-700 transition-colors hover:bg-indigo-100"
                   >
-                    <FileCheck2 className="h-4 w-4 shrink-0 text-indigo-700" />
-                    <span>Cert.</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEdit(s)}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold whitespace-nowrap text-[#0F2942] transition-colors hover:bg-slate-100"
-                  >
-                    <Pencil className="h-4 w-4 shrink-0 text-amber-600" />
-                    <span>Edit</span>
+                    <FileCheck2 className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(s)}
                     aria-label="Delete Student"
                     title="Delete Student"
-                    className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/80 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-100 ${
-                      s.status === "Pending" ? "px-3" : "w-10 shrink-0"
-                    }`}
+                    className="inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50/80 text-rose-600 transition-colors hover:bg-rose-100"
                   >
-                    <Trash2 className="h-4 w-4 shrink-0" />
-                    {s.status === "Pending" && <span>Delete</span>}
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
-                </div>
-
-                {/* Clean 2x2 Structured Details Grid */}
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                    <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                      Father&apos;s Name
-                    </p>
-                    <p className="mt-0.5 truncate font-semibold text-slate-700">
-                      {s.fatherName || "—"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                    <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                      Mother&apos;s Name
-                    </p>
-                    <p className="mt-0.5 truncate font-semibold text-slate-700">
-                      {s.motherName || "—"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                    <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                      Transport Mode
-                    </p>
-                    <p className="mt-0.5 truncate font-semibold text-[#0F2942]">
-                      {s.transportMode === "School Transport"
-                        ? `Bus: ${s.vehicleRoute || "School Transport"}`
-                        : "Local (Self)"}
-                    </p>
-                  </div>
-                  {s.subjects && (
-                    <div className="col-span-2 rounded-xl bg-amber-50/70 px-2.5 py-2 border border-amber-200/70">
-                      <p className="text-[10px] font-bold tracking-wider text-amber-800 uppercase">
-                        Selected Subjects
-                      </p>
-                      <p className="mt-0.5 text-[11px] leading-snug font-semibold text-[#0F2942]">
-                        {s.subjects}
-                      </p>
-                    </div>
-                  )}
-                  <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                    <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                      Village / Address
-                    </p>
-                    <p className="mt-0.5 truncate font-semibold text-slate-700">
-                      {s.address || "—"}
-                    </p>
-                  </div>
                 </div>
               </div>
             ))}

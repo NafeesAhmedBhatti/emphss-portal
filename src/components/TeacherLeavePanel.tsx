@@ -124,9 +124,11 @@ export function TeacherLeavePanel({
       }
       if (mode === "admin" && pendingApprovals > 0) {
         setApprovalsExpanded(true);
+        setLeaveFilter("Pending");
       }
       if (mode === "teacher" && data.canApprove && pendingApprovals > 0) {
         setActiveSubTab("approvals");
+        setLeaveFilter("Pending");
       }
     } finally {
       setLoading(false);

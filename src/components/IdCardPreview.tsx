@@ -1547,6 +1547,15 @@ async function downloadIdCardPng(card: IdCardData, qrDataUrl: string) {
   link.click();
 }
 
+function escapePrintHtml(raw: string): string {
+  return (raw || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 async function printOrSavePdfBothSides(card: IdCardData, qrDataUrl: string) {
   const dataUrl = await renderCombinedCardDataUrl(card, qrDataUrl);
   if (!dataUrl) {
@@ -1554,13 +1563,15 @@ async function printOrSavePdfBothSides(card: IdCardData, qrDataUrl: string) {
     return;
   }
 
-  const title = `${card.idNumber} — ${card.name} (Front & Back Official ID Card)`;
+  const safeId = escapePrintHtml(card.idNumber);
+  const safeName = escapePrintHtml(card.name);
+  const safeTitle = `${safeId} — ${safeName} (Front &amp; Back Official ID Card)`;
   const html = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${title}</title>
+  <title>${safeTitle}</title>
   <style>
     @page { size: A4 portrait; margin: 12mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -1609,10 +1620,10 @@ async function printOrSavePdfBothSides(card: IdCardData, qrDataUrl: string) {
 <body>
   <div class="sheet-header">
     <h1>English Medium Public Higher Secondary School (EMPHSS), Bawli</h1>
-    <p>Official Identity Card (Front &amp; Back Side) • ${card.idNumber} • ${card.name}</p>
+    <p>Official Identity Card (Front &amp; Back Side) • ${safeId} • ${safeName}</p>
   </div>
   <div class="card-sheet">
-    <img src="${dataUrl}" alt="${title}" onload="setTimeout(function(){ window.focus(); window.print(); }, 180);" />
+    <img src="${dataUrl}" alt="${safeTitle}" onload="setTimeout(function(){ window.focus(); window.print(); }, 180);" />
   </div>
 </body>
 </html>`;
@@ -2166,7 +2177,10 @@ export function IdCardPreview({
           ) : (
             <div className="flex items-center justify-between gap-2 border-b-2 border-amber-500 bg-[#0F2942] px-4 py-2.5 text-white sm:px-6">
               <span className="truncate text-[10.5px] font-extrabold tracking-wide text-amber-200 uppercase sm:text-xs">
-                EMPHSS Bawli • Student Identity Verification
+                <span className="sm:hidden">EMPHSS Bawli • Student ID</span>
+                <span className="hidden sm:inline">
+                  EMPHSS Bawli • Student Identity Verification
+                </span>
               </span>
               <span className="shrink-0 whitespace-nowrap font-heading text-xs font-extrabold text-white sm:text-sm">
                 {card.idNumber}

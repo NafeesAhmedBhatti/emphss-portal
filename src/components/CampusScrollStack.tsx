@@ -40,58 +40,9 @@ function AnimatedGalleryCard({
   total: number;
   onOpen: () => void;
 }) {
-  const cardRef = useRef<HTMLElement | null>(null);
-  const [shown, setShown] = useState(false);
-
-  useEffect(() => {
-    const el = cardRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") {
-      const frame = requestAnimationFrame(() => setShown(true));
-      return () => cancelAnimationFrame(frame);
-    }
-    const prefersReduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (prefersReduced) {
-      const frame = requestAnimationFrame(() => setShown(true));
-      return () => cancelAnimationFrame(frame);
-    }
-
-    let timerId = 0;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          timerId = window.setTimeout(() => setShown(true), 60);
-        } else if (entry.boundingClientRect.top > window.innerHeight * 0.98) {
-          window.clearTimeout(timerId);
-          setShown(false);
-        }
-      },
-      { threshold: 0.18 }
-    );
-    observer.observe(el);
-    return () => {
-      window.clearTimeout(timerId);
-      observer.disconnect();
-    };
-  }, []);
-
-  const fromLeft = idx % 2 === 0;
-
   return (
     <article
-      ref={cardRef}
-      style={{
-        transitionDelay: shown ? `${(idx % 2) * 110}ms` : "0ms",
-        transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
-      }}
-      className={`group overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs will-change-transform transition-all duration-[950ms] hover:-translate-y-1 hover:border-amber-400/60 hover:shadow-xl ${
-        shown
-          ? "translate-x-0 translate-y-0 scale-100 opacity-100"
-          : fromLeft
-            ? "-translate-x-5 translate-y-6 scale-[0.96] opacity-0"
-            : "translate-x-5 translate-y-6 scale-[0.96] opacity-0"
-      }`}
+      className="group overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-amber-400/60 hover:shadow-xl"
     >
       <button
         type="button"
@@ -104,17 +55,8 @@ function AnimatedGalleryCard({
           alt={item.title}
           loading={idx < 2 ? "eager" : "lazy"}
           decoding="async"
-          style={{
-            transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
-          }}
-          className={`h-full w-full object-cover will-change-transform transition-transform duration-[1100ms] group-hover:scale-105 ${
-            item.cropBottom
-              ? shown
-                ? "object-top scale-[1.05]"
-                : "object-top scale-[1.12]"
-              : shown
-                ? "object-center scale-100"
-                : "object-center scale-[1.07]"
+          className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+            item.cropBottom ? "object-top scale-[1.04]" : "object-center"
           }`}
         />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#08192B]/80 via-[#08192B]/20 to-transparent" />

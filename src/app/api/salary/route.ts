@@ -647,9 +647,12 @@ export async function POST(request: Request) {
       if (!existingAdj) {
         return privateJson({ error: "Adjustment not found." }, { status: 404 });
       }
-      if (existingAdj.kind === "ADVANCE" && !caps.canPayPayroll) {
+      if (
+        (existingAdj.kind === "ADVANCE" || existingAdj.kind === "BONUS") &&
+        !caps.canPayPayroll
+      ) {
         return privateJson(
-          { error: "Only Fee Section (Mr. Aaqib Sir) and Admin can delete By-Hand Advances." },
+          { error: "Only Fee Section (Mr. Aaqib Sir) and Admin can delete Advances or Bonuses." },
           { status: 403 }
         );
       }

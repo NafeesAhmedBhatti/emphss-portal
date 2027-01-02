@@ -62,9 +62,55 @@ export async function checkRateLimit(
   maxAttempts: number,
   windowMs: number
 ): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  // Fast local check first; persist across serverless instances via PostgreSQL RateLimit table
+  if (!process.env.DATABASE_URL) {
+    return checkMemoryRateLimit(key, maxAttempts, windowMs);
+  }
+  const now = new Date();
+  const nextReset = new Date(now.getTime() + windowMs);
+  try {
+    const { prisma } = await import("./prisma");
+    const rows = await prisma.$queryRaw<Array<{ count: number; resetAt: Date }>>`
+      INSERT INTO "RateLimit" ("key", "count", "resetAt", "updatedAt")
+      VALUES (${key}, 1, ${nextReset}, ${now})
+      ON CONFLICT ("key") DO UPDATE SET
+        "count" = CASE
+          WHEN "RateLimit"."resetAt" <= ${now} THEN 1
+          ELSE "RateLimit"."count" + 1
+        END,
+        "resetAt" = CASE
+          WHEN "RateLimit"."resetAt" <= ${now} THEN ${nextReset}
+          ELSE "RateLimit"."resetAt"
+        END,
+        "updatedAt" = ${now}
+      RETURNING "count", "resetAt"
+    `;
+    const row = rows[0];
+    if (row) {
+      if (row.count > maxAttempts) {
+        return {
+          allowed: false,
+          retryAfterSec: Math.max(
+            1,
+            Math.ceil((new Date(row.resetAt).getTime() - now.getTime()) / 1000)
+          ),
+        };
+      }
+      return { allowed: true, retryAfterSec: 0 };
+    }
+  } catch {
+    // Graceful fallback if DB is temporarily unreachable
+  }
   return checkMemoryRateLimit(key, maxAttempts, windowMs);
 }
 
 export async function resetRateLimit(key: string): Promise<void> {
   memoryBuckets.delete(key);
+  if (!process.env.DATABASE_URL) return;
+  try {
+    const { prisma } = await import("./prisma");
+    await prisma.rateLimit.deleteMany({ where: { key } });
+  } catch {
+    // ignore cleanup errors
+  }
 }

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
 import { storeImageInR2 } from "@/lib/r2-storage";
 
 const ALLOWED_FIELDS = new Set([
@@ -84,6 +85,16 @@ export async function POST(request: Request) {
         },
         { status: 400 }
       );
+    }
+
+    if (isPhoto) {
+      const check = validateStudentPhotoDataUrl(requestedValue);
+      if (!check.valid) {
+        return privateJson(
+          { error: check.error || "Please upload a valid JPG, PNG, or WebP photo." },
+          { status: 400 }
+        );
+      }
     }
 
     const student = await prisma.student.findUnique({

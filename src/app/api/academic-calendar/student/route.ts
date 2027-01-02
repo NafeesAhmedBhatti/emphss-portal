@@ -1,6 +1,6 @@
 import { operationalSession } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
-import { getStudentCredential } from "@/lib/auth";
+import { getStudentSession } from "@/lib/auth";
 import { privateJson } from "@/lib/http";
 import { readCalendar } from "@/lib/calendar-store";
 import { buildStudentImportantDates, todayIST } from "@/lib/academic-calendar";
@@ -13,7 +13,7 @@ import { buildStudentImportantDates, todayIST } from "@/lib/academic-calendar";
  *   class-relevant exam dates, all-school celebrations, and confirmed holidays.
  */
 export async function GET() {
-  const stuSession = await getStudentCredential();
+  const stuSession = await getStudentSession();
   if (!stuSession) {
     return privateJson({ error: "Unauthorized." }, { status: 401 });
   }

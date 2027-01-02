@@ -20,55 +20,15 @@ function getYearsOfExcellence(): number {
 function AnimatedCount({
   target,
   suffix,
-  active,
-  delayMs = 0,
 }: {
   target: number;
   suffix: string;
   active: boolean;
   delayMs?: number;
 }) {
-  const [display, setDisplay] = useState(0);
-
-  useEffect(() => {
-    if (!active) return;
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      const frame = requestAnimationFrame(() => setDisplay(target));
-      return () => cancelAnimationFrame(frame);
-    }
-
-    let raf = 0;
-    let timeoutId = 0;
-    const duration = 2200;
-
-    timeoutId = window.setTimeout(() => {
-      const start = performance.now();
-      const tick = (now: number) => {
-        const elapsed = now - start;
-        const t = Math.min(1, elapsed / duration);
-        const eased = 1 - Math.pow(1 - t, 4);
-        setDisplay(Math.max(1, Math.round(eased * target)));
-        if (t < 1) {
-          raf = requestAnimationFrame(tick);
-        } else {
-          setDisplay(target);
-        }
-      };
-      raf = requestAnimationFrame(tick);
-    }, delayMs);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-      cancelAnimationFrame(raf);
-    };
-  }, [active, target, delayMs]);
-
   return (
     <span className="tabular-nums">
-      {active ? display : target}
+      {target}
       {suffix}
     </span>
   );

@@ -212,16 +212,19 @@ export async function storeImageInR2(
   if (!dataUrl.startsWith("data:image/")) return dataUrl;
   if (!ALLOWED_FOLDERS.has(folder)) return dataUrl;
 
+  // Reject SVG / non-raster image data URLs strictly BEFORE falling back or uploading
+  const parsed = parseImageDataUrl(dataUrl);
+  if (!parsed) {
+    throw new Error("Only valid JPEG, PNG, WebP, or GIF images are allowed.");
+  }
+
   const config = getR2Config();
   if (!config) {
     console.warn(
-      "R2 env vars missing; storing image in database as before."
+      "R2 env vars missing; storing validated raster image in database."
     );
     return dataUrl;
   }
-
-  const parsed = parseImageDataUrl(dataUrl);
-  if (!parsed) return dataUrl;
 
   const key = `${folder}/${crypto.randomUUID()}.${parsed.extension}`;
   try {

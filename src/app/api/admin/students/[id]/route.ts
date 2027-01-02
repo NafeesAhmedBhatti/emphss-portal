@@ -2,6 +2,11 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { CLASS_ORDER, GENDER_OPTIONS, PASSED_OUT_STATUS, TRANSPORT_ROUTES } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import {
+  canAccessClass,
+  getAuthorizedTeacher,
+  hasSchoolWideMonitoringAccess,
+} from "@/lib/teacher-authz";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
@@ -12,11 +17,15 @@ function cleanText(val: unknown): string {
 }
 
 export async function GET(
-  request: Request,
+  _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await getSession();
   if (!session || (session.role !== "admin" && session.role !== "teacher")) {
+    return privateJson({ error: "Forbidden." }, { status: 403 });
+  }
+  const authz = await getAuthorizedTeacher(session);
+  if (!authz) {
     return privateJson({ error: "Forbidden." }, { status: 403 });
   }
 
@@ -24,10 +33,17 @@ export async function GET(
     const { id } = await context.params;
     const student = await prisma.student.findUnique({
       where: { id },
-      select: { id: true, photoData: true },
+      select: { id: true, currentClass: true, photoData: true },
     });
     if (!student) {
       return privateJson({ error: "Student not found." }, { status: 404 });
+    }
+    if (
+      !authz.isAdmin &&
+      !hasSchoolWideMonitoringAccess(authz) &&
+      !canAccessClass(authz, student.currentClass)
+    ) {
+      return privateJson({ error: "Forbidden." }, { status: 403 });
     }
     return privateJson({ photoData: student.photoData });
   } catch (error) {
@@ -259,6 +275,9 @@ export async function DELETE(
 
     await prisma.correctionRequest.deleteMany({
       where: { studentId: target.id },
+    });
+    await prisma.pushSubscription.deleteMany({
+      where: { role: "student", referenceId: target.referenceId },
     });
     await prisma.student.delete({ where: { id } });
 

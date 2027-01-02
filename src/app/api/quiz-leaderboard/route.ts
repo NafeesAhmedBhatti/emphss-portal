@@ -2,6 +2,7 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { ensureCurrentQuizWeek } from "@/lib/quiz-weekly";
 
 export const dynamic = "force-dynamic";
@@ -100,6 +101,18 @@ export async function POST(request: Request) {
   const stuSession = await getStudentSession();
   if (!stuSession?.studentId) {
     return privateJson({ saved: false, reason: "guest" });
+  }
+
+  const quizRl = await checkRateLimit(
+    `quiz-score:${stuSession.studentId}`,
+    25,
+    60 * 60_000
+  );
+  if (!quizRl.allowed) {
+    return privateJson(
+      { saved: false, reason: "rate_limited", error: "Hourly quiz score limit reached. Keep practicing!" },
+      { status: 429 }
+    );
   }
 
   const body = await request.json().catch(() => ({}));

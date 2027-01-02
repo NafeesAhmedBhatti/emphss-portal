@@ -1943,12 +1943,14 @@ export function StudentReportCard({
               <div className="flex min-w-0 items-center gap-3.5">
                 {/* Strictly render photo box ONLY when student has a photo (no empty photo frame for manual unregistered entries!) */}
                 {student.photoData && (
-                  <div className="h-17 w-15 shrink-0 overflow-hidden rounded-2xl border-2 border-[#0F2942] bg-white shadow-xs sm:h-20 sm:w-17">
+                  <div className="flex h-[72px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#0F2942] bg-[#0F2942]/5 shadow-xs sm:h-20 sm:w-[68px]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={student.photoData}
                       alt={student.studentName}
-                      className="h-full w-full object-cover object-top"
+                      loading="eager"
+                      decoding="async"
+                      className="h-full w-full object-cover object-center"
                     />
                   </div>
                 )}

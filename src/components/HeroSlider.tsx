@@ -156,7 +156,7 @@ export function HeroSlider({ currentSession }: HeroSliderProps) {
                 Class 12th.
               </p>
 
-              <div className="emphss-mask-reveal-d3 mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3 lg:justify-start">
+              <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3 lg:justify-start">
                 <Link
                   href="/admissions"
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-2.5 text-sm font-extrabold text-[#0F2942] shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-300 hover:shadow-lg active:scale-[0.98]"

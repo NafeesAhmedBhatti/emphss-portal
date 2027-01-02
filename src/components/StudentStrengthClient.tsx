@@ -64,21 +64,7 @@ export function StudentStrengthClient({
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"classes" | "left">("classes");
   const [search, setSearch] = useState("");
-  const [countProg, setCountProg] = useState(0);
-
-  useEffect(() => {
-    if (!data) return;
-    let raf = 0;
-    const startTs = performance.now();
-    const tick = (now: number) => {
-      const raw = Math.min(1, (now - startTs) / 850);
-      setCountProg(1 - Math.pow(1 - raw, 3));
-      if (raw < 1) raf = requestAnimationFrame(tick);
-      else setCountProg(1);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [data]);
+  const countProg = 1;
 
   const loadStrength = useCallback(async () => {
     setLoading(true);

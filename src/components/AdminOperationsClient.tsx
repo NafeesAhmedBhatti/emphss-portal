@@ -105,6 +105,7 @@ export function AdminOperationsClient({
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArea, setSelectedArea] = useState("All");
+  const [visibleCount, setVisibleCount] = useState(20);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -371,7 +372,10 @@ export function AdminOperationsClient({
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setVisibleCount(20);
+            }}
             placeholder="Search by staff name, area, or action..."
             aria-label="Search staff activity"
             className="h-10 w-full rounded-xl border border-slate-300 bg-slate-50/50 pr-3 pl-10 text-xs font-semibold text-[#0F2942] outline-none transition focus:border-[#0F2942] focus:bg-white sm:text-sm"
@@ -384,7 +388,10 @@ export function AdminOperationsClient({
               <button
                 key={area}
                 type="button"
-                onClick={() => setSelectedArea(area)}
+                onClick={() => {
+                  setSelectedArea(area);
+                  setVisibleCount(20);
+                }}
                 className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold whitespace-nowrap transition ${
                   selectedArea === area
                     ? "bg-[#0F2942] text-amber-300 shadow-2xs"
@@ -408,8 +415,9 @@ export function AdminOperationsClient({
             No matching staff activity found.
           </div>
         ) : (
+          <>
           <div className="divide-y divide-slate-100 pt-1">
-            {filteredEvents.slice(0, 80).map((ev, idx) => (
+            {filteredEvents.slice(0, visibleCount).map((ev, idx) => (
               <div
                 key={`${ev.area}-${ev.at}-${idx}`}
                 className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
@@ -437,6 +445,18 @@ export function AdminOperationsClient({
               </div>
             ))}
           </div>
+          {filteredEvents.length > visibleCount && (
+            <div className="pt-3 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((n) => n + 20)}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-slate-50"
+              >
+                Load More ({filteredEvents.length - visibleCount} remaining)
+              </button>
+            </div>
+          )}
+          </>
         )}
       </div>
     </div>

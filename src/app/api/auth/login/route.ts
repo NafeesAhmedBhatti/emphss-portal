@@ -116,9 +116,6 @@ export async function POST(request: Request) {
             orConditions.push({
               fullName: { equals: cleanName, mode: "insensitive" },
             });
-            orConditions.push({
-              fullName: { contains: cleanName, mode: "insensitive" },
-            });
           }
 
           existingTeacher = await prisma.teacher.findFirst({
@@ -159,16 +156,6 @@ export async function POST(request: Request) {
           );
         }
 
-        if (!existingTeacher.isActive) {
-          return privateJson(
-            {
-              error:
-                "Your teacher profile is currently inactive. Please contact the School Admin.",
-            },
-            { status: 403 }
-          );
-        }
-
         const validPin = await bcrypt.compare(
           effectivePin,
           existingTeacher.pinHash
@@ -177,9 +164,19 @@ export async function POST(request: Request) {
           return privateJson(
             {
               error:
-                "Incorrect Personal Teacher PIN. Please try again or contact the School Admin to reset your PIN.",
+                "Invalid Teacher ID/Mobile or Personal PIN. Please check your details and try again.",
             },
             { status: 401 }
+          );
+        }
+
+        if (!existingTeacher.isActive) {
+          return privateJson(
+            {
+              error:
+                "Your teacher profile is currently inactive. Please contact the School Admin.",
+            },
+            { status: 403 }
           );
         }
 
@@ -379,24 +376,11 @@ export async function POST(request: Request) {
         return response;
       }
 
-      // Legacy fallback (unbound session if neither step is specified)
-      const token = await signSessionToken({
-        role: "teacher",
-        v: settings.sessionVersion,
-      });
-      const response = privateJson({
-        success: true,
-        role: "teacher",
-        redirectTo: "/teacher/dashboard",
-      });
-      response.cookies.set(SESSION_COOKIE_NAME, token, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: 60 * 60 * 24 * 30,
-      });
-      return response;
+      // Reject unknown/missing login step (never issue an unbound teacher session)
+      return privateJson(
+        { error: "Please use your Personal Teacher PIN or valid registration flow." },
+        { status: 400 }
+      );
     }
 
     // Admin login

@@ -1,9 +1,10 @@
 import {operationalSession} from "@/lib/constants";
 import {billKind} from "@/lib/fee-setup";
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { canReadAwardRoll, getAuthorizedTeacher, hasSchoolWideMonitoringAccess } from "@/lib/teacher-authz";
+import { getFeeRegisterAccess } from "@/lib/fee-register-authz";
 import { getSession } from "@/lib/auth";
+import { privateJson } from "@/lib/http";
 import { computeStudentAttendanceSummary } from "@/lib/attendance";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +16,10 @@ export async function GET(
   const session = await getSession();
   const authz = session && await getAuthorizedTeacher(session);
   if (!authz || !hasSchoolWideMonitoringAccess(authz)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
+  const feeAccess = session ? await getFeeRegisterAccess(session) : null;
+  const canViewFees = Boolean(feeAccess?.ok);
 
   const { id } = await context.params;
   const student = await prisma.student.findUnique({
@@ -44,7 +47,7 @@ export async function GET(
   });
 
   if (!student) {
-    return NextResponse.json({ error: "Student not found" }, { status: 404 });
+    return privateJson({ error: "Student not found" }, { status: 404 });
   }
 
   const {currentSession}=await prisma.schoolSettings.findUniqueOrThrow({where:{id:"main"},select:{currentSession:true}});
@@ -196,22 +199,35 @@ export async function GET(
     })
     .filter(Boolean);
 
-  return NextResponse.json({
+  return privateJson({
     student,
     admission: {
       status: admissionStatus,
-      admissionPaid,
-      admissionDue,
-      previousBalance,
+      admissionPaid: canViewFees ? admissionPaid : 0,
+      admissionDue: canViewFees ? admissionDue : 0,
+      previousBalance: canViewFees ? previousBalance : 0,
     },
-    feeSummary: {
-      totalBilled,
-      totalConcession,
-      totalPaid,
-      totalDue,
-      bills:bills.map(b=>({...b,billingMonth:billKind(b.billingMonth)})),
-      payments,
-    },
+    canViewFees,
+    feeSummary: canViewFees
+      ? {
+          totalBilled,
+          totalConcession,
+          totalPaid,
+          totalDue,
+          bills: bills.map((b) => ({
+            ...b,
+            billingMonth: billKind(b.billingMonth),
+          })),
+          payments,
+        }
+      : {
+          totalBilled: 0,
+          totalConcession: 0,
+          totalPaid: 0,
+          totalDue: 0,
+          bills: [],
+          payments: [],
+        },
     canViewResults,
     exams,
     attendanceSummary,

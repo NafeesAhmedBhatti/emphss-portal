@@ -1,8 +1,7 @@
 import { getAuthorizedTeacher, isPrincipalRole } from "@/lib/teacher-authz";
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { verifySameOrigin } from "@/lib/http";
+import { privateJson, verifySameOrigin } from "@/lib/http";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
 export const dynamic = "force-dynamic";
@@ -12,18 +11,18 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   if (!verifySameOrigin(request)) {
-    return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
   }
   const session = await getSession();
   if (!session || (session.role !== "admin" && session.role !== "teacher")) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
   let reviewerLabel = "EMPHSS Admin";
   if (session.role === "teacher") {
     const teacher = (await getAuthorizedTeacher(session))?.teacher;
     if (!teacher || !isPrincipalRole(teacher.roleSummary)) {
-      return NextResponse.json(
+      return privateJson(
         { error: "Only Admin or Principal can approve/reject leave requests." },
         { status: 403 }
       );
@@ -34,13 +33,13 @@ export async function PATCH(
   const { id } = await context.params;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    return privateJson({ error: "Invalid JSON body." }, { status: 400 });
   }
   const status = String(body.status || "").trim();
   const reviewNote = String(body.reviewNote || "").trim().slice(0, 300);
 
   if (status !== "Approved" && status !== "Rejected") {
-    return NextResponse.json(
+    return privateJson(
       { error: "Status must be Approved or Rejected." },
       { status: 400 }
     );
@@ -48,7 +47,7 @@ export async function PATCH(
 
   const existing = await prisma.teacherLeave.findUnique({ where: { id } });
   if (!existing) {
-    return NextResponse.json({ error: "Leave request not found." }, { status: 404 });
+    return privateJson({ error: "Leave request not found." }, { status: 404 });
   }
 
   const decision = await prisma.teacherLeave.updateMany({
@@ -61,7 +60,7 @@ export async function PATCH(
     },
   });
 
-  if (!decision.count) return NextResponse.json({ error: "Leave already reviewed. Refresh the list." }, { status: 409 });
+  if (!decision.count) return privateJson({ error: "Leave already reviewed. Refresh the list." }, { status: 409 });
   const updated = await prisma.teacherLeave.findUniqueOrThrow({ where: { id } });
 
   // Notify the teacher about the decision
@@ -82,27 +81,38 @@ export async function PATCH(
   }
 
   invalidateAdminOverview();
-  return NextResponse.json({ leave: updated });
+  return privateJson({ leave: updated });
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (!verifySameOrigin(request)) {
+    return privateJson({ error: "Invalid request origin." }, { status: 403 });
+  }
   const session = await getSession();
   if (!session || (session.role !== "admin" && session.role !== "teacher")) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
+  }
+  const authz = await getAuthorizedTeacher(session);
+  if (!authz) {
+    return privateJson({ error: "Unauthorized" }, { status: 403 });
   }
 
   const { id } = await context.params;
   const existing = await prisma.teacherLeave.findUnique({ where: { id } });
   if (!existing) {
-    return NextResponse.json({ error: "Leave request not found." }, { status: 404 });
+    return privateJson({ error: "Leave request not found." }, { status: 404 });
   }
 
-  if (session.role === "teacher") {
-    if (existing.teacherId !== session.teacherId || existing.status !== "Pending") {
-      return NextResponse.json(
+  if (!authz.isAdmin) {
+    if (
+      !authz.teacher ||
+      existing.teacherId !== authz.teacher.id ||
+      existing.status !== "Pending"
+    ) {
+      return privateJson(
         { error: "You can only cancel your own pending leave requests." },
         { status: 403 }
       );
@@ -111,5 +121,5 @@ export async function DELETE(
 
   await prisma.teacherLeave.delete({ where: { id } });
   invalidateAdminOverview();
-  return NextResponse.json({ success: true });
+  return privateJson({ success: true });
 }

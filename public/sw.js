@@ -103,7 +103,17 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const rawUrl =
     (event.notification.data && event.notification.data.url) || "/";
-  const fullUrl = new URL(rawUrl, self.location.origin).href;
+  let safePath = "/";
+  let fullUrl = self.location.origin + "/";
+  try {
+    const parsed = new URL(rawUrl, self.location.origin);
+    if (parsed.origin === self.location.origin) {
+      safePath = parsed.pathname + parsed.search + parsed.hash;
+      fullUrl = parsed.href;
+    }
+  } catch {
+    // fallback to home
+  }
 
   event.waitUntil(
     self.clients
@@ -117,7 +127,7 @@ self.addEventListener("notificationclick", (event) => {
               // ignore focus error
             }
             try {
-              client.postMessage({ type: "EMPHSS_OPEN_URL", url: rawUrl });
+              client.postMessage({ type: "EMPHSS_OPEN_URL", url: safePath });
             } catch {
               // ignore postMessage error
             }

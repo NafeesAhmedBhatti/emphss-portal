@@ -4,6 +4,32 @@ import { prisma } from "@/lib/prisma";
 import { getSession, getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 
+const ALLOWED_PUSH_HOST_SUFFIXES = [
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "push.services.mozilla.com",
+  "push.apple.com",
+  "notify.windows.com",
+  "push.samsungosp.com",
+];
+
+function isAllowedWebPushEndpoint(raw: string): boolean {
+  if (!raw || raw.length > 2048) return false;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.port && parsed.port !== "443") return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    return ALLOWED_PUSH_HOST_SUFFIXES.some(
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
     return privateJson({ error: "Invalid request origin." }, { status: 403 });
@@ -27,12 +53,13 @@ export async function POST(request: Request) {
     if (
       !sub ||
       typeof sub.endpoint !== "string" ||
+      !isAllowedWebPushEndpoint(sub.endpoint) ||
       !sub.keys ||
       typeof sub.keys.p256dh !== "string" ||
       typeof sub.keys.auth !== "string"
     ) {
       return privateJson(
-        { error: "Invalid push subscription payload." },
+        { error: "Invalid or unsupported push subscription endpoint." },
         { status: 400 }
       );
     }

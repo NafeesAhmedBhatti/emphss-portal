@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { privateJson, verifySameOrigin } from "@/lib/http";
+import { getClientIp } from "@/lib/rate-limit";
 import { getProactiveAlert, resolveAiIdentity } from "@/lib/ai/tools";
 import { processAiMessage, type ChatTurn } from "@/lib/ai/engine";
 import type { AiLanguage, AiRole } from "@/lib/ai/knowledge";
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    return privateJson({ error: "Invalid request body." }, { status: 400 });
   }
 
   const currentPath =
@@ -109,23 +109,49 @@ export async function POST(request: Request) {
   ]);
 
   if (settings && !settings.enabled) {
-    return NextResponse.json(
+    return privateJson(
       { error: "EMPHSS AI Assistant is currently paused by the School Administrator." },
       { status: 503 }
     );
   }
 
-  const rateKey = `${identity.role}:${identity.userRef}`;
+  const clientIp = getClientIp(request);
+  const rateKey =
+    identity.role === "public"
+      ? `public:${clientIp}`
+      : `${identity.role}:${identity.userRef}`;
   if (!checkRateLimit(rateKey, 15)) {
-    return NextResponse.json(
+    return privateJson(
       { error: "Too many messages. Please wait a moment before asking again." },
       { status: 429 }
     );
   }
 
+  const dailyLimit = Math.max(1, settings?.dailyUserLimit ?? 40);
+  if (identity.role !== "admin") {
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const auditRef = identity.role === "public" ? `IP:${clientIp}` : identity.userRef;
+    const usedToday = await prisma.aiAuditLog
+      .count({
+        where: {
+          userRole: identity.role,
+          userRef: auditRef,
+          createdAt: { gte: startOfDay },
+        },
+      })
+      .catch(() => 0);
+    if (usedToday >= dailyLimit) {
+      return privateJson(
+        { error: "Daily AI question limit reached. Please try again tomorrow." },
+        { status: 429 }
+      );
+    }
+  }
+
   const message = String(body.message || "").trim();
   if (!message || message.length > 800) {
-    return NextResponse.json(
+    return privateJson(
       { error: "Please enter a question between 1 and 800 characters." },
       { status: 400 }
     );
@@ -155,9 +181,9 @@ export async function POST(request: Request) {
     history: safeHistory,
     currentPath: typeof body.currentPath === "string" ? body.currentPath.slice(0, 120) : "/",
     modelName:
-      settings?.modelName && settings.modelName !== "gemini-2.5-flash-lite"
+      settings?.modelName && settings.modelName !== "gemini-3.5-flash-lite"
         ? settings.modelName
-        : "gemini-3.5-flash-lite",
+        : "gemini-2.5-flash-lite",
   });
 
   const latencyMs = Date.now() - startedAt;
@@ -167,7 +193,7 @@ export async function POST(request: Request) {
     .create({
       data: {
         userRole: identity.role,
-        userRef: identity.userRef,
+        userRef: identity.role === "public" ? `IP:${clientIp}` : identity.userRef,
         language: result.language,
         intent: result.intent,
         wasBlocked: result.wasBlocked,
@@ -177,7 +203,7 @@ export async function POST(request: Request) {
     })
     .catch(() => {});
 
-  return NextResponse.json({
+  return privateJson({
     reply: result.reply,
     language: result.language,
     navLinks: result.navLinks,

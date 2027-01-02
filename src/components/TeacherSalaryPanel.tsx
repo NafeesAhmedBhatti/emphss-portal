@@ -1501,6 +1501,14 @@ export default function TeacherSalaryPanel({
       const isLastPage = pageIdx === totalPages - 1;
       const pageNet = pageRows.reduce((acc, r) => acc + r.breakdown.netPayable, 0);
 
+      const escHtml = (raw: string) =>
+        (raw || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+
       const rowsHtml = pageRows
         .map((row, idx) => {
           const serialNo = startIdx + idx + 1;
@@ -1509,8 +1517,8 @@ export default function TeacherSalaryPanel({
           return `
             <tr>
               <td>
-                <div style="font-weight:700;color:#0F2942;font-size:12px;">${serialNo}. ${row.teacher.fullName.toUpperCase()}</div>
-                <div style="font-size:9.5px;color:#64748B;margin-top:1px;">${row.teacher.roleSummary || "Staff"}${bonusTxt}</div>
+                <div style="font-weight:700;color:#0F2942;font-size:12px;">${serialNo}. ${escHtml(row.teacher.fullName.toUpperCase())}</div>
+                <div style="font-size:9.5px;color:#64748B;margin-top:1px;">${escHtml(row.teacher.roleSummary || "Staff")}${escHtml(bonusTxt)}</div>
               </td>
               <td style="text-align:right;font-weight:600;color:#334155;">${fmt(row.breakdown.baseSalary)}</td>
               <td style="text-align:right;font-weight:600;color:${row.breakdown.totalDeduction > 0 ? "#BE123C" : "#64748B"};">- ${fmt(row.breakdown.totalDeduction)}</td>

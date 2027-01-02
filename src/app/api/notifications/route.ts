@@ -261,14 +261,17 @@ export async function POST(request: Request) {
         : targetType === "TEACHERS_ALL"
         ? "Faculty"
         : "General";
+    const rawLink =
+      typeof body.linkUrl === "string" ? body.linkUrl.trim() : "";
+    const safeCustomLink =
+      rawLink.startsWith("/") && !rawLink.startsWith("//") ? rawLink : "";
     const linkUrl =
-      typeof body.linkUrl === "string" && body.linkUrl.trim()
-        ? body.linkUrl.trim()
-        : targetType === "TEACHERS_ALL" || targetType === "TEACHER"
+      safeCustomLink ||
+      (targetType === "TEACHERS_ALL" || targetType === "TEACHER"
         ? "/teacher/dashboard"
         : targetType === "STUDENT"
         ? "/student"
-        : "/";
+        : "/");
 
     if (title.length < 3 || message.length < 4) {
       return privateJson(

@@ -4,6 +4,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { signStudentToken, STUDENT_COOKIE_NAME } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { validateStudentPhotoDataUrl } from "@/lib/image-validation";
+import { isStrictMotherNameMatch } from "@/lib/student-auth-match";
 import { storeImageInR2 } from "@/lib/r2-storage";
 import { invalidateAdminOverview } from "@/lib/admin-cache";
 
@@ -160,7 +161,7 @@ export async function POST(request: Request) {
     const result = await prisma.$transaction(async (tx) => {
       // The roll, mobile cap and gap-filled reference must be checked together.
       await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('school-student-registration'))`;
-      const [possibleMatches, nameDobMatches, existingRoll, sameMobileCount] = await Promise.all([
+      const [possibleMatches, existingRoll, sameMobileCount] = await Promise.all([
         tx.student.findMany({
           where: { dateOfBirth, mobileNumber },
           select: {
@@ -168,25 +169,12 @@ export async function POST(request: Request) {
             referenceId: true,
             studentName: true,
             fatherName: true,
-            currentClass: true,
-            rollNumber: true,
-            academicYear: true,
-            photoData: true,
-            status: true,
-            createdAt: true,
-          },
-        }),
-        tx.student.findMany({
-          where: {
-            dateOfBirth,
-            photoData: null,
-            status: "Active",
-          },
-          select: {
-            id: true,
-            referenceId: true,
-            studentName: true,
-            fatherName: true,
+            motherName: true,
+            gender: true,
+            address: true,
+            transportMode: true,
+            vehicleRoute: true,
+            subjects: true,
             currentClass: true,
             rollNumber: true,
             academicYear: true,
@@ -208,46 +196,49 @@ export async function POST(request: Request) {
         }),
       ]);
 
-      // 1. MAGIC AUTO-MATCH: If this student was already admitted at the Office (Admission Desk)
-      // with photoData = null, link their uploaded photo & details directly onto their EXISTING record
-      // so Admission Fee Receipt, Monthly Fee Rate, Reference ID & Student Strength stay 100% unified!
-      const normFirst = (s: string) => s.trim().toLowerCase().split(/\s+/)[0] || "";
-      const preAdmittedMatch =
-        possibleMatches.find(
-          (s) =>
-            !s.photoData &&
-            s.status === "Active" &&
-            (s.studentName.toLowerCase() === studentName.toLowerCase() ||
-              normFirst(s.studentName) === normFirst(studentName))
-        ) ||
-        nameDobMatches.find(
-          (s) =>
-            s.studentName.toLowerCase() === studentName.toLowerCase() &&
-            (s.fatherName.toLowerCase() === fatherName.toLowerCase() ||
-              normFirst(s.fatherName) === normFirst(fatherName))
-        );
+      // 1. SECURE PRE-ADMITTED PHOTO LINK:
+      // Only link onto an Office-admitted Active record (photoData = null) when
+      // Date of Birth + Registered Mobile + Exact Full Student Name + Exact Father Name
+      // (and Mother's Full Name if already recorded) ALL match — and NEVER overwrite
+      // already-recorded identity/login credentials without Admin approval.
+      const normExact = (s: string) =>
+        (s || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const preAdmittedMatch = possibleMatches.find((s) => {
+        if (s.photoData || s.status !== "Active") return false;
+        if (normExact(s.studentName) !== normExact(studentName)) return false;
+        if (normExact(s.fatherName) !== normExact(fatherName)) return false;
+        if (
+          s.motherName &&
+          s.motherName.trim() &&
+          s.motherName.trim().toUpperCase() !== "NOT PROVIDED" &&
+          !isStrictMotherNameMatch(s.motherName, motherName)
+        ) {
+          return false;
+        }
+        return true;
+      });
 
       if (preAdmittedMatch) {
-        const safeRoll =
-          existingRoll && existingRoll.id !== preAdmittedMatch.id
-            ? preAdmittedMatch.rollNumber
-            : rollNumber;
+        const hasRecordedMother =
+          Boolean(preAdmittedMatch.motherName?.trim()) &&
+          preAdmittedMatch.motherName.trim().toUpperCase() !== "NOT PROVIDED";
 
         const linked = await tx.student.update({
           where: { id: preAdmittedMatch.id },
           data: {
-            studentName,
-            fatherName,
-            motherName,
-            gender,
-            dateOfBirth,
-            mobileNumber,
-            currentClass,
-            rollNumber: safeRoll,
-            address,
-            transportMode,
-            vehicleRoute: transportMode === "School Transport" ? vehicleRoute : null,
-            subjects,
+            motherName: hasRecordedMother
+              ? preAdmittedMatch.motherName
+              : motherName,
+            gender: preAdmittedMatch.gender?.trim() || gender,
+            address: preAdmittedMatch.address?.trim() || address,
+            transportMode: preAdmittedMatch.transportMode?.trim() || transportMode,
+            vehicleRoute:
+              preAdmittedMatch.transportMode?.trim()
+                ? preAdmittedMatch.vehicleRoute
+                : transportMode === "School Transport"
+                  ? vehicleRoute
+                  : null,
+            subjects: preAdmittedMatch.subjects?.trim() || subjects,
             photoData: storedPhoto,
             consentAcceptedAt: new Date(),
             privacyNoticeVersion: PRIVACY_NOTICE_VERSION,

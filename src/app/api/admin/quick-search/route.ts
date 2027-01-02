@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { privateJson } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -27,13 +27,13 @@ async function isAuthorizedMonitor(): Promise<boolean> {
 
 export async function GET(request: Request) {
   if (!(await isAuthorizedMonitor())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { searchParams } = new URL(request.url);
   const q = (searchParams.get("q") || "").trim();
   if (!q) {
-    return NextResponse.json({ students: [], teachers: [] });
+    return privateJson({ students: [], teachers: [] });
   }
 
   const [students, teachers] = await Promise.all([
@@ -79,5 +79,5 @@ export async function GET(request: Request) {
     }),
   ]);
 
-  return NextResponse.json({ students, teachers });
+  return privateJson({ students, teachers });
 }

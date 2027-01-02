@@ -414,21 +414,27 @@ export function AdminTeachersClient({
                         }
                       }}
                     />
-                    <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[10px]">
+                    <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[10px] bg-[#0F2942]/10 text-[#0F2942]">
                       {photoUploadingId === t.id ? (
                         <Loader2 className="h-5 w-5 animate-spin text-[#0F2942]" />
                       ) : t.photoData ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          loading="lazy"
                           decoding="async"
-                          fetchPriority="low"
                           src={t.photoData}
                           alt={t.fullName}
                           className="h-full w-full object-cover object-top"
                         />
                       ) : (
-                        <User className="h-5 w-5" />
+                        <span className="font-heading text-xs font-extrabold text-[#0F2942]">
+                          {t.fullName
+                            .split(/\s+/)
+                            .filter(Boolean)
+                            .slice(0, 2)
+                            .map((p) => p[0])
+                            .join("")
+                            .toUpperCase() || "ST"}
+                        </span>
                       )}
                     </span>
                     <span className="pointer-events-none absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#0F2942] text-amber-300 shadow-xs ring-2 ring-white transition group-hover:scale-105">

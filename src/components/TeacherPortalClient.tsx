@@ -451,33 +451,43 @@ export function TeacherPortalClient({
     | "admissions"
     | "finance"
     | "developer"
-  >(() =>
-    initialTab === "monitoring" ||
-    initialTab === "approvals" ||
-    initialTab === "students" ||
-    initialTab === "award-roll" ||
-    initialTab === "marks-cards" ||
-    initialTab === "hall-of-fame" ||
-    initialTab === "strength" ||
-    initialTab === "attendance" ||
-    initialTab === "discipline" ||
-    (initialTab === "timetable" && enabled(schoolSession)) ||
-    initialTab === "calendar" ||
-    initialTab === "awards" ||
-    initialTab === "homework" ||
-    initialTab === "weekly-tests" ||
-    initialTab === "certificates" ||
-    initialTab === "salary" ||
-    initialTab === "payroll" ||
-    initialTab === "performance" ||
-    initialTab === "staff-performance" ||
-    initialTab === "leave" ||
-    initialTab === "admissions" ||
-    initialTab === "finance" ||
-    initialTab === "developer"
-      ? initialTab
-      : "profile"
-  );
+  >(() => {
+    const normalized =
+      initialTab === "fees"
+        ? "finance"
+        : initialTab === "weekly"
+          ? "weekly-tests"
+          : initialTab === "results" || initialTab === "award-rolls"
+            ? "award-roll"
+            : initialTab === "monitor"
+              ? "monitoring"
+              : initialTab;
+    return normalized === "monitoring" ||
+      normalized === "approvals" ||
+      normalized === "students" ||
+      normalized === "award-roll" ||
+      normalized === "marks-cards" ||
+      normalized === "hall-of-fame" ||
+      normalized === "strength" ||
+      normalized === "attendance" ||
+      normalized === "discipline" ||
+      (normalized === "timetable" && enabled(schoolSession)) ||
+      normalized === "calendar" ||
+      normalized === "awards" ||
+      normalized === "homework" ||
+      normalized === "weekly-tests" ||
+      normalized === "certificates" ||
+      normalized === "salary" ||
+      normalized === "payroll" ||
+      normalized === "performance" ||
+      normalized === "staff-performance" ||
+      normalized === "leave" ||
+      normalized === "admissions" ||
+      normalized === "finance" ||
+      normalized === "developer"
+      ? normalized
+      : "profile";
+  });
   const [pendingLeavesCount, setPendingLeavesCount] = useState<number>(0);
   const [leaveInitialSubTab, setLeaveInitialSubTab] = useState<"apply" | "approvals">("apply");
   const [leavePanelKey, setLeavePanelKey] = useState(0);
@@ -602,7 +612,14 @@ export function TeacherPortalClient({
     return () => window.clearTimeout(timer);
   }, [initialVerifiedTeacherId]);
   const [studentQuery, setStudentQuery] = useState("");
-  const [studentClassFilter, setStudentClassFilter] = useState("MyClasses");
+  const [studentClassFilter, setStudentClassFilter] = useState<string>(() => {
+    const initT =
+      teachers.find((t) => t.id === (initialVerifiedTeacherId || "")) ??
+      teachers[0];
+    return initT?.formTeacherClass && initT.formTeacherClass !== "None"
+      ? initT.formTeacherClass
+      : "MyClasses";
+  });
   const [showRollManager, setShowRollManager] = useState(false);
 
   // Teacher Notification Sender Modal State (Send to Specific Student or Assigned Class)
@@ -1276,7 +1293,7 @@ export function TeacherPortalClient({
 
   return (
     <ActiveClassesProvider activeClasses={initialSchoolActiveClasses}>
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC]">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#F8FAFC]">
       {/* Outside-tap overlay to close mobile menu when tapping anywhere below */}
       {mobileMenuOpen && (
         <div
@@ -1367,7 +1384,7 @@ export function TeacherPortalClient({
                   <img
                     src={activeTeacher.photoData}
                     alt={activeTeacher.fullName}
-                    className="h-7 w-7 rounded-full border border-amber-400 object-cover"
+                    className="h-7 w-7 rounded-full border border-amber-400 object-cover object-top"
                   />
                   <Menu className="mr-1 h-4 w-4 text-amber-300" />
                 </>
@@ -1458,28 +1475,13 @@ export function TeacherPortalClient({
                   setActiveTab("staff-performance");
                 }}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                  activeTab === "staff-performance" && staffPerfInitialView === "overview"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <TrendingUp className="h-3.5 w-3.5" />
-                Staff Perf.
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setStaffPerfInitialView("rate");
-                  setActiveTab("staff-performance");
-                }}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                  activeTab === "staff-performance" && staffPerfInitialView === "rate"
+                  activeTab === "staff-performance"
                     ? "bg-amber-500 text-[#0F2942]"
                     : "bg-amber-400/15 text-amber-200 hover:bg-amber-400/25 hover:text-white"
                 }`}
               >
                 <Star className="h-3.5 w-3.5" />
-                Rate Teachers
+                Staff &amp; Ratings
               </button>
               {showResults && (
                 <button
@@ -1707,36 +1709,40 @@ export function TeacherPortalClient({
                           ID Approvals ({pendingForMyClass.length})
                         </button>
                       )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab("homework");
-                        setOfficeMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
-                        activeTab === "homework"
-                          ? "bg-[#0F2942] text-amber-300"
-                          : "hover:bg-slate-100"
-                      }`}
-                    >
-                      <BookOpen className="h-3.5 w-3.5" />
-                      Homework
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab("weekly-tests");
-                        setOfficeMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
-                        activeTab === "weekly-tests"
-                          ? "bg-[#0F2942] text-amber-300"
-                          : "hover:bg-slate-100"
-                      }`}
-                    >
-                      <ClipboardList className="h-3.5 w-3.5" />
-                      Weekly Tests
-                    </button>
+                    {activeTeacherClasses.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("homework");
+                            setOfficeMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                            activeTab === "homework"
+                              ? "bg-[#0F2942] text-amber-300"
+                              : "hover:bg-slate-100"
+                          }`}
+                        >
+                          <BookOpen className="h-3.5 w-3.5" />
+                          Homework
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("weekly-tests");
+                            setOfficeMenuOpen(false);
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                            activeTab === "weekly-tests"
+                              ? "bg-[#0F2942] text-amber-300"
+                              : "hover:bg-slate-100"
+                          }`}
+                        >
+                          <ClipboardList className="h-3.5 w-3.5" />
+                          Weekly Tests
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -1785,58 +1791,152 @@ export function TeacherPortalClient({
               <LayoutDashboard className="h-3.5 w-3.5" />
               Dashboard
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("students")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                activeTab === "students"
-                  ? "bg-amber-500 text-[#0F2942]"
-                  : "text-slate-300 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-              Students ({assignedStudentsCount})
-            </button>
-            {activeTeacher?.formTeacherClass &&
-              activeTeacher.formTeacherClass !== "None" && (
+            {canManageFinance ? (
+              <>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("attendance")}
+                  onClick={() => setActiveTab("monitoring")}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                    activeTab === "attendance"
+                    activeTab === "monitoring"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <BarChart3 className="h-3.5 w-3.5" />
+                  School Monitor
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("finance")}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                    activeTab === "finance"
                       ? "bg-amber-500 text-[#0F2942]"
                       : "text-emerald-200 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  <CalendarCheck2 className="h-3.5 w-3.5" />
-                  Attendance
+                  <Wallet className="h-3.5 w-3.5" />
+                  Accounts &amp; Budget
                 </button>
-              )}
-            <button
-              type="button"
-              onClick={() => setActiveTab("homework")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                activeTab === "homework"
-                  ? "bg-amber-500 text-[#0F2942]"
-                  : "text-slate-300 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              Homework
-            </button>
-            {showResults && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("award-roll")}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
-                  activeTab === "award-roll"
-                    ? "bg-amber-500 text-[#0F2942]"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <ClipboardList className="h-3.5 w-3.5" />
-                Award Roll
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("payroll")}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                    activeTab === "payroll"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <Banknote className="h-3.5 w-3.5" />
+                  School Payroll
+                </button>
+              </>
+            ) : isRecordProfile ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("monitoring")}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                    activeTab === "monitoring"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <BarChart3 className="h-3.5 w-3.5" />
+                  Record Desk ({students.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("certificates")}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                    activeTab === "certificates"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-indigo-200 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <FileCheck2 className="h-3.5 w-3.5" />
+                  Certificates
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("admissions")}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                    activeTab === "admissions"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-emerald-200 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Admissions
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("strength")}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                    activeTab === "strength"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  Strength
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("students")}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                    activeTab === "students"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  Students ({assignedStudentsCount})
+                </button>
+                {activeTeacher?.formTeacherClass &&
+                  activeTeacher.formTeacherClass !== "None" && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("attendance")}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                        activeTab === "attendance"
+                          ? "bg-amber-500 text-[#0F2942]"
+                          : "text-emerald-200 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <CalendarCheck2 className="h-3.5 w-3.5" />
+                      Attendance
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("homework")}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                    activeTab === "homework"
+                      ? "bg-amber-500 text-[#0F2942]"
+                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  Homework
+                </button>
+                {showResults && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("award-roll")}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:px-3.5 sm:py-2 ${
+                      activeTab === "award-roll"
+                        ? "bg-amber-500 text-[#0F2942]"
+                        : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <ClipboardList className="h-3.5 w-3.5" />
+                    Award Roll
+                  </button>
+                )}
+              </>
             )}
             <div ref={officeMenuRef} className="relative">
               <button

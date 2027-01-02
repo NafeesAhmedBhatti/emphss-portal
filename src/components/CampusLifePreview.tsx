@@ -69,41 +69,21 @@ export function CampusLifePreview() {
   const gridRef = useRef<HTMLDivElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const modalVideoRef = useRef<HTMLVideoElement | null>(null);
-  const [revealed, setRevealed] = useState(false);
-  const [inViewport, setInViewport] = useState(false);
+  const [revealed, setRevealed] = useState(true);
+  const [inViewport, setInViewport] = useState(true);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [modalMuted, setModalMuted] = useState(false);
 
   useEffect(() => {
     const el = gridRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") {
-      const frame = requestAnimationFrame(() => {
-        setRevealed(true);
-        setInViewport(true);
-      });
-      return () => cancelAnimationFrame(frame);
-    }
-    const prefersReduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (prefersReduced) {
-      const frame = requestAnimationFrame(() => {
-        setRevealed(true);
-        setInViewport(true);
-      });
-      return () => cancelAnimationFrame(frame);
-    }
+    if (!el || typeof IntersectionObserver === "undefined") return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         setInViewport(entry.isIntersecting);
-        if (entry.isIntersecting) {
-          setRevealed(true);
-        } else if (entry.boundingClientRect.top > window.innerHeight * 0.95) {
-          setRevealed(false);
-        }
+        if (entry.isIntersecting) setRevealed(true);
       },
-      { threshold: 0.2 }
+      { threshold: 0.05 }
     );
     observer.observe(el);
     return () => observer.disconnect();

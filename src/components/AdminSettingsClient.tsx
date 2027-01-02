@@ -169,7 +169,8 @@ export function AdminSettingsClient({
   const activeTab=urlTab ?? initialTab;
   const [corrFilter, setCorrFilter] = useState<
     "All" | "Pending" | "Approved" | "Rejected"
-  >("All");
+  >("Pending");
+  const [corrVisibleCount, setCorrVisibleCount] = useState(15);
 
   function handleSelectTab(nextTab: AdminSettingsTab) {
     if (typeof window !== "undefined") {
@@ -2423,7 +2424,10 @@ export function AdminSettingsClient({
                     <button
                       key={st}
                       type="button"
-                      onClick={() => setCorrFilter(st)}
+                      onClick={() => {
+                        setCorrFilter(st);
+                        setCorrVisibleCount(15);
+                      }}
                       className={`rounded-full px-3 py-1.5 text-[11px] font-extrabold transition-colors ${
                         corrFilter === st
                           ? "bg-[#0F2942] text-white"
@@ -2452,8 +2456,9 @@ export function AdminSettingsClient({
                   : `No ${corrFilter.toLowerCase()} correction requests found.`}
               </p>
             ) : (
+              <>
               <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                {filteredCorrections.map((c) => (
+                {filteredCorrections.slice(0, corrVisibleCount).map((c) => (
                   <div
                     key={c.id}
                     className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/40 p-4 text-xs shadow-2xs"
@@ -2622,6 +2627,20 @@ export function AdminSettingsClient({
                   </div>
                 ))}
               </div>
+              {filteredCorrections.length > corrVisibleCount && (
+                <div className="mt-4 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setCorrVisibleCount((n) => n + 15)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-extrabold text-[#0F2942] shadow-2xs hover:bg-slate-50"
+                  >
+                    <span>
+                      Load More ({filteredCorrections.length - corrVisibleCount} remaining)
+                    </span>
+                  </button>
+                </div>
+              )}
+              </>
             )}
           </div>
         </div>

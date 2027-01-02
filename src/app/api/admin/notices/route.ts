@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth";
 import { NOTICE_CATEGORIES } from "@/lib/constants";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
-import { storeImageInR2 } from "@/lib/r2-storage";
+import { parseImageDataUrl, storeImageInR2 } from "@/lib/r2-storage";
 
 export async function GET() {
   const session = await getSession();
@@ -47,6 +47,12 @@ export async function POST(request: Request) {
       body.attachmentData.length <= 1_200_000
         ? body.attachmentData
         : null;
+    if (rawAttachment && !parseImageDataUrl(rawAttachment)) {
+      return privateJson(
+        { error: "Notice attachment must be a valid JPG, PNG, WebP, or GIF image." },
+        { status: 400 }
+      );
+    }
     // Attachment goes to Cloudflare R2; DB keeps only the reference.
     const attachmentData = rawAttachment
       ? await storeImageInR2(rawAttachment, "notices")

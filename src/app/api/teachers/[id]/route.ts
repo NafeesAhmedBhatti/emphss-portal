@@ -366,7 +366,14 @@ export async function PATCH(
           pinVersion: true,
         },
       });
-      await saveTeaching(tx, saved, saved.isActive ? body.teaching : [], body.teachingSession);
+      if (session.role === "admin") {
+        await saveTeaching(
+          tx,
+          saved,
+          saved.isActive ? body.teaching : [],
+          body.teachingSession
+        );
+      }
       return saved;
     });
 
@@ -421,6 +428,16 @@ export async function DELETE(
 
   try {
     const { id } = await context.params;
+    const existing = await prisma.teacher.findUnique({
+      where: { id },
+      select: { teacherCode: true },
+    });
+    await prisma.feeRegisterGrant.deleteMany({ where: { teacherId: id } });
+    if (existing?.teacherCode) {
+      await prisma.pushSubscription.deleteMany({
+        where: { role: "teacher", referenceId: existing.teacherCode },
+      });
+    }
     await prisma.teacher.delete({ where: { id } });
     return privateJson({ success: true });
   } catch (error) {

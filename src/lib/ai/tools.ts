@@ -208,7 +208,19 @@ export async function getClassOrRouteSummary(
     throw new Error("FORBIDDEN");
   }
 
+  const isSchoolWide = Boolean(identity.canMonitorSchool);
+
   if (classQuery) {
+    if (!isSchoolWide) {
+      const teacherClasses = assignedClasses({
+        formTeacherClass: identity.formTeacherClass ?? null,
+        classesTaught: identity.classesTaught ?? "",
+      });
+      const allowed = teacherClasses.some((c: string) =>
+        c.toLowerCase().includes(classQuery.toLowerCase())
+      );
+      if (!allowed) throw new Error("FORBIDDEN");
+    }
     const count = await prisma.student.count({
       where: {
         status: "Active",
@@ -219,6 +231,9 @@ export async function getClassOrRouteSummary(
   }
 
   if (routeQuery) {
+    if (!isSchoolWide) {
+      throw new Error("FORBIDDEN");
+    }
     const count = await prisma.student.count({
       where: {
         status: "Active",

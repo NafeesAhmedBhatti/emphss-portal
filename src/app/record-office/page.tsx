@@ -47,7 +47,9 @@ export default async function RecordOfficePage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/record-khalid.jpg?v=3"
-                  loading="lazy"
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="sync"
                   alt="Mr. Khalid Latief — Record Section In-Charge, EMPHSS Bawli"
                   className="h-full w-full object-cover object-top"
                 />
@@ -93,22 +95,23 @@ export default async function RecordOfficePage() {
                 </div>
                 <div className="min-w-0">
                   <h2 className="font-heading text-sm font-extrabold text-[#0F2942]">
-                    Admission Enquiries Open Year-Round
+                    Online Admissions Currently Closed
                   </h2>
                   <p className="mt-0.5 text-justify text-xs leading-relaxed text-slate-600">
-                    Respected Parents, online campus &amp; admission enquiries are
-                    open throughout the year. Printable admission forms for Session{" "}
-                    {admissionSession} open during the formal admission window.
+                    Online admissions for Session {admissionSession} are currently
+                    closed. For urgent TC, certificate, or admission schedule
+                    enquiries, please contact the Record Section during office
+                    hours.
                   </p>
                 </div>
               </div>
-              <Link
-                href="/admissions"
+              <a
+                href="tel:+917006278350"
                 className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow-2xs transition-colors hover:bg-[#163B5E]"
               >
-                <span>Submit Enquiry</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+                <Phone className="h-3.5 w-3.5" />
+                <span>Call Record Office</span>
+              </a>
             </div>
           )}
 

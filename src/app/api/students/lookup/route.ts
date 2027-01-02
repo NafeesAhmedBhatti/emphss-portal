@@ -97,6 +97,17 @@ export async function POST(request: Request) {
       lookupMode === "class_roll"
         ? `${baseClass || currentClass}#${rollNumber}`
         : referenceId;
+    const ipCap = await checkRateLimit(`stu-lookup-ip:${ip}`, 35, 15 * 60_000);
+    if (!ipCap.allowed) {
+      return privateJson(
+        {
+          error: `Too many lookup attempts from this network. Please wait ${Math.ceil(
+            ipCap.retryAfterSec / 60
+          )} minute(s).`,
+        },
+        { status: 429, headers: { "Retry-After": String(ipCap.retryAfterSec) } }
+      );
+    }
     const rateKey = `stu-lookup:${ip}:${identifierKey}`;
     const rl = await checkRateLimit(rateKey, 10, 15 * 60_000);
     if (!rl.allowed) {
