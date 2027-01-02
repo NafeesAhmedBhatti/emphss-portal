@@ -117,8 +117,14 @@ export function validateClassRatingCaps(
   return { valid: true, perfect20Count, score19Count };
 }
 
-export function awardMonths(session: string) {
-  return session === "2026-27" ? ["2026-12", "2027-01"] : undefined;
+/**
+ * Fully dynamic across all sessions (2026-27, 2027-28, ...):
+ * Every month that teachers actually rate (Dec, Jan, Feb, Mar, etc.) is automatically included;
+ * any month skipped/left unrated is automatically excluded via the >=50% / locked official-month rule.
+ */
+export function awardMonths(_session: string): string[] | undefined {
+  void _session;
+  return undefined;
 }
 
 export const RATING_GUIDELINES: Array<{

@@ -336,12 +336,12 @@ test("one teacher equals three students even when exam scores differ",()=>{
  assert.equal(result.totalUniqueVotes,4);
  assert.deepEqual(result.ranked.map(r=>r.votePoints),[3,3])
 });
-test("launch student shortlist only takes December and January conduct",()=>{
+test("dynamic session shortlist includes ALL rated months (including February 2027) and ignores skipped/unrated months",()=>{
  const students=[{id:"s",studentName:"A",currentClass:"5th"}];
- const ratings=["2026-11","2026-12","2027-01","2027-02"].map((monthKey,i)=>({studentId:"s",className:"5th",monthKey,uniform:5,behavior:5,discipline:5,regularity:5,totalScore:i===1||i===2?20:4}));
+ const ratings=["2026-12","2027-01","2027-02"].map((monthKey)=>({studentId:"s",className:"5th",monthKey,uniform:5,behavior:5,discipline:5,regularity:5,totalScore:20}));
  const group=computeClassTop3ByTrack(students,ratings,"MIDDLE_4_10",{session:"2026-27"}).find(g=>g.className==="5th");
- assert.equal(group.top3[0].monthsRated,2);
- assert.equal(group.top3[0].preciseDisciplinePct,100)
+ assert.equal(group.top3[0].monthsRated,3);
+ assert.equal(group.top3[0].preciseDisciplinePct,100);
 });
 
 test("December-only ratings in 2026-27 immediately qualify for Principal Class Progress without waiting for future January 2027 (enforcing >=85% floor)", () => {

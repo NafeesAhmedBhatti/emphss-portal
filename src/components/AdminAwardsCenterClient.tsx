@@ -29,7 +29,7 @@ import {
 import { CustomSelect } from "@/components/CustomSelect";
 import { useVisibleClassOptions } from "@/components/ActiveClassesContext";
 import { TeacherDisciplineDesk } from "@/components/TeacherDisciplineDesk";
-import { CLASS_ORDER } from "@/lib/constants";
+import { CLASS_ORDER, formatDateDMY, formatMonthYear } from "@/lib/constants";
 import type {
   AwardTrack,
   CompositeScoreBreakdown,
@@ -527,7 +527,7 @@ export function AdminAwardsCenterClient({
           Discipline &amp; Student of the Year
         </h1>
         <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
-          {sessionYear === "2026-27" ? "December & January ratings" : "Session ratings"} • Strict eligibility: ≥85% conduct &amp; Zero Red-Flag (no 1–2 score) • No exam marks.
+          Session ratings (all rated months dynamically included) • Strict eligibility: ≥85% conduct &amp; Zero Red-Flag (no 1–2 score) • No exam marks.
         </p>
       </div>
 
@@ -1735,7 +1735,7 @@ export function AdminAwardsCenterClient({
                               <span className="text-slate-600">— {l.reason}</span>
                             </div>
                             <span className="shrink-0 text-[9.5px] text-slate-400">
-                              {new Date(l.createdAt).toLocaleDateString("en-GB")}
+                              {formatDateDMY(l.createdAt)}
                             </span>
                           </div>
                         ))}
@@ -1762,7 +1762,7 @@ export function AdminAwardsCenterClient({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-[10.5px] font-extrabold tracking-wider text-slate-400 uppercase">
-                      School Student Discipline Progress ({lbMonth === "ALL" ? `Session ${sessionYear}` : lbMonth})
+                      School Student Discipline Progress ({lbMonth === "ALL" ? `Session ${sessionYear}` : formatMonthYear(lbMonth)})
                     </p>
                     <p className="mt-0.5 text-xs font-extrabold text-[#0F2942] sm:text-sm">
                       {ratedStu} / {totalStu} Students Rated • {ratedClasses} / {classGroups.length} Classes Active
@@ -1814,7 +1814,10 @@ export function AdminAwardsCenterClient({
                 align="right"
                 options={[
                   { value: "ALL", label: "Full Session", badge: "All" },
-                  ...availableMonths.map((m) => ({ value: m, label: m })),
+                  ...availableMonths.map((m) => ({
+                    value: m,
+                    label: formatMonthYear(m),
+                  })),
                 ]}
               />
             </div>

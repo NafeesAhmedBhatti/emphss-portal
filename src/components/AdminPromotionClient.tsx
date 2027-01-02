@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   CLASS_ORDER,
+  formatDateDMY,
   getVisibleClassOptions,
   getNextClass,
   nextAcademicSession,
@@ -1099,7 +1100,7 @@ export function AdminPromotionClient({
                     {log.fromSession} → {log.toSession}
                   </p>
                   <p className="text-[10.5px] text-slate-500">
-                    {new Date(log.createdAt).toLocaleDateString("en-GB")}
+                    {formatDateDMY(log.createdAt)}
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold">

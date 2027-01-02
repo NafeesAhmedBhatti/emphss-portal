@@ -3,7 +3,7 @@ import { getSession, getStudentSession } from "@/lib/auth";
 import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getAuthorizedTeacher, isPrincipalRole } from "@/lib/teacher-authz";
 import { getCachedPublicSettings } from "@/lib/public-settings";
-import { getCurrentIstMonth } from "@/lib/constants";
+import { formatMonthYear, getCurrentIstMonth } from "@/lib/constants";
 import {
   computeClassTop3ByTrack,
   computeDisciplineSummary,
@@ -672,7 +672,7 @@ export async function POST(request: Request) {
             monthKey,
             changedByName: raterName,
             changedByRole: actorRole,
-            reason: `Finalized and locked ${existingCount} student assessments for ${monthKey}.`,
+            reason: `Finalized and locked ${existingCount} student assessments for ${formatMonthYear(monthKey)}.`,
             previousJson: JSON.stringify({ isLocked: false }),
             updatedJson: JSON.stringify({ isLocked: true, count: existingCount }),
           },

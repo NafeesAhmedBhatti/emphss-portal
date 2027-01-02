@@ -371,7 +371,12 @@ export async function GET(request: Request) {
     }),
     prisma.teacher.count({ where: { isActive: true } }),
     prisma.studentDisciplineRating.findMany({
-      where: { session: activeSession, monthKey: { in: awardMonths(activeSession) } },
+      where: {
+        session: activeSession,
+        ...(awardMonths(activeSession)
+          ? { monthKey: { in: awardMonths(activeSession) } }
+          : {}),
+      },
     }),
     prisma.studentOfYearVote.findMany({
       where: { session: activeSession },
@@ -990,7 +995,9 @@ export async function POST(request: Request) {
           where: {
             session: activeSession,
             className: targetClass,
-            monthKey: { in: awardMonths(activeSession) },
+            ...(awardMonths(activeSession)
+              ? { monthKey: { in: awardMonths(activeSession) } }
+              : {}),
           },
         }),
         prisma.disciplineMonthLock.findMany({
@@ -1147,7 +1154,12 @@ export async function POST(request: Request) {
         }),
         prisma.teacher.count({ where: { isActive: true } }),
         prisma.studentDisciplineRating.findMany({
-          where: { session: activeSession, monthKey: { in: awardMonths(activeSession) } },
+          where: {
+            session: activeSession,
+            ...(awardMonths(activeSession)
+              ? { monthKey: { in: awardMonths(activeSession) } }
+              : {}),
+          },
         }),
         prisma.disciplineMonthLock.findMany({
           where: { session: activeSession },

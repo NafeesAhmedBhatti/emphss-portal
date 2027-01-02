@@ -468,6 +468,20 @@ export function formatDateDMY(
   if (!value) return "—";
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return "—";
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }).formatToParts(value);
+      const dd = parts.find((p) => p.type === "day")?.value;
+      const mm = parts.find((p) => p.type === "month")?.value;
+      const yyyy = parts.find((p) => p.type === "year")?.value;
+      if (dd && mm && yyyy) return `${dd}-${mm}-${yyyy}`;
+    } catch {
+      // fallback below
+    }
     const dd = String(value.getDate()).padStart(2, "0");
     const mm = String(value.getMonth() + 1).padStart(2, "0");
     const yyyy = value.getFullYear();
@@ -475,11 +489,42 @@ export function formatDateDMY(
   }
   const trimmed = String(value).trim();
   if (!trimmed) return "—";
-  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/);
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+    const dt = new Date(trimmed);
+    if (!Number.isNaN(dt.getTime())) return formatDateDMY(dt);
+  }
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|\s)/);
   if (isoMatch) {
     return `${isoMatch[3]}-${isoMatch[2]}-${isoMatch[1]}`;
   }
   return trimmed;
+}
+
+const MONTH_NAMES_FULL = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+/**
+ * Formats any "YYYY-MM" month key into clean readable "Month YYYY" (e.g. "2027-02" -> "February 2027")
+ * so raw year-first "YYYY-MM" codes never leak into visible UI dropdowns, headings, or logs.
+ */
+export function formatMonthYear(ym: string | null | undefined): string {
+  const m = String(ym || "").trim().match(/^(\d{4})-(\d{2})$/);
+  if (!m) return String(ym || "—");
+  const idx = Number.parseInt(m[2], 10) - 1;
+  const name = MONTH_NAMES_FULL[idx];
+  return name ? `${name} ${m[1]}` : String(ym);
 }
 
 /**

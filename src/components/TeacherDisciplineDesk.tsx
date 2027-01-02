@@ -14,7 +14,12 @@ import {
   Unlock,
 } from "lucide-react";
 import { CustomSelect } from "@/components/CustomSelect";
-import { getCurrentIstMonth, getSessionMonths } from "@/lib/constants";
+import {
+  formatDateDMY,
+  formatMonthYear,
+  getCurrentIstMonth,
+  getSessionMonths,
+} from "@/lib/constants";
 import {
   MAX_PERFECT_20_PER_CLASS,
   MAX_SCORE_19_PER_CLASS,
@@ -144,15 +149,27 @@ export function TeacherDisciplineDesk({
   } | null>(null);
 
   const monthOptions = useMemo(() => {
-    const months = getSessionMonths(sessionYear);
+    const months = [...getSessionMonths(sessionYear)];
+    // Also ensure session-end March (e.g. March 2027 for 2026-27, March 2028 for 2027-28) is available
+    const match = String(sessionYear || "").match(/^(\d{4})-/);
+    if (match) {
+      const endMarchYm = `${Number.parseInt(match[1], 10) + 1}-03`;
+      if (!months.some((m) => m.ym === endMarchYm)) {
+        months.push({ ym: endMarchYm, label: "March" });
+      }
+    }
     const cur = getCurrentIstMonth();
     const list = months.map((m) => ({
       value: m.ym,
-      label: m.label,
+      label: formatMonthYear(m.ym),
       badge: m.ym === cur ? "Current" : undefined,
     }));
     if (!list.some((m) => m.value === cur)) {
-      list.unshift({ value: cur, label: cur, badge: "Current" });
+      list.unshift({
+        value: cur,
+        label: formatMonthYear(cur),
+        badge: "Current",
+      });
     }
     return list;
   }, [sessionYear]);
@@ -461,7 +478,7 @@ export function TeacherDisciplineDesk({
   async function handleLockMonth() {
     if (
       !window.confirm(
-        `Finalize and lock ${monthKey} assessments for Class ${formTeacherClass}? Locked assessments cannot be changed without an audited Admin correction.`
+        `Finalize and lock ${formatMonthYear(monthKey)} assessments for Class ${formTeacherClass}? Locked assessments cannot be changed without an audited Admin correction.`
       )
     ) {
       return;
@@ -486,7 +503,7 @@ export function TeacherDisciplineDesk({
       await reloadClassData(monthKey);
       setFeedback({
         type: "ok",
-        text: `Finalized & locked ${data.lockedCount} assessments for ${monthKey}.`,
+        text: `Finalized & locked ${data.lockedCount} assessments for ${formatMonthYear(monthKey)}.`,
       });
     } finally {
       setLocking(false);
@@ -524,7 +541,7 @@ export function TeacherDisciplineDesk({
       await reloadClassData(monthKey);
       setFeedback({
         type: "ok",
-        text: `Month ${monthKey} unlocked for audited correction.`,
+        text: `${formatMonthYear(monthKey)} unlocked for audited correction.`,
       });
     } finally {
       setLocking(false);
@@ -782,7 +799,7 @@ export function TeacherDisciplineDesk({
       {showAudit && auditLogs.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-3 text-[11px] space-y-1.5">
           <p className="font-extrabold text-[#0F2942] uppercase tracking-wider text-[10px]">
-            Assessment Audit Trail ({monthKey})
+            Assessment Audit Trail ({formatMonthYear(monthKey)})
           </p>
           {auditLogs.slice(0, 8).map((a) => (
             <div
@@ -792,8 +809,7 @@ export function TeacherDisciplineDesk({
               <p className="font-bold text-[#0F2942]">
                 {a.changedByName}{" "}
                 <span className="font-normal text-slate-500">
-                  ({a.changedByRole}) •{" "}
-                  {new Date(a.createdAt).toLocaleDateString("en-GB")}
+                  ({a.changedByRole}) • {formatDateDMY(a.createdAt)}
                 </span>
               </p>
               <p className="text-slate-600">{a.reason}</p>
