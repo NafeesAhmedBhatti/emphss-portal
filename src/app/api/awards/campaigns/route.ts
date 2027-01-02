@@ -4,6 +4,7 @@ import { privateJson, verifySameOrigin } from "@/lib/http";
 import { getAuthorizedTeacher, isPrincipalRole } from "@/lib/teacher-authz";
 import { getCachedPublicSettings } from "@/lib/public-settings";
 import { createNotificationAndDispatchPush } from "@/lib/web-push";
+import { buildStudentAttendancePctMap } from "@/lib/attendance";
 import {
   ALL_AWARD_TRACKS,
   awardMonths,
@@ -344,6 +345,8 @@ export async function GET(request: Request) {
     monthLocks,
     exceptions,
     auditLogs,
+    sessionAttendance,
+    sessionHolidays,
   ] = await Promise.all([
     prisma.studentOfYearCampaign.findMany({
       where: { session: activeSession },
@@ -391,6 +394,18 @@ export async function GET(request: Request) {
           take: 40,
         })
       : Promise.resolve([]),
+    manageMode
+      ? prisma.studentAttendance.findMany({
+          where: { session: activeSession },
+          select: { studentId: true, date: true, status: true },
+        })
+      : Promise.resolve([]),
+    manageMode
+      ? prisma.schoolHoliday.findMany({
+          where: { session: activeSession },
+          select: { date: true },
+        })
+      : Promise.resolve([]),
   ]);
 
   const cleanStudents = allActiveStudents.map((s) => ({
@@ -429,6 +444,11 @@ export async function GET(request: Request) {
   }
   const excusedMonthsByStudent = new Map<string, number>(
     exceptions.map((e) => [e.studentId, e.excusedMonths])
+  );
+  const attendancePctByStudent = buildStudentAttendancePctMap(
+    cleanStudents,
+    sessionAttendance,
+    sessionHolidays
   );
 
   const activeCampaignByTrack = new Map<
@@ -631,6 +651,8 @@ export async function GET(request: Request) {
         officialMonthsByClass:
           officialMonthsByClass.size > 0 ? officialMonthsByClass : undefined,
         excusedMonthsByStudent,
+        attendancePctByStudent:
+          attendancePctByStudent.size > 0 ? attendancePctByStudent : undefined,
       }
     );
     const autoQualifiedNominees = classTop3Groups.flatMap((g) =>
@@ -718,6 +740,8 @@ export async function GET(request: Request) {
         ratedStudents: g.ratedStudents,
         pendingStudents: g.pendingStudents,
         nomineeCount: g.top3.length,
+        excludedRedFlagCount: g.excludedRedFlagCount ?? 0,
+        excludedBelowFloorCount: g.excludedBelowFloorCount ?? 0,
         isLocked: lockedMonths.length > 0,
         lockedMonths,
       };
@@ -866,6 +890,8 @@ export async function POST(request: Request) {
         ratings,
         monthLocks,
         exceptions,
+        sessionAttendance,
+        sessionHolidays,
       ] = await Promise.all([
         prisma.student.findMany({
           where: { status: "Active" },
@@ -891,6 +917,14 @@ export async function POST(request: Request) {
         prisma.disciplineEligibilityException.findMany({
           where: { session: activeSession },
         }),
+        prisma.studentAttendance.findMany({
+          where: { session: activeSession },
+          select: { studentId: true, date: true, status: true },
+        }),
+        prisma.schoolHoliday.findMany({
+          where: { session: activeSession },
+          select: { date: true },
+        }),
       ]);
 
       const officialMonthsByClass = new Map<string, string[]>();
@@ -911,12 +945,19 @@ export async function POST(request: Request) {
           s.photoData && !s.photoData.startsWith("data:") ? s.photoData : null,
         admittedAt: s.createdAt,
       }));
+      const attendancePctByStudent = buildStudentAttendancePctMap(
+        cleanStudents,
+        sessionAttendance,
+        sessionHolidays
+      );
 
       const classGroups = computeClassTop3ByTrack(cleanStudents, ratings, track, {
         session: activeSession,
         officialMonthsByClass:
           officialMonthsByClass.size > 0 ? officialMonthsByClass : undefined,
         excusedMonthsByStudent,
+        attendancePctByStudent:
+          attendancePctByStudent.size > 0 ? attendancePctByStudent : undefined,
       });
 
       const unratedClasses = classGroups.filter(

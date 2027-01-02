@@ -184,3 +184,48 @@ export function computeStudentAttendanceSummary(
     consecutiveAbsent,
   };
 }
+
+/**
+ * Builds a map of exact real attendance percentages (0..100) per active student,
+ * excluding official school holidays and pre-admission dates.
+ * Used as an automatic, unbiased merit tie-breaker for Student of the Year (2027-28+).
+ */
+export function buildStudentAttendancePctMap(
+  students: Array<{ id: string; createdAt?: Date | string | null; admittedAt?: Date | string | null }>,
+  attendanceRows: Array<{ studentId: string; date: string; status: string }>,
+  holidays: Array<{ date: string }>
+): Map<string, number> {
+  const result = new Map<string, number>();
+  if (attendanceRows.length === 0) return result;
+
+  const holidaysSet = new Set(holidays.map((h) => h.date));
+  const byStudent = new Map<string, AttendanceRecordLike[]>();
+  for (const row of attendanceRows) {
+    const arr = byStudent.get(row.studentId) || [];
+    arr.push({ date: row.date, status: row.status });
+    byStudent.set(row.studentId, arr);
+  }
+
+  const admittedMap = new Map<string, string | null>();
+  for (const s of students) {
+    const raw = s.admittedAt ?? s.createdAt;
+    if (!raw) {
+      admittedMap.set(s.id, null);
+      continue;
+    }
+    const dt = raw instanceof Date ? raw : new Date(raw);
+    admittedMap.set(s.id, Number.isNaN(dt.getTime()) ? null : getTodayIstIso(dt));
+  }
+
+  for (const [studentId, recs] of byStudent.entries()) {
+    const sum = computeStudentAttendanceSummary(recs, {
+      holidaysSet,
+      admittedDateIso: admittedMap.get(studentId) ?? null,
+    });
+    if (sum.workingDays > 0 && sum.pct !== null) {
+      result.set(studentId, sum.pct);
+    }
+  }
+
+  return result;
+}

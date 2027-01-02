@@ -106,6 +106,8 @@ interface CampaignTrackData {
     ratedStudents: number;
     pendingStudents: number;
     nomineeCount: number;
+    excludedRedFlagCount?: number;
+    excludedBelowFloorCount?: number;
     isLocked: boolean;
     lockedMonths: string[];
   }>;
@@ -143,6 +145,7 @@ interface ClassStudentProgressRow {
   disciplinePillarPct: number;
   regularityPct: number;
   monthsRated: number;
+  hasRedFlag?: boolean;
   badge: { label: string; tone: string };
   latestNote: string;
 }
@@ -491,7 +494,7 @@ export function AdminAwardsCenterClient({
           Discipline &amp; Student of the Year
         </h1>
         <p className="mt-0.5 text-[11.5px] text-slate-300 sm:text-xs">
-          {sessionYear === "2026-27" ? "December and January ratings" : "Session ratings"} • Two-thirds conduct, one-third voting points. No exam marks.
+          {sessionYear === "2026-27" ? "December & January ratings" : "Session ratings"} • Strict eligibility: ≥85% conduct &amp; Zero Red-Flag (no 1–2 score) • No exam marks.
         </p>
       </div>
 
@@ -914,7 +917,9 @@ export function AdminAwardsCenterClient({
                                     </div>
                                     {list.length === 0 ? (
                                       <p className="px-2.5 py-2 text-[10.5px] font-semibold text-rose-600">
-                                        No eligible nominees yet — rate this class first.
+                                        {rInfo && rInfo.ratedStudents > 0
+                                          ? "No student qualified under the strict ≥85% & Zero Red-Flag rule."
+                                          : "No eligible nominees yet — rate this class first."}
                                       </p>
                                     ) : (
                                       <div className="divide-y divide-slate-100">
@@ -1771,9 +1776,16 @@ export function AdminAwardsCenterClient({
                             </p>
                           </div>
                           {s.hasRatings ? (
-                            <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800 ring-1 ring-emerald-200 tabular-nums">
-                              {s.disciplinePct}% • {s.badge.label}
-                            </span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {s.hasRedFlag && (
+                                <span className="whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-700 ring-1 ring-rose-200">
+                                  Red Flag
+                                </span>
+                              )}
+                              <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800 ring-1 ring-emerald-200 tabular-nums">
+                                {s.disciplinePct}% • {s.badge.label}
+                              </span>
+                            </div>
                           ) : (
                             <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-500">
                               Not Rated

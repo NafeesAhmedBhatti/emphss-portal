@@ -10,11 +10,14 @@ import {
   computeRound1TieSlotsNeeded,
   evaluateParticipation,
   getWingForClass,
+  hasDisciplineRedFlag,
   isClassInTrack,
+  MIN_NOMINEE_DISCIPLINE_PCT,
   resolveRound1CutoffTie,
   scoreAndRankRound,
   validateDisciplineEntry,
 } from "../src/lib/discipline-awards.ts";
+import { buildStudentAttendancePctMap } from "../src/lib/attendance.ts";
 
 test("separates all 3 independent wings cleanly (Junior N–3rd, Middle 4th–10th, Senior 11th–12th)", () => {
   assert.deepEqual(ALL_AWARD_TRACKS, [
@@ -337,26 +340,28 @@ test("launch student shortlist only takes December and January conduct",()=>{
  assert.equal(group.top3[0].preciseDisciplinePct,100)
 });
 
-test("December-only ratings in 2026-27 immediately qualify for Principal Class Progress without waiting for future January 2027", () => {
+test("December-only ratings in 2026-27 immediately qualify for Principal Class Progress without waiting for future January 2027 (enforcing >=85% floor)", () => {
  const students = [
   { id: "s1", referenceId: "EMPHSS-001", studentName: "Amina", fatherName: "F1", currentClass: "4th", rollNumber: 1, photoData: null },
   { id: "s2", referenceId: "EMPHSS-002", studentName: "Bilal", fatherName: "F2", currentClass: "4th", rollNumber: 2, photoData: null },
+  { id: "s3", referenceId: "EMPHSS-003", studentName: "Zara", fatherName: "F3", currentClass: "4th", rollNumber: 3, photoData: null },
  ];
  const decRatings = [
   { studentId: "s1", className: "4th", monthKey: "2026-12", uniform: 5, behavior: 5, discipline: 5, regularity: 5, totalScore: 20 },
-  { studentId: "s2", className: "4th", monthKey: "2026-12", uniform: 4, behavior: 4, discipline: 4, regularity: 4, totalScore: 16 },
+  { studentId: "s2", className: "4th", monthKey: "2026-12", uniform: 4, behavior: 4, discipline: 4, regularity: 4, totalScore: 16 }, // 80% < 85% -> excluded!
+  { studentId: "s3", className: "4th", monthKey: "2026-12", uniform: 5, behavior: 4, discipline: 4, regularity: 4, totalScore: 17 }, // 85% exact -> qualifies!
  ];
  const group = computeClassTop3ByTrack(students, decRatings, "MIDDLE_4_10", {
   session: "2026-27",
   officialMonthsByClass: new Map([["4th", ["2026-12"]]]),
  }).find((g) => g.className === "4th");
  assert.ok(group);
- assert.equal(group.ratedStudents, 2);
+ assert.equal(group.ratedStudents, 3);
  assert.equal(group.top3.length, 2);
  assert.equal(group.top3[0].studentId, "s1");
  assert.equal(group.top3[0].disciplinePct, 100);
- assert.equal(group.top3[1].studentId, "s2");
- assert.equal(group.top3[1].disciplinePct, 80);
+ assert.equal(group.top3[1].studentId, "s3");
+ assert.equal(group.top3[1].disciplinePct, 85);
 });
 
 test("partial January draft (1 of 6 students) in 2026-27 NEVER disqualifies December-rated students or grants extra-month tie-break advantage", () => {
@@ -467,4 +472,111 @@ test("open_round1 blocks launching voting when any active class in the wing has 
  );
  assert.match(routeSrc, /g\.totalStudents > 0 && g\.ratedStudents === 0/);
  assert.match(routeSrc, /resolveRound1CutoffTie\(/);
+});
+
+test("enforces strict >=85% floor and Zero Red-Flag rule across Dec 2026, Jan 2027, and future sessions", () => {
+ assert.equal(MIN_NOMINEE_DISCIPLINE_PCT, 85);
+ const students = [
+  { id: "clean_90", studentName: "Clean 90", currentClass: "9th", admittedAt: "2026-04-01T00:00:00Z" },
+  { id: "clean_85", studentName: "Clean 85", currentClass: "9th", admittedAt: "2026-04-01T00:00:00Z" },
+  { id: "below_85", studentName: "Below 85", currentClass: "9th", admittedAt: "2026-04-01T00:00:00Z" },
+  { id: "red_flag_85", studentName: "Red Flag 85", currentClass: "9th", admittedAt: "2026-04-01T00:00:00Z" },
+  { id: "dec_red_flag_jan_100", studentName: "Dec Red Flag Jan 100", currentClass: "9th", admittedAt: "2026-04-01T00:00:00Z" },
+ ];
+ const ratings = [
+  // Dec + Jan both locked
+  { studentId: "clean_90", className: "9th", monthKey: "2026-12", uniform: 5, behavior: 4, discipline: 5, regularity: 4, totalScore: 18 },
+  { studentId: "clean_90", className: "9th", monthKey: "2027-01", uniform: 5, behavior: 4, discipline: 5, regularity: 4, totalScore: 18 },
+  { studentId: "clean_85", className: "9th", monthKey: "2026-12", uniform: 5, behavior: 4, discipline: 4, regularity: 4, totalScore: 17 },
+  { studentId: "clean_85", className: "9th", monthKey: "2027-01", uniform: 5, behavior: 4, discipline: 4, regularity: 4, totalScore: 17 },
+  // 80% clean -> must be excluded (< 85%)
+  { studentId: "below_85", className: "9th", monthKey: "2026-12", uniform: 4, behavior: 4, discipline: 4, regularity: 4, totalScore: 16 },
+  { studentId: "below_85", className: "9th", monthKey: "2027-01", uniform: 4, behavior: 4, discipline: 4, regularity: 4, totalScore: 16 },
+  // 5+5+5+2 = 17/20 (85%) -> HAS RED FLAG (regularity=2) -> must be excluded!
+  { studentId: "red_flag_85", className: "9th", monthKey: "2026-12", uniform: 5, behavior: 5, discipline: 5, regularity: 2, totalScore: 17 },
+  { studentId: "red_flag_85", className: "9th", monthKey: "2027-01", uniform: 5, behavior: 5, discipline: 5, regularity: 2, totalScore: 17 },
+  // Dec had behavior=2 (17/20), Jan had 20/20 -> avg 92.5%, STILL DISQUALIFIED by Dec Red Flag!
+  { studentId: "dec_red_flag_jan_100", className: "9th", monthKey: "2026-12", uniform: 5, behavior: 2, discipline: 5, regularity: 5, totalScore: 17 },
+  { studentId: "dec_red_flag_jan_100", className: "9th", monthKey: "2027-01", uniform: 5, behavior: 5, discipline: 5, regularity: 5, totalScore: 20 },
+ ];
+
+ assert.equal(hasDisciplineRedFlag([ratings[6]]), true);
+ assert.equal(hasDisciplineRedFlag([ratings[0]]), false);
+
+ const group2026 = computeClassTop3ByTrack(students, ratings, "MIDDLE_4_10", {
+  session: "2026-27",
+  officialMonthsByClass: new Map([["9th", ["2026-12", "2027-01"]]]),
+ }).find((g) => g.className === "9th");
+ assert.ok(group2026);
+ assert.deepEqual(group2026.top3.map((t) => t.studentId), ["clean_90", "clean_85"]);
+ assert.equal(group2026.excludedRedFlagCount, 2);
+ assert.equal(group2026.excludedBelowFloorCount, 1);
+
+ // Future session (2027-28) enforces the exact same >=85% + Zero Red-Flag rules!
+ const futureRatings = ratings.map((r) => ({ ...r, monthKey: r.monthKey === "2026-12" ? "2027-04" : "2027-05" }));
+ const group2027 = computeClassTop3ByTrack(students, futureRatings, "MIDDLE_4_10", {
+  session: "2027-28",
+  officialMonthsByClass: new Map([["9th", ["2027-04", "2027-05"]]]),
+ }).find((g) => g.className === "9th");
+ assert.ok(group2027);
+ assert.deepEqual(group2027.top3.map((t) => t.studentId), ["clean_90", "clean_85"]);
+});
+
+test("automatic real Attendance % tie-breaker breaks exact conduct ties fairly (ignoring official holidays)", () => {
+ const students = [
+  { id: "s1", studentName: "Stu 1", currentClass: "5th", admittedAt: "2027-03-01T00:00:00Z" },
+  { id: "s2", studentName: "Stu 2", currentClass: "5th", admittedAt: "2027-03-01T00:00:00Z" },
+  { id: "s3", studentName: "Stu 3", currentClass: "5th", admittedAt: "2027-03-01T00:00:00Z" },
+  { id: "s4", studentName: "Stu 4", currentClass: "5th", admittedAt: "2027-03-01T00:00:00Z" },
+ ];
+ // All 4 tied at exact 20/20 (100%) conduct!
+ const ratings = students.map((s) => ({
+  studentId: s.id,
+  className: "5th",
+  monthKey: "2027-04",
+  uniform: 5,
+  behavior: 5,
+  discipline: 5,
+  regularity: 5,
+  totalScore: 20,
+ }));
+ // Official holiday on 2027-04-03 MUST be excluded from working days!
+ const holidays = [{ date: "2027-04-03" }];
+ const attRows = [
+  // s1: 4/4 Present (100%) + holiday ignored
+  { studentId: "s1", date: "2027-04-01", status: "P" },
+  { studentId: "s1", date: "2027-04-02", status: "P" },
+  { studentId: "s1", date: "2027-04-03", status: "A" }, // holiday -> ignored!
+  { studentId: "s1", date: "2027-04-04", status: "P" },
+  { studentId: "s1", date: "2027-04-05", status: "P" },
+  // s2: 3/4 Present (75%)
+  { studentId: "s2", date: "2027-04-01", status: "P" },
+  { studentId: "s2", date: "2027-04-02", status: "P" },
+  { studentId: "s2", date: "2027-04-04", status: "P" },
+  { studentId: "s2", date: "2027-04-05", status: "A" },
+  // s3: 4/4 Present (100%)
+  { studentId: "s3", date: "2027-04-01", status: "P" },
+  { studentId: "s3", date: "2027-04-02", status: "P" },
+  { studentId: "s3", date: "2027-04-04", status: "P" },
+  { studentId: "s3", date: "2027-04-05", status: "P" },
+  // s4: 2/4 Present (50%) -> loses tie-break cleanly to Top 3!
+  { studentId: "s4", date: "2027-04-01", status: "P" },
+  { studentId: "s4", date: "2027-04-02", status: "P" },
+  { studentId: "s4", date: "2027-04-04", status: "A" },
+  { studentId: "s4", date: "2027-04-05", status: "A" },
+ ];
+ const attMap = buildStudentAttendancePctMap(students, attRows, holidays);
+ assert.equal(attMap.get("s1"), 100);
+ assert.equal(attMap.get("s2"), 75);
+ assert.equal(attMap.get("s3"), 100);
+ assert.equal(attMap.get("s4"), 50);
+
+ const group = computeClassTop3ByTrack(students, ratings, "MIDDLE_4_10", {
+  session: "2027-28",
+  officialMonthsByClass: new Map([["5th", ["2027-04"]]]),
+  attendancePctByStudent: attMap,
+ }).find((g) => g.className === "5th");
+ assert.ok(group);
+ // Exact 3 nominees: s1 (100%), s3 (100%), s2 (75%) — s4 (50%) cleanly broken out!
+ assert.deepEqual(group.top3.map((t) => t.studentId), ["s1", "s3", "s2"]);
 });

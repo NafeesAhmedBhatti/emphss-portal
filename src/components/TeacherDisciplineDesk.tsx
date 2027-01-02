@@ -552,6 +552,10 @@ export function TeacherDisciplineDesk({
                 </p>
               </div>
             ))}
+            <p className="col-span-2 mt-0.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[10px] font-semibold text-slate-600 sm:col-span-5">
+              <strong className="text-[#0F2942]">Strict Nominee Rule:</strong>{" "}
+              ≥85% conduct and <strong>Zero Red-Flag</strong> (any 1 or 2 rating disqualifies Student of the Year nomination). When daily attendance is active, Regularity locks automatically from attendance %.
+            </p>
           </div>
         )}
       </div>

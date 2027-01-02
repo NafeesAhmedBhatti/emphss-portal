@@ -40,6 +40,22 @@ export const SCORING_WEIGHTS = {
   studentPoints: 1,
 } as const;
 
+/** Strict minimum conduct percentage required to qualify as a Student of the Year nominee (all sessions). */
+export const MIN_NOMINEE_DISCIPLINE_PCT = 85;
+
+/** Zero Red-Flag rule: any rating <= 2 (Poor or Below Average) on any pillar in any official month disqualifies nomination. */
+export const RED_FLAG_MAX_SCORE = 2;
+
+export function hasDisciplineRedFlag(rows: DisciplineRatingRow[]): boolean {
+  return rows.some(
+    (r) =>
+      r.uniform <= RED_FLAG_MAX_SCORE ||
+      r.behavior <= RED_FLAG_MAX_SCORE ||
+      r.discipline <= RED_FLAG_MAX_SCORE ||
+      r.regularity <= RED_FLAG_MAX_SCORE
+  );
+}
+
 export function awardMonths(session: string) {
   return session === "2026-27" ? ["2026-12", "2027-01"] : undefined;
 }
@@ -401,6 +417,7 @@ export interface RankedDisciplineStudent {
   badge: { label: string; tone: "emerald" | "blue" | "amber" | "rose" };
   rankInClass: number;
   qualified: boolean;
+  attendancePct?: number | null;
 }
 
 function toMonthKey(d: Date | string | null | undefined): string | null {
@@ -431,8 +448,9 @@ export interface EligibilityOptions {
   officialMonthsByClass?: Map<string, string[]>;
   /** Approved excused months per studentId (medical / exceptional circumstances). */
   excusedMonthsByStudent?: Map<string, number>;
+  /** Optional real attendance percentage (0..100) per studentId for automatic fair tie-breaking (2027-28+). */
+  attendancePctByStudent?: Map<string, number>;
   session?: string;
-
 }
 
 /**
@@ -456,6 +474,8 @@ export function computeClassTop3ByTrack(
   ratedStudents: number;
   pendingStudents: number;
   officialMonthsCount: number;
+  excludedRedFlagCount?: number;
+  excludedBelowFloorCount?: number;
   top3: RankedDisciplineStudent[];
 }> {
   const activeClassByStudentId = new Map<string, string>();
@@ -510,6 +530,8 @@ export function computeClassTop3ByTrack(
     ratedStudents: number;
     pendingStudents: number;
     officialMonthsCount: number;
+    excludedRedFlagCount?: number;
+    excludedBelowFloorCount?: number;
     top3: RankedDisciplineStudent[];
   }> = [];
 
@@ -583,16 +605,34 @@ export function computeClassTop3ByTrack(
         const requiredMonths =
           effectiveDenom > 0 ? Math.max(1, Math.ceil(effectiveDenom * 0.6)) : 1;
         const academicPct = null;
+        const redFlag = hasDisciplineRedFlag(rows);
+        const meetsMinFloor =
+          summary.precisePct + EPS >= MIN_NOMINEE_DISCIPLINE_PCT;
+        const attendancePct =
+          options?.attendancePctByStudent?.has(stu.id)
+            ? (options.attendancePctByStudent.get(stu.id) ?? null)
+            : null;
         return {
           stu,
           summary,
           requiredMonths,
           academicPct,
+          redFlag,
+          meetsMinFloor,
+          attendancePct,
           qualified:
-            summary.hasRatings && summary.monthsRated >= requiredMonths,
+            summary.hasRatings &&
+            summary.monthsRated >= requiredMonths &&
+            meetsMinFloor &&
+            !redFlag,
         };
       })
       .filter((x) => x.summary.hasRatings);
+
+    const excludedRedFlagCount = scored.filter((x) => x.redFlag).length;
+    const excludedBelowFloorCount = scored.filter(
+      (x) => !x.redFlag && !x.meetsMinFloor
+    ).length;
 
     const qualified = scored
       .filter((x) => x.qualified)
@@ -602,6 +642,12 @@ export function computeClassTop3ByTrack(
         }
         if (b.summary.monthsRated !== a.summary.monthsRated) {
           return b.summary.monthsRated - a.summary.monthsRated;
+        }
+        // When real daily attendance records exist (2027-28+), break exact conduct ties by higher attendance %!
+        if (a.attendancePct !== null && b.attendancePct !== null) {
+          if (Math.abs(b.attendancePct - a.attendancePct) > EPS) {
+            return b.attendancePct - a.attendancePct;
+          }
         }
         return 0; // NEVER break merit ties by roll number, student ID, or alphabet!
       });
@@ -618,7 +664,11 @@ export function computeClassTop3ByTrack(
           Math.abs(item.summary.precisePct - third.summary.precisePct) <= EPS;
         const sameMonths =
           item.summary.monthsRated === third.summary.monthsRated;
-        if (sameDisc && sameMonths) {
+        const sameAtt =
+          item.attendancePct !== null && third.attendancePct !== null
+            ? Math.abs(item.attendancePct - third.attendancePct) <= EPS
+            : true;
+        if (sameDisc && sameMonths && sameAtt) {
           selected.push(item);
         } else {
           break;
@@ -647,6 +697,7 @@ export function computeClassTop3ByTrack(
       badge: item.summary.badge,
       rankInClass: idx + 1,
       qualified: true,
+      attendancePct: item.attendancePct,
     }));
 
     output.push({
@@ -656,6 +707,8 @@ export function computeClassTop3ByTrack(
       ratedStudents: scored.length,
       pendingStudents: Math.max(0, classStudents.length - scored.length),
       officialMonthsCount: officialMonths.length,
+      excludedRedFlagCount,
+      excludedBelowFloorCount,
       top3,
     });
   }

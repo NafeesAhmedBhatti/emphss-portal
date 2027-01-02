@@ -7,11 +7,15 @@ import { getCurrentIstMonth } from "@/lib/constants";
 import {
   computeClassTop3ByTrack,
   computeDisciplineSummary,
+  hasDisciplineRedFlag,
   isValidAwardTrack,
   validateDisciplineEntry,
   type AwardTrack,
 } from "@/lib/discipline-awards";
-import { computeStudentAttendanceSummary } from "@/lib/attendance";
+import {
+  buildStudentAttendancePctMap,
+  computeStudentAttendanceSummary,
+} from "@/lib/attendance";
 
 export const dynamic = "force-dynamic";
 
@@ -296,6 +300,8 @@ export async function GET(request: Request) {
       monthLocks,
       exceptions,
       recentAudits,
+      sessionAttendance,
+      sessionHolidays,
     ] = await Promise.all([
       prisma.student.findMany({
         where: { status: "Active" },
@@ -330,6 +336,17 @@ export async function GET(request: Request) {
         where: { session: activeSession },
         orderBy: { createdAt: "desc" },
         take: 25,
+      }),
+      prisma.studentAttendance.findMany({
+        where:
+          monthFilter && monthFilter !== "ALL"
+            ? { session: activeSession, monthKey: monthFilter }
+            : { session: activeSession },
+        select: { studentId: true, date: true, status: true },
+      }),
+      prisma.schoolHoliday.findMany({
+        where: { session: activeSession },
+        select: { date: true },
       }),
     ]);
 
@@ -367,11 +384,19 @@ export async function GET(request: Request) {
       ratingsByStudent.set(r.studentId, arr);
     }
 
+    const attendancePctByStudent = buildStudentAttendancePctMap(
+      cleanStudents,
+      sessionAttendance,
+      sessionHolidays
+    );
+
     const classGroups = computeClassTop3ByTrack(cleanStudents, ratings, track, {
       session: monthFilter === "ALL" ? activeSession : undefined,
       officialMonthsByClass:
         officialMonthsByClass.size > 0 ? officialMonthsByClass : undefined,
       excusedMonthsByStudent,
+      attendancePctByStudent:
+        attendancePctByStudent.size > 0 ? attendancePctByStudent : undefined,
     }).map((grp) => {
       const classLockedCount = ratings.filter(
         (r) => r.className === grp.className && r.isLocked
@@ -403,6 +428,7 @@ export async function GET(request: Request) {
             disciplinePillarPct: sum.disciplinePct,
             regularityPct: sum.regularityPct,
             monthsRated: sum.monthsRated,
+            hasRedFlag: hasDisciplineRedFlag(sRows),
             badge: sum.badge,
             latestNote: sum.latestNote,
           };
